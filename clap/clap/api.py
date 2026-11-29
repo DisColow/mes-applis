@@ -9,7 +9,7 @@ import sys
 import threading
 from pathlib import Path
 
-from . import APP, __version__, ffmpeg_setup, media, project, subtitles, tools
+from . import APP, __version__, faces, ffmpeg_setup, media, project, subtitles, tools
 from .export import AUDIO_FORMATS, VIDEO_FORMATS, ExportError, Exporter
 
 MEDIA_TYPES = ("Médias (" + ";".join("*" + e for e in sorted(media.SUPPORTED_EXT)) + ")",
@@ -35,6 +35,8 @@ class Api:
         self.library = media.Library(notify=self._emit)
         self.exporter = Exporter(notify=self._emit)
         self.transcriber = subtitles.Transcriber(notify=self._emit)
+        self.analyser = faces.Analyser(notify=self._emit)
+        self._voices: set = set()
         self._autosave_lock = threading.Lock()
 
     # --- liaison avec la fenêtre -------------------------------------------------------------
@@ -203,6 +205,41 @@ class Api:
 
     def subtitles_build(self, words: list, style: str, opts: dict) -> list:
         return subtitles.build_texts(words, style, opts)
+
+    # --- anonymisation : visages et voix -----------------------------------------------------
+    def faces_status(self) -> dict:
+        return {"ready": faces.engine_ready()}
+
+    def faces_analyse(self, media_id: str) -> dict:
+        info = self.library.items.get(media_id)
+        if not info:
+            return {"ok": False, "message": "Média inconnu."}
+        try:
+            self.analyser.start(dict(info))
+            return {"ok": True}
+        except faces.FaceError as e:
+            return {"ok": False, "message": str(e)}
+
+    def faces_cancel(self) -> None:
+        self.analyser.cancel()
+
+    def voice_preview(self, media_id: str, voice: str) -> dict:
+        """Prépare (en arrière-plan) le son « voix robot » d'un média pour l'aperçu."""
+        info = self.library.items.get(media_id)
+        if not info or not info.get("has_audio"):
+            return {"ready": False}
+        if media.voice_path(media_id, voice).exists():
+            return {"ready": True}
+        key = (media_id, voice)
+        if key not in self._voices:
+            self._voices.add(key)
+
+            def run():
+                ok = bool(media.make_voice(dict(info), voice))
+                self._voices.discard(key)
+                self._emit("voice", {"media": media_id, "voice": voice, "ready": ok})
+            threading.Thread(target=run, daemon=True).start()
+        return {"ready": False}
 
     def show_in_folder(self, path: str) -> None:
         if os.name == "nt":

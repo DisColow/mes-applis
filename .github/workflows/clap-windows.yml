@@ -52,6 +52,16 @@ jobs:
           ffmpeg -v error -y -f lavfi -i "color=c=navy:s=640x360:r=25" -i $wav -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac $mp4
           if ($LASTEXITCODE -eq 0) { "CLAP_REAL_WHISPER=$mp4" >> $env:GITHUB_ENV }
 
+      # Une vidéo où un visage se déplace, pour tester le flou des visages (OpenCV est
+      # téléchargé pendant les tests, comme le fait Clap à la première utilisation).
+      - name: Vidéo de test pour les visages
+        shell: pwsh
+        run: |
+          pip install scikit-image pillow
+          $mp4 = Join-Path $env:RUNNER_TEMP "visage.mp4"
+          python tools/visage_de_test.py $mp4
+          "CLAP_FACE_VIDEO=$mp4" >> $env:GITHUB_ENV
+
       - name: Tests
         run: python -m pytest -q -rs tests
 
@@ -92,6 +102,17 @@ jobs:
           & $signtool.FullName sign /f $pfx /p $pass /fd SHA256 `
             /tr http://timestamp.digicert.com /td SHA256 /d Clap dist\Clap.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # L'exe final, lancé en mode auto-test avec un dossier de données vide : il doit
+      # télécharger et charger OpenCV, trouver le visage, et exporter avec flou et voix robot.
+      - name: Auto-test de l'exe (visages, voix robot)
+        shell: pwsh
+        run: |
+          $env:CLAP_DATA_DIR = Join-Path $env:RUNNER_TEMP "clap-autotest"
+          $res = Join-Path $env:RUNNER_TEMP "autotest.json"
+          $p = Start-Process -FilePath "dist\Clap.exe" -ArgumentList "--selftest", "`"$env:CLAP_FACE_VIDEO`"", "`"$res`"" -Wait -PassThru
+          Get-Content $res
+          if ($p.ExitCode -ne 0) { exit 1 }
 
       - name: Notes de version
         shell: pwsh

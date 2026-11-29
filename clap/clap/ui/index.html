@@ -41,6 +41,7 @@
       <video id="vA" preload="auto" playsinline></video>
       <video id="vB" preload="auto" playsinline></video>
       <img id="still" alt="">
+      <div class="overlay" id="blurLayer"></div>
       <div class="overlay" id="textLayer"></div>
       <div class="stage-msg" id="stageMsg"></div>
     </div>
@@ -180,6 +181,31 @@
       <div class="progress big"><div id="subsBar"></div></div>
       <p class="muted" id="subsRunText"></p>
       <div class="actions"><button id="subsStop">Annuler</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="facesDlg" hidden>
+  <div class="card wide">
+    <h2>Flouter des visages</h2>
+    <div id="facesRun">
+      <p class="muted">Clap cherche les visages dans cette vidéo, sur ton ordinateur.</p>
+      <div class="progress big"><div id="facesBar"></div></div>
+      <p class="muted" id="facesText">Démarrage…</p>
+      <div class="actions"><button id="facesStop">Annuler</button></div>
+    </div>
+    <div id="facesChoose" hidden>
+      <p class="muted" id="facesIntro"></p>
+      <div class="faces" id="facesList"></div>
+      <div class="form">
+        <label>Taille de la zone <input type="range" id="facesMargin" min="0.15" max="0.9" step="0.05" value="0.35"></label>
+        <div class="frow"><span>Flou</span><span class="chips" id="facesStrength">
+          <button data-v="fort" class="on">Fort (illisible)</button><button data-v="leger">Léger</button></span></div>
+      </div>
+      <div class="actions">
+        <button id="facesCancel">Annuler</button>
+        <button class="primary" id="facesApply">Flouter les visages cochés</button>
+      </div>
     </div>
   </div>
 </div>

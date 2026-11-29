@@ -105,6 +105,9 @@ class MediaServer:
             p = media_mod.thumb_path(mid)
         elif kind == "w":
             p = media_mod.wave_path(mid)
+        elif kind == "r":  # voix robot (aperçu) : /r/<id>.<voix>
+            parts_v = rest.split(".")
+            p = media_mod.voice_path(mid, parts_v[1]) if len(parts_v) > 1 and parts_v[1].isalpha() else Path("")
         elif kind == "i":  # image d'origine (aperçu des photos)
             p = Path(self.library.items[mid]["path"])
         else:

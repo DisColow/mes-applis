@@ -185,7 +185,12 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
             idx = n_in
             n_in += 1
         if want_video:
-            v = (f"[{idx}:v:0]setpts=(PTS-STARTPTS)/{speed:.4f},"
+            src = f"[{idx}:v:0]"
+            blur = blur_chain(i, c, m, src, length * speed, wd)
+            if blur:
+                graph.extend(blur[0])
+                src = blur[1]
+            v = (f"{src}setpts=(PTS-STARTPTS)/{speed:.4f},"
                  f"{fit_filter(c.get('fit'), W, H)},fps={fps:g},"
                  f"format=yuv420p,trim=duration={_f(length)}")
             if fin > 0:
@@ -196,6 +201,8 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
         vol = 0.0 if c.get("mute") else float(c.get("volume", 1.0)) * track_volume(project, "video")
         if m["kind"] == "video" and m.get("has_audio") and vol > 0:
             a = f"[{idx}:a:0]asetpts=PTS-STARTPTS,aresample={SR},aformat=sample_fmts=fltp:channel_layouts=stereo"
+            if voice_filter(c.get("voice")):
+                a += "," + voice_filter(c.get("voice"))
             tempo = _atempo(speed)
             if tempo:
                 a += "," + tempo
@@ -233,6 +240,8 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
         vol = 0.0 if mu.get("mute") else float(mu.get("volume", 1.0)) * track_volume(project, "music")
         a = (f"[{idx}:a:0]asetpts=PTS-STARTPTS,aresample={SR},"
              f"aformat=sample_fmts=fltp:channel_layouts=stereo,volume={vol:.3f}")
+        if voice_filter(mu.get("voice")):
+            a += "," + voice_filter(mu.get("voice"))
         fin = min(float(mu.get("fade_in") or 0), length / 2)
         fout = min(float(mu.get("fade_out") or 0), length / 2)
         if fin > 0:
@@ -309,6 +318,100 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
     args += list(extra_out or [])
     args += ["-progress", "pipe:1", "-nostats", "-loglevel", "error", str(out_path)]
     return args, total
+
+
+# --- Anonymisation : voix robot et flou des visages ---------------------------------------------
+VOICES = {  # nom : (hauteur de la voix, libellé)
+    "robot": (0.9, "Robot"),
+    "grave": (0.72, "Robot grave"),
+    "aigu": (1.35, "Robot aigu"),
+}
+
+
+def voice_filter(voice) -> str:
+    """Voix robot : hauteur changée (pour ne pas reconnaître la personne), puis « robotisée »
+    (on garde l'énergie de chaque fréquence en supprimant la phase : timbre métallique)."""
+    if voice not in VOICES:
+        return ""
+    k = VOICES[voice][0]
+    pitch = f"asetrate={SR}*{k},aresample={SR},{_atempo(1 / k)}"
+    robot = ("afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)'"
+             ":win_size=512:overlap=0.75")
+    return f"{pitch},{robot},volume=1.5,alimiter=limit=0.95:level=false"
+
+
+BLUR_STEP = 1 / 15   # le flou suit le visage 15 fois par seconde
+
+
+def blur_boxes(tracks: list, margin: float, sw: int, sh: int, t0: float, dur: float, still: bool):
+    """Pour chaque visage : taille fixe de la zone floue (en pixels) et positions dans le temps.
+
+    Renvoie [(largeur, hauteur, [(t, x, y) ou (t, None, None) si absent, …]), …].
+    """
+    from .faces import box_at
+    out = []
+    for tr in tracks:
+        samples = tr.get("samples") or []
+        if not samples:
+            continue
+        cw = min(sw, max(8, max(s[3] for s in samples) * sw * (1 + 2 * margin)))
+        # Le détecteur encadre le visage sans le haut du front : un peu plus haut que large.
+        ch = min(sh, max(8, max(s[4] for s in samples) * sh * (1.2 + 2 * margin)))
+        cw, ch = int(cw) // 2 * 2, int(ch) // 2 * 2
+        pos = []
+        steps = 1 if still else int(dur / BLUR_STEP) + 2
+        for k in range(steps):
+            t = k * BLUR_STEP
+            b = samples[0][1:5] if still else box_at(samples, t0 + t)
+            if b is None:
+                pos.append((t, None, None))
+                continue
+            cx, cy = (b[0] + b[2] / 2) * sw, (b[1] + b[3] * 0.4) * sh
+            x = int(min(max(0, cx - cw / 2), sw - cw))
+            y = int(min(max(0, cy - ch / 2), sh - ch))
+            pos.append((t, x, y))
+        out.append((cw, ch, pos))
+    return out
+
+
+def blur_chain(i: int, c: dict, m: dict, src: str, dur: float, wd: Path):
+    """Filtres qui floutent les visages choisis d'un élément ; None s'il n'y en a pas."""
+    bl = c.get("blur") or {}
+    tracks = bl.get("tracks") or []
+    sw, sh = int(m.get("width") or 0), int(m.get("height") or 0)
+    if not tracks or not sw or not sh:
+        return None
+    boxes = blur_boxes(tracks, float(bl.get("margin", 0.35)), sw, sh,
+                       float(c.get("in") or 0), dur, m.get("kind") == "image")
+    if not boxes:
+        return None
+    lines, cmds = [], []
+    n = len(boxes)
+    first = []
+    for k, (cw, ch, pos) in enumerate(boxes):
+        p0 = next(((x, y) for _, x, y in pos if x is not None), (0, 0))
+        first.append(p0)
+        for t, x, y in pos:
+            if x is None:  # visage absent : la zone floue sort de l'image
+                cmds.append(f"{t:.3f} overlay@o{i}_{k} x {-4 * sw}, overlay@o{i}_{k} y {-4 * sh};")
+            else:
+                cmds.append(f"{t:.3f} crop@b{i}_{k} x {x}, crop@b{i}_{k} y {y}, "
+                            f"overlay@o{i}_{k} x {x}, overlay@o{i}_{k} y {y};")
+    f = wd / f"visages{i}.txt"
+    f.write_text("\n".join(cmds) + "\n", encoding="utf-8")
+    labels = "".join(f"[bs{i}_{k}]" for k in range(n + 1))
+    lines.append(f"{src}setpts=PTS-STARTPTS,sendcmd=f={_esc_path(str(f))},split={n + 1}{labels}")
+    strength = {"leger": 8, "fort": 4}.get(bl.get("strength"), 4)  # fraction de la zone
+    cur = f"[bs{i}_0]"
+    for k, (cw, ch, pos) in enumerate(boxes):
+        x0, y0 = first[k]
+        lines.append(f"[bs{i}_{k + 1}]crop@b{i}_{k}=w={cw}:h={ch}:x={x0}:y={y0},"
+                     f"boxblur=luma_radius='min(w,h)/{strength * 2}':luma_power=4:"
+                     f"chroma_radius='min(cw,ch)/{strength * 2}':chroma_power=4[bq{i}_{k}]")
+        nxt = f"[bo{i}_{k}]"
+        lines.append(f"{cur}[bq{i}_{k}]overlay@o{i}_{k}=x={x0}:y={y0}:eval=frame{nxt}")
+        cur = nxt
+    return lines, cur
 
 
 _FF_MAJOR: dict[str, int] = {}

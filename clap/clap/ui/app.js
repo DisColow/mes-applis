@@ -208,6 +208,185 @@ function detachAudio(c) {
   toast("Le son est maintenant sur la piste Son : déplace-le, coupe-le ou règle son volume à part");
 }
 
+/* ---------- Anonymisation : flou des visages, voix robot ---------- */
+const VOICES = [[undefined, "Normale"], ["robot", "Robot"], ["grave", "Robot grave"], ["aigu", "Robot aigu"]];
+const faceCache = {};   // résultats d'analyse par média
+let facesFor = null;    // élément en cours de réglage
+function voiceSrc(m, voice) {
+  m._voices = m._voices || {};
+  if (m._voices[voice] === true) return `${S.base}/r/${m.id}.${voice}`;
+  if (m._voices[voice] !== "wait") {
+    m._voices[voice] = "wait";
+    api.voice_preview(m.id, voice).then((r) => {
+      if (r.ready) { m._voices[voice] = true; syncMusic(S.playing); }
+      else toast("Préparation de la voix robot pour l'aperçu…");
+    });
+  }
+  return null;
+}
+/* Son « voix robot » des vidéos : joué à part, calé sur la vidéo. */
+function syncVoices(playing) {
+  const seg = segAt(S.t);
+  const want = new Set();
+  for (const sg of segments()) {
+    if (!sg.c.voice || !sg.m.has_audio || sg.c.mute) continue;
+    const key = "v:" + sg.c.id;
+    want.add(key);
+    const src = voiceSrc(sg.m, sg.c.voice);
+    let a = audios.get(key);
+    if (!src) { if (a && !a.paused) a.pause(); continue; }
+    if (!a) { a = new Audio(); a.preload = "auto"; audios.set(key, a); }
+    if (a.dataset.src !== src) { a.src = src; a.dataset.src = src; }
+    const here = seg && seg.c.id === sg.c.id;
+    a.volume = clamp((sg.c.volume ?? 1) * trackVol("video"), 0, 1);
+    a.playbackRate = sg.c.speed || 1;
+    if (playing && here) {
+      const target = (sg.c.in || 0) + (S.t - sg.start) * (sg.c.speed || 1);
+      if (Math.abs(a.currentTime - target) > 0.25) try { a.currentTime = target; } catch (_) { /* */ }
+      if (a.paused) a.play().catch(() => {});
+    } else if (!a.paused) a.pause();
+  }
+  for (const [k, a] of audios) if (k.startsWith("v:") && !want.has(k)) { a.pause(); audios.delete(k); }
+}
+/* Position de l'image de la vidéo dans le cadre de l'aperçu (selon Entière / Remplir / Étirer). */
+function videoRect(c, m) {
+  const st = $("#stage"), SW = st.clientWidth, SH = st.clientHeight;
+  const kx0 = SW / m.width, ky0 = SH / m.height;
+  let kx, ky;
+  if (c.fit === "etirer") { kx = kx0; ky = ky0; } else { kx = ky = (c.fit === "remplir" ? Math.max : Math.min)(kx0, ky0); }
+  return { x: (SW - m.width * kx) / 2, y: (SH - m.height * ky) / 2, kx, ky };
+}
+function boxAt(samples, t) {
+  const PAD = 0.3, GAP = 1.0;
+  if (!samples.length || t < samples[0][0] - PAD || t > samples[samples.length - 1][0] + PAD) return null;
+  if (t <= samples[0][0]) return samples[0].slice(1);
+  for (let i = 0; i < samples.length - 1; i++) {
+    const a = samples[i], b = samples[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      if (b[0] - a[0] > GAP + 1e-6) return t - a[0] <= PAD ? a.slice(1) : b[0] - t <= PAD ? b.slice(1) : null;
+      const k = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0;
+      return [1, 2, 3, 4].map((j) => a[j] + (b[j] - a[j]) * k);
+    }
+  }
+  return samples[samples.length - 1].slice(1);
+}
+function renderBlur() {
+  const layer = $("#blurLayer");
+  layer.innerHTML = "";
+  const seg = segAt(S.t);
+  if (!seg || !seg.c.blur || !seg.c.blur.tracks?.length || !seg.m.width) return;
+  const { c, m } = seg;
+  const r = videoRect(c, m);
+  const ts = (c.in || 0) + (S.t - seg.start) * (c.speed || 1);
+  const mg = c.blur.margin ?? 0.35;
+  for (const tr of c.blur.tracks) {
+    const smp = tr.samples || [];
+    const b = m.kind === "image" ? smp[0]?.slice(1) : boxAt(smp, ts);
+    if (!b) continue;
+    const cw = Math.min(m.width, Math.max(...smp.map((x) => x[3])) * m.width * (1 + 2 * mg));
+    const ch = Math.min(m.height, Math.max(...smp.map((x) => x[4])) * m.height * (1.2 + 2 * mg));
+    const cx = (b[0] + b[2] / 2) * m.width, cy = (b[1] + b[3] * 0.4) * m.height;
+    const x = clamp(cx - cw / 2, 0, m.width - cw), y = clamp(cy - ch / 2, 0, m.height - ch);
+    const d = el("div", "blurbox" + (S.sel?.id === c.id ? " sel" : ""));
+    Object.assign(d.style, { left: r.x + x * r.kx + "px", top: r.y + y * r.ky + "px", width: cw * r.kx + "px", height: ch * r.ky + "px" });
+    d.style.setProperty("--bl", Math.max(6, Math.min(cw * r.kx, ch * r.ky) / (c.blur.strength === "leger" ? 16 : 7)) + "px");
+    layer.appendChild(d);
+  }
+}
+async function openFaces(item) {
+  const m = M(item.media);
+  facesFor = item.id;
+  $("#facesDlg").hidden = false;
+  if (faceCache[m.id]) return showFaces(faceCache[m.id]);
+  $("#facesRun").hidden = false; $("#facesChoose").hidden = true;
+  $("#facesBar").style.width = "0%"; $("#facesText").textContent = "Démarrage…";
+  const r = await api.faces_analyse(m.id);
+  if (!r.ok) { $("#facesDlg").hidden = true; toast(r.message, true); }
+}
+function onFaces(d) {
+  if (d.state === "progress") {
+    const [a, b] = d.step === "download" ? [0, 0.4] : [0.4, 1];
+    $("#facesBar").style.width = ((a + (b - a) * d.progress) * 100).toFixed(1) + "%";
+    $("#facesText").textContent = d.text;
+  } else if (d.state === "done") {
+    faceCache[d.media] = d.result;
+    if (!$("#facesDlg").hidden) showFaces(d.result);
+  } else if (d.state === "cancelled") {
+    $("#facesDlg").hidden = true;
+  } else if (d.state === "error") {
+    $("#facesDlg").hidden = true;
+    toast("Recherche des visages impossible : " + d.message, true);
+  }
+}
+function showFaces(res) {
+  const item = S.P.clips.find((c) => c.id === facesFor);
+  if (!item) { $("#facesDlg").hidden = true; return; }
+  const m = M(item.media);
+  $("#facesRun").hidden = true; $("#facesChoose").hidden = false;
+  const a = item.in || 0, b = m.kind === "image" ? 1e9 : (item.out ?? m.duration);
+  // Seulement les visages présents dans l'extrait utilisé.
+  const tracks = res.tracks.filter((t) => m.kind === "image" || (t.end >= a - 0.3 && t.start <= b + 0.3));
+  const chosen = new Set((item.blur?.tracks || []).map((t) => t.id));
+  const fresh = !item.blur;
+  const list = $("#facesList");
+  list.innerHTML = "";
+  $("#facesIntro").textContent = tracks.length
+    ? `${tracks.length} visage${tracks.length > 1 ? "s" : ""} trouvé${tracks.length > 1 ? "s" : ""}. Coche ceux à flouter (par exemple une seule personne) :`
+    : "Aucun visage trouvé dans cet extrait.";
+  for (const t of tracks) {
+    const on = fresh || chosen.has(t.id);
+    const btn_ = el("button", "face" + (on ? " on" : ""));
+    btn_.dataset.id = t.id;
+    btn_.innerHTML = `<img src="${t.thumb || ""}" alt=""><span class="ck">${on ? "☑ Flouter" : "☐ Garder"}</span>`
+      + (m.kind === "image" ? "" : `<span>${fmt(Math.max(a, t.start), 0)} → ${fmt(Math.min(b, t.end), 0)}</span>`);
+    btn_.onclick = () => { const v = !btn_.classList.contains("on"); btn_.classList.toggle("on", v); btn_.querySelector(".ck").textContent = v ? "☑ Flouter" : "☐ Garder"; };
+    list.appendChild(btn_);
+  }
+  $("#facesMargin").value = item.blur?.margin ?? 0.35;
+  const stg = item.blur?.strength || "fort";
+  document.querySelectorAll("#facesStrength button").forEach((x) => x.classList.toggle("on", x.dataset.v === stg));
+  $("#facesApply").disabled = !tracks.length;
+}
+function applyFaces() {
+  const item = S.P.clips.find((c) => c.id === facesFor);
+  const res = faceCache[item && item.media];
+  if (!item || !res) return;
+  const ids = new Set([...document.querySelectorAll("#facesList .face.on")].map((x) => x.dataset.id));
+  checkpoint();
+  const tracks = res.tracks.filter((t) => ids.has(t.id)).map((t) => ({ id: t.id, start: t.start, end: t.end, samples: t.samples }));
+  if (tracks.length) {
+    item.blur = { tracks, margin: +$("#facesMargin").value, strength: document.querySelector("#facesStrength .on")?.dataset.v || "fort" };
+  } else delete item.blur;
+  $("#facesDlg").hidden = true;
+  changed();
+  toast(tracks.length ? `${tracks.length} visage${tracks.length > 1 ? "s" : ""} flouté${tracks.length > 1 ? "s" : ""}` : "Aucun visage flouté");
+}
+function anonSection(box, item, isClip, m) {
+  const sec = el("div", "anon");
+  sec.appendChild(el("h4", "", "Anonymiser"));
+  if (isClip && m.has_video) {
+    const r = el("div", "row");
+    const n = item.blur?.tracks?.length || 0;
+    if (n) {
+      r.appendChild(btn("🙈 Modifier", () => openFaces(item), "Choisir d'autres visages, la taille de la zone ou la force du flou"));
+      r.appendChild(btn("Retirer le flou", () => { checkpoint(); delete item.blur; changed(); }));
+    } else {
+      r.appendChild(btn("🙈 Flouter des visages", () => openFaces(item), "Trouve les visages et les floute en suivant leurs mouvements"));
+    }
+    sec.appendChild(field(n ? `Visages : ${n} flouté${n > 1 ? "s" : ""}` : "Visages", r));
+  }
+  if (m.has_audio) {
+    const chips = el("div", "chips");
+    for (const [v, n] of VOICES) {
+      const b = btn(n, () => { checkpoint(); if (v) item.voice = v; else delete item.voice; changed(); syncMusic(S.playing); });
+      if ((item.voice || undefined) === v) b.classList.add("on");
+      chips.appendChild(b);
+    }
+    sec.appendChild(field("Voix", chips));
+  }
+  if (sec.children.length > 1) box.appendChild(sec);
+}
+
 /* ---------- Aperçu ---------- */
 const V = [$("#vA"), $("#vB")];
 let cur = 0;                 // élément vidéo affiché
@@ -283,7 +462,7 @@ function showFrame(t, forceSeek = true) {
         try { v.currentTime = target; } catch (_) { /* pas encore chargé */ }
       }
       v.playbackRate = c.speed || 1;
-      v.muted = !!c.mute;
+      v.muted = !!c.mute || !!(c.voice && m.has_audio);
       v.volume = clamp((c.volume ?? 1) * trackVol("video"), 0, 1);
       v.style.objectFit = FIT_CSS[c.fit] || "contain";
       V[1 - cur].classList.remove("show");
@@ -313,11 +492,13 @@ function preloadNext(seg) {
 }
 function syncMusic(playing) {
   const ids = new Set(S.P.music.map((x) => x.id));
-  for (const [id, a] of audios) if (!ids.has(id)) { a.pause(); audios.delete(id); }
+  for (const [id, a] of audios) if (!id.startsWith("v:") && !ids.has(id)) { a.pause(); audios.delete(id); }
+  syncVoices(playing);
   for (const mu of S.P.music) {
     const m = M(mu.media);
-    const src = playableSrc(m);
-    if (!src) continue;
+    let src = playableSrc(m);
+    if (src && mu.voice) src = voiceSrc(m, mu.voice);
+    if (!src) { const a0 = audios.get(mu.id); if (a0 && !a0.paused) a0.pause(); continue; }
     let a = audios.get(mu.id);
     if (!a) { a = new Audio(); a.preload = "auto"; audios.set(mu.id, a); }
     if (a.dataset.src !== src) { a.src = src; a.dataset.src = src; }
@@ -398,6 +579,7 @@ function seek(t) {
   updatePlayhead(true);
 }
 function renderTexts() {
+  renderBlur();
   const layer = $("#textLayer");
   layer.innerHTML = "";
   const H = $("#stage").clientHeight;
@@ -508,6 +690,7 @@ function renderTimeline() {
     if (s.c.speed && s.c.speed !== 1) d.appendChild(el("span", "spd", `×${s.c.speed}`));
     if (s.m.kind === "video" && (s.c.mute || !s.m.has_audio)) d.classList.add("muted");
     if (showWaves && s.m.kind === "video") d.appendChild(videoWave(s));
+    if (s.c.blur || s.c.voice) d.appendChild(el("span", "anon-badge", (s.c.blur ? "🙈" : "") + (s.c.voice ? "🤖" : "")));
     tMain.appendChild(d);
   }
   for (const mu of S.P.music) {
@@ -889,6 +1072,7 @@ function renderInspector() {
   const len = clipLen(item);
   box.appendChild(slider(isClip ? "Fondu au début (depuis le noir)" : "Fondu au début", 0, Math.min(5, len / 2), 0.1, () => item.fade_in || 0, (v) => { item.fade_in = v; }, (v) => v.toFixed(1) + " s"));
   box.appendChild(slider(isClip ? "Fondu à la fin (vers le noir)" : "Fondu à la fin", 0, Math.min(5, len / 2), 0.1, () => item.fade_out || 0, (v) => { item.fade_out = v; }, (v) => v.toFixed(1) + " s"));
+  anonSection(box, item, isClip, m);
   const nav = el("div", "row");
   nav.appendChild(btn("⇤ Aller au début", () => goItem("start"), "Placer la tête de lecture au début de cet élément (Maj+Origine)"));
   nav.appendChild(btn("Aller à la fin ⇥", () => goItem("end"), "Placer la tête de lecture à la fin de cet élément (Maj+Fin)"));
@@ -1360,6 +1544,12 @@ window.clapEvent = (event, data) => {
   } else if (event === "export") onExport(data);
   else if (event === "ffmpeg") onFfmpeg(data);
   else if (event === "subs") onSubs(data);
+  else if (event === "faces") onFaces(data);
+  else if (event === "voice") {
+    const m = M(data.media);
+    if (m) { m._voices = m._voices || {}; m._voices[data.voice] = data.ready ? true : "fail"; syncMusic(S.playing); }
+    if (data.ready) toast("Voix robot prête pour l'aperçu"); else toast("Voix robot : aperçu impossible", true);
+  }
 };
 
 /* ---------- Divers ---------- */
@@ -1410,6 +1600,10 @@ function bind() {
   $("#bDelete").onclick = deleteSel;
   $("#bText").onclick = addText;
   $("#bSubs").onclick = openSubs;
+  $("#facesStop").onclick = () => { api.faces_cancel(); $("#facesDlg").hidden = true; };
+  $("#facesCancel").onclick = () => ($("#facesDlg").hidden = true);
+  $("#facesApply").onclick = applyFaces;
+  document.querySelectorAll("#facesStrength button").forEach((b) => (b.onclick = () => document.querySelectorAll("#facesStrength button").forEach((x) => x.classList.toggle("on", x === b))));
   $("#subsGo").onclick = startSubs;
   $("#subsClose").onclick = () => ($("#subsDlg").hidden = true);
   $("#subsStop").onclick = () => api.subtitles_cancel();
@@ -1441,7 +1635,8 @@ function bind() {
     if (tag === "textarea" || (tag === "input" && !["range", "checkbox", "color"].includes(e.target.type)) || tag === "select") return;
     const k = e.key.toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
-    if (!$("#exportDlg").hidden || !$("#setup").hidden || !$("#subsDlg").hidden) {
+    if (!$("#exportDlg").hidden || !$("#setup").hidden || !$("#subsDlg").hidden || !$("#facesDlg").hidden) {
+      if (k === "escape" && !$("#facesChoose").hidden) $("#facesDlg").hidden = true;
       if (k === "escape" && !$("#exChoose").hidden) $("#exportDlg").hidden = true;
       if (k === "escape" && !$("#subsChoose").hidden) $("#subsDlg").hidden = true;
       return;

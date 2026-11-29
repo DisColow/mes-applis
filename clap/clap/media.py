@@ -195,6 +195,27 @@ def make_proxy(info: dict) -> Path | None:
     return None
 
 
+def voice_path(mid: str, voice: str) -> Path:
+    return cache_dir() / f"{mid}.voix-{voice}.m4a"
+
+
+def make_voice(info: dict, voice: str) -> Path | None:
+    """Son du média avec la voix robot, pour l'aperçu (l'export applique le filtre lui-même)."""
+    from .export import voice_filter
+    out = voice_path(info["id"], voice)
+    if out.exists() or not info.get("has_audio") or not voice_filter(voice):
+        return out if out.exists() else None
+    tmp = out.with_name(out.stem + ".part.m4a")
+    r = tools.run([tools.ffmpeg(), "-v", "error", "-y", "-i", info["path"], "-vn",
+                   "-af", "aresample=48000,aformat=channel_layouts=stereo," + voice_filter(voice),
+                   "-c:a", "aac", "-b:a", "128k", str(tmp)], timeout=None)
+    if r.returncode == 0 and tmp.exists():
+        tmp.replace(out)
+        return out
+    tmp.unlink(missing_ok=True)
+    return None
+
+
 class Library:
     """Médias connus de la session, et préparation en arrière-plan (vignettes, aperçus)."""
 

@@ -21,6 +21,8 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | **Séparer le son d'une vidéo** | Bouton « 🔊 Séparer le son » d'une vidéo sélectionnée : son son passe sur la piste Son, la vidéo devient muette. On peut alors le décaler, le couper, le rallonger ou le baisser indépendamment de l'image (par exemple garder la voix sur la photo suivante). |
 | **Format de la vidéo** | Le montage prend la taille de la 1re vidéo, ou celle qu'on choisit : bouton « 📐 Prendre sa taille » sur n'importe quel élément de la frise (la vidéo exportée aura exactement ses dimensions), ou format tout fait — paysage 16:9, portrait 9:16 (Shorts, Reels, TikTok), carré, 4:5, 4:3 — dans le panneau de droite quand rien n'est sélectionné. Pour chaque vidéo ou photo, « Dans le cadre » : **Entière** (bandes noires), **Remplir** (recadre les bords) ou **Étirer**. |
 | **Volume des pistes** | À gauche de la frise, chaque piste qui fait du son (Vidéo et Son) a son curseur de volume (0 à 200 %) et son bouton 🔊 pour la rendre muette d'un coup, en plus du volume de chaque élément. Pratique pour baisser toute la musique sous les voix. |
+| **Anonymiser : flouter des visages** | Sur une vidéo ou une photo, « 🙈 Flouter des visages » : Clap cherche les visages (8 fois par seconde), les suit quand la personne bouge, et montre une vignette de chaque visage trouvé. On coche ceux à flouter (tous, ou un seul individu), on règle la taille de la zone et la force du flou (fort = illisible). Le flou suit le visage dans l'aperçu et à l'export ; il est gardé un moment si le visage disparaît brièvement (tête tournée). |
+| **Anonymiser : voix robot** | Sur une vidéo ou un son : voix **Robot**, **Robot grave** ou **Robot aigu** (hauteur changée puis timbre métallique), audible dans l'aperçu et appliquée à l'export. Indépendant du flou : l'un, l'autre ou les deux. Une pastille 🙈 / 🤖 le rappelle dans la frise. |
 | **Réglages d'une vidéo** | Vitesse (×0,25 à ×4, le son suit sans devenir aigu), volume jusqu'à 200 %, couper le son, fondu depuis / vers le noir. |
 | **Aperçu** | Lecture fluide du montage avec la musique et les textes, image par image avec les flèches. Les formats que l'aperçu ne lit pas (AVI, WMV, son AC3…) sont convertis en arrière-plan en copie légère, **seulement pour l'aperçu** : l'export repart toujours du fichier d'origine. |
 | **Export vidéo** | MP4 (H.264/AAC, se lit partout), MKV ou WebM ; taille d'origine, 4K, 1080p, 720p ou 480p ; qualité rapide / normale / haute. Barre de progression, temps restant, annulation. |
@@ -36,7 +38,8 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | ![Sous-titres](docs/sous-titres.png) **Sous-titres automatiques** : style, langue, précision | ![Reconnaissance](docs/sous-titres-en-cours.png) **Whisper au travail** |
 | ![Un mot par sous-titre](docs/sous-titres-mot.png) **Style « Un mot par sous-titre »** | ![Phrases](docs/sous-titres-phrases.png) **Style « Phrases »**, un sous-titre sélectionné |
 | ![Son séparé](docs/son-separe.png) **Son séparé** de la 1re vidéo, décalé sur la piste Son ; volume des pistes à gauche | ![Portrait](docs/format-portrait.png) **Format portrait 9:16**, vidéo en mode « Remplir » |
-| ![Format d'un élément](docs/format-element.png) **Montage à la taille d'un élément** (640 × 480) | |
+| ![Format d'un élément](docs/format-element.png) **Montage à la taille d'un élément** (640 × 480) | ![Choix des visages](docs/visages-choix.png) **Flouter des visages** : on coche ceux à flouter |
+| ![Anonymiser](docs/anonymiser.png) **Visage flouté qui suit la personne**, voix « Robot grave » | |
 | ![Export](docs/export.png) **Exporter en vidéo** | ![Export audio](docs/export-audio.png) **…ou seulement le son** |
 | ![Export en cours](docs/export-en-cours.png) **Export en cours** | ![Export fini](docs/export-fini.png) **Terminé** : ouvrir le fichier ou son dossier |
 
@@ -60,6 +63,9 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
    | Rapide | base | 142 Mo | ~5× plus vite que la vidéo |
    | Précis (conseillé) | small | 466 Mo | à peu près la durée de la vidéo ou moins |
    | Très précis | medium | 1,5 Go | plusieurs fois la durée de la vidéo |
+5. Pour flouter des visages, la première utilisation télécharge le moteur de détection
+   (OpenCV et numpy depuis PyPI, ≈ 50 Mo, plus le modèle YuNet de 230 Ko depuis GitHub), une
+   seule fois, dans `%LOCALAPPDATA%\Clap\visages`. La recherche se fait sur l'ordinateur.
 
 Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, déjà présent).
 
@@ -97,6 +103,12 @@ Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, d
   aussi. Une vidéo accélérée ou ralentie doit repasser en vitesse normale pour séparer son son.
 - Les volumes au-delà de 100 % ne s'entendent qu'à l'export (l'aperçu plafonne à 100 %).
 - Les textes utilisent la police Segoe UI gras de Windows.
+- Flou des visages : la détection peut rater un visage très de profil, très petit, caché ou
+  dans le noir. **Regarde l'aperçu avant de publier** une vidéo anonymisée : la zone floue y est
+  visible. Si un passage est raté, agrandis la zone ou coupe ce passage. La zone floue est un
+  rectangle de taille fixe (la plus grande taille du visage dans la vidéo).
+- Voix robot : elle rend la voix difficile à reconnaître, mais n'est pas une garantie absolue
+  (le débit, les mots et l'accent restent).
 - Sous-titres automatiques : Whisper tourne sur le processeur (pas sur la carte graphique) ;
   le calage mot à mot est précis à environ un dixième de seconde près. Avec beaucoup de musique
   ou plusieurs personnes qui parlent en même temps, il peut se tromper : chaque sous-titre se
@@ -116,6 +128,8 @@ clap/
 │   ├── project.py       format du projet .clap, durées
 │   ├── ffmpeg_setup.py  téléchargement de FFmpeg au premier lancement
 │   ├── subtitles.py     sous-titres Whisper : téléchargement, reconnaissance, styles
+│   ├── faces.py         visages : téléchargement d'OpenCV, détection YuNet, suivi
+│   ├── selftest.py      auto-test de l'exe compilé (Clap.exe --selftest), lancé par la CI
 │   └── ui/              interface HTML/CSS/JS (aperçu, frise, réglages, export)
 ├── tests/               tests pytest (dont de vrais exports avec FFmpeg)
 ├── tools/               icône, fiche de version de l'exe, serveur de développement
@@ -134,7 +148,16 @@ Les sous-titres : le son du montage est rendu en WAV 16 kHz mono, puis `whisper-
 avec `-ml 1 -sow -oj` (un mot par segment, sortie JSON avec les temps en millisecondes) ;
 `subtitles.py` regroupe ensuite les mots selon le style (ponctuation, silences de plus de
 0,7 s, longueur de ligne, durée maximale). Sur la CI Windows, un test fait dire une phrase à la
-voix de synthèse de Windows et vérifie que le vrai Whisper la retrouve, mot par mot. FFmpeg n'est pas inclus dans
+voix de synthèse de Windows et vérifie que le vrai Whisper la retrouve, mot par mot.
+
+Le flou des visages : la vidéo est lue 8 images par seconde, chaque image passe dans le
+détecteur YuNet (OpenCV), et les détections proches d'une image à l'autre forment des pistes
+(un visage qui bouge). À l'export, chaque visage choisi est découpé (`crop`), flouté (`boxblur`)
+et recollé (`overlay`) ; sa position est mise à jour 15 fois par seconde par un fichier de
+commandes (`sendcmd`). La voix robot : `asetrate` (hauteur) puis `afftfilt` (phase supprimée).
+Sur la CI, une vidéo de test (photo « astronaut », domaine public, qui se déplace) vérifie que
+le visage est trouvé, suivi et vraiment flouté, puis l'exe compilé est lancé en auto-test
+avec un dossier de données vide : il doit télécharger OpenCV lui-même, flouter et exporter. FFmpeg n'est pas inclus dans
 l'exe pour qu'il reste petit (environ 13 Mo) et démarre vite.
 
 ### Lancer et tester

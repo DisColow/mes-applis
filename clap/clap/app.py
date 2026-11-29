@@ -22,6 +22,10 @@ def ui_dir() -> Path:
 
 
 def main() -> None:
+    if "--selftest" in sys.argv:
+        from .selftest import run
+        i = sys.argv.index("--selftest")
+        sys.exit(run(sys.argv[i + 1], sys.argv[i + 2]))
     import webview
 
     api = Api()
