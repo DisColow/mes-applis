@@ -256,8 +256,7 @@ class ClockView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
         if (arcText.textSize < 8 * dp) return
         val arcLen = (Math.toRadians(sweep.toDouble()) * r).toFloat() - 10 * dp
         if (arcLen < arcText.textSize * 2) return
-        val text = TextUtils.ellipsize(p.event.title, arcText, arcLen, TextUtils.TruncateAt.END).toString()
-        if (text.length < 2 || text == "…") return
+        val text = fit(p.event.title, arcLen) ?: return
 
         val bg = p.event.color
         arcText.color = (if (luminance(bg) > 0.6f) 0xFF1A1A1A.toInt() else Color.WHITE)
@@ -276,6 +275,16 @@ class ClockView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
         val tw = arcText.measureText(text)
         val totalLen = (Math.toRadians(sweep.toDouble()) * rPath).toFloat()
         canvas.drawTextOnPath(text, path, (totalLen - tw) / 2, 0f, arcText)
+    }
+
+    /** Le titre, raccourci avec « … » pour tenir dans [maxW] pixels, ou null s'il ne reste presque rien. */
+    private fun fit(title: String, maxW: Float): String? {
+        if (arcText.measureText(title) <= maxW) return title
+        val room = maxW - arcText.measureText("…")
+        if (room <= 0f) return null
+        val n = arcText.breakText(title, true, room, null)
+        val cut = title.take(n).trimEnd()
+        return if (cut.length < 2) null else "$cut…"
     }
 
     private fun drawNow(canvas: Canvas) {
