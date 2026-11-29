@@ -62,6 +62,7 @@
     <button id="bSplit" title="Couper à la tête de lecture (S)">✂ Couper</button>
     <button id="bDelete" title="Supprimer l'élément sélectionné (Suppr)">🗑 Supprimer</button>
     <button id="bText" title="Ajouter un texte à la tête de lecture (T)">T Texte</button>
+    <button id="bSubs" title="Créer automatiquement les sous-titres avec Whisper">💬 Sous-titres auto</button>
     <span class="sep"></span>
     <label class="zoom">Zoom <input type="range" id="zoom" min="0" max="100" value="40"></label>
     <button id="bWaves" class="toggle" title="Afficher ou masquer le son des vidéos dans la frise">〰 Son des vidéos</button>
@@ -138,6 +139,45 @@
         <button id="exShow">Afficher dans le dossier</button>
         <button class="primary" id="exOpen">Ouvrir</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="subsDlg" hidden>
+  <div class="card wide">
+    <div id="subsChoose">
+      <h2>Sous-titres automatiques</h2>
+      <p class="muted intro">Whisper écoute le son du montage et écrit les sous-titres. Tout se passe
+        sur ton ordinateur : rien n'est envoyé sur Internet.</p>
+      <div class="styles" id="subsStyles"></div>
+      <div class="form">
+        <label>Langue parlée <select id="subsLang"></select></label>
+        <label>Précision <select id="subsModel"></select></label>
+        <label>Position
+          <select id="subsPos">
+            <option value="style">Conseillée pour ce style</option>
+            <option value="0.9">En bas</option>
+            <option value="0.5">Au milieu</option>
+            <option value="0.1">En haut</option>
+          </select>
+        </label>
+        <div class="frow"><span>Apparence</span><span class="row"><input type="color" id="subsColor" value="#ffffff" title="Couleur du texte">
+          <label class="check"><input type="checkbox" id="subsUpper"> MAJUSCULES</label>
+          <label class="check"><input type="checkbox" id="subsBox"> Fond sombre</label></span></div>
+        <div class="frow"><span>Musique</span><label class="check"><input type="checkbox" id="subsNoMusic" checked> Ne pas écouter la piste Son (conseillé)</label></div>
+      </div>
+      <p class="muted" id="subsNote"></p>
+      <div class="actions">
+        <button id="subsClose">Fermer</button>
+        <button id="subsRestyle" hidden title="Refaire les sous-titres avec ce style, sans relancer la reconnaissance">Changer seulement le style</button>
+        <button class="primary" id="subsGo">Générer les sous-titres</button>
+      </div>
+    </div>
+    <div id="subsRun" hidden>
+      <h2 id="subsRunTitle">Création des sous-titres…</h2>
+      <div class="progress big"><div id="subsBar"></div></div>
+      <p class="muted" id="subsRunText"></p>
+      <div class="actions"><button id="subsStop">Annuler</button></div>
     </div>
   </div>
 </div>

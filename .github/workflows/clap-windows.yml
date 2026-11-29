@@ -35,8 +35,25 @@ jobs:
       - name: FFmpeg pour les tests
         run: choco install ffmpeg -y --no-progress
 
+      # Une phrase dite par la voix de synthèse de Windows, pour tester le vrai Whisper
+      # (Clap télécharge whisper.cpp et le petit modèle « tiny » pendant le test).
+      - name: Voix de test pour Whisper
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $wav = Join-Path $env:RUNNER_TEMP "voix.wav"
+          $mp4 = Join-Path $env:RUNNER_TEMP "voix.mp4"
+          $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $s.Rate = -2
+          $s.SetOutputToWaveFile($wav)
+          $s.Speak("Hello everyone. This is a test of automatic subtitles. Each word becomes one subtitle.")
+          $s.Dispose()
+          ffmpeg -v error -y -f lavfi -i "color=c=navy:s=640x360:r=25" -i $wav -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac $mp4
+          if ($LASTEXITCODE -eq 0) { "CLAP_REAL_WHISPER=$mp4" >> $env:GITHUB_ENV }
+
       - name: Tests
-        run: python -m pytest -q tests
+        run: python -m pytest -q -rs tests
 
       # Le chargeur fourni tout fait avec PyInstaller est partagé par énormément de logiciels
       # malveillants (fausses alertes de Windows Defender) : on le recompile ici.

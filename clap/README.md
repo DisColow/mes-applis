@@ -17,6 +17,7 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | **Piste Son** | Musiques ou voix off, posées où l'on veut. Volume, fondus d'entrée et de sortie. Une vidéo glissée sur cette piste y apporte son son. |
 | **Piste Textes** | Titres et sous-titres par-dessus l'image : taille, couleur, position (haut / milieu / bas ou libre), fond sombre ou contour. |
 | **Son des vidéos** | Sous les vignettes de chaque vidéo de la frise, la forme d'onde de son son : on voit où l'on parle, où il y a du bruit ou du silence, pour couper au bon endroit. Elle suit l'extrait coupé et la vitesse, grandit ou rapetisse avec le volume, et devient grise quand le son est coupé. Bouton « 〰 Son des vidéos » pour l'afficher ou la masquer.|
+| **Sous-titres automatiques** | Bouton « 💬 Sous-titres auto » : **Whisper** écoute le son du montage et écrit les sous-titres, calés mot à mot, **sur l'ordinateur** (rien n'est envoyé sur Internet). Quatre styles : **Phrases** (deux lignes, fond sombre), **Une ligne**, **Quelques mots** (2-3 mots en majuscules, style réseaux sociaux) et **Un mot par sous-titre** (un seul mot à la fois, en gros, au centre). Langue, précision (4 modèles), position, couleur, majuscules et fond au choix. La musique de la piste Son est ignorée par défaut pour mieux entendre les voix. Les sous-titres arrivent dans la piste Textes : on corrige un mot d'un clic, « Appliquer ce style à tous » recopie la taille, la couleur et la position sur tous, et « Changer seulement le style » refait le découpage instantanément, sans relancer Whisper. |
 | **Réglages d'une vidéo** | Vitesse (×0,25 à ×4, le son suit sans devenir aigu), volume jusqu'à 200 %, couper le son, fondu depuis / vers le noir. |
 | **Aperçu** | Lecture fluide du montage avec la musique et les textes, image par image avec les flèches. Les formats que l'aperçu ne lit pas (AVI, WMV, son AC3…) sont convertis en arrière-plan en copie légère, **seulement pour l'aperçu** : l'export repart toujours du fichier d'origine. |
 | **Export vidéo** | MP4 (H.264/AAC, se lit partout), MKV ou WebM ; taille d'origine, 4K, 1080p, 720p ou 480p ; qualité rapide / normale / haute. Barre de progression, temps restant, annulation. |
@@ -29,6 +30,8 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 |---|---|
 | ![Premier lancement](docs/premier-lancement.png) **Premier lancement** : téléchargement de FFmpeg | ![Vide](docs/vide.png) **Fenêtre vide** : glisser les fichiers |
 | ![Réglages vidéo](docs/reglages-video.png) **Une vidéo sélectionnée** : extrait, vitesse, volume, fondus ; sous chaque vidéo de la frise, son onde sonore | ![Texte](docs/texte.png) **Un texte sélectionné** : contenu, taille, position, couleur |
+| ![Sous-titres](docs/sous-titres.png) **Sous-titres automatiques** : style, langue, précision | ![Reconnaissance](docs/sous-titres-en-cours.png) **Whisper au travail** |
+| ![Un mot par sous-titre](docs/sous-titres-mot.png) **Style « Un mot par sous-titre »** | ![Phrases](docs/sous-titres-phrases.png) **Style « Phrases »**, un sous-titre sélectionné |
 | ![Export](docs/export.png) **Exporter en vidéo** | ![Export audio](docs/export-audio.png) **…ou seulement le son** |
 | ![Export en cours](docs/export-en-cours.png) **Export en cours** | ![Export fini](docs/export-fini.png) **Terminé** : ouvrir le fichier ou son dossier |
 
@@ -42,6 +45,16 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 3. Au premier lancement, clique sur **Installer FFmpeg** : l'outil gratuit qui lit et
    exporte les vidéos est téléchargé une seule fois (~90 Mo) dans `%LOCALAPPDATA%\Clap\ffmpeg`.
    - Sans Internet : pose `ffmpeg.exe` et `ffprobe.exe` à côté de `Clap.exe` (ou mets-les dans le PATH).
+4. Pour les sous-titres automatiques, la première utilisation télécharge aussi **whisper.cpp**
+   (≈ 4 Mo, depuis GitHub) et le **modèle** choisi (depuis Hugging Face), une seule fois, dans
+   `%LOCALAPPDATA%\Clap\whisper` :
+
+   | Précision | Modèle | Taille | Vitesse indicative (processeur récent) |
+   |---|---|---|---|
+   | Très rapide | tiny | 75 Mo | ~10× plus vite que la vidéo, quelques erreurs |
+   | Rapide | base | 142 Mo | ~5× plus vite que la vidéo |
+   | Précis (conseillé) | small | 466 Mo | à peu près la durée de la vidéo ou moins |
+   | Très précis | medium | 1,5 Go | plusieurs fois la durée de la vidéo |
 
 Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, déjà présent).
 
@@ -76,6 +89,10 @@ Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, d
   les vidéos d'une autre forme (portrait…) sont centrées avec des bandes noires.
 - Les volumes au-delà de 100 % ne s'entendent qu'à l'export (l'aperçu plafonne à 100 %).
 - Les textes utilisent la police Segoe UI gras de Windows.
+- Sous-titres automatiques : Whisper tourne sur le processeur (pas sur la carte graphique) ;
+  le calage mot à mot est précis à environ un dixième de seconde près. Avec beaucoup de musique
+  ou plusieurs personnes qui parlent en même temps, il peut se tromper : chaque sous-titre se
+  corrige à la main. Les vitesses données plus haut sont des ordres de grandeur, pas des mesures.
 
 ## Fonctionnement (pour le développement)
 
@@ -90,6 +107,7 @@ clap/
 │   ├── export.py        construction de la commande FFmpeg (filter_complex) et progression
 │   ├── project.py       format du projet .clap, durées
 │   ├── ffmpeg_setup.py  téléchargement de FFmpeg au premier lancement
+│   ├── subtitles.py     sous-titres Whisper : téléchargement, reconnaissance, styles
 │   └── ui/              interface HTML/CSS/JS (aperçu, frise, réglages, export)
 ├── tests/               tests pytest (dont de vrais exports avec FFmpeg)
 ├── tools/               icône, fiche de version de l'exe, serveur de développement
@@ -101,7 +119,14 @@ clap/
 L'export assemble tout en **une seule commande FFmpeg** : chaque morceau est découpé à la
 lecture (`-ss`/`-t`), mis à la taille de sortie (bandes noires si besoin), à la même cadence,
 avec fondus et vitesse, puis les morceaux sont mis bout à bout (`concat`), la musique est
-mixée (`amix` + limiteur) et les textes dessinés (`drawtext`). FFmpeg n'est pas inclus dans
+mixée (`amix` + limiteur) et les textes dessinés (`drawtext`). Quand il y a beaucoup de textes
+(sous-titres mot à mot), le graphe de filtres est passé à FFmpeg dans un fichier.
+
+Les sous-titres : le son du montage est rendu en WAV 16 kHz mono, puis `whisper-cli` est lancé
+avec `-ml 1 -sow -oj` (un mot par segment, sortie JSON avec les temps en millisecondes) ;
+`subtitles.py` regroupe ensuite les mots selon le style (ponctuation, silences de plus de
+0,7 s, longueur de ligne, durée maximale). Sur la CI Windows, un test fait dire une phrase à la
+voix de synthèse de Windows et vérifie que le vrai Whisper la retrouve, mot par mot. FFmpeg n'est pas inclus dans
 l'exe pour qu'il reste petit (environ 13 Mo) et démarre vite.
 
 ### Lancer et tester

@@ -9,7 +9,7 @@ import sys
 import threading
 from pathlib import Path
 
-from . import APP, __version__, ffmpeg_setup, media, project, tools
+from . import APP, __version__, ffmpeg_setup, media, project, subtitles, tools
 from .export import AUDIO_FORMATS, VIDEO_FORMATS, ExportError, Exporter
 
 MEDIA_TYPES = ("Médias (" + ";".join("*" + e for e in sorted(media.SUPPORTED_EXT)) + ")",
@@ -34,6 +34,7 @@ class Api:
         self._server = None
         self.library = media.Library(notify=self._emit)
         self.exporter = Exporter(notify=self._emit)
+        self.transcriber = subtitles.Transcriber(notify=self._emit)
         self._autosave_lock = threading.Lock()
 
     # --- liaison avec la fenêtre -------------------------------------------------------------
@@ -185,6 +186,23 @@ class Api:
 
     def export_cancel(self) -> None:
         self.exporter.cancel()
+
+    # --- sous-titres (Whisper) -------------------------------------------------------------
+    def subtitles_status(self) -> dict:
+        return subtitles.status()
+
+    def subtitles_start(self, proj: dict, model: str, language: str, with_music: bool) -> dict:
+        try:
+            self.transcriber.start(project.normalize(proj), model, language, bool(with_music))
+            return {"ok": True}
+        except (subtitles.SubtitleError, ValueError) as e:
+            return {"ok": False, "message": str(e)}
+
+    def subtitles_cancel(self) -> None:
+        self.transcriber.cancel()
+
+    def subtitles_build(self, words: list, style: str, opts: dict) -> list:
+        return subtitles.build_texts(words, style, opts)
 
     def show_in_folder(self, path: str) -> None:
         if os.name == "nt":

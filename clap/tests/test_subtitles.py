@@ -1,0 +1,171 @@
+import json
+import os
+import stat
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+import pytest
+from conftest import HAS_FFMPEG, needs_ffmpeg
+
+from clap import export, media, project, subtitles
+
+# Sortie de whisper-cli -oj -ml 1 -sow (un mot par segment, temps en millisecondes).
+def seg(text, a, b):
+    return {"timestamps": {"from": "", "to": ""}, "offsets": {"from": a, "to": b}, "text": text}
+
+
+SAMPLE = {"result": {"language": "fr"}, "transcription": [
+    seg(" Bonjour", 0, 400), seg(" à", 400, 520), seg(" tous", 520, 900), seg(",", 900, 950),
+    seg(" et", 1000, 1150), seg(" bienvenue", 1150, 1700), seg(" dans", 1700, 1900),
+    seg(" cette", 1900, 2100), seg(" vidéo.", 2100, 2700),
+    seg(" [Musique]", 2700, 4000),
+    seg(" Aujourd'hui", 4500, 5100), seg(" on", 5100, 5250), seg(" part", 5250, 5500),
+    seg(" en", 5500, 5600), seg(" montagne", 5600, 6200), seg(" !", 6200, 6300),
+]}
+
+
+def test_lecture_des_mots():
+    words = subtitles.parse_words(SAMPLE)
+    texts = [w["text"] for w in words]
+    assert texts[:4] == ["Bonjour", "à", "tous,", "et"]
+    assert "[Musique]" not in texts
+    assert texts[-1] == "montagne !"
+    assert words[0] == {"text": "Bonjour", "start": 0.0, "end": 0.4}
+
+
+def test_style_un_mot_par_sous_titre():
+    words = subtitles.parse_words(SAMPLE)
+    items = subtitles.build_texts(words, "mot")
+    assert len(items) == len(words)
+    assert items[0]["text"] == "BONJOUR"
+    assert items[2]["text"] == "TOUS"  # la virgule est retirée
+    for a, b in zip(items, items[1:]):
+        assert a["end"] <= b["start"] + 1e-9  # jamais deux mots à la fois
+    assert all(i["auto"] == "subs" for i in items)
+
+
+def test_style_phrases():
+    items = subtitles.build_texts(subtitles.parse_words(SAMPLE), "phrases")
+    assert [i["text"] for i in items] == ["Bonjour à tous, et\nbienvenue dans cette vidéo.",
+                                          "Aujourd'hui on part en montagne !"]
+    assert items[0]["start"] == 0 and items[0]["box"] is True
+    assert items[0]["end"] <= items[1]["start"]
+
+
+def test_style_quelques_mots_et_une_ligne():
+    words = subtitles.parse_words(SAMPLE)
+    groups = subtitles.build_texts(words, "groupes")
+    assert all(len(g["text"].split(" ")) <= 3 for g in groups)
+    assert groups[0]["text"] == groups[0]["text"].upper()
+    ligne = subtitles.build_texts(words, "ligne", {"upper": False, "color": "#00ff00", "y": 0.1, "box": False})
+    assert all("\n" not in i["text"] and len(i["text"]) <= 32 for i in ligne)
+    assert ligne[0]["color"] == "#00ff00" and ligne[0]["y"] == 0.1 and ligne[0]["box"] is False
+
+
+def test_phrase_longue_coupee_et_equilibree():
+    words = [{"text": f"mot{i}", "start": i * 0.3, "end": i * 0.3 + 0.25} for i in range(30)]
+    items = subtitles.build_texts(words, "phrases")
+    for i in items:
+        lines = i["text"].split("\n")
+        assert len(lines) <= 2 and all(len(line) <= 42 for line in lines)
+        assert i["end"] - i["start"] <= subtitles.STYLES["phrases"]["max_dur"] + subtitles.HOLD + 0.01
+
+
+def test_extraction_de_l_archive_whisper(tmp_path):
+    z = tmp_path / "w.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("Release/whisper-cli" + subtitles.tools.EXE, b"exe")
+        f.writestr("Release/whisper.dll", b"dll")
+        f.writestr("Release/README.md", b"txt")
+    subtitles.extract_bin(z, tmp_path / "bin")
+    assert sorted(p.name for p in (tmp_path / "bin").iterdir()) == sorted(["whisper-cli" + subtitles.tools.EXE, "whisper.dll"])
+
+
+FAKE_CLI = r'''#!{python}
+import json, sys, time
+a = sys.argv
+out = a[a.index("-of") + 1]
+assert "-ml" in a and a[a.index("-ml") + 1] == "1" and "-sow" in a and "-oj" in a
+open(a[a.index("-f") + 1], "rb").read(44)  # le WAV existe
+for p in (25, 50, 75, 100):
+    print(f"whisper_print_progress_callback: progress = {p:3d}%", file=sys.stderr, flush=True)
+json.dump({sample}, open(out + ".json", "w", encoding="utf-8"))
+'''
+
+
+@needs_ffmpeg
+@pytest.mark.skipif(os.name == "nt", reason="faux whisper-cli : script Unix")
+def test_transcription_complete_avec_un_faux_whisper(samples, tmp_path, monkeypatch, data_dir):
+    d = tmp_path / "wbin"
+    d.mkdir()
+    cli = d / "whisper-cli"
+    cli.write_text(FAKE_CLI.replace("{python}", sys.executable).replace("{sample}", repr(SAMPLE)))
+    cli.chmod(cli.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("CLAP_WHISPER_DIR", str(d))
+    subtitles.model_path("tiny").write_bytes(b"faux modele")
+
+    p = project.empty()
+    p["media"] = [media.probe(str(samples / "clip.mp4")), media.probe(str(samples / "musique.mp3"))]
+    p["clips"] = [{"id": "1", "media": p["media"][0]["id"], "in": 0, "out": 3}]
+    p["music"] = [{"id": "m", "media": p["media"][1]["id"], "start": 0, "in": 0, "out": 5}]
+    events = []
+    t = subtitles.Transcriber(lambda e, d: events.append(d))
+    t.start(p, "tiny", "fr", with_music=False)
+    for _ in range(200):
+        if events and events[-1]["state"] in ("done", "error", "cancelled"):
+            break
+        time.sleep(0.05)
+    assert events[-1]["state"] == "done", events[-1]
+    assert events[-1]["words"][0]["text"] == "Bonjour"
+    assert events[-1]["duration"] == pytest.approx(3)  # sans la musique, qui dure plus longtemps
+    assert any(e.get("step") == "whisper" and e["progress"] == 1.0 for e in events)
+
+
+@pytest.mark.skipif(not os.environ.get("CLAP_REAL_WHISPER"), reason="vrai Whisper : seulement sur la CI Windows")
+def test_vrai_whisper(tmp_path):
+    """Voix de synthèse Windows (préparée par le workflow) reconnue par le vrai whisper.cpp."""
+    voice = Path(os.environ["CLAP_REAL_WHISPER"])
+    info = media.probe(str(voice))
+    p = project.empty()
+    p["media"] = [info]
+    p["clips"] = [{"id": "1", "media": info["id"], "in": 0, "out": info["duration"]}]
+    events = []
+    t = subtitles.Transcriber(lambda e, d: events.append(d))
+    t.start(p, "tiny", "en", with_music=False)
+    for _ in range(3000):
+        if events and events[-1]["state"] in ("done", "error", "cancelled"):
+            break
+        time.sleep(0.1)
+    assert events[-1]["state"] == "done", events[-1]
+    words = events[-1]["words"]
+    joined = " ".join(w["text"].lower() for w in words)
+    print(words)
+    assert "hello" in joined and "subtitle" in joined
+    assert all(w["end"] > w["start"] for w in words)
+    mots = subtitles.build_texts(words, "mot")
+    assert len(mots) == len(words) >= 5
+    # Export de la vidéo avec un sous-titre par mot.
+    p["texts"] = mots
+    out = tmp_path / "sous-titres.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    import subprocess
+    assert subprocess.run(args, capture_output=True).returncode == 0
+    assert out.stat().st_size > 1000
+
+
+@needs_ffmpeg
+def test_export_avec_des_centaines_de_sous_titres(samples, tmp_path):
+    """Trop de textes pour une ligne de commande : le graphe passe par un fichier."""
+    p = project.empty()
+    p["media"] = [media.probe(str(samples / "clip.mp4"))]
+    p["clips"] = [{"id": "1", "media": p["media"][0]["id"], "in": 0, "out": 3}]
+    words = [{"text": f"mot{i}", "start": i * 0.01, "end": i * 0.01 + 0.01} for i in range(300)]
+    p["texts"] = subtitles.build_texts(words, "mot")
+    out = tmp_path / "beaucoup.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    assert "-filter_complex" not in args
+    import subprocess
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

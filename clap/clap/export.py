@@ -102,8 +102,8 @@ def total_duration(project: dict, kind: str) -> float:
 
 
 def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = "mp4",
-                  resolution="source", quality: str = "normale", workdir: str | None = None
-                  ) -> tuple[list[str], float]:
+                  resolution="source", quality: str = "normale", workdir: str | None = None,
+                  extra_out: list[str] | None = None) -> tuple[list[str], float]:
     """Renvoie (arguments ffmpeg, durée totale en secondes)."""
     if kind not in ("video", "audio"):
         raise ExportError("Type d'export inconnu.")
@@ -125,6 +125,8 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
     W, H = output_size(project, resolution)
     fps = output_fps(project)
     want_video = kind == "video"
+    wd = Path(workdir or tempfile.mkdtemp(prefix="clap-"))
+    wd.mkdir(parents=True, exist_ok=True)
     args = [tools.ffmpeg() or "ffmpeg", "-hide_banner", "-y", "-nostdin"]
     graph: list[str] = []
     n_in = 0
@@ -218,8 +220,6 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
         texts = [t for t in project.get("texts", []) if str(t.get("text", "")).strip()]
         font = default_font()
         if texts and font:
-            wd = Path(workdir or tempfile.mkdtemp(prefix="clap-"))
-            wd.mkdir(parents=True, exist_ok=True)
             chain = []
             for k, t in enumerate(texts):
                 tf = wd / f"texte{k}.txt"
@@ -228,7 +228,7 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
                 size = max(8, int(round(H * float(t.get("size") or 8) / 100)))
                 color = _color(t.get("color"))
                 x, y = float(t.get("x", 0.5)), float(t.get("y", 0.85))
-                dt = (f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(tf))}"
+                dt = (f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(tf))}:expansion=none"
                       f":fontsize={size}:fontcolor={color}:line_spacing={size // 5}"
                       f":x=(w-text_w)*{x:.4f}:y=(h-text_h)*{y:.4f}"
                       f":enable='between(t,{s:.3f},{e:.3f})'")
@@ -240,7 +240,16 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
             graph.append("[vcat]" + ",".join(chain) + "[vtxt]")
             vout = "[vtxt]"
 
-    args += ["-filter_complex", ";".join(graph)]
+    fc = ";".join(graph)
+    if len(fc) > 6000:
+        # Graphe trop long pour une ligne de commande Windows (beaucoup de sous-titres) :
+        # FFmpeg le lit dans un fichier.
+        script = wd / "filtres.txt"
+        script.write_text(fc, encoding="utf-8")
+        opt = "-/filter_complex" if ffmpeg_major() >= 7 else "-filter_complex_script"
+        args += [opt, str(script)]
+    else:
+        args += ["-filter_complex", fc]
     if want_video:
         args += ["-map", vout, "-map", "[aout]", "-t", _f(total), "-r", f"{fps:g}"]
         if fmt == "webm":
@@ -262,8 +271,26 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
             args += ["-c:a", "flac"]
         else:
             args += ["-c:a", "aac", "-b:a", abr]
+    args += list(extra_out or [])
     args += ["-progress", "pipe:1", "-nostats", "-loglevel", "error", str(out_path)]
     return args, total
+
+
+_FF_MAJOR: dict[str, int] = {}
+
+
+def ffmpeg_major() -> int:
+    exe = tools.ffmpeg() or "ffmpeg"
+    if exe not in _FF_MAJOR:
+        major = 0
+        try:
+            out = tools.run([exe, "-version"], timeout=20).stdout.decode("utf-8", "replace")
+            m = re.search(r"ffmpeg version n?(\d+)\.", out)
+            major = int(m.group(1)) if m else 99  # version de développement (git-…) : récente
+        except (OSError, ValueError):
+            pass
+        _FF_MAJOR[exe] = major
+    return _FF_MAJOR[exe]
 
 
 def _color(c) -> str:

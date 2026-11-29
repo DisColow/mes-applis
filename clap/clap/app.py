@@ -33,6 +33,7 @@ def main() -> None:
     api._attach(window, server)
     window.events.loaded += api._on_loaded
     window.events.closed += api.export_cancel
+    window.events.closed += api.subtitles_cancel
     icon = base_dir() / "assets" / "clap.ico"
     webview.start(debug="--debug" in sys.argv, icon=str(icon) if icon.exists() else None,
                   private_mode=False)

@@ -827,8 +827,8 @@ function setEdgeAtPlayhead(item, edge) {
   changed(); seek(S.t);
 }
 function renderTextInspector(box, x) {
-  box.appendChild(el("h3", "", "Texte"));
-  box.appendChild(el("div", "sub", "Affiché par-dessus la vidéo"));
+  box.appendChild(el("h3", "", "Texte" + (x.auto === "subs" ? '<span class="sub-badge">sous-titre auto</span>' : "")));
+  box.appendChild(el("div", "sub", x.auto === "subs" ? "Créé par Whisper : corrige le texte si besoin" : "Affiché par-dessus la vidéo"));
   const ta = el("textarea");
   ta.value = x.text || "";
   ta.placeholder = "Écris ton texte…";
@@ -837,7 +837,7 @@ function renderTextInspector(box, x) {
   box.appendChild(field("Contenu", ta));
   box.appendChild(slider("Taille", 3, 25, 0.5, () => x.size || 8, (v) => { x.size = v; }, (v) => v + " %"));
   const pos = el("div", "chips");
-  for (const [name, y] of [["Haut", 0.08], ["Milieu", 0.5], ["Bas", 0.88]]) {
+  for (const [name, y] of [["Haut", 0.08], ["Milieu", 0.5], ["Bas", 0.9]]) {
     const b = btn(name, () => { checkpoint(); x.y = y; x.x = 0.5; changed(); });
     if (Math.abs((x.y ?? 0.85) - y) < 0.02 && Math.abs((x.x ?? 0.5) - 0.5) < 0.02) b.classList.add("on");
     pos.appendChild(b);
@@ -861,6 +861,13 @@ function renderTextInspector(box, x) {
   acts.appendChild(btn("⧉ Dupliquer", duplicateSel));
   acts.appendChild(btn("🗑 Supprimer", deleteSel));
   box.appendChild(acts);
+  if (x.auto === "subs") {
+    const all = el("div", "row");
+    all.style.marginTop = "8px";
+    all.appendChild(btn("Appliquer ce style à tous", () => subsToAll(x), "Même taille, couleur, position et fond pour tous les sous-titres automatiques"));
+    all.appendChild(btn("Supprimer tous", deleteAllSubs, "Supprimer tous les sous-titres automatiques"));
+    box.appendChild(all);
+  }
 }
 function renderProjectInfo(box) {
   box.appendChild(el("h3", "", "Montage"));
@@ -948,7 +955,7 @@ function duplicateSel() {
 function addText() {
   checkpoint();
   const start = S.t;
-  const x = { id: uid(), text: "Mon titre", start, end: start + 3, size: 8, x: 0.5, y: 0.88, color: "#ffffff", box: true };
+  const x = { id: uid(), text: "Mon titre", start, end: start + 3, size: 8, x: 0.5, y: 0.9, color: "#ffffff", box: true };
   S.P.texts.push(x);
   S.sel = { type: "text", id: x.id };
   if (S.playing) pause();
@@ -1076,6 +1083,122 @@ function onExport(d) {
   }
 }
 
+/* ---------- Sous-titres automatiques (Whisper) ---------- */
+const SAMPLE = { phrases: "Bonjour à tous et bienvenue\ndans cette vidéo", ligne: "Bonjour à tous", groupes: "BONJOUR À TOUS", mot: "BONJOUR" };
+let subsInfo = null, subsStyle = "phrases";
+async function openSubs() {
+  if (!S.P.clips.length && !S.P.music.length) return toast("Ajoute d'abord des vidéos dans la frise", true);
+  pause();
+  subsInfo = await api.subtitles_status();
+  const box = $("#subsStyles");
+  box.innerHTML = "";
+  for (const st of subsInfo.styles) {
+    const b = el("button", "style-card");
+    b.dataset.style = st.id;
+    const mini = el("div", "mini");
+    const t = el("span", st.box ? "box" : "stroke");
+    t.textContent = SAMPLE[st.id] || st.label;
+    t.style.fontSize = Math.max(9, st.size * 1.3) + "px";
+    t.style.color = st.color;
+    t.style.top = st.y * 100 + "%";
+    t.style.transform = (st.box ? "translateX(-50%) " : "") + `translateY(-${st.y * 100}%)`;
+    t.style.whiteSpace = "pre";
+    mini.appendChild(t);
+    b.appendChild(mini);
+    b.appendChild(el("div", "nm", esc(st.label)));
+    b.onclick = () => selectSubsStyle(st.id);
+    box.appendChild(b);
+  }
+  $("#subsLang").innerHTML = subsInfo.languages.map((l) => `<option value="${l.id}">${esc(l.label)}</option>`).join("");
+  $("#subsModel").innerHTML = subsInfo.model_list.map((m) =>
+    `<option value="${m.id}">${esc(m.label)} — ${m.mb >= 1000 ? (m.mb / 1000).toFixed(1) + " Go" : m.mb + " Mo"}${subsInfo.models[m.id] ? " ✓" : ""}</option>`).join("");
+  const last = S.P.subs || {};
+  $("#subsLang").value = last.language_asked || "fr";
+  $("#subsModel").value = last.model || (subsInfo.models.small || !subsInfo.models.base ? "small" : "base");
+  selectSubsStyle(last.style || "phrases", last.opts);
+  $("#subsRestyle").hidden = !(S.P.subs && S.P.subs.words && S.P.subs.words.length);
+  $("#subsModel").onchange = updateSubsNote;
+  updateSubsNote();
+  $("#subsChoose").hidden = false; $("#subsRun").hidden = true;
+  $("#subsDlg").hidden = false;
+}
+function selectSubsStyle(id, opts) {
+  subsStyle = id;
+  const st = subsInfo.styles.find((x) => x.id === id) || subsInfo.styles[0];
+  document.querySelectorAll(".style-card").forEach((c) => c.classList.toggle("on", c.dataset.style === id));
+  $("#subsColor").value = opts?.color || st.color;
+  $("#subsUpper").checked = opts?.upper ?? st.upper;
+  $("#subsBox").checked = opts?.box ?? st.box;
+  $("#subsPos").value = opts?.pos || "style";
+}
+function updateSubsNote() {
+  const m = $("#subsModel").value;
+  const need = [];
+  if (!subsInfo.cli) need.push("Whisper (≈ 4 Mo)");
+  if (!subsInfo.models[m]) need.push(`le modèle choisi (${$("#subsModel").selectedOptions[0].text.split("— ")[1]})`);
+  const n = S.P.subs?.count ? ` Les ${S.P.subs.count} sous-titres automatiques actuels seront remplacés.` : "";
+  $("#subsNote").textContent = (need.length ? `La première fois, Clap télécharge ${need.join(" et ")}, une seule fois.` : "Tout est prêt.") + n;
+}
+function subsOpts() {
+  const pos = $("#subsPos").value;
+  const o = { color: $("#subsColor").value, upper: $("#subsUpper").checked, box: $("#subsBox").checked, pos };
+  if (pos !== "style") o.y = +pos;
+  return o;
+}
+async function startSubs() {
+  const r = await api.subtitles_start(S.P, $("#subsModel").value, $("#subsLang").value, !$("#subsNoMusic").checked);
+  if (!r.ok) return toast(r.message, true);
+  S.subsAsk = { model: $("#subsModel").value, language_asked: $("#subsLang").value, style: subsStyle, opts: subsOpts() };
+  $("#subsChoose").hidden = true; $("#subsRun").hidden = false;
+  $("#subsRunTitle").textContent = "Création des sous-titres…";
+  $("#subsBar").style.width = "0%"; $("#subsRunText").textContent = "Démarrage…";
+}
+const SUB_STEPS = { download: [0, 0.3], audio: [0.3, 0.35], whisper: [0.35, 1] };
+function onSubs(d) {
+  if (d.state === "progress") {
+    const [a, b] = S.subsAsk && subsInfo && subsInfo.cli && subsInfo.models[S.subsAsk.model] ? { download: [0, 0], audio: [0, 0.05], whisper: [0.05, 1] }[d.step] : SUB_STEPS[d.step];
+    $("#subsBar").style.width = ((a + (b - a) * d.progress) * 100).toFixed(1) + "%";
+    $("#subsRunText").textContent = d.text;
+  } else if (d.state === "done") {
+    $("#subsDlg").hidden = true;
+    if (!d.words.length) return toast("Whisper n'a reconnu aucune parole dans ce montage.", true);
+    const ask = S.subsAsk || {};
+    applySubs({ ...ask, words: d.words, language: d.language });
+  } else if (d.state === "cancelled") {
+    $("#subsDlg").hidden = true;
+    toast("Création des sous-titres annulée");
+  } else if (d.state === "error") {
+    $("#subsChoose").hidden = false; $("#subsRun").hidden = true;
+    toast("Sous-titres impossibles : " + d.message, true);
+  }
+}
+async function applySubs(subs) {
+  const items = await api.subtitles_build(subs.words, subs.style, subs.opts || {});
+  checkpoint();
+  S.P.texts = S.P.texts.filter((x) => x.auto !== "subs").concat(items);
+  S.P.subs = { ...subs, count: items.length };
+  S.sel = null;
+  changed();
+  toast(`${items.length} sous-titres créés — clique sur l'un d'eux pour corriger le texte`);
+}
+async function restyleSubs() {
+  $("#subsDlg").hidden = true;
+  await applySubs({ ...S.P.subs, style: subsStyle, opts: subsOpts() });
+}
+function subsToAll(x) {
+  checkpoint();
+  for (const t of S.P.texts) if (t.auto === "subs") Object.assign(t, { size: x.size, x: x.x, y: x.y, color: x.color, box: x.box });
+  changed();
+  toast("Style appliqué à tous les sous-titres");
+}
+function deleteAllSubs() {
+  checkpoint();
+  S.P.texts = S.P.texts.filter((t) => t.auto !== "subs");
+  delete S.P.subs;
+  S.sel = null;
+  changed();
+}
+
 /* ---------- FFmpeg ---------- */
 function onFfmpeg(d) {
   if (d.state === "progress") {
@@ -1108,6 +1231,7 @@ window.clapEvent = (event, data) => {
     handleImport(data, place);
   } else if (event === "export") onExport(data);
   else if (event === "ffmpeg") onFfmpeg(data);
+  else if (event === "subs") onSubs(data);
 };
 
 /* ---------- Divers ---------- */
@@ -1155,6 +1279,11 @@ function bind() {
   $("#bSplit").onclick = splitAtPlayhead;
   $("#bDelete").onclick = deleteSel;
   $("#bText").onclick = addText;
+  $("#bSubs").onclick = openSubs;
+  $("#subsGo").onclick = startSubs;
+  $("#subsClose").onclick = () => ($("#subsDlg").hidden = true);
+  $("#subsStop").onclick = () => api.subtitles_cancel();
+  $("#subsRestyle").onclick = restyleSubs;
   $("#zoom").oninput = (e) => setZoom(+e.target.value);
   $("#bFit").onclick = fitZoom;
   $("#bWaves").onclick = toggleWaves;
@@ -1182,7 +1311,11 @@ function bind() {
     if (tag === "textarea" || (tag === "input" && !["range", "checkbox", "color"].includes(e.target.type)) || tag === "select") return;
     const k = e.key.toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
-    if (!$("#exportDlg").hidden || !$("#setup").hidden) { if (k === "escape" && !$("#exChoose").hidden) $("#exportDlg").hidden = true; return; }
+    if (!$("#exportDlg").hidden || !$("#setup").hidden || !$("#subsDlg").hidden) {
+      if (k === "escape" && !$("#exChoose").hidden) $("#exportDlg").hidden = true;
+      if (k === "escape" && !$("#subsChoose").hidden) $("#subsDlg").hidden = true;
+      return;
+    }
     if (ctrl && k === "z" && !e.shiftKey) undo();
     else if (ctrl && (k === "y" || (k === "z" && e.shiftKey))) redo();
     else if (ctrl && k === "s") saveProject(e.shiftKey);
