@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -62,6 +63,9 @@ class Api:
         # part, sans modifier les fichiers audio ; elles passent avant le titre des métadonnées.
         self._replies_file = self._cfg_file.parent / "repliques.json"
         self._replies: dict[str, str] = self._load_replies()
+        # Collections (dossiers virtuels) : nom -> chemins relatifs des sons, dans l'ordre d'ajout.
+        self._collections_file = self._cfg_file.parent / "collections.json"
+        self._collections: dict[str, list[str]] = self._load_collections()
         self._lib_version = 0             # change quand des noms arrivent des métadonnées
         self._scan_id = 0
         self._disk: dict[str, DiskSearch] = {}
@@ -369,11 +373,17 @@ class Api:
                 "path": str(self._root / rel) if rel else str(self._root)}
 
     def search(self, query: str = "", folder: str = "", favorites: bool = False,
-               limit: int = 240) -> dict:
-        only = set(self._favorites) if favorites else None
-        results, total = self._index.search(query, folder or None, int(limit), only)
-        if favorites and not query:
-            order = {p: i for i, p in enumerate(self._favorites)}
+               limit: int = 240, collection: str = "") -> dict:
+        """Recherche dans un dossier, les favoris ou une collection (dans leur ordre si pas de texte)."""
+        order_list = None
+        if collection:
+            order_list = [str(self._root / r) for r in self._collections.get(collection, [])]
+        elif favorites:
+            order_list = list(self._favorites)
+        only = set(order_list) if order_list is not None else None
+        results, total = self._index.search(query, None if only is not None else (folder or None), int(limit), only)
+        if order_list is not None and not query:
+            order = {p: i for i, p in enumerate(order_list)}
             results.sort(key=lambda e: order.get(str(e.path), 0))
         return {"results": [self._entry_dict(e) for e in results], "total": total,
                 "library_total": len(self._index.entries)}
@@ -598,6 +608,204 @@ class Api:
             add(self._cfg["stop_hotkey"], self._mixer.stop_all)
         if failed:  # jamais d'échec silencieux : l'interface l'affiche
             self._message = "Raccourci impossible à activer : " + ", ".join(failed)
+
+    # --- ranger : dossiers réels ------------------------------------------------------------------
+    @staticmethod
+    def _check_name(name: str) -> str:
+        """Nom de dossier ou de collection valable sous Windows ; lève ValueError sinon."""
+        name = " ".join(str(name or "").split())
+        if not name:
+            raise ValueError("Donne un nom")
+        if any(c in name for c in '<>:"/\\|?*') or name in (".", ".."):
+            raise ValueError('Ces caractères sont interdits dans un nom : < > : " / \\ | ? *')
+        if name.rstrip(". ") != name:
+            raise ValueError("Un nom ne peut pas finir par un point ou une espace")
+        if name.split(".")[0].upper() in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
+                                          *(f"LPT{i}" for i in range(1, 10))}:
+            raise ValueError(f"« {name} » est un nom réservé par Windows")
+        return name[:120]
+
+    def create_folder(self, parent: str, name: str) -> dict:
+        """Crée un dossier dans `parent` (« » = nouvelle catégorie) ; renvoie son chemin relatif."""
+        try:
+            name = self._check_name(name)
+            target = self._dest(f"{parent}/{name}" if parent else name)
+            if target.exists():
+                return {"error": f"« {name} » existe déjà ici"}
+            target.mkdir(parents=True)
+        except (OSError, ValueError) as e:
+            return {"error": str(e)}
+        self.rescan()
+        return {"rel": target.relative_to(self._root.resolve()).as_posix()}
+
+    def rename_folder(self, rel: str, name: str) -> dict:
+        try:
+            name = self._check_name(name)
+            if not rel:
+                raise ValueError("La bibliothèque elle-même ne se renomme pas")
+            old = self._dest(rel)
+            new = old.with_name(name)
+            if new.exists() and new.resolve() != old.resolve():
+                return {"error": f"« {name} » existe déjà ici"}
+            old.rename(new)
+        except (OSError, ValueError) as e:
+            return {"error": str(e)}
+        self._remap(str(self._root / rel), str(new.relative_to(self._root.resolve()).as_posix()))
+        self.rescan()
+        return {"rel": new.relative_to(self._root.resolve()).as_posix()}
+
+    def delete_folder(self, rel: str) -> dict:
+        """Supprime un dossier, seulement s'il ne contient aucun son (sécurité)."""
+        try:
+            if not rel:
+                raise ValueError("La bibliothèque elle-même ne se supprime pas")
+            target = self._dest(rel)
+            sounds = [f for f in target.rglob("*") if f.is_file() and library.is_audio(f)]
+            if sounds:
+                return {"error": f"Ce dossier contient encore {len(sounds)} son(s) : déplace-les d'abord"}
+            shutil.rmtree(target)
+        except (OSError, ValueError) as e:
+            return {"error": str(e)}
+        self.rescan()
+        return {"ok": True, "parent": "/".join(rel.split("/")[:-1])}
+
+    def move_sounds(self, paths: list[str], folder: str) -> dict:
+        """Déplace des sons dans `folder`. Réplique, raccourci, favori et collections suivent."""
+        from .convert import unique_path
+        try:
+            dest = self._dest(folder)
+            if not folder:
+                raise ValueError("Choisis un dossier (les sons ne se rangent pas à la racine)")
+            dest.mkdir(parents=True, exist_ok=True)
+        except (OSError, ValueError) as e:
+            return {"error": str(e)}
+        moved, errors = 0, []
+        for src in paths:
+            src_p = Path(src)
+            if src_p.parent.resolve() == dest.resolve():
+                continue  # déjà là
+            try:
+                target = unique_path(dest / src_p.name)
+                shutil.move(str(src_p), str(target))
+            except OSError as e:
+                errors.append(f"{src_p.name} : {e}")
+                continue
+            self._remap(str(src_p), target.relative_to(self._root.resolve()).as_posix())
+            moved += 1
+        self.rescan()
+        self._register_hotkeys()
+        return {"moved": moved, "errors": errors}
+
+    def _remap(self, old_abs: str, new_rel: str) -> None:
+        """Un fichier ou un dossier a changé de place : on suit ce qui y était attaché."""
+        old_abs = str(Path(old_abs))
+        old_rel = self._rel(old_abs)
+        new_abs = str(self._root / new_rel)
+
+        def move_abs(path: str) -> str | None:
+            if path == old_abs:
+                return new_abs
+            if path.startswith(old_abs + os.sep):
+                return new_abs + path[len(old_abs):]
+            return None
+
+        def move_rel(rel: str) -> str | None:
+            if rel == old_rel:
+                return new_rel
+            if rel.startswith(old_rel + "/"):
+                return new_rel + rel[len(old_rel):]
+            return None
+
+        self._hotkeys = {(move_abs(p) or p): c for p, c in self._hotkeys.items()}
+        self._favorites = [move_abs(p) or p for p in self._favorites]
+        self._replies = {(move_rel(r) or r): t for r, t in self._replies.items()}
+        for name, items in self._collections.items():
+            self._collections[name] = [move_rel(r) or r for r in items]
+        for d in (self._tags, self._durations):
+            for k in [k for k in d if move_abs(k)]:
+                d[move_abs(k)] = d.pop(k)
+        self._save()
+        self._save_replies()
+        self._save_collections()
+
+    # --- ranger : collections (dossiers virtuels) ------------------------------------------------------
+    def _load_collections(self) -> dict:
+        try:
+            data = json.loads(self._collections_file.read_text(encoding="utf-8"))
+            return {str(k): [str(x) for x in v] for k, v in data.items()}
+        except Exception:
+            return {}
+
+    def _save_collections(self) -> None:
+        try:
+            self._collections_file.parent.mkdir(parents=True, exist_ok=True)
+            self._collections_file.write_text(json.dumps(self._collections, indent=1, ensure_ascii=False),
+                                              encoding="utf-8")
+        except OSError:
+            pass
+
+    def collections(self) -> list[dict]:
+        """Collections, avec le nombre de sons qui existent encore."""
+        existing = {self._rel(str(e.path)) for e in self._index.entries}
+        return [{"name": n, "count": sum(1 for r in items if r in existing)}
+                for n, items in self._collections.items()]
+
+    def create_collection(self, name: str, paths: list[str] | None = None) -> dict:
+        try:
+            name = self._check_name(name)
+        except ValueError as e:
+            return {"error": str(e)}
+        if name in self._collections:
+            return {"error": f"La collection « {name} » existe déjà"}
+        self._collections[name] = []
+        if paths:
+            self.add_to_collection(name, paths)
+        self._save_collections()
+        return {"name": name}
+
+    def rename_collection(self, old: str, name: str) -> dict:
+        try:
+            name = self._check_name(name)
+        except ValueError as e:
+            return {"error": str(e)}
+        if old not in self._collections:
+            return {"error": "Collection introuvable"}
+        if name != old and name in self._collections:
+            return {"error": f"La collection « {name} » existe déjà"}
+        self._collections = {(name if k == old else k): v for k, v in self._collections.items()}
+        self._save_collections()
+        return {"name": name}
+
+    def delete_collection(self, name: str) -> dict:
+        """Supprime la collection seulement : les sons restent dans la bibliothèque."""
+        self._collections.pop(name, None)
+        self._save_collections()
+        return {"ok": True}
+
+    def add_to_collection(self, name: str, paths: list[str]) -> dict:
+        if name not in self._collections:
+            return {"error": "Collection introuvable"}
+        items = self._collections[name]
+        added = 0
+        for p in paths:
+            rel = self._rel(str(p))
+            if rel not in items:
+                items.append(rel)
+                added += 1
+        self._save_collections()
+        return {"added": added}
+
+    def remove_from_collection(self, name: str, paths: list[str]) -> dict:
+        if name not in self._collections:
+            return {"error": "Collection introuvable"}
+        gone = {self._rel(str(p)) for p in paths}
+        self._collections[name] = [r for r in self._collections[name] if r not in gone]
+        self._save_collections()
+        return {"ok": True}
+
+    def collections_of(self, path: str) -> list[str]:
+        rel = self._rel(str(path))
+        return [n for n, items in self._collections.items() if rel in items]
 
     # --- recherche sur le PC -------------------------------------------------------------
     def disk_roots(self) -> list[dict]:

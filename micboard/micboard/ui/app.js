@@ -47,8 +47,42 @@ const parentOf = (rel) => rel.split("/").slice(0, -1).join("/");
 const plural = (n, word) => `${n.toLocaleString("fr-FR")} ${word}${n > 1 ? "s" : ""}`;
 
 async function refreshTree() {
-  [S.cats, S.tree] = await Promise.all([api.categories(), api.tree()]);
+  [S.cats, S.tree, S.cols] = await Promise.all([api.categories(), api.tree(), api.collections()]);
   renderTree();
+  renderCols();
+}
+
+/* Collections : des listes de sons (dossiers virtuels), sans déplacer les fichiers. */
+function renderCols() {
+  $("#cols").innerHTML = (S.cols || []).map((c) => `
+    <button class="tnode col" style="--d:0" data-col="${esc(c.name)}" title="Collection « ${esc(c.name)} »" type="button">
+      <span class="tw leaf">${icon("chevron")}</span><span class="ti">${icon("stack")}</span>
+      <span class="tl">${esc(c.name)}</span><em>${c.count}</em></button>`).join("") ||
+    `<p class="cols-empty">Range des sons sans les déplacer : « + » pour créer une collection.</p>`;
+  markNav();
+}
+$("#cols").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-col]");
+  if (b) openCollection(b.dataset.col);
+});
+$("#col-add").addEventListener("click", () => askName("Nouvelle collection",
+  "Une collection regroupe des sons sans les déplacer. Un même son peut être dans plusieurs collections.",
+  "", async (name) => {
+    const r = await api.create_collection(name);
+    if (r.error) return r.error;
+    await refreshTree();
+    openCollection(r.name);
+  }));
+function openCollection(name) {
+  S.collection = name;
+  S.view = "collection";
+  if (S.query) { S.query = ""; $("#q").value = ""; }
+  $("#view-library").hidden = false;
+  $("#view-disk").hidden = true;
+  markNav();
+  S.limit = 400;
+  load();
+  $("#lib-scroll").scrollTop = 0;
 }
 
 function renderTree() {
@@ -72,7 +106,8 @@ function renderTree() {
 
 function markNav() {
   $$(".nav-item[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === S.view));
-  $$(".tnode").forEach((b) => b.classList.toggle("active", S.view === "browse" && b.dataset.rel === S.folder));
+  $$(".tnode[data-rel]").forEach((b) => b.classList.toggle("active", S.view === "browse" && b.dataset.rel === S.folder));
+  $$(".tnode[data-col]").forEach((b) => b.classList.toggle("active", S.view === "collection" && b.dataset.col === S.collection));
   $(".tnode.active")?.scrollIntoView({ block: "nearest" });
 }
 
@@ -137,9 +172,9 @@ async function load() {
   const seq = ++loadSeq;
   const favs = await api.favorites();
   let data;
-  if (S.view === "favorites" || S.query) {
-    const scope = S.view === "favorites" ? "" : S.folder;
-    data = await api.search(S.query, scope, S.view === "favorites", S.limit);
+  if (S.view === "favorites" || S.view === "collection" || S.query) {
+    const scope = S.view === "browse" ? S.folder : "";
+    data = await api.search(S.query, scope, S.view === "favorites", S.limit, S.view === "collection" ? S.collection : "");
     data.mode = "search";
   } else {
     data = await api.browse(S.folder, S.limit);
@@ -161,7 +196,7 @@ async function load() {
 
 function renderCrumbs() {
   const el = $("#crumbs");
-  if (S.view === "favorites") { el.innerHTML = ""; return; }
+  if (S.view === "favorites" || S.view === "collection") { el.innerHTML = ""; return; }
   const parts = S.folder ? S.folder.split("/") : [];
   const items = [{ name: "Bibliothèque", rel: "" }, ...parts.map((p, i) => ({ name: p, rel: parts.slice(0, i + 1).join("/") }))];
   el.innerHTML = `<button class="up" data-goto="${esc(parentOf(S.folder))}" title="Dossier parent (Retour arrière)" type="button" ${S.folder ? "" : "disabled"}>${icon("up")}</button>` +
@@ -195,6 +230,16 @@ $("#lib-actions").addEventListener("click", (e) => {
 
 function renderHeading(d) {
   const h = $("#lib-title"), sub = $("#lib-sub"), acts = $("#lib-actions");
+  if (S.view === "collection") {
+    h.innerHTML = `<span class="cat-ico" style="--c:#c38bff">${icon("stack")}</span>${esc(S.collection)}`;
+    sub.textContent = S.query ? `${plural(d.total, "résultat")} pour « ${S.query} »`
+      : d.total ? `Collection · ${plural(d.total, "son")} · les fichiers restent dans leurs dossiers`
+                : "Collection vide : ajoute des sons avec le bouton « Ranger » d'un son, ou glisse-les ici";
+    acts.innerHTML = layoutSwitchHTML() + `
+      <button class="secondary small" data-action="col-rename" type="button">${icon("pen")}Renommer</button>
+      <button class="secondary small" data-action="col-delete" title="Supprime la collection, pas les sons" type="button">${icon("trash")}</button>`;
+    return;
+  }
   if (S.view === "favorites") {
     h.textContent = "Favoris";
     sub.textContent = S.query ? `${plural(d.total, "résultat")} pour « ${S.query} »` : plural(d.total, "son");
@@ -223,7 +268,10 @@ function renderHeading(d) {
     <button class="secondary small" data-action="add-files" type="button">${icon("plus")}Fichiers</button>
     <button class="secondary small" data-action="transcribe" title="Écrire les répliques des sons de ce dossier, à la suite" type="button">${icon("pen")}Répliques</button>
     <button class="secondary small" data-action="random" title="Un son au hasard dans ce dossier" type="button">${icon("dice")}</button>
-    <button class="secondary small" data-action="open-here" title="Ouvrir dans l'Explorateur" type="button">${icon("folder")}</button>`;
+    <button class="secondary small" data-action="open-here" title="Ouvrir dans l'Explorateur" type="button">${icon("folder")}</button>
+    <button class="secondary small" data-action="new-folder" title="Créer un dossier ici" type="button">${icon("plus")}Dossier</button>
+    ${S.folder ? `<button class="secondary small" data-action="folder-rename" title="Renommer ce dossier" type="button">${icon("pen")}</button>
+    <button class="secondary small" data-action="folder-delete" title="Supprimer ce dossier (s'il est vide)" type="button">${icon("trash")}</button>` : ""}`;
 }
 
 function renderFavStrip(favs) {
@@ -281,7 +329,7 @@ const fmtDur = (d) => (d == null ? "" : d < 60 ? `${d.toFixed(1).replace(".", ",
 
 /** Chemin du dossier d'un son, vu depuis le dossier affiché (« » s'il est dedans directement). */
 function relFromHere(dir) {
-  if (S.view === "favorites" || !S.folder) return dir;
+  if (S.view !== "browse" || !S.folder) return dir;
   return dir === S.folder ? "" : dir.slice(S.folder.length + 1);
 }
 
@@ -295,12 +343,13 @@ function cardHTML(r, i, showPath) {
   const fileHTML = fromTags ? `<span>·</span><span class="folder file">${highlight(r.file)}</span>` : "";
   const tip = [r.reply && `Réplique : ${r.reply}`, r.title && `Titre : ${r.title}`, r.comment && `Commentaire : ${r.comment}`,
     `Fichier : ${r.dir ? `${r.dir}/` : ""}${r.file}`].filter(Boolean).join("\n");
-  return `<div class="card${i === S.sel ? " sel" : ""}${fromTags ? " tagged" : ""}" style="--c:${c.color};animation-delay:${Math.min(i, 30) * 8}ms"
-              data-i="${i}" data-path="${esc(r.path)}" title="${esc(tip)}" tabindex="-1">
+  const picked = S.picked && S.picked.has(r.path);
+  return `<div class="card${i === S.sel ? " sel" : ""}${fromTags ? " tagged" : ""}${picked ? " picked" : ""}" style="--c:${c.color};animation-delay:${Math.min(i, 30) * 8}ms"
+              data-i="${i}" data-path="${esc(r.path)}" title="${esc(tip)}" tabindex="-1" draggable="true">
     <span class="play">${icon("play")}</span>
     <div class="info">
       <div class="name">${highlight(r.name)}</div>
-      <div class="meta"><span class="tag">${esc(showPath && !S.folder || S.view === "favorites" ? c.short : r.file.split(".").pop().toUpperCase())}</span>${pathHTML}${r.duration ? `<span>·</span><span>${fmtDur(r.duration)}</span>` : ""}${fileHTML}</div>
+      <div class="meta"><span class="tag">${esc(showPath && !S.folder || S.view !== "browse" ? c.short : r.file.split(".").pop().toUpperCase())}</span>${pathHTML}${r.duration ? `<span>·</span><span>${fmtDur(r.duration)}</span>` : ""}${fileHTML}</div>
       ${S.layout === "list" && r.source === "title" && r.comment ? `<div class="note">${highlight(r.comment)}</div>` : ""}
       ${S.layout === "list" && r.source === "reply" && (r.title || r.comment) ? `<div class="note">${highlight(r.title || r.comment)}</div>` : ""}
     </div>
@@ -308,9 +357,7 @@ function cardHTML(r, i, showPath) {
     <div class="acts">
       <button data-act="preview" title="Écouter dans mon casque seulement (Maj+Entrée)" type="button">${icon("headphones")}</button>
       <button data-act="fav" class="${r.favorite ? "fav-on" : ""}" title="${r.favorite ? "Retirer des favoris" : "Ajouter aux favoris"}" type="button">${icon(r.favorite ? "star" : "star-o")}</button>
-      <button data-act="reply" title="${r.reply ? "Modifier la réplique" : "Écrire la réplique (ce qui est dit dans le son)"}" type="button">${icon("pen")}</button>
-      <button data-act="hotkey" title="Raccourci clavier" type="button">${icon("key")}</button>
-      <button data-act="folder" title="Ouvrir dans l'Explorateur" type="button">${icon("folder")}</button>
+      <button data-act="more" title="Plus : réplique, ranger, raccourci… (ou clic droit sur le son)" type="button">${icon("dots")}</button>
     </div>
     <span class="bar"></span>
   </div>`;
@@ -357,6 +404,11 @@ $("#grid").addEventListener("click", (e) => {
   if (act === "fav") return toggleFav(r);
   if (act === "hotkey") return openHotkey(r);
   if (act === "reply") return openTranscriber([r]);
+  if (act === "organize") return openOrganize(S.picked.has(r.path) ? [...S.picked] : [r.path]);
+  if (act === "more") {
+    const box = e.target.closest("[data-act]").getBoundingClientRect();
+    return openCardMenu(r, box.right, box.bottom + 4, true);
+  }
   if (act === "folder") return api.open_folder(r.path);
   if (act === "goto") return openFolder(r.dir);
 });
@@ -524,6 +576,13 @@ document.addEventListener("click", async (e) => {
   else if (act === "import-folder") importFolder(S.view === "browse" ? S.folder : "");
   else if (act === "add-files") addFilesHere();
   else if (act === "add-videos") addFilesHere(true);
+  else if (act === "new-folder") newFolder(S.view === "browse" ? S.folder : "");
+  else if (act === "folder-rename") renameFolder(S.folder);
+  else if (act === "folder-delete") deleteFolder(S.folder);
+  else if (act === "col-rename") renameCollection(S.collection);
+  else if (act === "col-delete") deleteCollection(S.collection);
+  else if (act === "organize-picked") openOrganize([...S.picked]);
+  else if (act === "unpick") clearPicked();
   else if (act === "transcribe") transcribeFolder(S.view === "browse" ? S.folder : "", true);
   else if (act === "disk-with-query") { $("#dq").value = S.query; setView("disk"); }
   else if (a.dataset.game) importGame(a.dataset.game, a.dataset.voices !== "0");
@@ -1408,3 +1467,294 @@ $$(".rz").forEach((handle) => handle.addEventListener("pointerdown", async (e) =
   handle.addEventListener("pointermove", onMove);
   handle.addEventListener("pointerup", onUp);
 }));
+
+/* ------------------------------------------------------------------ ranger : sélection, dossiers, collections */
+S.picked = new Set();  // sons sélectionnés avec Ctrl + clic (ou Maj + clic)
+
+function togglePick(path) {
+  S.picked.has(path) ? S.picked.delete(path) : S.picked.add(path);
+  paintPicked();
+}
+function clearPicked() {
+  S.picked.clear();
+  paintPicked();
+}
+function paintPicked() {
+  $$(".card").forEach((c) => c.classList.toggle("picked", S.picked.has(c.dataset.path)));
+  let bar = $("#pick-bar");
+  if (!S.picked.size) { bar?.remove(); return; }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "pick-bar";
+    bar.className = "pick-bar";
+    $("#view-library").append(bar);
+  }
+  bar.innerHTML = `<span><b>${plural(S.picked.size, "son")}</b> sélectionné${S.picked.size > 1 ? "s" : ""}</span>
+    <span class="muted">Ctrl + clic pour en ajouter · glisse-les sur un dossier ou une collection</span>
+    <span class="spacer"></span>
+    <button class="secondary small" data-action="unpick" type="button">Désélectionner</button>
+    <button class="primary small" data-action="organize-picked" type="button">${icon("move")}Ranger…</button>`;
+}
+
+/* Ctrl / Maj + clic sur un son : le sélectionner au lieu de le jouer */
+$("#grid").addEventListener("click", (e) => {
+  const card = e.target.closest(".card");
+  if (!card || e.target.closest("[data-act]") || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+  e.stopImmediatePropagation();
+  togglePick(card.dataset.path);
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && S.picked.size && $("#modal").hidden) clearPicked();
+});
+
+/** Petite fenêtre pour saisir un nom. `onOk(nom)` renvoie un message d'erreur, ou rien si c'est bon. */
+function askName(title, help, initial, onOk) {
+  openModal(`<div class="ask">
+    <h2>${esc(title)}</h2>
+    ${help ? `<p class="muted">${esc(help)}</p>` : ""}
+    <input id="ask-input" type="text" maxlength="120" spellcheck="false" value="${esc(initial)}">
+    <p class="ask-err" id="ask-err" hidden></p>
+    <div class="modal-actions">
+      <button class="secondary" data-action="close" type="button">Annuler</button>
+      <button class="primary" id="ask-ok" type="button">OK</button>
+    </div></div>`, true);
+  const input = $("#ask-input");
+  input.focus();
+  input.select();
+  const submit = async () => {
+    const err = await onOk(input.value.trim());
+    if (err) { const el = $("#ask-err"); el.textContent = err; el.hidden = false; input.focus(); return; }
+    if (!$("#ask-input")) return;  // onOk a déjà ouvert une autre fenêtre
+    closeModal();
+  };
+  $("#ask-ok").addEventListener("click", submit);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+}
+
+function newFolder(parent, then) {
+  askName(parent ? `Nouveau dossier dans « ${leaf(parent)} »` : "Nouvelle catégorie",
+    parent ? "" : "Un dossier à la racine de la bibliothèque devient une catégorie.", "", async (name) => {
+      const r = await api.create_folder(parent, name);
+      if (r.error) return r.error;
+      await refreshTree();
+      if (then) return then(r.rel);
+      closeModal();
+      openFolder(r.rel);
+      toast(`Dossier « ${leaf(r.rel)} » créé`, "ok");
+    });
+}
+function renameFolder(rel) {
+  askName("Renommer le dossier", "Les répliques, raccourcis, favoris et collections de ses sons suivent.", leaf(rel), async (name) => {
+    const r = await api.rename_folder(rel, name);
+    if (r.error) return r.error;
+    S.open.delete(rel);
+    await refreshTree();
+    closeModal();
+    openFolder(r.rel);
+  });
+}
+async function deleteFolder(rel) {
+  const r = await api.delete_folder(rel);
+  if (r.error) { toast(r.error, "err"); return; }
+  toast(`Dossier « ${leaf(rel)} » supprimé`, "ok");
+  await refreshTree();
+  openFolder(r.parent);
+}
+function renameCollection(name) {
+  askName("Renommer la collection", "", name, async (newName) => {
+    const r = await api.rename_collection(name, newName);
+    if (r.error) return r.error;
+    await refreshTree();
+    closeModal();
+    openCollection(r.name);
+  });
+}
+async function deleteCollection(name) {
+  await api.delete_collection(name);
+  toast(`Collection « ${name} » supprimée (les sons restent dans la bibliothèque)`, "ok");
+  await refreshTree();
+  openFolder("");
+}
+
+/** Fenêtre « Ranger » : déplacer dans un dossier (vrai) ou ajouter à des collections (virtuel). */
+async function openOrganize(paths) {
+  if (!paths.length) return;
+  const [cols, memberships] = await Promise.all([api.collections(), Promise.all(paths.map((p) => api.collections_of(p)))]);
+  const inAll = (name) => memberships.every((m) => m.includes(name));
+  const inSome = (name) => memberships.some((m) => m.includes(name));
+  const currentDirs = new Set(paths.map((p) => S.results.find((r) => r.path === p)?.dir).filter(Boolean));
+  let target = "";
+  const rows = [];
+  const walk = (nodes, d) => nodes.forEach((t) => {
+    rows.push(`<button class="dest${currentDirs.has(t.rel) && currentDirs.size === 1 ? " here" : ""}" data-dest="${esc(t.rel)}" style="--d:${d}" type="button">
+      ${icon(d ? "folder-fill" : catOf(t.rel).icon)}<span>${esc(t.name)}</span>${currentDirs.has(t.rel) && currentDirs.size === 1 ? `<em>ici</em>` : ""}</button>`);
+    walk(t.children, d + 1);
+  });
+  walk(S.tree, 0);
+  const n = paths.length;
+  openModal(`<div class="org">
+    <h2>Ranger ${n > 1 ? plural(n, "son") : `« ${esc(S.results.find((r) => r.path === paths[0])?.name || "ce son")} »`}</h2>
+    <div class="org-cols">
+      <section>
+        <h3>${icon("move")}Déplacer dans un dossier</h3>
+        <p class="muted">Le fichier change vraiment de dossier. Sa réplique, son raccourci et ses collections suivent.</p>
+        <div class="dest-list" id="dest-list">${rows.join("")}</div>
+        <div class="org-actions">
+          <button class="link" id="org-newdir" type="button">${icon("plus")}Nouveau dossier…</button>
+          <button class="primary small" id="org-move" type="button" disabled>Déplacer</button>
+        </div>
+      </section>
+      <section>
+        <h3>${icon("stack")}Collections</h3>
+        <p class="muted">Le fichier ne bouge pas : il apparaît aussi dans la collection. Un son peut être dans plusieurs.</p>
+        <div class="col-list" id="col-list">${cols.length ? cols.map((c) => `
+          <label class="check col-check"><input type="checkbox" data-colname="${esc(c.name)}" ${inAll(c.name) ? "checked" : ""}
+            ${!inAll(c.name) && inSome(c.name) ? 'data-mixed="1"' : ""}><span></span>${esc(c.name)}<em>${c.count}</em></label>`).join("")
+          : `<p class="muted small-note">Pas encore de collection.</p>`}</div>
+        <div class="org-actions"><button class="link" id="org-newcol" type="button">${icon("plus")}Nouvelle collection…</button></div>
+      </section>
+    </div>
+    <div class="modal-actions"><button class="primary" data-action="close" type="button">Terminé</button></div>
+  </div>`);
+  $(".modal-card").classList.add("wide");
+  $$("[data-mixed]").forEach((c) => { c.indeterminate = true; });
+
+  $("#dest-list").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-dest]");
+    if (!b) return;
+    $$("#dest-list .dest").forEach((x) => x.classList.toggle("sel", x === b));
+    target = b.dataset.dest;
+    $("#org-move").disabled = false;
+    $("#org-move").textContent = `Déplacer dans « ${leaf(target)} »`;
+  });
+  $("#dest-list").addEventListener("dblclick", (e) => { if (e.target.closest("[data-dest]")) $("#org-move").click(); });
+  $("#org-move").addEventListener("click", () => moveTo(paths, target));
+  $("#org-newdir").addEventListener("click", () => newFolder(target || (S.view === "browse" ? S.folder : ""), (rel) => moveTo(paths, rel)));
+  $("#col-list").addEventListener("change", async (e) => {
+    const box = e.target.closest("[data-colname]");
+    if (!box) return;
+    const name = box.dataset.colname;
+    if (box.checked) await api.add_to_collection(name, paths); else await api.remove_from_collection(name, paths);
+    toast(box.checked ? `Ajouté à « ${name} »` : `Retiré de « ${name} »`, "ok");
+    S.cols = await api.collections();
+    renderCols();
+    if (S.view === "collection") load();
+  });
+  $("#org-newcol").addEventListener("click", () => askName("Nouvelle collection", `${plural(n, "son")} y ${n > 1 ? "seront ajoutés" : "sera ajouté"}.`, "", async (name) => {
+    const r = await api.create_collection(name, paths);
+    if (r.error) return r.error;
+    await refreshTree();
+    closeModal();
+    toast(`Collection « ${r.name} » créée avec ${plural(n, "son")}`, "ok");
+    if (S.view === "collection") load();
+  }));
+}
+
+async function moveTo(paths, folder) {
+  if (!folder) return;
+  const r = await api.move_sounds(paths, folder);
+  if (r.error) { toast(r.error, "err"); return; }
+  closeModal();
+  clearPicked();
+  await refreshTree();
+  load();
+  if (r.errors.length) toast(`${plural(r.errors.length, "son")} non déplacé${r.errors.length > 1 ? "s" : ""} : ${r.errors[0]}`, "err");
+  else toast(r.moved ? `${plural(r.moved, "son")} déplacé${r.moved > 1 ? "s" : ""} dans « ${leaf(folder)} »` : "Déjà dans ce dossier", "ok");
+}
+
+/* glisser-déposer : un son (ou la sélection) sur un dossier de l'arbre ou sur une collection */
+$("#grid").addEventListener("dragstart", (e) => {
+  const card = e.target.closest(".card");
+  if (!card) return;
+  const paths = S.picked.has(card.dataset.path) ? [...S.picked] : [card.dataset.path];
+  e.dataTransfer.setData("application/x-micboard", JSON.stringify(paths));
+  e.dataTransfer.effectAllowed = "copyMove";
+  document.body.classList.add("dragging");
+});
+document.addEventListener("dragend", () => {
+  document.body.classList.remove("dragging");
+  $$(".drop-on").forEach((x) => x.classList.remove("drop-on"));
+});
+for (const zone of [$("#tree"), $("#cols")]) {
+  zone.addEventListener("dragover", (e) => {
+    const t = e.target.closest(".tnode[data-rel]:not(.root), .tnode[data-col]");
+    if (!t || !e.dataTransfer.types.includes("application/x-micboard")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = t.dataset.col !== undefined ? "copy" : "move";
+    $$(".drop-on").forEach((x) => x !== t && x.classList.remove("drop-on"));
+    t.classList.add("drop-on");
+  });
+  zone.addEventListener("dragleave", (e) => e.target.closest?.(".tnode")?.classList.remove("drop-on"));
+  zone.addEventListener("drop", async (e) => {
+    const t = e.target.closest(".tnode[data-rel]:not(.root), .tnode[data-col]");
+    if (!t) return;
+    e.preventDefault();
+    t.classList.remove("drop-on");
+    const paths = JSON.parse(e.dataTransfer.getData("application/x-micboard") || "[]");
+    if (t.dataset.col !== undefined) {
+      const r = await api.add_to_collection(t.dataset.col, paths);
+      toast(r.added ? `${plural(r.added, "son")} ajouté${r.added > 1 ? "s" : ""} à « ${t.dataset.col} »` : "Déjà dans cette collection", "ok");
+      S.cols = await api.collections();
+      renderCols();
+    } else {
+      moveTo(paths, t.dataset.rel);
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ menu d'un son (« ⋯ » ou clic droit) */
+function closeCardMenu() {
+  $("#card-menu")?.remove();
+}
+/** Menu des actions moins fréquentes d'un son, ouvert à la position (x, y) de l'écran. */
+function openCardMenu(r, x, y, alignRight = false) {
+  closeCardMenu();
+  const many = S.picked.has(r.path) && S.picked.size > 1;
+  const items = [
+    ["reply", "pen", r.reply ? "Modifier la réplique" : "Écrire la réplique"],
+    ["organize", "move", many ? `Ranger les ${S.picked.size} sons sélectionnés…` : "Ranger (dossier, collection)…"],
+    ["pick", "plus", S.picked.has(r.path) ? "Retirer de la sélection" : "Sélectionner (Ctrl + clic)"],
+    ["hotkey", "key", r.hotkey ? `Raccourci : ${r.hotkey}` : "Raccourci clavier…"],
+    ["preview", "headphones", "Écouter dans mon casque"],
+    ["folder", "folder", "Ouvrir dans l'Explorateur"],
+  ];
+  if (S.view === "collection") items.push(["uncol", "trash", `Retirer de « ${S.collection} »`]);
+  const menu = document.createElement("div");
+  menu.id = "card-menu";
+  menu.className = "ctx";
+  menu.innerHTML = `<div class="ctx-title">${esc(r.name)}</div>` +
+    items.map(([id, ic, label]) => `<button data-ctx="${id}" type="button">${icon(ic)}<span>${esc(label)}</span></button>`).join("");
+  document.body.append(menu);
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  const left = Math.max(8, Math.min((alignRight ? x - w : x), innerWidth - w - 8));
+  const top = y + h > innerHeight - 8 ? Math.max(8, y - h - 8) : y;
+  Object.assign(menu.style, { left: `${left}px`, top: `${top}px` });
+  menu.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-ctx]");
+    if (!b) return;
+    closeCardMenu();
+    const act = b.dataset.ctx;
+    if (act === "reply") openTranscriber([r]);
+    else if (act === "organize") openOrganize(S.picked.has(r.path) ? [...S.picked] : [r.path]);
+    else if (act === "pick") togglePick(r.path);
+    else if (act === "hotkey") openHotkey(r);
+    else if (act === "preview") preview(r.path);
+    else if (act === "folder") api.open_folder(r.path);
+    else if (act === "uncol") {
+      await api.remove_from_collection(S.collection, S.picked.has(r.path) ? [...S.picked] : [r.path]);
+      clearPicked();
+      S.cols = await api.collections();
+      renderCols();
+      load();
+    }
+  });
+}
+$("#grid").addEventListener("contextmenu", (e) => {
+  const card = e.target.closest(".card");
+  if (!card) return;
+  e.preventDefault();
+  openCardMenu(S.results[+card.dataset.i], e.clientX, e.clientY);
+});
+document.addEventListener("mousedown", (e) => { if (!e.target.closest("#card-menu")) closeCardMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCardMenu(); });
+$("#lib-scroll").addEventListener("scroll", closeCardMenu);

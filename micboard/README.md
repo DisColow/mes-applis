@@ -102,6 +102,23 @@ rendu lisible (« PeasantYes1 » devient « Peasant Yes 1 »). Le nom du fichier
 titre, et la recherche trouve le son par l'un comme par l'autre. Les métadonnées sont lues en arrière-plan
 au premier lancement, puis gardées en cache (`%APPDATA%\MicBoard\tags.json`).
 
+### Ranger ses sons : dossiers et collections
+
+- **Dossiers** (de vrais dossiers sur le disque) : bouton **+ Dossier** en haut d'un dossier pour en créer
+  un, crayon pour le renommer, corbeille pour le supprimer (seulement s'il est vide).
+- **Collections** (dossiers virtuels) : section *Collections* de la barre latérale, bouton **+**. Une
+  collection regroupe des sons sans déplacer les fichiers, et un même son peut être dans plusieurs
+  (« Pour Discord », « Les meilleurs »…).
+- **Ranger un son** : clic droit sur le son (ou bouton **⋯**) › *Ranger…* : choisis un dossier où le
+  déplacer et/ou coche des collections. Les fichiers déplacés gardent leur réplique, leur raccourci,
+  leur place dans les favoris et dans les collections.
+- **Plusieurs sons à la fois** : **Ctrl + clic** (ou Maj + clic) sur les sons pour les sélectionner, puis
+  *Ranger…* dans la barre qui apparaît. **Échap** désélectionne.
+- **Glisser-déposer** : glisse un son (ou la sélection) sur un dossier de la barre latérale pour l'y
+  déplacer, ou sur une collection pour l'y ajouter.
+
+Les collections sont gardées dans `%APPDATA%\MicBoard\collections.json`.
+
 ### Répliques
 
 La **réplique**, c'est ce qui est dit dans le son. Quand tu l'écris, elle s'affiche à la place du nom
@@ -141,7 +158,7 @@ sur le dossier affiché sous un résultat y emmène.
 | **↑ ↓ ← →** | se déplacer entre les sons |
 | **Échap** | effacer la recherche, puis tout arrêter |
 
-Au survol d'un son : pré-écoute 🎧, favori ⭐ (gros bouton en haut de la bibliothèque),
+Au survol d'un son : pré-écoute 🎧, favori ⭐ (gros bouton en haut de la bibliothèque) et **⋯** (ou clic droit) pour la réplique, le rangement,
 **raccourci clavier global** ⌨ (marche même en plein jeu ; si le jeu est lancé en administrateur,
 lance MicBoard en administrateur aussi) et ouverture du dossier. Les raccourcis sont enregistrés par
 touche physique : ils marchent quelle que soit la disposition du clavier (AZERTY, QWERTY, QWERTZ…), et
