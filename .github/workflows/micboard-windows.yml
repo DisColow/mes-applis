@@ -52,7 +52,16 @@ jobs:
           pyinstaller --noconfirm --onefile --windowed --name MicBoard `
             --icon assets/micboard.ico --version-file build/version_info.txt `
             --add-data "micboard/ui;micboard/ui" --add-data "assets;assets" `
-            --collect-all webview --collect-submodules mutagen --collect-submodules pystray main.py
+            --collect-all webview --collect-all av --collect-submodules mutagen --collect-submodules pystray main.py
+
+      # L'exe se vérifie lui-même (conversion d'une vidéo, interface, icône…) : un exe incomplet
+      # n'est pas publié. Voir micboard/selftest.py.
+      - name: Autotest de l'exe
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\MicBoard.exe -ArgumentList '--selftest', 'selftest.txt' -Wait -PassThru
+          Get-Content selftest.txt
+          exit $p.ExitCode
 
       - name: Signature de l'exe
         if: env.HAS_SIGN_CERT == 'true'

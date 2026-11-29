@@ -523,6 +523,7 @@ document.addEventListener("click", async (e) => {
   else if (act === "search-all") { const q = S.query; openFolder(""); S.query = q; $("#q").value = q; load(); }
   else if (act === "import-folder") importFolder(S.view === "browse" ? S.folder : "");
   else if (act === "add-files") addFilesHere();
+  else if (act === "add-videos") addFilesHere(true);
   else if (act === "transcribe") transcribeFolder(S.view === "browse" ? S.folder : "", true);
   else if (act === "disk-with-query") { $("#dq").value = S.query; setView("disk"); }
   else if (a.dataset.game) importGame(a.dataset.game, a.dataset.voices !== "0");
@@ -535,9 +536,14 @@ async function afterImport(r, what, folder = "") {
   if (r.cancelled) return false;
   if (r.error) { toast(`Import impossible : ${r.error}`, "err"); return false; }
   closeModal();
+  const target = r.rel || folder;
+  if (r.job) {  // des vidéos à convertir : on suit la conversion avant de proposer les répliques
+    if (r.added) toast(`${plural(r.added, "son")} ${what}`, "ok");
+    await followMediaJob(r.job, target, r.added);
+    return true;
+  }
   toast(`${plural(r.added, "son")} ${what} 🎉`, "ok");
   await refreshTree();
-  const target = r.rel || folder;
   if (target) openFolder(target); else load();
   if (r.added) offerTranscribe(target, r.added);
   return true;
@@ -546,9 +552,55 @@ async function importFolder(dest) {
   toast(`Choisis le dossier à copier dans ${destLabel(dest)}, avec tous ses sous-dossiers…`);
   await afterImport(await api.import_folder(dest), "importés avec leur arborescence");
 }
-async function addFilesHere() {
+/** Sons et vidéos choisis à la main : les sons sont copiés, les vidéos converties. */
+async function addFilesHere(videosOnly = false) {
   const dest = S.view === "browse" && S.folder ? S.folder : "Mes sons";
-  await afterImport(await api.pick_files(dest), `ajoutés dans « ${leaf(dest)} »`, dest);
+  toast(videosOnly ? "Choisis les vidéos : leur son sera extrait et ajouté à ta bibliothèque…"
+                   : "Choisis des sons ou des vidéos…");
+  const picked = await api.pick_files();
+  if (picked.cancelled) return;
+  closeModal();
+  const r = await api.import_media(picked.paths, dest);
+  if (r.error) { toast(`Import impossible : ${r.error}`, "err"); return; }
+  await followMediaJob(r.job, dest, 0);
+}
+
+/** Fenêtre de progression d'une tâche d'import (conversion des vidéos). */
+async function followMediaJob(job, folder, alreadyAdded = 0) {
+  openModal(`<div class="job">
+    <span class="offer-ic">${icon("music")}</span>
+    <h2>Import en cours…</h2>
+    <p class="muted" id="job-text">Préparation…</p>
+    <div class="tr-progress big"><i id="job-bar" style="width:0%"></i></div>
+    <div class="modal-actions" style="justify-content:center"><button class="secondary" id="job-cancel" type="button">Arrêter</button></div>
+  </div>`, true);
+  $("#job-cancel").addEventListener("click", () => api.media_cancel(job));
+  let st;
+  for (;;) {
+    st = await api.media_poll(job);
+    const bar = $("#job-bar"), text = $("#job-text");
+    if (bar) bar.style.width = `${st.progress * 100}%`;
+    if (text && st.current) text.textContent = `${Math.min(st.i + 1, st.n)} / ${st.n} · ${st.current}`;
+    if (st.done) break;
+    await new Promise((res) => setTimeout(res, 200));
+  }
+  closeModal();
+  await refreshTree();
+  openFolder(folder);
+  const added = st.added + alreadyAdded;
+  if (st.errors.length) {
+    openModal(`<div class="offer"><span class="offer-ic warn-ic">${icon("help")}</span>
+      <h2>${added ? `${plural(added, "son")} importé${added > 1 ? "s" : ""}, mais…` : "Rien n'a pu être importé"}</h2>
+      <p class="muted">${plural(st.errors.length, "fichier")} n'${st.errors.length > 1 ? "ont" : "a"} pas pu être importé${st.errors.length > 1 ? "s" : ""} :</p>
+      <ul class="errlist">${st.errors.slice(0, 12).map((e) => `<li>${esc(e)}</li>`).join("")}${st.errors.length > 12 ? `<li>… et ${st.errors.length - 12} autres</li>` : ""}</ul>
+      <div class="modal-actions">${added ? `<button class="secondary" data-action="close" type="button">Plus tard</button>
+        <button class="primary" data-tr-start="${esc(folder)}" type="button">${icon("pen")}Renseigner les répliques</button>`
+        : `<button class="primary" data-action="close" type="button">Fermer</button>`}</div></div>`, true);
+    return;
+  }
+  if (st.cancelled) toast(`Import arrêté : ${plural(added, "son")} importé${added > 1 ? "s" : ""}`);
+  else toast(st.converted ? `${plural(st.converted, "vidéo")} convertie${st.converted > 1 ? "s" : ""} en son 🎉` : `${plural(added, "son")} ajouté${added > 1 ? "s" : ""} 🎉`, "ok");
+  if (added && !st.cancelled) offerTranscribe(folder, added);
 }
 
 /* ------------------------------------------------------------------ répliques */
@@ -733,7 +785,8 @@ function openImport() {
     <p class="muted">Les sons sont copiés depuis tes jeux installés vers ta bibliothèque MicBoard.</p>
     ${gamesHTML()}
     <div class="modal-actions">
-      <button class="secondary" data-game="files" type="button">${icon("plus")}Ajouter des fichiers…</button>
+      <button class="secondary" data-action="add-files" type="button">${icon("plus")}Ajouter des fichiers…</button>
+      <button class="secondary" data-action="add-videos" title="Le son des vidéos est extrait et ajouté à ta bibliothèque" type="button">${icon("music")}Importer des vidéos…</button>
       <button class="primary" data-action="import-folder" type="button">${icon("folder-plus")}Importer un dossier dans ${esc(destLabel(S.view === "browse" ? S.folder : ""))}</button>
     </div>
     <p class="muted" style="font-size:12px;margin:10px 0 0;text-align:right">Le dossier est copié avec tous ses sous-dossiers, et reste navigable tel quel.</p>`);
@@ -785,6 +838,9 @@ async function openSettings() {
       <label class="lbl">Texte des métadonnées</label><select id="tag-enc">${(d.tag_encodings || []).map((e) =>
         `<option value="${esc(e.id)}" ${e.id === d.tag_encoding ? "selected" : ""}>${esc(e.label)}</option>`).join("")}</select>
       <span class="hint">Si des accents s'affichent mal dans les noms des sons (« Pr�t », « Ã© »), choisis l'encodage de tes fichiers.</span>
+      <label class="lbl">Vidéos converties en</label><select id="conv-fmt">${(d.convert_formats || []).map((f) =>
+        `<option value="${esc(f.id)}" ${f.id === d.convert_format ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select>
+      <span class="hint">Format du son extrait des vidéos que tu importes.</span>
       <label class="lbl">Dossier des sons</label>
       <div class="toggle-row"><span class="muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.sounds_root)}</span>
         <span style="display:flex;gap:6px"><button class="secondary small" id="root-open" type="button">Ouvrir</button><button class="secondary small" id="root-change" type="button">Changer…</button></span></div>
@@ -815,6 +871,7 @@ async function openSettings() {
     api.set_mix("exclusive", on);
   });
   $("#stop-key").addEventListener("click", () => openHotkey(null));
+  $("#conv-fmt").addEventListener("change", (e) => api.set_convert_format(e.target.value));
   $("#tag-enc").addEventListener("change", async (e) => {
     await api.set_tag_encoding(e.target.value);
     toast("Les noms des sons vont être relus avec cet encodage…");

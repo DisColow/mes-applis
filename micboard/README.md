@@ -154,6 +154,15 @@ du PC dans le dossier ouvert, **avec tous ses sous-dossiers** : l'arborescence d
 quelle et reste navigable. Seuls les fichiers audio sont copiés ; réimporter le même dossier ne crée
 pas de doublons. Depuis la racine de la bibliothèque, le dossier importé devient une nouvelle catégorie.
 
+### Importer des vidéos
+
+**Importer des vidéos** (fenêtre d'import) ou le bouton **Fichiers** d'un dossier acceptent les vidéos
+(MP4, MKV, WebM, AVI, MOV, FLV, WMV…) et les formats audio que MicBoard ne lit pas directement (M4A, AAC,
+WMA, Opus…) : leur son est extrait et enregistré en **MP3** dans le dossier ouvert (le titre de la vidéo
+est gardé). Réglages › *Vidéos converties en* pour choisir OGG, FLAC ou WAV à la place. Les vidéos
+trouvées dans un dossier importé sont converties aussi, à leur place dans l'arborescence. Une barre de
+progression suit la conversion, puis MicBoard propose de renseigner les répliques.
+
 ### Chercher des sons sur le PC
 
 **Chercher sur mon PC** fouille ton dossier utilisateur, tes disques ou les dossiers de ton choix à la
@@ -244,6 +253,7 @@ python main.py            # python main.py --debug pour ouvrir les outils de dé
 - `micboard/audio.py` : mélangeur (micro + sons, pré-écoute, niveaux) et flux audio (sounddevice / PortAudio) ;
 - `micboard/search.py` : moteur de recherche de la bibliothèque et recherche de fichiers sur le disque ;
 - `micboard/library.py` : dossiers de sons, chargement et rééchantillonnage à 48 kHz ;
+- `micboard/convert.py` : extraction du son des vidéos (PyAV) ; `micboard/selftest.py` : autotest de l'exe ;
 - `micboard/importers.py` : extraction depuis les `.pk3` d'ET, le `.vpk` de CS:S et un dossier WC3 ;
 - `micboard/api.py` : fonctions appelées par l'interface ;
 - `micboard/ui/` : interface (HTML, CSS, JavaScript), affichée par pywebview avec le moteur d'Edge (WebView2) ;

@@ -17,6 +17,7 @@ from pathlib import Path
 from . import importers, library
 from .audio import AudioEngine, Mixer
 from .search import DiskSearch, Index, drives, file_key
+from . import convert
 from . import hotkeys as hk
 from . import system
 from .winframe import Frame
@@ -64,6 +65,7 @@ class Api:
         self._lib_version = 0             # change quand des noms arrivent des métadonnées
         self._scan_id = 0
         self._disk: dict[str, DiskSearch] = {}
+        self._media_jobs: dict[str, "MediaJob"] = {}
         self._window = None
         self._frame = Frame()
         self._tray = None            # icône de la zone de notification (créée par app.py)
@@ -471,6 +473,8 @@ class Api:
                 "cable_found": any("cable" in n.lower() for n in outputs), **self._mix_cfg(),
                 "stop_hotkey": self._hk_label(self._cfg.get("stop_hotkey", "")), "sounds_root": str(self._root),
                 "tag_encoding": self._tag_encoding(),
+                "convert_format": self._convert_format(),
+                "convert_formats": [{"id": k, "label": v} for k, v in convert.FORMAT_LABELS.items()],
                 "tray_minimize": bool(self._cfg.get("tray_minimize", True)),
                 "tray_available": bool(self._tray is not None and self._tray.available),
                 "start_live": bool(self._cfg.get("start_live", False)),
@@ -630,13 +634,25 @@ class Api:
         return {"added": n}
 
     def import_folder_path(self, src: str, folder: str = "") -> dict:
-        """Copie un dossier (et toute son arborescence) dans `folder` de la bibliothèque."""
+        """Copie un dossier (et toute son arborescence) dans `folder` de la bibliothèque. Les vidéos
+        qu'il contient sont converties en tâche de fond, à leur place dans l'arborescence (« job »)."""
         try:
             n, created = importers.import_folder(Path(src), self._dest(folder))
         except Exception as e:
             return {"error": str(e)}
+        src = Path(src)
+        items = []
+        for root, _dirs, files in os.walk(src):
+            for f in sorted(files, key=str.lower):
+                if convert.is_convertible(f):
+                    rel = (Path(root) / f).relative_to(src)
+                    items.append((str(Path(root) / f), created / rel.parent))
         self.rescan()
-        return {"added": n, "rel": created.relative_to(self._root).as_posix()}
+        out = {"added": n, "rel": created.relative_to(self._root).as_posix()}
+        if items:
+            out["job"] = self._start_media_job(items, out["rel"])
+            out["to_convert"] = len(items)
+        return out
 
     def import_folder(self, folder: str = "") -> dict:
         """Demande un dossier à importer dans `folder` (« » = nouvelle catégorie)."""
@@ -645,12 +661,48 @@ class Api:
             return {"cancelled": True}
         return self.import_folder_path(src, folder)
 
-    def pick_files(self, folder: str = "") -> dict:
-        src = self._dialog("file", "", ("Sons (*.wav;*.ogg;*.flac;*.mp3)", "Tous les fichiers (*.*)"),
-                           multiple=True)
-        if not src:
-            return {"cancelled": True}
-        return self.add_files(src, folder or "Mes sons")
+    def pick_files(self) -> dict:
+        """Choix de sons et de vidéos à importer ; l'import lui-même passe par import_media."""
+        video = ";".join(f"*{e}" for e in sorted(convert.CONVERTIBLE))
+        src = self._dialog("file", "", (f"Sons et vidéos (*.wav;*.ogg;*.flac;*.mp3;{video})",
+                                        f"Vidéos ({video})", "Tous les fichiers (*.*)"), multiple=True)
+        return {"paths": src} if src else {"cancelled": True}
+
+    # --- import de sons et de vidéos (tâche de fond) ------------------------------------------------
+    def _convert_format(self) -> str:
+        fmt = self._cfg.get("convert_format", "mp3")
+        return fmt if fmt in convert.FORMATS else "mp3"
+
+    def set_convert_format(self, fmt: str) -> dict:
+        if fmt in convert.FORMATS:
+            self._cfg["convert_format"] = fmt
+            self._save()
+        return self.devices()
+
+    def import_media(self, paths: list[str], folder: str = "Mes sons") -> dict:
+        """Importe des sons (copiés) et des vidéos (converties) dans `folder`. Renvoie l'identifiant
+        d'une tâche à suivre avec media_poll."""
+        try:
+            dest = self._dest(folder or "Mes sons")
+        except Exception as e:
+            return {"error": str(e)}
+        items = [(p, dest) for p in paths]
+        return {"job": self._start_media_job(items, Path(dest).relative_to(self._root).as_posix())}
+
+    def _start_media_job(self, items: list, rel: str) -> str:
+        job = MediaJob(items, self._convert_format(), rel, on_done=self.rescan)
+        self._media_jobs[job.id] = job
+        job.start()
+        return job.id
+
+    def media_poll(self, job: str) -> dict:
+        j = self._media_jobs.get(job)
+        return j.state() if j else {"done": True, "added": 0, "errors": [], "n": 0, "i": 0, "progress": 1}
+
+    def media_cancel(self, job: str) -> None:
+        j = self._media_jobs.get(job)
+        if j:
+            j.cancel()
 
     # --- imports depuis les jeux -----------------------------------------------------------
     def _dialog(self, kind: str, directory: str = "", file_types=(), multiple: bool = False):
@@ -803,3 +855,57 @@ class _KeyboardBackend:
     def add(self, combo: str, callback) -> None:
         import keyboard
         keyboard.add_hotkey(hk.for_keyboard(combo), callback)
+
+
+class MediaJob:
+    """Import de sons et de vidéos en tâche de fond : les sons sont copiés, les vidéos converties.
+    `items` : liste de (fichier source, dossier de destination)."""
+
+    def __init__(self, items: list, fmt: str, rel: str, on_done=None):
+        self.id = uuid.uuid4().hex
+        self.items, self.fmt, self.rel, self.on_done = items, fmt, rel, on_done
+        self.i, self.current, self.part = 0, "", 0.0
+        self.added, self.converted, self.errors = 0, 0, []
+        self.done = False
+        self._cancel = threading.Event()
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, name="import-medias", daemon=True).start()
+
+    def cancel(self) -> None:
+        self._cancel.set()
+
+    def _run(self) -> None:
+        try:
+            for self.i, (src, dest) in enumerate(self.items):
+                if self._cancel.is_set():
+                    break
+                src, dest = Path(src), Path(dest)
+                self.current, self.part = src.name, 0.0
+                try:
+                    if library.is_audio(src):
+                        self.added += importers.import_files([str(src)], dest)
+                    elif convert.is_convertible(src):
+                        convert.extract_audio(src, convert.output_path(src, dest, self.fmt), self.fmt,
+                                              lambda p: setattr(self, "part", p))
+                        self.added += 1
+                        self.converted += 1
+                    else:
+                        self.errors.append(f"{src.name} : ce n'est ni un son ni une vidéo")
+                except Exception as e:
+                    self.errors.append(f"{src.name} : {e}")
+            self.i = len(self.items)
+        finally:
+            if self.on_done:
+                try:
+                    self.on_done()
+                except Exception:
+                    pass
+            self.done = True
+
+    def state(self) -> dict:
+        n = max(1, len(self.items))
+        return {"done": self.done, "n": len(self.items), "i": self.i, "current": self.current,
+                "progress": min(1.0, (min(self.i, n) + (0 if self.done else self.part)) / n),
+                "added": self.added, "converted": self.converted, "errors": self.errors,
+                "cancelled": self._cancel.is_set(), "rel": self.rel}
