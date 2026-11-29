@@ -11,8 +11,8 @@ android {
         applicationId = "fr.mesapplis.cadran"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // Clé de signature fixe, versionnée avec l'appli : les mises à jour s'installent
@@ -23,6 +23,10 @@ android {
             storePassword = "cadran-android"
             keyAlias = "cadran"
             keyPassword = "cadran-android"
+            // Toutes les signatures : v1 (anciens installeurs), v2 et v3 (Android 7 et plus).
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 

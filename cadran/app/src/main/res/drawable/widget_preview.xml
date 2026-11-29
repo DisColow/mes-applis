@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Image du widget dans la liste des widgets (et en attendant le premier dessin). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp" android:height="200dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#FFFFFF" android:pathData="M50,2a48,48 0,1 1,-0.01 0z" />
+    <path android:strokeColor="#F0F1F5" android:strokeWidth="22"
+        android:pathData="M50,20a30,30 0,1 1,-0.01 0z" />
+    <path android:strokeColor="#9E9E9E" android:strokeWidth="20"
+        android:pathData="M50,20 A30,30 0,0 1,78.98 42.24" />
+    <path android:strokeColor="#039BE5" android:strokeWidth="20"
+        android:pathData="M76,65 A30,30 0,0 1,65 75.98" />
+    <path android:strokeColor="#F4511E" android:strokeWidth="20"
+        android:pathData="M42.24,78.98 A30,30 0,0 1,29 71.21" />
+    <path android:strokeColor="#8E24AA" android:strokeWidth="20"
+        android:pathData="M21.02,42.24 A30,30 0,0 1,35 24.02" />
+    <path android:strokeColor="#E53935" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:pathData="M53,63 L60,96" />
+</vector>

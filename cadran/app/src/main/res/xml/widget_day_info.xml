@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget « Cadran du jour » : carré, redimensionnable. Rafraîchi par l'appli (toutes les 5 minutes),
+     updatePeriodMillis n'est qu'une sécurité (30 minutes au plus souvent pour Android). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="140dp"
+    android:minHeight="140dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="110dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="3"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_day"
+    android:previewImage="@drawable/widget_preview"
+    android:description="@string/widget_description"
+    android:widgetCategory="home_screen" />

@@ -14,6 +14,10 @@ dans la journée.
 |---|---|---|
 | ![Demain](docs/demain.png) | ![Jour libre](docs/jour-libre.png) | ![Midi en haut](docs/midi-en-haut.png) |
 
+| Widget sur l'écran d'accueil |
+|---|
+| ![Widget](docs/widget.png) |
+
 *(Captures faites avec une journée fictive. Elles sont régénérées automatiquement par la
 compilation GitHub à chaque changement de l'appli.)*
 
@@ -52,6 +56,22 @@ compilation GitHub à chaque changement de l'appli.)*
   (anniversaires, vacances, jours fériés) sont dans des bandeaux au-dessus de la liste.
   Appui long sur une ligne : ouvre directement l'événement.
 
+### Le widget « Cadran du jour »
+- Le cadran de la journée **directement sur l'écran d'accueil** : les événements du jour,
+  l'aiguille de l'heure, et au centre la date et l'événement en cours (ou le suivant).
+- **Toucher le widget** ouvre l'appli.
+- Il est **redimensionnable** (appui long sur le widget, puis tirer sur les bords) ; le cadran
+  reste rond et s'adapte à la taille.
+- Il se met à jour **toutes les 5 minutes** quand le téléphone est allumé (l'aiguille ne bouge
+  que d'un degré en 5 minutes), dès que vous quittez l'appli, et au redémarrage du téléphone.
+  Un événement ajouté dans Google Agenda y apparaît donc en 5 minutes au plus.
+- Il suit les réglages de l'appli (agendas affichés, midi ou minuit en haut) et le thème clair
+  ou sombre du téléphone.
+
+**Ajouter le widget** : appui long sur un espace vide de l'écran d'accueil → *Widgets* →
+*Cadran* → faire glisser « Cadran du jour » sur l'écran. Il faut avoir ouvert l'appli une fois
+et autorisé l'accès à l'agenda.
+
 ### Réglages (⚙)
 - **Agendas affichés** : cochez les agendas à montrer (par défaut, tous ceux affichés dans
   l'appli Agenda du téléphone).
@@ -66,8 +86,19 @@ compilation GitHub à chaque changement de l'appli.)*
    navigateur (ou le gestionnaire de fichiers).
 3. Lancez **Cadran** et acceptez l'**accès à l'agenda**.
 
-Les mises à jour s'installent par-dessus l'ancienne version (même clé de signature) : il suffit
-d'ouvrir le nouvel APK.
+### Signature de l'APK
+L'APK est **signé** (schémas v1, v2 et v3) avec la clé propre à Cadran, `app/cadran.keystore`,
+versionnée dans le dépôt. Grâce à cette clé fixe, les mises à jour s'installent **par-dessus**
+l'ancienne version, sans rien perdre : il suffit d'ouvrir le nouvel APK.
+La compilation vérifie la signature avec `apksigner` et refuse de publier un APK signé avec
+une autre clé. L'empreinte du certificat est indiquée dans chaque release :
+
+```
+SHA-256 : d23624aa6f2b1f7610b54e4a13294d47cea9f9da082a988e6581d6dfc7195086
+```
+
+Android affichera quand même « appli d'origine inconnue » ou une vérification Play Protect,
+car l'appli n'est pas installée depuis le Play Store : c'est normal, il suffit d'accepter.
 
 ### Où l'appli trouve-t-elle mes événements ?
 Cadran lit l'**agenda du téléphone**, qu'Android synchronise lui-même avec votre compte Google.
@@ -97,6 +128,7 @@ Le code est dans `app/src/main/java/fr/mesapplis/cadran/` :
 | `CalendarSource.kt` | Lecture des agendas et des événements du jour (`CalendarContract`). |
 | `ClockView.kt` | Le cadran : dessin, toucher d'un arc, glissement pour changer de jour. |
 | `MainActivity.kt` | L'écran : en-tête, navigation entre les jours, liste, réglages. |
+| `DayWidget.kt` | Le widget : dessine le même cadran dans une image, rafraîchie toutes les 5 minutes. |
 | `Prefs.kt` | Réglages enregistrés (agendas choisis, midi en haut). |
 
 Compiler et tester (JDK 17 et SDK Android) :
@@ -112,6 +144,6 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*PreviewTest*'
 ```
 
 Le workflow `.github/workflows/cadran-android.yml` lance les tests, compile l'APK signé avec la
-clé `app/cadran.keystore`, publie une release `Cadran.apk` et met à jour `docs/` avec les
+clé `app/cadran.keystore` (et vérifie la signature), publie une release `Cadran.apk` et met à jour `docs/` avec les
 nouvelles captures. Pour une nouvelle version, augmenter `versionCode` et `versionName` dans
 `app/build.gradle.kts`.

@@ -142,6 +142,7 @@ object DayLogic {
     }
 
     private val FR = Locale.FRANCE
+    private val SHORT_FMT = DateTimeFormatter.ofPattern("EEE d", FR)
     private val TITLE_FMT = DateTimeFormatter.ofPattern("EEEE d MMMM", FR)
     private val YEAR_FMT = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", FR)
 
@@ -150,12 +151,27 @@ object DayLogic {
         (if (day.year == today.year) TITLE_FMT else YEAR_FMT).format(day)
             .replaceFirstChar { it.titlecase(FR) }
 
+    /** « Lun. 30 » : la date courte écrite au centre du widget. */
+    fun shortDay(day: LocalDate): String = SHORT_FMT.format(day).replaceFirstChar { it.titlecase(FR) }
+
     /** « Aujourd'hui », « Demain », « Hier », ou rien. */
     fun relativeLabel(day: LocalDate, today: LocalDate): String = when (day) {
         today -> "Aujourd'hui"
         today.plusDays(1) -> "Demain"
         today.minusDays(1) -> "Hier"
         else -> ""
+    }
+
+    /** Ce qui se passe à la minute [m] : l'événement en cours, sinon le suivant. */
+    fun nowSummary(placed: List<Placed>, m: Int): String {
+        val current = placed.filter { m >= it.startMin && m < it.endMin }.maxByOrNull { it.startMin }
+        val next = placed.filter { it.startMin > m }.minByOrNull { it.startMin }
+        return when {
+            current != null -> "En cours : ${current.event.title}"
+            next != null -> "Ensuite à ${hhmm(next.startMin)} : ${next.event.title}"
+            placed.isEmpty() -> "Journée libre"
+            else -> "Plus rien aujourd'hui"
+        }
     }
 
     /** Numéro de jour julien utilisé par l'agenda Android (CalendarContract). */

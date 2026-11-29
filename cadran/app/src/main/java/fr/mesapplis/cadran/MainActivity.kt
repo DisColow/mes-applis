@@ -69,7 +69,10 @@ class MainActivity : Activity(), ClockView.Listener {
         }
     }
     private val observer = object : ContentObserver(handler) {
-        override fun onChange(selfChange: Boolean) = reload()
+        override fun onChange(selfChange: Boolean) {
+            reload()
+            if (testSource == null) DayWidget.updateAll(this@MainActivity)
+        }
     }
 
     private val dp get() = resources.displayMetrics.density
@@ -114,6 +117,8 @@ class MainActivity : Activity(), ClockView.Listener {
 
     override fun onPause() {
         super.onPause()
+        // Les réglages (agendas, midi en haut) ont pu changer : le widget suit.
+        if (testSource == null) DayWidget.updateAll(this)
         handler.removeCallbacks(ticker)
         runCatching { contentResolver.unregisterContentObserver(observer) }
     }
@@ -288,15 +293,7 @@ class MainActivity : Activity(), ClockView.Listener {
         }
         if (isToday) {
             clock.centerTitle = DayLogic.hhmm(DayLogic.wallMinutes(nowMs, zone()))
-            val m = DayLogic.wallMinutes(nowMs, zone())
-            val current = placed.firstOrNull { m >= it.startMin && m < it.endMin }
-            val next = placed.filter { it.startMin > m }.minByOrNull { it.startMin }
-            clock.centerSubtitle = when {
-                current != null -> "En cours : ${current.event.title}"
-                next != null -> "Ensuite à ${DayLogic.hhmm(next.startMin)} : ${next.event.title}"
-                n == 0 -> "Journée libre"
-                else -> "Plus rien aujourd'hui"
-            }
+            clock.centerSubtitle = DayLogic.nowSummary(placed, DayLogic.wallMinutes(nowMs, zone()))
         } else {
             clock.centerTitle = if (n == 0) "Libre" else n.toString()
             clock.centerSubtitle = when (n) {

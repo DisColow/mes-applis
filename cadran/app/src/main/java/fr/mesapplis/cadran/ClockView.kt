@@ -50,6 +50,10 @@ class ClockView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
     var noonTop = false
         set(v) { field = v; invalidate() }
 
+    /** Version réduite pour le widget : moins de chiffres autour du cadran, plus gros. */
+    var compact = false
+        set(v) { field = v; invalidate() }
+
     var selected: Placed? = null
         set(v) { field = v; invalidate() }
 
@@ -155,7 +159,7 @@ class ClockView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
         cx = width / 2f
         cy = height / 2f
         radius = side / 2f - 4 * dp
-        val labelSize = radius * 0.068f
+        val labelSize = radius * if (compact) 0.085f else 0.068f
         rEvOuter = radius - labelSize * 2.3f
         rInner = radius * 0.40f
         val n = maxOf(lanes, 1)
@@ -196,6 +200,7 @@ class ClockView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
         for (q in 0 until 96) {
             val m = q * 15f
             val major = q % 4 == 0
+            if (compact && !major) continue
             val len = if (major) labelSize * 0.45f else labelSize * 0.2f
             stroke.strokeWidth = if (major) 1.6f * dp else 1f * dp
             stroke.color = if (major) cMuted else cGrid
@@ -205,6 +210,7 @@ class ClockView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = n
         }
         for (h in 0 until 24) {
             val key = h % 6 == 0
+            if (compact && h % 3 != 0) continue
             label.textSize = if (key) labelSize * 1.15f else labelSize * 0.9f
             label.typeface = if (key) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             label.color = if (key) cText else cMuted

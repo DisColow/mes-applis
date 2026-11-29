@@ -67,11 +67,15 @@ class PreviewTest {
         TimeZone.setDefault(TimeZone.getTimeZone(zone))
         MainActivity.testSource = ::sample
         MainActivity.testNow = { at(today, 11, 20) }
+        DayWidget.testSource = ::sample
+        DayWidget.testNow = { at(today, 11, 20) }
     }
 
     @After fun tearDown() {
         MainActivity.testSource = null
         MainActivity.testNow = null
+        DayWidget.testSource = null
+        DayWidget.testNow = null
     }
 
     private fun shoot(name: String, prepare: (MainActivity) -> Unit = {}) {
@@ -118,6 +122,26 @@ class PreviewTest {
         Prefs(RuntimeEnvironment.getApplication()).noonTop = true
         shoot("midi-en-haut")
         Prefs(RuntimeEnvironment.getApplication()).noonTop = false
+    }
+
+    /** Le widget, posé sur un fond d'écran d'accueil fictif (taille 3 × 3 cases). */
+    @Test fun widget() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val d = ctx.resources.displayMetrics.density
+        val side = (220 * d).toInt()
+        val dial = DayWidget.render(ctx, side)
+        val w = (300 * d).toInt()
+        val h = (300 * d).toInt()
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val paint = android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(),
+                0xFF5C6BC0.toInt(), 0xFF26A69A.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        c.drawBitmap(dial, (w - side) / 2f, (h - side) / 2f, null)
+        val small = Bitmap.createScaledBitmap(bmp, w / 2, h / 2, true)
+        File(out, "widget.png").outputStream().use { small.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Config(qualifiers = "w400dp-h860dp-night-xxhdpi")

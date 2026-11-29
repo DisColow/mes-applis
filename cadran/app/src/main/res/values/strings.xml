@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Cadran</string>
+    <string name="widget_description">Le cadran de 24 heures du jour, avec vos événements et l\'heure actuelle.</string>
 </resources>
