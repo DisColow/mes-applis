@@ -120,6 +120,6 @@ class PreviewTest {
         Prefs(RuntimeEnvironment.getApplication()).noonTop = false
     }
 
-    @Config(qualifiers = "w400dp-h860dp-xxhdpi-night")
+    @Config(qualifiers = "w400dp-h860dp-night-xxhdpi")
     @Test fun sombre() = shoot("sombre")
 }
