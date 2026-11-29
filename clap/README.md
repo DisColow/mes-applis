@@ -18,6 +18,9 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | **Piste Textes** | Titres et sous-titres par-dessus l'image : taille, couleur, position (haut / milieu / bas ou libre), fond sombre ou contour. |
 | **Son des vidéos** | Sous les vignettes de chaque vidéo de la frise, la forme d'onde de son son : on voit où l'on parle, où il y a du bruit ou du silence, pour couper au bon endroit. Elle suit l'extrait coupé et la vitesse, grandit ou rapetisse avec le volume, et devient grise quand le son est coupé. Bouton « 〰 Son des vidéos » pour l'afficher ou la masquer.|
 | **Sous-titres automatiques** | Bouton « 💬 Sous-titres auto » : **Whisper** écoute le son du montage et écrit les sous-titres, calés mot à mot, **sur l'ordinateur** (rien n'est envoyé sur Internet). Quatre styles : **Phrases** (deux lignes, fond sombre), **Une ligne**, **Quelques mots** (2-3 mots en majuscules, style réseaux sociaux) et **Un mot par sous-titre** (un seul mot à la fois, en gros, au centre). Langue, précision (4 modèles), position, couleur, majuscules et fond au choix. La musique de la piste Son est ignorée par défaut pour mieux entendre les voix. Les sous-titres arrivent dans la piste Textes : on corrige un mot d'un clic, « Appliquer ce style à tous » recopie la taille, la couleur et la position sur tous, et « Changer seulement le style » refait le découpage instantanément, sans relancer Whisper. |
+| **Séparer le son d'une vidéo** | Bouton « 🔊 Séparer le son » d'une vidéo sélectionnée : son son passe sur la piste Son, la vidéo devient muette. On peut alors le décaler, le couper, le rallonger ou le baisser indépendamment de l'image (par exemple garder la voix sur la photo suivante). |
+| **Format de la vidéo** | Le montage prend la taille de la 1re vidéo, ou celle qu'on choisit : bouton « 📐 Prendre sa taille » sur n'importe quel élément de la frise (la vidéo exportée aura exactement ses dimensions), ou format tout fait — paysage 16:9, portrait 9:16 (Shorts, Reels, TikTok), carré, 4:5, 4:3 — dans le panneau de droite quand rien n'est sélectionné. Pour chaque vidéo ou photo, « Dans le cadre » : **Entière** (bandes noires), **Remplir** (recadre les bords) ou **Étirer**. |
+| **Volume des pistes** | À gauche de la frise, chaque piste qui fait du son (Vidéo et Son) a son curseur de volume (0 à 200 %) et son bouton 🔊 pour la rendre muette d'un coup, en plus du volume de chaque élément. Pratique pour baisser toute la musique sous les voix. |
 | **Réglages d'une vidéo** | Vitesse (×0,25 à ×4, le son suit sans devenir aigu), volume jusqu'à 200 %, couper le son, fondu depuis / vers le noir. |
 | **Aperçu** | Lecture fluide du montage avec la musique et les textes, image par image avec les flèches. Les formats que l'aperçu ne lit pas (AVI, WMV, son AC3…) sont convertis en arrière-plan en copie légère, **seulement pour l'aperçu** : l'export repart toujours du fichier d'origine. |
 | **Export vidéo** | MP4 (H.264/AAC, se lit partout), MKV ou WebM ; taille d'origine, 4K, 1080p, 720p ou 480p ; qualité rapide / normale / haute. Barre de progression, temps restant, annulation. |
@@ -32,6 +35,8 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | ![Réglages vidéo](docs/reglages-video.png) **Une vidéo sélectionnée** : extrait, vitesse, volume, fondus ; sous chaque vidéo de la frise, son onde sonore | ![Texte](docs/texte.png) **Un texte sélectionné** : contenu, taille, position, couleur |
 | ![Sous-titres](docs/sous-titres.png) **Sous-titres automatiques** : style, langue, précision | ![Reconnaissance](docs/sous-titres-en-cours.png) **Whisper au travail** |
 | ![Un mot par sous-titre](docs/sous-titres-mot.png) **Style « Un mot par sous-titre »** | ![Phrases](docs/sous-titres-phrases.png) **Style « Phrases »**, un sous-titre sélectionné |
+| ![Son séparé](docs/son-separe.png) **Son séparé** de la 1re vidéo, décalé sur la piste Son ; volume des pistes à gauche | ![Portrait](docs/format-portrait.png) **Format portrait 9:16**, vidéo en mode « Remplir » |
+| ![Format d'un élément](docs/format-element.png) **Montage à la taille d'un élément** (640 × 480) | |
 | ![Export](docs/export.png) **Exporter en vidéo** | ![Export audio](docs/export-audio.png) **…ou seulement le son** |
 | ![Export en cours](docs/export-en-cours.png) **Export en cours** | ![Export fini](docs/export-fini.png) **Terminé** : ouvrir le fichier ou son dossier |
 
@@ -85,8 +90,10 @@ Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, d
 - Une seule piste vidéo : pas d'incrustation d'une vidéo dans une autre, pas de fondu enchaîné
   entre deux vidéos (les fondus passent par le noir).
 - L'aperçu des formats exotiques demande quelques secondes de préparation après l'import.
-- La taille de l'image exportée est celle de la première vidéo de la frise (ou celle choisie) ;
-  les vidéos d'une autre forme (portrait…) sont centrées avec des bandes noires.
+- Les tailles d'export (1080p, 720p…) fixent le petit côté de l'image : 720p donne 1280 × 720
+  en paysage et 720 × 1280 en portrait.
+- Un son séparé n'est plus lié à sa vidéo : si on déplace la vidéo, il faut déplacer le son
+  aussi. Une vidéo accélérée ou ralentie doit repasser en vitesse normale pour séparer son son.
 - Les volumes au-delà de 100 % ne s'entendent qu'à l'export (l'aperçu plafonne à 100 %).
 - Les textes utilisent la police Segoe UI gras de Windows.
 - Sous-titres automatiques : Whisper tourne sur le processeur (pas sur la carte graphique) ;

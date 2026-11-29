@@ -165,6 +165,49 @@ async function importDialog() {
   handleImport(res, null);
 }
 
+/* ---------- Format, remplissage, volume des pistes ---------- */
+const FIT_CSS = { remplir: "cover", etirer: "fill" };
+const FORMATS_PRESET = [
+  ["auto", "Comme la 1re vidéo", null],
+  ["16:9", "Paysage 16:9 (1920 × 1080)", [1920, 1080]],
+  ["9:16", "Portrait 9:16 (1080 × 1920) — Shorts, Reels, TikTok", [1080, 1920]],
+  ["1:1", "Carré 1:1 (1080 × 1080)", [1080, 1080]],
+  ["4:5", "Portrait 4:5 (1080 × 1350)", [1080, 1350]],
+  ["4:3", "4:3 (1440 × 1080)", [1440, 1080]],
+];
+function setCanvas(w, h, label) {
+  checkpoint();
+  if (!w) delete S.P.canvas; else S.P.canvas = { w: Math.round(w / 2) * 2, h: Math.round(h / 2) * 2, label };
+  changed();
+  toast(w ? `Format du montage : ${S.P.canvas.w} × ${S.P.canvas.h}` : "Format du montage : comme la 1re vidéo");
+}
+function trackVol(k) {
+  const t = (S.P.tracks || {})[k] || {};
+  return t.mute ? 0 : (t.volume ?? 1);
+}
+function setTrack(k, patch, key) {
+  checkpoint(key);
+  S.P.tracks = S.P.tracks || {};
+  S.P.tracks[k] = Object.assign({ volume: 1, mute: false }, S.P.tracks[k], patch);
+  S.dirty = true; scheduleAutosave();
+  showFrame(S.t, false); syncMusic(S.playing);
+}
+/* Séparer le son d'une vidéo : il passe sur la piste Son, la vidéo devient muette. */
+function detachAudio(c) {
+  const seg = segments().find((x) => x.c.id === c.id);
+  if (!seg || !seg.m.has_audio) return;
+  if ((c.speed || 1) !== 1) return toast("Remets la vitesse sur « Normale » avant de séparer le son", true);
+  checkpoint();
+  const mu = { id: uid(), media: c.media, start: seg.start, in: c.in || 0, out: c.out ?? seg.m.duration,
+    volume: c.mute ? 1 : (c.volume ?? 1), fade_in: c.fade_in || 0, fade_out: c.fade_out || 0, from_video: c.id };
+  S.P.music.push(mu);
+  c.mute = true;
+  c.detached = mu.id;
+  S.sel = { type: "music", id: mu.id };
+  changed();
+  toast("Le son est maintenant sur la piste Son : déplace-le, coupe-le ou règle son volume à part");
+}
+
 /* ---------- Aperçu ---------- */
 const V = [$("#vA"), $("#vB")];
 let cur = 0;                 // élément vidéo affiché
@@ -173,6 +216,7 @@ let wallLast = 0;
 const audios = new Map();    // id musique -> <audio>
 
 function stageSize() {
+  if (S.P.canvas && S.P.canvas.w > 0 && S.P.canvas.h > 0) return [S.P.canvas.w, S.P.canvas.h];
   const segs = segments();
   const first = segs.find((s) => s.m && s.m.width && s.m.height);
   return first ? [first.m.width, first.m.height] : [16, 9];
@@ -219,6 +263,7 @@ function showFrame(t, forceSeek = true) {
     const src = mediaUrl(m, "i");
     if (still.dataset.src !== src) { still.src = src; still.dataset.src = src; }
     still.classList.add("show");
+    still.style.objectFit = FIT_CSS[c.fit] || "contain";
     applyFade(still, seg, t - seg.start);
   } else {
     still.classList.remove("show");
@@ -239,7 +284,8 @@ function showFrame(t, forceSeek = true) {
       }
       v.playbackRate = c.speed || 1;
       v.muted = !!c.mute;
-      v.volume = clamp(c.volume ?? 1, 0, 1);
+      v.volume = clamp((c.volume ?? 1) * trackVol("video"), 0, 1);
+      v.style.objectFit = FIT_CSS[c.fit] || "contain";
       V[1 - cur].classList.remove("show");
       if (!V[1 - cur].paused) V[1 - cur].pause();
       v.classList.add("show");
@@ -277,7 +323,7 @@ function syncMusic(playing) {
     if (a.dataset.src !== src) { a.src = src; a.dataset.src = src; }
     const len = clipLen(mu), off = S.t - (mu.start || 0);
     const inside = off >= 0 && off < len;
-    let vol = mu.mute ? 0 : clamp(mu.volume ?? 1, 0, 1);
+    let vol = mu.mute ? 0 : clamp((mu.volume ?? 1) * trackVol("music"), 0, 1);
     const fi = mu.fade_in || 0, fo = mu.fade_out || 0;
     if (inside && fi > 0 && off < fi) vol *= off / fi;
     if (inside && fo > 0 && off > len - fo) vol *= (len - off) / fo;
@@ -410,8 +456,25 @@ function renderTimeline() {
   const labels = $("#tlLabels");
   labels.innerHTML = "";
   for (const [k, name, col] of [["text", "Textes", "var(--texte)"], ["main", "Vidéo", "var(--video)"], ["music", "Son", "var(--audio)"]]) {
-    const d = el("div", "", `<i style="background:${col}"></i>${name}`);
+    const d = el("div", "lab", `<span class="tn"><i style="background:${col}"></i>${name}</span>`);
     d.style.height = L[k].h + "px";
+    const tk = { main: "video", music: "music" }[k];
+    if (tk) {
+      const t = (S.P.tracks || {})[tk] || {};
+      const ctl = el("span", "tv");
+      const mb = el("button", "tmute" + (t.mute ? " on" : ""), t.mute ? "🔇" : "🔊");
+      mb.title = t.mute ? "Rétablir le son de la piste" : "Couper le son de toute la piste";
+      mb.onclick = () => { setTrack(tk, { mute: !t.mute }); renderTimeline(); };
+      const r = el("input");
+      Object.assign(r, { type: "range", min: 0, max: 2, step: 0.05, value: t.volume ?? 1 });
+      r.title = `Volume de la piste ${name} : ${Math.round((t.volume ?? 1) * 100)} %`;
+      r.oninput = () => { setTrack(tk, { volume: +r.value }, "trk" + tk); r.title = `Volume de la piste ${name} : ${Math.round(r.value * 100)} %`; pct.textContent = Math.round(r.value * 100) + "%"; };
+      r.onchange = () => renderTimeline();
+      const pct = el("span", "pct", Math.round((t.volume ?? 1) * 100) + "%");
+      ctl.append(mb, r, pct);
+      d.appendChild(ctl);
+      if (t.mute) d.classList.add("tmuted");
+    }
     labels.appendChild(d);
   }
 
@@ -478,7 +541,7 @@ function videoWave(s) {
   if (!m.has_audio) { box.classList.add("none"); box.textContent = "pas de son"; return box; }
   if (!m.wave) { box.classList.add("none"); box.textContent = "son…"; return box; }
   const k = S.pps / (c.speed || 1);                // pixels par seconde de la source
-  const vol = c.mute ? 0 : clamp(c.volume ?? 1, 0, 2);
+  const vol = c.mute ? 0 : clamp((c.volume ?? 1) * trackVol("video"), 0, 2);
   box.style.backgroundImage = `url(${mediaUrl(m, "w")})`;
   box.style.backgroundSize = `${m.duration * k}px ${Math.max(8, Math.min(100, vol * 100))}%`;
   box.style.backgroundPosition = `${-(c.in || 0) * k}px center`;
@@ -794,6 +857,35 @@ function renderInspector() {
       box.appendChild(el("p", "help", "Cette vidéo n'a pas de son."));
     }
   }
+  if (isClip && m.kind === "video" && m.has_audio) {
+    const r = el("div", "row");
+    if (item.detached && S.P.music.some((x) => x.id === item.detached)) {
+      r.appendChild(btn("🔊 Aller au son séparé", () => { S.sel = { type: "music", id: item.detached }; renderAll(); }));
+    } else {
+      r.appendChild(btn("🔊 Séparer le son", () => detachAudio(item), "Mettre le son de cette vidéo sur la piste Son, pour le déplacer, le couper ou régler son volume à part"));
+    }
+    box.appendChild(field("Son", r));
+  }
+  if (!isClip && item.from_video) box.appendChild(el("p", "help", "Son séparé de la vidéo « " + esc(m.name) + " »."));
+  if (isClip) {
+    const chips = el("div", "chips");
+    for (const [v, n, t] of [[undefined, "Entière", "Toute l'image, avec des bandes noires si la forme est différente"], ["remplir", "Remplir", "Remplit tout le cadre en recadrant les bords"], ["etirer", "Étirer", "Déforme l'image pour remplir le cadre"]]) {
+      const b = btn(n, () => { checkpoint(); if (v) item.fit = v; else delete item.fit; changed(); }, t);
+      if ((item.fit || undefined) === v) b.classList.add("on");
+      chips.appendChild(b);
+    }
+    box.appendChild(field("Dans le cadre", chips));
+    if (m.width && m.height) {
+      const [cw, ch] = stageSize();
+      const same = cw === m.width && ch === m.height;
+      const r2 = el("div", "row");
+      const b = btn(same ? `📐 Déjà à sa taille (${m.width} × ${m.height})` : `📐 Prendre sa taille (${m.width} × ${m.height})`,
+        () => setCanvas(m.width, m.height, m.name), "La vidéo exportée aura les dimensions de cet élément");
+      b.disabled = same;
+      r2.appendChild(b);
+      box.appendChild(field("Format du montage", r2));
+    }
+  }
   const len = clipLen(item);
   box.appendChild(slider(isClip ? "Fondu au début (depuis le noir)" : "Fondu au début", 0, Math.min(5, len / 2), 0.1, () => item.fade_in || 0, (v) => { item.fade_in = v; }, (v) => v.toFixed(1) + " s"));
   box.appendChild(slider(isClip ? "Fondu à la fin (vers le noir)" : "Fondu à la fin", 0, Math.min(5, len / 2), 0.1, () => item.fade_out || 0, (v) => { item.fade_out = v; }, (v) => v.toFixed(1) + " s"));
@@ -877,6 +969,16 @@ function renderProjectInfo(box) {
   stat("Durée", fmt(totalLen()));
   stat("Éléments", `${S.P.clips.length} vidéo/photo · ${S.P.music.length} son · ${S.P.texts.length} texte`);
   if (S.P.clips.length) stat("Image", `${w} × ${h}`);
+  const sel = el("select");
+  const curKey = !S.P.canvas ? "auto" : (FORMATS_PRESET.find((f) => f[2] && f[2][0] === S.P.canvas.w && f[2][1] === S.P.canvas.h) || [null])[0] || "elem";
+  sel.innerHTML = FORMATS_PRESET.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")
+    + (curKey === "elem" ? `<option value="elem">${S.P.canvas.w} × ${S.P.canvas.h}${S.P.canvas.label ? " (taille de « " + esc(S.P.canvas.label) + " »)" : ""}</option>` : "");
+  sel.value = curKey;
+  sel.onchange = () => { const f = FORMATS_PRESET.find((x) => x[0] === sel.value); if (f) setCanvas(f[2]?.[0], f[2]?.[1]); };
+  const fmtField = field("Format de la vidéo", sel);
+  fmtField.style.marginTop = "12px";
+  box.appendChild(fmtField);
+  box.appendChild(el("p", "help", "Astuce : sélectionne une vidéo ou une photo pour donner au montage exactement sa taille."));
   box.appendChild(el("div", "help", `
     <p style="margin-top:16px"><b>En 3 étapes</b></p>
     <ul>

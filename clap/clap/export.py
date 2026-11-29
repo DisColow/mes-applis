@@ -53,22 +53,58 @@ def default_font() -> str | None:
 
 
 def output_size(project: dict, resolution) -> tuple[int, int]:
-    """Taille de l'image exportée : celle de la 1re vidéo (« source ») ou une hauteur choisie."""
-    media = {m["id"]: m for m in project.get("media", [])}
-    w, h = 1920, 1080
-    for c in project.get("clips", []):
-        m = media.get(c["media"])
-        if m and m.get("width") and m.get("height"):
-            w, h = m["width"], m["height"]
-            break
+    """Taille de l'image exportée.
+
+    Le format du montage est celui choisi (project["canvas"] : taille d'un élément ou format
+    tout fait), sinon celui de la 1re vidéo. « resolution » (1080, 720…) fixe le petit côté :
+    720 donne 1280×720 en paysage et 720×1280 en portrait.
+    """
+    w, h = canvas_size(project)
     if resolution not in (None, "", "source"):
         target = int(resolution)
-        w = w * target / h
-        h = target
+        k = target / min(w, h)
+        w, h = w * k, h * k
     # Pas plus grand que la 4K, et des dimensions paires (obligatoire en H.264).
     scale = min(1.0, 3840 / max(w, h))
     w, h = w * scale, h * scale
     return max(2, int(round(w / 2)) * 2), max(2, int(round(h / 2)) * 2)
+
+
+def canvas_size(project: dict) -> tuple[float, float]:
+    cv = project.get("canvas") or {}
+    try:
+        if float(cv.get("w") or 0) > 0 and float(cv.get("h") or 0) > 0:
+            return float(cv["w"]), float(cv["h"])
+    except (TypeError, ValueError):
+        pass
+    media = {m["id"]: m for m in project.get("media", [])}
+    for c in project.get("clips", []):
+        m = media.get(c["media"])
+        if m and m.get("width") and m.get("height"):
+            return float(m["width"]), float(m["height"])
+    return 1920.0, 1080.0
+
+
+def track_volume(project: dict, track: str) -> float:
+    """Volume d'une piste entière : « video » (le son des vidéos) ou « music » (piste Son)."""
+    t = (project.get("tracks") or {}).get(track) or {}
+    if t.get("mute"):
+        return 0.0
+    try:
+        return max(0.0, min(2.0, float(t.get("volume", 1.0))))
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def fit_filter(fit: str | None, W: int, H: int) -> str:
+    """Mise à la taille du montage : entière (bandes noires), remplir (recadrer) ou étirer."""
+    if fit == "remplir":
+        return (f"scale={W}:{H}:force_original_aspect_ratio=increase:eval=frame,"
+                f"crop={W}:{H},setsar=1")
+    if fit == "etirer":
+        return f"scale={W}:{H}:eval=frame,setsar=1"
+    return (f"scale={W}:{H}:force_original_aspect_ratio=decrease:eval=frame,"
+            f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1")
 
 
 def output_fps(project: dict) -> float:
@@ -150,15 +186,14 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
             n_in += 1
         if want_video:
             v = (f"[{idx}:v:0]setpts=(PTS-STARTPTS)/{speed:.4f},"
-                 f"scale={W}:{H}:force_original_aspect_ratio=decrease:eval=frame,"
-                 f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps={fps:g},"
+                 f"{fit_filter(c.get('fit'), W, H)},fps={fps:g},"
                  f"format=yuv420p,trim=duration={_f(length)}")
             if fin > 0:
                 v += f",fade=t=in:st=0:d={_f(fin)}"
             if fout > 0:
                 v += f",fade=t=out:st={_f(length - fout)}:d={_f(fout)}"
             graph.append(v + f"[v{i}]")
-        vol = 0.0 if c.get("mute") else float(c.get("volume", 1.0))
+        vol = 0.0 if c.get("mute") else float(c.get("volume", 1.0)) * track_volume(project, "video")
         if m["kind"] == "video" and m.get("has_audio") and vol > 0:
             a = f"[{idx}:a:0]asetpts=PTS-STARTPTS,aresample={SR},aformat=sample_fmts=fltp:channel_layouts=stereo"
             tempo = _atempo(speed)
@@ -195,7 +230,7 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
         args += ["-ss", _f(float(mu.get("in") or 0)), "-t", _f(length), "-i", m["path"]]
         idx = n_in
         n_in += 1
-        vol = 0.0 if mu.get("mute") else float(mu.get("volume", 1.0))
+        vol = 0.0 if mu.get("mute") else float(mu.get("volume", 1.0)) * track_volume(project, "music")
         a = (f"[{idx}:a:0]asetpts=PTS-STARTPTS,aresample={SR},"
              f"aformat=sample_fmts=fltp:channel_layouts=stereo,volume={vol:.3f}")
         fin = min(float(mu.get("fade_in") or 0), length / 2)

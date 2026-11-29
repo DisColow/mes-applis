@@ -142,7 +142,7 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .tl-tools .sep { flex: 1; }
 .zoom { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .zoom input { width: 140px; }
-.timeline { flex: 1; display: grid; grid-template-columns: 84px minmax(0, 1fr); min-height: 0; }
+.timeline { flex: 1; display: grid; grid-template-columns: 136px minmax(0, 1fr); min-height: 0; }
 .tl-labels { border-right: 1px solid var(--line); padding-top: 24px; background: var(--panel); }
 .tl-labels div { display: flex; align-items: center; padding: 0 10px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); gap: 6px; }
 .tl-labels i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
@@ -242,5 +242,17 @@ button.toggle.on { border-color: var(--accent); color: var(--accent); }
 .form .check { color: var(--text); }
 .card.wide:has(#subsChoose) { width: 600px; }
 .sub-badge { display: inline-block; font-size: 11px; color: var(--texte); border: 1px solid var(--texte); border-radius: 4px; padding: 0 5px; margin-left: 6px; }
+
+/* Volume des pistes */
+.tl-labels .lab { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; }
+.tl-labels .tn { display: flex; align-items: center; gap: 6px; }
+.tl-labels .tv { display: flex; align-items: center; gap: 4px; }
+.tl-labels .tv input { width: 62px; height: 14px; }
+.tl-labels .tmute { padding: 0 3px; font-size: 11px; line-height: 16px; min-width: 0; background: none; border-color: transparent; }
+.tl-labels .tmute.on { border-color: var(--danger); }
+.tl-labels .pct { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; width: 30px; }
+.tl-labels .tmuted .tn { text-decoration: line-through; }
+
+.inspector select { width: 100%; }
 
 [hidden] { display: none !important; }

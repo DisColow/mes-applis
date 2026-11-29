@@ -83,6 +83,17 @@ def test_extraction_de_l_archive_whisper(tmp_path):
     assert sorted(p.name for p in (tmp_path / "bin").iterdir()) == sorted(["whisper-cli" + subtitles.tools.EXE, "whisper.dll"])
 
 
+def test_choix_du_binaire_windows():
+    rels = [
+        {"tag_name": "v9", "prerelease": True, "assets": [{"name": "whisper-bin-x64.zip", "browser_download_url": "pre"}]},
+        {"tag_name": "v1.8.1", "assets": [{"name": "whisper-v1.8.1-xcframework.zip", "browser_download_url": "x"}]},
+        {"tag_name": "v1.8.0", "assets": [{"name": "whisper-blas-bin-x64.zip", "browser_download_url": "blas"},
+                                         {"name": "whisper-bin-x64.zip", "browser_download_url": "bin"}]},
+    ]
+    assert subtitles.pick_bin_url(rels) == "bin"
+    assert subtitles.pick_bin_url([]) is None
+
+
 FAKE_CLI = r'''#!{python}
 import json, sys, time
 a = sys.argv

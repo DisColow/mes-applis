@@ -24,7 +24,14 @@ from pathlib import Path
 
 from . import tools
 
-BIN_URL = "https://github.com/ggml-org/whisper.cpp/releases/latest/download/whisper-bin-x64.zip"
+RELEASES_API = "https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=15"
+# Binaire Windows (CPU) : nom actuel puis anciens noms, au cas où.
+BIN_ASSET = re.compile(r"^whisper-(bin|blas-bin)-x64\.zip$")
+BIN_FALLBACK = [
+    "https://github.com/ggml-org/whisper.cpp/releases/latest/download/whisper-bin-x64.zip",
+    "https://github.com/ggml-org/whisper.cpp/releases/download/v1.7.6/whisper-bin-x64.zip",
+    "https://github.com/ggml-org/whisper.cpp/releases/download/v1.7.4/whisper-bin-x64.zip",
+]
 MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{}.bin"
 MODELS = {  # nom : (libellé, taille approximative en Mo)
     "tiny": ("Très rapide, moins précis", 75),
@@ -87,10 +94,43 @@ def status() -> dict:
             "styles": [{"id": k, **v} for k, v in STYLES.items()]}
 
 
+def pick_bin_url(releases: list) -> str | None:
+    """Dans la liste des releases GitHub, le binaire Windows de la plus récente qui en a un."""
+    for rel in releases or []:
+        if rel.get("draft") or rel.get("prerelease"):
+            continue
+        assets = {a.get("name", ""): a.get("browser_download_url") for a in rel.get("assets") or []}
+        for wanted in ("whisper-bin-x64.zip", "whisper-blas-bin-x64.zip"):
+            if assets.get(wanted):
+                return assets[wanted]
+        for name, url in assets.items():
+            if BIN_ASSET.match(name) and url:
+                return url
+    return None
+
+
+def bin_urls() -> list[str]:
+    urls = []
+    try:
+        req = urllib.request.Request(RELEASES_API, headers={"User-Agent": "Clap",
+                                                            "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            u = pick_bin_url(json.loads(r.read().decode("utf-8")))
+            if u:
+                urls.append(u)
+    except Exception:  # noqa: BLE001 - pas d'accès à l'API : adresses connues
+        pass
+    return urls + [u for u in BIN_FALLBACK if u not in urls]
+
+
 def _download(url: str, dest: Path, progress, label: str, cancelled) -> None:
     tmp = dest.with_name(dest.name + ".part")
     req = urllib.request.Request(url, headers={"User-Agent": "Clap"})
-    with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as out:
+    try:
+        r = urllib.request.urlopen(req, timeout=60)
+    except Exception as e:  # noqa: BLE001
+        raise SubtitleError(f"Téléchargement impossible ({e}) : {url}") from e
+    with r, open(tmp, "wb") as out:
         total = int(r.headers.get("Content-Length") or 0)
         done = 0
         while True:
@@ -130,9 +170,21 @@ def install(model: str, progress, cancelled=lambda: False) -> None:
         if os.name != "nt":
             raise SubtitleError("whisper-cli introuvable (installe whisper.cpp ou règle CLAP_WHISPER_DIR).")
         z = whisper_dir() / "whisper-bin.zip"
-        _download(BIN_URL, z, lambda f, t: progress(0.05 * f, t), "Téléchargement de Whisper", cancelled)
-        extract_bin(z, whisper_dir() / "bin")
-        z.unlink(missing_ok=True)
+        err = None
+        for url in bin_urls():
+            try:
+                _download(url, z, lambda f, t: progress(0.05 * f, t), "Téléchargement de Whisper", cancelled)
+                extract_bin(z, whisper_dir() / "bin")
+                err = None
+                break
+            except SubtitleError as e:
+                err = e
+                if cancelled():
+                    raise
+            finally:
+                z.unlink(missing_ok=True)
+        if err:
+            raise err
     if not model_path(model).is_file():
         _download(MODEL_URL.format(model), model_path(model), progress,
                   f"Téléchargement du modèle « {MODELS[model][0]} »", cancelled)

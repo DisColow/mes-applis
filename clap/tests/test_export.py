@@ -22,9 +22,26 @@ def test_taille_de_sortie():
     assert export.output_size(p, "source") == (1920, 1080)
     assert export.output_size(p, "720") == (1280, 720)
     p["media"][0].update(width=1080, height=1920)
-    assert export.output_size(p, "720") == (404, 720)
+    assert export.output_size(p, "720") == (720, 1280)  # 720p en portrait : le petit côté
+    assert export.output_size(p, "source") == (1080, 1920)
+    p["canvas"] = {"w": 1080, "h": 1080}
+    assert export.output_size(p, "720") == (720, 720)
+    del p["canvas"]
     p["media"][0].update(width=7680, height=4320)
     assert export.output_size(p, "source") == (3840, 2160)
+
+
+def test_remplissage():
+    assert "pad=" in export.fit_filter(None, 640, 360)
+    assert "crop=640:360" in export.fit_filter("remplir", 640, 360)
+    assert export.fit_filter("etirer", 640, 360).startswith("scale=640:360:")
+
+
+def test_volume_des_pistes():
+    p = {"tracks": {"video": {"volume": 0.5}, "music": {"volume": 1.5, "mute": True}}}
+    assert export.track_volume(p, "video") == 0.5
+    assert export.track_volume(p, "music") == 0
+    assert export.track_volume({}, "music") == 1
 
 
 def test_atempo_hors_limites():
@@ -66,6 +83,9 @@ def test_export_video_complet(samples, tmp_path):
     p["texts"] = [{"id": "t", "text": "Bonjour : l'été !\n2e ligne", "start": 0, "end": 2, "size": 10, "x": 0.5,
                    "y": 0.9, "color": "#ffcc00", "box": True},
                   {"id": "u", "text": "sans fond", "start": 1, "end": 3, "box": False}]
+    p["clips"][2]["fit"] = "remplir"
+    p["clips"][1]["fit"] = "etirer"
+    p["tracks"] = {"video": {"volume": 0.8}, "music": {"volume": 0.5}}
     out = tmp_path / "sortie.mp4"
     args, total = export.build_command(p, str(out), kind="video", fmt="mp4", resolution="240",
                                        quality="rapide", workdir=str(tmp_path / "w"))
