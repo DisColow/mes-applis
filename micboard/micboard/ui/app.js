@@ -154,8 +154,28 @@ function openFolder(rel) {
   $("#view-disk").hidden = true;
   renderTree();
   S.limit = 400;
-  load();
   $("#lib-scroll").scrollTop = 0;
+  return load();
+}
+
+/** Ouvre le dossier d'un son, fait défiler jusqu'à lui et le fait briller (après une recherche…). */
+async function revealSound(path) {
+  const d = await api.sound_details(path);
+  if (d.error) { toast(d.error, "err"); return; }
+  await openFolder(d.dir);
+  let i = S.results.findIndex((x) => x.path === path);
+  while (i < 0 && S.results.length < S.total) {  // dossier très rempli : on charge la suite
+    S.limit += 400;
+    await load({ animate: false });
+    i = S.results.findIndex((x) => x.path === path);
+  }
+  const card = $(`.card[data-i="${i}"]`);
+  if (!card) return;
+  select(i, false);
+  card.scrollIntoView({ block: "center", behavior: "smooth" });
+  card.classList.remove("flash");
+  void card.offsetWidth;
+  card.classList.add("flash");
 }
 
 /* ------------------------------------------------------------------ contenu : dossier ou recherche */
@@ -168,8 +188,9 @@ $("#q").addEventListener("input", (e) => {
   searchTimer = setTimeout(load, 90);
 });
 
-async function load() {
+async function load({ animate = true } = {}) {
   const seq = ++loadSeq;
+  S.animate = animate;
   const favs = await api.favorites();
   let data;
   if (S.view === "favorites" || S.view === "collection" || S.query) {
@@ -264,15 +285,43 @@ function renderHeading(d) {
     sub.textContent = bits.join(" · ");
   }
   acts.innerHTML = layoutSwitchHTML() + `
-    <button class="secondary small" data-action="import-folder" title="Copier un dossier du PC ici, avec tous ses sous-dossiers" type="button">${icon("folder-plus")}Importer un dossier</button>
-    <button class="secondary small" data-action="add-files" type="button">${icon("plus")}Fichiers</button>
+    <button class="secondary small" data-menu="add" title="Ajouter des sons, des vidéos ou un dossier ici" type="button">${icon("plus")}Ajouter</button>
     <button class="secondary small" data-action="transcribe" title="Écrire les répliques des sons de ce dossier, à la suite" type="button">${icon("pen")}Répliques</button>
-    <button class="secondary small" data-action="random" title="Un son au hasard dans ce dossier" type="button">${icon("dice")}</button>
-    <button class="secondary small" data-action="open-here" title="Ouvrir dans l'Explorateur" type="button">${icon("folder")}</button>
-    <button class="secondary small" data-action="new-folder" title="Créer un dossier ici" type="button">${icon("plus")}Dossier</button>
-    ${S.folder ? `<button class="secondary small" data-action="folder-rename" title="Renommer ce dossier" type="button">${icon("pen")}</button>
-    <button class="secondary small" data-action="folder-delete" title="Supprimer ce dossier (s'il est vide)" type="button">${icon("trash")}</button>` : ""}`;
+    <button class="secondary small icon-only" data-menu="folder" title="Plus d'actions sur ce dossier" type="button">${icon("dots")}</button>`;
 }
+
+/* Menus des boutons « Ajouter » et « ⋯ » de l'en-tête : les actions rares, sans encombrer l'écran. */
+const HEAD_MENUS = {
+  add: () => [
+    ["add-files", "plus", "Sons ou vidéos…"],
+    ["import-folder", "folder-plus", "Importer un dossier du PC…"],
+    ["new-folder", "folder", S.folder ? "Nouveau sous-dossier…" : "Nouvelle catégorie…"],
+  ],
+  folder: () => [
+    ["random", "dice", "Jouer un son au hasard"],
+    ["open-here", "folder", "Ouvrir dans l'Explorateur"],
+    ...(S.folder ? [["folder-rename", "pen", "Renommer ce dossier…"], ["folder-delete", "trash", "Supprimer ce dossier (s'il est vide)"]] : []),
+  ],
+};
+function closePopMenu() { $("#pop-menu")?.remove(); }
+$("#lib-actions").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-menu]");
+  if (!b) return;
+  if ($("#pop-menu")?.dataset.for === b.dataset.menu) { closePopMenu(); return; }
+  closePopMenu();
+  const menu = document.createElement("div");
+  menu.id = "pop-menu";
+  menu.className = "ctx";
+  menu.dataset.for = b.dataset.menu;
+  menu.innerHTML = HEAD_MENUS[b.dataset.menu]().map(([act, ic, label]) =>
+    `<button data-action="${act}" type="button">${icon(ic)}<span>${esc(label)}</span></button>`).join("");
+  document.body.append(menu);
+  const box = b.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(box.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${box.bottom + 6}px`;
+});
+document.addEventListener("click", (e) => { if (!e.target.closest("[data-menu]")) closePopMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePopMenu(); });
 
 function renderFavStrip(favs) {
   const strip = $("#fav-strip");
@@ -345,7 +394,7 @@ function cardHTML(r, i, showPath) {
     `Fichier : ${r.dir ? `${r.dir}/` : ""}${r.file}`].filter(Boolean).join("\n");
   const picked = S.picked && S.picked.has(r.path);
   return `<div class="card${i === S.sel ? " sel" : ""}${fromTags ? " tagged" : ""}${picked ? " picked" : ""}" style="--c:${c.color};animation-delay:${Math.min(i, 30) * 8}ms"
-              data-i="${i}" data-path="${esc(r.path)}" title="${esc(tip)}" tabindex="-1" draggable="true">
+              data-i="${i}" data-path="${esc(r.path)}" data-showpath="${showPath ? 1 : 0}" title="${esc(tip)}" tabindex="-1" draggable="true">
     <span class="play">${icon("play")}</span>
     <div class="info">
       <div class="name">${highlight(r.name)}</div>
@@ -357,7 +406,7 @@ function cardHTML(r, i, showPath) {
     <div class="acts">
       <button data-act="preview" title="Écouter dans mon casque seulement (Maj+Entrée)" type="button">${icon("headphones")}</button>
       <button data-act="fav" class="${r.favorite ? "fav-on" : ""}" title="${r.favorite ? "Retirer des favoris" : "Ajouter aux favoris"}" type="button">${icon(r.favorite ? "star" : "star-o")}</button>
-      <button data-act="more" title="Plus : réplique, ranger, raccourci… (ou clic droit sur le son)" type="button">${icon("dots")}</button>
+      <button data-act="details" title="Détails : réplique, emplacement, raccourci, ranger, supprimer… (ou clic droit)" type="button">${icon("info")}</button>
     </div>
     <span class="bar"></span>
   </div>`;
@@ -368,6 +417,9 @@ function renderGrid(d) {
   const empty = $("#lib-empty");
   const showPath = d.mode === "search";
   grid.classList.toggle("list", S.layout === "list");
+  grid.classList.toggle("noanim", S.animate === false);
+  $("#folders").classList.toggle("noanim", S.animate === false);
+  $("#fav-strip").classList.toggle("noanim", S.animate === false);
   const title = d.mode === "browse" && S.results.length && d.folders.length ? `<div class="section-title">Sons</div>` : "";
   grid.innerHTML = title + S.results.map((r, i) => cardHTML(r, i, showPath)).join("");
   $("#more").hidden = S.results.length >= S.total;
@@ -405,10 +457,7 @@ $("#grid").addEventListener("click", (e) => {
   if (act === "hotkey") return openHotkey(r);
   if (act === "reply") return openTranscriber([r]);
   if (act === "organize") return openOrganize(S.picked.has(r.path) ? [...S.picked] : [r.path]);
-  if (act === "more") {
-    const box = e.target.closest("[data-act]").getBoundingClientRect();
-    return openCardMenu(r, box.right, box.bottom + 4, true);
-  }
+  if (act === "details") return openDetails(r.path);
   if (act === "folder") return api.open_folder(r.path);
   if (act === "goto") return openFolder(r.dir);
 });
@@ -472,7 +521,31 @@ async function preview(path) {
 async function toggleFav(r) {
   r.favorite = await api.toggle_favorite(r.path);
   toast(r.favorite ? `« ${r.name} » ajouté aux favoris` : `« ${r.name} » retiré des favoris`);
-  load();
+  if (S.view === "favorites" && !r.favorite) { load({ animate: false }); }
+  else { refreshCard(r); refreshFavStrip(); }
+  if (D.path === r.path) openDetails(r.path, false);
+}
+
+/** Redessine une seule carte (sans animation), après un changement sur ce son. */
+function refreshCard(r) {
+  const i = S.results.findIndex((x) => x.path === r.path);
+  if (i < 0) return;
+  S.results[i] = { ...S.results[i], ...r };
+  const old = $(`.card[data-i="${i}"]`);
+  if (!old) return;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = cardHTML(S.results[i], i, old.dataset.showpath === "1").trim();
+  const fresh = tpl.content.firstElementChild;
+  fresh.style.animation = "none";
+  old.replaceWith(fresh);
+}
+async function refreshFavStrip() {
+  const favs = await api.favorites();
+  $("#count-fav").textContent = favs.length;
+  if (S.view === "browse" && !S.folder && !S.query) {
+    renderFavStrip(favs);
+    $$("#fav-strip .pad").forEach((x) => { x.style.animation = "none"; });
+  }
 }
 
 const byPath = () => new Map(S.results.map((r) => [r.path, r]));
@@ -481,7 +554,7 @@ async function pollStatus() {
   try { st = await api.status(); } catch { return; }
   setLive(st.running);
   wizardTick(st);
-  if (S.libVersion !== undefined && st.lib_version !== S.libVersion && S.view !== "disk") load(); // titres lus
+  if (S.libVersion !== undefined && st.lib_version !== S.libVersion && S.view !== "disk") load({ animate: false }); // titres lus
   S.libVersion = st.lib_version;
   if (st.message) toast(st.message, "err");
   const vu = $("#vu-mic");
@@ -503,11 +576,14 @@ async function pollStatus() {
     const c = r ? catOf(r.category) : { color: "#22d3ee" };
     $("#now-art").style.setProperty("--c", c.color);
     $("#now-name").textContent = name;
+    S.nowPath = cur.tag;
+    $("#now-locate").hidden = cur.tag === "__test__";
     const left = Math.max(0, cur.duration * (1 - cur.progress));
     const more = st.playing.length > 1 ? ` · +${st.playing.length - 1} autre${st.playing.length > 2 ? "s" : ""}` : "";
     $("#now-sub").textContent = `${cur.preview ? "Pré-écoute dans le casque" : "Dans le micro"} · ${left.toFixed(1).replace(".", ",")} s${more}`;
   } else {
     $("#now-name").textContent = "Rien en cours";
+    $("#now-locate").hidden = true;
     $("#now-sub").textContent = S.running ? "Clique sur un son, Entrée ou un raccourci pour jouer" : "Active le micro pour envoyer les sons";
   }
 }
@@ -583,6 +659,8 @@ document.addEventListener("click", async (e) => {
   else if (act === "col-delete") deleteCollection(S.collection);
   else if (act === "organize-picked") openOrganize([...S.picked]);
   else if (act === "unpick") clearPicked();
+  else if (act === "locate" && S.nowPath) revealSound(S.nowPath);
+  else if (act === "delete-picked") confirmDelete([...S.picked]);
   else if (act === "transcribe") transcribeFolder(S.view === "browse" ? S.folder : "", true);
   else if (act === "disk-with-query") { $("#dq").value = S.query; setView("disk"); }
   else if (a.dataset.game) importGame(a.dataset.game, a.dataset.voices !== "0");
@@ -1493,6 +1571,7 @@ function paintPicked() {
     <span class="muted">Ctrl + clic pour en ajouter · glisse-les sur un dossier ou une collection</span>
     <span class="spacer"></span>
     <button class="secondary small" data-action="unpick" type="button">Désélectionner</button>
+    <button class="secondary small danger" data-action="delete-picked" type="button">${icon("trash")}Supprimer</button>
     <button class="primary small" data-action="organize-picked" type="button">${icon("move")}Ranger…</button>`;
 }
 
@@ -1702,59 +1781,175 @@ for (const zone of [$("#tree"), $("#cols")]) {
   });
 }
 
-/* ------------------------------------------------------------------ menu d'un son (« ⋯ » ou clic droit) */
-function closeCardMenu() {
-  $("#card-menu")?.remove();
-}
-/** Menu des actions moins fréquentes d'un son, ouvert à la position (x, y) de l'écran. */
-function openCardMenu(r, x, y, alignRight = false) {
-  closeCardMenu();
-  const many = S.picked.has(r.path) && S.picked.size > 1;
-  const items = [
-    ["reply", "pen", r.reply ? "Modifier la réplique" : "Écrire la réplique"],
-    ["organize", "move", many ? `Ranger les ${S.picked.size} sons sélectionnés…` : "Ranger (dossier, collection)…"],
-    ["pick", "plus", S.picked.has(r.path) ? "Retirer de la sélection" : "Sélectionner (Ctrl + clic)"],
-    ["hotkey", "key", r.hotkey ? `Raccourci : ${r.hotkey}` : "Raccourci clavier…"],
-    ["preview", "headphones", "Écouter dans mon casque"],
-    ["folder", "folder", "Ouvrir dans l'Explorateur"],
-  ];
-  if (S.view === "collection") items.push(["uncol", "trash", `Retirer de « ${S.collection} »`]);
-  const menu = document.createElement("div");
-  menu.id = "card-menu";
-  menu.className = "ctx";
-  menu.innerHTML = `<div class="ctx-title">${esc(r.name)}</div>` +
-    items.map(([id, ic, label]) => `<button data-ctx="${id}" type="button">${icon(ic)}<span>${esc(label)}</span></button>`).join("");
-  document.body.append(menu);
-  const w = menu.offsetWidth, h = menu.offsetHeight;
-  const left = Math.max(8, Math.min((alignRight ? x - w : x), innerWidth - w - 8));
-  const top = y + h > innerHeight - 8 ? Math.max(8, y - h - 8) : y;
-  Object.assign(menu.style, { left: `${left}px`, top: `${top}px` });
-  menu.addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-ctx]");
-    if (!b) return;
-    closeCardMenu();
-    const act = b.dataset.ctx;
-    if (act === "reply") openTranscriber([r]);
-    else if (act === "organize") openOrganize(S.picked.has(r.path) ? [...S.picked] : [r.path]);
-    else if (act === "pick") togglePick(r.path);
-    else if (act === "hotkey") openHotkey(r);
-    else if (act === "preview") preview(r.path);
-    else if (act === "folder") api.open_folder(r.path);
-    else if (act === "uncol") {
-      await api.remove_from_collection(S.collection, S.picked.has(r.path) ? [...S.picked] : [r.path]);
-      clearPicked();
-      S.cols = await api.collections();
-      renderCols();
-      load();
-    }
-  });
-}
+/* ------------------------------------------------------------------ clic droit : détails du son */
 $("#grid").addEventListener("contextmenu", (e) => {
   const card = e.target.closest(".card");
   if (!card) return;
   e.preventDefault();
-  openCardMenu(S.results[+card.dataset.i], e.clientX, e.clientY);
+  select(+card.dataset.i, false);
+  openDetails(card.dataset.path);
 });
-document.addEventListener("mousedown", (e) => { if (!e.target.closest("#card-menu")) closeCardMenu(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCardMenu(); });
-$("#lib-scroll").addEventListener("scroll", closeCardMenu);
+
+/* ------------------------------------------------------------------ panneau de détails d'un son */
+/* Tout ce qu'on peut faire sur un son, au même endroit, sans cacher la liste : réplique, emplacement,
+   raccourci, collections, déplacer, supprimer. Ouvert par le bouton « i » d'un son ou le clic droit. */
+const D = { path: "", data: null };
+
+function closeDetails() {
+  D.path = "";
+  D.data = null;
+  $("#details").hidden = true;
+  $("#view-library").classList.remove("has-details");
+}
+
+async function openDetails(path, fresh = true) {
+  const d = await api.sound_details(path);
+  if (d.error) { toast(d.error, "err"); closeDetails(); return; }
+  D.path = path;
+  D.data = d;
+  const c = catOf(d.category);
+  const el = $("#details");
+  const inThisFolder = S.view === "browse" && S.folder === d.dir && !S.query;
+  const others = (d.all_collections || []).filter((n) => !d.collections.includes(n));
+  const kb = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} Ko` : `${(n / 1048576).toFixed(1).replace(".", ",")} Mo`);
+  el.innerHTML = `
+    <div class="dt-head" style="--c:${c.color}">
+      <button class="dt-play" data-dt="play" title="Jouer dans le micro" type="button">${icon("play")}</button>
+      <div class="dt-title"><b>${esc(d.name)}</b><small>${esc(c.short)} · ${esc(d.ext)}${d.duration ? ` · ${fmtDur(d.duration)}` : ""}</small></div>
+      <button class="icon-btn dt-close" data-dt="close" title="Fermer (Échap)" type="button">${icon("x")}</button>
+    </div>
+    <div class="dt-quick">
+      <button class="secondary small" data-dt="preview" type="button">${icon("headphones")}Casque</button>
+      <button class="secondary small ${d.favorite ? "on-fav" : ""}" data-dt="fav" type="button">${icon(d.favorite ? "star" : "star-o")}${d.favorite ? "Favori" : "Ajouter aux favoris"}</button>
+    </div>
+
+    <section class="dt-sec">
+      <h4>${icon("bubble")}Réplique</h4>
+      <textarea id="dt-reply" rows="2" maxlength="300" placeholder="Ce qui est dit dans le son…">${esc(d.reply)}</textarea>
+      <p class="dt-hint">${d.reply ? "Entrée pour enregistrer · vide pour l'effacer" : (d.title || d.comment) ? `Titre du fichier : « ${esc(d.title || d.comment)} »` : "Entrée pour enregistrer"}</p>
+    </section>
+
+    <section class="dt-sec">
+      <h4>${icon("pin")}Emplacement</h4>
+      <button class="dt-path" data-dt="reveal" title="Afficher ce son dans son dossier" type="button">
+        ${icon("folder-fill")}<span>${esc((d.dir || "Bibliothèque").split("/").join(" › "))}</span></button>
+      ${inThisFolder ? "" : `<button class="primary small dt-reveal" data-dt="reveal" type="button">${icon("pin")}Afficher dans son dossier</button>`}
+      <dl class="dt-info">
+        <dt>Fichier</dt><dd title="${esc(d.file)}">${esc(d.file)}</dd>
+        <dt>Taille</dt><dd>${kb(d.size)}</dd>
+        ${d.title ? `<dt>Titre</dt><dd>${esc(d.title)}</dd>` : ""}
+        ${d.comment ? `<dt>Commentaire</dt><dd>${esc(d.comment)}</dd>` : ""}
+      </dl>
+    </section>
+
+    <section class="dt-sec">
+      <h4>${icon("key")}Raccourci clavier</h4>
+      <div class="dt-row">${d.hotkey ? `<kbd class="big">${esc(d.hotkey)}</kbd>` : `<span class="muted">Aucun</span>`}
+        <span class="spacer"></span>
+        <button class="secondary small" data-dt="hotkey" type="button">${d.hotkey ? "Changer" : "Définir"}</button></div>
+    </section>
+
+    <section class="dt-sec">
+      <h4>${icon("stack")}Collections</h4>
+      <div class="dt-chips">${d.collections.map((n) => `<span class="chip on small-chip">${esc(n)}<button data-dt-uncol="${esc(n)}" title="Retirer de « ${esc(n)} »" type="button">${icon("x")}</button></span>`).join("")
+        || `<span class="muted">Dans aucune collection</span>`}</div>
+      <select id="dt-addcol"><option value="">Ajouter à une collection…</option>${others.map((n) => `<option>${esc(n)}</option>`).join("")}<option value="__new__">Nouvelle collection…</option></select>
+    </section>
+
+    <section class="dt-sec dt-actions">
+      <button class="secondary small" data-dt="move" type="button">${icon("move")}Déplacer…</button>
+      <button class="secondary small" data-dt="explorer" type="button">${icon("folder")}Explorateur</button>
+      <button class="secondary small danger" data-dt="delete" type="button">${icon("trash")}Supprimer</button>
+    </section>`;
+  el.hidden = false;
+  $("#view-library").classList.add("has-details");
+  if (fresh) el.scrollTop = 0;
+
+  const ta = $("#dt-reply");
+  const saveReply = async () => {
+    const text = ta.value.trim();
+    if (text === (D.data.reply || "") || D.path !== d.path) return;
+    const r = await api.set_reply(d.path, text);
+    if (r.error) { toast(r.error, "err"); return; }
+    refreshCard(r);
+    toast(text ? "Réplique enregistrée" : "Réplique effacée", "ok");
+    openDetails(d.path, false);
+  };
+  ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ta.blur(); } });
+  ta.addEventListener("blur", saveReply);
+  $("#dt-addcol").addEventListener("change", async (e) => {
+    const v = e.target.value;
+    e.target.value = "";
+    if (v === "__new__") {
+      askName("Nouvelle collection", "Ce son y sera ajouté.", "", async (name) => {
+        const r = await api.create_collection(name, [d.path]);
+        if (r.error) return r.error;
+        closeModal();
+        await refreshTree();
+        openDetails(d.path, false);
+      });
+    } else if (v) {
+      await api.add_to_collection(v, [d.path]);
+      S.cols = await api.collections();
+      renderCols();
+      openDetails(d.path, false);
+    }
+  });
+}
+
+$("#details").addEventListener("click", async (e) => {
+  const d = D.data;
+  if (!d) return;
+  const uncol = e.target.closest("[data-dt-uncol]");
+  if (uncol) {
+    await api.remove_from_collection(uncol.dataset.dtUncol, [d.path]);
+    S.cols = await api.collections();
+    renderCols();
+    if (S.view === "collection") load({ animate: false });
+    return openDetails(d.path, false);
+  }
+  const act = e.target.closest("[data-dt]")?.dataset.dt;
+  if (!act) return;
+  const r = S.results.find((x) => x.path === d.path) || d;
+  if (act === "close") closeDetails();
+  else if (act === "play") play(d.path);
+  else if (act === "preview") preview(d.path);
+  else if (act === "fav") toggleFav(r);
+  else if (act === "reveal") revealSound(d.path).then(() => openDetails(d.path, false));
+  else if (act === "hotkey") openHotkey(r);
+  else if (act === "move") openOrganize([d.path]);
+  else if (act === "explorer") api.open_folder(d.path);
+  else if (act === "delete") confirmDelete([d.path]);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("#details").hidden || !$("#modal").hidden) return;
+  if (document.activeElement?.id === "q" && S.query) return;  // Échap efface d'abord la recherche
+  e.stopImmediatePropagation();
+  closeDetails();
+}, true);
+
+/** Suppression : demande confirmation, puis met les fichiers à la corbeille de Windows. */
+function confirmDelete(paths) {
+  if (!paths.length) return;
+  const one = paths.length === 1 ? (S.results.find((x) => x.path === paths[0])?.name || D.data?.name || "ce son") : "";
+  openModal(`<div class="offer">
+    <span class="offer-ic danger-ic">${icon("trash")}</span>
+    <h2>${one ? `Supprimer « ${esc(one)} » ?` : `Supprimer ${plural(paths.length, "son")} ?`}</h2>
+    <p class="muted">${paths.length > 1 ? "Les fichiers partent" : "Le fichier part"} dans la <b>corbeille de Windows</b> : tu pourras ${paths.length > 1 ? "les" : "le"} y récupérer.
+      Sa réplique, son raccourci, sa place dans les favoris et dans les collections seront oubliés.</p>
+    <div class="modal-actions">
+      <button class="secondary" data-action="close" type="button">Annuler</button>
+      <button class="primary danger-btn" id="del-ok" type="button">${icon("trash")}Mettre à la corbeille</button>
+    </div></div>`, true);
+  $("#del-ok").addEventListener("click", async () => {
+    const r = await api.delete_sounds(paths);
+    closeModal();
+    if (paths.includes(D.path)) closeDetails();
+    S.picked.clear();
+    paintPicked();
+    await refreshTree();
+    load({ animate: false });
+    if (r.errors.length) toast(`${plural(r.errors.length, "son")} non supprimé${r.errors.length > 1 ? "s" : ""} : ${r.errors[0]}`, "err");
+    else toast(`${plural(r.deleted, "son")} mis à la corbeille`, "ok");
+  });
+}

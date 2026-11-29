@@ -102,14 +102,28 @@ rendu lisible (« PeasantYes1 » devient « Peasant Yes 1 »). Le nom du fichier
 titre, et la recherche trouve le son par l'un comme par l'autre. Les métadonnées sont lues en arrière-plan
 au premier lancement, puis gardées en cache (`%APPDATA%\MicBoard\tags.json`).
 
+### Détails d'un son, emplacement, suppression
+
+Au survol d'un son : 🎧 (écouter dans le casque), ⭐ (favori) et ⓘ **Détails** — aussi au **clic droit**.
+Le panneau de détails s'ouvre sur le côté, sans cacher la liste, et regroupe tout ce qu'on peut faire
+sur le son : sa **réplique** (modifiable directement, Entrée pour enregistrer), son **emplacement**,
+le fichier, son raccourci clavier, ses collections, *Déplacer…*, *Explorateur* et **Supprimer**.
+
+- **Afficher dans son emplacement** : depuis le panneau (bouton *Afficher dans son dossier*) ou depuis le
+  lecteur en bas pendant qu'un son joue (bouton 📍). MicBoard ouvre son dossier, fait défiler jusqu'à lui
+  et le fait briller : pratique après l'avoir trouvé par la recherche, pour retrouver les sons voisins.
+- **Supprimer** : le fichier part dans la **corbeille de Windows** (récupérable), après confirmation ; sa
+  réplique, son raccourci, sa place dans les favoris et les collections sont oubliés. Plusieurs sons à la
+  fois : sélectionne-les (Ctrl + clic) puis *Supprimer* dans la barre du bas.
+
 ### Ranger ses sons : dossiers et collections
 
-- **Dossiers** (de vrais dossiers sur le disque) : bouton **+ Dossier** en haut d'un dossier pour en créer
-  un, crayon pour le renommer, corbeille pour le supprimer (seulement s'il est vide).
+- **Dossiers** (de vrais dossiers sur le disque) : **Ajouter › Nouveau sous-dossier** en haut d'un dossier,
+  et **⋯** pour le renommer ou le supprimer (seulement s'il est vide).
 - **Collections** (dossiers virtuels) : section *Collections* de la barre latérale, bouton **+**. Une
   collection regroupe des sons sans déplacer les fichiers, et un même son peut être dans plusieurs
   (« Pour Discord », « Les meilleurs »…).
-- **Ranger un son** : clic droit sur le son (ou bouton **⋯**) › *Ranger…* : choisis un dossier où le
+- **Ranger un son** : panneau de détails › *Déplacer…* (ou *Ajouter à une collection*) : choisis un dossier où le
   déplacer et/ou coche des collections. Les fichiers déplacés gardent leur réplique, leur raccourci,
   leur place dans les favoris et dans les collections.
 - **Plusieurs sons à la fois** : **Ctrl + clic** (ou Maj + clic) sur les sons pour les sélectionner, puis
@@ -158,7 +172,7 @@ sur le dossier affiché sous un résultat y emmène.
 | **↑ ↓ ← →** | se déplacer entre les sons |
 | **Échap** | effacer la recherche, puis tout arrêter |
 
-Au survol d'un son : pré-écoute 🎧, favori ⭐ (gros bouton en haut de la bibliothèque) et **⋯** (ou clic droit) pour la réplique, le rangement,
+Au survol d'un son : pré-écoute 🎧, favori ⭐ (gros bouton en haut de la bibliothèque) et ⓘ (ou clic droit) pour ses détails,
 **raccourci clavier global** ⌨ (marche même en plein jeu ; si le jeu est lancé en administrateur,
 lance MicBoard en administrateur aussi) et ouverture du dossier. Les raccourcis sont enregistrés par
 touche physique : ils marchent quelle que soit la disposition du clavier (AZERTY, QWERTY, QWERTZ…), et

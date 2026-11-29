@@ -807,6 +807,56 @@ class Api:
         rel = self._rel(str(path))
         return [n for n, items in self._collections.items() if rel in items]
 
+    # --- supprimer des sons (corbeille) --------------------------------------------------------------
+    def delete_sounds(self, paths: list[str]) -> dict:
+        """Met des sons à la corbeille et oublie ce qui y était attaché (réplique, raccourci, favori,
+        collections). Rien n'est supprimé définitivement."""
+        deleted, errors = 0, []
+        root = self._root.resolve()
+        for p in paths:
+            path = Path(p)
+            try:
+                if not path.resolve().is_relative_to(root):
+                    raise ValueError("ce fichier n'est pas dans la bibliothèque")
+                self._mixer.stop(str(path))
+                self._cache._items.pop(str(path), None)
+                system.to_trash(path, self._cfg_file.parent / "Corbeille")
+            except (OSError, ValueError) as e:
+                errors.append(f"{path.name} : {e}")
+                continue
+            self._forget(str(path))
+            deleted += 1
+        self.rescan()
+        self._register_hotkeys()
+        return {"deleted": deleted, "errors": errors}
+
+    def _forget(self, key: str) -> None:
+        rel = self._rel(key)
+        self._hotkeys.pop(key, None)
+        self._favorites = [f for f in self._favorites if f != key]
+        self._replies.pop(rel, None)
+        for name, items in self._collections.items():
+            self._collections[name] = [r for r in items if r != rel]
+        self._tags.pop(key, None)
+        self._durations.pop(key, None)
+        self._save()
+        self._save_replies()
+        self._save_collections()
+
+    def sound_details(self, path: str) -> dict:
+        """Tout ce que le panneau de détails affiche pour un son."""
+        e = self._index._by_path.get(str(path))
+        if e is None:
+            return {"error": "Ce son n'est plus dans la bibliothèque"}
+        d = self._entry_dict(e)
+        try:
+            size = e.path.stat().st_size
+        except OSError:
+            size = 0
+        d.update(collections=self.collections_of(str(path)), all_collections=[c["name"] for c in self.collections()],
+                 size=size, ext=e.path.suffix.lstrip(".").upper())
+        return d
+
     # --- recherche sur le PC -------------------------------------------------------------
     def disk_roots(self) -> list[dict]:
         home = Path.home()
