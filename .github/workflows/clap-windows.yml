@@ -1,0 +1,111 @@
+name: Clap Windows
+
+# Teste puis compile Clap.exe à chaque modification de l'appli (ou à la demande depuis l'onglet
+# Actions), le signe avec la clé fixe du dépôt, puis le publie dans une release GitHub.
+on:
+  push:
+    paths: ["clap/**", ".github/workflows/clap-windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clap-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: clap
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Dépendances
+        run: pip install -r requirements.txt pytest
+
+      # FFmpeg sert aux tests (export réel de vidéos et de sons). Il n'est pas inclus dans l'exe :
+      # Clap le télécharge au premier lancement.
+      - name: FFmpeg pour les tests
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Tests
+        run: python -m pytest -q tests
+
+      # Le chargeur fourni tout fait avec PyInstaller est partagé par énormément de logiciels
+      # malveillants (fausses alertes de Windows Defender) : on le recompile ici.
+      - name: PyInstaller avec un chargeur compilé ici
+        env:
+          PYINSTALLER_COMPILE_BOOTLOADER: "1"
+        run: pip install --no-binary pyinstaller pyinstaller
+
+      - name: Compilation de l'exe
+        run: |
+          python tools/version_file.py build/version_info.txt ${{ github.run_number }}
+          pyinstaller --noconfirm --onefile --windowed --name Clap `
+            --icon assets/clap.ico --version-file build/version_info.txt `
+            --add-data "clap/ui;clap/ui" --add-data "assets;assets" `
+            --collect-all webview main.py
+
+      # Signature avec la clé fixe versionnée dans clap/signature (la même à chaque version).
+      # Si un vrai certificat de signature de code est ajouté dans les secrets du dépôt
+      # (WINDOWS_CERT_PFX en base64 + WINDOWS_CERT_PASSWORD), c'est lui qui est utilisé.
+      - name: Signature de l'exe
+        shell: pwsh
+        env:
+          CERT: ${{ secrets.WINDOWS_CERT_PFX }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if ($env:CERT) {
+            $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT))
+            $pass = $env:CERT_PASSWORD
+          } else {
+            $pfx = "signature\clap-signature.pfx"
+            $pass = "clap-mes-applis"
+          }
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          & $signtool.FullName sign /f $pfx /p $pass /fd SHA256 `
+            /tr http://timestamp.digicert.com /td SHA256 /d Clap dist\Clap.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Notes de version
+        shell: pwsh
+        run: |
+          $version = python -c "import clap; print(clap.__version__)"
+          $hash = (Get-FileHash dist\Clap.exe -Algorithm SHA256).Hash
+          $size = [math]::Round((Get-Item dist\Clap.exe).Length / 1MB, 1)
+          $msg = (git log -1 --format=%B) -join "`n"
+          "VERSION=$version" >> $env:GITHUB_ENV
+          $notes = @(
+            "## Nouveautés", "", $msg.Trim(), "",
+            "## Installation",
+            "Télécharge **Clap.exe** ($size Mo) et lance-le : rien à installer (Windows 10/11).",
+            "Au premier lancement, Clap propose de télécharger FFmpeg (gratuit, ~90 Mo, une seule fois).",
+            "Si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires » puis « Exécuter quand même ».",
+            "",
+            "Version $version (build ${{ github.run_number }}), compilée depuis ``${{ github.ref_name }}`` @ ${{ github.sha }}.",
+            "Empreinte SHA-256 : ``$hash``"
+          )
+          $notes -join "`n" | Out-File -Encoding utf8 build\notes.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clap-exe
+          path: clap/dist/Clap.exe
+
+      - name: Publier une release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: clap-v${{ env.VERSION }}-${{ github.run_number }}
+          name: Clap ${{ env.VERSION }} (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          body_path: clap/build/notes.md
+          files: clap/dist/Clap.exe

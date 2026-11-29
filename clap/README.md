@@ -1,0 +1,131 @@
+# Clap — montage vidéo simple et rapide pour Windows
+
+Clap est un logiciel de montage **léger** (un seul `Clap.exe`, rien à installer) pour faire
+vite un petit film : mettre des vidéos et des photos bout à bout, couper ce qui ne sert pas,
+ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seulement le son (MP3, WAV…)**.
+
+![Le montage](docs/montage.png)
+
+## Ce que fait Clap
+
+| Fonction | Détail |
+|---|---|
+| **Importer** | Bouton « + Importer » ou glisser-déposer depuis l'Explorateur (fichiers ou dossier entier). Vidéos (MP4, MOV, MKV, AVI, WMV, WebM…), photos (JPG, PNG, WebP…), sons (MP3, WAV, M4A, FLAC, OGG…). |
+| **Montage automatique** | Au premier import, tout est rangé dans la frise : vidéos et photos à la suite, musique en dessous. On peut ensuite réorganiser. |
+| **Piste Vidéo** | Vidéos et photos bout à bout. On les réordonne en les faisant glisser. Une photo dure 4 s par défaut (réglable). |
+| **Couper** | Placer la tête de lecture puis `S` (ou « ✂ Couper ») pour couper en deux, ou tirer les bords d'un élément pour en raccourcir le début ou la fin. Boutons « Début ici » / « Fin ici ». |
+| **Piste Son** | Musiques ou voix off, posées où l'on veut. Volume, fondus d'entrée et de sortie. Une vidéo glissée sur cette piste y apporte son son. |
+| **Piste Textes** | Titres et sous-titres par-dessus l'image : taille, couleur, position (haut / milieu / bas ou libre), fond sombre ou contour. |
+| **Réglages d'une vidéo** | Vitesse (×0,25 à ×4, le son suit sans devenir aigu), volume jusqu'à 200 %, couper le son, fondu depuis / vers le noir. |
+| **Aperçu** | Lecture fluide du montage avec la musique et les textes, image par image avec les flèches. Les formats que l'aperçu ne lit pas (AVI, WMV, son AC3…) sont convertis en arrière-plan en copie légère, **seulement pour l'aperçu** : l'export repart toujours du fichier d'origine. |
+| **Export vidéo** | MP4 (H.264/AAC, se lit partout), MKV ou WebM ; taille d'origine, 4K, 1080p, 720p ou 480p ; qualité rapide / normale / haute. Barre de progression, temps restant, annulation. |
+| **Export audio** | MP3, M4A, WAV ou FLAC : le son du montage entier (vidéos + musique), même si la musique dépasse la fin de la vidéo. |
+| **Projets** | Enregistrer / ouvrir un projet `.clap`. Sauvegarde automatique : le dernier montage se rouvre au lancement. Annuler / rétablir illimités. Un fichier déplacé est signalé en rouge : un clic permet de le retrouver. |
+
+### Captures d'écran
+
+| | |
+|---|---|
+| ![Premier lancement](docs/premier-lancement.png) **Premier lancement** : téléchargement de FFmpeg | ![Vide](docs/vide.png) **Fenêtre vide** : glisser les fichiers |
+| ![Réglages vidéo](docs/reglages-video.png) **Une vidéo sélectionnée** : extrait, vitesse, volume, fondus | ![Texte](docs/texte.png) **Un texte sélectionné** : contenu, taille, position, couleur |
+| ![Export](docs/export.png) **Exporter en vidéo** | ![Export audio](docs/export-audio.png) **…ou seulement le son** |
+| ![Export en cours](docs/export-en-cours.png) **Export en cours** | ![Export fini](docs/export-fini.png) **Terminé** : ouvrir le fichier ou son dossier |
+
+## Installation
+
+1. Télécharge **Clap.exe** dans les [releases](https://github.com/DisColow/mes-applis/releases?q=clap&expanded=true)
+   (la plus récente est en haut, le fichier est dans « Assets »).
+2. Lance-le. S'il s'affiche « Windows a protégé votre ordinateur », clique sur
+   **Informations complémentaires** puis **Exécuter quand même** (l'exe est signé avec une clé
+   personnelle, pas avec un certificat acheté, donc Windows ne le connaît pas).
+3. Au premier lancement, clique sur **Installer FFmpeg** : l'outil gratuit qui lit et
+   exporte les vidéos est téléchargé une seule fois (~90 Mo) dans `%LOCALAPPDATA%\Clap\ffmpeg`.
+   - Sans Internet : pose `ffmpeg.exe` et `ffprobe.exe` à côté de `Clap.exe` (ou mets-les dans le PATH).
+
+Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, déjà présent).
+
+## Utilisation au quotidien
+
+1. **Glisse** tes vidéos, photos et musiques dans la fenêtre : elles se rangent dans la frise.
+2. **Regarde** (`Espace`), **coupe** (`S` à la tête de lecture, `Suppr` pour enlever un morceau),
+   **réordonne** en faisant glisser, **ajoute un titre** (`T`).
+3. Clique sur **Exporter**, choisis **Vidéo** ou **Audio seulement**, puis l'emplacement.
+
+### Raccourcis clavier
+
+| Touche | Action |
+|---|---|
+| `Espace` | Lecture / pause (un clic sur l'image aussi) |
+| `S` | Couper à la tête de lecture (le son ou le texte sélectionné, sinon la vidéo) |
+| `Suppr` | Supprimer l'élément sélectionné |
+| `T` | Ajouter un texte |
+| `←` `→` | Image précédente / suivante (`Maj` : une seconde) |
+| `Origine` / `Fin` | Début / fin du montage |
+| `Ctrl+Z` / `Ctrl+Y` | Annuler / rétablir |
+| `Ctrl+D` | Dupliquer |
+| `Ctrl+S` / `Ctrl+O` / `Ctrl+I` / `Ctrl+E` | Enregistrer / ouvrir / importer / exporter |
+| `+` / `-`, `Ctrl+molette` | Zoom de la frise |
+
+### Limites connues
+
+- Une seule piste vidéo : pas d'incrustation d'une vidéo dans une autre, pas de fondu enchaîné
+  entre deux vidéos (les fondus passent par le noir).
+- L'aperçu des formats exotiques demande quelques secondes de préparation après l'import.
+- La taille de l'image exportée est celle de la première vidéo de la frise (ou celle choisie) ;
+  les vidéos d'une autre forme (portrait…) sont centrées avec des bandes noires.
+- Les volumes au-delà de 100 % ne s'entendent qu'à l'export (l'aperçu plafonne à 100 %).
+- Les textes utilisent la police Segoe UI gras de Windows.
+
+## Fonctionnement (pour le développement)
+
+```
+clap/
+├── main.py              point d'entrée (PyInstaller)
+├── clap/
+│   ├── app.py           fenêtre pywebview (WebView2)
+│   ├── api.py           fonctions appelées par l'interface, boîtes de dialogue, projets
+│   ├── server.py        serveur local 127.0.0.1 (interface + médias avec requêtes Range)
+│   ├── media.py         analyse ffprobe, vignettes, formes d'onde, aperçus convertis
+│   ├── export.py        construction de la commande FFmpeg (filter_complex) et progression
+│   ├── project.py       format du projet .clap, durées
+│   ├── ffmpeg_setup.py  téléchargement de FFmpeg au premier lancement
+│   └── ui/              interface HTML/CSS/JS (aperçu, frise, réglages, export)
+├── tests/               tests pytest (dont de vrais exports avec FFmpeg)
+├── tools/               icône, fiche de version de l'exe, serveur de développement
+├── assets/              icône
+├── signature/           clé de signature fixe de l'exe
+└── docs/                captures d'écran
+```
+
+L'export assemble tout en **une seule commande FFmpeg** : chaque morceau est découpé à la
+lecture (`-ss`/`-t`), mis à la taille de sortie (bandes noires si besoin), à la même cadence,
+avec fondus et vitesse, puis les morceaux sont mis bout à bout (`concat`), la musique est
+mixée (`amix` + limiteur) et les textes dessinés (`drawtext`). FFmpeg n'est pas inclus dans
+l'exe pour qu'il reste petit (une vingtaine de Mo) et démarre vite.
+
+### Lancer et tester
+
+```bash
+cd clap
+pip install -r requirements.txt pytest
+python -m pytest -q tests      # FFmpeg doit être dans le PATH pour les tests d'export
+python main.py                 # la fenêtre (Windows) ; --debug ouvre les outils de développement
+python tools/dev_server.py     # l'interface dans un navigateur, sans pywebview (captures d'écran)
+```
+
+### Compilation et release
+
+Le workflow [`.github/workflows/clap-windows.yml`](../.github/workflows/clap-windows.yml) se
+lance à chaque modification du dossier `clap/` : tests (avec FFmpeg), compilation de
+`Clap.exe` avec PyInstaller (chargeur recompilé pour éviter les fausses alertes antivirus),
+signature, puis **release GitHub** `clap-v<version>-<build>` dont le texte reprend le
+message du dernier commit.
+
+### Signature de l'exe
+
+L'exe est toujours signé avec la même clé, versionnée dans `signature/clap-signature.pfx`
+(certificat auto-signé « Clap (mes-applis) », mot de passe `clap-mes-applis`, valable jusqu'en 2051).
+Ce n'est pas un secret : elle sert seulement à ce que toutes les versions portent la même
+signature. Pour une signature reconnue par Windows (plus d'avertissement SmartScreen), ajouter
+un vrai certificat de signature de code dans les secrets du dépôt : `WINDOWS_CERT_PFX` (le .pfx
+en base64) et `WINDOWS_CERT_PASSWORD` ; le workflow l'utilisera à la place.

@@ -1,0 +1,131 @@
+import time
+
+import pytest
+from conftest import duration_of, needs_ffmpeg, streams_of
+
+from clap import export, media, project
+
+
+def make_project(samples, *names):
+    p = project.empty()
+    for n in names:
+        p["media"].append(media.probe(str(samples / n)))
+    return p
+
+
+def by_name(p, name):
+    return next(m for m in p["media"] if m["name"] == name)["id"]
+
+
+def test_taille_de_sortie():
+    p = {"media": [{"id": "a", "kind": "video", "width": 1920, "height": 1080}], "clips": [{"media": "a"}]}
+    assert export.output_size(p, "source") == (1920, 1080)
+    assert export.output_size(p, "720") == (1280, 720)
+    p["media"][0].update(width=1080, height=1920)
+    assert export.output_size(p, "720") == (404, 720)
+    p["media"][0].update(width=7680, height=4320)
+    assert export.output_size(p, "source") == (3840, 2160)
+
+
+def test_atempo_hors_limites():
+    assert export._atempo(1) == ""
+    assert export._atempo(4) == "atempo=2.0,atempo=2.0000"
+    assert export._atempo(0.25).startswith("atempo=0.5,")
+
+
+def test_erreurs():
+    with pytest.raises(export.ExportError):
+        export.build_command(project.empty(), "x.mp4")
+    with pytest.raises(export.ExportError):
+        export.build_command(project.empty(), "x.mp3", kind="audio", fmt="mp3")
+    with pytest.raises(export.ExportError):
+        export.build_command(project.empty(), "x.avi", kind="video", fmt="avi")
+
+
+def test_chemin_pour_filtre():
+    assert export._esc_path("C:\\Users\\Léa\\l'été.txt") == "'C\\:/Users/Léa/l\\'été.txt'"
+
+
+def run(args):
+    import subprocess
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+@needs_ffmpeg
+def test_export_video_complet(samples, tmp_path):
+    p = make_project(samples, "clip.mp4", "muet.mp4", "photo.png", "musique.mp3", "ancien.avi")
+    p["clips"] = [
+        {"id": "1", "media": by_name(p, "clip.mp4"), "in": 0.5, "out": 2.5, "speed": 1, "volume": 1.5, "fade_in": 0.5},
+        {"id": "2", "media": by_name(p, "photo.png"), "in": 0, "out": 1.5, "fade_out": 0.5},
+        {"id": "3", "media": by_name(p, "muet.mp4"), "in": 0, "out": 2, "speed": 2},
+        {"id": "4", "media": by_name(p, "ancien.avi"), "in": 0, "out": 1, "mute": True},
+    ]
+    p["music"] = [{"id": "m", "media": by_name(p, "musique.mp3"), "start": 1, "in": 0, "out": 5, "volume": 0.5,
+                   "fade_in": 1, "fade_out": 1}]
+    p["texts"] = [{"id": "t", "text": "Bonjour : l'été !\n2e ligne", "start": 0, "end": 2, "size": 10, "x": 0.5,
+                   "y": 0.9, "color": "#ffcc00", "box": True},
+                  {"id": "u", "text": "sans fond", "start": 1, "end": 3, "box": False}]
+    out = tmp_path / "sortie.mp4"
+    args, total = export.build_command(p, str(out), kind="video", fmt="mp4", resolution="240",
+                                       quality="rapide", workdir=str(tmp_path / "w"))
+    assert total == pytest.approx(2 + 1.5 + 1 + 1)
+    run(args)
+    assert duration_of(out) == pytest.approx(total, abs=0.15)
+    st = streams_of(out)
+    assert ["video", "320", "240"] in st and ["audio"] in [s[:1] for s in st]
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("fmt", ["mp3", "wav", "m4a", "flac"])
+def test_export_audio(samples, tmp_path, fmt):
+    p = make_project(samples, "clip.mp4", "musique.mp3", "photo.png")
+    p["clips"] = [{"id": "1", "media": by_name(p, "clip.mp4"), "in": 0, "out": 3},
+                  {"id": "2", "media": by_name(p, "photo.png"), "out": 1}]
+    # La musique dépasse la fin de la vidéo : en audio seul, on garde tout.
+    p["music"] = [{"id": "m", "media": by_name(p, "musique.mp3"), "start": 2, "in": 0, "out": 5}]
+    out = tmp_path / f"son.{fmt}"
+    args, total = export.build_command(p, str(out), kind="audio", fmt=fmt)
+    assert total == pytest.approx(7)
+    run(args)
+    assert duration_of(out) == pytest.approx(7, abs=0.15)
+    assert [s[0] for s in streams_of(out)] == ["audio"]
+
+
+@needs_ffmpeg
+def test_export_audio_sans_video(samples, tmp_path):
+    p = make_project(samples, "musique.mp3")
+    p["music"] = [{"id": "m", "media": p["media"][0]["id"], "start": 1, "in": 1, "out": 3}]
+    out = tmp_path / "son.mp3"
+    args, total = export.build_command(p, str(out), kind="audio", fmt="mp3")
+    run(args)
+    assert duration_of(out) == pytest.approx(3, abs=0.15)
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("fmt", ["webm", "mkv"])
+def test_autres_formats_video(samples, tmp_path, fmt):
+    p = make_project(samples, "clip.mp4")
+    p["clips"] = [{"id": "1", "media": p["media"][0]["id"], "in": 0, "out": 1}]
+    out = tmp_path / f"v.{fmt}"
+    args, _ = export.build_command(p, str(out), fmt=fmt, quality="rapide")
+    run(args)
+    assert duration_of(out) == pytest.approx(1, abs=0.15)
+
+
+@needs_ffmpeg
+def test_exporter_avec_progression_et_annulation(samples, tmp_path):
+    events = []
+    ex = export.Exporter(lambda e, d: events.append(d))
+    p = make_project(samples, "clip.mp4")
+    p["clips"] = [{"id": "1", "media": p["media"][0]["id"], "in": 0, "out": 3}]
+    out = tmp_path / "ok.mp4"
+    ex.start(p, str(out), kind="video", fmt="mp4", quality="rapide")
+    with pytest.raises(export.ExportError):
+        ex.start(p, str(out))  # un seul export à la fois
+    for _ in range(300):
+        if events and events[-1]["state"] in ("done", "error"):
+            break
+        time.sleep(0.05)
+    assert events[-1]["state"] == "done", events[-1]
+    assert out.exists() and not ex.busy

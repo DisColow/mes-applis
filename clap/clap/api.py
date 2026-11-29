@@ -1,0 +1,201 @@
+"""Fonctions appelées par l'interface (window.pywebview.api.*) et événements renvoyés vers elle."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+from . import APP, __version__, ffmpeg_setup, media, project, tools
+from .export import AUDIO_FORMATS, VIDEO_FORMATS, ExportError, Exporter
+
+MEDIA_TYPES = ("Médias (" + ";".join("*" + e for e in sorted(media.SUPPORTED_EXT)) + ")",
+               "Tous les fichiers (*.*)")
+PROJECT_TYPES = ("Projet Clap (*.clap)",)
+
+
+def _dialog(name: str):
+    try:
+        import webview
+    except ImportError:  # mode navigateur (tools/dev_server.py)
+        return name
+    fd = getattr(webview, "FileDialog", None)
+    if fd is not None:
+        return getattr(fd, name)
+    return getattr(webview, name + "_DIALOG")
+
+
+class Api:
+    def __init__(self):
+        self._window = None
+        self._server = None
+        self.library = media.Library(notify=self._emit)
+        self.exporter = Exporter(notify=self._emit)
+        self._autosave_lock = threading.Lock()
+
+    # --- liaison avec la fenêtre -------------------------------------------------------------
+    def _attach(self, window, server) -> None:
+        self._window = window
+        self._server = server
+
+    def _emit(self, event: str, data) -> None:
+        w = self._window
+        if w is None:
+            return
+        try:
+            w.evaluate_js(f"window.clapEvent && window.clapEvent({json.dumps(event)}, "
+                          f"{json.dumps(data, ensure_ascii=False)})")
+        except Exception:  # noqa: BLE001 - fenêtre fermée
+            pass
+
+    def _on_loaded(self) -> None:
+        """Glisser-déposer depuis l'Explorateur : pywebview donne le chemin complet des fichiers."""
+        try:
+            from webview.dom import DOMEventHandler
+
+            def on_drop(e):
+                files = ((e or {}).get("dataTransfer") or {}).get("files") or []
+                paths = [f.get("pywebviewFullPath") for f in files if f.get("pywebviewFullPath")]
+                if paths:
+                    self._emit("dropped", self.import_paths(paths))
+
+            self._window.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
+        except Exception:  # noqa: BLE001 - ancienne version de pywebview : bouton Importer seul
+            pass
+
+    # --- état général ------------------------------------------------------------------------
+    def get_state(self) -> dict:
+        auto = None
+        f = tools.data_dir() / "autosave.clap"
+        if f.exists():
+            try:
+                auto = self._reopen(project.load(f))
+            except ValueError:
+                auto = None
+        return {"app": APP, "version": __version__, "base": self._server.base if self._server else "",
+                "ffmpeg": tools.ready(), "windows": os.name == "nt", "autosave": auto,
+                "video_formats": sorted(VIDEO_FORMATS), "audio_formats": sorted(AUDIO_FORMATS)}
+
+    def install_ffmpeg(self) -> bool:
+        ffmpeg_setup.install_async(self._emit)
+        return True
+
+    # --- médias ------------------------------------------------------------------------------
+    def pick_files(self) -> dict:
+        paths = self._window.create_file_dialog(_dialog("OPEN"), allow_multiple=True,
+                                                file_types=MEDIA_TYPES)
+        return self.import_paths(list(paths or []))
+
+    def import_paths(self, paths: list[str]) -> dict:
+        added, errors = [], []
+        for p in paths:
+            if Path(p).is_dir():
+                paths.extend(str(x) for x in sorted(Path(p).iterdir())
+                             if x.suffix.lower() in media.SUPPORTED_EXT)
+                continue
+            if Path(p).suffix.lower() == ".clap":
+                errors.append({"name": Path(p).name, "message": "C'est un projet : utilise « Ouvrir »."})
+                continue
+            try:
+                added.append(self.library.add(p))
+            except media.MediaError as e:
+                errors.append({"name": Path(p).name, "message": str(e)})
+        return {"added": added, "errors": errors}
+
+    def _reopen(self, proj: dict) -> dict:
+        """Ré-enregistre les médias d'un projet et signale ceux qui ont disparu."""
+        for m in proj["media"]:
+            m["missing"] = not Path(m["path"]).is_file()
+            self.library.register(m)
+            if not m["missing"]:
+                m["thumb"] = media.thumb_path(m["id"]).exists()
+                m["wave"] = media.wave_path(m["id"]).exists()
+                m["proxy_ready"] = media.proxy_path(m["id"], m["kind"]).exists()
+                if not (m["thumb"] or not m["has_video"]) or (m.get("needs_proxy") and not m["proxy_ready"]) \
+                        or (m["has_audio"] and not m["wave"]):
+                    threading.Thread(target=self.library._prepare, args=(dict(m),), daemon=True).start()
+        return proj
+
+    def relink(self, media_id: str) -> dict | None:
+        """Retrouver un fichier déplacé : l'utilisateur le désigne, on garde le même identifiant."""
+        old = self.library.items.get(media_id)
+        paths = self._window.create_file_dialog(_dialog("OPEN"), file_types=MEDIA_TYPES)
+        if not paths or not old:
+            return None
+        info = media.probe(paths[0])
+        info["id"] = media_id
+        info["missing"] = False
+        self.library.register(info)
+        threading.Thread(target=self.library._prepare, args=(dict(info),), daemon=True).start()
+        return info
+
+    # --- projets -----------------------------------------------------------------------------
+    def autosave(self, proj: dict) -> None:
+        with self._autosave_lock:
+            try:
+                project.save(project.normalize(proj), tools.data_dir() / "autosave.clap")
+            except (OSError, ValueError):
+                pass
+
+    def save_project(self, proj: dict, path: str | None = None, save_as: bool = False) -> str | None:
+        if not path or save_as:
+            res = self._window.create_file_dialog(_dialog("SAVE"), save_filename="Mon montage.clap",
+                                                  file_types=PROJECT_TYPES)
+            if not res:
+                return None
+            path = res if isinstance(res, str) else res[0]
+            if not path.lower().endswith(".clap"):
+                path += ".clap"
+        project.save(project.normalize(proj), path)
+        return path
+
+    def open_project(self) -> dict | None:
+        res = self._window.create_file_dialog(_dialog("OPEN"), file_types=PROJECT_TYPES)
+        if not res:
+            return None
+        path = res[0]
+        try:
+            return {"path": path, "project": self._reopen(project.load(path))}
+        except ValueError as e:
+            return {"error": str(e)}
+
+    # --- export ------------------------------------------------------------------------------
+    def choose_export_path(self, fmt: str, name: str = "") -> str | None:
+        base = (name or "Mon montage").removesuffix(".clap")
+        res = self._window.create_file_dialog(_dialog("SAVE"), save_filename=f"{base}.{fmt}",
+                                              file_types=(f"{fmt.upper()} (*.{fmt})",))
+        if not res:
+            return None
+        path = res if isinstance(res, str) else res[0]
+        if not path.lower().endswith("." + fmt):
+            path += "." + fmt
+        return path
+
+    def export_start(self, proj: dict, out_path: str, opts: dict) -> dict:
+        try:
+            self.exporter.start(project.normalize(proj), out_path, kind=opts.get("kind", "video"),
+                                fmt=opts.get("format", "mp4"), resolution=opts.get("resolution", "source"),
+                                quality=opts.get("quality", "normale"))
+            return {"ok": True}
+        except (ExportError, ValueError) as e:
+            return {"ok": False, "message": str(e)}
+
+    def export_cancel(self) -> None:
+        self.exporter.cancel()
+
+    def show_in_folder(self, path: str) -> None:
+        if os.name == "nt":
+            subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", path])
+        else:
+            subprocess.Popen(["xdg-open", str(Path(path).parent)])
+
+    def open_file(self, path: str) -> None:
+        if os.name == "nt":
+            os.startfile(path)  # noqa: S606
+        else:
+            subprocess.Popen(["xdg-open", path])

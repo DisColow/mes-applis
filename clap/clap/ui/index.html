@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clap</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo"></span>Clap</div>
+  <div class="group">
+    <button id="bNew" title="Nouveau projet">Nouveau</button>
+    <button id="bOpen" title="Ouvrir un projet (Ctrl+O)">Ouvrir</button>
+    <button id="bSave" title="Enregistrer le projet (Ctrl+S)">Enregistrer</button>
+  </div>
+  <div class="group">
+    <button id="bUndo" class="icon" title="Annuler (Ctrl+Z)">↶</button>
+    <button id="bRedo" class="icon" title="Rétablir (Ctrl+Y)">↷</button>
+  </div>
+  <div class="title" id="projName">Nouveau montage</div>
+  <button id="bExport" class="primary" title="Exporter en vidéo ou en audio (Ctrl+E)">Exporter</button>
+</header>
+
+<main class="workspace">
+  <aside class="panel media-panel" id="mediaPanel">
+    <div class="panel-head">
+      <span>Médias</span>
+      <button id="bImport" class="primary small">+ Importer</button>
+    </div>
+    <div class="bin" id="bin"></div>
+    <div class="bin-empty" id="binEmpty">
+      <div class="drop-icon">⇩</div>
+      <p><b>Glisse ici</b> tes vidéos, photos et musiques</p>
+      <p class="muted">ou clique sur « Importer »</p>
+    </div>
+  </aside>
+
+  <section class="preview" id="previewArea">
+    <div class="stage" id="stage">
+      <video id="vA" preload="auto" playsinline></video>
+      <video id="vB" preload="auto" playsinline></video>
+      <img id="still" alt="">
+      <div class="overlay" id="textLayer"></div>
+      <div class="stage-msg" id="stageMsg"></div>
+    </div>
+    <div class="transport">
+      <button id="bStart" class="icon" title="Début (Origine)">⏮</button>
+      <button id="bPrevF" class="icon" title="Image précédente (←)">◂</button>
+      <button id="bPlay" class="icon play" title="Lecture / pause (Espace)">▶</button>
+      <button id="bNextF" class="icon" title="Image suivante (→)">▸</button>
+      <button id="bEnd" class="icon" title="Fin (Fin)">⏭</button>
+      <span class="time"><b id="tNow">0:00.0</b> / <span id="tTotal">0:00.0</span></span>
+    </div>
+  </section>
+
+  <aside class="panel inspector" id="inspector"></aside>
+</main>
+
+<section class="timeline-wrap">
+  <div class="tl-tools">
+    <button id="bSplit" title="Couper à la tête de lecture (S)">✂ Couper</button>
+    <button id="bDelete" title="Supprimer l'élément sélectionné (Suppr)">🗑 Supprimer</button>
+    <button id="bText" title="Ajouter un texte à la tête de lecture (T)">T Texte</button>
+    <span class="sep"></span>
+    <label class="zoom">Zoom <input type="range" id="zoom" min="0" max="100" value="40"></label>
+    <button id="bFit" title="Voir tout le montage">Tout voir</button>
+  </div>
+  <div class="timeline" id="timeline">
+    <div class="tl-labels" id="tlLabels"></div>
+    <div class="tl-scroll" id="tlScroll">
+      <div class="tl-inner" id="tlInner">
+        <div class="ruler" id="ruler"></div>
+        <div class="tracks" id="tracks"></div>
+        <div class="playhead" id="playhead"><span></span></div>
+        <div class="insert-mark" id="insertMark"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="modal" id="setup" hidden>
+  <div class="card">
+    <h2>Bienvenue dans Clap 🎬</h2>
+    <p>Pour lire et exporter les vidéos, Clap utilise <b>FFmpeg</b>, un outil gratuit.
+       Il se télécharge <b>une seule fois</b> (environ 90 Mo).</p>
+    <div class="progress" id="setupProg" hidden><div></div></div>
+    <p class="muted" id="setupText"></p>
+    <div class="actions"><button class="primary" id="bInstall">Installer FFmpeg</button></div>
+  </div>
+</div>
+
+<div class="modal" id="exportDlg" hidden>
+  <div class="card wide">
+    <div class="ex-choose" id="exChoose">
+      <h2>Exporter</h2>
+      <div class="tabs">
+        <button data-kind="video" class="tab active">🎞 Vidéo</button>
+        <button data-kind="audio" class="tab">🎵 Audio seulement</button>
+      </div>
+      <div class="form">
+        <label>Format
+          <select id="exFormat"></select>
+        </label>
+        <label id="exResRow">Taille de l'image
+          <select id="exRes">
+            <option value="source">Comme la vidéo d'origine</option>
+            <option value="2160">4K (2160p)</option>
+            <option value="1080">Full HD (1080p)</option>
+            <option value="720">HD (720p)</option>
+            <option value="480">Petite (480p)</option>
+          </select>
+        </label>
+        <label>Qualité
+          <select id="exQuality">
+            <option value="rapide">Rapide (fichier léger)</option>
+            <option value="normale" selected>Normale (conseillée)</option>
+            <option value="haute">Haute (plus lent)</option>
+          </select>
+        </label>
+      </div>
+      <p class="muted" id="exSummary"></p>
+      <div class="actions">
+        <button id="exCancel">Fermer</button>
+        <button class="primary" id="exGo">Choisir l'emplacement et exporter</button>
+      </div>
+    </div>
+    <div class="ex-run" id="exRun" hidden>
+      <h2 id="exRunTitle">Export en cours…</h2>
+      <div class="progress big"><div id="exBar"></div></div>
+      <p class="muted" id="exRunText"></p>
+      <div class="actions" id="exRunActions">
+        <button id="exStop">Annuler l'export</button>
+      </div>
+      <div class="actions" id="exDoneActions" hidden>
+        <button id="exClose">Fermer</button>
+        <button id="exShow">Afficher dans le dossier</button>
+        <button class="primary" id="exOpen">Ouvrir</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="drop-hint" id="dropHint"><div>Dépose tes fichiers</div></div>
+<div class="toasts" id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

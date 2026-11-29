@@ -11,6 +11,7 @@ Les applis de ce dépôt, une par dossier (et une branche par appli).
 | **MicBoard** | Windows | Envoie des sons (jeux, fichiers audio) dans le micro, mélangés à la voix, pour Discord, les jeux ou OBS. | [MicBoard.exe](https://github.com/DisColow/mes-applis/releases?q=micboard&expanded=true) |
 | **Cadeaux GO** | Android | Pour Pokémon GO : ouvre les cadeaux reçus et en envoie à tes amis, et transfère les Pokémon 0, 1 et 2 étoiles en gardant les spéciaux (shiny, légendaires, favoris…), en touchant l'écran à ta place. | [CadeauxGO.apk](https://github.com/DisColow/mes-applis/releases?q=cadeaux-go&expanded=true) |
 | **Cadran** | Android | Affiche les événements de Google Agenda sur une horloge de 24 h, un jour à la fois : chaque événement est un arc de couleur, avec l'aiguille de l'heure actuelle. Widget pour l'écran d'accueil. | [Cadran.apk](https://github.com/DisColow/mes-applis/releases?q=cadran&expanded=true) |
+| **Clap** | Windows | Montage vidéo léger et rapide : vidéos et photos bout à bout, coupes, musique, titres, vitesse et fondus, puis export en vidéo (MP4, MKV, WebM) ou seulement en audio (MP3, WAV, M4A, FLAC). | [Clap.exe](https://github.com/DisColow/mes-applis/releases?q=clap&expanded=true) |
 
 Chaque lien ouvre les releases de l'appli : la plus récente est en haut, le fichier est dans « Assets ».
 Les explications détaillées de chaque appli sont dans le README de son dossier, sur sa branche.
