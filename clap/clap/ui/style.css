@@ -211,4 +211,16 @@ body.dragging .drop-hint { display: grid; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: #2f3542; border-radius: 6px; border: 2px solid var(--panel); }
 ::-webkit-scrollbar-track { background: transparent; }
+/* Son des vidéos sous les vignettes */
+.clip.video:has(.vwave) { background-size: auto calc(100% - 24px); background-position: left top; }
+.clip .vwave {
+  position: absolute; left: 0; right: 0; bottom: 0; background-color: #0c2a3a;
+  background-repeat: no-repeat; border-top: 1px solid rgba(0,0,0,.5); pointer-events: none;
+}
+.clip .vwave.off { opacity: .3; filter: grayscale(1); }
+.clip .vwave.none { display: grid; place-items: center; font-size: 10px; color: #6b7280; background: #15181e; }
+.clip:has(.vwave) .spd { bottom: 27px; }
+.clip.muted:has(.vwave)::after { bottom: 27px; }
+button.toggle.on { border-color: var(--accent); color: var(--accent); }
+
 [hidden] { display: none !important; }

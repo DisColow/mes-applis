@@ -16,6 +16,7 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | **Couper** | Placer la tête de lecture puis `S` (ou « ✂ Couper ») pour couper en deux, ou tirer les bords d'un élément pour en raccourcir le début ou la fin. Boutons « Début ici » / « Fin ici ». |
 | **Piste Son** | Musiques ou voix off, posées où l'on veut. Volume, fondus d'entrée et de sortie. Une vidéo glissée sur cette piste y apporte son son. |
 | **Piste Textes** | Titres et sous-titres par-dessus l'image : taille, couleur, position (haut / milieu / bas ou libre), fond sombre ou contour. |
+| **Son des vidéos** | Sous les vignettes de chaque vidéo de la frise, la forme d'onde de son son : on voit où l'on parle, où il y a du bruit ou du silence, pour couper au bon endroit. Elle suit l'extrait coupé et la vitesse, grandit ou rapetisse avec le volume, et devient grise quand le son est coupé. Bouton « 〰 Son des vidéos » pour l'afficher ou la masquer.|
 | **Réglages d'une vidéo** | Vitesse (×0,25 à ×4, le son suit sans devenir aigu), volume jusqu'à 200 %, couper le son, fondu depuis / vers le noir. |
 | **Aperçu** | Lecture fluide du montage avec la musique et les textes, image par image avec les flèches. Les formats que l'aperçu ne lit pas (AVI, WMV, son AC3…) sont convertis en arrière-plan en copie légère, **seulement pour l'aperçu** : l'export repart toujours du fichier d'origine. |
 | **Export vidéo** | MP4 (H.264/AAC, se lit partout), MKV ou WebM ; taille d'origine, 4K, 1080p, 720p ou 480p ; qualité rapide / normale / haute. Barre de progression, temps restant, annulation. |
@@ -27,7 +28,7 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | | |
 |---|---|
 | ![Premier lancement](docs/premier-lancement.png) **Premier lancement** : téléchargement de FFmpeg | ![Vide](docs/vide.png) **Fenêtre vide** : glisser les fichiers |
-| ![Réglages vidéo](docs/reglages-video.png) **Une vidéo sélectionnée** : extrait, vitesse, volume, fondus | ![Texte](docs/texte.png) **Un texte sélectionné** : contenu, taille, position, couleur |
+| ![Réglages vidéo](docs/reglages-video.png) **Une vidéo sélectionnée** : extrait, vitesse, volume, fondus ; sous chaque vidéo de la frise, son onde sonore | ![Texte](docs/texte.png) **Un texte sélectionné** : contenu, taille, position, couleur |
 | ![Export](docs/export.png) **Exporter en vidéo** | ![Export audio](docs/export-audio.png) **…ou seulement le son** |
 | ![Export en cours](docs/export-en-cours.png) **Export en cours** | ![Export fini](docs/export-fini.png) **Terminé** : ouvrir le fichier ou son dossier |
 

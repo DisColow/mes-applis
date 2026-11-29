@@ -144,7 +144,7 @@ def thumb_path(mid: str) -> Path:
 
 
 def wave_path(mid: str) -> Path:
-    return cache_dir() / f"{mid}.png"
+    return cache_dir() / f"{mid}.onde2.png"  # « 2 » : plus large, échelle racine carrée
 
 
 def proxy_path(mid: str, kind: str) -> Path:
@@ -169,7 +169,7 @@ def make_wave(info: dict) -> Path | None:
     if out.exists() or not info["has_audio"]:
         return out if out.exists() else None
     r = tools.run([tools.ffmpeg(), "-v", "error", "-y", "-i", info["path"], "-filter_complex",
-                   "aformat=channel_layouts=mono,showwavespic=s=1200x80:colors=#7dd3fc",
+                   "aformat=channel_layouts=mono,showwavespic=s=3000x80:scale=sqrt:colors=#7dd3fc",
                    "-frames:v", "1", str(out)], timeout=180)
     return out if r.returncode == 0 and out.exists() else None
 

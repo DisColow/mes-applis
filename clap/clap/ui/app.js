@@ -374,7 +374,11 @@ function renderTexts() {
 }
 
 /* ---------- Frise ---------- */
-const LANE = 40, MAIN_H = 62;
+const LANE = 40;
+const WAVE_H = 24;  // hauteur de la forme d'onde sous les vignettes d'une vidéo
+let showWaves = true;
+try { showWaves = localStorage.getItem("clap.waves") !== "0"; } catch (_) { /* stockage indisponible */ }
+const mainH = () => (showWaves && S.P.clips.some((c) => M(c.media)?.kind === "video") ? 62 + WAVE_H : 62);
 function lanes(items, startOf, endOf) {
   const sorted = [...items].sort((a, b) => startOf(a) - startOf(b));
   const ends = [], lane = new Map();
@@ -391,8 +395,8 @@ function tracksLayout() {
   const ml = lanes(S.P.music, (x) => x.start || 0, (x) => (x.start || 0) + clipLen(x));
   return {
     text: { y: 0, h: tl.n * LANE, lanes: tl },
-    main: { y: tl.n * LANE, h: MAIN_H },
-    music: { y: tl.n * LANE + MAIN_H, h: ml.n * LANE, lanes: ml },
+    main: { y: tl.n * LANE, h: mainH() },
+    music: { y: tl.n * LANE + mainH(), h: ml.n * LANE, lanes: ml },
   };
 }
 function renderTimeline() {
@@ -440,6 +444,7 @@ function renderTimeline() {
     if (s.m.thumb) d.style.backgroundImage = `url(${mediaUrl(s.m, "t")})`;
     if (s.c.speed && s.c.speed !== 1) d.appendChild(el("span", "spd", `×${s.c.speed}`));
     if (s.m.kind === "video" && (s.c.mute || !s.m.has_audio)) d.classList.add("muted");
+    if (showWaves && s.m.kind === "video") d.appendChild(videoWave(s));
     tMain.appendChild(d);
   }
   for (const mu of S.P.music) {
@@ -464,6 +469,28 @@ function renderTimeline() {
     tText.appendChild(d);
   }
   updatePlayhead();
+}
+/* Piste sonore d'une vidéo : la forme d'onde de l'extrait utilisé, sous les vignettes. */
+function videoWave(s) {
+  const { c, m } = s;
+  const box = el("div", "vwave");
+  box.style.height = WAVE_H + "px";
+  if (!m.has_audio) { box.classList.add("none"); box.textContent = "pas de son"; return box; }
+  if (!m.wave) { box.classList.add("none"); box.textContent = "son…"; return box; }
+  const k = S.pps / (c.speed || 1);                // pixels par seconde de la source
+  const vol = c.mute ? 0 : clamp(c.volume ?? 1, 0, 2);
+  box.style.backgroundImage = `url(${mediaUrl(m, "w")})`;
+  box.style.backgroundSize = `${m.duration * k}px ${Math.max(8, Math.min(100, vol * 100))}%`;
+  box.style.backgroundPosition = `${-(c.in || 0) * k}px center`;
+  if (c.mute) box.classList.add("off");
+  box.title = c.mute ? "Son coupé" : `Son de la vidéo · volume ${Math.round(vol * 100)} %`;
+  return box;
+}
+function toggleWaves() {
+  showWaves = !showWaves;
+  try { localStorage.setItem("clap.waves", showWaves ? "1" : "0"); } catch (_) { /* */ }
+  $("#bWaves").classList.toggle("on", showWaves);
+  renderTimeline();
 }
 function clipBox(type, c, start, len, m, label) {
   const d = el("div", "clip");
@@ -1130,6 +1157,8 @@ function bind() {
   $("#bText").onclick = addText;
   $("#zoom").oninput = (e) => setZoom(+e.target.value);
   $("#bFit").onclick = fitZoom;
+  $("#bWaves").onclick = toggleWaves;
+  $("#bWaves").classList.toggle("on", showWaves);
   $("#bInstall").onclick = () => { $("#bInstall").disabled = true; $("#bInstall").textContent = "Installation…"; api.install_ffmpeg(); };
   document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => setExportKind(t.dataset.kind)));
   $("#exRes").onchange = updateExportSummary;
