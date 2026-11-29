@@ -15,13 +15,13 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | **Piste Vidéo** | Vidéos et photos bout à bout. On les réordonne en les faisant glisser. Une photo dure 4 s par défaut (réglable). |
 | **Couper** | Placer la tête de lecture puis `S` (ou « ✂ Couper ») pour couper en deux, ou tirer les bords d'un élément pour en raccourcir le début ou la fin. Boutons « Début ici » / « Fin ici ». |
 | **Piste Son** | Musiques ou voix off, posées où l'on veut. Volume, fondus d'entrée et de sortie. Une vidéo glissée sur cette piste y apporte son son. |
-| **Piste Textes** | Titres et sous-titres par-dessus l'image : taille, couleur, position (haut / milieu / bas ou libre), fond sombre ou contour. |
+| **Piste Textes** | Titres et sous-titres par-dessus l'image : taille, couleur, position (haut / milieu / bas ou libre), fond sombre ou contour. **Un texte ne sort jamais de l'image** : il passe à la ligne selon la largeur réelle de la vidéo (utile en portrait 9:16), sa taille baisse seulement si un mot seul ou le nombre de lignes ne tient pas, et sa position (même collée à un bord) garde le texte et son fond à l'intérieur — à l'identique dans l'aperçu et à l'export. |
 | **Son des vidéos** | Sous les vignettes de chaque vidéo de la frise, la forme d'onde de son son : on voit où l'on parle, où il y a du bruit ou du silence, pour couper au bon endroit. Elle suit l'extrait coupé et la vitesse, grandit ou rapetisse avec le volume, et devient grise quand le son est coupé. Bouton « 〰 Son des vidéos » pour l'afficher ou la masquer.|
 | **Sous-titres automatiques** | Bouton « 💬 Sous-titres auto » : **Whisper** écoute le son du montage et écrit les sous-titres, calés mot à mot, **sur l'ordinateur** (rien n'est envoyé sur Internet). Quatre styles : **Phrases** (deux lignes, fond sombre), **Une ligne**, **Quelques mots** (2-3 mots en majuscules, style réseaux sociaux) et **Un mot par sous-titre** (un seul mot à la fois, en gros, au centre). Langue, précision (4 modèles), position, couleur, majuscules et fond au choix. La musique de la piste Son est ignorée par défaut pour mieux entendre les voix. Les sous-titres arrivent dans la piste Textes : on corrige un mot d'un clic, « Appliquer ce style à tous » recopie la taille, la couleur et la position sur tous, et « Changer seulement le style » refait le découpage instantanément, sans relancer Whisper. |
 | **Séparer le son d'une vidéo** | Bouton « 🔊 Séparer le son » d'une vidéo sélectionnée : son son passe sur la piste Son, la vidéo devient muette. On peut alors le décaler, le couper, le rallonger ou le baisser indépendamment de l'image (par exemple garder la voix sur la photo suivante). |
 | **Format de la vidéo** | Le montage prend la taille de la 1re vidéo, ou celle qu'on choisit : bouton « 📐 Prendre sa taille » sur n'importe quel élément de la frise (la vidéo exportée aura exactement ses dimensions), ou format tout fait — paysage 16:9, portrait 9:16 (Shorts, Reels, TikTok), carré, 4:5, 4:3 — dans le panneau de droite quand rien n'est sélectionné. Pour chaque vidéo ou photo, « Dans le cadre » : **Entière** (bandes noires), **Remplir** (recadre les bords) ou **Étirer**. |
 | **Volume des pistes** | À gauche de la frise, chaque piste qui fait du son (Vidéo et Son) a son curseur de volume (0 à 200 %) et son bouton 🔊 pour la rendre muette d'un coup, en plus du volume de chaque élément. Pratique pour baisser toute la musique sous les voix. |
-| **Anonymiser : flouter des visages** | Sur une vidéo ou une photo, « 🙈 Flouter des visages » : Clap cherche les visages (8 fois par seconde), les suit quand la personne bouge, et montre une vignette de chaque visage trouvé. On coche ceux à flouter (tous, ou un seul individu), on règle la taille de la zone et la force du flou (fort = illisible). Le flou suit le visage dans l'aperçu et à l'export ; il est gardé un moment si le visage disparaît brièvement (tête tournée). |
+| **Anonymiser : flouter des visages** | Sur une vidéo ou une photo, « 🙈 Flouter des visages » : Clap cherche les visages (8 fois par seconde), les suit quand la personne bouge, et montre une vignette de chaque visage trouvé. On coche ceux à flouter (tous, ou un seul individu), on règle la forme (**ovale qui épouse le visage**, aux bords adoucis, ou rectangle), la taille de la zone et la force du flou (fort = illisible). Le flou suit le visage dans l'aperçu et à l'export ; il est gardé un moment si le visage disparaît brièvement (tête tournée). |
 | **Anonymiser : voix robot** | Sur une vidéo ou un son : voix **Robot**, **Robot grave** ou **Robot aigu** (hauteur changée puis timbre métallique), audible dans l'aperçu et appliquée à l'export. Indépendant du flou : l'un, l'autre ou les deux. Une pastille 🙈 / 🤖 le rappelle dans la frise. |
 | **Réglages d'une vidéo** | Vitesse (×0,25 à ×4, le son suit sans devenir aigu), volume jusqu'à 200 %, couper le son, fondu depuis / vers le noir. |
 | **Aperçu** | Lecture fluide du montage avec la musique et les textes, image par image avec les flèches. Les formats que l'aperçu ne lit pas (AVI, WMV, son AC3…) sont convertis en arrière-plan en copie légère, **seulement pour l'aperçu** : l'export repart toujours du fichier d'origine. |
@@ -39,7 +39,7 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | ![Un mot par sous-titre](docs/sous-titres-mot.png) **Style « Un mot par sous-titre »** | ![Phrases](docs/sous-titres-phrases.png) **Style « Phrases »**, un sous-titre sélectionné |
 | ![Son séparé](docs/son-separe.png) **Son séparé** de la 1re vidéo, décalé sur la piste Son ; volume des pistes à gauche | ![Portrait](docs/format-portrait.png) **Format portrait 9:16**, vidéo en mode « Remplir » |
 | ![Format d'un élément](docs/format-element.png) **Montage à la taille d'un élément** (640 × 480) | ![Choix des visages](docs/visages-choix.png) **Flouter des visages** : on coche ceux à flouter |
-| ![Anonymiser](docs/anonymiser.png) **Visage flouté qui suit la personne**, voix « Robot grave » | |
+| ![Anonymiser](docs/anonymiser.png) **Flou ovale qui épouse le visage** et suit la personne | ![Texte en portrait](docs/texte-portrait.png) **Long sous-titre en 9:16** : coupé en lignes, il reste dans l'image |
 | ![Export](docs/export.png) **Exporter en vidéo** | ![Export audio](docs/export-audio.png) **…ou seulement le son** |
 | ![Export en cours](docs/export-en-cours.png) **Export en cours** | ![Export fini](docs/export-fini.png) **Terminé** : ouvrir le fichier ou son dossier |
 
@@ -106,7 +106,7 @@ Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, d
 - Flou des visages : la détection peut rater un visage très de profil, très petit, caché ou
   dans le noir. **Regarde l'aperçu avant de publier** une vidéo anonymisée : la zone floue y est
   visible. Si un passage est raté, agrandis la zone ou coupe ce passage. La zone floue est un
-  rectangle de taille fixe (la plus grande taille du visage dans la vidéo).
+  ovale (ou rectangle) de taille fixe, calée sur la plus grande taille du visage dans la vidéo.
 - Voix robot : elle rend la voix difficile à reconnaître, mais n'est pas une garantie absolue
   (le débit, les mots et l'accent restent).
 - Sous-titres automatiques : Whisper tourne sur le processeur (pas sur la carte graphique) ;
@@ -141,7 +141,8 @@ clap/
 L'export assemble tout en **une seule commande FFmpeg** : chaque morceau est découpé à la
 lecture (`-ss`/`-t`), mis à la taille de sortie (bandes noires si besoin), à la même cadence,
 avec fondus et vitesse, puis les morceaux sont mis bout à bout (`concat`), la musique est
-mixée (`amix` + limiteur) et les textes dessinés (`drawtext`). Quand il y a beaucoup de textes
+mixée (`amix` + limiteur) et les textes dessinés (`drawtext`), après avoir été coupés en lignes
+avec la largeur réelle de chaque mot dans la police utilisée (Pillow). Quand il y a beaucoup de textes
 (sous-titres mot à mot), le graphe de filtres est passé à FFmpeg dans un fichier.
 
 Les sous-titres : le son du montage est rendu en WAV 16 kHz mono, puis `whisper-cli` est lancé
@@ -152,8 +153,8 @@ voix de synthèse de Windows et vérifie que le vrai Whisper la retrouve, mot pa
 
 Le flou des visages : la vidéo est lue 8 images par seconde, chaque image passe dans le
 détecteur YuNet (OpenCV), et les détections proches d'une image à l'autre forment des pistes
-(un visage qui bouge). À l'export, chaque visage choisi est découpé (`crop`), flouté (`boxblur`)
-et recollé (`overlay`) ; sa position est mise à jour 15 fois par seconde par un fichier de
+(un visage qui bouge). À l'export, chaque visage choisi est découpé (`crop`), flouté (`boxblur`),
+détouré en ovale aux bords adoucis (masque `geq` + `alphamerge`) et recollé (`overlay`) ; sa position est mise à jour 15 fois par seconde par un fichier de
 commandes (`sendcmd`). La voix robot : `asetrate` (hauteur) puis `afftfilt` (phase supprimée).
 Sur la CI, une vidéo de test (photo « astronaut », domaine public, qui se déplace) vérifie que
 le visage est trouvé, suivi et vraiment flouté, puis l'exe compilé est lancé en auto-test

@@ -283,11 +283,13 @@ function renderBlur() {
     const smp = tr.samples || [];
     const b = m.kind === "image" ? smp[0]?.slice(1) : boxAt(smp, ts);
     if (!b) continue;
-    const cw = Math.min(m.width, Math.max(...smp.map((x) => x[3])) * m.width * (1 + 2 * mg));
-    const ch = Math.min(m.height, Math.max(...smp.map((x) => x[4])) * m.height * (1.2 + 2 * mg));
+    const oval = c.blur.shape !== "rectangle";
+    const mg2 = mg + (oval ? 0.1 : 0);
+    const cw = Math.min(m.width, Math.max(...smp.map((x) => x[3])) * m.width * (1 + 2 * mg2));
+    const ch = Math.min(m.height, Math.max(...smp.map((x) => x[4])) * m.height * (1.2 + 2 * mg2));
     const cx = (b[0] + b[2] / 2) * m.width, cy = (b[1] + b[3] * 0.4) * m.height;
     const x = clamp(cx - cw / 2, 0, m.width - cw), y = clamp(cy - ch / 2, 0, m.height - ch);
-    const d = el("div", "blurbox" + (S.sel?.id === c.id ? " sel" : ""));
+    const d = el("div", "blurbox" + (oval ? " oval" : "") + (S.sel?.id === c.id ? " sel" : ""));
     Object.assign(d.style, { left: r.x + x * r.kx + "px", top: r.y + y * r.ky + "px", width: cw * r.kx + "px", height: ch * r.ky + "px" });
     d.style.setProperty("--bl", Math.max(6, Math.min(cw * r.kx, ch * r.ky) / (c.blur.strength === "leger" ? 16 : 7)) + "px");
     layer.appendChild(d);
@@ -343,6 +345,8 @@ function showFaces(res) {
     list.appendChild(btn_);
   }
   $("#facesMargin").value = item.blur?.margin ?? 0.35;
+  const shp = item.blur?.shape || "ovale";
+  document.querySelectorAll("#facesShape button").forEach((x) => x.classList.toggle("on", x.dataset.v === shp));
   const stg = item.blur?.strength || "fort";
   document.querySelectorAll("#facesStrength button").forEach((x) => x.classList.toggle("on", x.dataset.v === stg));
   $("#facesApply").disabled = !tracks.length;
@@ -355,7 +359,8 @@ function applyFaces() {
   checkpoint();
   const tracks = res.tracks.filter((t) => ids.has(t.id)).map((t) => ({ id: t.id, start: t.start, end: t.end, samples: t.samples }));
   if (tracks.length) {
-    item.blur = { tracks, margin: +$("#facesMargin").value, strength: document.querySelector("#facesStrength .on")?.dataset.v || "fort" };
+    item.blur = { tracks, margin: +$("#facesMargin").value, strength: document.querySelector("#facesStrength .on")?.dataset.v || "fort",
+      shape: document.querySelector("#facesShape .on")?.dataset.v || "ovale" };
   } else delete item.blur;
   $("#facesDlg").hidden = true;
   changed();
@@ -582,23 +587,57 @@ function renderTexts() {
   renderBlur();
   const layer = $("#textLayer");
   layer.innerHTML = "";
-  const H = $("#stage").clientHeight;
+  const st = $("#stage"), H = st.clientHeight, W = st.clientWidth;
   for (const x of S.P.texts) {
     if (!(S.t >= x.start && S.t < x.end) && !(S.sel?.id === x.id && !S.playing)) continue;
     if (!String(x.text || "").trim()) continue;
-    const d = el("div", "tx " + (x.box !== false ? "box" : "stroke") + (S.sel?.id === x.id ? " sel" : ""));
-    d.textContent = x.text;
-    const px = H * (x.size || 8) / 100;
-    d.style.fontSize = px + "px";
+    const boxed = x.box !== false;
+    const d = el("div", "tx " + (boxed ? "box" : "stroke") + (S.sel?.id === x.id ? " sel" : ""));
+    // Même règle qu'à l'export : coupé en lignes pour tenir dans l'image, réduit si besoin.
+    const fit = fitText(String(x.text), H * (x.size || 8) / 100, W, H, boxed);
+    d.textContent = fit.text;
+    d.style.fontSize = fit.size + "px";
     d.style.color = x.color || "#ffffff";
-    if (x.box !== false) d.style.padding = `${Math.max(4, px / 4) * 0}px`;
-    if (x.box !== false) d.style.boxShadow = `0 0 0 ${Math.max(4, px / 4)}px rgba(0,0,0,.45)`;
-    const xx = x.x ?? 0.5, yy = x.y ?? 0.85;
-    d.style.left = xx * 100 + "%"; d.style.top = yy * 100 + "%";
-    d.style.transform = `translate(${-xx * 100}%, ${-yy * 100}%)`;
+    const pad = textPad(fit.size, boxed);
+    if (boxed) d.style.boxShadow = `0 0 0 ${pad}px rgba(0,0,0,.45)`;
     if (!(S.t >= x.start && S.t < x.end)) d.style.opacity = 0.45;
     layer.appendChild(d);
+    const xx = x.x ?? 0.5, yy = x.y ?? 0.85;
+    d.style.left = pad + (W - d.offsetWidth - 2 * pad) * xx + "px";
+    d.style.top = pad + (H - d.offsetHeight - 2 * pad) * yy + "px";
   }
+}
+const TEXT_MAX_W = 0.92, TEXT_MAX_H = 0.85;
+const textPad = (size, boxed) => (boxed ? Math.max(4, size / 4) : Math.max(1, size / 18));
+const measureCtx = document.createElement("canvas").getContext("2d");
+function textWidth(t, size) {
+  measureCtx.font = `700 ${size}px "Segoe UI", sans-serif`;
+  return measureCtx.measureText(t).width;
+}
+function wrapWords(text, size, maxW) {
+  const out = [];
+  for (const para of text.replace(/\r\n/g, "\n").split("\n")) {
+    let cur = "";
+    for (const w of para.split(" ")) {
+      const cand = cur ? cur + " " + w : w;
+      if (cur && textWidth(cand, size) > maxW) { out.push(cur); cur = w; } else cur = cand;
+    }
+    out.push(cur);
+  }
+  return out;
+}
+function fitText(text, size, W, H, boxed) {
+  let lines = [];
+  for (let n = 0; n < 40; n++) {
+    const pad = textPad(size, boxed), maxW = W * TEXT_MAX_W - 2 * pad;
+    lines = wrapWords(text, size, maxW);
+    const widest = Math.max(0, ...lines.map((l) => textWidth(l, size)));
+    const height = lines.length * size * 1.2 + 2 * pad;
+    if ((widest <= maxW && height <= H * TEXT_MAX_H) || size <= 6) break;
+    const k = Math.min(widest > maxW ? maxW / widest : 1, height > H * TEXT_MAX_H ? H * TEXT_MAX_H / height : 1);
+    size = Math.max(6, Math.min(size - 0.5, size * k));
+  }
+  return { text: lines.join("\n"), size };
 }
 
 /* ---------- Frise ---------- */
@@ -1603,7 +1642,9 @@ function bind() {
   $("#facesStop").onclick = () => { api.faces_cancel(); $("#facesDlg").hidden = true; };
   $("#facesCancel").onclick = () => ($("#facesDlg").hidden = true);
   $("#facesApply").onclick = applyFaces;
-  document.querySelectorAll("#facesStrength button").forEach((b) => (b.onclick = () => document.querySelectorAll("#facesStrength button").forEach((x) => x.classList.toggle("on", x === b))));
+  for (const g of ["#facesStrength", "#facesShape"]) {
+    document.querySelectorAll(g + " button").forEach((b) => (b.onclick = () => document.querySelectorAll(g + " button").forEach((x) => x.classList.toggle("on", x === b))));
+  }
   $("#subsGo").onclick = startSubs;
   $("#subsClose").onclick = () => ($("#subsDlg").hidden = true);
   $("#subsStop").onclick = () => api.subtitles_cancel();

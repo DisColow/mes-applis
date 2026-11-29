@@ -149,3 +149,47 @@ def test_exporter_avec_progression_et_annulation(samples, tmp_path):
         time.sleep(0.05)
     assert events[-1]["state"] == "done", events[-1]
     assert out.exists() and not ex.busy
+
+
+def test_texte_coupe_pour_tenir_dans_l_image():
+    width = lambda t, size: 0.6 * size * len(t)  # police « à chasse fixe » pour le test
+    long = "Aujourd'hui on part à la plage puis en randonnée dans la montagne avec toute la famille"
+    text, size = export.fit_text(long, 60, 720, 1280, boxed=True, width=width)  # portrait
+    pad = export.text_pad(size, True)
+    assert size == 60  # assez de place en hauteur : on coupe en lignes sans réduire
+    assert len(text.split("\n")) > 2
+    assert all(width(line, size) <= 720 * export.TEXT_MAX_W - 2 * pad for line in text.split("\n"))
+    assert text.replace("\n", " ") == long
+
+
+def test_mot_trop_long_reduit_la_taille():
+    width = lambda t, size: 0.6 * size * len(t)
+    text, size = export.fit_text("ANTICONSTITUTIONNELLEMENT", 200, 720, 1280, boxed=False, width=width)
+    assert "\n" not in text and size < 200
+    assert width(text, size) <= 720 * export.TEXT_MAX_W
+    # Trop de lignes pour la hauteur : la taille baisse aussi.
+    text, size = export.fit_text(" ".join(["mot"] * 400), 100, 1920, 1080, width=width)
+    assert len(text.split("\n")) * size * 1.2 <= 1080 * export.TEXT_MAX_H
+
+
+@needs_ffmpeg
+def test_sous_titre_reste_dans_une_video_portrait(samples, tmp_path):
+    """Un long texte, collé au bord droit, en 9:16 : rien ne déborde de l'image."""
+    p = make_project(samples, "photo.png")
+    p["canvas"] = {"w": 360, "h": 640}
+    p["clips"] = [{"id": "1", "media": p["media"][0]["id"], "in": 0, "out": 1}]
+    p["texts"] = [{"id": "t", "text": "Un très long sous-titre qui ne tiendrait jamais sur une seule ligne",
+                   "start": 0, "end": 1, "size": 6, "x": 1.0, "y": 1.0, "color": "#ffffff", "box": True}]
+    out = tmp_path / "portrait.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    run(args)
+    import subprocess
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "0.5", "-i", str(out), "-frames:v", "1",
+                          "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+    w, h = 360, 640
+    assert len(raw) == w * h
+    white = lambda x, y: raw[y * w + x] > 200
+    # Du texte blanc dans l'image, mais rien sur les 2 colonnes du bord droit ni la dernière ligne.
+    assert sum(white(x, y) for y in range(h) for x in range(w)) > 200
+    assert not any(white(x, y) for y in range(h) for x in (w - 1, w - 2))
+    assert not any(white(x, h - 1) for x in range(w))

@@ -259,6 +259,11 @@ button.toggle.on { border-color: var(--accent); color: var(--accent); }
 .blurbox { position: absolute; backdrop-filter: blur(var(--bl, 14px)); -webkit-backdrop-filter: blur(var(--bl, 14px));
   background: rgba(120,120,120,.15); border-radius: 6px; }
 .blurbox.sel { outline: 1px dashed var(--accent); }
+.blurbox.oval { border-radius: 50%; background: rgba(120,120,120,.12);
+  -webkit-mask-image: radial-gradient(closest-side, #000 83%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 83%, transparent 100%); }
+.blurbox.oval.sel { outline: none; }
+#facesShape, #facesStrength { grid-template-columns: repeat(2, 1fr); }
 .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 300px; overflow: auto; margin: 10px 0 14px; }
 .face { padding: 6px; display: grid; gap: 4px; justify-items: center; font-size: 11px; color: var(--muted); }
 .face img { width: 88px; height: 88px; object-fit: cover; border-radius: 6px; background: #000; }

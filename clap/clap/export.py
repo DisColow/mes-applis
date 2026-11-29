@@ -267,17 +267,23 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
             chain = []
             for k, t in enumerate(texts):
                 tf = wd / f"texte{k}.txt"
-                tf.write_text(str(t["text"]).replace("\r\n", "\n"), encoding="utf-8")
                 s, e = float(t.get("start") or 0), float(t.get("end") or 0)
                 size = max(8, int(round(H * float(t.get("size") or 8) / 100)))
+                boxed = t.get("box", True) is not False
+                text, size = fit_text(str(t["text"]), size, W, H, font, boxed)
+                tf.write_text(text, encoding="utf-8")
+                pad = text_pad(size, boxed)
                 color = _color(t.get("color"))
                 x, y = float(t.get("x", 0.5)), float(t.get("y", 0.85))
+                # La position garde le texte (et son fond) entièrement dans l'image.
                 dt = (f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(tf))}:expansion=none"
                       f":fontsize={size}:fontcolor={color}:line_spacing={size // 5}"
-                      f":x=(w-text_w)*{x:.4f}:y=(h-text_h)*{y:.4f}"
+                      f":x={pad}+(w-text_w-{2 * pad})*{x:.4f}:y={pad}+(h-text_h-{2 * pad})*{y:.4f}"
                       f":enable='between(t,{s:.3f},{e:.3f})'")
-                if t.get("box", True):
-                    dt += f":box=1:boxcolor=black@0.45:boxborderw={max(4, size // 4)}"
+                if ffmpeg_major() >= 6:
+                    dt += ":text_align=C"  # lignes centrées entre elles, comme dans l'aperçu
+                if boxed:
+                    dt += f":box=1:boxcolor=black@0.45:boxborderw={pad}"
                 else:
                     dt += f":borderw={max(1, size // 18)}:bordercolor=black@0.8"
                 chain.append(dt)
@@ -341,6 +347,7 @@ def voice_filter(voice) -> str:
 
 
 BLUR_STEP = 1 / 15   # le flou suit le visage 15 fois par seconde
+OVAL_FEATHER = 6     # bord adouci de l'ovale : le dernier sixième du rayon
 
 
 def blur_boxes(tracks: list, margin: float, sw: int, sh: int, t0: float, dur: float, still: bool):
@@ -381,7 +388,8 @@ def blur_chain(i: int, c: dict, m: dict, src: str, dur: float, wd: Path):
     sw, sh = int(m.get("width") or 0), int(m.get("height") or 0)
     if not tracks or not sw or not sh:
         return None
-    boxes = blur_boxes(tracks, float(bl.get("margin", 0.35)), sw, sh,
+    oval = bl.get("shape", "ovale") != "rectangle"
+    boxes = blur_boxes(tracks, float(bl.get("margin", 0.35)) + (0.1 if oval else 0), sw, sh,
                        float(c.get("in") or 0), dur, m.get("kind") == "image")
     if not boxes:
         return None
@@ -405,9 +413,21 @@ def blur_chain(i: int, c: dict, m: dict, src: str, dur: float, wd: Path):
     cur = f"[bs{i}_0]"
     for k, (cw, ch, pos) in enumerate(boxes):
         x0, y0 = first[k]
-        lines.append(f"[bs{i}_{k + 1}]crop@b{i}_{k}=w={cw}:h={ch}:x={x0}:y={y0},"
-                     f"boxblur=luma_radius='min(w,h)/{strength * 2}':luma_power=4:"
-                     f"chroma_radius='min(cw,ch)/{strength * 2}':chroma_power=4[bq{i}_{k}]")
+        blur = (f"boxblur=luma_radius='min(w,h)/{strength * 2}':luma_power=4:"
+                f"chroma_radius='min(cw,ch)/{strength * 2}':chroma_power=4")
+        crop = f"[bs{i}_{k + 1}]crop@b{i}_{k}=w={cw}:h={ch}:x={x0}:y={y0}"
+        if bl.get("shape", "ovale") == "rectangle":
+            lines.append(f"{crop},{blur}[bq{i}_{k}]")
+        else:
+            # Ovale qui épouse le visage, aux bords adoucis : le flou est rendu transparent
+            # hors de l'ellipse (masque calculé sur la zone découpée).
+            # Format couleur fixé avant de séparer : sinon le masque (gris) déteindrait sur
+            # toute l'image.
+            lines.append(f"{crop},format=yuv420p,split[bc{i}_{k}][bm{i}_{k}]")
+            lines.append(f"[bm{i}_{k}]geq=lum='255*clip((1-hypot((X-W/2)/(W/2),(Y-H/2)/(H/2)))*{OVAL_FEATHER},0,1)'"
+                         f":cb=128:cr=128[bk{i}_{k}]")
+            lines.append(f"[bc{i}_{k}]{blur},format=yuva420p[bf{i}_{k}]")
+            lines.append(f"[bf{i}_{k}][bk{i}_{k}]alphamerge[bq{i}_{k}]")
         nxt = f"[bo{i}_{k}]"
         lines.append(f"{cur}[bq{i}_{k}]overlay@o{i}_{k}=x={x0}:y={y0}:eval=frame{nxt}")
         cur = nxt
@@ -429,6 +449,67 @@ def ffmpeg_major() -> int:
             pass
         _FF_MAJOR[exe] = major
     return _FF_MAJOR[exe]
+
+
+TEXT_MAX_W = 0.92   # un texte occupe au plus 92 % de la largeur de l'image…
+TEXT_MAX_H = 0.85   # … et 85 % de sa hauteur
+
+
+def text_pad(size: int, boxed: bool) -> int:
+    """Débord du fond (ou du contour) autour du texte, en pixels."""
+    return max(4, size // 4) if boxed else max(1, size // 18)
+
+
+def _measure(font_path: str | None):
+    """Fonction largeur(texte, taille) avec la vraie police, sinon une estimation."""
+    try:
+        from PIL import ImageFont
+        cache: dict = {}
+
+        def width(text: str, size: int) -> float:
+            f = cache.get(size)
+            if f is None:
+                f = cache[size] = ImageFont.truetype(font_path, size)
+            return f.getlength(text)
+        if font_path:
+            width("a", 10)
+            return width
+    except Exception:  # noqa: BLE001 - pas de Pillow ou police illisible
+        pass
+    return lambda text, size: 0.62 * size * len(text)
+
+
+def _wrap_words(text: str, size: int, max_w: float, width) -> list[str]:
+    out = []
+    for para in text.replace("\r\n", "\n").split("\n"):
+        cur = ""
+        for word in para.split(" "):
+            cand = word if not cur else cur + " " + word
+            if cur and width(cand, size) > max_w:
+                out.append(cur)
+                cur = word
+            else:
+                cur = cand
+        out.append(cur)
+    return out
+
+
+def fit_text(text: str, size: int, W: int, H: int, font_path: str | None = None, boxed: bool = True,
+             width=None) -> tuple[str, int]:
+    """Texte coupé en lignes qui tiennent dans la largeur de l'image, et taille réduite
+    seulement si un mot seul (ou le nombre de lignes) ne tient pas."""
+    width = width or _measure(font_path)
+    for _ in range(40):
+        pad = text_pad(size, boxed)
+        max_w = W * TEXT_MAX_W - 2 * pad
+        lines = _wrap_words(text, size, max_w, width)
+        widest = max((width(line, size) for line in lines), default=0)
+        height = len(lines) * size * 1.2 + 2 * pad
+        if (widest <= max_w and height <= H * TEXT_MAX_H) or size <= 8:
+            return "\n".join(lines), size
+        k = min(max_w / widest if widest > max_w else 1, H * TEXT_MAX_H / height if height > H * TEXT_MAX_H else 1)
+        size = max(8, min(size - 1, int(size * k)))
+    return "\n".join(lines), size
 
 
 def _color(c) -> str:
