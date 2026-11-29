@@ -221,6 +221,7 @@ function renderHeading(d) {
   acts.innerHTML = layoutSwitchHTML() + `
     <button class="secondary small" data-action="import-folder" title="Copier un dossier du PC ici, avec tous ses sous-dossiers" type="button">${icon("folder-plus")}Importer un dossier</button>
     <button class="secondary small" data-action="add-files" type="button">${icon("plus")}Fichiers</button>
+    <button class="secondary small" data-action="transcribe" title="Écrire les répliques des sons de ce dossier, à la suite" type="button">${icon("pen")}Répliques</button>
     <button class="secondary small" data-action="random" title="Un son au hasard dans ce dossier" type="button">${icon("dice")}</button>
     <button class="secondary small" data-action="open-here" title="Ouvrir dans l'Explorateur" type="button">${icon("folder")}</button>`;
 }
@@ -292,7 +293,7 @@ function cardHTML(r, i, showPath) {
     : "";
   const fromTags = r.source && r.source !== "file";
   const fileHTML = fromTags ? `<span>·</span><span class="folder file">${highlight(r.file)}</span>` : "";
-  const tip = [r.title && `Titre : ${r.title}`, r.comment && `Commentaire : ${r.comment}`,
+  const tip = [r.reply && `Réplique : ${r.reply}`, r.title && `Titre : ${r.title}`, r.comment && `Commentaire : ${r.comment}`,
     `Fichier : ${r.dir ? `${r.dir}/` : ""}${r.file}`].filter(Boolean).join("\n");
   return `<div class="card${i === S.sel ? " sel" : ""}${fromTags ? " tagged" : ""}" style="--c:${c.color};animation-delay:${Math.min(i, 30) * 8}ms"
               data-i="${i}" data-path="${esc(r.path)}" title="${esc(tip)}" tabindex="-1">
@@ -301,11 +302,13 @@ function cardHTML(r, i, showPath) {
       <div class="name">${highlight(r.name)}</div>
       <div class="meta"><span class="tag">${esc(showPath && !S.folder || S.view === "favorites" ? c.short : r.file.split(".").pop().toUpperCase())}</span>${pathHTML}${r.duration ? `<span>·</span><span>${fmtDur(r.duration)}</span>` : ""}${fileHTML}</div>
       ${S.layout === "list" && r.source === "title" && r.comment ? `<div class="note">${highlight(r.comment)}</div>` : ""}
+      ${S.layout === "list" && r.source === "reply" && (r.title || r.comment) ? `<div class="note">${highlight(r.title || r.comment)}</div>` : ""}
     </div>
     <div class="badges">${r.hotkey ? `<kbd>${esc(r.hotkey)}</kbd>` : ""}${r.favorite ? `<svg class="star"><use href="#i-star"/></svg>` : ""}</div>
     <div class="acts">
       <button data-act="preview" title="Écouter dans mon casque seulement (Maj+Entrée)" type="button">${icon("headphones")}</button>
       <button data-act="fav" class="${r.favorite ? "fav-on" : ""}" title="${r.favorite ? "Retirer des favoris" : "Ajouter aux favoris"}" type="button">${icon(r.favorite ? "star" : "star-o")}</button>
+      <button data-act="reply" title="${r.reply ? "Modifier la réplique" : "Écrire la réplique (ce qui est dit dans le son)"}" type="button">${icon("pen")}</button>
       <button data-act="hotkey" title="Raccourci clavier" type="button">${icon("key")}</button>
       <button data-act="folder" title="Ouvrir dans l'Explorateur" type="button">${icon("folder")}</button>
     </div>
@@ -353,6 +356,7 @@ $("#grid").addEventListener("click", (e) => {
   if (act === "preview") return preview(r.path);
   if (act === "fav") return toggleFav(r);
   if (act === "hotkey") return openHotkey(r);
+  if (act === "reply") return openTranscriber([r]);
   if (act === "folder") return api.open_folder(r.path);
   if (act === "goto") return openFolder(r.dir);
 });
@@ -519,6 +523,7 @@ document.addEventListener("click", async (e) => {
   else if (act === "search-all") { const q = S.query; openFolder(""); S.query = q; $("#q").value = q; load(); }
   else if (act === "import-folder") importFolder(S.view === "browse" ? S.folder : "");
   else if (act === "add-files") addFilesHere();
+  else if (act === "transcribe") transcribeFolder(S.view === "browse" ? S.folder : "", true);
   else if (act === "disk-with-query") { $("#dq").value = S.query; setView("disk"); }
   else if (a.dataset.game) importGame(a.dataset.game, a.dataset.voices !== "0");
 });
@@ -526,23 +531,157 @@ document.addEventListener("click", async (e) => {
 /** Libellé lisible d'un dossier de destination. */
 const destLabel = (rel) => (rel ? `« ${leaf(rel)} »` : "une nouvelle catégorie");
 
-async function afterImport(r, what) {
+async function afterImport(r, what, folder = "") {
   if (r.cancelled) return false;
   if (r.error) { toast(`Import impossible : ${r.error}`, "err"); return false; }
+  closeModal();
   toast(`${plural(r.added, "son")} ${what} 🎉`, "ok");
   await refreshTree();
-  if (r.rel) openFolder(r.rel); else load();
+  const target = r.rel || folder;
+  if (target) openFolder(target); else load();
+  if (r.added) offerTranscribe(target, r.added);
   return true;
 }
 async function importFolder(dest) {
   toast(`Choisis le dossier à copier dans ${destLabel(dest)}, avec tous ses sous-dossiers…`);
-  if (await afterImport(await api.import_folder(dest), "importés avec leur arborescence")) closeModal();
+  await afterImport(await api.import_folder(dest), "importés avec leur arborescence");
 }
 async function addFilesHere() {
   const dest = S.view === "browse" && S.folder ? S.folder : "Mes sons";
-  const r = await api.pick_files(dest);
-  if (await afterImport(r, `ajoutés dans « ${leaf(dest)} »`)) openFolder(dest);
+  await afterImport(await api.pick_files(dest), `ajoutés dans « ${leaf(dest)} »`, dest);
 }
+
+/* ------------------------------------------------------------------ répliques */
+/* La réplique est le texte de ce qui est dit dans le son. Saisie par l'utilisateur, elle est gardée par
+   MicBoard (sans toucher au fichier audio) et s'affiche à la place du titre ou du nom du fichier. */
+const T = { items: [], i: 0, saved: 0, folder: "", open: false };
+let autoListen = true;
+try { autoListen = localStorage.getItem("micboard.autolisten") !== "0"; } catch { /* stockage indisponible */ }
+
+/** Après un import : proposer de renseigner les répliques des nouveaux sons. */
+function offerTranscribe(folder, added) {
+  openModal(`<div class="offer">
+    <span class="offer-ic">${icon("bubble")}</span>
+    <h2>Renseigner les répliques ?</h2>
+    <p class="muted">${plural(added, "son")} ${added > 1 ? "viennent" : "vient"} d'arriver dans ${esc(destLabel(folder))}.
+      Tu peux écrire ce qui est dit dans chacun : la phrase s'affichera à la place du nom du fichier, et la recherche la trouvera.
+      Chaque son se joue dans ton casque, tu tapes la réplique, Entrée, et on passe au suivant.</p>
+    <div class="modal-actions">
+      <button class="secondary" data-action="close" type="button">Plus tard</button>
+      <button class="primary" data-tr-start="${esc(folder)}" type="button">${icon("pen")}Commencer</button>
+    </div>
+    <p class="muted small-note">Tu pourras toujours le faire plus tard : bouton « Répliques » en haut de chaque dossier, ou le crayon sur un son.</p>
+  </div>`, true);
+}
+
+/** Lance la saisie à la suite pour un dossier (et ses sous-dossiers). */
+async function transcribeFolder(folder, onlyMissing = true) {
+  const q = await api.replies_queue(folder, onlyMissing);
+  if (!q.count) {
+    if (onlyMissing && q.total) {
+      openModal(`<div class="offer"><span class="offer-ic ok">${icon("bubble")}</span><h2>Tout est déjà renseigné</h2>
+        <p class="muted">Les ${plural(q.total, "son")} de ${esc(destLabel(folder) === "une nouvelle catégorie" ? "la bibliothèque" : destLabel(folder))} ont déjà une réplique.</p>
+        <div class="modal-actions"><button class="secondary" data-action="close" type="button">Fermer</button>
+        <button class="primary" data-tr-all="${esc(folder)}" type="button">Tout revoir</button></div></div>`, true);
+    } else toast("Aucun son dans ce dossier", "err");
+    return;
+  }
+  openTranscriber(q.items, folder);
+}
+
+function openTranscriber(items, folder = "") {
+  Object.assign(T, { items, i: 0, saved: 0, folder, open: true });
+  renderTranscriber();
+}
+
+function renderTranscriber() {
+  const r = T.items[T.i];
+  const n = T.items.length;
+  const c = catOf(r.category);
+  const hint = r.title || r.comment;
+  openModal(`<div class="tr">
+    <div class="tr-head">
+      <h2>${icon("bubble")}Réplique</h2>
+      ${n > 1 ? `<span class="tr-count">${T.i + 1} / ${n}</span>` : ""}
+    </div>
+    ${n > 1 ? `<div class="tr-progress"><i style="width:${(T.i / n) * 100}%"></i></div>` : ""}
+    <div class="tr-sound" style="--c:${c.color}">
+      <button class="tr-play" data-tr="listen" title="Écouter dans le casque (Ctrl+Espace)" type="button">${icon("headphones")}</button>
+      <div class="tr-info"><b>${esc(r.file)}</b><small>${esc(r.dir || "Bibliothèque")}${r.duration ? ` · ${fmtDur(r.duration)}` : ""}</small></div>
+    </div>
+    <textarea id="tr-text" rows="3" maxlength="300" spellcheck="true"
+      placeholder="Écris ce qui est dit dans le son…">${esc(r.reply)}</textarea>
+    <div class="tr-under">
+      ${hint && !r.reply ? `<button class="link" data-tr="usehint" type="button">Reprendre « ${esc(hint.length > 60 ? hint.slice(0, 59) + "…" : hint)} »</button>` : "<span></span>"}
+      <label class="check small"><input type="checkbox" id="tr-auto" ${autoListen ? "checked" : ""}><span></span>Écouter automatiquement</label>
+    </div>
+    <div class="modal-actions">
+      ${n > 1 ? `<button class="secondary" data-tr="prev" type="button" ${T.i ? "" : "disabled"}>Précédent</button>
+                 <button class="secondary" data-tr="skip" type="button">Passer</button>` : ""}
+      ${r.reply ? `<button class="secondary" data-tr="clear" type="button">Effacer la réplique</button>` : ""}
+      <span class="spacer"></span>
+      <span class="muted kbd-hint"><kbd>Entrée</kbd> enregistrer</span>
+      <button class="primary" data-tr="save" type="button">${T.i < n - 1 ? "Enregistrer et suivant" : "Enregistrer"}</button>
+    </div>
+  </div>`);
+  $(".modal-card").classList.add("wide");
+  const ta = $("#tr-text");
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); trSave(); }
+    else if (e.key === " " && e.ctrlKey) { e.preventDefault(); preview(r.path); }
+  });
+  $("#tr-auto").addEventListener("change", (e) => {
+    autoListen = e.target.checked;
+    try { localStorage.setItem("micboard.autolisten", autoListen ? "1" : "0"); } catch { /* idem */ }
+  });
+  if (autoListen) { api.stop(); preview(r.path); }
+}
+
+async function trSave(text = $("#tr-text").value) {
+  const r = T.items[T.i];
+  const clean = text.trim();
+  if (clean !== (r.reply || "")) {
+    const updated = await api.set_reply(r.path, clean);
+    if (updated.error) { toast(updated.error, "err"); return; }
+    T.items[T.i] = updated;
+    if (clean) T.saved++;
+  }
+  trMove(1);
+}
+function trMove(step) {
+  api.stop();
+  const next = T.i + step;
+  if (next < 0) return;
+  if (next >= T.items.length) {
+    T.open = false;
+    closeModal();
+    if (T.items.length > 1) toast(T.saved ? `${plural(T.saved, "réplique")} enregistrée${T.saved > 1 ? "s" : ""} 🎉` : "Terminé", "ok");
+    else if (T.saved) toast("Réplique enregistrée", "ok");
+    load();
+    return;
+  }
+  T.i = next;
+  renderTranscriber();
+}
+
+$("#modal").addEventListener("click", (e) => {
+  const start = e.target.closest("[data-tr-start]");
+  if (start) return transcribeFolder(start.dataset.trStart, true);
+  const all = e.target.closest("[data-tr-all]");
+  if (all) return transcribeFolder(all.dataset.trAll, false);
+  const b = e.target.closest("[data-tr]");
+  if (!b || !T.open) return;
+  const r = T.items[T.i];
+  const act = b.dataset.tr;
+  if (act === "listen") preview(r.path);
+  else if (act === "save") trSave();
+  else if (act === "skip") trMove(1);
+  else if (act === "prev") trMove(-1);
+  else if (act === "clear") trSave("");
+  else if (act === "usehint") { const ta = $("#tr-text"); ta.value = r.title || r.comment; ta.focus(); }
+});
 $("#modal").addEventListener("mousedown", (e) => { if (e.target.id === "modal") closeModal(); });
 
 /* ------------------------------------------------------------------ notifications */
@@ -565,6 +704,7 @@ function closeModal() {
   $("#modal").hidden = true;
   hotkeyCapture = null;
   W.open = false;
+  if (T.open) { T.open = false; api.stop(); if (T.saved) load(); }
 }
 
 const GAMES = [
@@ -603,11 +743,8 @@ async function importGame(game, voices) {
   const r = await api.import_game(game, voices);
   if (r.cancelled) return;
   if (r.error) { toast(`Import impossible : ${r.error}`, "err"); return; }
-  closeModal();
-  toast(`${plural(r.added, "son")} importé${r.added > 1 ? "s" : ""} 🎉`, "ok");
-  await refreshTree();
   const target = { et: "Wolfenstein Enemy Territory", css: "Counter-Strike Source", wc3: "Warcraft III - Paysans", files: "Mes sons" }[game];
-  openFolder(target || "");
+  await afterImport(r, `importé${r.added > 1 ? "s" : ""}`, target || "");
 }
 
 /* réglages */

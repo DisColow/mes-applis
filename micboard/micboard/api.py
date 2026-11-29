@@ -57,6 +57,10 @@ class Api:
         self._durations: dict[str, float] = {}
         self._tags: dict[str, dict] = {}  # chemin -> {"title", "comment", "duration"}
         self._tag_cache = library.TagCache(self._cfg_file.parent / "tags.json", self._tag_encoding())
+        # Répliques saisies par l'utilisateur : chemin relatif à la bibliothèque -> texte. Gardées à
+        # part, sans modifier les fichiers audio ; elles passent avant le titre des métadonnées.
+        self._replies_file = self._cfg_file.parent / "repliques.json"
+        self._replies: dict[str, str] = self._load_replies()
         self._lib_version = 0             # change quand des noms arrivent des métadonnées
         self._scan_id = 0
         self._disk: dict[str, DiskSearch] = {}
@@ -175,6 +179,8 @@ class Api:
             tags = self._tags.get(key) or self._tag_cache.get(key)
             if tags is None:
                 missing.append(f)
+                if self._reply_of(key):  # la réplique s'affiche sans attendre la lecture des balises
+                    self._index.set_name(key, *self._display(key, None))
             else:
                 self._apply_tags(key, tags)
         self._scan_id += 1
@@ -201,8 +207,66 @@ class Api:
     def _apply_tags(self, key: str, tags: dict) -> bool:
         self._tags[key] = tags
         self._durations[key] = tags.get("duration") or 0.0
-        name, source = library.display_name(Path(key).stem, tags)
-        return self._index.set_name(key, name, source)
+        return self._index.set_name(key, *self._display(key, tags))
+
+    # --- répliques ------------------------------------------------------------------------
+    def _load_replies(self) -> dict:
+        try:
+            data = json.loads(self._replies_file.read_text(encoding="utf-8"))
+            return {str(k): str(v) for k, v in data.items() if str(v).strip()}
+        except Exception:
+            return {}
+
+    def _save_replies(self) -> None:
+        try:
+            self._replies_file.parent.mkdir(parents=True, exist_ok=True)
+            self._replies_file.write_text(json.dumps(self._replies, indent=1, ensure_ascii=False, sort_keys=True),
+                                          encoding="utf-8")
+        except OSError:
+            pass
+
+    def _rel(self, key: str) -> str:
+        try:
+            return Path(key).relative_to(self._root).as_posix()
+        except ValueError:
+            return Path(key).as_posix()
+
+    def _reply_of(self, key: str) -> str:
+        return self._replies.get(self._rel(key), "")
+
+    def _display(self, key: str, tags: dict | None) -> tuple[str, str]:
+        """Nom affiché : la réplique saisie, sinon le titre, le commentaire, le nom du fichier."""
+        reply = self._reply_of(key)
+        if reply:
+            return reply, "reply"
+        return library.display_name(Path(key).stem, tags)
+
+    def set_reply(self, path: str, text: str) -> dict:
+        """Enregistre (ou efface, si `text` est vide) la réplique d'un son ; renvoie le son à jour."""
+        e = self._index._by_path.get(str(path))
+        if e is None:
+            return {"error": "Son introuvable dans la bibliothèque"}
+        text = " ".join(str(text or "").split())[:300]
+        rel = self._rel(str(path))
+        if text:
+            self._replies[rel] = text
+        else:
+            self._replies.pop(rel, None)
+        self._save_replies()
+        self._index.set_name(str(path), *self._display(str(path), self._tags.get(str(path))))
+        self._lib_version += 1
+        return self._entry_dict(e)
+
+    def replies_queue(self, folder: str = "", only_missing: bool = True, limit: int = 3000) -> dict:
+        """Sons d'un dossier (et de ses sous-dossiers), dans l'ordre des fichiers, pour les transcrire
+        à la suite. `only_missing` : seulement ceux qui n'ont pas encore de réplique."""
+        from .search import file_key
+        pool = [e for e in self._index.entries if Index.in_folder(e, folder or "")]
+        total = len(pool)
+        if only_missing:
+            pool = [e for e in pool if not self._reply_of(str(e.path))]
+        pool.sort(key=lambda e: (e.rel_dir.lower(), file_key(e.path)))
+        return {"items": [self._entry_dict(e) for e in pool[:int(limit)]], "count": len(pool), "total": total}
 
     def _read_tags(self, files: list[Path], scan_id: int, all_keys: set[str]) -> None:
         """Lit titre, commentaire et durée des fichiers pas encore en cache (tâche de fond)."""
@@ -241,6 +305,7 @@ class Api:
         key = str(e.path)
         tags = self._tags.get(key) or {}
         return {"path": key, "name": e.name, "source": e.source, "file": e.path.name,
+                "reply": self._reply_of(key),
                 "title": tags.get("title", ""), "comment": tags.get("comment", ""),
                 "category": e.category, "folder": e.folder, "dir": e.rel_dir,
                 "duration": self._durations.get(key),

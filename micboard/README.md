@@ -102,6 +102,19 @@ rendu lisible (« PeasantYes1 » devient « Peasant Yes 1 »). Le nom du fichier
 titre, et la recherche trouve le son par l'un comme par l'autre. Les métadonnées sont lues en arrière-plan
 au premier lancement, puis gardées en cache (`%APPDATA%\MicBoard\tags.json`).
 
+### Répliques
+
+La **réplique**, c'est ce qui est dit dans le son. Quand tu l'écris, elle s'affiche à la place du nom
+du fichier (et du titre des métadonnées), et la recherche la trouve.
+- **À l'import** : après chaque import, MicBoard propose de renseigner les répliques des nouveaux sons.
+- **Pour tout un dossier** : bouton **Répliques** en haut du dossier. Les sons sans réplique défilent un
+  par un : chacun se joue dans ton casque, tu tapes la phrase, **Entrée**, et on passe au suivant
+  (« Passer » pour sauter un son, **Ctrl+Espace** pour le réécouter).
+- **Pour un son** : le crayon, au survol du son.
+
+Les répliques sont gardées par MicBoard (`%APPDATA%\MicBoard\repliques.json`) : tes fichiers audio ne
+sont pas modifiés. Effacer une réplique fait revenir le titre ou le nom du fichier.
+
 ### Grille ou liste
 
 Le bouton à deux icônes, en haut de chaque dossier, choisit l'affichage :
