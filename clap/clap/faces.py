@@ -109,6 +109,23 @@ def _download(url: str, dest: Path, progress, label: str, cancelled) -> None:
     tmp.replace(dest)
 
 
+_DLL_HANDLES: list = []
+
+
+def _dll_dirs(site: Path) -> None:
+    """Windows : dossiers où chercher les DLL d'OpenCV et de numpy (et celles fournies dans l'exe)."""
+    if os.name != "nt" or not hasattr(os, "add_dll_directory"):
+        return
+    dirs = [getattr(sys, "_MEIPASS", None), os.path.dirname(sys.executable), str(site),
+            str(site / "cv2"), str(site / "numpy.libs")]
+    for d in dirs:
+        if d and os.path.isdir(d):
+            try:
+                _DLL_HANDLES.append(os.add_dll_directory(d))
+            except OSError:
+                pass
+
+
 def _import_cv2(install: bool, progress=lambda f, t: None, cancelled=lambda: False):
     try:
         import cv2  # noqa: F401 - déjà disponible (développement)
@@ -119,6 +136,7 @@ def _import_cv2(install: bool, progress=lambda f, t: None, cancelled=lambda: Fal
     if (site / "cv2").is_dir():
         if str(site) not in sys.path:
             sys.path.insert(0, str(site))
+        _dll_dirs(site)
         importlib.invalidate_caches()
         try:
             import cv2

@@ -72,13 +72,21 @@ jobs:
           PYINSTALLER_COMPILE_BOOTLOADER: "1"
         run: pip install --no-binary pyinstaller pyinstaller
 
+      # OpenCV (téléchargé par Clap pour le flou des visages) a besoin de python3.dll et des
+      # bibliothèques C++ de Microsoft : on les met dans l'exe, car beaucoup de PC ne les ont pas.
       - name: Compilation de l'exe
         run: |
           python tools/version_file.py build/version_info.txt ${{ github.run_number }}
+          $py3 = Join-Path (Split-Path (Get-Command python).Source) "python3.dll"
+          $extra = @("--add-binary", "$py3;.")
+          foreach ($dll in "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140_1.dll", "concrt140.dll") {
+            $f = Join-Path "$env:WINDIR\System32" $dll
+            if (Test-Path $f) { $extra += @("--add-binary", "$f;.") }
+          }
           pyinstaller --noconfirm --onefile --windowed --name Clap `
             --icon assets/clap.ico --version-file build/version_info.txt `
             --add-data "clap/ui;clap/ui" --add-data "assets;assets" `
-            --collect-all webview main.py
+            --collect-all webview @extra main.py
 
       # Signature avec la clé fixe versionnée dans clap/signature (la même à chaque version).
       # Si un vrai certificat de signature de code est ajouté dans les secrets du dépôt
