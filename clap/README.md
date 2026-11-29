@@ -101,7 +101,7 @@ L'export assemble tout en **une seule commande FFmpeg** : chaque morceau est dé
 lecture (`-ss`/`-t`), mis à la taille de sortie (bandes noires si besoin), à la même cadence,
 avec fondus et vitesse, puis les morceaux sont mis bout à bout (`concat`), la musique est
 mixée (`amix` + limiteur) et les textes dessinés (`drawtext`). FFmpeg n'est pas inclus dans
-l'exe pour qu'il reste petit (une vingtaine de Mo) et démarre vite.
+l'exe pour qu'il reste petit (environ 13 Mo) et démarre vite.
 
 ### Lancer et tester
 

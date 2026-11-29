@@ -82,7 +82,7 @@ jobs:
           $version = python -c "import clap; print(clap.__version__)"
           $hash = (Get-FileHash dist\Clap.exe -Algorithm SHA256).Hash
           $size = [math]::Round((Get-Item dist\Clap.exe).Length / 1MB, 1)
-          $msg = (git log -1 --format=%B) -join "`n"
+          $msg = ((git log -1 --format=%B) | Where-Object { $_ -notmatch '^(Co-Authored-By|Claude-Session):' }) -join "`n"
           "VERSION=$version" >> $env:GITHUB_ENV
           $notes = @(
             "## Nouveautés", "", $msg.Trim(), "",
