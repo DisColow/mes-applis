@@ -80,6 +80,7 @@ Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, d
 | `T` | Ajouter un texte |
 | `←` `→` | Image précédente / suivante (`Maj` : une seconde) |
 | `Origine` / `Fin` | Début / fin du montage |
+| `Maj+Origine` / `Maj+Fin` | Début / fin de l'élément sélectionné (sans sélection : de la vidéo sous la tête de lecture). Aussi avec les boutons ⇤ ⇥ près de la lecture et « Aller au début / à la fin » dans le panneau de droite |
 | `Ctrl+Z` / `Ctrl+Y` | Annuler / rétablir |
 | `Ctrl+D` | Dupliquer |
 | `Ctrl+S` / `Ctrl+O` / `Ctrl+I` / `Ctrl+E` | Enregistrer / ouvrir / importer / exporter |

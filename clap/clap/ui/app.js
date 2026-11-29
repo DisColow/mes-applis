@@ -889,6 +889,10 @@ function renderInspector() {
   const len = clipLen(item);
   box.appendChild(slider(isClip ? "Fondu au début (depuis le noir)" : "Fondu au début", 0, Math.min(5, len / 2), 0.1, () => item.fade_in || 0, (v) => { item.fade_in = v; }, (v) => v.toFixed(1) + " s"));
   box.appendChild(slider(isClip ? "Fondu à la fin (vers le noir)" : "Fondu à la fin", 0, Math.min(5, len / 2), 0.1, () => item.fade_out || 0, (v) => { item.fade_out = v; }, (v) => v.toFixed(1) + " s"));
+  const nav = el("div", "row");
+  nav.appendChild(btn("⇤ Aller au début", () => goItem("start"), "Placer la tête de lecture au début de cet élément (Maj+Origine)"));
+  nav.appendChild(btn("Aller à la fin ⇥", () => goItem("end"), "Placer la tête de lecture à la fin de cet élément (Maj+Fin)"));
+  box.appendChild(field("Tête de lecture", nav));
   const acts = el("div", "row");
   acts.appendChild(btn("✂ Couper ici", splitAtPlayhead));
   acts.appendChild(btn("⧉ Dupliquer", duplicateSel));
@@ -949,6 +953,10 @@ function renderTextInspector(box, x) {
   tr.appendChild(btn("Début ici", () => { if (S.t >= x.end) return toast("La tête de lecture est après la fin du texte", true); checkpoint(); x.start = S.t; changed(); }));
   tr.appendChild(btn("Fin ici", () => { if (S.t <= x.start) return toast("La tête de lecture est avant le début du texte", true); checkpoint(); x.end = S.t; changed(); }));
   box.appendChild(field(`Affiché de ${fmt(x.start)} à ${fmt(x.end)}`, tr));
+  const nav = el("div", "row");
+  nav.appendChild(btn("⇤ Aller au début", () => goItem("start"), "Maj+Origine"));
+  nav.appendChild(btn("Aller à la fin ⇥", () => goItem("end"), "Maj+Fin"));
+  box.appendChild(field("Tête de lecture", nav));
   const acts = el("div", "row");
   acts.appendChild(btn("⧉ Dupliquer", duplicateSel));
   acts.appendChild(btn("🗑 Supprimer", deleteSel));
@@ -992,10 +1000,28 @@ function renderProjectInfo(box) {
       <li><kbd>S</kbd> couper · <kbd>Suppr</kbd> supprimer</li>
       <li><kbd>T</kbd> ajouter un texte</li>
       <li><kbd>←</kbd> <kbd>→</kbd> image par image (<kbd>Maj</kbd> : 1 s)</li>
+      <li><kbd>Maj</kbd>+<kbd>Origine</kbd> / <kbd>Maj</kbd>+<kbd>Fin</kbd> début / fin de l'élément sélectionné</li>
       <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> annuler / rétablir</li>
       <li><kbd>Ctrl</kbd>+<kbd>D</kbd> dupliquer · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter</li>
       <li><kbd>+</kbd> / <kbd>-</kbd> zoom de la frise</li>
     </ul>`));
+}
+
+/* Début et fin d'un élément dans la frise : celui sélectionné, sinon la vidéo sous la tête de lecture. */
+function itemBounds() {
+  const it = findSel();
+  if (it && S.sel.type === "clip") { const sg = segments().find((x) => x.c.id === it.id); if (sg) return [sg.start, sg.start + sg.len]; }
+  if (it && S.sel.type === "music") return [it.start || 0, (it.start || 0) + clipLen(it)];
+  if (it && S.sel.type === "text") return [it.start, it.end];
+  const sg = segAt(S.t) || segments().slice(-1)[0];
+  return sg ? [sg.start, sg.start + sg.len] : null;
+}
+function goItem(edge) {
+  const b = itemBounds();
+  if (!b) return;
+  if (S.playing) pause();
+  // Fin : la dernière image de l'élément (pile à la fin, on verrait déjà l'élément suivant).
+  seek(edge === "start" ? b[0] : Math.max(b[0], b[1] - FRAME));
 }
 
 /* ---------- Actions ---------- */
@@ -1378,6 +1404,8 @@ function bind() {
   $("#bEnd").onclick = () => seek(totalLen());
   $("#bPrevF").onclick = () => seek(S.t - FRAME);
   $("#bNextF").onclick = () => seek(S.t + FRAME);
+  $("#bSelStart").onclick = () => goItem("start");
+  $("#bSelEnd").onclick = () => goItem("end");
   $("#bSplit").onclick = splitAtPlayhead;
   $("#bDelete").onclick = deleteSel;
   $("#bText").onclick = addText;
@@ -1432,6 +1460,8 @@ function bind() {
     else if (k === "delete" || k === "backspace") deleteSel();
     else if (k === "arrowleft") seek(S.t - (e.shiftKey ? 1 : FRAME));
     else if (k === "arrowright") seek(S.t + (e.shiftKey ? 1 : FRAME));
+    else if (k === "home" && e.shiftKey) goItem("start");
+    else if (k === "end" && e.shiftKey) goItem("end");
     else if (k === "home") seek(0);
     else if (k === "end") seek(totalLen());
     else if (k === "+" || k === "=") setZoom(clamp(+$("#zoom").value + 8, 0, 100));
