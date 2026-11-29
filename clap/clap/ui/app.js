@@ -782,7 +782,7 @@ function clipBox(type, c, start, len, m, label) {
   d.dataset.type = type; d.dataset.id = c.id;
   d.style.left = start * S.pps + "px";
   d.style.width = Math.max(4, len * S.pps) + "px";
-  if (S.sel && S.sel.id === c.id) d.classList.add("sel");
+  if (selKeys().includes(type + ":" + c.id)) d.classList.add("sel");
   d.appendChild(el("div", "lbl", esc(label ?? (m ? m.name : "")) + (type !== "text" ? ` · ${fmt(len)}` : "")));
   d.appendChild(Object.assign(el("div", "h l"), { title: "Raccourcir le début" }));
   d.appendChild(Object.assign(el("div", "h r"), { title: "Raccourcir la fin" }));
@@ -842,28 +842,124 @@ function snap(t, excludeId) {
   return best;
 }
 
+/* ---------- Sélection multiple ---------- */
+S.multi = new Set();   // clés « type:id » des éléments sélectionnés (S.sel = le principal)
+const LISTS = { clip: "clips", music: "music", text: "texts" };
+function keyItem(key) {
+  const [type, id] = key.split(":");
+  const it = (S.P[LISTS[type]] || []).find((x) => x.id === id);
+  return it ? { type, id, it } : null;
+}
+function selKeys() {
+  // La sélection multiple ne vaut que si elle contient l'élément principal : dès qu'un autre
+  // élément est sélectionné ailleurs (ajout, coupe…), on revient à une sélection simple.
+  const main = S.sel && findSel() ? S.sel.type + ":" + S.sel.id : null;
+  if (!main) return [];
+  if (!S.multi.has(main)) return [main];
+  return [...S.multi].filter((k) => keyItem(k));
+}
+function setSelection(keys, primary) {
+  S.multi = new Set(keys);
+  const p = primary && keys.includes(primary) ? primary : keys[0];
+  S.sel = p ? { type: p.split(":")[0], id: p.split(":")[1] } : null;
+}
+function marquee(e) {
+  const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  drag.moved = true;
+  const r = $("#tlInner").getBoundingClientRect();
+  const x1 = Math.min(e.clientX, drag.x0), x2 = Math.max(e.clientX, drag.x0);
+  const y1 = Math.min(e.clientY, drag.y0), y2 = Math.max(e.clientY, drag.y0);
+  const m = $("#marquee");
+  Object.assign(m.style, { display: "block", left: x1 - r.left + "px", top: y1 - r.top + "px", width: x2 - x1 + "px", height: y2 - y1 + "px" });
+  const keys = new Set(drag.base);
+  for (const c of document.querySelectorAll("#tracks .clip")) {
+    const b = c.getBoundingClientRect();
+    if (b.right > x1 && b.left < x2 && b.bottom > y1 && b.top < y2) keys.add(c.dataset.type + ":" + c.dataset.id);
+  }
+  setSelection([...keys], S.sel && keys.has(S.sel.type + ":" + S.sel.id) ? S.sel.type + ":" + S.sel.id : null);
+  for (const c of document.querySelectorAll("#tracks .clip")) c.classList.toggle("sel", keys.has(c.dataset.type + ":" + c.dataset.id));
+  renderTexts();
+}
+function selectAll() {
+  setSelection([...S.P.clips.map((c) => "clip:" + c.id), ...S.P.music.map((m) => "music:" + m.id), ...S.P.texts.map((t) => "text:" + t.id)]);
+  renderAll();
+}
+function renderMultiInspector(box, keys) {
+  const items = keys.map(keyItem).filter(Boolean);
+  const n = { clip: 0, music: 0, text: 0 };
+  items.forEach((x) => n[x.type]++);
+  box.appendChild(el("h3", "", `${items.length} éléments sélectionnés`));
+  const parts = [];
+  if (n.clip) parts.push(`${n.clip} vidéo/photo`);
+  if (n.music) parts.push(`${n.music} son`);
+  if (n.text) parts.push(`${n.text} texte`);
+  box.appendChild(el("div", "sub", parts.join(" · ")));
+  const sound = items.filter((x) => x.type !== "text" && M(x.it.media)?.has_audio);
+  if (sound.length) {
+    const avg = sound.reduce((a, x) => a + (x.it.volume ?? 1), 0) / sound.length;
+    box.appendChild(slider("Volume (tous)", 0, 2, 0.05, () => avg, (v) => { sound.forEach((x) => (x.it.volume = v)); }, (v) => Math.round(v * 100) + " %"));
+    const allMuted = sound.every((x) => x.it.mute);
+    const r = el("div", "row");
+    r.appendChild(btn(allMuted ? "🔊 Rétablir le son" : "🔇 Couper le son", () => { checkpoint(); sound.forEach((x) => (x.it.mute = !allMuted)); changed(); }));
+    box.appendChild(field("Son", r));
+    const chips = el("div", "chips");
+    const cur = new Set(sound.map((x) => x.it.voice || ""));
+    for (const [v, name] of VOICES) {
+      const b = btn(name, () => { checkpoint(); sound.forEach((x) => { if (v) x.it.voice = v; else delete x.it.voice; }); changed(); syncMusic(S.playing); });
+      if (cur.size === 1 && cur.has(v || "")) b.classList.add("on");
+      chips.appendChild(b);
+    }
+    box.appendChild(field("Voix (tous)", chips));
+  }
+  const acts = el("div", "row");
+  acts.appendChild(btn("🗑 Supprimer la sélection", deleteSel));
+  box.appendChild(acts);
+  box.appendChild(el("p", "help", "Fais glisser un son ou un texte sélectionné pour décaler tous les sons et textes sélectionnés. <kbd>Échap</kbd> pour désélectionner."));
+}
+
 /* Glisser dans la frise : déplacer, réordonner, raccourcir. */
 let drag = null;
 $("#tlInner").addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   const box = e.target.closest(".clip");
-  if (e.target.closest("#ruler") || !box) {
-    if (!box) { S.sel = e.target.closest("#ruler") ? S.sel : null; renderTimeline(); renderInspector(); }
+  if (e.target.closest("#ruler")) {
     drag = { mode: "scrub" };
     seek(timeAtX(e.clientX));
     return;
   }
+  if (!box) {
+    // Zone vide : cliquer place la tête de lecture, glisser dessine un rectangle de sélection.
+    const add = e.ctrlKey || e.metaKey || e.shiftKey;
+    drag = { mode: "marquee", x0: e.clientX, y0: e.clientY, add, base: add ? new Set(selKeys()) : new Set(), moved: false };
+    return;
+  }
   const type = box.dataset.type, id = box.dataset.id;
+  const key = type + ":" + id;
+  if (e.ctrlKey || e.metaKey || e.shiftKey) {
+    // Ctrl/Maj + clic : ajouter ou retirer de la sélection.
+    const keys = new Set(selKeys());
+    if (keys.has(key)) keys.delete(key); else keys.add(key);
+    setSelection([...keys], keys.has(key) ? key : [...keys].pop());
+    renderTimeline(); renderInspector(); renderTexts();
+    return;
+  }
+  if (!S.multi.has(key)) S.multi = new Set([key]);
   S.sel = { type, id };
   const item = findSel();
   const edge = e.target.classList.contains("l") ? "l" : e.target.classList.contains("r") ? "r" : null;
-  drag = { mode: edge ? "trim" : "move", edge, type, id, x0: e.clientX, orig: { ...item }, moved: false,
+  // Plusieurs sons et textes sélectionnés : ils se déplacent ensemble.
+  const group = !edge && type !== "clip" && S.multi.size > 1
+    ? [...S.multi].map(keyItem).filter((g) => g && g.type !== "clip").map((g) => ({ it: g.it, start: g.type === "text" ? g.it.start : (g.it.start || 0), end: g.it.end }))
+    : null;
+  drag = { mode: edge ? "trim" : "move", edge, type, id, x0: e.clientX, orig: { ...item }, moved: false, group,
     grab: timeAtX(e.clientX) - (type === "text" ? item.start : type === "music" ? (item.start || 0) : 0) };
   renderTimeline(); renderInspector(); renderTexts();
 });
 window.addEventListener("pointermove", (e) => {
   if (!drag) return;
   if (drag.mode === "scrub") { seek(timeAtX(e.clientX)); return; }
+  if (drag.mode === "marquee") { marquee(e); return; }
   const dx = e.clientX - drag.x0;
   if (!drag.moved && Math.abs(dx) < 3) return;
   if (!drag.moved) { checkpoint(); drag.moved = true; }
@@ -874,6 +970,15 @@ window.addEventListener("pointermove", (e) => {
     if (drag.type === "clip") {
       drag.index = insertIndexAt(e.clientX);
       showInsertMark(drag.index);
+      return;
+    }
+    if (drag.group) {
+      // Décalage commun, sans qu'aucun élément ne passe avant 0.
+      const d = Math.round(Math.max(dt, -Math.min(...drag.group.map((g) => g.start))) * 1000) / 1000;
+      for (const g of drag.group) {
+        if (g.it.end != null && g.it.text != null) { g.it.start = g.start + d; g.it.end = g.end + d; } else g.it.start = g.start + d;
+      }
+      renderTimeline(); renderInspector(); renderTexts(); showFrame(S.t, false);
       return;
     }
     let start = Math.max(0, timeAtX(e.clientX) - drag.grab);
@@ -918,8 +1023,21 @@ function trim(item, o, dt, e) {
     item.out = clamp(end, oIn + MIN, m.duration);
   }
 }
-window.addEventListener("pointerup", () => {
+window.addEventListener("pointerup", (e) => {
   if (!drag) return;
+  if (drag.mode === "marquee") {
+    $("#marquee").style.display = "none";
+    if (!drag.moved) {  // simple clic dans le vide
+      if (!drag.add) setSelection([]);
+      drag = null;
+      seek(timeAtX(e.clientX));
+      renderTimeline(); renderInspector();
+      return;
+    }
+    drag = null;
+    renderInspector();
+    return;
+  }
   if (drag.mode === "move" && drag.type === "clip" && drag.moved && drag.index != null) {
     const i = S.P.clips.findIndex((c) => c.id === drag.id);
     let j = drag.index;
@@ -1037,11 +1155,13 @@ function btn(label, fn, title) { const b = el("button", "", label); b.onclick = 
 
 function renderInspector() {
   const box = $("#inspector");
-  const key = S.sel ? S.sel.id : "";
+  const keys = selKeys();
+  const key = keys.length > 1 ? "multi:" + keys.join(",") : S.sel ? S.sel.id : "";
   // Ne pas reconstruire le panneau pendant la saisie d'un texte (le curseur sauterait).
   if (box.dataset.for === key && document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA") return;
   box.dataset.for = key;
   box.innerHTML = "";
+  if (keys.length > 1) return renderMultiInspector(box, keys);
   const item = findSel();
   if (!item) return renderProjectInfo(box);
   if (S.sel.type === "text") return renderTextInspector(box, item);
@@ -1284,11 +1404,11 @@ function splitAtPlayhead() {
   changed();
 }
 function deleteSel() {
-  if (!S.sel) return;
+  const keys = new Set(selKeys());
+  if (!keys.size) return;
   checkpoint();
-  const k = { clip: "clips", music: "music", text: "texts" }[S.sel.type];
-  S.P[k] = S.P[k].filter((x) => x.id !== S.sel.id);
-  S.sel = null;
+  for (const [type, list] of Object.entries(LISTS)) S.P[list] = S.P[list].filter((x) => !keys.has(type + ":" + x.id));
+  setSelection([]);
   changed();
   seek(S.t);
 }
@@ -1688,6 +1808,7 @@ function bind() {
     else if (ctrl && k === "o") openProject();
     else if (ctrl && k === "e") openExport();
     else if (ctrl && k === "d") duplicateSel();
+    else if (ctrl && k === "a") selectAll();
     else if (ctrl && k === "i") importDialog();
     else if (ctrl) return;
     else if (k === " ") play();
@@ -1702,7 +1823,7 @@ function bind() {
     else if (k === "end") seek(totalLen());
     else if (k === "+" || k === "=") setZoom(clamp(+$("#zoom").value + 8, 0, 100));
     else if (k === "-") setZoom(clamp(+$("#zoom").value - 8, 0, 100));
-    else if (k === "escape") { S.sel = null; renderAll(); }
+    else if (k === "escape") { setSelection([]); renderAll(); }
     else return;
     e.preventDefault();
   });

@@ -273,4 +273,6 @@ button.toggle.on { border-color: var(--accent); color: var(--accent); }
 .anon h4 { margin: 0 0 8px; font-size: 13px; }
 .clip .anon-badge { position: absolute; right: 6px; top: 18px; font-size: 11px; }
 
+.marquee { position: absolute; display: none; border: 1px solid var(--accent); background: rgba(245,184,61,.12); z-index: 6; pointer-events: none; border-radius: 2px; }
+
 [hidden] { display: none !important; }

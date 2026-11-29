@@ -12,6 +12,7 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 |---|---|
 | **Importer** | Bouton « + Importer » ou glisser-déposer depuis l'Explorateur (fichiers ou dossier entier). Vidéos (MP4, MOV, MKV, AVI, WMV, WebM…), photos (JPG, PNG, WebP…), sons (MP3, WAV, M4A, FLAC, OGG…). |
 | **Montage automatique** | Au premier import, tout est rangé dans la frise : vidéos et photos à la suite, musique en dessous. On peut ensuite réorganiser. |
+| **Sélection multiple** | Dans la frise, **maintenir le clic et glisser depuis une zone vide** dessine un rectangle : tous les éléments qu'il touche sont sélectionnés (sur plusieurs pistes). **Ctrl+clic** (ou Maj+clic) ajoute ou retire un élément, **Ctrl+A** sélectionne tout, **Échap** ou un clic dans le vide désélectionne. Ensuite : **Suppr** efface toute la sélection, faire glisser un son ou un texte sélectionné décale ensemble tous les sons et textes sélectionnés, et le panneau de droite règle d'un coup le volume, le son coupé et la voix robot. |
 | **Piste Vidéo** | Vidéos et photos bout à bout. On les réordonne en les faisant glisser. Une photo dure 4 s par défaut (réglable). |
 | **Couper** | Placer la tête de lecture puis `S` (ou « ✂ Couper ») pour couper en deux, ou tirer les bords d'un élément pour en raccourcir le début ou la fin. Boutons « Début ici » / « Fin ici ». |
 | **Piste Son** | Musiques ou voix off, posées où l'on veut. Volume, fondus d'entrée et de sortie. Une vidéo glissée sur cette piste y apporte son son. |
@@ -39,6 +40,7 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | ![Un mot par sous-titre](docs/sous-titres-mot.png) **Style « Un mot par sous-titre »** | ![Phrases](docs/sous-titres-phrases.png) **Style « Phrases »**, un sous-titre sélectionné |
 | ![Son séparé](docs/son-separe.png) **Son séparé** de la 1re vidéo, décalé sur la piste Son ; volume des pistes à gauche | ![Portrait](docs/format-portrait.png) **Format portrait 9:16**, vidéo en mode « Remplir » |
 | ![Format d'un élément](docs/format-element.png) **Montage à la taille d'un élément** (640 × 480) | ![Choix des visages](docs/visages-choix.png) **Flouter des visages** : on coche ceux à flouter |
+| ![Rectangle de sélection](docs/selection-rectangle.png) **Glisser dans le vide** : rectangle de sélection | ![Sélection multiple](docs/selection-multiple.png) **7 éléments sélectionnés** : réglages communs |
 | ![Anonymiser](docs/anonymiser.png) **Flou ovale qui épouse le visage** et suit la personne | ![Texte en portrait](docs/texte-portrait.png) **Long sous-titre en 9:16** : coupé en lignes, il reste dans l'image |
 | ![Export](docs/export.png) **Exporter en vidéo** | ![Export audio](docs/export-audio.png) **…ou seulement le son** |
 | ![Export en cours](docs/export-en-cours.png) **Export en cours** | ![Export fini](docs/export-fini.png) **Terminé** : ouvrir le fichier ou son dossier |
@@ -82,7 +84,8 @@ Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, d
 |---|---|
 | `Espace` | Lecture / pause (un clic sur l'image aussi) |
 | `S` | Couper à la tête de lecture (le son ou le texte sélectionné, sinon la vidéo) |
-| `Suppr` | Supprimer l'élément sélectionné |
+| `Suppr` | Supprimer l'élément sélectionné (ou toute la sélection) |
+| Glisser dans le vide, `Ctrl+clic`, `Ctrl+A` | Sélectionner plusieurs éléments |
 | `T` | Ajouter un texte |
 | `←` `→` | Image précédente / suivante (`Maj` : une seconde) |
 | `Origine` / `Fin` | Début / fin du montage |
