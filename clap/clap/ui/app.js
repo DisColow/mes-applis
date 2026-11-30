@@ -174,7 +174,79 @@ const FORMATS_PRESET = [
   ["1:1", "Carré 1:1 (1080 × 1080)", [1080, 1080]],
   ["4:5", "Portrait 4:5 (1080 × 1350)", [1080, 1350]],
   ["4:3", "4:3 (1440 × 1080)", [1440, 1080]],
+  ["21:9", "Cinéma 21:9 (2560 × 1080)", [2560, 1080]],
 ];
+const CANVAS_CARDS = [
+  ["auto", "Comme la 1re vidéo", null, ""],
+  ["16:9", "Paysage 16:9", [1920, 1080], "YouTube, TV"],
+  ["9:16", "Portrait 9:16", [1080, 1920], "Shorts, Reels, TikTok"],
+  ["1:1", "Carré 1:1", [1080, 1080], "Instagram"],
+  ["4:5", "Portrait 4:5", [1080, 1350], "Instagram"],
+  ["4:3", "4:3", [1440, 1080], "Ancien format"],
+  ["21:9", "Cinéma 21:9", [2560, 1080], "Panoramique"],
+];
+let cvChoice = null;  // [largeur, hauteur] ou null (= comme la 1re vidéo)
+function autoSize() {
+  const first = segments().find((s) => s.m && s.m.width && s.m.height);
+  return first ? [first.m.width, first.m.height] : [1920, 1080];
+}
+function openCanvas() {
+  pause();
+  cvChoice = S.P.canvas ? [S.P.canvas.w, S.P.canvas.h] : null;
+  const box = $("#cvPresets");
+  box.innerHTML = "";
+  for (const [k, name, size, hint] of CANVAS_CARDS) {
+    const [w, h] = size || autoSize();
+    const b = el("button", "cv-card");
+    b.dataset.k = k;
+    const sc = 30 / Math.max(w, h);
+    b.innerHTML = `<span class="ico"><i style="width:${Math.round(w * sc * 1.2)}px;height:${Math.round(h * sc)}px"></i></span>`
+      + `<span>${esc(name)}</span><small>${w} × ${h}${hint ? " · " + esc(hint) : ""}</small>`;
+    b.onclick = () => { cvChoice = size ? [...size] : null; updateCanvasDlg(); };
+    box.appendChild(b);
+  }
+  // Raccourcis : la taille de chaque vidéo ou photo différente de la frise.
+  const elems = $("#cvElems");
+  elems.innerHTML = "";
+  const seen = new Set();
+  for (const sg of segments()) {
+    const key = sg.m.width + "x" + sg.m.height;
+    if (!sg.m.width || seen.has(key)) continue;
+    seen.add(key);
+    const b = btn(`Taille de « ${sg.m.name} » (${sg.m.width} × ${sg.m.height})`, () => { cvChoice = [sg.m.width, sg.m.height]; updateCanvasDlg(); });
+    elems.appendChild(b);
+  }
+  if (seen.size) elems.prepend(el("span", "muted", "Ou la taille d'un élément de la frise :"));
+  updateCanvasDlg();
+  $("#canvasDlg").hidden = false;
+  $("#cvW").focus();
+}
+function updateCanvasDlg(fromInput) {
+  const [w, h] = cvChoice || autoSize();
+  if (!fromInput) { $("#cvW").value = w; $("#cvH").value = h; }
+  const key = !cvChoice ? "auto" : (CANVAS_CARDS.find((c) => c[2] && c[2][0] === cvChoice[0] && c[2][1] === cvChoice[1]) || [null])[0];
+  document.querySelectorAll(".cv-card").forEach((c) => c.classList.toggle("on", c.dataset.k === key));
+  const sc = 46 / Math.max(w, h, 1);
+  Object.assign($("#cvShape").style, { width: Math.max(4, w * sc) + "px", height: Math.max(4, h * sc) + "px" });
+  const g = (a, b) => (b ? g(b, a % b) : a);
+  const d = g(Math.round(w), Math.round(h)) || 1;
+  const ratio = w && h ? `${Math.round(w / d)}:${Math.round(h / d)}` : "";
+  $("#cvNote").textContent = w && h ? `${w} × ${h} px · ${w > h ? "paysage" : w < h ? "portrait" : "carré"}${ratio.length < 10 ? " · " + ratio : ""}`
+    + " · tailles paires, de 16 à 3840 px" : "";
+}
+function readCanvasInputs() {
+  const w = Math.round(+$("#cvW").value), h = Math.round(+$("#cvH").value);
+  if (w >= 16 && h >= 16) cvChoice = [Math.min(3840, w), Math.min(3840, h)];
+  updateCanvasDlg(true);
+}
+function applyCanvas() {
+  readCanvasInputs();
+  const w = +$("#cvW").value, h = +$("#cvH").value;
+  if (!(w >= 16 && h >= 16 && w <= 3840 && h <= 3840)) return toast("Largeur et hauteur : entre 16 et 3840 pixels", true);
+  $("#canvasDlg").hidden = true;
+  if (!cvChoice) setCanvas(null); else setCanvas(cvChoice[0], cvChoice[1]);
+  if (!$("#exportDlg").hidden) updateExportSummary();
+}
 function setCanvas(w, h, label) {
   checkpoint();
   if (!w) delete S.P.canvas; else S.P.canvas = { w: Math.round(w / 2) * 2, h: Math.round(h / 2) * 2, label };
@@ -1320,13 +1392,9 @@ function renderProjectInfo(box) {
   stat("Durée", fmt(totalLen()));
   stat("Éléments", `${S.P.clips.length} vidéo/photo · ${S.P.music.length} son · ${S.P.texts.length} texte`);
   if (S.P.clips.length) stat("Image", `${w} × ${h}`);
-  const sel = el("select");
-  const curKey = !S.P.canvas ? "auto" : (FORMATS_PRESET.find((f) => f[2] && f[2][0] === S.P.canvas.w && f[2][1] === S.P.canvas.h) || [null])[0] || "elem";
-  sel.innerHTML = FORMATS_PRESET.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")
-    + (curKey === "elem" ? `<option value="elem">${S.P.canvas.w} × ${S.P.canvas.h}${S.P.canvas.label ? " (taille de « " + esc(S.P.canvas.label) + " »)" : ""}</option>` : "");
-  sel.value = curKey;
-  sel.onchange = () => { const f = FORMATS_PRESET.find((x) => x[0] === sel.value); if (f) setCanvas(f[2]?.[0], f[2]?.[1]); };
-  const fmtField = field("Format de la vidéo", sel);
+  const cvRow = el("div", "row");
+  cvRow.appendChild(btn(`📐 ${S.P.canvas ? S.P.canvas.w + " × " + S.P.canvas.h : "Comme la 1re vidéo"} — changer…`, openCanvas, "Formats tout faits ou taille de ton choix"));
+  const fmtField = field("Taille de la vidéo", cvRow);
   fmtField.style.marginTop = "12px";
   box.appendChild(fmtField);
   box.appendChild(el("p", "help", "Astuce : sélectionne une vidéo ou une photo pour donner au montage exactement sa taille."));
@@ -1479,7 +1547,12 @@ async function saveProject(as = false) {
   const p = await api.save_project(S.P, S.path, as);
   if (p) { S.path = p; S.dirty = false; renderTitle(); toast("Projet enregistré"); }
 }
+function renderCanvasBtn() {
+  const [w, h] = stageSize();
+  $("#bCanvas").textContent = `📐 ${w === 16 && h === 9 ? "Taille" : w + " × " + h}`;
+}
 function renderTitle() {
+  renderCanvasBtn();
   $("#projName").innerHTML = `<b>${esc(projectName())}</b>${S.dirty && S.path ? " •" : ""}`;
 }
 
@@ -1759,6 +1832,14 @@ function bind() {
   $("#bDelete").onclick = deleteSel;
   $("#bText").onclick = addText;
   $("#bSubs").onclick = openSubs;
+  $("#bCanvas").onclick = openCanvas;
+  $("#exCanvas").onclick = openCanvas;
+  $("#cvCancel").onclick = () => ($("#canvasDlg").hidden = true);
+  $("#cvApply").onclick = applyCanvas;
+  $("#cvW").oninput = readCanvasInputs;
+  $("#cvH").oninput = readCanvasInputs;
+  $("#cvW").onkeydown = $("#cvH").onkeydown = (e) => { if (e.key === "Enter") applyCanvas(); };
+  $("#cvSwap").onclick = () => { const [w, h] = cvChoice || autoSize(); cvChoice = [h, w]; updateCanvasDlg(); };
   $("#facesStop").onclick = () => { api.faces_cancel(); $("#facesDlg").hidden = true; };
   $("#facesCancel").onclick = () => ($("#facesDlg").hidden = true);
   $("#facesApply").onclick = applyFaces;
@@ -1796,6 +1877,7 @@ function bind() {
     if (tag === "textarea" || (tag === "input" && !["range", "checkbox", "color"].includes(e.target.type)) || tag === "select") return;
     const k = e.key.toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
+    if (!$("#canvasDlg").hidden) { if (k === "escape") $("#canvasDlg").hidden = true; return; }
     if (!$("#exportDlg").hidden || !$("#setup").hidden || !$("#subsDlg").hidden || !$("#facesDlg").hidden) {
       if (k === "escape" && !$("#facesChoose").hidden) $("#facesDlg").hidden = true;
       if (k === "escape" && !$("#exChoose").hidden) $("#exportDlg").hidden = true;

@@ -19,6 +19,7 @@
     <button id="bRedo" class="icon" title="Rétablir (Ctrl+Y)">↷</button>
   </div>
   <div class="title" id="projName">Nouveau montage</div>
+  <button id="bCanvas" title="Taille de la vidéo (largeur × hauteur) : clique pour la changer">📐 Taille</button>
   <button id="bExport" class="primary" title="Exporter en vidéo ou en audio (Ctrl+E)">Exporter</button>
 </header>
 
@@ -126,6 +127,7 @@
         </label>
       </div>
       <p class="muted" id="exSummary"></p>
+      <p class="muted">Autre taille d'image ? <button class="small" id="exCanvas">📐 Changer la taille de la vidéo…</button></p>
       <div class="actions">
         <button id="exCancel">Fermer</button>
         <button class="primary" id="exGo">Choisir l'emplacement et exporter</button>
@@ -209,6 +211,27 @@
         <button id="facesCancel">Annuler</button>
         <button class="primary" id="facesApply">Flouter les visages cochés</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="canvasDlg" hidden>
+  <div class="card wide">
+    <h2>Taille de la vidéo</h2>
+    <p class="muted">La taille de l'image du montage (la « toile »), utilisée par l'aperçu et l'export.</p>
+    <div class="cv-presets" id="cvPresets"></div>
+    <h4 class="cv-h">Taille de mon choix</h4>
+    <div class="cv-custom">
+      <label>Largeur <input type="number" id="cvW" min="16" max="3840" step="2"> px</label>
+      <button id="cvSwap" class="icon" title="Échanger largeur et hauteur (paysage ↔ portrait)">⇄</button>
+      <label>Hauteur <input type="number" id="cvH" min="16" max="3840" step="2"> px</label>
+      <div class="cv-shape"><div id="cvShape"></div></div>
+    </div>
+    <p class="muted small-note" id="cvNote"></p>
+    <div id="cvElems"></div>
+    <div class="actions">
+      <button id="cvCancel">Annuler</button>
+      <button class="primary" id="cvApply">Appliquer</button>
     </div>
   </div>
 </div>
