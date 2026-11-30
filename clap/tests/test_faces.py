@@ -147,3 +147,29 @@ def test_autotest_de_l_exe(face_video, tmp_path):
     code = selftest.run(str(face_video), str(out))
     res = json.loads(out.read_text())
     assert code == 0, res
+
+
+@needs_ffmpeg
+def test_flou_suit_le_fondu(face_video, tmp_path):
+    """Fondu depuis le noir et vers le noir : l'ovale flou s'estompe avec l'image."""
+    if not os.environ.get("CLAP_FACE_VIDEO") and not _cv2_available():
+        pytest.skip("OpenCV absent")
+    info = media.probe(str(face_video))
+    tr = faces.analyse(info, lambda s, f, t: None)["tracks"][0]
+    p = project.empty()
+    p["media"] = [info]
+    p["clips"] = [{"id": "1", "media": info["id"], "in": 0, "out": 4, "fade_in": 1.5, "fade_out": 1.5,
+                   "blur": {"tracks": [tr], "margin": 0.35}}]
+    out = tmp_path / "fondu.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    assert subprocess.run(args, capture_output=True).returncode == 0
+
+    def mean_face(t):
+        b = faces.box_at(tr["samples"], t)
+        x, y, w, h = int(b[0] * 1280), int(b[1] * 720), int(b[2] * 1280), int(b[3] * 720)
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(out), "-frames:v", "1", "-vf",
+                              f"crop={w}:{h}:{x}:{y},format=gray", "-f", "rawvideo", "-"],
+                             capture_output=True, check=True).stdout
+        return sum(raw) / len(raw)
+    assert mean_face(0.05) < 0.15 * mean_face(2.0)   # début du fondu : presque noir, flou compris
+    assert mean_face(3.85) < 0.2 * mean_face(2.0)    # fin du fondu vers le noir

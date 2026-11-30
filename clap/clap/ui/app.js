@@ -649,6 +649,8 @@ function applyFade(node, seg, off) {
   if (fi > 0 && off < fi) k = off / fi;
   if (fo > 0 && off > seg.len - fo) k = Math.min(k, (seg.len - off) / fo);
   node.style.opacity = clamp(k, 0, 1);
+  // Le flou des visages apparaît et disparaît avec le fondu de l'image.
+  $("#blurLayer").style.opacity = node.style.opacity;
   // Effet « sordide » (mode fun) : noir et blanc sombre, vignette, zoom lent.
   const fx = seg.c.fx === "sordide";
   node.style.filter = fx ? "grayscale(.88) contrast(1.25) brightness(.85)" : "";
