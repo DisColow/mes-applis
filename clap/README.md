@@ -172,7 +172,7 @@ commandes (`sendcmd`). La voix déguisée : `asetrate` + `atempo` (hauteur chang
 Sur la CI, une vidéo de test (photo « astronaut », domaine public, qui se déplace) vérifie que
 le visage est trouvé, suivi et vraiment flouté, puis l'exe compilé est lancé en auto-test
 avec un dossier de données vide : il doit télécharger OpenCV lui-même, flouter et exporter. FFmpeg n'est pas inclus dans
-l'exe pour qu'il reste petit (environ 13 Mo) et démarre vite.
+l'exe pour qu'il reste petit (environ 20 Mo) et démarre vite.
 
 ### Lancer et tester
 
