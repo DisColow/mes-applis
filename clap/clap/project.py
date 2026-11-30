@@ -38,7 +38,7 @@ def main_length(project: dict) -> float:
 def music_end(project: dict) -> float:
     media = _media(project)
     ends = [float(m.get("start") or 0) + clip_length(m, media[m["media"]])
-            for m in project.get("music", []) if m.get("media") in media]
+            for m in project.get("music", []) if m.get("media") in media and not m.get("off")]
     return max(ends, default=0.0)
 
 

@@ -64,9 +64,9 @@ function segments() {
   return S.P.clips.map((c, i) => { const len = clipLen(c); const s = { c, m: M(c.media), start: t, len, i }; t += len; return s; });
 }
 function mainLen() { return S.P.clips.reduce((a, c) => a + clipLen(c), 0); }
-function musicEnd() { return S.P.music.reduce((a, m) => Math.max(a, (m.start || 0) + clipLen(m)), 0); }
+function musicEnd() { return S.P.music.reduce((a, m) => (m.off ? a : Math.max(a, (m.start || 0) + clipLen(m))), 0); }
 function totalLen() { return Math.max(mainLen(), musicEnd()); }
-function textEnd() { return S.P.texts.reduce((a, x) => Math.max(a, x.end || 0), 0); }
+function textEnd() { return S.P.texts.reduce((a, x) => (x.off ? a : Math.max(a, x.end || 0)), 0); }
 
 /* ---------- Annuler / rétablir ---------- */
 let lastCk = { key: null, at: 0 };
@@ -274,6 +274,7 @@ function detachAudio(c) {
   const mu = { id: uid(), media: c.media, start: seg.start, in: c.in || 0, out: c.out ?? seg.m.duration,
     volume: c.mute ? 1 : (c.volume ?? 1), fade_in: c.fade_in || 0, fade_out: c.fade_out || 0, from_video: c.id };
   S.P.music.push(mu);
+  relink(mu);  // le son séparé suit sa vidéo
   c.mute = true;
   c.detached = mu.id;
   S.sel = { type: "music", id: mu.id };
@@ -466,7 +467,7 @@ function anonSection(box, item, isClip, m) {
 }
 
 /* ---------- Mode fun : faux reportage « sordide » ---------- */
-let funFor = null, funVoice = "homme";
+let funFor = null, funVoice = null;
 const FUN_EXAMPLE = "Ce jour-là, rien ne laissait présager le drame. Dans ce quartier d'ordinaire si paisible, les voisins sont encore sous le choc. Comment en est-on arrivé là ? Les images que vous allez découvrir sont glaçantes.";
 async function openFun(item) {
   const sg = item ? segments().find((x) => x.c.id === item.id) : segAt(S.t);
@@ -474,6 +475,7 @@ async function openFun(item) {
   pause();
   funFor = sg.c.id;
   const st = await api.fun_status();
+  if (!funVoice || !st.voices.some((v) => v.id === funVoice)) funVoice = st.default;
   const box = $("#funVoices");
   box.innerHTML = "";
   for (const v of st.voices) {
@@ -494,6 +496,10 @@ async function openFun(item) {
 }
 function updateFunNote(st) {
   const v = st.voices.find((x) => x.id === funVoice);
+  if (v && v.online) {
+    $("#funNote").textContent = "Voix naturelle en ligne (gratuite) : il faut une connexion Internet. Sans Internet, choisis une voix « hors ligne ».";
+    return;
+  }
   const need = [];
   if (!st.piper) need.push("la synthèse vocale Piper (≈ 20 Mo)");
   if (v && !v.ready) need.push(`la voix « ${v.label} » (≈ 60 Mo)`);
@@ -541,6 +547,8 @@ function applyFun(d) {
     const title = $("#funTitle").value.trim() || $("#funTitle").placeholder;
     S.P.texts.push({ id: uid(), kind: "bandeau", text: title, kicker: $("#funKicker").value.trim(), start: start + 0.4, end: start + L - 0.2, auto: "fun" });
   }
+  // Voix, ambiance et bandeau suivent l'image figée du reportage.
+  for (const x of [...S.P.music, ...S.P.texts]) if (x.fun || x.auto === "fun") if (!x.lk) relink(x);
   S.sel = { type: "clip", id: ill.id };
   changed();
   seek(start);
@@ -663,6 +671,7 @@ function syncMusic(playing) {
   syncVoices(playing);
   for (const mu of S.P.music) {
     const m = M(mu.media);
+    if (mu.off) { const a0 = audios.get(mu.id); if (a0 && !a0.paused) a0.pause(); continue; }
     let src = playableSrc(m);
     if (src && mu.voice) src = voiceSrc(m, mu.voice);
     if (!src) { const a0 = audios.get(mu.id); if (a0 && !a0.paused) a0.pause(); continue; }
@@ -752,7 +761,7 @@ function renderTexts() {
   const st = $("#stage"), H = st.clientHeight, W = st.clientWidth;
   for (const x of S.P.texts) {
     if (!(S.t >= x.start && S.t < x.end) && !(S.sel?.id === x.id && !S.playing)) continue;
-    if (!String(x.text || "").trim()) continue;
+    if (!String(x.text || "").trim() || x.off) continue;
     if (x.kind === "bandeau") { layer.appendChild(bandeauEl(x, W, H)); continue; }
     const boxed = x.box !== false;
     const d = el("div", "tx " + (boxed ? "box" : "stroke") + (S.sel?.id === x.id ? " sel" : ""));
@@ -861,6 +870,7 @@ function tracksLayout() {
   };
 }
 function renderTimeline() {
+  syncLinks();
   const L = tracksLayout();
   const total = Math.max(totalLen(), textEnd());
   const scroll = $("#tlScroll");
@@ -928,6 +938,7 @@ function renderTimeline() {
     tMain.appendChild(d);
   }
   for (const mu of S.P.music) {
+    if (mu.off) continue;
     const m = M(mu.media);
     const d = clipBox("music", mu, mu.start || 0, clipLen(mu), m);
     d.classList.add("audio");
@@ -939,10 +950,13 @@ function renderTimeline() {
       d.style.backgroundPosition = `${-(mu.in || 0) * S.pps}px 0`;
     }
     if (mu.mute) d.classList.add("muted");
+    if (mu.lk) { d.classList.add("linked"); d.title = "Lié à la vidéo au-dessus : il la suit quand elle bouge"; }
     tMusic.appendChild(d);
   }
   for (const x of S.P.texts) {
+    if (x.off) continue;  // moment coupé de sa vidéo : masqué
     const d = clipBox("text", x, x.start, x.end - x.start, null, x.text || "(texte vide)");
+    if (x.lk) { d.classList.add("linked"); d.title = "Lié à la vidéo en dessous : il la suit quand elle bouge"; }
     d.classList.add("text");
     d.style.top = L.text.lanes.lane.get(x.id) * LANE + 3 + "px";
     d.style.height = LANE - 6 + "px"; d.style.bottom = "auto";
@@ -1036,6 +1050,52 @@ function snap(t, excludeId) {
   for (const s of snapTimes(excludeId)) { const d = Math.abs(s - t); if (d < bd) { bd = d; best = s; } }
   return best;
 }
+
+/* ---------- Éléments liés à une vidéo de la frise ----------
+   Un texte (sous-titre, bandeau) ou un son (son séparé, voix du mode fun) lié à une vidéo
+   retient le moment de la vidéo auquel il correspond : temps de la source pour une vidéo,
+   secondes depuis le début pour une photo ou une image figée. Quand la vidéo bouge (réordonnée,
+   coupée, raccourcie, ralentie), il la suit. */
+const isStill = (sg) => sg.m.kind === "image" || !!sg.c.freeze;
+function toLocal(sg, t) { return isStill(sg) ? t - sg.start : (sg.c.in || 0) + (t - sg.start) * (sg.c.speed || 1); }
+function fromLocal(sg, l) { return isStill(sg) ? sg.start + l : sg.start + (l - (sg.c.in || 0)) / (sg.c.speed || 1); }
+function holds(sg, l, l2) {
+  const a = isStill(sg) ? 0 : (sg.c.in || 0), b = isStill(sg) ? sg.len : (sg.c.out ?? sg.m.duration);
+  if (l2 != null) return l2 > a + 0.05 && l < b - 0.05;  // un texte : il suffit qu'une partie reste
+  return l >= a - 0.05 && l <= b + 0.05;
+}
+function itemEnd(x) { return x.end != null && x.text != null ? x.end : (x.start || 0) + clipLen(x); }
+/* Lie un texte ou un son à la vidéo sous son début (ou le délie s'il n'y en a pas). */
+function relink(x) {
+  const sg = segAt((x.start || 0) + 1e-4);
+  if (!sg) { delete x.lk; delete x.off; return; }
+  x.lk = { clip: sg.c.id, media: sg.c.media, a: toLocal(sg, x.start || 0) };
+  if (x.text != null) x.lk.b = toLocal(sg, x.end);
+  delete x.off;
+}
+function syncLinks() {
+  const segs = segments();
+  const moving = drag && drag.moved ? new Set([drag.id, ...(drag.group || []).map((g) => g.it.id)]) : new Set();
+  for (const x of [...S.P.texts, ...S.P.music]) {
+    if (!x.lk || moving.has(x.id)) continue;
+    const b = x.text != null ? x.lk.b : null;
+    let sg = segs.find((g) => g.c.id === x.lk.clip);
+    if (!sg || !holds(sg, x.lk.a, b)) {
+      // Vidéo coupée en deux, dupliquée… : le morceau qui contient ce moment.
+      sg = segs.find((g) => g.c.media === x.lk.media && !g.c.freeze === !sg?.c.freeze && holds(g, x.lk.a, b)) || null;
+      if (sg) x.lk.clip = sg.c.id;
+    }
+    if (!sg) { x.off = true; continue; }  // ce moment a été coupé : l'élément est masqué
+    delete x.off;
+    const start = Math.max(0, x.text != null ? Math.max(sg.start, fromLocal(sg, x.lk.a)) : fromLocal(sg, x.lk.a));
+    if (x.text != null) {
+      const end = x.lk.b != null ? fromLocal(sg, x.lk.b) : start + (x.end - x.start);
+      x.start = round3(start);
+      x.end = round3(Math.max(start + 0.1, Math.min(end, sg.start + sg.len)));
+    } else x.start = round3(start);
+  }
+}
+const round3 = (v) => Math.round(v * 1000) / 1000;
 
 /* ---------- Sélection multiple ---------- */
 S.multi = new Set();   // clés « type:id » des éléments sélectionnés (S.sel = le principal)
@@ -1242,6 +1302,10 @@ window.addEventListener("pointerup", (e) => {
   }
   showInsertMark(null);
   const moved = drag.moved;
+  if (moved && drag.type !== "clip") {
+    const it = findSel();
+    if (drag.group) drag.group.forEach((g) => relink(g.it)); else if (it) relink(it);
+  }
   drag = null;
   if (moved) changed();
 });
@@ -1510,8 +1574,8 @@ function renderTextInspector(box, x) {
   row.appendChild(ck);
   box.appendChild(field("Couleur", row));
   const tr = el("div", "row");
-  tr.appendChild(btn("Début ici", () => { if (S.t >= x.end) return toast("La tête de lecture est après la fin du texte", true); checkpoint(); x.start = S.t; changed(); }));
-  tr.appendChild(btn("Fin ici", () => { if (S.t <= x.start) return toast("La tête de lecture est avant le début du texte", true); checkpoint(); x.end = S.t; changed(); }));
+  tr.appendChild(btn("Début ici", () => { if (S.t >= x.end) return toast("La tête de lecture est après la fin du texte", true); checkpoint(); x.start = S.t; relink(x); changed(); }));
+  tr.appendChild(btn("Fin ici", () => { if (S.t <= x.start) return toast("La tête de lecture est avant le début du texte", true); checkpoint(); x.end = S.t; relink(x); changed(); }));
   box.appendChild(field(`Affiché de ${fmt(x.start)} à ${fmt(x.end)}`, tr));
   const nav = el("div", "row");
   nav.appendChild(btn("⇤ Aller au début", () => goItem("start"), "Maj+Origine"));
@@ -1540,8 +1604,8 @@ function renderBandeauInspector(box, x) {
   ta.onblur = () => renderTimeline();
   box.appendChild(field("Titre", ta));
   const tr = el("div", "row");
-  tr.appendChild(btn("Début ici", () => { if (S.t >= x.end) return toast("La tête de lecture est après la fin du bandeau", true); checkpoint(); x.start = S.t; changed(); }));
-  tr.appendChild(btn("Fin ici", () => { if (S.t <= x.start) return toast("La tête de lecture est avant le début du bandeau", true); checkpoint(); x.end = S.t; changed(); }));
+  tr.appendChild(btn("Début ici", () => { if (S.t >= x.end) return toast("La tête de lecture est après la fin du bandeau", true); checkpoint(); x.start = S.t; relink(x); changed(); }));
+  tr.appendChild(btn("Fin ici", () => { if (S.t <= x.start) return toast("La tête de lecture est avant le début du bandeau", true); checkpoint(); x.end = S.t; relink(x); changed(); }));
   box.appendChild(field(`Affiché de ${fmt(x.start)} à ${fmt(x.end)}`, tr));
   const acts = el("div", "row");
   acts.appendChild(btn("⧉ Dupliquer", duplicateSel));
@@ -1608,6 +1672,7 @@ function splitAtPlayhead() {
     checkpoint();
     const b = { ...sel, id: uid(), start: t };
     sel.end = t;
+    relink(sel); relink(b);
     S.P.texts.push(b); S.sel = { type: "text", id: b.id };
     return changed();
   }
@@ -1652,6 +1717,7 @@ function duplicateSel() {
   if (S.sel.type === "clip") S.P.clips.splice(S.P.clips.indexOf(it) + 1, 0, b);
   else if (S.sel.type === "music") { b.start = (it.start || 0) + clipLen(it); S.P.music.push(b); }
   else { const len = it.end - it.start; b.start = it.end; b.end = it.end + len; S.P.texts.push(b); }
+  if (S.sel.type !== "clip") relink(b);
   S.sel = { type: S.sel.type, id: b.id };
   changed();
 }
@@ -1659,6 +1725,7 @@ function addText() {
   checkpoint();
   const start = S.t;
   const x = { id: uid(), text: "Mon titre", start, end: start + 3, size: 8, x: 0.5, y: 0.9, color: "#ffffff", box: true };
+  relink(x);
   S.P.texts.push(x);
   S.sel = { type: "text", id: x.id };
   if (S.playing) pause();
@@ -1883,6 +1950,7 @@ function onSubs(d) {
 async function applySubs(subs) {
   const items = await api.subtitles_build(subs.words, subs.style, subs.opts || {});
   checkpoint();
+  items.forEach(relink);  // chaque sous-titre suit la vidéo où il est dit
   S.P.texts = S.P.texts.filter((x) => x.auto !== "subs").concat(items);
   S.P.subs = { ...subs, count: items.length };
   S.sel = null;

@@ -175,3 +175,38 @@ def test_image_figee_floutee_et_bandeau(face_video, tmp_path):
                           f"crop=2:2:{L['left'] + L['k_w'] - 4}:{L['k_top'] + 2}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                          capture_output=True, check=True).stdout
     assert rgb[0] > 150 and rgb[1] < 80 and rgb[2] < 80  # rouge
+
+
+@needs_ffmpeg
+def test_voix_en_ligne_simulee(tmp_path, monkeypatch):
+    """Voix Edge (en ligne) : simulée ici, la vraie est testée sur la CI Windows."""
+    import types
+
+    class Communicate:
+        def __init__(self, text, voice, rate=None, pitch=None):
+            assert voice == "fr-FR-HenriNeural" and rate == fun.EDGE_RATE and text.endswith(".")
+            self.text = text
+
+        async def save(self, path):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=150:d=2.5", path], check=True)
+    monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=Communicate))
+    out = tmp_path / "voix.wav"
+    assert fun.synthesize("Bonjour à tous", "henri", out) == pytest.approx(2.8, abs=0.15)
+
+    class Panne(Communicate):
+        async def save(self, path):
+            raise OSError("pas de réseau")
+    monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=Panne))
+    with pytest.raises(fun.FunError, match="hors ligne"):
+        fun.synthesize("Bonjour", "henri", tmp_path / "x.wav")
+
+
+@pytest.mark.skipif(not os.environ.get("CLAP_REAL_PIPER"), reason="vraie voix en ligne : seulement sur la CI")
+@pytest.mark.parametrize("voice", ["henri", "vivienne"])
+def test_vraie_voix_naturelle_en_ligne(tmp_path, voice):
+    out = tmp_path / "voix.wav"
+    d = fun.synthesize("Ce jour-là, rien ne laissait présager le drame.", voice, out)
+    assert d > 2
+    r = subprocess.run(["ffmpeg", "-i", str(out), "-af", "volumedetect", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    assert float(r.stderr.split("mean_volume:")[1].split("dB")[0]) > -35

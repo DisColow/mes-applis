@@ -149,7 +149,7 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
         raise ExportError("Format audio inconnu.")
     media = {m["id"]: m for m in project.get("media", [])}
     clips = [c for c in project.get("clips", []) if c.get("media") in media]
-    music = [m for m in project.get("music", []) if m.get("media") in media
+    music = [m for m in project.get("music", []) if m.get("media") in media and not m.get("off")
              and media[m["media"]].get("has_audio")]
     total = total_duration(project, kind)
     if kind == "video" and not clips:
@@ -267,7 +267,8 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
 
     vout = "[vcat]"
     if want_video:
-        texts = [t for t in project.get("texts", []) if str(t.get("text", "")).strip()]
+        # « off » : texte lié à un moment de vidéo qui a été coupé du montage.
+        texts = [t for t in project.get("texts", []) if str(t.get("text", "")).strip() and not t.get("off")]
         font = default_font()
         if texts and font:
             chain = []

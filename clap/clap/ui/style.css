@@ -313,4 +313,6 @@ button.toggle.on { border-color: var(--accent); color: var(--accent); }
 .bandeau.dim { opacity: .45; }
 .form > label.fun-b[hidden] { display: none; }
 
+.clip.linked .lbl::before { content: "🔗 "; font-size: 10px; }
+
 [hidden] { display: none !important; }

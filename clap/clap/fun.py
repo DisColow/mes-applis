@@ -25,16 +25,25 @@ from . import tools
 PIPER_API = "https://api.github.com/repos/rhasspy/piper/releases?per_page=10"
 PIPER_FALLBACK = "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip"
 VOICE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/{name}/{quality}/fr_FR-{name}-{quality}.onnx"
-VOICES = {  # id : (nom Piper, qualité, libellé)
-    "homme": ("tom", "medium", "Homme (Tom)"),
-    "femme": ("siwis", "medium", "Femme (Siwis)"),
+# Voix proposées. « edge » : voix neuronales de Microsoft Edge (lecture à voix haute du
+# navigateur) — les plus naturelles parmi les voix gratuites, mais il faut Internet.
+# « piper » : voix libres qui tournent sur l'ordinateur, hors ligne, un peu plus synthétiques.
+VOICES = {
+    "henri": {"engine": "edge", "name": "fr-FR-HenriNeural", "label": "Henri (homme, posé)", "pitch": "-2Hz"},
+    "remy": {"engine": "edge", "name": "fr-FR-RemyMultilingualNeural", "label": "Rémy (homme, naturel)"},
+    "denise": {"engine": "edge", "name": "fr-FR-DeniseNeural", "label": "Denise (femme, posée)"},
+    "vivienne": {"engine": "edge", "name": "fr-FR-VivienneMultilingualNeural", "label": "Vivienne (femme, naturelle)"},
+    "homme": {"engine": "piper", "name": "tom", "quality": "medium", "label": "Tom (homme, hors ligne)"},
+    "femme": {"engine": "piper", "name": "siwis", "quality": "medium", "label": "Siwis (femme, hors ligne)"},
 }
+DEFAULT_VOICE = "henri"
+EDGE_RATE = "-6%"   # ton de reportage : un peu plus posé
 # Ton de reportage : un peu plus lent, pauses marquées entre les phrases.
-LENGTH_SCALE = 1.1
+LENGTH_SCALE = 1.03
 SENTENCE_SILENCE = 0.45
 # Voix « radio » : coupe le grave et l'extrême aigu, présence, compression, niveau fort.
-VOICE_FX = ("highpass=f=90,lowpass=f=11000,equalizer=f=3000:t=q:w=1.2:g=3,"
-            "acompressor=threshold=-20dB:ratio=3.5:attack=5:release=150:makeup=2,"
+# Mise en ondes légère : nettoie les basses, homogénéise le niveau (sans « métalliser »).
+VOICE_FX = ("highpass=f=60,acompressor=threshold=-18dB:ratio=2:attack=15:release=250:makeup=1.5,"
             "alimiter=limit=0.95:level=false")
 
 
@@ -65,13 +74,14 @@ def find_piper() -> str | None:
 
 
 def model_path(voice: str) -> Path:
-    name, quality, _ = VOICES[voice]
-    return voice_dir() / f"fr_FR-{name}-{quality}.onnx"
+    v = VOICES[voice]
+    return voice_dir() / f"fr_FR-{v['name']}-{v['quality']}.onnx"
 
 
 def status() -> dict:
-    return {"piper": bool(find_piper()),
-            "voices": [{"id": k, "label": v[2], "ready": model_path(k).is_file()} for k, v in VOICES.items()]}
+    return {"piper": bool(find_piper()), "default": DEFAULT_VOICE,
+            "voices": [{"id": k, "label": v["label"], "online": v["engine"] == "edge",
+                        "ready": v["engine"] == "edge" or model_path(k).is_file()} for k, v in VOICES.items()]}
 
 
 def pick_piper_url(releases: list) -> str | None:
@@ -111,6 +121,8 @@ def _download(url: str, dest: Path, progress, label: str, cancelled) -> None:
 def install(voice: str, progress, cancelled=lambda: False) -> None:
     if voice not in VOICES:
         raise FunError("Voix inconnue.")
+    if VOICES[voice]["engine"] == "edge":
+        return  # rien à installer : la voix est fabriquée en ligne
     if not find_piper():
         if os.name != "nt":
             raise FunError("Piper introuvable (pip install piper-tts, ou règle CLAP_PIPER).")
@@ -146,7 +158,8 @@ def install(voice: str, progress, cancelled=lambda: False) -> None:
             raise FunError("Archive Piper incomplète.")
     m = model_path(voice)
     if not m.is_file() or not Path(str(m) + ".json").is_file():
-        name, quality, label = VOICES[voice]
+        v = VOICES[voice]
+        name, quality, label = v["name"], v["quality"], v["label"]
         url = VOICE_URL.format(name=name, quality=quality)
         _download(url + ".json", Path(str(m) + ".json"), lambda f, t: None, "Voix", cancelled)
         _download(url, m, lambda f, t: progress(0.3 + 0.6 * f, t), f"Téléchargement de la voix « {label} »", cancelled)
@@ -160,8 +173,35 @@ def clean_text(text: str) -> str:
     return t
 
 
+def edge_speak(text: str, voice: str, raw: Path) -> None:
+    """Voix neuronale Microsoft Edge (service en ligne gratuit de lecture à voix haute)."""
+    import asyncio
+    try:
+        import edge_tts
+    except ImportError as e:
+        raise FunError("Module edge-tts absent.") from e
+    v = VOICES[voice]
+
+    async def run():
+        kw = {"rate": EDGE_RATE}
+        if v.get("pitch"):
+            kw["pitch"] = v["pitch"]
+        await edge_tts.Communicate(clean_text(text), v["name"], **kw).save(str(raw))
+    try:
+        asyncio.run(run())
+    except Exception as e:  # noqa: BLE001
+        raise FunError("Voix en ligne indisponible (pas d'Internet ?). "
+                       f"Choisis une voix « hors ligne ». ({e})") from e
+    if not raw.is_file() or raw.stat().st_size < 1000:
+        raise FunError("La voix en ligne n'a rien renvoyé. Choisis une voix « hors ligne ».")
+
+
 def synthesize(text: str, voice: str, out: Path) -> float:
-    """Lit le texte avec Piper, puis le « met en ondes ». Renvoie la durée en secondes."""
+    """Lit le texte (voix en ligne ou Piper), puis le « met en ondes ». Renvoie la durée."""
+    if VOICES[voice]["engine"] == "edge":
+        raw = out.with_name(out.stem + ".brut.mp3")
+        edge_speak(text, voice, raw)
+        return _finish(raw, out)
     piper = find_piper()
     if not piper:
         raise FunError("Piper n'est pas installé.")
@@ -176,6 +216,10 @@ def synthesize(text: str, voice: str, out: Path) -> float:
     if p.returncode != 0 or not raw.is_file() or raw.stat().st_size < 1000:
         msg = (err or b"").decode("utf-8", "replace").strip()[-300:]
         raise FunError("La synthèse vocale a échoué. " + msg)
+    return _finish(raw, out)
+
+
+def _finish(raw: Path, out: Path) -> float:
     r = tools.run([tools.ffmpeg(), "-v", "error", "-y", "-i", str(raw), "-af",
                    f"aresample=48000,{VOICE_FX},apad=pad_dur=0.3", "-ac", "2", str(out)], timeout=300)
     raw.unlink(missing_ok=True)
