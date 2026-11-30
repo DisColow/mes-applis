@@ -466,35 +466,74 @@ function anonSection(box, item, isClip, m) {
   if (sec.children.length > 1) box.appendChild(sec);
 }
 
-/* ---------- Mode fun : faux reportage « sordide » ---------- */
-let funFor = null, funVoice = null;
+/* ---------- Mode fun : faux reportage, documentaire, bande-annonce, télé-achat, « À suivre… » ---------- */
+let funFor = null, funVoice = null, funGenre = "sordide", funSt = null;
 const FUN_EXAMPLE = "Ce jour-là, rien ne laissait présager le drame. Dans ce quartier d'ordinaire si paisible, les voisins sont encore sous le choc. Comment en est-on arrivé là ? Les images que vous allez découvrir sont glaçantes.";
+const GENRES = {
+  sordide: { icon: "🔪", name: "Faits divers", voice: "henri", kicker: "FAIT DIVERS", title: "Drame à la plage : les voisins sous le choc",
+    example: FUN_EXAMPLE, banner: "jt", bannerLabel: "Bandeau façon journal télévisé", music: "Musique angoissante",
+    fx: "sordide", fxLabel: "Image figée en noir et blanc, zoom lent", done: "Reportage prêt" },
+  docu: { icon: "🦁", name: "Documentaire animalier", voice: "remy", kicker: "", title: "Le grand voyage",
+    example: "Dans la chaleur de l'après-midi, le spécimen s'aventure hors de son territoire. Prudent, il observe chaque mouvement. Car ici, la moindre erreur peut coûter cher. Et pourtant, ce qui va suivre est un spectacle rare.",
+    banner: "docu", bannerLabel: "Titre façon documentaire", music: "Musique douce (harpe)", fx: "docu", fxLabel: "Image figée aux couleurs chaudes, zoom lent", done: "Documentaire prêt" },
+  trailer: { icon: "🎬", name: "Bande-annonce", voice: "henri", kicker: "", title: "Le Dernier Rempart",
+    example: "Dans un monde où plus rien n'est sûr… Un homme… va devoir faire un choix. Cet été… préparez-vous… à l'impensable.",
+    banner: "title", bannerLabel: "Grand titre du film à la fin", music: "Musique épique (cuivres)", fx: "trailer", fxLabel: "Bandes noires cinémascope, couleurs de cinéma", done: "Bande-annonce prête" },
+  pub: { icon: "📺", name: "Télé-achat", voice: "vivienne", kicker: "OFFRE EXCEPTIONNELLE", title: "Seulement 19,99 € !",
+    example: "Vous en avez assez de vos vidéos ennuyeuses ? Ne cherchez plus ! Voici la solution révolutionnaire qui va changer votre vie. Mais attendez, ce n'est pas tout ! Appelez vite, les stocks sont limités !",
+    banner: "pub", bannerLabel: "Bandeau promo jaune", music: "Musique entraînante", fx: "pub", fxLabel: "Couleurs saturées, zoom lent", done: "Pub prête" },
+  asuivre: { icon: "⏸", name: "« À suivre… »", noVoice: true, kicker: "", title: "À SUIVRE…",
+    banner: "asuivre", bannerLabel: "Bandeau « À suivre… »", music: "Riff de basse funky", fx: "asuivre", fxLabel: "Image figée en sépia", done: "« À suivre… » prêt" },
+};
 async function openFun(item) {
   const sg = item ? segments().find((x) => x.c.id === item.id) : segAt(S.t);
   if (!sg || sg.m.kind !== "video" || sg.c.freeze) return toast("Sélectionne d'abord une vidéo dans la frise (ou place la tête de lecture dessus)", true);
   pause();
   funFor = sg.c.id;
-  const st = await api.fun_status();
-  if (!funVoice || !st.voices.some((v) => v.id === funVoice)) funVoice = st.default;
+  funSt = await api.fun_status();
+  const g = $("#funGenres");
+  g.innerHTML = "";
+  for (const [k, G] of Object.entries(GENRES)) {
+    const b = el("button", "", `<span class="ic">${G.icon}</span><span>${esc(G.name)}</span>`);
+    b.dataset.g = k;
+    b.onclick = () => setFunGenre(k, true);
+    g.appendChild(b);
+  }
+  $("#funBanner").onchange = () => document.querySelectorAll(".fun-b").forEach((x) => (x.hidden = !$("#funBanner").checked || (x.classList.contains("fun-k") && !GENRES[funGenre].kicker)));
+  setFunGenre(funGenre, false);
+  $("#funChoose").hidden = false; $("#funRun").hidden = true;
+  $("#funDlg").hidden = false;
+}
+function setFunGenre(k, reset) {
+  const G = GENRES[k], sg = segments().find((x) => x.c.id === funFor);
+  const changedGenre = k !== funGenre;
+  funGenre = k;
+  document.querySelectorAll("#funGenres button").forEach((b) => b.classList.toggle("on", b.dataset.g === k));
+  $("#funH").textContent = `${G.icon} Mode fun : ${G.name}`;
+  if (reset || changedGenre || !$("#funTitle").value) { $("#funTitle").value = G.title; $("#funKicker").value = G.kicker; $("#funText").value = ""; }
+  $("#funText").placeholder = G.example || "";
+  $("#funBannerLabel").textContent = G.bannerLabel;
+  $("#funMusicLabel").textContent = G.music;
+  $("#funFxLabel").textContent = G.fxLabel;
+  document.querySelectorAll(".fun-voice").forEach((x) => (x.hidden = !!G.noVoice));
+  $("#funBanner").onchange();
+  $("#funFor").textContent = G.noVoice
+    ? `« ${sg?.m.name} » se fige à la tête de lecture (${fmt(S.t)}), en sépia, sur un riff funky. La suite de cette vidéo est retirée.`
+    : `Illustration : « ${sg?.m.name} », figée pendant que la voix parle, puis la vidéo est jouée.`;
+  // Voix conseillée pour le genre (si elle existe).
+  if (reset || !funVoice) funVoice = funSt.voices.some((v) => v.id === G.voice) ? G.voice : funSt.default;
   const box = $("#funVoices");
   box.innerHTML = "";
-  for (const v of st.voices) {
-    const b = btn(v.label, () => { funVoice = v.id; box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); updateFunNote(st); });
+  for (const v of funSt.voices) {
+    const b = btn(v.label, () => { funVoice = v.id; box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); updateFunNote(funSt); });
     b.classList.toggle("on", v.id === funVoice);
     box.appendChild(b);
   }
-  $("#funKicker").value = $("#funKicker").value || "FAIT DIVERS";
-  const syncBanner = () => document.querySelectorAll(".fun-b").forEach((x) => (x.hidden = !$("#funBanner").checked));
-  $("#funBanner").onchange = syncBanner;
-  syncBanner();
-  $("#funText").placeholder = FUN_EXAMPLE;
-  $("#funFor").textContent = `Illustration : « ${sg.m.name} », puis la vidéo est jouée.`;
-  updateFunNote(st);
-  $("#funChoose").hidden = false; $("#funRun").hidden = true;
-  $("#funDlg").hidden = false;
-  $("#funText").focus();
+  $("#funGo").textContent = G.noVoice ? "Figer la vidéo ici" : "Générer";
+  updateFunNote(funSt);
 }
 function updateFunNote(st) {
+  if (GENRES[funGenre].noVoice) { $("#funNote").textContent = "Place la tête de lecture au moment où la vidéo doit se figer."; return; }
   const v = st.voices.find((x) => x.id === funVoice);
   if (v && v.online) {
     $("#funNote").textContent = "Voix naturelle en ligne (gratuite) : il faut une connexion Internet. Sans Internet, choisis une voix « hors ligne ».";
@@ -506,8 +545,13 @@ function updateFunNote(st) {
   $("#funNote").textContent = need.length ? `La première fois, Clap télécharge ${need.join(" et ")}, une seule fois. Tout se fait ensuite sur l'ordinateur.` : "La voix est prête.";
 }
 async function startFun() {
-  const text = $("#funText").value.trim() || FUN_EXAMPLE;
-  const r = await api.fun_generate(text, funVoice, $("#funAmbiance").checked);
+  const G = GENRES[funGenre];
+  if (G.noVoice) {
+    const sg = segments().find((x) => x.c.id === funFor);
+    if (!sg || S.t <= sg.start + 0.2 || S.t >= sg.start + sg.len - 0.05) return toast("Place la tête de lecture sur la vidéo, au moment où elle doit se figer", true);
+  }
+  const text = $("#funText").value.trim() || G.example || "";
+  const r = await api.fun_generate(text, funVoice, $("#funAmbiance").checked, funGenre);
   if (!r.ok) return toast(r.message, true);
   $("#funChoose").hidden = true; $("#funRun").hidden = false;
   $("#funBar").style.width = "0%"; $("#funRunText").textContent = "Démarrage…";
@@ -518,7 +562,7 @@ function onFun(d) {
     $("#funRunText").textContent = d.text;
   } else if (d.state === "done") {
     $("#funDlg").hidden = true;
-    applyFun(d);
+    if (d.genre === "asuivre") applyASuivre(d); else applyFun(d);
   } else if (d.state === "cancelled") {
     $("#funDlg").hidden = true;
   } else if (d.state === "error") {
@@ -526,9 +570,17 @@ function onFun(d) {
     toast("Mode fun impossible : " + d.message, true);
   }
 }
+function funBanner(G, start, end) {
+  if (!$("#funBanner").checked) return null;
+  const title = $("#funTitle").value.trim() || G.title;
+  if (G.banner === "title")  // bande-annonce : grand titre au centre, à la fin
+    return { id: uid(), text: title.toUpperCase(), start: Math.max(start, end - 2.8), end, size: 11, x: 0.5, y: 0.5, color: "#ffffff", box: false, auto: "fun" };
+  return { id: uid(), kind: "bandeau", style: G.banner, text: title, kicker: $("#funKicker").value.trim(), start: start + 0.4, end: end - 0.2, auto: "fun" };
+}
 function applyFun(d) {
   const sg = segments().find((x) => x.c.id === funFor);
   if (!sg) return;
+  const G = GENRES[d.genre] || GENRES.sordide;
   checkpoint();
   const [voice, amb] = addMedia([d.voice, ...(d.ambiance ? [d.ambiance] : [])]);
   const L = Math.round((d.duration + 0.6) * 100) / 100;
@@ -539,20 +591,47 @@ function applyFun(d) {
   const ill = { id: uid(), media: sg.c.media, in: sg.c.in || 0, freeze: true, hold: L, fit: sg.c.fit, fun: true };
   // L'anonymisation de la vidéo s'applique aussi à son image figée (flou des visages).
   if (sg.c.blur) ill.blur = JSON.parse(JSON.stringify(sg.c.blur));
-  if ($("#funEffect").checked) ill.fx = "sordide";
+  if ($("#funEffect").checked) ill.fx = G.fx;
   S.P.clips.splice(sg.i, 0, ill);
   S.P.music.push({ id: uid(), media: voice.id, start, in: 0, out: voice.duration, volume: 1.3, fade_in: 0, fade_out: 0, fun: true });
   if (amb) S.P.music.push({ id: uid(), media: amb.id, start, in: 0, out: amb.duration, volume: 0.8, fade_in: 0, fade_out: 0, fun: true });
-  if ($("#funBanner").checked) {
-    const title = $("#funTitle").value.trim() || $("#funTitle").placeholder;
-    S.P.texts.push({ id: uid(), kind: "bandeau", text: title, kicker: $("#funKicker").value.trim(), start: start + 0.4, end: start + L - 0.2, auto: "fun" });
-  }
-  // Voix, ambiance et bandeau suivent l'image figée du reportage.
+  const ban = funBanner(G, start, start + L);
+  if (ban) S.P.texts.push(ban);
+  // Voix, musique et habillage suivent l'image figée.
   for (const x of [...S.P.music, ...S.P.texts]) if (x.fun || x.auto === "fun") if (!x.lk) relink(x);
   S.sel = { type: "clip", id: ill.id };
   changed();
   seek(start);
-  toast("Reportage prêt : appuie sur Espace pour le regarder");
+  toast(`${G.done} : appuie sur Espace pour le regarder`);
+}
+/* « À suivre… » : la vidéo se fige à la tête de lecture, la suite est retirée. */
+function applyASuivre(d) {
+  const sg = segments().find((x) => x.c.id === funFor);
+  if (!sg) return;
+  const G = GENRES.asuivre;
+  checkpoint();
+  const [amb] = addMedia(d.ambiance ? [d.ambiance] : []);
+  const t = clamp(S.t, sg.start + 0.2, sg.start + sg.len - 0.05);
+  const ts = toLocal(sg, t);
+  const hold = 4.5;
+  const removed = sg.start + sg.len - t;
+  for (const mu of S.P.music) if (!mu.lk && (mu.start || 0) >= t) mu.start = (mu.start || 0) + hold - removed;
+  for (const x of S.P.texts) if (!x.lk && x.start >= t) { x.start += hold - removed; x.end += hold - removed; }
+  sg.c.out = ts;
+  const ill = { id: uid(), media: sg.c.media, in: Math.max(0, ts - 0.04), freeze: true, hold, fit: sg.c.fit, fun: true };
+  if (sg.c.blur) ill.blur = JSON.parse(JSON.stringify(sg.c.blur));
+  if ($("#funEffect").checked) ill.fx = G.fx;
+  S.P.clips.splice(sg.i + 1, 0, ill);
+  // La musique démarre juste avant l'arrêt sur image, comme dans le mème.
+  if (amb) S.P.music.push({ id: uid(), media: amb.id, start: Math.max(0, t - 1.2), in: 0, out: amb.duration, volume: 0.9, fade_in: 0, fade_out: 0.8, fun: true });
+  const ban = funBanner(G, t, t + hold);
+  if (ban) S.P.texts.push(ban);
+  changed();
+  for (const x of [...S.P.texts]) if (x.auto === "fun" && !x.lk) relink(x);
+  S.sel = { type: "clip", id: ill.id };
+  changed();
+  seek(Math.max(0, t - 1.5));
+  toast(`${G.done} : appuie sur Espace pour le regarder`);
 }
 
 /* ---------- Aperçu ---------- */
@@ -643,6 +722,13 @@ function showFrame(t, forceSeek = true) {
   if (shownSeg !== seg.i) { shownSeg = seg.i; preloadNext(seg); }
   renderTexts();
 }
+const FX_CSS = {  // mêmes effets qu'à l'export (export.FX)
+  sordide: ["grayscale(.88) contrast(1.25) brightness(.85)", 0.12, "vignette"],
+  docu: ["saturate(1.18) sepia(.12)", 0.08, ""],
+  trailer: ["contrast(1.22) saturate(.8) brightness(.97)", 0.10, "letterbox"],
+  pub: ["saturate(1.55) contrast(1.1) brightness(1.04)", 0.06, ""],
+  asuivre: ["sepia(1) contrast(1.05)", 0, "vignette"],
+};
 function applyFade(node, seg, off) {
   const fi = Math.min(seg.c.fade_in || 0, seg.len / 2), fo = Math.min(seg.c.fade_out || 0, seg.len / 2);
   let k = 1;
@@ -651,12 +737,13 @@ function applyFade(node, seg, off) {
   node.style.opacity = clamp(k, 0, 1);
   // Le flou des visages apparaît et disparaît avec le fondu de l'image.
   $("#blurLayer").style.opacity = node.style.opacity;
-  // Effet « sordide » (mode fun) : noir et blanc sombre, vignette, zoom lent.
-  const fx = seg.c.fx === "sordide";
-  node.style.filter = fx ? "grayscale(.88) contrast(1.25) brightness(.85)" : "";
-  node.style.transform = fx ? `scale(${1 + 0.12 * clamp(off / seg.len, 0, 1)})` : "";
+  // Effets du mode fun : couleurs, zoom lent, habillage (vignette, bandes cinémascope).
+  const fx = FX_CSS[seg.c.fx];
+  node.style.filter = fx ? fx[0] : "";
+  node.style.transform = fx && fx[1] ? `scale(${1 + fx[1] * clamp(off / seg.len, 0, 1)})` : "";
   $("#blurLayer").style.transform = node.style.transform;  // le flou suit le zoom lent
-  $("#stage").classList.toggle("vignette", fx);
+  $("#stage").classList.toggle("vignette", !!fx && fx[2] === "vignette");
+  $("#stage").classList.toggle("letterbox", !!fx && fx[2] === "letterbox");
 }
 function preloadNext(seg) {
   const next = segments()[seg.i + 1];
@@ -781,6 +868,12 @@ function renderTexts() {
     d.style.top = pad + (H - d.offsetHeight - 2 * pad) * yy + "px";
   }
 }
+const BANDEAUX = {  // mêmes couleurs qu'à l'export (export.BANDEAUX)
+  jt: ["rgba(255,255,255,.96)", "#111", "#d7141a", "#d7141a", "#fff"],
+  docu: ["rgba(0,0,0,.55)", "#fff", "#8cc63f", "#5e8d2b", "#fff"],
+  pub: ["#ffd400", "#111", "#e4002b", "#e4002b", "#fff"],
+  asuivre: ["rgba(59,42,20,.88)", "#f3e3c3", "#f3e3c3", "#3b2a14", "#f3e3c3"],
+};
 /* Bandeau JT : même mise en page qu'à l'export (export.bandeau_layout). */
 function bandeauEl(x, W, H) {
   const s = Math.min(H / 720, W / 1280 * 1.4);
@@ -794,18 +887,22 @@ function bandeauEl(x, W, H) {
   const tH = Math.round(lines.length * fit.size * 1.18 + 2 * padY), tW = Math.round(stripe + 2 * padX + textW);
   const tTop = Math.round(H * 0.9) - tH;
   const d = el("div", "bandeau" + (S.sel?.id === x.id ? " sel" : "") + (S.t >= x.start && S.t < x.end ? "" : " dim"));
+  const [barBg, ink, stripeC, kBg, kInk] = BANDEAUX[x.style] || BANDEAUX.jt;
   Object.assign(d.style, { left: 0, top: 0, width: W + "px", height: H + "px" });
   const bar = el("div", "bar");
   bar.textContent = fit.text;
   Object.assign(bar.style, { left: left + "px", top: tTop + "px", width: tW + "px", height: tH + "px", fontSize: fit.size + "px",
     padding: `${padY}px ${padX}px ${padY}px ${stripe + padX}px`, boxSizing: "border-box" });
   bar.style.setProperty("--stripe", stripe + "px");
+  bar.style.setProperty("--stripe-c", stripeC);
+  Object.assign(bar.style, { background: barBg, color: ink });
   d.appendChild(bar);
   const kick = String(x.kicker || "").trim().toUpperCase();
   if (kick) {
     const kH = Math.round(kSize * 1.2 + 2 * kPadY);
     const k = el("div", "kick");
     k.textContent = kick;
+    Object.assign(k.style, { background: kBg, color: kInk });
     Object.assign(k.style, { left: left + "px", top: tTop - kH + "px", height: kH + "px", fontSize: kSize + "px",
       padding: `${kPadY}px ${kPadX}px`, boxSizing: "border-box" });
     d.appendChild(k);
@@ -1496,7 +1593,7 @@ function renderInspector() {
   anonSection(box, item, isClip, m);
   if (isClip && m.kind === "video" && !item.freeze) {
     const r = el("div", "row");
-    r.appendChild(btn("🎬 Reportage sordide…", () => openFun(item), "Mode fun : une voix de reportage lit ton texte sur cette vidéo figée, puis la vidéo est jouée"));
+    r.appendChild(btn("🎬 Mode fun…", () => openFun(item), "Faux reportage, documentaire animalier, bande-annonce, télé-achat ou « À suivre… » sur cette vidéo"));
     box.appendChild(field("Mode fun", r));
   }
   const nav = el("div", "row");
@@ -2071,7 +2168,7 @@ function bind() {
   $("#funGo").onclick = startFun;
   $("#funClose").onclick = () => ($("#funDlg").hidden = true);
   $("#funStop").onclick = () => { api.fun_cancel(); $("#funDlg").hidden = true; };
-  $("#funExample").onclick = () => { $("#funText").value = FUN_EXAMPLE; };
+  $("#funExample").onclick = () => { $("#funText").value = GENRES[funGenre].example || ""; };
   $("#bCanvas").onclick = openCanvas;
   $("#exCanvas").onclick = openCanvas;
   $("#cvCancel").onclick = () => ($("#canvasDlg").hidden = true);

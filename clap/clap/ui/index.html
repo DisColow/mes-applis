@@ -240,22 +240,23 @@
 <div class="modal" id="funDlg" hidden>
   <div class="card wide">
     <div id="funChoose">
-      <h2>🎬 Mode fun : reportage « sordide »</h2>
+      <h2 id="funH">🎬 Mode fun</h2>
+      <div class="fun-genres" id="funGenres"></div>
       <p class="muted" id="funFor"></p>
-      <div class="field"><label>Texte lu par la voix de reportage <button class="small" id="funExample">Exemple</button></label>
-        <textarea id="funText" rows="5"></textarea></div>
+      <div class="field fun-voice"><label><span id="funTextLabel">Texte lu par la voix</span> <button class="small" id="funExample">Exemple</button></label>
+        <textarea id="funText" rows="4"></textarea></div>
       <div class="form">
-        <div class="frow"><span>Bandeau JT</span><label class="check"><input type="checkbox" id="funBanner" checked> Afficher un bandeau façon journal télévisé</label></div>
-        <label class="fun-b">Étiquette rouge <input type="text" id="funKicker" placeholder="FAIT DIVERS"></label>
-        <label class="fun-b">Titre <input type="text" id="funTitle" placeholder="Drame à la plage : les voisins sous le choc"></label>
-        <div class="frow"><span>Voix</span><span class="chips two" id="funVoices"></span></div>
-        <div class="frow"><span>Ambiance</span><label class="check"><input type="checkbox" id="funAmbiance" checked> Musique angoissante</label></div>
-        <div class="frow"><span>Image</span><label class="check"><input type="checkbox" id="funEffect" checked> Image figée en noir et blanc, zoom lent</label></div>
+        <div class="frow"><span>Habillage</span><label class="check"><input type="checkbox" id="funBanner" checked> <span id="funBannerLabel">Bandeau</span></label></div>
+        <label class="fun-b fun-k">Étiquette <input type="text" id="funKicker"></label>
+        <label class="fun-b">Titre <input type="text" id="funTitle"></label>
+        <div class="frow fun-voice"><span>Voix</span><span class="chips two" id="funVoices"></span></div>
+        <div class="frow"><span>Musique</span><label class="check"><input type="checkbox" id="funAmbiance" checked> <span id="funMusicLabel">Musique</span></label></div>
+        <div class="frow"><span>Image</span><label class="check"><input type="checkbox" id="funEffect" checked> <span id="funFxLabel">Effet</span></label></div>
       </div>
       <p class="muted" id="funNote"></p>
       <div class="actions">
         <button id="funClose">Fermer</button>
-        <button class="primary" id="funGo">Générer le reportage</button>
+        <button class="primary" id="funGo">Générer</button>
       </div>
     </div>
     <div id="funRun" hidden>

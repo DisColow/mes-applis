@@ -37,6 +37,15 @@ VOICES = {
     "femme": {"engine": "piper", "name": "siwis", "quality": "medium", "label": "Siwis (femme, hors ligne)"},
 }
 DEFAULT_VOICE = "henri"
+
+# Genres du mode fun : ton de la voix (débit, hauteur), pour Edge et pour Piper.
+GENRES = {
+    "sordide": {"rate": "-6%", "pitch": "-2Hz", "length": 1.03},
+    "docu": {"rate": "-12%", "pitch": "-2Hz", "length": 1.12},
+    "trailer": {"rate": "-15%", "pitch": "-12Hz", "length": 1.15},
+    "pub": {"rate": "+10%", "pitch": "+3Hz", "length": 0.92},
+    "asuivre": {},  # pas de voix : juste l'image figée, la musique et le bandeau
+}
 EDGE_RATE = "-6%"   # ton de reportage : un peu plus posé
 # Ton de reportage : un peu plus lent, pauses marquées entre les phrases.
 LENGTH_SCALE = 1.03
@@ -173,7 +182,7 @@ def clean_text(text: str) -> str:
     return t
 
 
-def edge_speak(text: str, voice: str, raw: Path) -> None:
+def edge_speak(text: str, voice: str, raw: Path, genre: str = "sordide") -> None:
     """Voix neuronale Microsoft Edge (service en ligne gratuit de lecture à voix haute)."""
     import asyncio
     try:
@@ -183,9 +192,10 @@ def edge_speak(text: str, voice: str, raw: Path) -> None:
     v = VOICES[voice]
 
     async def run():
-        kw = {"rate": EDGE_RATE}
-        if v.get("pitch"):
-            kw["pitch"] = v["pitch"]
+        g = GENRES.get(genre) or {}
+        kw = {"rate": g.get("rate", EDGE_RATE)}
+        if g.get("pitch") or v.get("pitch"):
+            kw["pitch"] = g.get("pitch") or v["pitch"]
         await edge_tts.Communicate(clean_text(text), v["name"], **kw).save(str(raw))
     try:
         asyncio.run(run())
@@ -196,11 +206,11 @@ def edge_speak(text: str, voice: str, raw: Path) -> None:
         raise FunError("La voix en ligne n'a rien renvoyé. Choisis une voix « hors ligne ».")
 
 
-def synthesize(text: str, voice: str, out: Path) -> float:
+def synthesize(text: str, voice: str, out: Path, genre: str = "sordide") -> float:
     """Lit le texte (voix en ligne ou Piper), puis le « met en ondes ». Renvoie la durée."""
     if VOICES[voice]["engine"] == "edge":
         raw = out.with_name(out.stem + ".brut.mp3")
-        edge_speak(text, voice, raw)
+        edge_speak(text, voice, raw, genre)
         return _finish(raw, out)
     piper = find_piper()
     if not piper:
@@ -210,7 +220,8 @@ def synthesize(text: str, voice: str, out: Path) -> float:
     cwd = voice_dir()
     rel = lambda p: os.path.relpath(p, cwd)  # noqa: E731
     cmd = [piper, "--model", rel(model_path(voice)), "--output_file", rel(raw),
-           "--length_scale", str(LENGTH_SCALE), "--sentence_silence", str(SENTENCE_SILENCE)]
+           "--length_scale", str((GENRES.get(genre) or {}).get("length", LENGTH_SCALE)),
+           "--sentence_silence", str(SENTENCE_SILENCE)]
     p = tools.popen(cmd, cwd=str(cwd), stdin_pipe=True)
     _, err = p.communicate((clean_text(text) + "\n").encode("utf-8"), timeout=600)
     if p.returncode != 0 or not raw.is_file() or raw.stat().st_size < 1000:
@@ -235,6 +246,76 @@ def wav_duration(path: Path) -> float:
         return float(r.stdout.decode().strip())
     except ValueError:
         return 0.0
+
+
+def _render_music(D: str, expr: str, noise: str | None, post: str, out: Path) -> None:
+    inputs = ["-f", "lavfi", "-i", f"aevalsrc='{expr}':s=48000:d={D}"]
+    if noise:
+        inputs += ["-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude=0.04:d={D}:r=48000"]
+        fc = f"[1:a]{noise}[n];[0:a][n]amix=inputs=2:normalize=0,{post}"
+    else:
+        fc = f"[0:a]{post}"
+    d = float(D)
+    fc += (f",afade=t=in:d=0.8,afade=t=out:st={max(0.0, d - 2.0):.2f}:d=2,"
+           f"loudnorm=I=-19:TP=-2:LRA=9,atrim=duration={D}")
+    r = tools.run([tools.ffmpeg(), "-v", "error", "-y", *inputs, "-filter_complex", fc,
+                   "-ar", "48000", "-ac", "2", str(out)], timeout=300)
+    if r.returncode != 0:
+        raise FunError("Musique impossible à fabriquer.")
+
+
+def _seq(freqs: list[float], step: float) -> str:
+    """Fréquence qui change toutes les « step » secondes en suivant la liste (en boucle)."""
+    k = f"mod(floor(t/{step}),{len(freqs)})"
+    return "(" + "+".join(f"{f}*eq({k},{i})" for i, f in enumerate(freqs)) + ")"
+
+
+def _note(freq: str, step: float, decay: float, harmonics=(1, 0.5, 0.25)) -> str:
+    """Note pincée qui se répète toutes les « step » secondes (attaque douce, sans clic)."""
+    m = f"mod(t,{step})"
+    env = f"(1-exp(-200*{m}))*exp(-{decay}*{m})"
+    tone = "+".join(f"{a}*sin(2*PI*{h}*{freq}*t)" for h, a in zip((1, 2, 3), harmonics))
+    return f"{env}*({tone})"
+
+
+def make_music(genre: str, duration: float, out: Path) -> None:
+    """Musique fabriquée selon le genre (rien à télécharger, pas de droits d'auteur)."""
+    if genre in (None, "", "sordide"):
+        return make_ambiance(duration, out)
+    d = max(2.0, duration)
+    D = f"{d:.2f}"
+    if genre == "docu":
+        # Douceur et émerveillement : accord majeur tenu, arpège de harpe.
+        pad = "+".join(f"{a}*sin(2*PI*{f}*t)" for f, a in ((130.81, .09), (164.81, .07), (196, .07), (261.63, .05)))
+        harp = _note(_seq([523.25, 659.25, 783.99, 1046.5, 783.99, 659.25], 0.42), 0.42, 5, (0.22, 0.08, 0.03))
+        expr = f"({pad})*(0.75+0.25*sin(2*PI*0.08*t))+{harp}"
+        _render_music(D, expr, None, "aecho=0.8:0.7:300|520:0.35|0.25,lowpass=f=9000", out)
+    elif genre == "trailer":
+        # Bande-annonce : coups de cuivres graves « BRAAAM » toutes les 4 s, montée finale.
+        m = "mod(t,4)"
+        braam = "+".join(f"{a}*sin(2*PI*{f}*t)" for f, a in
+                         ((55, .3), (110, .25), (165, .18), (220, .14), (330, .1), (82.41, .2), (164.81, .14), (247.2, .1)))
+        env = f"(1-exp(-25*{m}))*exp(-0.9*{m})"
+        hit = "(1-exp(-300*mod(t,2)))*exp(-14*mod(t,2))*(sin(2*PI*55*t)+0.7*sin(2*PI*110*t))"
+        rise = f"0.06*pow(t/{D},3)*sin(2*PI*(220*t+300*t*t*t/(3*{D}*{D})))"
+        expr = f"{env}*({braam})+0.5*{hit}+{rise}"
+        _render_music(D, expr, "highpass=f=200,lowpass=f=4000,volume=1.5",
+                      "asoftclip=type=tanh,aecho=0.8:0.8:900|1400:0.4|0.25,lowpass=f=6000", out)
+    elif genre == "pub":
+        # Télé-achat : accords majeurs sautillants à 120 bpm, basse qui alterne.
+        chord = "+".join(f"{a}*sin(2*PI*{f}*t)" for f, a in ((523.25, .1), (659.25, .08), (783.99, .08)))
+        stab = f"(1-exp(-300*mod(t,0.5)))*exp(-9*mod(t,0.5))*({chord})"
+        bass = _note(_seq([130.81, 196, 174.61, 196], 0.5), 0.5, 4, (0.35, 0.15, 0.05))
+        tick = "(1-exp(-400*mod(t+0.25,0.5)))*exp(-40*mod(t+0.25,0.5))*0.05*sin(2*PI*3000*t)"
+        _render_music(D, f"{stab}+{bass}+{tick}", None, "aecho=0.8:0.5:120:0.2", out)
+    elif genre == "asuivre":
+        # « À suivre… » : riff de basse funky et guitare rythmique, façon fin d'épisode.
+        bass = _note(_seq([82.41, 82.41, 98, 110, 82.41, 123.47, 110, 98], 0.25), 0.25, 6, (0.45, 0.2, 0.08))
+        gtr = ("(1-exp(-400*mod(t,0.5)))*exp(-18*mod(t,0.5))*gte(mod(t,1),0.5)*"
+               "(0.07*sin(2*PI*329.63*t)+0.06*sin(2*PI*415.3*t)+0.05*sin(2*PI*493.88*t))")
+        _render_music(D, f"{bass}+{gtr}", None, "asoftclip=type=atan,aecho=0.8:0.4:80:0.15", out)
+    else:
+        raise FunError("Genre inconnu.")
 
 
 def make_ambiance(duration: float, out: Path) -> None:
@@ -273,15 +354,17 @@ class Generator:
         self._cancel = False
         self.busy = False
 
-    def start(self, text: str, voice: str, ambiance: bool) -> None:
+    def start(self, text: str, voice: str, ambiance: bool, genre: str = "sordide") -> None:
         if self.busy:
             raise FunError("Une génération est déjà en cours.")
-        if not clean_text(text):
+        if genre not in GENRES:
+            raise FunError("Genre inconnu.")
+        if genre != "asuivre" and not clean_text(text):
             raise FunError("Écris le texte que la voix doit lire.")
         if not tools.ffmpeg():
             raise FunError("FFmpeg n'est pas installé.")
         self.busy, self._cancel = True, False
-        threading.Thread(target=self._run, args=(text, voice, ambiance), daemon=True).start()
+        threading.Thread(target=self._run, args=(text, voice, ambiance, genre), daemon=True).start()
 
     def cancel(self) -> None:
         self._cancel = True
@@ -289,18 +372,20 @@ class Generator:
     def _say(self, f, t):
         self._notify("fun", {"state": "progress", "progress": f, "text": t})
 
-    def _run(self, text, voice, ambiance):
+    def _run(self, text, voice, ambiance, genre):
         try:
-            install(voice, self._say, lambda: self._cancel)
-            self._say(0.92, "La voix lit le texte…")
             stamp = time.strftime("%Y%m%d-%H%M%S")
-            vfile = out_dir() / f"reportage-{stamp}-voix.wav"
-            dur = synthesize(text, voice, vfile)
-            res = {"state": "done", "duration": dur, "voice": self._library.add(str(vfile))}
-            if ambiance:
-                self._say(0.97, "Ambiance…")
-                afile = out_dir() / f"reportage-{stamp}-ambiance.wav"
-                make_ambiance(dur + 2.5, afile)
+            res = {"state": "done", "genre": genre, "duration": 0.0}
+            if genre != "asuivre":
+                install(voice, self._say, lambda: self._cancel)
+                self._say(0.92, "La voix lit le texte…")
+                vfile = out_dir() / f"{genre}-{stamp}-voix.wav"
+                res["duration"] = synthesize(text, voice, vfile, genre)
+                res["voice"] = self._library.add(str(vfile))
+            if ambiance or genre == "asuivre":
+                self._say(0.97, "Musique…")
+                afile = out_dir() / f"{genre}-{stamp}-musique.wav"
+                make_music(genre, (res["duration"] + 2.5) if genre != "asuivre" else 5.5, afile)
                 res["ambiance"] = self._library.add(str(afile))
             self._notify("fun", res)
         except Exception as e:  # noqa: BLE001

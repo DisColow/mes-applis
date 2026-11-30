@@ -218,3 +218,35 @@ def test_vraie_voix_naturelle_en_ligne(tmp_path, voice):
     r = subprocess.run(["ffmpeg", "-i", str(out), "-af", "volumedetect", "-f", "null", "-"],
                        capture_output=True, text=True)
     assert float(r.stderr.split("mean_volume:")[1].split("dB")[0]) > -35
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("genre", ["docu", "trailer", "pub", "asuivre"])
+def test_musiques_des_genres(tmp_path, genre):
+    out = tmp_path / f"{genre}.wav"
+    fun.make_music(genre, 6, out)
+    assert duration_of(out) == pytest.approx(6, abs=0.1)
+    r = subprocess.run(["ffmpeg", "-i", str(out), "-af", "highpass=f=200,lowpass=f=3000,volumedetect", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    assert float(r.stderr.split("mean_volume:")[1].split("dB")[0]) > -34  # audible sur un petit haut-parleur
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("fx,style", [("docu", "docu"), ("trailer", "jt"), ("pub", "pub"), ("asuivre", "asuivre")])
+def test_export_des_genres(samples, tmp_path, fx, style):
+    p = project.empty()
+    p["media"] = [media.probe(str(samples / "clip.mp4"))]
+    v = p["media"][0]["id"]
+    p["clips"] = [{"id": "f", "media": v, "in": 1.0, "freeze": True, "hold": 2, "fx": fx},
+                  {"id": "c", "media": v, "in": 0, "out": 1}]
+    p["texts"] = [{"id": "b", "kind": "bandeau", "style": style, "text": "Titre", "kicker": "Étiquette", "start": 0.2, "end": 1.8}]
+    out = tmp_path / f"{fx}.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert duration_of(out) == pytest.approx(3, abs=0.15)
+    if fx == "trailer":  # bandes noires cinémascope en haut et en bas
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "1", "-i", str(out), "-frames:v", "1", "-vf",
+                              "format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        w = 320
+        assert max(raw[5 * w:6 * w]) < 30 and max(raw[-6 * w:-5 * w]) < 30

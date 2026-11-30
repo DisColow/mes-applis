@@ -246,9 +246,9 @@ class Api:
     def fun_status(self) -> dict:
         return fun.status()
 
-    def fun_generate(self, text: str, voice: str, ambiance: bool) -> dict:
+    def fun_generate(self, text: str, voice: str, ambiance: bool, genre: str = "sordide") -> dict:
         try:
-            self.fun.start(text, voice, bool(ambiance))
+            self.fun.start(text, voice, bool(ambiance), genre)
             return {"ok": True}
         except fun.FunError as e:
             return {"ok": False, "message": str(e)}

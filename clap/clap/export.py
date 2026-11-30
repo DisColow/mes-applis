@@ -336,14 +336,34 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
     return args, total
 
 
+# Effets d'image du mode fun : (couleurs, zoom lent sur toute la durée, après le zoom).
+FX = {
+    "sordide": ("eq=saturation=0.12:contrast=1.25:brightness=-0.06,vignette=angle=PI/3.5", 0.12, ""),
+    "docu": ("eq=saturation=1.18:gamma_r=1.04:gamma_b=0.94", 0.08, ""),
+    "trailer": ("eq=contrast=1.22:saturation=0.8:brightness=-0.03,"
+                "colorbalance=rs=-0.06:bs=0.08:rh=0.08:bh=-0.06", 0.10,
+                # bandes noires du cinémascope (2,39:1), fixes pendant le zoom
+                "drawbox=x=0:y=0:w=iw:h=ih*0.12:color=black:t=fill,"
+                "drawbox=x=0:y=ih*0.88:w=iw:h=ih*0.12:color=black:t=fill"),
+    "pub": ("eq=saturation=1.55:contrast=1.1:brightness=0.04", 0.06, ""),
+    "asuivre": ("colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131,"
+                "vignette=angle=PI/4", 0.0, ""),
+}
+
+
 def fx_filter(fx, W: int, H: int, fps: float, length: float) -> str:
-    """Effet d'image. « sordide » (mode fun) : noir et blanc sombre, vignette, zoom lent."""
-    if fx != "sordide":
+    """Effet d'image du mode fun (couleurs, zoom lent, habillage). Vide sans effet."""
+    if fx not in FX:
         return ""
-    frames = max(1, int(length * fps))
-    return ("eq=saturation=0.12:contrast=1.25:brightness=-0.06,vignette=angle=PI/3.5,"
-            f"zoompan=z='1+0.12*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-            f":d=1:s={W}x{H}:fps={fps:g},")
+    color, zoom, after = FX[fx]
+    out = color + ","
+    if zoom:
+        frames = max(1, int(length * fps))
+        out += (f"zoompan=z='1+{zoom}*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                f":d=1:s={W}x{H}:fps={fps:g},")
+    if after:
+        out += after + ","
+    return out
 
 
 # --- Anonymisation : voix robot et flou des visages ---------------------------------------------
@@ -480,6 +500,13 @@ def ffmpeg_major() -> int:
 
 # --- Bandeau façon journal télévisé ------------------------------------------------------------
 JT_RED = "0xd7141a"
+# Styles de bandeau : barre, texte, filet, étiquette (fond, texte).
+BANDEAUX = {
+    "jt": ("white@0.96", "0x111111", JT_RED, JT_RED, "white"),
+    "docu": ("black@0.55", "white", "0x8cc63f", "0x5e8d2b", "white"),
+    "pub": ("0xffd400@1", "0x111111", "0xe4002b", "0xe4002b", "white"),
+    "asuivre": ("0x3b2a14@0.88", "0xf3e3c3", "0xf3e3c3", "0x3b2a14", "0xf3e3c3"),
+}
 
 
 def bandeau_layout(title: str, kicker: str, W: int, H: int, font_path: str | None = None, width=None) -> dict:
@@ -516,20 +543,21 @@ def bandeau_filters(t: dict, k: int, W: int, H: int, font: str, wd: Path) -> lis
     L = bandeau_layout(str(t.get("text", "")), str(t.get("kicker", "")), W, H, font)
     s, e = float(t.get("start") or 0), float(t.get("end") or 0)
     on = f":enable='between(t,{s:.3f},{e:.3f})'"
-    f = [f"drawbox=x={L['left']}:y={L['t_top']}:w={L['t_w']}:h={L['t_h']}:color=white@0.96:t=fill{on}",
-         f"drawbox=x={L['left']}:y={L['t_top']}:w={L['stripe']}:h={L['t_h']}:color={JT_RED}@1:t=fill{on}"]
+    bar, ink, stripe, k_bg, k_ink = BANDEAUX.get(t.get("style") or "jt", BANDEAUX["jt"])
+    f = [f"drawbox=x={L['left']}:y={L['t_top']}:w={L['t_w']}:h={L['t_h']}:color={bar}:t=fill{on}",
+         f"drawbox=x={L['left']}:y={L['t_top']}:w={L['stripe']}:h={L['t_h']}:color={stripe}@1:t=fill{on}"]
     tf = wd / f"bandeau{k}.txt"
     tf.write_text(L["title"], encoding="utf-8", newline="\n")
     align = ":text_align=L" if ffmpeg_major() >= 6 else ""
     f.append(f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(tf))}:expansion=none"
-             f":fontsize={L['t_size']}:fontcolor=0x111111:line_spacing={line_gap(font, L['t_size'], 1.18)}{align}"
+             f":fontsize={L['t_size']}:fontcolor={ink}:line_spacing={line_gap(font, L['t_size'], 1.18)}{align}"
              f":x={L['left'] + L['stripe'] + L['pad_x']}:y={L['t_top'] + L['pad_y']}{on}")
     if L["kicker"]:
         kf = wd / f"etiquette{k}.txt"
         kf.write_text(L["kicker"], encoding="utf-8", newline="\n")
-        f.append(f"drawbox=x={L['left']}:y={L['k_top']}:w={L['k_w']}:h={L['k_h']}:color={JT_RED}@1:t=fill{on}")
+        f.append(f"drawbox=x={L['left']}:y={L['k_top']}:w={L['k_w']}:h={L['k_h']}:color={k_bg}@1:t=fill{on}")
         f.append(f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(kf))}:expansion=none"
-                 f":fontsize={L['k_size']}:fontcolor=white"
+                 f":fontsize={L['k_size']}:fontcolor={k_ink}"
                  f":x={L['left'] + L['k_pad_x']}:y={L['k_top'] + L['k_pad_y']}{on}")
     return f
 
