@@ -186,7 +186,8 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 /* Fenêtres */
 .modal { position: fixed; inset: 0; background: rgba(5,6,9,.7); display: grid; place-items: center; z-index: 20; }
 .modal[hidden] { display: none; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; width: 440px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; width: 440px; box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  max-height: calc(100vh - 32px); overflow: auto; }
 .card.wide { width: 520px; }
 .card h2 { margin: 0 0 12px; font-size: 18px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
@@ -208,9 +209,17 @@ body.dragging .drop-hint { display: grid; }
 .toast.err { border-left-color: var(--danger); }
 .toast button { margin-left: 10px; }
 @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #2f3542; border-radius: 6px; border: 2px solid var(--panel); }
-::-webkit-scrollbar-track { background: transparent; }
+/* Barres de défilement : bien visibles, épaisseur moyenne, plus claires au survol */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: rgba(255,255,255,.05); border-radius: 8px; }
+::-webkit-scrollbar-thumb {
+  background: #6b7488; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box;
+  min-height: 36px; min-width: 36px;
+}
+::-webkit-scrollbar-thumb:hover { background: #98a1b6; background-clip: padding-box; border: 2px solid transparent; }
+::-webkit-scrollbar-thumb:active { background: var(--accent); background-clip: padding-box; border: 2px solid transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
+.panel, .tl-scroll { scrollbar-gutter: stable; }
 /* Son des vidéos sous les vignettes */
 .clip.video:has(.vwave) { background-size: auto calc(100% - 24px); background-position: left top; }
 .clip .vwave {
