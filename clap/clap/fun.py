@@ -238,20 +238,30 @@ def wav_duration(path: Path) -> float:
 
 
 def make_ambiance(duration: float, out: Path) -> None:
-    """Nappe sombre et inquiétante : basses qui ondulent, souffle grave, montée finale."""
+    """Musique de tension façon reportage : accord mineur tenu qui ondule, note aiguë
+    dissonante qui monte, battement de cœur sourd, souffle. Fréquences choisies pour
+    s'entendre aussi sur les haut-parleurs d'un ordinateur portable."""
     d = max(2.0, duration)
-    expr = ("0.20*sin(2*PI*55*t)*(0.65+0.35*sin(2*PI*0.11*t))"
-            "+0.13*sin(2*PI*82.4*t+0.5)*(0.6+0.4*sin(2*PI*0.07*t+1))"
-            "+0.07*sin(2*PI*116.5*t)*(0.5+0.5*sin(2*PI*0.05*t+2))"
-            f"+0.05*sin(2*PI*(220+30*t/{d:.2f})*t)*(t/{d:.2f})")
+    D = f"{d:.2f}"
+    swell = "(0.65+0.35*sin(2*PI*0.09*t))"
+    pad = "+".join(f"{a}*sin(2*PI*{f}*t)" for f, a in ((110, 0.10), (130.81, 0.08), (164.81, 0.08),
+                                                       (220, 0.07), (261.63, 0.04), (329.63, 0.03)))
+    tension = f"(0.025+0.035*t/{D})*(sin(2*PI*659.25*t)+sin(2*PI*698.46*t))*(0.5+0.5*sin(2*PI*0.23*t))"
+    # Battement « boum-boum » toutes les 1,15 s, attaque adoucie (pas de clic).
+    env = "(1-exp(-160*{m}))*exp(-22*{m})"
+    m1, m2 = "mod(t,1.15)", "mod(t-0.24,1.15)"
+    beat = (f"(0.45*{env.format(m=m1)}+0.3*{env.format(m=m2)}*gte(mod(t,1.15),0.24))"
+            "*(sin(2*PI*82*t)+0.6*sin(2*PI*164*t))")
+    expr = f"({pad})*{swell}+{tension}+{beat}"
     r = tools.run([tools.ffmpeg(), "-v", "error", "-y",
-                   "-f", "lavfi", "-i", f"aevalsrc='{expr}':s=48000:d={d:.2f}",
-                   "-f", "lavfi", "-i", f"anoisesrc=color=brown:amplitude=0.25:d={d:.2f}:r=48000",
+                   "-f", "lavfi", "-i", f"aevalsrc='{expr}':s=48000:d={D}",
+                   "-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude=0.04:d={D}:r=48000",
                    "-filter_complex",
-                   "[1:a]lowpass=f=260,volume=0.5[n];[0:a][n]amix=inputs=2:normalize=0,"
-                   f"aecho=0.8:0.7:600:0.35,afade=t=in:d=1.5,afade=t=out:st={max(0.0, d - 2.5):.2f}:d=2.5,"
-                   f"alimiter=limit=0.8:level=false,atrim=duration={d:.2f}",
-                   "-ac", "2", str(out)], timeout=300)
+                   "[1:a]highpass=f=300,lowpass=f=3000[n];[0:a][n]amix=inputs=2:normalize=0,"
+                   "aecho=0.8:0.6:420|700:0.3|0.2,lowpass=f=7000,"
+                   f"afade=t=in:d=1.5,afade=t=out:st={max(0.0, d - 2.5):.2f}:d=2.5,"
+                   f"loudnorm=I=-19:TP=-2:LRA=7,atrim=duration={D}",
+                   "-ar", "48000", "-ac", "2", str(out)], timeout=300)
     if r.returncode != 0:
         raise FunError("Ambiance impossible à fabriquer.")
 

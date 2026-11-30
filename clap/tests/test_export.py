@@ -193,3 +193,26 @@ def test_sous_titre_reste_dans_une_video_portrait(samples, tmp_path):
     assert sum(white(x, y) for y in range(h) for x in range(w)) > 200
     assert not any(white(x, y) for y in range(h) for x in (w - 1, w - 2))
     assert not any(white(x, h - 1) for x in range(w))
+
+
+@needs_ffmpeg
+def test_interligne_comme_dans_l_apercu(samples, tmp_path):
+    """Deux lignes exportées : l'écart d'une ligne à l'autre vaut 1,2 × la taille (comme l'aperçu)."""
+    _ff = lambda *a: subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True)  # noqa: E731
+    import subprocess
+    noir = tmp_path / "noir.png"
+    _ff("-f", "lavfi", "-i", "color=c=black:s=1280x720", "-frames:v", "1", str(noir))
+    p = project.empty()
+    p["media"] = [media.probe(str(noir))]
+    p["clips"] = [{"id": "1", "media": p["media"][0]["id"], "in": 0, "out": 1}]
+    p["texts"] = [{"id": "t", "text": "HHHH\nHHHH", "start": 0, "end": 1, "size": 10, "x": 0.5, "y": 0.5, "box": False}]
+    out = tmp_path / "lignes.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    run(args)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "0.5", "-i", str(out), "-frames:v", "1",
+                          "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+    rows = [any(raw[y * 1280 + x] > 128 for x in range(400, 880)) for y in range(720)]
+    starts = [y for y in range(1, 720) if rows[y] and not rows[y - 1]]
+    assert len(starts) == 2, starts
+    size = 72  # 10 % de 720
+    assert starts[1] - starts[0] == pytest.approx(1.2 * size, abs=4)

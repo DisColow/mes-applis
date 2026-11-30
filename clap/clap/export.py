@@ -287,7 +287,7 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
                 x, y = float(t.get("x", 0.5)), float(t.get("y", 0.85))
                 # La position garde le texte (et son fond) entièrement dans l'image.
                 dt = (f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(tf))}:expansion=none"
-                      f":fontsize={size}:fontcolor={color}:line_spacing={size // 5}"
+                      f":fontsize={size}:fontcolor={color}:line_spacing={line_gap(font, size, 1.2)}"
                       f":x={pad}+(w-text_w-{2 * pad})*{x:.4f}:y={pad}+(h-text_h-{2 * pad})*{y:.4f}"
                       f":enable='between(t,{s:.3f},{e:.3f})'")
                 if ffmpeg_major() >= 6:
@@ -522,7 +522,7 @@ def bandeau_filters(t: dict, k: int, W: int, H: int, font: str, wd: Path) -> lis
     tf.write_text(L["title"], encoding="utf-8")
     align = ":text_align=L" if ffmpeg_major() >= 6 else ""
     f.append(f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(tf))}:expansion=none"
-             f":fontsize={L['t_size']}:fontcolor=0x111111:line_spacing={int(L['t_size'] * 0.18)}{align}"
+             f":fontsize={L['t_size']}:fontcolor=0x111111:line_spacing={line_gap(font, L['t_size'], 1.18)}{align}"
              f":x={L['left'] + L['stripe'] + L['pad_x']}:y={L['t_top'] + L['pad_y']}{on}")
     if L["kicker"]:
         kf = wd / f"etiquette{k}.txt"
@@ -536,6 +536,18 @@ def bandeau_filters(t: dict, k: int, W: int, H: int, font: str, wd: Path) -> lis
 
 TEXT_MAX_W = 0.92   # un texte occupe au plus 92 % de la largeur de l'image…
 TEXT_MAX_H = 0.85   # … et 85 % de sa hauteur
+
+
+def line_gap(font_path: str | None, size: int, target: float) -> int:
+    """Espace à ajouter entre deux lignes de drawtext pour obtenir une hauteur de ligne de
+    « target » × la taille (comme l'aperçu). drawtext avance d'une ligne de la hauteur propre
+    à la police (≈ 1,33 × la taille pour Segoe UI), d'où un écart souvent négatif."""
+    try:
+        from PIL import ImageFont
+        h = ImageFont.truetype(font_path, size).font.height
+    except Exception:  # noqa: BLE001
+        h = round(size * 1.17)
+    return int(round(target * size - h))
 
 
 def text_pad(size: int, boxed: bool) -> int:

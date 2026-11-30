@@ -542,7 +542,7 @@ function applyFun(d) {
   if ($("#funEffect").checked) ill.fx = "sordide";
   S.P.clips.splice(sg.i, 0, ill);
   S.P.music.push({ id: uid(), media: voice.id, start, in: 0, out: voice.duration, volume: 1.3, fade_in: 0, fade_out: 0, fun: true });
-  if (amb) S.P.music.push({ id: uid(), media: amb.id, start, in: 0, out: amb.duration, volume: 0.55, fade_in: 0, fade_out: 0, fun: true });
+  if (amb) S.P.music.push({ id: uid(), media: amb.id, start, in: 0, out: amb.duration, volume: 0.8, fade_in: 0, fade_out: 0, fun: true });
   if ($("#funBanner").checked) {
     const title = $("#funTitle").value.trim() || $("#funTitle").placeholder;
     S.P.texts.push({ id: uid(), kind: "bandeau", text: title, kicker: $("#funKicker").value.trim(), start: start + 0.4, end: start + L - 0.2, auto: "fun" });

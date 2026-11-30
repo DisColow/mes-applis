@@ -41,6 +41,14 @@ def test_ambiance(tmp_path):
     fun.make_ambiance(5, out)
     assert duration_of(out) == pytest.approx(5, abs=0.1)
 
+    def mean_db(af):
+        r = subprocess.run(["ffmpeg", "-i", str(out), "-af", af + "volumedetect", "-f", "null", "-"],
+                           capture_output=True, text=True)
+        return float(r.stderr.split("mean_volume:")[1].split("dB")[0])
+    # Audible, y compris sur de petits haut-parleurs (pas seulement des basses très graves).
+    assert mean_db("") > -28
+    assert mean_db("highpass=f=200,lowpass=f=2000,") > -34
+
 
 @needs_ffmpeg
 def test_export_reportage(samples, tmp_path):
