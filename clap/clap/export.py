@@ -281,7 +281,7 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
                 size = max(8, int(round(H * float(t.get("size") or 8) / 100)))
                 boxed = t.get("box", True) is not False
                 text, size = fit_text(str(t["text"]), size, W, H, font, boxed)
-                tf.write_text(text, encoding="utf-8")
+                tf.write_text(text, encoding="utf-8", newline="\n")  # pas de \r\n : drawtext y verrait 2 retours
                 pad = text_pad(size, boxed)
                 color = _color(t.get("color"))
                 x, y = float(t.get("x", 0.5)), float(t.get("y", 0.85))
@@ -519,14 +519,14 @@ def bandeau_filters(t: dict, k: int, W: int, H: int, font: str, wd: Path) -> lis
     f = [f"drawbox=x={L['left']}:y={L['t_top']}:w={L['t_w']}:h={L['t_h']}:color=white@0.96:t=fill{on}",
          f"drawbox=x={L['left']}:y={L['t_top']}:w={L['stripe']}:h={L['t_h']}:color={JT_RED}@1:t=fill{on}"]
     tf = wd / f"bandeau{k}.txt"
-    tf.write_text(L["title"], encoding="utf-8")
+    tf.write_text(L["title"], encoding="utf-8", newline="\n")
     align = ":text_align=L" if ffmpeg_major() >= 6 else ""
     f.append(f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(tf))}:expansion=none"
              f":fontsize={L['t_size']}:fontcolor=0x111111:line_spacing={line_gap(font, L['t_size'], 1.18)}{align}"
              f":x={L['left'] + L['stripe'] + L['pad_x']}:y={L['t_top'] + L['pad_y']}{on}")
     if L["kicker"]:
         kf = wd / f"etiquette{k}.txt"
-        kf.write_text(L["kicker"], encoding="utf-8")
+        kf.write_text(L["kicker"], encoding="utf-8", newline="\n")
         f.append(f"drawbox=x={L['left']}:y={L['k_top']}:w={L['k_w']}:h={L['k_h']}:color={JT_RED}@1:t=fill{on}")
         f.append(f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(kf))}:expansion=none"
                  f":fontsize={L['k_size']}:fontcolor=white"
