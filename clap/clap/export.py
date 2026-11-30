@@ -171,12 +171,15 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
     for i, c in enumerate(clips):
         m = media[c["media"]]
         length = clip_length(c, m)
-        speed = float(c.get("speed") or 1.0) if m["kind"] == "video" else 1.0
+        freeze = bool(c.get("freeze")) and m["kind"] == "video"
+        speed = float(c.get("speed") or 1.0) if m["kind"] == "video" and not freeze else 1.0
         fin = min(float(c.get("fade_in") or 0), length / 2)
         fout = min(float(c.get("fade_out") or 0), length / 2)
         if m["kind"] == "image":
             if want_video:
                 args += ["-loop", "1", "-framerate", f"{fps:g}", "-t", _f(length), "-i", m["path"]]
+        elif freeze:  # une seule image, tenue « hold » secondes
+            args += ["-ss", _f(float(c.get("in") or 0)), "-t", "1", "-i", m["path"]]
         else:
             src_in = float(c.get("in") or 0)
             args += ["-ss", _f(src_in), "-t", _f(length * speed), "-i", m["path"]]
@@ -190,8 +193,11 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
             if blur:
                 graph.extend(blur[0])
                 src = blur[1]
+            if freeze:
+                src = f"{src}trim=end_frame=1,tpad=stop_mode=clone:stop_duration={_f(length + 1)},"
             v = (f"{src}setpts=(PTS-STARTPTS)/{speed:.4f},"
                  f"{fit_filter(c.get('fit'), W, H)},fps={fps:g},"
+                 f"{fx_filter(c.get('fx'), W, H, fps, length)}"
                  f"format=yuv420p,trim=duration={_f(length)}")
             if fin > 0:
                 v += f",fade=t=in:st=0:d={_f(fin)}"
@@ -199,7 +205,7 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
                 v += f",fade=t=out:st={_f(length - fout)}:d={_f(fout)}"
             graph.append(v + f"[v{i}]")
         vol = 0.0 if c.get("mute") else float(c.get("volume", 1.0)) * track_volume(project, "video")
-        if m["kind"] == "video" and m.get("has_audio") and vol > 0:
+        if m["kind"] == "video" and m.get("has_audio") and vol > 0 and not freeze:
             a = f"[{idx}:a:0]asetpts=PTS-STARTPTS,aresample={SR},aformat=sample_fmts=fltp:channel_layouts=stereo"
             if voice_filter(c.get("voice")):
                 a += "," + voice_filter(c.get("voice"))
@@ -326,24 +332,40 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
     return args, total
 
 
+def fx_filter(fx, W: int, H: int, fps: float, length: float) -> str:
+    """Effet d'image. « sordide » (mode fun) : noir et blanc sombre, vignette, zoom lent."""
+    if fx != "sordide":
+        return ""
+    frames = max(1, int(length * fps))
+    return ("eq=saturation=0.12:contrast=1.25:brightness=-0.06,vignette=angle=PI/3.5,"
+            f"zoompan=z='1+0.12*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+            f":d=1:s={W}x{H}:fps={fps:g},")
+
+
 # --- Anonymisation : voix robot et flou des visages ---------------------------------------------
 VOICES = {  # nom : (hauteur de la voix, libellé)
-    "robot": (0.9, "Robot"),
-    "grave": (0.72, "Robot grave"),
-    "aigu": (1.35, "Robot aigu"),
+    "grave": (0.78, "Grave"),
+    "tresgrave": (0.66, "Très grave"),
+    "aigu": (1.32, "Aiguë"),
+    "robot": (0.9, "Robot"),  # anciens projets : voix « robotisée », peu compréhensible
 }
 
 
 def voice_filter(voice) -> str:
-    """Voix robot : hauteur changée (pour ne pas reconnaître la personne), puis « robotisée »
-    (on garde l'énergie de chaque fréquence en supprimant la phase : timbre métallique)."""
+    """Voix déguisée comme dans les reportages : hauteur changée (plus grave ou plus aiguë)
+    sans changer le débit. Le timbre bouge avec la hauteur, ce qui rend la personne
+    méconnaissable tout en restant parfaitement compréhensible."""
     if voice not in VOICES:
         return ""
     k = VOICES[voice][0]
     pitch = f"asetrate={SR}*{k},aresample={SR},{_atempo(1 / k)}"
-    robot = ("afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)'"
-             ":win_size=512:overlap=0.75")
-    return f"{pitch},{robot},volume=1.5,alimiter=limit=0.95:level=false"
+    if voice == "robot":
+        robot = ("afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)'"
+                 ":win_size=512:overlap=0.75")
+        return f"{pitch},{robot},volume=1.5,alimiter=limit=0.95:level=false"
+    # Un peu de compression : la voix reste nette et au même niveau qu'avant.
+    return (f"{pitch},highpass=f=70,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=1.5,"
+            "alimiter=limit=0.95:level=false")
 
 
 BLUR_STEP = 1 / 15   # le flou suit le visage 15 fois par seconde

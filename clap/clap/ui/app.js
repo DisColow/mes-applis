@@ -54,6 +54,7 @@ const M = (id) => S.P.media.find((m) => m.id === id);
 function clipLen(c) {
   const m = M(c.media);
   if (!m) return 0;
+  if (c.freeze) return Math.max(0.1, c.hold || 3);
   if (m.kind === "image") return Math.max(0.1, (c.out ?? IMAGE_LEN) - (c.in || 0));
   const sp = m.kind === "video" ? (c.speed || 1) : 1;
   return Math.max(0, ((c.out ?? m.duration) - (c.in || 0)) / sp);
@@ -281,7 +282,7 @@ function detachAudio(c) {
 }
 
 /* ---------- Anonymisation : flou des visages, voix robot ---------- */
-const VOICES = [[undefined, "Normale"], ["robot", "Robot"], ["grave", "Robot grave"], ["aigu", "Robot aigu"]];
+const VOICES = [[undefined, "Normale"], ["grave", "Grave"], ["tresgrave", "Très grave"], ["aigu", "Aiguë"]];
 const faceCache = {};   // résultats d'analyse par média
 let facesFor = null;    // élément en cours de réglage
 function voiceSrc(m, voice) {
@@ -454,14 +455,89 @@ function anonSection(box, item, isClip, m) {
   }
   if (m.has_audio) {
     const chips = el("div", "chips");
-    for (const [v, n] of VOICES) {
+    for (const [v, n] of item.voice === "robot" ? [...VOICES, ["robot", "Robot"]] : VOICES) {
       const b = btn(n, () => { checkpoint(); if (v) item.voice = v; else delete item.voice; changed(); syncMusic(S.playing); });
       if ((item.voice || undefined) === v) b.classList.add("on");
       chips.appendChild(b);
     }
-    sec.appendChild(field("Voix", chips));
+    sec.appendChild(field("Voix déguisée (hauteur changée)", chips));
   }
   if (sec.children.length > 1) box.appendChild(sec);
+}
+
+/* ---------- Mode fun : faux reportage « sordide » ---------- */
+let funFor = null, funVoice = "homme";
+const FUN_EXAMPLE = "Ce jour-là, rien ne laissait présager le drame. Dans ce quartier d'ordinaire si paisible, les voisins sont encore sous le choc. Comment en est-on arrivé là ? Les images que vous allez découvrir sont glaçantes.";
+async function openFun(item) {
+  const sg = item ? segments().find((x) => x.c.id === item.id) : segAt(S.t);
+  if (!sg || sg.m.kind !== "video" || sg.c.freeze) return toast("Sélectionne d'abord une vidéo dans la frise (ou place la tête de lecture dessus)", true);
+  pause();
+  funFor = sg.c.id;
+  const st = await api.fun_status();
+  const box = $("#funVoices");
+  box.innerHTML = "";
+  for (const v of st.voices) {
+    const b = btn(v.label, () => { funVoice = v.id; box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); updateFunNote(st); });
+    b.classList.toggle("on", v.id === funVoice);
+    box.appendChild(b);
+  }
+  $("#funTitle").value = $("#funTitle").value || "FAIT DIVERS";
+  $("#funText").placeholder = FUN_EXAMPLE;
+  $("#funFor").textContent = `Illustration : « ${sg.m.name} », puis la vidéo est jouée.`;
+  updateFunNote(st);
+  $("#funChoose").hidden = false; $("#funRun").hidden = true;
+  $("#funDlg").hidden = false;
+  $("#funText").focus();
+}
+function updateFunNote(st) {
+  const v = st.voices.find((x) => x.id === funVoice);
+  const need = [];
+  if (!st.piper) need.push("la synthèse vocale Piper (≈ 20 Mo)");
+  if (v && !v.ready) need.push(`la voix « ${v.label} » (≈ 60 Mo)`);
+  $("#funNote").textContent = need.length ? `La première fois, Clap télécharge ${need.join(" et ")}, une seule fois. Tout se fait ensuite sur l'ordinateur.` : "La voix est prête.";
+}
+async function startFun() {
+  const text = $("#funText").value.trim() || FUN_EXAMPLE;
+  const r = await api.fun_generate(text, funVoice, $("#funAmbiance").checked);
+  if (!r.ok) return toast(r.message, true);
+  $("#funChoose").hidden = true; $("#funRun").hidden = false;
+  $("#funBar").style.width = "0%"; $("#funRunText").textContent = "Démarrage…";
+}
+function onFun(d) {
+  if (d.state === "progress") {
+    $("#funBar").style.width = (d.progress * 100).toFixed(1) + "%";
+    $("#funRunText").textContent = d.text;
+  } else if (d.state === "done") {
+    $("#funDlg").hidden = true;
+    applyFun(d);
+  } else if (d.state === "cancelled") {
+    $("#funDlg").hidden = true;
+  } else if (d.state === "error") {
+    $("#funChoose").hidden = false; $("#funRun").hidden = true;
+    toast("Mode fun impossible : " + d.message, true);
+  }
+}
+function applyFun(d) {
+  const sg = segments().find((x) => x.c.id === funFor);
+  if (!sg) return;
+  checkpoint();
+  const [voice, amb] = addMedia([d.voice, ...(d.ambiance ? [d.ambiance] : [])]);
+  const L = Math.round((d.duration + 0.6) * 100) / 100;
+  const start = sg.start;
+  // Ce qui était placé à partir de la vidéo est décalé pour rester calé sur elle.
+  for (const mu of S.P.music) if ((mu.start || 0) >= start - 1e-6) mu.start = (mu.start || 0) + L;
+  for (const x of S.P.texts) if (x.start >= start - 1e-6) { x.start += L; x.end += L; }
+  const ill = { id: uid(), media: sg.c.media, in: sg.c.in || 0, freeze: true, hold: L, fit: sg.c.fit, fun: true };
+  if ($("#funEffect").checked) ill.fx = "sordide";
+  S.P.clips.splice(sg.i, 0, ill);
+  S.P.music.push({ id: uid(), media: voice.id, start, in: 0, out: voice.duration, volume: 1.3, fade_in: 0, fade_out: 0, fun: true });
+  if (amb) S.P.music.push({ id: uid(), media: amb.id, start, in: 0, out: amb.duration, volume: 0.55, fade_in: 0, fade_out: 0, fun: true });
+  const title = $("#funTitle").value.trim();
+  if (title) S.P.texts.push({ id: uid(), text: title.toUpperCase(), start: start + 0.4, end: start + L - 0.2, size: 5, x: 0.06, y: 0.9, color: "#ffffff", box: true, auto: "fun" });
+  S.sel = { type: "clip", id: ill.id };
+  changed();
+  seek(start);
+  toast("Reportage prêt : appuie sur Espace pour le regarder");
 }
 
 /* ---------- Aperçu ---------- */
@@ -534,7 +610,8 @@ function showFrame(t, forceSeek = true) {
         if (other.dataset.src === src) { cur = 1 - cur; v = other; }
         else { v.src = src; v.dataset.src = src; }
       }
-      const target = (c.in || 0) + (t - seg.start) * (c.speed || 1);
+      const target = c.freeze ? (c.in || 0) : (c.in || 0) + (t - seg.start) * (c.speed || 1);
+      if (c.freeze && !v.paused) v.pause();
       if (forceSeek || Math.abs(v.currentTime - target) > 0.3) {
         try { v.currentTime = target; } catch (_) { /* pas encore chargé */ }
       }
@@ -557,6 +634,11 @@ function applyFade(node, seg, off) {
   if (fi > 0 && off < fi) k = off / fi;
   if (fo > 0 && off > seg.len - fo) k = Math.min(k, (seg.len - off) / fo);
   node.style.opacity = clamp(k, 0, 1);
+  // Effet « sordide » (mode fun) : noir et blanc sombre, vignette, zoom lent.
+  const fx = seg.c.fx === "sordide";
+  node.style.filter = fx ? "grayscale(.88) contrast(1.25) brightness(.85)" : "";
+  node.style.transform = fx ? `scale(${1 + 0.12 * clamp(off / seg.len, 0, 1)})` : "";
+  $("#stage").classList.toggle("vignette", fx);
 }
 function preloadNext(seg) {
   const next = segments()[seg.i + 1];
@@ -601,7 +683,7 @@ function play() {
   $("#bPlay").textContent = "❚❚";
   showFrame(S.t, true);
   const seg = segAt(S.t);
-  if (seg && seg.m.kind === "video" && playableSrc(seg.m)) V[cur].play().catch(() => {});
+  if (seg && seg.m.kind === "video" && !seg.c.freeze && playableSrc(seg.m)) V[cur].play().catch(() => {});
   wallLast = performance.now();
   requestAnimationFrame(tick);
 }
@@ -632,11 +714,11 @@ function tick(now) {
   const nseg = segAt(S.t);
   if (nseg !== null && (!seg || nseg.i !== seg.i)) {
     showFrame(S.t, true);
-    if (nseg.m.kind === "video" && playableSrc(nseg.m)) V[cur].play().catch(() => {});
+    if (nseg.m.kind === "video" && !nseg.c.freeze && playableSrc(nseg.m)) V[cur].play().catch(() => {});
   } else if (nseg) {
     if (nseg.m.kind === "image") applyFade($("#still"), nseg, S.t - nseg.start);
     else applyFade(V[cur], nseg, S.t - nseg.start);
-    if (nseg.m.kind === "video" && V[cur].paused && playableSrc(nseg.m)) V[cur].play().catch(() => {});
+    if (nseg.m.kind === "video" && !nseg.c.freeze && V[cur].paused && playableSrc(nseg.m)) V[cur].play().catch(() => {});
   } else if (seg) {
     showFrame(S.t, true); // fin de la piste principale : écran noir, la musique continue
   }
@@ -650,7 +732,7 @@ function seek(t) {
   if (S.playing) {
     const seg = segAt(S.t);
     showFrame(S.t, true);
-    if (seg && seg.m.kind === "video") V[cur].play().catch(() => {});
+    if (seg && seg.m.kind === "video" && !seg.c.freeze) V[cur].play().catch(() => {});
     syncMusic(true);
   } else showFrame(S.t, true);
   updatePlayhead(true);
@@ -800,7 +882,8 @@ function renderTimeline() {
     if (s.m.thumb) d.style.backgroundImage = `url(${mediaUrl(s.m, "t")})`;
     if (s.c.speed && s.c.speed !== 1) d.appendChild(el("span", "spd", `×${s.c.speed}`));
     if (s.m.kind === "video" && (s.c.mute || !s.m.has_audio)) d.classList.add("muted");
-    if (showWaves && s.m.kind === "video") d.appendChild(videoWave(s));
+    if (showWaves && s.m.kind === "video" && !s.c.freeze) d.appendChild(videoWave(s));
+    if (s.c.freeze) d.appendChild(el("span", "anon-badge", "🎬"));
     if (s.c.blur || s.c.voice) d.appendChild(el("span", "anon-badge", (s.c.blur ? "🙈" : "") + (s.c.voice ? "🤖" : "")));
     tMain.appendChild(d);
   }
@@ -1239,6 +1322,7 @@ function renderInspector() {
   if (S.sel.type === "text") return renderTextInspector(box, item);
   const m = M(item.media);
   const isClip = S.sel.type === "clip";
+  if (isClip && item.freeze) return renderFreezeInspector(box, item, m);
   box.appendChild(el("h3", "", isClip ? (m.kind === "image" ? "Photo" : "Vidéo") : "Son"));
   box.appendChild(el("div", "sub", esc(m.name)));
 
@@ -1304,12 +1388,31 @@ function renderInspector() {
   box.appendChild(slider(isClip ? "Fondu au début (depuis le noir)" : "Fondu au début", 0, Math.min(5, len / 2), 0.1, () => item.fade_in || 0, (v) => { item.fade_in = v; }, (v) => v.toFixed(1) + " s"));
   box.appendChild(slider(isClip ? "Fondu à la fin (vers le noir)" : "Fondu à la fin", 0, Math.min(5, len / 2), 0.1, () => item.fade_out || 0, (v) => { item.fade_out = v; }, (v) => v.toFixed(1) + " s"));
   anonSection(box, item, isClip, m);
+  if (isClip && m.kind === "video" && !item.freeze) {
+    const r = el("div", "row");
+    r.appendChild(btn("🎬 Reportage sordide…", () => openFun(item), "Mode fun : une voix de reportage lit ton texte sur cette vidéo figée, puis la vidéo est jouée"));
+    box.appendChild(field("Mode fun", r));
+  }
   const nav = el("div", "row");
   nav.appendChild(btn("⇤ Aller au début", () => goItem("start"), "Placer la tête de lecture au début de cet élément (Maj+Origine)"));
   nav.appendChild(btn("Aller à la fin ⇥", () => goItem("end"), "Placer la tête de lecture à la fin de cet élément (Maj+Fin)"));
   box.appendChild(field("Tête de lecture", nav));
   const acts = el("div", "row");
   acts.appendChild(btn("✂ Couper ici", splitAtPlayhead));
+  acts.appendChild(btn("⧉ Dupliquer", duplicateSel));
+  acts.appendChild(btn("🗑 Supprimer", deleteSel));
+  box.appendChild(acts);
+}
+function renderFreezeInspector(box, item, m) {
+  box.appendChild(el("h3", "", "Image figée" + (item.fun ? ' <span class="sub-badge">mode fun</span>' : "")));
+  box.appendChild(el("div", "sub", `Image de « ${esc(m.name)} » à ${fmt(item.in || 0)}`));
+  box.appendChild(slider("Durée", 0.5, 60, 0.1, () => item.hold || 3, (v) => { item.hold = v; }, (v) => v.toFixed(1) + " s"));
+  const ck = el("label", "check", `<input type="checkbox" ${item.fx === "sordide" ? "checked" : ""}> Noir et blanc, vignette, zoom lent`);
+  ck.querySelector("input").onchange = (e) => { checkpoint(); if (e.target.checked) item.fx = "sordide"; else delete item.fx; changed(); };
+  box.appendChild(field("Effet", ck));
+  box.appendChild(slider("Fondu au début (depuis le noir)", 0, Math.min(5, (item.hold || 3) / 2), 0.1, () => item.fade_in || 0, (v) => { item.fade_in = v; }, (v) => v.toFixed(1) + " s"));
+  box.appendChild(slider("Fondu à la fin (vers le noir)", 0, Math.min(5, (item.hold || 3) / 2), 0.1, () => item.fade_out || 0, (v) => { item.fade_out = v; }, (v) => v.toFixed(1) + " s"));
+  const acts = el("div", "row");
   acts.appendChild(btn("⧉ Dupliquer", duplicateSel));
   acts.appendChild(btn("🗑 Supprimer", deleteSel));
   box.appendChild(acts);
@@ -1777,6 +1880,7 @@ window.clapEvent = (event, data) => {
   else if (event === "ffmpeg") onFfmpeg(data);
   else if (event === "subs") onSubs(data);
   else if (event === "faces") onFaces(data);
+  else if (event === "fun") onFun(data);
   else if (event === "voice") {
     const m = M(data.media);
     if (m) { m._voices = m._voices || {}; m._voices[data.voice] = data.ready ? true : "fail"; syncMusic(S.playing); }
@@ -1832,6 +1936,11 @@ function bind() {
   $("#bDelete").onclick = deleteSel;
   $("#bText").onclick = addText;
   $("#bSubs").onclick = openSubs;
+  $("#bFun").onclick = () => openFun(S.sel?.type === "clip" ? findSel() : null);
+  $("#funGo").onclick = startFun;
+  $("#funClose").onclick = () => ($("#funDlg").hidden = true);
+  $("#funStop").onclick = () => { api.fun_cancel(); $("#funDlg").hidden = true; };
+  $("#funExample").onclick = () => { $("#funText").value = FUN_EXAMPLE; };
   $("#bCanvas").onclick = openCanvas;
   $("#exCanvas").onclick = openCanvas;
   $("#cvCancel").onclick = () => ($("#canvasDlg").hidden = true);
@@ -1878,6 +1987,7 @@ function bind() {
     const k = e.key.toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
     if (!$("#canvasDlg").hidden) { if (k === "escape") $("#canvasDlg").hidden = true; return; }
+    if (!$("#funDlg").hidden) { if (k === "escape" && !$("#funChoose").hidden) $("#funDlg").hidden = true; return; }
     if (!$("#exportDlg").hidden || !$("#setup").hidden || !$("#subsDlg").hidden || !$("#facesDlg").hidden) {
       if (k === "escape" && !$("#facesChoose").hidden) $("#facesDlg").hidden = true;
       if (k === "escape" && !$("#exChoose").hidden) $("#exportDlg").hidden = true;

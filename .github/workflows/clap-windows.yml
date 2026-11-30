@@ -62,7 +62,10 @@ jobs:
           python tools/visage_de_test.py $mp4
           "CLAP_FACE_VIDEO=$mp4" >> $env:GITHUB_ENV
 
+      # CLAP_REAL_PIPER : le test du mode fun télécharge Piper et une vraie voix française.
       - name: Tests
+        env:
+          CLAP_REAL_PIPER: "1"
         run: python -m pytest -q -rs tests
 
       # Le chargeur fourni tout fait avec PyInstaller est partagé par énormément de logiciels

@@ -296,4 +296,12 @@ button.toggle.on { border-color: var(--accent); color: var(--accent); }
 #cvElems { display: flex; flex-wrap: wrap; gap: 6px; }
 #cvElems button { font-size: 12px; }
 
+/* Mode fun */
+.chips.two { grid-template-columns: repeat(2, 1fr); }
+#funText { min-height: 110px; }
+.stage.vignette::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.75) 100%); }
+.stage .overlay { z-index: 2; }
+.field > label button.small { margin-left: auto; }
+
 [hidden] { display: none !important; }

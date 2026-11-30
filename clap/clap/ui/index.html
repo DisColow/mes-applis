@@ -67,6 +67,7 @@
     <button id="bDelete" title="Supprimer l'élément sélectionné (Suppr)">🗑 Supprimer</button>
     <button id="bText" title="Ajouter un texte à la tête de lecture (T)">T Texte</button>
     <button id="bSubs" title="Créer automatiquement les sous-titres avec Whisper">💬 Sous-titres auto</button>
+    <button id="bFun" title="Mode fun : faux reportage de faits divers sur la vidéo sélectionnée">🎬 Mode fun</button>
     <span class="sep"></span>
     <label class="zoom">Zoom <input type="range" id="zoom" min="0" max="100" value="40"></label>
     <button id="bWaves" class="toggle" title="Afficher ou masquer le son des vidéos dans la frise">〰 Son des vidéos</button>
@@ -232,6 +233,34 @@
     <div class="actions">
       <button id="cvCancel">Annuler</button>
       <button class="primary" id="cvApply">Appliquer</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="funDlg" hidden>
+  <div class="card wide">
+    <div id="funChoose">
+      <h2>🎬 Mode fun : reportage « sordide »</h2>
+      <p class="muted" id="funFor"></p>
+      <div class="field"><label>Texte lu par la voix de reportage <button class="small" id="funExample">Exemple</button></label>
+        <textarea id="funText" rows="5"></textarea></div>
+      <div class="form">
+        <label>Bandeau <input type="text" id="funTitle" placeholder="FAIT DIVERS"></label>
+        <div class="frow"><span>Voix</span><span class="chips two" id="funVoices"></span></div>
+        <div class="frow"><span>Ambiance</span><label class="check"><input type="checkbox" id="funAmbiance" checked> Musique angoissante</label></div>
+        <div class="frow"><span>Image</span><label class="check"><input type="checkbox" id="funEffect" checked> Image figée en noir et blanc, zoom lent</label></div>
+      </div>
+      <p class="muted" id="funNote"></p>
+      <div class="actions">
+        <button id="funClose">Fermer</button>
+        <button class="primary" id="funGo">Générer le reportage</button>
+      </div>
+    </div>
+    <div id="funRun" hidden>
+      <h2>Préparation du reportage…</h2>
+      <div class="progress big"><div id="funBar"></div></div>
+      <p class="muted" id="funRunText"></p>
+      <div class="actions"><button id="funStop">Annuler</button></div>
     </div>
   </div>
 </div>

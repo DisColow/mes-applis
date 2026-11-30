@@ -23,7 +23,8 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | **Taille de la vidéo (la « toile »)** | Bouton **« 📐 1280 × 720 »** en haut à droite (il affiche la taille actuelle), aussi dans le panneau de droite et dans la fenêtre d'export. Il ouvre la fenêtre **Taille de la vidéo** : formats tout faits (comme la 1re vidéo, paysage 16:9, portrait 9:16 pour Shorts/Reels/TikTok, carré, 4:5, 4:3, cinéma 21:9), **taille de ton choix** (cases Largeur et Hauteur, de 16 à 3840 px, bouton ⇄ pour passer de paysage à portrait), ou la taille d'un élément de la frise. Sur chaque vidéo ou photo, « 📐 Prendre sa taille » fait la même chose. Pour chaque élément, « Dans le cadre » : **Entière** (bandes noires), **Remplir** (recadre les bords) ou **Étirer**. |
 | **Volume des pistes** | À gauche de la frise, chaque piste qui fait du son (Vidéo et Son) a son curseur de volume (0 à 200 %) et son bouton 🔊 pour la rendre muette d'un coup, en plus du volume de chaque élément. Pratique pour baisser toute la musique sous les voix. |
 | **Anonymiser : flouter des visages** | Sur une vidéo ou une photo, « 🙈 Flouter des visages » : Clap cherche les visages (8 fois par seconde), les suit quand la personne bouge, et montre une vignette de chaque visage trouvé. On coche ceux à flouter (tous, ou un seul individu), on règle la forme (**ovale qui épouse le visage**, aux bords adoucis, ou rectangle), la taille de la zone et la force du flou (fort = illisible). Le flou suit le visage dans l'aperçu et à l'export ; il est gardé un moment si le visage disparaît brièvement (tête tournée). |
-| **Anonymiser : voix robot** | Sur une vidéo ou un son : voix **Robot**, **Robot grave** ou **Robot aigu** (hauteur changée puis timbre métallique), audible dans l'aperçu et appliquée à l'export. Indépendant du flou : l'un, l'autre ou les deux. Une pastille 🙈 / 🤖 le rappelle dans la frise. |
+| **Anonymiser : voix déguisée** | Sur une vidéo ou un son : voix **Grave**, **Très grave** ou **Aiguë**, comme dans les reportages télé : la hauteur de la voix change (et son timbre avec elle) mais pas le débit, donc la personne devient méconnaissable tout en restant parfaitement compréhensible. Audible dans l'aperçu, appliquée à l'export. Indépendant du flou : l'un, l'autre ou les deux. Une pastille 🙈 / 🤖 le rappelle dans la frise. |
+| **Mode fun : reportage « sordide »** | Bouton « 🎬 Mode fun » (ou « Reportage sordide… » sur une vidéo) : on écrit le texte, un titre de bandeau, on choisit une voix (homme ou femme). Clap fabrique un faux reportage de faits divers : une **voix de synthèse neuronale** (Piper, gratuite, qui tourne sur l'ordinateur) lit le texte avec un ton de reportage (débit posé, pauses, voix « radio »), sur une **musique angoissante** fabriquée par Clap, pendant que la **vidéo choisie est figée en noir et blanc avec un zoom lent** et un bandeau titre façon JT ; **puis la vidéo est jouée**. Tout est ensuite modifiable dans la frise (texte, durée de l'image figée, volumes…). |
 | **Réglages d'une vidéo** | Vitesse (×0,25 à ×4, le son suit sans devenir aigu), volume jusqu'à 200 %, couper le son, fondu depuis / vers le noir. |
 | **Aperçu** | Lecture fluide du montage avec la musique et les textes, image par image avec les flèches. Les formats que l'aperçu ne lit pas (AVI, WMV, son AC3…) sont convertis en arrière-plan en copie légère, **seulement pour l'aperçu** : l'export repart toujours du fichier d'origine. |
 | **Export vidéo** | MP4 (H.264/AAC, se lit partout), MKV ou WebM ; taille d'origine, 4K, 1080p, 720p ou 480p ; qualité rapide / normale / haute. Barre de progression, temps restant, annulation. |
@@ -39,6 +40,7 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | ![Sous-titres](docs/sous-titres.png) **Sous-titres automatiques** : style, langue, précision | ![Reconnaissance](docs/sous-titres-en-cours.png) **Whisper au travail** |
 | ![Un mot par sous-titre](docs/sous-titres-mot.png) **Style « Un mot par sous-titre »** | ![Phrases](docs/sous-titres-phrases.png) **Style « Phrases »**, un sous-titre sélectionné |
 | ![Son séparé](docs/son-separe.png) **Son séparé** de la 1re vidéo, décalé sur la piste Son ; volume des pistes à gauche | ![Portrait](docs/format-portrait.png) **Format portrait 9:16**, vidéo en mode « Remplir » |
+| ![Mode fun](docs/mode-fun.png) **Mode fun** : le texte lu par la voix de reportage | ![Reportage](docs/mode-fun-reportage.png) **Le reportage** : image figée en noir et blanc, bandeau, voix et ambiance |
 | ![Taille de la vidéo](docs/taille-video.png) **Taille de la vidéo** : formats tout faits ou largeur × hauteur au choix | ![Format d'un élément](docs/format-element.png) **Montage à la taille d'un élément** (640 × 480) |
 | | ![Choix des visages](docs/visages-choix.png) **Flouter des visages** : on coche ceux à flouter |
 | ![Rectangle de sélection](docs/selection-rectangle.png) **Glisser dans le vide** : rectangle de sélection | ![Sélection multiple](docs/selection-multiple.png) **7 éléments sélectionnés** : réglages communs |
@@ -69,6 +71,10 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 5. Pour flouter des visages, la première utilisation télécharge le moteur de détection
    (OpenCV et numpy depuis PyPI, ≈ 50 Mo, plus le modèle YuNet de 230 Ko depuis GitHub), une
    seule fois, dans `%LOCALAPPDATA%\Clap\visages`. La recherche se fait sur l'ordinateur.
+6. Pour le mode fun, la première utilisation télécharge la synthèse vocale **Piper** (≈ 20 Mo,
+   depuis GitHub) et la voix choisie (« Tom » ou « Siwis », ≈ 60 Mo, depuis Hugging Face), une
+   seule fois, dans `%LOCALAPPDATA%\Clap\voix`. Les reportages générés (voix et musique) sont
+   rangés dans `%LOCALAPPDATA%\Clap\mode-fun`.
 
 Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, déjà présent).
 
@@ -111,8 +117,10 @@ Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, d
   dans le noir. **Regarde l'aperçu avant de publier** une vidéo anonymisée : la zone floue y est
   visible. Si un passage est raté, agrandis la zone ou coupe ce passage. La zone floue est un
   ovale (ou rectangle) de taille fixe, calée sur la plus grande taille du visage dans la vidéo.
-- Voix robot : elle rend la voix difficile à reconnaître, mais n'est pas une garantie absolue
-  (le débit, les mots et l'accent restent).
+- Voix déguisée : elle rend la voix difficile à reconnaître, mais n'est pas une garantie absolue
+  (le débit, les mots et l'accent restent). « Très grave » est la plus méconnaissable.
+- Mode fun : la voix de synthèse lit bien le français courant ; les noms propres, sigles et
+  nombres peuvent être mal prononcés (écris-les comme ils se disent).
 - Sous-titres automatiques : Whisper tourne sur le processeur (pas sur la carte graphique) ;
   le calage mot à mot est précis à environ un dixième de seconde près. Avec beaucoup de musique
   ou plusieurs personnes qui parlent en même temps, il peut se tromper : chaque sous-titre se
@@ -133,6 +141,7 @@ clap/
 │   ├── ffmpeg_setup.py  téléchargement de FFmpeg au premier lancement
 │   ├── subtitles.py     sous-titres Whisper : téléchargement, reconnaissance, styles
 │   ├── faces.py         visages : téléchargement d'OpenCV, détection YuNet, suivi
+│   ├── fun.py           mode fun : voix de synthèse Piper, ton de reportage, ambiance
 │   ├── selftest.py      auto-test de l'exe compilé (Clap.exe --selftest), lancé par la CI
 │   └── ui/              interface HTML/CSS/JS (aperçu, frise, réglages, export)
 ├── tests/               tests pytest (dont de vrais exports avec FFmpeg)
@@ -159,7 +168,7 @@ Le flou des visages : la vidéo est lue 8 images par seconde, chaque image passe
 détecteur YuNet (OpenCV), et les détections proches d'une image à l'autre forment des pistes
 (un visage qui bouge). À l'export, chaque visage choisi est découpé (`crop`), flouté (`boxblur`),
 détouré en ovale aux bords adoucis (masque `geq` + `alphamerge`) et recollé (`overlay`) ; sa position est mise à jour 15 fois par seconde par un fichier de
-commandes (`sendcmd`). La voix robot : `asetrate` (hauteur) puis `afftfilt` (phase supprimée).
+commandes (`sendcmd`). La voix déguisée : `asetrate` + `atempo` (hauteur changée, même débit), puis une légère compression.
 Sur la CI, une vidéo de test (photo « astronaut », domaine public, qui se déplace) vérifie que
 le visage est trouvé, suivi et vraiment flouté, puis l'exe compilé est lancé en auto-test
 avec un dossier de données vide : il doit télécharger OpenCV lui-même, flouter et exporter. FFmpeg n'est pas inclus dans

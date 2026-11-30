@@ -67,5 +67,9 @@ def run(args: list[str], timeout: float | None = 120) -> subprocess.CompletedPro
                           stdin=subprocess.DEVNULL)
 
 
-def popen(args: list[str], **kw) -> subprocess.Popen:
-    return subprocess.Popen(args, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL, **kw)
+def popen(args: list[str], stdin_pipe: bool = False, **kw) -> subprocess.Popen:
+    if stdin_pipe:  # texte envoyé sur l'entrée standard ; erreurs récupérées
+        kw.setdefault("stdout", subprocess.DEVNULL)
+        kw.setdefault("stderr", subprocess.PIPE)
+    return subprocess.Popen(args, creationflags=NO_WINDOW,
+                            stdin=subprocess.PIPE if stdin_pipe else subprocess.DEVNULL, **kw)

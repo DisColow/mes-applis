@@ -15,6 +15,8 @@ def empty() -> dict:
 
 def clip_length(c: dict, m: dict) -> float:
     """Durée d'un élément sur la frise (après découpe et changement de vitesse)."""
+    if c.get("freeze"):  # image figée d'une vidéo (mode fun)
+        return max(0.1, float(c.get("hold") or 3.0))
     if m.get("kind") == "image":
         return max(0.1, float(c.get("out") or IMAGE_DEFAULT) - float(c.get("in") or 0))
     speed = float(c.get("speed") or 1.0) if m.get("kind") == "video" else 1.0

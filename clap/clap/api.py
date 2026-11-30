@@ -9,7 +9,7 @@ import sys
 import threading
 from pathlib import Path
 
-from . import APP, __version__, faces, ffmpeg_setup, media, project, subtitles, tools
+from . import APP, __version__, faces, ffmpeg_setup, fun, media, project, subtitles, tools
 from .export import AUDIO_FORMATS, VIDEO_FORMATS, ExportError, Exporter
 
 MEDIA_TYPES = ("Médias (" + ";".join("*" + e for e in sorted(media.SUPPORTED_EXT)) + ")",
@@ -36,6 +36,7 @@ class Api:
         self.exporter = Exporter(notify=self._emit)
         self.transcriber = subtitles.Transcriber(notify=self._emit)
         self.analyser = faces.Analyser(notify=self._emit)
+        self.fun = fun.Generator(notify=self._emit, library=self.library)
         self._voices: set = set()
         self._autosave_lock = threading.Lock()
 
@@ -240,6 +241,20 @@ class Api:
                 self._emit("voice", {"media": media_id, "voice": voice, "ready": ok})
             threading.Thread(target=run, daemon=True).start()
         return {"ready": False}
+
+    # --- mode fun ---------------------------------------------------------------------------
+    def fun_status(self) -> dict:
+        return fun.status()
+
+    def fun_generate(self, text: str, voice: str, ambiance: bool) -> dict:
+        try:
+            self.fun.start(text, voice, bool(ambiance))
+            return {"ok": True}
+        except fun.FunError as e:
+            return {"ok": False, "message": str(e)}
+
+    def fun_cancel(self) -> None:
+        self.fun.cancel()
 
     def show_in_folder(self, path: str) -> None:
         if os.name == "nt":

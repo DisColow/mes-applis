@@ -196,7 +196,7 @@ def make_proxy(info: dict) -> Path | None:
 
 
 def voice_path(mid: str, voice: str) -> Path:
-    return cache_dir() / f"{mid}.voix-{voice}.m4a"
+    return cache_dir() / f"{mid}.voix2-{voice}.m4a"  # « 2 » : nouvelles voix
 
 
 def make_voice(info: dict, voice: str) -> Path | None:

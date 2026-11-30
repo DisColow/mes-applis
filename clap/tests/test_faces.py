@@ -59,7 +59,8 @@ def test_choix_des_paquets_windows():
 def test_filtre_voix_robot():
     assert export.voice_filter(None) == "" and export.voice_filter("inconnue") == ""
     f = export.voice_filter("grave")
-    assert "afftfilt" in f and "asetrate=48000*0.72" in f
+    assert "asetrate=48000*0.78" in f and "atempo" in f and "afftfilt" not in f  # compréhensible
+    assert "afftfilt" in export.voice_filter("robot")  # anciens projets
 
 
 def test_zones_floues_suivent_le_visage():
