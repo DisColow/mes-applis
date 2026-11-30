@@ -167,7 +167,27 @@ async function importDialog() {
 }
 
 /* ---------- Format, remplissage, volume des pistes ---------- */
-const FIT_CSS = { remplir: "cover", etirer: "fill" };
+const FIT_CSS = { remplir: "cover", etirer: "fill", suivre: "cover" };
+/* « Suivre le visage » : centre du cadre à l'instant ts de la source (trajet lissé). */
+function followAt(path, ts) {
+  if (!path || !path.length) return [0.5, 0.5];
+  if (ts <= path[0][0]) return [path[0][1], path[0][2]];
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i], b = path[i + 1];
+    if (ts >= a[0] && ts <= b[0]) { const k = b[0] > a[0] ? (ts - a[0]) / (b[0] - a[0]) : 0; return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+  }
+  const z = path[path.length - 1];
+  return [z[1], z[2]];
+}
+/* Décalage de l'image agrandie (en fractions de ce qui dépasse), comme le recadrage de l'export. */
+function followOffset(c, m, ts) {
+  const [W, H] = stageSize();
+  const k = Math.max(W / m.width, H / m.height), SW = m.width * k, SH = m.height * k;
+  const [cx, cy] = followAt(c.follow, ts);
+  const px = SW > W + 1 ? clamp(cx * SW - W / 2, 0, SW - W) / (SW - W) : 0.5;
+  const py = SH > H + 1 ? clamp(cy * SH - H / 2, 0, SH - H) / (SH - H) : 0.5;
+  return [px, py];
+}
 const FORMATS_PRESET = [
   ["auto", "Comme la 1re vidéo", null],
   ["16:9", "Paysage 16:9 (1920 × 1080)", [1920, 1080]],
@@ -253,6 +273,8 @@ function setCanvas(w, h, label) {
   if (!w) delete S.P.canvas; else S.P.canvas = { w: Math.round(w / 2) * 2, h: Math.round(h / 2) * 2, label };
   changed();
   toast(w ? `Format du montage : ${S.P.canvas.w} × ${S.P.canvas.h}` : "Format du montage : comme la 1re vidéo");
+  if (w && h > w && segments().some((sg) => sg.m.kind === "video" && sg.m.width > sg.m.height && sg.c.fit !== "suivre"))
+    setTimeout(() => toast("Astuce : sur une vidéo en paysage, « 🎯 Suivre le visage » (panneau de droite) la recadre automatiquement"), 600);
 }
 function trackVol(k) {
   const t = (S.P.tracks || {})[k] || {};
@@ -323,12 +345,14 @@ function syncVoices(playing) {
   for (const [k, a] of audios) if (k.startsWith("v:") && !want.has(k)) { a.pause(); audios.delete(k); }
 }
 /* Position de l'image de la vidéo dans le cadre de l'aperçu (selon Entière / Remplir / Étirer). */
-function videoRect(c, m) {
+function videoRect(c, m, ts) {
   const st = $("#stage"), SW = st.clientWidth, SH = st.clientHeight;
   const kx0 = SW / m.width, ky0 = SH / m.height;
   let kx, ky;
-  if (c.fit === "etirer") { kx = kx0; ky = ky0; } else { kx = ky = (c.fit === "remplir" ? Math.max : Math.min)(kx0, ky0); }
-  return { x: (SW - m.width * kx) / 2, y: (SH - m.height * ky) / 2, kx, ky };
+  if (c.fit === "etirer") { kx = kx0; ky = ky0; } else { kx = ky = (c.fit === "remplir" || c.fit === "suivre" ? Math.max : Math.min)(kx0, ky0); }
+  let [px, py] = [0.5, 0.5];
+  if (c.fit === "suivre" && c.follow) [px, py] = followOffset(c, m, ts ?? c.in ?? 0);
+  return { x: (SW - m.width * kx) * px, y: (SH - m.height * ky) * py, kx, ky };
 }
 function boxAt(samples, t) {
   const PAD = 0.3, GAP = 1.0;
@@ -350,7 +374,7 @@ function renderBlur() {
   const seg = segAt(S.t);
   if (!seg || !seg.c.blur || !seg.c.blur.tracks?.length || !seg.m.width) return;
   const { c, m } = seg;
-  const r = videoRect(c, m);
+  const r = videoRect(c, m, ts);
   const ts = c.freeze ? (c.in || 0) : (c.in || 0) + (S.t - seg.start) * (c.speed || 1);
   const mg = c.blur.margin ?? 0.35;
   for (const tr of c.blur.tracks) {
@@ -369,9 +393,35 @@ function renderBlur() {
     layer.appendChild(d);
   }
 }
+let facesMode = "blur";
+async function openFollow(item) {
+  const m = M(item.media);
+  facesFor = item.id;
+  facesMode = "follow";
+  if (faceCache[m.id]) return finishFollow();
+  $("#facesDlg").hidden = false;
+  $("#facesRun").hidden = false; $("#facesChoose").hidden = true;
+  $("#facesBar").style.width = "0%"; $("#facesText").textContent = "Recherche du visage à suivre…";
+  const r = await api.faces_analyse(m.id);
+  if (!r.ok) { $("#facesDlg").hidden = true; toast(r.message, true); }
+}
+async function finishFollow() {
+  $("#facesDlg").hidden = true;
+  facesMode = "blur";
+  const item = S.P.clips.find((c) => c.id === facesFor);
+  if (!item) return;
+  const path = await api.faces_follow(item.media);
+  if (!path.length) return toast("Aucun visage trouvé dans cette vidéo : rien à suivre", true);
+  checkpoint();
+  item.fit = "suivre";
+  item.follow = path;
+  changed();
+  toast("Le cadre suit maintenant le visage principal");
+}
 async function openFaces(item) {
   const m = M(item.media);
   facesFor = item.id;
+  facesMode = "blur";
   $("#facesDlg").hidden = false;
   if (faceCache[m.id]) return showFaces(faceCache[m.id]);
   $("#facesRun").hidden = false; $("#facesChoose").hidden = true;
@@ -386,7 +436,8 @@ function onFaces(d) {
     $("#facesText").textContent = d.text;
   } else if (d.state === "done") {
     faceCache[d.media] = d.result;
-    if (!$("#facesDlg").hidden) showFaces(d.result);
+    if (facesMode === "follow") finishFollow();
+    else if (!$("#facesDlg").hidden) showFaces(d.result);
   } else if (d.state === "cancelled") {
     $("#facesDlg").hidden = true;
   } else if (d.state === "error") {
@@ -482,7 +533,10 @@ const GENRES = {
   pub: { icon: "📺", name: "Télé-achat", voice: "vivienne", kicker: "OFFRE EXCEPTIONNELLE", title: "Seulement 19,99 € !",
     example: "Vous en avez assez de vos vidéos ennuyeuses ? Ne cherchez plus ! Voici la solution révolutionnaire qui va changer votre vie. Mais attendez, ce n'est pas tout ! Appelez vite, les stocks sont limités !",
     banner: "pub", bannerLabel: "Bandeau promo jaune", music: "Musique entraînante", fx: "pub", fxLabel: "Couleurs saturées, zoom lent", done: "Pub prête" },
-  asuivre: { icon: "⏸", name: "« À suivre… »", noVoice: true, kicker: "", title: "À SUIVRE…",
+  scratch: { icon: "💿", name: "Arrêt sur image", voice: "remy", kicker: "", title: "Quelques heures plus tôt…", atPlayhead: true,
+    example: "Oui, c'est moi. Vous vous demandez sûrement comment j'en suis arrivé là… Eh bien, pour le comprendre, il faut remonter un peu en arrière.",
+    banner: "card", bannerLabel: "Carton « Quelques heures plus tôt… »", music: "Bruit de disque rayé", fx: "scratch", fxLabel: "Image figée, léger zoom", done: "Arrêt sur image prêt" },
+  asuivre: { icon: "⏸", name: "« À suivre… »", atPlayhead: true, noVoice: true, kicker: "", title: "À SUIVRE…",
     banner: "asuivre", bannerLabel: "Bandeau « À suivre… »", music: "Riff de basse funky", fx: "asuivre", fxLabel: "Image figée en sépia", done: "« À suivre… » prêt" },
 };
 async function openFun(item) {
@@ -517,9 +571,11 @@ function setFunGenre(k, reset) {
   $("#funFxLabel").textContent = G.fxLabel;
   document.querySelectorAll(".fun-voice").forEach((x) => (x.hidden = !!G.noVoice));
   $("#funBanner").onchange();
-  $("#funFor").textContent = G.noVoice
+  $("#funFor").textContent = k === "asuivre"
     ? `« ${sg?.m.name} » se fige à la tête de lecture (${fmt(S.t)}), en sépia, sur un riff funky. La suite de cette vidéo est retirée.`
-    : `Illustration : « ${sg?.m.name} », figée pendant que la voix parle, puis la vidéo est jouée.`;
+    : k === "scratch"
+      ? `« ${sg?.m.name} » se fige à la tête de lecture (${fmt(S.t)}) sur un bruit de disque rayé, ta voix off parle, puis la vidéo repart du début.`
+      : `Illustration : « ${sg?.m.name} », figée pendant que la voix parle, puis la vidéo est jouée.`;
   // Voix conseillée pour le genre (si elle existe).
   if (reset || !funVoice) funVoice = funSt.voices.some((v) => v.id === G.voice) ? G.voice : funSt.default;
   const box = $("#funVoices");
@@ -529,14 +585,16 @@ function setFunGenre(k, reset) {
     b.classList.toggle("on", v.id === funVoice);
     box.appendChild(b);
   }
-  $("#funGo").textContent = G.noVoice ? "Figer la vidéo ici" : "Générer";
+  $("#funGo").textContent = G.atPlayhead ? "Figer la vidéo ici" : "Générer";
   updateFunNote(funSt);
 }
 function updateFunNote(st) {
   if (GENRES[funGenre].noVoice) { $("#funNote").textContent = "Place la tête de lecture au moment où la vidéo doit se figer."; return; }
+  if (GENRES[funGenre].atPlayhead) $("#funNote").textContent = "Place la tête de lecture au moment où la vidéo doit se figer. ";
   const v = st.voices.find((x) => x.id === funVoice);
+  const pre = GENRES[funGenre].atPlayhead ? "Place la tête de lecture au moment où la vidéo doit se figer. " : "";
   if (v && v.online) {
-    $("#funNote").textContent = "Voix naturelle en ligne (gratuite) : il faut une connexion Internet. Sans Internet, choisis une voix « hors ligne ».";
+    $("#funNote").textContent = pre + "Voix naturelle en ligne (gratuite) : il faut Internet.";
     return;
   }
   const need = [];
@@ -546,7 +604,7 @@ function updateFunNote(st) {
 }
 async function startFun() {
   const G = GENRES[funGenre];
-  if (G.noVoice) {
+  if (G.atPlayhead) {
     const sg = segments().find((x) => x.c.id === funFor);
     if (!sg || S.t <= sg.start + 0.2 || S.t >= sg.start + sg.len - 0.05) return toast("Place la tête de lecture sur la vidéo, au moment où elle doit se figer", true);
   }
@@ -562,7 +620,7 @@ function onFun(d) {
     $("#funRunText").textContent = d.text;
   } else if (d.state === "done") {
     $("#funDlg").hidden = true;
-    if (d.genre === "asuivre") applyASuivre(d); else applyFun(d);
+    if (d.genre === "asuivre") applyASuivre(d); else if (d.genre === "scratch") applyScratch(d); else applyFun(d);
   } else if (d.state === "cancelled") {
     $("#funDlg").hidden = true;
   } else if (d.state === "error") {
@@ -599,6 +657,41 @@ function applyFun(d) {
   if (ban) S.P.texts.push(ban);
   // Voix, musique et habillage suivent l'image figée.
   for (const x of [...S.P.music, ...S.P.texts]) if (x.fun || x.auto === "fun") if (!x.lk) relink(x);
+  S.sel = { type: "clip", id: ill.id };
+  changed();
+  seek(start);
+  toast(`${G.done} : appuie sur Espace pour le regarder`);
+}
+/* Mème « arrêt sur image » : un peu avant le moment choisi, scratch, image figée et voix off
+   (« Vous vous demandez sûrement comment j'en suis arrivé là… »), carton, puis toute la vidéo. */
+function applyScratch(d) {
+  const sg = segments().find((x) => x.c.id === funFor);
+  if (!sg) return;
+  const G = GENRES.scratch;
+  checkpoint();
+  const [voice, sc] = addMedia([d.voice, ...(d.ambiance ? [d.ambiance] : [])]);
+  const t = clamp(S.t, sg.start + 0.3, sg.start + sg.len - 0.05);
+  const lead = Math.min(1.5, t - sg.start);
+  const leadClip = { ...JSON.parse(JSON.stringify(sg.c)), id: uid(), in: toLocal(sg, t - lead), out: toLocal(sg, t), fade_out: 0, fun: true };
+  delete leadClip.detached;
+  const hold = Math.round((voice.duration + 1.2) * 100) / 100;
+  const ill = { id: uid(), media: sg.c.media, in: toLocal(sg, t), freeze: true, hold, fit: sg.c.fit, fun: true };
+  if (sg.c.follow) ill.follow = sg.c.follow;
+  if (sg.c.blur) ill.blur = JSON.parse(JSON.stringify(sg.c.blur));
+  if ($("#funEffect").checked) ill.fx = G.fx;
+  const inserted = lead + hold, start = sg.start;
+  for (const mu of S.P.music) if (!mu.lk && (mu.start || 0) >= start - 1e-6) mu.start = (mu.start || 0) + inserted;
+  for (const x of S.P.texts) if (!x.lk && x.start >= start - 1e-6) { x.start += inserted; x.end += inserted; }
+  S.P.clips.splice(sg.i, 0, leadClip, ill);
+  const freezeAt = start + lead;
+  if (sc) S.P.music.push({ id: uid(), media: sc.id, start: Math.max(0, freezeAt - 0.15), in: 0, out: sc.duration, volume: 1, fade_in: 0, fade_out: 0, fun: true });
+  S.P.music.push({ id: uid(), media: voice.id, start: freezeAt + 0.45, in: 0, out: voice.duration, volume: 1.3, fade_in: 0, fade_out: 0, fun: true });
+  if ($("#funBanner").checked) {
+    const back = freezeAt + hold;  // la vidéo repart du début : « Quelques heures plus tôt… »
+    S.P.texts.push({ id: uid(), text: $("#funTitle").value.trim() || G.title, start: back + 0.1, end: back + 2.4, size: 7, x: 0.5, y: 0.88, color: "#ffffff", box: true, auto: "fun" });
+  }
+  changed();
+  for (const x of [...S.P.music, ...S.P.texts]) if ((x.fun || x.auto === "fun") && !x.lk) relink(x);
   S.sel = { type: "clip", id: ill.id };
   changed();
   seek(start);
@@ -728,6 +821,7 @@ const FX_CSS = {  // mêmes effets qu'à l'export (export.FX)
   trailer: ["contrast(1.22) saturate(.8) brightness(.97)", 0.10, "letterbox"],
   pub: ["saturate(1.55) contrast(1.1) brightness(1.04)", 0.06, ""],
   asuivre: ["sepia(1) contrast(1.05)", 0, "vignette"],
+  scratch: ["saturate(.8) contrast(1.08)", 0.05, ""],
 };
 function applyFade(node, seg, off) {
   const fi = Math.min(seg.c.fade_in || 0, seg.len / 2), fo = Math.min(seg.c.fade_out || 0, seg.len / 2);
@@ -735,6 +829,12 @@ function applyFade(node, seg, off) {
   if (fi > 0 && off < fi) k = off / fi;
   if (fo > 0 && off > seg.len - fo) k = Math.min(k, (seg.len - off) / fo);
   node.style.opacity = clamp(k, 0, 1);
+  // « Suivre le visage » : la partie visible de l'image suit le visage principal.
+  if (seg.c.fit === "suivre" && seg.c.follow && seg.m.width) {
+    const ts = isStill(seg) ? (seg.c.in || 0) : (seg.c.in || 0) + off * (seg.c.speed || 1);
+    const [px, py] = followOffset(seg.c, seg.m, ts);
+    node.style.objectPosition = `${(px * 100).toFixed(2)}% ${(py * 100).toFixed(2)}%`;
+  } else node.style.objectPosition = "";
   // Le flou des visages apparaît et disparaît avec le fondu de l'image.
   $("#blurLayer").style.opacity = node.style.opacity;
   // Effets du mode fun : couleurs, zoom lent, habillage (vignette, bandes cinémascope).
@@ -856,7 +956,15 @@ function renderTexts() {
     const d = el("div", "tx " + (boxed ? "box" : "stroke") + (S.sel?.id === x.id ? " sel" : ""));
     // Même règle qu'à l'export : coupé en lignes pour tenir dans l'image, réduit si besoin.
     const fit = fitText(String(x.text), H * (x.size || 8) / 100, W, H, boxed);
-    d.textContent = fit.text;
+    const toks = fit.text.split("\n").map((l) => l.split(" "));
+    if (x.hl && x.words && toks.flat().length === x.words.length) {
+      // Sous-titre animé : le mot prononcé prend la couleur choisie.
+      let n = 0;
+      d.innerHTML = toks.map((line) => line.map((tok) => {
+        const w = x.words[n++], on = S.t >= x.start + w.s && S.t < Math.min(x.end, x.start + w.e);
+        return `<span${on ? ` style="color:${esc(x.hl)}"` : ""}>${esc(tok)}</span>`;
+      }).join(" ")).join("\n");
+    } else d.textContent = fit.text;
     d.style.fontSize = fit.size + "px";
     d.style.color = x.color || "#ffffff";
     const pad = textPad(fit.size, boxed);
@@ -1570,8 +1678,11 @@ function renderInspector() {
   if (!isClip && item.from_video) box.appendChild(el("p", "help", "Son séparé de la vidéo « " + esc(m.name) + " »."));
   if (isClip) {
     const chips = el("div", "chips");
-    for (const [v, n, t] of [[undefined, "Entière", "Toute l'image, avec des bandes noires si la forme est différente"], ["remplir", "Remplir", "Remplit tout le cadre en recadrant les bords"], ["etirer", "Étirer", "Déforme l'image pour remplir le cadre"]]) {
-      const b = btn(n, () => { checkpoint(); if (v) item.fit = v; else delete item.fit; changed(); }, t);
+    for (const [v, n, t] of [[undefined, "Entière", "Toute l'image, avec des bandes noires si la forme est différente"], ["remplir", "Remplir", "Remplit tout le cadre en recadrant les bords"], ["etirer", "Étirer", "Déforme l'image pour remplir le cadre"], ["suivre", "🎯 Suivre le visage", "Remplit le cadre, et le recadrage suit automatiquement le visage principal (idéal pour passer en portrait 9:16)"]]) {
+      const b = btn(n, () => {
+        if (v === "suivre") return openFollow(item);
+        checkpoint(); if (v) item.fit = v; else delete item.fit; changed();
+      }, t);
       if ((item.fit || undefined) === v) b.classList.add("on");
       chips.appendChild(b);
     }
@@ -1672,6 +1783,15 @@ function renderTextInspector(box, x) {
   ck.querySelector("input").onchange = (e) => { checkpoint(); x.box = e.target.checked; changed(); };
   row.appendChild(ck);
   box.appendChild(field("Couleur", row));
+  if (x.words && x.words.length > 1) {
+    const r2 = el("div", "row");
+    const ck2 = el("label", "check", `<input type="checkbox" ${x.hl ? "checked" : ""}> Mot prononcé en couleur`);
+    const hc = el("input"); hc.type = "color"; hc.value = x.hl || "#ffd400";
+    ck2.querySelector("input").onchange = (e) => { checkpoint(); if (e.target.checked) x.hl = hc.value; else delete x.hl; changed(); };
+    hc.oninput = () => { checkpoint("hl" + x.id); x.hl = hc.value; softChange(); };
+    r2.append(ck2, hc);
+    box.appendChild(field("Animation (style TikTok)", r2));
+  }
   const tr = el("div", "row");
   tr.appendChild(btn("Début ici", () => { if (S.t >= x.end) return toast("La tête de lecture est après la fin du texte", true); checkpoint(); x.start = S.t; relink(x); changed(); }));
   tr.appendChild(btn("Fin ici", () => { if (S.t <= x.start) return toast("La tête de lecture est avant le début du texte", true); checkpoint(); x.end = S.t; relink(x); changed(); }));
@@ -2004,6 +2124,10 @@ function selectSubsStyle(id, opts) {
   $("#subsUpper").checked = opts?.upper ?? st.upper;
   $("#subsBox").checked = opts?.box ?? st.box;
   $("#subsPos").value = opts?.pos || "style";
+  // Animation mot à mot : conseillée pour « Quelques mots », sans objet pour « Un mot ».
+  $("#subsHlRow").hidden = id === "mot";
+  $("#subsHl").checked = opts ? !!opts.hl : id === "groupes";
+  if (opts?.hl) $("#subsHlColor").value = opts.hl;
 }
 function updateSubsNote() {
   const m = $("#subsModel").value;
@@ -2016,6 +2140,7 @@ function updateSubsNote() {
 function subsOpts() {
   const pos = $("#subsPos").value;
   const o = { color: $("#subsColor").value, upper: $("#subsUpper").checked, box: $("#subsBox").checked, pos };
+  if ($("#subsHl").checked && subsStyle !== "mot") o.hl = $("#subsHlColor").value;
   if (pos !== "style") o.y = +pos;
   return o;
 }
@@ -2062,7 +2187,10 @@ async function restyleSubs() {
 }
 function subsToAll(x) {
   checkpoint();
-  for (const t of S.P.texts) if (t.auto === "subs") Object.assign(t, { size: x.size, x: x.x, y: x.y, color: x.color, box: x.box });
+  for (const t of S.P.texts) if (t.auto === "subs") {
+    Object.assign(t, { size: x.size, x: x.x, y: x.y, color: x.color, box: x.box });
+    if (x.hl && t.words) t.hl = x.hl; else delete t.hl;
+  }
   changed();
   toast("Style appliqué à tous les sous-titres");
 }

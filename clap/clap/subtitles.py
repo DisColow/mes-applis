@@ -260,8 +260,13 @@ def group(words: list[dict], style: str) -> list[dict]:
         end = max(end, start + 0.15)
         if nxt is not None:
             end = min(end, nxt)
+        # Moment de chaque mot (en secondes depuis le début du sous-titre) : pour les
+        # sous-titres animés, où le mot prononcé s'allume.
+        words_t = [{"t": (w["text"].strip(" ,;:") if st["max_words"] == 1 else w["text"]),
+                    "s": round(max(0.0, w["start"] - start), 3), "e": round(max(0.05, w["end"] - start), 3)}
+                   for w in g]
         out.append({"text": _wrap(text, st["max_chars"], st["lines"]),
-                    "start": round(start, 3), "end": round(end, 3)})
+                    "start": round(start, 3), "end": round(end, 3), "words": words_t})
     return out
 
 
@@ -273,10 +278,14 @@ def build_texts(words: list[dict], style: str, opts: dict | None = None) -> list
     items = []
     for k, g in enumerate(group(words, style)):
         text = g["text"].upper() if upper else g["text"]
-        items.append({"id": f"st{k:05d}", "text": text, "start": g["start"], "end": g["end"],
-                      "size": float(opts.get("size") or st["size"]), "x": 0.5,
-                      "y": float(opts.get("y", st["y"])), "color": opts.get("color") or st["color"],
-                      "box": bool(opts.get("box", st["box"])), "auto": "subs"})
+        item = {"id": f"st{k:05d}", "text": text, "start": g["start"], "end": g["end"],
+                "size": float(opts.get("size") or st["size"]), "x": 0.5,
+                "y": float(opts.get("y", st["y"])), "color": opts.get("color") or st["color"],
+                "box": bool(opts.get("box", st["box"])), "auto": "subs",
+                "words": [{**w, "t": w["t"].upper() if upper else w["t"]} for w in g["words"]]}
+        if opts.get("hl") and st["max_words"] > 1:  # mot prononcé en couleur (style TikTok)
+            item["hl"] = opts["hl"]
+        items.append(item)
     return items
 
 

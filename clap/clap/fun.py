@@ -45,6 +45,7 @@ GENRES = {
     "trailer": {"rate": "-15%", "pitch": "-12Hz", "length": 1.15},
     "pub": {"rate": "+10%", "pitch": "+3Hz", "length": 0.92},
     "asuivre": {},  # pas de voix : juste l'image figée, la musique et le bandeau
+    "scratch": {"rate": "-4%", "pitch": "+0Hz", "length": 1.0},  # voix off posée, un peu blasée
 }
 EDGE_RATE = "-6%"   # ton de reportage : un peu plus posé
 # Ton de reportage : un peu plus lent, pauses marquées entre les phrases.
@@ -314,8 +315,27 @@ def make_music(genre: str, duration: float, out: Path) -> None:
         gtr = ("(1-exp(-400*mod(t,0.5)))*exp(-18*mod(t,0.5))*gte(mod(t,1),0.5)*"
                "(0.07*sin(2*PI*329.63*t)+0.06*sin(2*PI*415.3*t)+0.05*sin(2*PI*493.88*t))")
         _render_music(D, f"{bass}+{gtr}", None, "asoftclip=type=atan,aecho=0.8:0.4:80:0.15", out)
+    elif genre == "scratch":
+        make_scratch(out)
     else:
         raise FunError("Genre inconnu.")
+
+
+def make_scratch(out: Path) -> None:
+    """Bruit de disque rayé (« scratch ») : trois allers-retours rapides du vinyle, puis silence."""
+    def chirp(f0, f1, a, b):
+        return f"between(t,{a},{b})*sin(2*PI*({f0}*(t-{a})+({f1}-{f0})*(t-{a})*(t-{a})/(2*({b}-{a}))))"
+    tone = "+".join(chirp(*c) for c in ((1200, 180, 0, 0.13), (180, 1600, 0.13, 0.26), (1600, 90, 0.26, 0.5)))
+    env = "(1-exp(-400*t))*if(gt(t,0.5),exp(-35*(t-0.5)),1)"
+    r = tools.run([tools.ffmpeg(), "-v", "error", "-y",
+                   "-f", "lavfi", "-i", f"aevalsrc='0.55*({tone})*{env}':s=48000:d=1.2",
+                   "-f", "lavfi", "-i", "anoisesrc=color=white:amplitude=0.5:d=1.2:r=48000",
+                   "-filter_complex",
+                   "[1:a]highpass=f=1200,lowpass=f=6000,volume='if(lt(t,0.5),0.5,0.5*exp(-30*(t-0.5)))':eval=frame[n];"
+                   "[0:a][n]amix=inputs=2:normalize=0,asoftclip=type=tanh,loudnorm=I=-14:TP=-1.5,atrim=duration=1.2",
+                   "-ar", "48000", "-ac", "2", str(out)], timeout=60)
+    if r.returncode != 0:
+        raise FunError("Bruit de disque rayé impossible à fabriquer.")
 
 
 def make_ambiance(duration: float, out: Path) -> None:
@@ -386,6 +406,8 @@ class Generator:
                 self._say(0.97, "Musique…")
                 afile = out_dir() / f"{genre}-{stamp}-musique.wav"
                 make_music(genre, (res["duration"] + 2.5) if genre != "asuivre" else 5.5, afile)
+                if genre == "scratch":
+                    res["scratch"] = True
                 res["ambiance"] = self._library.add(str(afile))
             self._notify("fun", res)
         except Exception as e:  # noqa: BLE001

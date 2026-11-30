@@ -250,6 +250,59 @@ def box_at(samples: list, t: float):
     return samples[-1][1:5]
 
 
+# --- recadrage qui suit le visage -----------------------------------------------------------------
+FOLLOW_STEP = 0.2     # un point du trajet toutes les 0,2 s
+FOLLOW_SMOOTH = 0.8   # lissage : moyenne sur ± 0,8 s (une caméra calme, pas de saccades)
+
+
+def follow_path(tracks: list, duration: float, still: bool = False) -> list:
+    """Trajet du cadre [[t, cx, cy], …] (centre du visage principal, en fractions de l'image).
+
+    Le visage principal est celui qui est le plus grand et le plus longtemps à l'écran ; quand
+    il n'est pas là, on suit le plus grand visage présent, sinon on garde la dernière position.
+    """
+    if not tracks:
+        return []
+    weight = lambda tr: sum(s[3] * s[4] for s in tr["samples"])  # noqa: E731
+    main = max(tracks, key=weight)
+    times = [0.0] if still else [i * FOLLOW_STEP for i in range(int(max(duration, 0) / FOLLOW_STEP) + 2)]
+    raw, last = [], None
+    for t in times:
+        b = box_at(main["samples"], t)
+        if b is None:
+            present = [(box_at(tr["samples"], t), tr) for tr in tracks]
+            present = [(bb, tr) for bb, tr in present if bb is not None]
+            if present:
+                b = max(present, key=lambda p: p[0][2] * p[0][3])[0]
+        if b is not None:
+            last = (b[0] + b[2] / 2, b[1] + b[3] * 0.45)
+        raw.append(last)
+    first = next((r for r in raw if r is not None), (0.5, 0.5))
+    pts, prev = [], first
+    for r in raw:
+        prev = r or prev
+        pts.append(prev)
+    k = max(1, int(FOLLOW_SMOOTH / FOLLOW_STEP))
+    out = []
+    for i, t in enumerate(times):
+        win = pts[max(0, i - k): i + k + 1]
+        out.append([round(t, 2), round(sum(p[0] for p in win) / len(win), 4), round(sum(p[1] for p in win) / len(win), 4)])
+    return out
+
+
+def follow_at(path: list, t: float):
+    """Centre (cx, cy) du cadre à l'instant t de la source (interpolé)."""
+    if not path:
+        return 0.5, 0.5
+    if t <= path[0][0]:
+        return path[0][1], path[0][2]
+    for a, b in zip(path, path[1:]):
+        if a[0] <= t <= b[0]:
+            k = (t - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0
+            return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k
+    return path[-1][1], path[-1][2]
+
+
 # --- analyse d'une vidéo --------------------------------------------------------------------------
 def cache_path(mid: str) -> Path:
     return media_mod.cache_dir() / f"{mid}.visages.json"

@@ -221,6 +221,15 @@ class Api:
         except faces.FaceError as e:
             return {"ok": False, "message": str(e)}
 
+    def faces_follow(self, media_id: str) -> list:
+        """Trajet du cadre qui suit le visage principal (après l'analyse des visages)."""
+        info = self.library.items.get(media_id)
+        f = faces.cache_path(media_id)
+        if not info or not f.exists():
+            return []
+        res = json.loads(f.read_text(encoding="utf-8"))
+        return faces.follow_path(res.get("tracks") or [], float(info.get("duration") or 0), info.get("kind") == "image")
+
     def faces_cancel(self) -> None:
         self.analyser.cancel()
 

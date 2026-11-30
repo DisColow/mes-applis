@@ -1,3 +1,4 @@
+import subprocess
 import json
 import os
 import stat
@@ -180,3 +181,40 @@ def test_export_avec_des_centaines_de_sous_titres(samples, tmp_path):
     import subprocess
     r = subprocess.run(args, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+@needs_ffmpeg
+def test_sous_titre_anime_mot_a_mot(samples, tmp_path):
+    """Le mot prononcé s'allume en jaune à l'export, à sa place dans la phrase."""
+    noir = tmp_path / "noir.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1280x720", "-frames:v", "1", str(noir)], check=True)
+    p = project.empty()
+    p["media"] = [media.probe(str(noir))]
+    p["clips"] = [{"id": "1", "media": p["media"][0]["id"], "in": 0, "out": 3}]
+    words = [{"text": "UN", "start": 0.0, "end": 0.6}, {"text": "DEUX", "start": 0.6, "end": 1.2},
+             {"text": "TROIS", "start": 1.2, "end": 1.8}]
+    item = subtitles.build_texts(words, "groupes", {"hl": "#ffd400", "box": False, "y": 0.5})[0]
+    assert item["hl"] == "#ffd400" and [w["t"] for w in item["words"]] == ["UN", "DEUX", "TROIS"]
+    p["texts"] = [item]
+    lay = export.word_layout(item, 1280, 720, export.default_font())
+    assert [w["t"] for w in lay["words"]] == ["UN", "DEUX", "TROIS"]
+    assert lay["words"][0]["x"] < lay["words"][1]["x"] < lay["words"][2]["x"]
+    out = tmp_path / "anime.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+    def yellow_x(t):  # abscisses des pixels jaunes à l'instant t
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(out), "-frames:v", "1",
+                              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        xs = []
+        for i in range(0, len(raw), 3):
+            rr, gg, bb = raw[i], raw[i + 1], raw[i + 2]
+            if rr > 180 and gg > 160 and bb < 90:
+                xs.append((i // 3) % 1280)
+        return xs
+    x1, x2 = yellow_x(0.9), yellow_x(1.5)
+    assert x1 and x2
+    deux, trois = lay["words"][1]["x"], lay["words"][2]["x"]
+    assert deux - 5 <= min(x1) and max(x1) < trois  # « DEUX » allumé, pas « TROIS »
+    assert min(x2) >= trois - 5                      # puis « TROIS »

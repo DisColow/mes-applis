@@ -173,3 +173,42 @@ def test_flou_suit_le_fondu(face_video, tmp_path):
         return sum(raw) / len(raw)
     assert mean_face(0.05) < 0.15 * mean_face(2.0)   # début du fondu : presque noir, flou compris
     assert mean_face(3.85) < 0.2 * mean_face(2.0)    # fin du fondu vers le noir
+
+
+def test_trajet_du_cadre_lisse():
+    # Un visage qui va de gauche à droite en 4 s, puis disparaît : le cadre le suit, sans à-coup.
+    tr = {"samples": [[i / 8, 0.1 + 0.15 * i / 8, 0.3, 0.1, 0.15] for i in range(33)]}
+    path = faces.follow_path([tr], 6.0)
+    xs = [p[1] for p in path]
+    assert xs[0] < 0.3 and 0.6 < xs[int(4 / faces.FOLLOW_STEP)] < 0.8
+    assert all(b >= a - 1e-6 for a, b in zip(xs, xs[1:]))  # toujours dans le même sens
+    assert xs[-1] == pytest.approx(xs[int(4.5 / faces.FOLLOW_STEP)], abs=0.02)  # garde la position
+    assert faces.follow_at(path, 2.0)[0] == pytest.approx(0.1 + 0.15 * 2 + 0.05, abs=0.06)
+    assert faces.follow_path([], 3) == []
+
+
+@needs_ffmpeg
+def test_recadrage_portrait_qui_suit_le_visage(face_video, tmp_path):
+    """Vidéo paysage → portrait 9:16 : le visage reste au centre alors qu'il traverse l'image."""
+    if not os.environ.get("CLAP_FACE_VIDEO") and not _cv2_available():
+        pytest.skip("OpenCV absent")
+    info = media.probe(str(face_video))
+    res = faces.analyse(info, lambda s, f, t: None)
+    path = faces.follow_path(res["tracks"], info["duration"])
+    p = project.empty()
+    p["media"] = [info]
+    p["canvas"] = {"w": 360, "h": 640}
+    p["clips"] = [{"id": "1", "media": info["id"], "in": 0, "out": 4, "fit": "suivre", "follow": path}]
+    out = tmp_path / "portrait.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+    def center_x(t):  # milieu des pixels qui ne sont pas le fond bleu-gris
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(out), "-frames:v", "1",
+                              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        xs = [(i // 3) % 360 for i in range(0, len(raw), 3)
+              if abs(raw[i] - 51) + abs(raw[i + 1] - 68) + abs(raw[i + 2] - 85) > 60]
+        return sum(xs) / len(xs)
+    for t in (0.6, 2.0, 3.4):
+        assert abs(center_x(t) - 180) < 70, (t, center_x(t))

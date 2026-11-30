@@ -325,11 +325,11 @@ button.toggle.on { border-color: var(--accent); color: var(--accent); }
 .clip.linked .lbl::before { content: "🔗 "; font-size: 10px; }
 
 /* Mode fun : genres */
-.fun-genres { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.fun-genres { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
 .fun-genres button { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; white-space: normal; font-size: 12px; line-height: 1.2; }
 .fun-genres button .ic { font-size: 22px; }
 .fun-genres button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--accent); }
-.card.wide:has(#funGenres) { width: 640px; }
+.card.wide:has(#funGenres) { width: 700px; max-width: calc(100vw - 32px); }
 .stage.letterbox::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
   background: linear-gradient(#000 0 12%, transparent 12% 88%, #000 88%); }
 .form > label.fun-b[hidden], .fun-voice[hidden] { display: none !important; }

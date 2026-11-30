@@ -250,3 +250,14 @@ def test_export_des_genres(samples, tmp_path, fx, style):
                               "format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
         w = 320
         assert max(raw[5 * w:6 * w]) < 30 and max(raw[-6 * w:-5 * w]) < 30
+
+
+@needs_ffmpeg
+def test_bruit_de_disque_raye(tmp_path):
+    out = tmp_path / "scratch.wav"
+    fun.make_music("scratch", 99, out)  # durée fixe : le bruit est court
+    assert duration_of(out) == pytest.approx(1.2, abs=0.05)
+    r = subprocess.run(["ffmpeg", "-i", str(out), "-af", "atrim=0:0.5,volumedetect", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    assert float(r.stderr.split("mean_volume:")[1].split("dB")[0]) > -25  # fort pendant le scratch
+    assert "scratch" in fun.GENRES and "scratch" in export.FX

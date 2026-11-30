@@ -96,9 +96,41 @@ def track_volume(project: dict, track: str) -> float:
         return 1.0
 
 
+def follow_geometry(m: dict, W: int, H: int):
+    """Taille de l'image agrandie pour remplir le cadre (comme « Remplir »)."""
+    sw, sh = float(m.get("width") or W), float(m.get("height") or H)
+    k = max(W / sw, H / sh)
+    SW, SH = max(W, int(round(sw * k / 2)) * 2), max(H, int(round(sh * k / 2)) * 2)
+    return SW, SH
+
+
+def follow_filter(i: int, c: dict, m: dict, W: int, H: int, length: float, speed: float, wd: Path) -> str:
+    """« Suivre le visage » : l'image remplit le cadre et la fenêtre de recadrage suit le
+    visage principal (trajet lissé), mise à jour 15 fois par seconde."""
+    from .faces import follow_at
+    SW, SH = follow_geometry(m, W, H)
+    path, t_in = c.get("follow") or [], float(c.get("in") or 0)
+    still = m.get("kind") == "image" or bool(c.get("freeze"))
+
+    def pos(t_out):
+        ts = t_in if still else t_in + t_out * speed
+        cx, cy = follow_at(path, ts)
+        return (int(min(max(0, cx * SW - W / 2), SW - W)), int(min(max(0, cy * SH - H / 2), SH - H)))
+    x0, y0 = pos(0)
+    cmds = []
+    for k in range(int(length / BLUR_STEP) + 2):
+        t = k * BLUR_STEP
+        x, y = pos(t)
+        cmds.append(f"{t:.3f} crop@f{i} x {x}, crop@f{i} y {y};")
+    f = wd / f"cadre{i}.txt"
+    f.write_text("\n".join(cmds) + "\n", encoding="utf-8")
+    return (f"sendcmd=f={_esc_path(str(f))},scale={SW}:{SH}:eval=frame,setsar=1,"
+            f"crop@f{i}=w={W}:h={H}:x={x0}:y={y0}")
+
+
 def fit_filter(fit: str | None, W: int, H: int) -> str:
     """Mise à la taille du montage : entière (bandes noires), remplir (recadrer) ou étirer."""
-    if fit == "remplir":
+    if fit in ("remplir", "suivre"):
         return (f"scale={W}:{H}:force_original_aspect_ratio=increase:eval=frame,"
                 f"crop={W}:{H},setsar=1")
     if fit == "etirer":
@@ -195,8 +227,11 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
                 src = blur[1]
             if freeze:
                 src = f"{src}trim=end_frame=1,tpad=stop_mode=clone:stop_duration={_f(length + 1)},"
+            fit = fit_filter(c.get("fit"), W, H)
+            if c.get("fit") == "suivre" and c.get("follow"):
+                fit = follow_filter(i, c, m, W, H, length, speed, wd)
             v = (f"{src}setpts=(PTS-STARTPTS)/{speed:.4f},"
-                 f"{fit_filter(c.get('fit'), W, H)},fps={fps:g},"
+                 f"{fit},fps={fps:g},"
                  f"{fx_filter(c.get('fx'), W, H, fps, length)}"
                  f"format=yuv420p,trim=duration={_f(length)}")
             if fin > 0:
@@ -276,6 +311,10 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
                 if t.get("kind") == "bandeau":
                     chain.extend(bandeau_filters(t, k, W, H, font, wd))
                     continue
+                animated = word_filters(t, k, W, H, font, wd)
+                if animated:  # sous-titre animé : le mot prononcé s'allume
+                    chain.extend(animated)
+                    continue
                 tf = wd / f"texte{k}.txt"
                 s, e = float(t.get("start") or 0), float(t.get("end") or 0)
                 size = max(8, int(round(H * float(t.get("size") or 8) / 100)))
@@ -346,6 +385,7 @@ FX = {
                 "drawbox=x=0:y=0:w=iw:h=ih*0.12:color=black:t=fill,"
                 "drawbox=x=0:y=ih*0.88:w=iw:h=ih*0.12:color=black:t=fill"),
     "pub": ("eq=saturation=1.55:contrast=1.1:brightness=0.04", 0.06, ""),
+    "scratch": ("eq=saturation=0.8:contrast=1.08", 0.05, ""),  # arrêt sur image du mème
     "asuivre": ("colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131,"
                 "vignette=angle=PI/4", 0.0, ""),
 }
@@ -559,6 +599,69 @@ def bandeau_filters(t: dict, k: int, W: int, H: int, font: str, wd: Path) -> lis
         f.append(f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(kf))}:expansion=none"
                  f":fontsize={L['k_size']}:fontcolor={k_ink}"
                  f":x={L['left'] + L['k_pad_x']}:y={L['k_top'] + L['k_pad_y']}{on}")
+    return f
+
+
+def word_layout(t: dict, W: int, H: int, font_path: str | None, width=None):
+    """Position de chaque mot d'un sous-titre animé (mêmes règles que l'aperçu).
+
+    Renvoie None si le texte ne correspond plus à ses mots (texte modifié à la main)."""
+    words = t.get("words") or []
+    if not t.get("hl") or not words:
+        return None
+    width = width or _measure(font_path)
+    boxed = t.get("box", True) is not False
+    size = max(8, int(round(H * float(t.get("size") or 8) / 100)))
+    text, size = fit_text(str(t["text"]), size, W, H, font_path, boxed, width=width)
+    lines = [line.split(" ") for line in text.split("\n")]
+    if sum(len(line) for line in lines) != len(words):
+        return None
+    pad = text_pad(size, boxed)
+    adv = 1.2 * size
+    widths = [width(" ".join(line), size) for line in lines]
+    block_w, block_h = max(widths), len(lines) * adv
+    x0 = pad + (W - block_w - 2 * pad) * float(t.get("x", 0.5))
+    y0 = pad + (H - block_h - 2 * pad) * float(t.get("y", 0.85))
+    try:
+        from PIL import ImageFont
+        asc, desc = ImageFont.truetype(font_path, size).getmetrics()
+        fh = asc + desc
+    except Exception:  # noqa: BLE001
+        fh = size * 1.17
+    out, n = [], 0
+    for i, line in enumerate(lines):
+        lx = x0 + (block_w - widths[i]) / 2
+        for j, tok in enumerate(line):
+            dx = width(" ".join(line[:j]) + " ", size) if j else 0.0
+            w = words[n]
+            out.append({"t": tok, "x": int(round(lx + dx)), "y": int(round(y0 + i * adv + (adv - fh) / 2)),
+                        "s": float(w.get("s", 0)), "e": float(w.get("e", 0))})
+            n += 1
+    return {"size": size, "pad": pad, "boxed": boxed, "words": out,
+            "box": (int(round(x0 - pad)), int(round(y0 - pad)), int(round(block_w + 2 * pad)), int(round(block_h + 2 * pad)))}
+
+
+def word_filters(t: dict, k: int, W: int, H: int, font: str, wd: Path) -> list[str]:
+    L = word_layout(t, W, H, font)
+    if not L:
+        return []
+    S, E = float(t.get("start") or 0), float(t.get("end") or 0)
+    size, color, hl = L["size"], _color(t.get("color")), _color(t.get("hl"))
+    f = []
+    if L["boxed"]:
+        bx, by, bw, bh = L["box"]
+        f.append(f"drawbox=x={bx}:y={by}:w={bw}:h={bh}:color=black@0.45:t=fill:enable='between(t,{S:.3f},{E:.3f})'")
+    edge = "" if L["boxed"] else f":borderw={max(1, size // 18)}:bordercolor=black@0.8"
+    for n, w in enumerate(L["words"]):
+        tf = wd / f"mot{k}_{n}.txt"
+        tf.write_text(w["t"], encoding="utf-8", newline="\n")
+        a, b = S + w["s"], min(E, S + w["e"])
+        base = (f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(tf))}:expansion=none"
+                f":fontsize={size}:x={w['x']}:y={w['y']}{edge}")
+        # En blanc pendant tout le sous-titre, sauf quand il est prononcé : alors en couleur.
+        f.append(f"{base}:fontcolor={color}:enable='between(t,{S:.3f},{E:.3f})*not(between(t,{a:.3f},{b:.3f}))'")
+        if b > a:
+            f.append(f"{base}:fontcolor={hl}:enable='between(t,{a:.3f},{b:.3f})'")
     return f
 
 
