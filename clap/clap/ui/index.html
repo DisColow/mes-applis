@@ -245,7 +245,9 @@
       <div class="field"><label>Texte lu par la voix de reportage <button class="small" id="funExample">Exemple</button></label>
         <textarea id="funText" rows="5"></textarea></div>
       <div class="form">
-        <label>Bandeau <input type="text" id="funTitle" placeholder="FAIT DIVERS"></label>
+        <div class="frow"><span>Bandeau JT</span><label class="check"><input type="checkbox" id="funBanner" checked> Afficher un bandeau façon journal télévisé</label></div>
+        <label class="fun-b">Étiquette rouge <input type="text" id="funKicker" placeholder="FAIT DIVERS"></label>
+        <label class="fun-b">Titre <input type="text" id="funTitle" placeholder="Drame à la plage : les voisins sous le choc"></label>
         <div class="frow"><span>Voix</span><span class="chips two" id="funVoices"></span></div>
         <div class="frow"><span>Ambiance</span><label class="check"><input type="checkbox" id="funAmbiance" checked> Musique angoissante</label></div>
         <div class="frow"><span>Image</span><label class="check"><input type="checkbox" id="funEffect" checked> Image figée en noir et blanc, zoom lent</label></div>

@@ -350,7 +350,7 @@ function renderBlur() {
   if (!seg || !seg.c.blur || !seg.c.blur.tracks?.length || !seg.m.width) return;
   const { c, m } = seg;
   const r = videoRect(c, m);
-  const ts = (c.in || 0) + (S.t - seg.start) * (c.speed || 1);
+  const ts = c.freeze ? (c.in || 0) : (c.in || 0) + (S.t - seg.start) * (c.speed || 1);
   const mg = c.blur.margin ?? 0.35;
   for (const tr of c.blur.tracks) {
     const smp = tr.samples || [];
@@ -398,7 +398,7 @@ function showFaces(res) {
   if (!item) { $("#facesDlg").hidden = true; return; }
   const m = M(item.media);
   $("#facesRun").hidden = true; $("#facesChoose").hidden = false;
-  const a = item.in || 0, b = m.kind === "image" ? 1e9 : (item.out ?? m.duration);
+  const a = item.in || 0, b = m.kind === "image" ? 1e9 : item.freeze ? a : (item.out ?? m.duration);
   // Seulement les visages présents dans l'extrait utilisé.
   const tracks = res.tracks.filter((t) => m.kind === "image" || (t.end >= a - 0.3 && t.start <= b + 0.3));
   const chosen = new Set((item.blur?.tracks || []).map((t) => t.id));
@@ -481,7 +481,10 @@ async function openFun(item) {
     b.classList.toggle("on", v.id === funVoice);
     box.appendChild(b);
   }
-  $("#funTitle").value = $("#funTitle").value || "FAIT DIVERS";
+  $("#funKicker").value = $("#funKicker").value || "FAIT DIVERS";
+  const syncBanner = () => document.querySelectorAll(".fun-b").forEach((x) => (x.hidden = !$("#funBanner").checked));
+  $("#funBanner").onchange = syncBanner;
+  syncBanner();
   $("#funText").placeholder = FUN_EXAMPLE;
   $("#funFor").textContent = `Illustration : « ${sg.m.name} », puis la vidéo est jouée.`;
   updateFunNote(st);
@@ -528,12 +531,16 @@ function applyFun(d) {
   for (const mu of S.P.music) if ((mu.start || 0) >= start - 1e-6) mu.start = (mu.start || 0) + L;
   for (const x of S.P.texts) if (x.start >= start - 1e-6) { x.start += L; x.end += L; }
   const ill = { id: uid(), media: sg.c.media, in: sg.c.in || 0, freeze: true, hold: L, fit: sg.c.fit, fun: true };
+  // L'anonymisation de la vidéo s'applique aussi à son image figée (flou des visages).
+  if (sg.c.blur) ill.blur = JSON.parse(JSON.stringify(sg.c.blur));
   if ($("#funEffect").checked) ill.fx = "sordide";
   S.P.clips.splice(sg.i, 0, ill);
   S.P.music.push({ id: uid(), media: voice.id, start, in: 0, out: voice.duration, volume: 1.3, fade_in: 0, fade_out: 0, fun: true });
   if (amb) S.P.music.push({ id: uid(), media: amb.id, start, in: 0, out: amb.duration, volume: 0.55, fade_in: 0, fade_out: 0, fun: true });
-  const title = $("#funTitle").value.trim();
-  if (title) S.P.texts.push({ id: uid(), text: title.toUpperCase(), start: start + 0.4, end: start + L - 0.2, size: 5, x: 0.06, y: 0.9, color: "#ffffff", box: true, auto: "fun" });
+  if ($("#funBanner").checked) {
+    const title = $("#funTitle").value.trim() || $("#funTitle").placeholder;
+    S.P.texts.push({ id: uid(), kind: "bandeau", text: title, kicker: $("#funKicker").value.trim(), start: start + 0.4, end: start + L - 0.2, auto: "fun" });
+  }
   S.sel = { type: "clip", id: ill.id };
   changed();
   seek(start);
@@ -638,6 +645,7 @@ function applyFade(node, seg, off) {
   const fx = seg.c.fx === "sordide";
   node.style.filter = fx ? "grayscale(.88) contrast(1.25) brightness(.85)" : "";
   node.style.transform = fx ? `scale(${1 + 0.12 * clamp(off / seg.len, 0, 1)})` : "";
+  $("#blurLayer").style.transform = node.style.transform;  // le flou suit le zoom lent
   $("#stage").classList.toggle("vignette", fx);
 }
 function preloadNext(seg) {
@@ -745,6 +753,7 @@ function renderTexts() {
   for (const x of S.P.texts) {
     if (!(S.t >= x.start && S.t < x.end) && !(S.sel?.id === x.id && !S.playing)) continue;
     if (!String(x.text || "").trim()) continue;
+    if (x.kind === "bandeau") { layer.appendChild(bandeauEl(x, W, H)); continue; }
     const boxed = x.box !== false;
     const d = el("div", "tx " + (boxed ? "box" : "stroke") + (S.sel?.id === x.id ? " sel" : ""));
     // Même règle qu'à l'export : coupé en lignes pour tenir dans l'image, réduit si besoin.
@@ -760,6 +769,37 @@ function renderTexts() {
     d.style.left = pad + (W - d.offsetWidth - 2 * pad) * xx + "px";
     d.style.top = pad + (H - d.offsetHeight - 2 * pad) * yy + "px";
   }
+}
+/* Bandeau JT : même mise en page qu'à l'export (export.bandeau_layout). */
+function bandeauEl(x, W, H) {
+  const s = Math.min(H / 720, W / 1280 * 1.4);
+  const tSize0 = Math.max(10, Math.round(34 * s)), kSize = Math.max(8, Math.round(22 * s));
+  const padX = Math.round(22 * s), padY = Math.round(12 * s), kPadX = Math.round(14 * s), kPadY = Math.round(7 * s);
+  const stripe = Math.max(3, Math.round(8 * s)), left = Math.round(W * 0.05);
+  const maxTextW = W * 0.9 - stripe - 2 * padX;
+  const fit = fitText(String(x.text).toUpperCase(), tSize0, Math.floor(maxTextW / TEXT_MAX_W) + 1, H, false);
+  const lines = fit.text.split("\n");
+  const textW = Math.max(...lines.map((l) => textWidth(l, fit.size)));
+  const tH = Math.round(lines.length * fit.size * 1.18 + 2 * padY), tW = Math.round(stripe + 2 * padX + textW);
+  const tTop = Math.round(H * 0.9) - tH;
+  const d = el("div", "bandeau" + (S.sel?.id === x.id ? " sel" : "") + (S.t >= x.start && S.t < x.end ? "" : " dim"));
+  Object.assign(d.style, { left: 0, top: 0, width: W + "px", height: H + "px" });
+  const bar = el("div", "bar");
+  bar.textContent = fit.text;
+  Object.assign(bar.style, { left: left + "px", top: tTop + "px", width: tW + "px", height: tH + "px", fontSize: fit.size + "px",
+    padding: `${padY}px ${padX}px ${padY}px ${stripe + padX}px`, boxSizing: "border-box" });
+  bar.style.setProperty("--stripe", stripe + "px");
+  d.appendChild(bar);
+  const kick = String(x.kicker || "").trim().toUpperCase();
+  if (kick) {
+    const kH = Math.round(kSize * 1.2 + 2 * kPadY);
+    const k = el("div", "kick");
+    k.textContent = kick;
+    Object.assign(k.style, { left: left + "px", top: tTop - kH + "px", height: kH + "px", fontSize: kSize + "px",
+      padding: `${kPadY}px ${kPadX}px`, boxSizing: "border-box" });
+    d.appendChild(k);
+  }
+  return d;
 }
 const TEXT_MAX_W = 0.92, TEXT_MAX_H = 0.85;
 const textPad = (size, boxed) => (boxed ? Math.max(4, size / 4) : Math.max(1, size / 18));
@@ -1410,6 +1450,7 @@ function renderFreezeInspector(box, item, m) {
   const ck = el("label", "check", `<input type="checkbox" ${item.fx === "sordide" ? "checked" : ""}> Noir et blanc, vignette, zoom lent`);
   ck.querySelector("input").onchange = (e) => { checkpoint(); if (e.target.checked) item.fx = "sordide"; else delete item.fx; changed(); };
   box.appendChild(field("Effet", ck));
+  anonSection(box, item, true, { ...m, has_audio: false });
   box.appendChild(slider("Fondu au début (depuis le noir)", 0, Math.min(5, (item.hold || 3) / 2), 0.1, () => item.fade_in || 0, (v) => { item.fade_in = v; }, (v) => v.toFixed(1) + " s"));
   box.appendChild(slider("Fondu à la fin (vers le noir)", 0, Math.min(5, (item.hold || 3) / 2), 0.1, () => item.fade_out || 0, (v) => { item.fade_out = v; }, (v) => v.toFixed(1) + " s"));
   const acts = el("div", "row");
@@ -1441,6 +1482,7 @@ function setEdgeAtPlayhead(item, edge) {
   changed(); seek(S.t);
 }
 function renderTextInspector(box, x) {
+  if (x.kind === "bandeau") return renderBandeauInspector(box, x);
   box.appendChild(el("h3", "", "Texte" + (x.auto === "subs" ? '<span class="sub-badge">sous-titre auto</span>' : "")));
   box.appendChild(el("div", "sub", x.auto === "subs" ? "Créé par Whisper : corrige le texte si besoin" : "Affiché par-dessus la vidéo"));
   const ta = el("textarea");
@@ -1486,6 +1528,25 @@ function renderTextInspector(box, x) {
     all.appendChild(btn("Supprimer tous", deleteAllSubs, "Supprimer tous les sous-titres automatiques"));
     box.appendChild(all);
   }
+}
+function renderBandeauInspector(box, x) {
+  box.appendChild(el("h3", "", "Bandeau JT" + (x.auto === "fun" ? ' <span class="sub-badge">mode fun</span>' : "")));
+  box.appendChild(el("div", "sub", "Étiquette rouge et titre, en bas à gauche, comme au journal télévisé"));
+  const k = el("input"); k.type = "text"; k.value = x.kicker || ""; k.placeholder = "FAIT DIVERS (vide : sans étiquette)";
+  k.oninput = () => { checkpoint("bk" + x.id); x.kicker = k.value; softChange(); };
+  box.appendChild(field("Étiquette rouge", k));
+  const ta = el("textarea"); ta.value = x.text || "";
+  ta.oninput = () => { checkpoint("bt" + x.id); x.text = ta.value; softChange(); };
+  ta.onblur = () => renderTimeline();
+  box.appendChild(field("Titre", ta));
+  const tr = el("div", "row");
+  tr.appendChild(btn("Début ici", () => { if (S.t >= x.end) return toast("La tête de lecture est après la fin du bandeau", true); checkpoint(); x.start = S.t; changed(); }));
+  tr.appendChild(btn("Fin ici", () => { if (S.t <= x.start) return toast("La tête de lecture est avant le début du bandeau", true); checkpoint(); x.end = S.t; changed(); }));
+  box.appendChild(field(`Affiché de ${fmt(x.start)} à ${fmt(x.end)}`, tr));
+  const acts = el("div", "row");
+  acts.appendChild(btn("⧉ Dupliquer", duplicateSel));
+  acts.appendChild(btn("🗑 Retirer le bandeau", deleteSel));
+  box.appendChild(acts);
 }
 function renderProjectInfo(box) {
   box.appendChild(el("h3", "", "Montage"));

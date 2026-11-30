@@ -272,6 +272,9 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
         if texts and font:
             chain = []
             for k, t in enumerate(texts):
+                if t.get("kind") == "bandeau":
+                    chain.extend(bandeau_filters(t, k, W, H, font, wd))
+                    continue
                 tf = wd / f"texte{k}.txt"
                 s, e = float(t.get("start") or 0), float(t.get("end") or 0)
                 size = max(8, int(round(H * float(t.get("size") or 8) / 100)))
@@ -391,7 +394,8 @@ def blur_boxes(tracks: list, margin: float, sw: int, sh: int, t0: float, dur: fl
         steps = 1 if still else int(dur / BLUR_STEP) + 2
         for k in range(steps):
             t = k * BLUR_STEP
-            b = samples[0][1:5] if still else box_at(samples, t0 + t)
+            # Photo ou image figée : la position du visage à l'instant affiché, fixe.
+            b = (box_at(samples, t0) or samples[0][1:5]) if still else box_at(samples, t0 + t)
             if b is None:
                 pos.append((t, None, None))
                 continue
@@ -412,7 +416,7 @@ def blur_chain(i: int, c: dict, m: dict, src: str, dur: float, wd: Path):
         return None
     oval = bl.get("shape", "ovale") != "rectangle"
     boxes = blur_boxes(tracks, float(bl.get("margin", 0.35)) + (0.1 if oval else 0), sw, sh,
-                       float(c.get("in") or 0), dur, m.get("kind") == "image")
+                       float(c.get("in") or 0), dur, m.get("kind") == "image" or bool(c.get("freeze")))
     if not boxes:
         return None
     lines, cmds = [], []
@@ -471,6 +475,62 @@ def ffmpeg_major() -> int:
             pass
         _FF_MAJOR[exe] = major
     return _FF_MAJOR[exe]
+
+
+# --- Bandeau façon journal télévisé ------------------------------------------------------------
+JT_RED = "0xd7141a"
+
+
+def bandeau_layout(title: str, kicker: str, W: int, H: int, font_path: str | None = None, width=None) -> dict:
+    """Mise en page du bandeau (en pixels), partagée par les tests ; l'aperçu fait la même chose.
+
+    En bas à gauche : une étiquette rouge (« FAIT DIVERS ») posée sur une barre blanche qui
+    porte le titre en noir, avec un filet rouge à gauche.
+    """
+    width = width or _measure(font_path)
+    s = min(H / 720, W / 1280 * 1.4)  # échelle : 1 en 720p (et pas trop grand en portrait)
+    t_size = max(10, int(round(34 * s)))
+    k_size = max(8, int(round(22 * s)))
+    pad_x, pad_y = int(round(22 * s)), int(round(12 * s))
+    k_pad_x, k_pad_y = int(round(14 * s)), int(round(7 * s))
+    stripe = max(3, int(round(8 * s)))
+    left = int(round(W * 0.05))
+    max_text_w = W * 0.9 - stripe - 2 * pad_x
+    text, t_size = fit_text(title.upper(), t_size, int(max_text_w / TEXT_MAX_W) + 1, H, font_path, boxed=False,
+                            width=width)
+    lines = text.split("\n")
+    text_w = max(width(line, t_size) for line in lines)
+    t_h = int(round(len(lines) * t_size * 1.18 + 2 * pad_y))
+    t_w = int(round(stripe + 2 * pad_x + text_w))
+    t_top = int(round(H * 0.9)) - t_h
+    k_text = kicker.upper().strip()
+    k_w = int(round(width(k_text, k_size) + 2 * k_pad_x)) if k_text else 0
+    k_h = int(round(k_size * 1.2 + 2 * k_pad_y)) if k_text else 0
+    return {"left": left, "title": text, "t_size": t_size, "t_top": t_top, "t_w": t_w, "t_h": t_h,
+            "stripe": stripe, "pad_x": pad_x, "pad_y": pad_y, "kicker": k_text, "k_size": k_size,
+            "k_w": k_w, "k_h": k_h, "k_top": t_top - k_h, "k_pad_x": k_pad_x, "k_pad_y": k_pad_y}
+
+
+def bandeau_filters(t: dict, k: int, W: int, H: int, font: str, wd: Path) -> list[str]:
+    L = bandeau_layout(str(t.get("text", "")), str(t.get("kicker", "")), W, H, font)
+    s, e = float(t.get("start") or 0), float(t.get("end") or 0)
+    on = f":enable='between(t,{s:.3f},{e:.3f})'"
+    f = [f"drawbox=x={L['left']}:y={L['t_top']}:w={L['t_w']}:h={L['t_h']}:color=white@0.96:t=fill{on}",
+         f"drawbox=x={L['left']}:y={L['t_top']}:w={L['stripe']}:h={L['t_h']}:color={JT_RED}@1:t=fill{on}"]
+    tf = wd / f"bandeau{k}.txt"
+    tf.write_text(L["title"], encoding="utf-8")
+    align = ":text_align=L" if ffmpeg_major() >= 6 else ""
+    f.append(f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(tf))}:expansion=none"
+             f":fontsize={L['t_size']}:fontcolor=0x111111:line_spacing={int(L['t_size'] * 0.18)}{align}"
+             f":x={L['left'] + L['stripe'] + L['pad_x']}:y={L['t_top'] + L['pad_y']}{on}")
+    if L["kicker"]:
+        kf = wd / f"etiquette{k}.txt"
+        kf.write_text(L["kicker"], encoding="utf-8")
+        f.append(f"drawbox=x={L['left']}:y={L['k_top']}:w={L['k_w']}:h={L['k_h']}:color={JT_RED}@1:t=fill{on}")
+        f.append(f"drawtext=fontfile={_esc_path(font)}:textfile={_esc_path(str(kf))}:expansion=none"
+                 f":fontsize={L['k_size']}:fontcolor=white"
+                 f":x={L['left'] + L['k_pad_x']}:y={L['k_top'] + L['k_pad_y']}{on}")
+    return f
 
 
 TEXT_MAX_W = 0.92   # un texte occupe au plus 92 % de la largeur de l'image…

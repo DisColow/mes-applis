@@ -304,4 +304,13 @@ button.toggle.on { border-color: var(--accent); color: var(--accent); }
 .stage .overlay { z-index: 2; }
 .field > label button.small { margin-left: auto; }
 
+/* Bandeau façon journal télévisé (mêmes proportions qu'à l'export) */
+.bandeau { position: absolute; font-family: "Segoe UI", sans-serif; font-weight: 700; line-height: 1.18; }
+.bandeau .kick { position: absolute; background: #d7141a; color: #fff; white-space: pre; line-height: 1.2; }
+.bandeau .bar { position: absolute; background: rgba(255,255,255,.96); color: #111; white-space: pre; }
+.bandeau .bar::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--stripe); background: #d7141a; }
+.bandeau.sel .bar { outline: 1px dashed var(--accent); outline-offset: 2px; }
+.bandeau.dim { opacity: .45; }
+.form > label.fun-b[hidden] { display: none; }
+
 [hidden] { display: none !important; }

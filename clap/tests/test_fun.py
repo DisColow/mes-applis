@@ -121,3 +121,57 @@ def test_vraie_voix_de_reportage(tmp_path):
                        capture_output=True, text=True)
     mean = float(r.stderr.split("mean_volume:")[1].split("dB")[0])
     assert mean > -35, mean  # la voix est bien là (pas du silence)
+
+
+def test_bandeau_reste_dans_l_image():
+    width = lambda t, size: 0.6 * size * len(t)
+    for W, H in ((1280, 720), (1920, 1080), (720, 1280)):
+        L = export.bandeau_layout("Un titre vraiment très long pour un bandeau de journal télévisé du soir",
+                                  "Fait divers", W, H, width=width)
+        assert L["left"] + L["t_w"] <= W * 0.96
+        assert L["k_top"] >= 0 and L["t_top"] + L["t_h"] <= H
+        assert L["kicker"] == "FAIT DIVERS" and L["k_w"] < L["t_w"] + W
+        assert L["title"] == L["title"].upper()
+    assert export.bandeau_layout("Titre", "", 1280, 720, width=width)["k_h"] == 0  # sans étiquette
+
+
+@needs_ffmpeg
+def test_image_figee_floutee_et_bandeau(face_video, tmp_path):
+    """Mode fun : l'image figée garde le flou du visage, et le bandeau s'exporte."""
+    from clap import faces
+    if not os.environ.get("CLAP_FACE_VIDEO"):
+        try:
+            faces._import_cv2(install=False)
+        except faces.FaceError:
+            pytest.skip("OpenCV absent")
+    info = media.probe(str(face_video))
+    tr = faces.analyse(info, lambda s, f, t: None)["tracks"][0]
+    p = project.empty()
+    p["media"] = [info]
+    blur = {"tracks": [tr], "margin": 0.35}
+    p["clips"] = [{"id": "f", "media": info["id"], "in": 2.0, "freeze": True, "hold": 3, "fx": "sordide", "blur": blur},
+                  {"id": "c", "media": info["id"], "in": 0, "out": 4, "blur": blur}]
+    p["texts"] = [{"id": "b", "kind": "bandeau", "text": "Drame à la plage", "kicker": "Fait divers", "start": 0.2, "end": 2.8}]
+    out = tmp_path / "fun.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+    def gray(t, x, y, w, h):
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(out), "-frames:v", "1",
+                            "-vf", f"crop={w}:{h}:{x}:{y},format=gray", "-f", "rawvideo", "-"],
+                           capture_output=True, check=True)
+        return r.stdout
+    # Visage de l'image figée (au début, avant le zoom) : flou = peu de détails.
+    b = faces.box_at(tr["samples"], 2.0)
+    face = gray(0.1, int(b[0] * 1280), int(b[1] * 720), int(b[2] * 1280), int(b[3] * 720))
+    detail = sum(abs(face[i] - face[i + 1]) for i in range(len(face) - 1)) / len(face)
+    assert detail < 6, detail
+    # Bandeau : barre blanche en bas à gauche, étiquette rouge au-dessus.
+    L = export.bandeau_layout("Drame à la plage", "Fait divers", 1280, 720, export.default_font())
+    bar = gray(1.0, L["left"] + L["t_w"] - 6, L["t_top"] + 2, 4, 4)
+    assert min(bar) > 200  # blanc
+    rgb = subprocess.run(["ffmpeg", "-v", "error", "-ss", "1.0", "-i", str(out), "-frames:v", "1", "-vf",
+                          f"crop=2:2:{L['left'] + L['k_w'] - 4}:{L['k_top'] + 2}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                         capture_output=True, check=True).stdout
+    assert rgb[0] > 150 and rgb[1] < 80 and rgb[2] < 80  # rouge
