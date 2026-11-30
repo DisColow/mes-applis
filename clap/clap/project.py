@@ -10,7 +10,7 @@ IMAGE_DEFAULT = 4.0
 
 
 def empty() -> dict:
-    return {"format": FORMAT, "media": [], "clips": [], "music": [], "texts": []}
+    return {"format": FORMAT, "media": [], "clips": [], "music": [], "texts": [], "overlays": []}
 
 
 def clip_length(c: dict, m: dict) -> float:
@@ -50,7 +50,7 @@ def normalize(data: dict) -> dict:
     p["media"] = [m for m in data.get("media", []) if isinstance(m, dict) and m.get("id")
                   and m.get("path")]
     ids = {m["id"] for m in p["media"]}
-    for key in ("clips", "music"):
+    for key in ("clips", "music", "overlays"):
         p[key] = [c for c in data.get(key, []) if isinstance(c, dict) and c.get("media") in ids]
     p["texts"] = [t for t in data.get("texts", []) if isinstance(t, dict)]
     for k, v in data.items():  # réglages de l'interface (zoom…), gardés tels quels

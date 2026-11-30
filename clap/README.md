@@ -17,6 +17,7 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | **Piste Vidéo** | Vidéos et photos bout à bout. On les réordonne en les faisant glisser. Une photo dure 4 s par défaut (réglable). |
 | **Couper** | Placer la tête de lecture puis `S` (ou « ✂ Couper ») pour couper en deux, ou tirer les bords d'un élément pour en raccourcir le début ou la fin. Boutons « Début ici » / « Fin ici ». |
 | **Piste Son** | Musiques ou voix off, posées où l'on veut. Volume, fondus d'entrée et de sortie. Une vidéo glissée sur cette piste y apporte son son. |
+| **Superpositions et fond transparent** | Piste **Superpositions** (entre Textes et Vidéo) : on y pose des vidéos et des photos **par-dessus** l'image principale — logo, incrustation, personne détourée, image dans l'image. Pour en ajouter : bouton **▣** d'un média de la médiathèque (posé à la tête de lecture), ou glisser le média sur la piste Superpositions. Autant de superpositions que l'on veut, même en même temps (une ligne chacune) ; « ⬆ Devant » / « ⬇ Derrière » choisit laquelle passe au-dessus. Dans l'aperçu, on la **déplace à la souris** et on la **redimensionne** avec la poignée jaune ; dans le panneau de droite : 9 positions toutes faites, taille, **opacité**, fondus, volume (le son d'une vidéo superposée est mixé). **Le fond de chaque élément se règle indépendamment** : **Garder** (la transparence d'un PNG est respectée), **Couleur unie** (fond vert, mur blanc… : la couleur est devinée sur les bords, 🎯 pipette auto, tolérance et adoucissement des bords réglables) ou **Retirer (IA)** : un petit réseau de neurones (U²-Net, 4,6 Mo, téléchargé à la première utilisation avec le moteur des visages) détoure tout seul la personne ou l'objet principal, sur une photo comme sur une vidéo, **sur l'ordinateur**. La transparence se voit dans l'aperçu et à l'export. Une superposition est liée à la vidéo sur laquelle elle est posée (🔗) et la suit quand on la déplace. |
 | **Piste Textes** | Titres et sous-titres par-dessus l'image : taille, couleur, position (haut / milieu / bas ou libre), fond sombre ou contour. **Un texte ne sort jamais de l'image** : il passe à la ligne selon la largeur réelle de la vidéo (utile en portrait 9:16), sa taille baisse seulement si un mot seul ou le nombre de lignes ne tient pas, et sa position (même collée à un bord) garde le texte et son fond à l'intérieur — à l'identique dans l'aperçu et à l'export. |
 | **Son des vidéos** | Sous les vignettes de chaque vidéo de la frise, la forme d'onde de son son : on voit où l'on parle, où il y a du bruit ou du silence, pour couper au bon endroit. Elle suit l'extrait coupé et la vitesse, grandit ou rapetisse avec le volume, et devient grise quand le son est coupé. Bouton « 〰 Son des vidéos » pour l'afficher ou la masquer.|
 | **Sous-titres automatiques** | Bouton « 💬 Sous-titres auto » : **Whisper** écoute le son du montage et écrit les sous-titres, calés mot à mot, **sur l'ordinateur** (rien n'est envoyé sur Internet). Quatre styles : **Phrases** (deux lignes, fond sombre), **Une ligne**, **Quelques mots** (2-3 mots en majuscules, style réseaux sociaux) et **Un mot par sous-titre** (un seul mot à la fois, en gros, au centre). **Sous-titres animés façon TikTok** : le mot en train d'être prononcé s'allume dans la couleur choisie (case « Mot prononcé en couleur », cochée par défaut pour « Quelques mots », réglable ensuite sur chaque sous-titre), à l'identique dans l'aperçu et à l'export. Langue, précision (4 modèles), position, couleur, majuscules et fond au choix. La musique de la piste Son est ignorée par défaut pour mieux entendre les voix. Les sous-titres arrivent dans la piste Textes : on corrige un mot d'un clic, « Appliquer ce style à tous » recopie la taille, la couleur et la position sur tous, et « Changer seulement le style » refait le découpage instantanément, sans relancer Whisper. |
@@ -50,6 +51,7 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 | ![Sous-titres liés](docs/sous-titres-lies.png) **Sous-titres liés** (🔗) : la vidéo Plage a été déplacée à la fin, ses sous-titres l'ont suivie | |
 | ![Rectangle de sélection](docs/selection-rectangle.png) **Glisser dans le vide** : rectangle de sélection | ![Sélection multiple](docs/selection-multiple.png) **7 éléments sélectionnés** : réglages communs |
 | ![Anonymiser](docs/anonymiser.png) **Flou ovale qui épouse le visage** et suit la personne | ![Texte en portrait](docs/texte-portrait.png) **Long sous-titre en 9:16** : coupé en lignes, il reste dans l'image |
+| ![Superpositions](docs/superpositions.png) **Superpositions** : un portrait détouré par l'IA et un logo filmé sur fond vert, par-dessus la vidéo | ![Fond de couleur](docs/superposition-couleur.png) **Fond « Couleur unie »** : le vert est retiré (pipette auto, tolérance, adoucissement) |
 | ![Export](docs/export.png) **Exporter en vidéo** | ![Export audio](docs/export-audio.png) **…ou seulement le son** |
 | ![Export en cours](docs/export-en-cours.png) **Export en cours** | ![Export fini](docs/export-fini.png) **Terminé** : ouvrir le fichier ou son dossier |
 
@@ -112,8 +114,13 @@ Prérequis : Windows 10 ou 11 (l'interface utilise WebView2, le moteur d'Edge, d
 
 ### Limites connues
 
-- Une seule piste vidéo : pas d'incrustation d'une vidéo dans une autre, pas de fondu enchaîné
-  entre deux vidéos (les fondus passent par le noir).
+- Pas de fondu enchaîné entre deux vidéos de la piste Vidéo (les fondus passent par le noir) ;
+  pour un effet proche, poser la 2e vidéo en superposition avec un fondu d'apparition.
+- Retrait du fond par IA : il marche le mieux sur une personne ou un objet bien net au premier
+  plan ; les cheveux fins et les fonds chargés donnent des bords imparfaits. Le calcul prend
+  environ 2 s par seconde de vidéo (le masque est calculé 15 fois par seconde, en 512 px au
+  plus, puis adouci) ; l'aperçu détouré est une copie légère (640 px de large).
+- Une superposition ne peut pas encore être tournée ni recadrée.
 - L'aperçu des formats exotiques demande quelques secondes de préparation après l'import.
 - Les tailles d'export (1080p, 720p…) fixent le petit côté de l'image : 720p donne 1280 × 720
   en paysage et 720 × 1280 en portrait.
@@ -149,6 +156,7 @@ clap/
 │   ├── ffmpeg_setup.py  téléchargement de FFmpeg au premier lancement
 │   ├── subtitles.py     sous-titres Whisper : téléchargement, reconnaissance, styles
 │   ├── faces.py         visages : téléchargement d'OpenCV, détection YuNet, suivi
+│   ├── detour.py        superpositions : retrait du fond (couleur, ou IA U²-Net), aperçus transparents
 │   ├── fun.py           mode fun : voix de synthèse Piper, ton de reportage, ambiance
 │   ├── selftest.py      auto-test de l'exe compilé (Clap.exe --selftest), lancé par la CI
 │   └── ui/              interface HTML/CSS/JS (aperçu, frise, réglages, export)
@@ -171,6 +179,14 @@ avec `-ml 1 -sow -oj` (un mot par segment, sortie JSON avec les temps en millise
 `subtitles.py` regroupe ensuite les mots selon le style (ponctuation, silences de plus de
 0,7 s, longueur de ligne, durée maximale). Sur la CI Windows, un test fait dire une phrase à la
 voix de synthèse de Windows et vérifie que le vrai Whisper la retrouve, mot par mot.
+
+Les superpositions : chacune est découpée, mise à sa taille, rendue transparente puis posée
+(`overlay`) par-dessus l'image, dans l'ordre d'empilement. Fond « couleur » : filtre `colorkey`.
+Fond « IA » : la vidéo est lue 15 fois par seconde en 512 px au plus, chaque image passe dans
+U²-Net (`u2netp.onnx`, via OpenCV DNN) qui donne un masque en niveaux de gris, enregistré une
+fois pour toutes en vidéo sans perte (FFV1) ; à l'export ce masque est agrandi et appliqué
+(`alphamerge`). Pour l'aperçu, une copie détourée en WebM VP9 avec couche alpha (que le lecteur
+d'Edge affiche en transparence) ou en PNG est préparée en arrière-plan.
 
 Le flou des visages : la vidéo est lue 8 images par seconde, chaque image passe dans le
 détecteur YuNet (OpenCV), et les détections proches d'une image à l'autre forment des pistes

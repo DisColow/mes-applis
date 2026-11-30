@@ -48,7 +48,7 @@ const S = {
   dirty: false,
   exportKind: "video",
 };
-function emptyProject() { return { format: 1, media: [], clips: [], music: [], texts: [] }; }
+function emptyProject() { return { format: 1, media: [], clips: [], music: [], texts: [], overlays: [] }; }
 const M = (id) => S.P.media.find((m) => m.id === id);
 
 function clipLen(c) {
@@ -102,7 +102,7 @@ function validateSel() {
 }
 function findSel() {
   if (!S.sel) return null;
-  const list = { clip: S.P.clips, music: S.P.music, text: S.P.texts }[S.sel.type];
+  const list = { clip: S.P.clips, music: S.P.music, text: S.P.texts, overlay: S.P.overlays || [] }[S.sel.type];
   return list ? list.find((x) => x.id === S.sel.id) : null;
 }
 let autosaveTimer = 0;
@@ -146,6 +146,15 @@ function placeMedia(items, place) {
   let at = place.time ?? S.t;
   for (const m of items) {
     if (m.missing) continue;
+    if (place.track === "overlay" && m.has_video) {
+      const o = newOverlay(m, Math.max(0, at));
+      S.P.overlays = S.P.overlays || [];
+      S.P.overlays.push(o);
+      relink(o);
+      at += clipLen(o);
+      S.sel = { type: "overlay", id: o.id };
+      continue;
+    }
     const toMusic = place.track === "music" ? m.has_audio : m.kind === "audio";
     if (toMusic) {
       const c = { id: uid(), media: m.id, start: Math.max(0, at), in: 0, out: m.duration, volume: 1, fade_in: 0, fade_out: 0 };
@@ -727,6 +736,211 @@ function applyASuivre(d) {
   toast(`${G.done} : appuie sur Espace pour le regarder`);
 }
 
+/* ---------- Superpositions : éléments visuels posés par-dessus, fond retirable ---------- */
+const ovEls = new Map();      // id -> élément <video>/<img> de l'aperçu
+const detourState = {};       // « media:clé » -> true (prêt) | "wait" | { progress, text } | "erreur"
+function newOverlay(m, start) {
+  const o = { id: uid(), media: m.id, start, in: 0, out: m.kind === "image" ? IMAGE_LEN : m.duration,
+    x: 0.5, y: 0.5, scale: 0.4, opacity: 1, volume: 1, fade_in: 0, fade_out: 0, bg: { mode: "aucun" } };
+  return o;
+}
+function bgKey(bg) {
+  if (!bg || !bg.mode || bg.mode === "aucun") return "";
+  if (bg.mode === "ia") return "ia";
+  // même calcul que detour.key_of (le serveur renvoie la clé exacte quand il prépare l'aperçu)
+  return bg._key || "";
+}
+async function requestDetour(o) {
+  const m = M(o.media);
+  if (!o.bg || o.bg.mode === "aucun") return;
+  const r = await api.detour_request(m.id, o.bg);
+  if (!r) return;
+  o.bg._key = r.key;
+  const k = m.id + ":" + r.key;
+  if (r.ready) detourState[k] = true; else if (detourState[k] !== true) detourState[k] = detourState[k] || "wait";
+  renderOverlays(); renderInspector();
+}
+function onDetour(d) {
+  const k = d.media + ":" + d.key;
+  if (d.state === "progress") detourState[k] = { progress: d.progress, text: d.text };
+  else if (d.state === "done") { detourState[k] = true; for (const [id, e] of ovEls) if (e.dataset.media === d.media) { e.remove(); ovEls.delete(id); } }
+  else if (d.state === "error") { detourState[k] = "erreur"; toast("Retrait du fond impossible : " + d.message, true); }
+  renderOverlays();
+  const it = findSel();
+  if (S.sel?.type === "overlay" && it && it.media === d.media) {
+    const st = $("#inspector .ov-status");
+    if (st) st.textContent = detourLabel(it); else renderInspector();
+  }
+}
+function detourLabel(o) {
+  if (!o.bg || o.bg.mode === "aucun") return "";
+  const st = detourState[o.media + ":" + bgKey(o.bg)];
+  if (st === true) return "✓ Fond retiré (aperçu prêt)";
+  if (st === "erreur") return "Retrait du fond impossible";
+  if (st && st.text) return st.text;
+  return "Préparation du retrait du fond…";
+}
+function ovSrc(o, m) {
+  const key = bgKey(o.bg);
+  if (key) return detourState[m.id + ":" + key] === true ? `${S.base}/d/${m.id}.${key}` : null;
+  return m.kind === "image" ? mediaUrl(m, "i") : playableSrc(m);
+}
+function ovRect(o, m) {
+  const st = $("#stage"), SW = st.clientWidth, SH = st.clientHeight;
+  const w = (o.scale ?? 0.4) * SW, h = w * (m.height || 9) / (m.width || 16);
+  return { x: (o.x ?? 0.5) * SW - w / 2, y: (o.y ?? 0.5) * SH - h / 2, w, h };
+}
+function renderOverlays() {
+  const layer = $("#ovLayer");
+  const want = new Set();
+  for (const o of S.P.overlays || []) {
+    if (o.off) continue;
+    const m = M(o.media), len = clipLen(o), off = S.t - (o.start || 0);
+    const selected = S.sel?.id === o.id && !S.playing;
+    if (!m || !((off >= 0 && off < len) || (selected && S.sel.type === "overlay"))) continue;
+    const src = ovSrc(o, m);
+    if (!src) continue;  // fond en cours de retrait : l'aperçu arrive dès qu'il est prêt
+    want.add(o.id);
+    let box = ovEls.get(o.id);
+    if (!box || box.dataset.src !== src) {
+      if (box) box.remove();
+      box = el("div", "ov");
+      box.dataset.id = o.id; box.dataset.src = src; box.dataset.media = m.id;
+      const v = el(m.kind === "image" ? "img" : "video");
+      v.src = src; if (v.tagName === "VIDEO") { v.preload = "auto"; v.playsInline = true; }
+      box.appendChild(v);
+      box.appendChild(el("div", "grip"));
+      layer.appendChild(box);
+      ovEls.set(o.id, box);
+    }
+    // l'ordre des éléments de la liste = l'ordre d'empilement (le dernier est devant)
+    layer.appendChild(box);
+    const r = ovRect(o, m);
+    Object.assign(box.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+    box.classList.toggle("sel", S.sel?.id === o.id);
+    let a = clamp(o.opacity ?? 1, 0, 1);
+    const fi = Math.min(o.fade_in || 0, len / 2), fo = Math.min(o.fade_out || 0, len / 2);
+    if (fi > 0 && off < fi) a *= clamp(off / fi, 0, 1);
+    if (fo > 0 && off > len - fo) a *= clamp((len - off) / fo, 0, 1);
+    box.style.opacity = off >= 0 && off < len ? a : a * 0.45;
+  }
+  for (const [id, box] of ovEls) if (!want.has(id)) { const v = box.firstChild; if (v.pause) v.pause(); box.remove(); ovEls.delete(id); }
+}
+function syncOverlays(playing) {
+  for (const o of S.P.overlays || []) {
+    const box = ovEls.get(o.id);
+    const v = box && box.firstChild;
+    if (!v || v.tagName !== "VIDEO") continue;
+    const off = S.t - (o.start || 0), inside = off >= 0 && off < clipLen(o);
+    v.muted = !!o.mute;
+    v.volume = clamp((o.volume ?? 1) * trackVol("music"), 0, 1);
+    const target = (o.in || 0) + Math.max(0, off);
+    if (Math.abs(v.currentTime - target) > (playing ? 0.3 : 0.05)) try { v.currentTime = target; } catch (_) { /* */ }
+    if (playing && inside) { if (v.paused) v.play().catch(() => {}); } else if (!v.paused) v.pause();
+  }
+}
+/* Déplacer et redimensionner une superposition à la souris, dans l'aperçu. */
+$("#ovLayer").addEventListener("pointerdown", (e) => {
+  const box = e.target.closest(".ov");
+  if (!box || e.button !== 0) return;
+  e.stopPropagation(); e.preventDefault();
+  const o = (S.P.overlays || []).find((x) => x.id === box.dataset.id);
+  if (!o) return;
+  if (S.playing) pause();
+  S.sel = { type: "overlay", id: o.id };
+  const st = $("#stage").getBoundingClientRect(), resize = e.target.classList.contains("grip");
+  const o0 = { x: o.x ?? 0.5, y: o.y ?? 0.5, scale: o.scale ?? 0.4 }, x0 = e.clientX, y0 = e.clientY;
+  let moved = false;
+  const mv = (ev) => {
+    if (!moved) { checkpoint(); moved = true; }
+    if (resize) {
+      const m = M(o.media), r = ovRect({ ...o, ...o0 }, m);
+      o.scale = clamp(o0.scale * (r.w + (ev.clientX - x0) * 2) / r.w, 0.03, 3);
+    } else {
+      o.x = clamp(o0.x + (ev.clientX - x0) / st.width, -0.5, 1.5);
+      o.y = clamp(o0.y + (ev.clientY - y0) / st.height, -0.5, 1.5);
+    }
+    renderOverlays(); renderInspector();
+  };
+  const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); if (moved) changed(); else renderAll(); };
+  window.addEventListener("pointermove", mv);
+  window.addEventListener("pointerup", up);
+});
+function renderOverlayInspector(box, o) {
+  const m = M(o.media);
+  box.appendChild(el("h3", "", "Superposition"));
+  box.appendChild(el("div", "sub", esc(m.name) + " · glisse-la dans l'aperçu, poignée jaune pour la taille"));
+  const pos = el("div", "chips");
+  for (const [n, x, y] of [["↖", 0.2, 0.2], ["↑", 0.5, 0.2], ["↗", 0.8, 0.2], ["←", 0.2, 0.5], ["●", 0.5, 0.5], ["→", 0.8, 0.5], ["↙", 0.2, 0.8], ["↓", 0.5, 0.8], ["↘", 0.8, 0.8]]) {
+    const b = btn(n, () => { checkpoint(); o.x = x; o.y = y; changed(); }, "Placer ici");
+    if (Math.abs((o.x ?? 0.5) - x) < 0.02 && Math.abs((o.y ?? 0.5) - y) < 0.02) b.classList.add("on");
+    pos.appendChild(b);
+  }
+  box.appendChild(field("Position", pos));
+  box.appendChild(slider("Taille", 0.05, 1.5, 0.01, () => o.scale ?? 0.4, (v) => { o.scale = v; }, (v) => Math.round(v * 100) + " % de la largeur"));
+  box.appendChild(slider("Opacité", 0, 1, 0.05, () => o.opacity ?? 1, (v) => { o.opacity = v; }, (v) => Math.round(v * 100) + " %"));
+  // Fond : garder, retirer une couleur unie, ou retirer par IA.
+  const bg = o.bg || (o.bg = { mode: "aucun" });
+  const chips = el("div", "chips");
+  for (const [v, n, t] of [["aucun", "Garder", "Garder l'image entière (la transparence d'un PNG est conservée)"], ["couleur", "Couleur unie", "Rendre transparent un fond uni : fond vert, mur blanc…"], ["ia", "Retirer (IA)", "Détourer automatiquement la personne ou l'objet principal"]]) {
+    const b = btn(n, async () => {
+      checkpoint();
+      bg.mode = v; delete bg._key;
+      if (v === "couleur" && !bg.color) bg.color = await api.detour_pick_color(m.id);
+      changed(); requestDetour(o);
+    }, t);
+    if ((bg.mode || "aucun") === v) b.classList.add("on");
+    chips.appendChild(b);
+  }
+  box.appendChild(field("Fond", chips));
+  if (bg.mode === "couleur") {
+    const r = el("div", "row");
+    const c = el("input"); c.type = "color"; c.value = bg.color || "#00ff00";
+    c.onchange = () => { checkpoint(); bg.color = c.value; delete bg._key; changed(); requestDetour(o); };
+    r.appendChild(c);
+    r.appendChild(btn("🎯 Pipette auto", async () => { checkpoint(); bg.color = await api.detour_pick_color(m.id); delete bg._key; changed(); requestDetour(o); }, "Prendre la couleur des bords de l'image"));
+    box.appendChild(field("Couleur à retirer", r));
+    const sl = (label, key, min, max, def) => {
+      const f = slider(label, min, max, 0.01, () => bg[key] ?? def, (v) => { bg[key] = v; delete bg._key; }, (v) => Math.round(v * 100) + " %");
+      f.querySelector("input").addEventListener("change", () => requestDetour(o));
+      return f;
+    };
+    box.appendChild(sl("Tolérance", "sim", 0.02, 0.8, 0.25));
+    box.appendChild(sl("Adoucissement des bords", "blend", 0, 0.5, 0.08));
+  }
+  if (bg.mode !== "aucun") {
+    box.appendChild(el("div", "ov-status", esc(detourLabel(o))));
+    if (!bgKey(bg)) requestDetour(o);
+  }
+  if (m.kind === "image") {
+    box.appendChild(slider("Durée", 0.5, 60, 0.5, () => clipLen(o), (v) => { o.in = 0; o.out = v; }, (v) => v.toFixed(1) + " s"));
+  }
+  if (m.has_audio) {
+    box.appendChild(slider("Volume", 0, 2, 0.05, () => o.volume ?? 1, (v) => { o.volume = v; }, (v) => Math.round(v * 100) + " %"));
+    const ck = el("label", "check", `<input type="checkbox" ${o.mute ? "checked" : ""}> Couper le son`);
+    ck.querySelector("input").onchange = (e) => { checkpoint(); o.mute = e.target.checked; changed(); };
+    box.appendChild(el("div", "field")).appendChild(ck);
+  }
+  const len = clipLen(o);
+  box.appendChild(slider("Apparition en fondu", 0, Math.min(5, len / 2), 0.1, () => o.fade_in || 0, (v) => { o.fade_in = v; }, (v) => v.toFixed(1) + " s"));
+  box.appendChild(slider("Disparition en fondu", 0, Math.min(5, len / 2), 0.1, () => o.fade_out || 0, (v) => { o.fade_out = v; }, (v) => v.toFixed(1) + " s"));
+  const order = el("div", "row");
+  const i = S.P.overlays.indexOf(o);
+  const toFront = btn("⬆ Devant", () => { checkpoint(); S.P.overlays.splice(i, 1); S.P.overlays.push(o); changed(); }, "Mettre au premier plan");
+  const toBack = btn("⬇ Derrière", () => { checkpoint(); S.P.overlays.splice(i, 1); S.P.overlays.unshift(o); changed(); }, "Mettre derrière les autres superpositions");
+  toFront.disabled = i === S.P.overlays.length - 1; toBack.disabled = i === 0;
+  order.append(toBack, toFront);
+  box.appendChild(field("Empilement", order));
+  const nav = el("div", "row");
+  nav.appendChild(btn("⇤ Aller au début", () => goItem("start")));
+  nav.appendChild(btn("Aller à la fin ⇥", () => goItem("end")));
+  box.appendChild(field("Tête de lecture", nav));
+  const acts = el("div", "row");
+  acts.appendChild(btn("⧉ Dupliquer", duplicateSel));
+  acts.appendChild(btn("🗑 Supprimer", deleteSel));
+  box.appendChild(acts);
+}
+
 /* ---------- Aperçu ---------- */
 const V = [$("#vA"), $("#vB")];
 let cur = 0;                 // élément vidéo affiché
@@ -855,6 +1069,7 @@ function preloadNext(seg) {
   try { o.currentTime = next.c.in || 0; } catch (_) { /* */ }
 }
 function syncMusic(playing) {
+  syncOverlays(playing);
   const ids = new Set(S.P.music.map((x) => x.id));
   for (const [id, a] of audios) if (!id.startsWith("v:") && !ids.has(id)) { a.pause(); audios.delete(id); }
   syncVoices(playing);
@@ -945,6 +1160,7 @@ function seek(t) {
 }
 function renderTexts() {
   renderBlur();
+  renderOverlays();
   const layer = $("#textLayer");
   layer.innerHTML = "";
   const st = $("#stage"), H = st.clientHeight, W = st.clientWidth;
@@ -1068,12 +1284,15 @@ function lanes(items, startOf, endOf) {
   return { lane, n: Math.max(1, ends.length) };
 }
 function tracksLayout() {
-  const tl = lanes(S.P.texts, (x) => x.start, (x) => x.end);
-  const ml = lanes(S.P.music, (x) => x.start || 0, (x) => (x.start || 0) + clipLen(x));
+  const tl = lanes(S.P.texts.filter((x) => !x.off), (x) => x.start, (x) => x.end);
+  const ol = lanes((S.P.overlays || []).filter((x) => !x.off), (x) => x.start || 0, (x) => (x.start || 0) + clipLen(x));
+  const ml = lanes(S.P.music.filter((x) => !x.off), (x) => x.start || 0, (x) => (x.start || 0) + clipLen(x));
+  const OL = 46, th = tl.n * LANE, oh = ol.n * OL;
   return {
-    text: { y: 0, h: tl.n * LANE, lanes: tl },
-    main: { y: tl.n * LANE, h: mainH() },
-    music: { y: tl.n * LANE + mainH(), h: ml.n * LANE, lanes: ml },
+    text: { y: 0, h: th, lanes: tl },
+    overlay: { y: th, h: oh, lanes: ol, lane: OL },
+    main: { y: th + oh, h: mainH() },
+    music: { y: th + oh + mainH(), h: ml.n * LANE, lanes: ml },
   };
 }
 function renderTimeline() {
@@ -1087,7 +1306,7 @@ function renderTimeline() {
   // Étiquettes des pistes
   const labels = $("#tlLabels");
   labels.innerHTML = "";
-  for (const [k, name, col] of [["text", "Textes", "var(--texte)"], ["main", "Vidéo", "var(--video)"], ["music", "Son", "var(--audio)"]]) {
+  for (const [k, name, col] of [["text", "Textes", "var(--texte)"], ["overlay", "Superpositions", "var(--overlay)"], ["main", "Vidéo", "var(--video)"], ["music", "Son", "var(--audio)"]]) {
     const d = el("div", "lab", `<span class="tn"><i style="background:${col}"></i>${name}</span>`);
     d.style.height = L[k].h + "px";
     const tk = { main: "video", music: "music" }[k];
@@ -1128,7 +1347,20 @@ function renderTimeline() {
   const tracks = $("#tracks");
   tracks.innerHTML = "";
   const mk = (k) => { const d = el("div", "track " + k); d.dataset.track = k; d.style.height = L[k].h + "px"; tracks.appendChild(d); return d; };
-  const tText = mk("text"), tMain = mk("main"), tMusic = mk("music");
+  const tText = mk("text"), tOver = mk("overlay"), tMain = mk("main"), tMusic = mk("music");
+  if (!(S.P.overlays || []).length) tOver.appendChild(el("div", "hint", "Glisse ici une vidéo ou une photo à superposer (fond retirable)"));
+  for (const o of S.P.overlays || []) {
+    if (o.off) continue;
+    const m = M(o.media);
+    const d = clipBox("overlay", o, o.start || 0, clipLen(o), m);
+    d.classList.add("overlay-clip");
+    d.style.top = L.overlay.lanes.lane.get(o.id) * L.overlay.lane + 3 + "px";
+    d.style.height = L.overlay.lane - 6 + "px"; d.style.bottom = "auto";
+    if (m.thumb) d.style.backgroundImage = `url(${mediaUrl(m, "t")})`;
+    if (o.bg && o.bg.mode && o.bg.mode !== "aucun") d.appendChild(el("span", "anon-badge", o.bg.mode === "ia" ? "✂️" : "🟩"));
+    if (o.lk) { d.classList.add("linked"); d.title = "Lié à la vidéo en dessous : il la suit quand elle bouge"; }
+    tOver.appendChild(d);
+  }
   if (!S.P.texts.length) tText.appendChild(el("div", "hint", "Bouton « T Texte » pour ajouter un titre"));
   if (!S.P.clips.length) tMain.appendChild(el("div", "hint", "Glisse ici tes vidéos et photos"));
   if (!S.P.music.length) tMusic.appendChild(el("div", "hint", "Glisse ici une musique ou une voix off"));
@@ -1283,7 +1515,7 @@ function relink(x) {
 function syncLinks() {
   const segs = segments();
   const moving = drag && drag.moved ? new Set([drag.id, ...(drag.group || []).map((g) => g.it.id)]) : new Set();
-  for (const x of [...S.P.texts, ...S.P.music]) {
+  for (const x of [...S.P.texts, ...S.P.music, ...(S.P.overlays || [])]) {
     if (!x.lk || moving.has(x.id)) continue;
     const b = x.text != null ? x.lk.b : null;
     let sg = segs.find((g) => g.c.id === x.lk.clip);
@@ -1306,7 +1538,7 @@ const round3 = (v) => Math.round(v * 1000) / 1000;
 
 /* ---------- Sélection multiple ---------- */
 S.multi = new Set();   // clés « type:id » des éléments sélectionnés (S.sel = le principal)
-const LISTS = { clip: "clips", music: "music", text: "texts" };
+const LISTS = { clip: "clips", music: "music", text: "texts", overlay: "overlays" };
 function keyItem(key) {
   const [type, id] = key.split(":");
   const it = (S.P[LISTS[type]] || []).find((x) => x.id === id);
@@ -1415,7 +1647,7 @@ $("#tlInner").addEventListener("pointerdown", (e) => {
     ? [...S.multi].map(keyItem).filter((g) => g && g.type !== "clip").map((g) => ({ it: g.it, start: g.type === "text" ? g.it.start : (g.it.start || 0), end: g.it.end }))
     : null;
   drag = { mode: edge ? "trim" : "move", edge, type, id, x0: e.clientX, orig: { ...item }, moved: false, group,
-    grab: timeAtX(e.clientX) - (type === "text" ? item.start : type === "music" ? (item.start || 0) : 0) };
+    grab: timeAtX(e.clientX) - (type === "text" ? item.start : type === "music" || type === "overlay" ? (item.start || 0) : 0) };
   renderTimeline(); renderInspector(); renderTexts();
 });
 window.addEventListener("pointermove", (e) => {
@@ -1461,6 +1693,12 @@ function trim(item, o, dt, e) {
     return;
   }
   const m = M(item.media);
+  if (m.kind === "image" && drag.type === "overlay") {
+    const len = (o.out ?? IMAGE_LEN) - (o.in || 0);
+    if (drag.edge === "r") { item.in = 0; item.out = Math.max(MIN, Math.round((len + dt) * 10) / 10); }
+    else { const d = clamp(dt, -(o.start || 0), len - MIN); item.start = (o.start || 0) + d; item.in = 0; item.out = Math.round((len - d) * 10) / 10; }
+    return;
+  }
   if (m.kind === "image") {
     if (drag.type === "clip") {
       const len = (o.out ?? IMAGE_LEN) - (o.in || 0);
@@ -1473,7 +1711,7 @@ function trim(item, o, dt, e) {
   const oIn = o.in || 0, oOut = o.out ?? m.duration;
   if (drag.edge === "l") {
     let nin = clamp(oIn + dt * sp, 0, oOut - MIN);
-    if (drag.type === "music") {
+    if (drag.type === "music" || drag.type === "overlay") {
       const st = (o.start || 0) + (nin - oIn);
       if (st < 0) nin = oIn - (o.start || 0);
       item.start = Math.max(0, (o.start || 0) + (nin - oIn));
@@ -1481,7 +1719,7 @@ function trim(item, o, dt, e) {
     item.in = nin;
   } else {
     let end = oOut + dt * sp;
-    if (drag.type === "music") end = (snap((o.start || 0) + (end - oIn), item.id) - (o.start || 0)) + oIn;
+    if (drag.type === "music" || drag.type === "overlay") end = (snap((o.start || 0) + (end - oIn), item.id) - (o.start || 0)) + oIn;
     item.out = clamp(end, oIn + MIN, m.duration);
   }
 }
@@ -1536,7 +1774,7 @@ tlScroll.addEventListener("drop", (e) => {
   document.querySelectorAll(".track").forEach((t) => t.classList.remove("drop"));
   showInsertMark(null);
   const track = trackAtY(e.clientY) || "main";
-  const place = { track: track === "music" ? "music" : "main", index: insertIndexAt(e.clientX), time: snap(timeAtX(e.clientX)) };
+  const place = { track: track === "music" ? "music" : track === "overlay" ? "overlay" : "main", index: insertIndexAt(e.clientX), time: snap(timeAtX(e.clientX)) };
   if (dragMedia) {
     const m = M(dragMedia);
     dragMedia = null;
@@ -1578,6 +1816,12 @@ function renderBin() {
     add.onclick = (e) => { e.stopPropagation(); addToTimeline(m); };
     d.appendChild(add);
     d.ondblclick = () => addToTimeline(m);
+    if (m.has_video && !m.missing) {
+      const ov = el("button", "add ov-add", "▣");
+      ov.title = "Superposer à la tête de lecture (piste Superpositions)";
+      ov.onclick = (e) => { e.stopPropagation(); checkpoint(); placeMedia([m], { track: "overlay", time: S.t }); changed(); };
+      d.appendChild(ov);
+    }
     d.onclick = async () => {
       if (!m.missing) return;
       const info = await api.relink(m.id);
@@ -1631,6 +1875,7 @@ function renderInspector() {
   const item = findSel();
   if (!item) return renderProjectInfo(box);
   if (S.sel.type === "text") return renderTextInspector(box, item);
+  if (S.sel.type === "overlay") return renderOverlayInspector(box, item);
   const m = M(item.media);
   const isClip = S.sel.type === "clip";
   if (isClip && item.freeze) return renderFreezeInspector(box, item, m);
@@ -1869,7 +2114,7 @@ function renderProjectInfo(box) {
 function itemBounds() {
   const it = findSel();
   if (it && S.sel.type === "clip") { const sg = segments().find((x) => x.c.id === it.id); if (sg) return [sg.start, sg.start + sg.len]; }
-  if (it && S.sel.type === "music") return [it.start || 0, (it.start || 0) + clipLen(it)];
+  if (it && (S.sel.type === "music" || S.sel.type === "overlay")) return [it.start || 0, (it.start || 0) + clipLen(it)];
   if (it && S.sel.type === "text") return [it.start, it.end];
   const sg = segAt(S.t) || segments().slice(-1)[0];
   return sg ? [sg.start, sg.start + sg.len] : null;
@@ -1935,6 +2180,7 @@ function duplicateSel() {
   const b = { ...it, id: uid() };
   if (S.sel.type === "clip") S.P.clips.splice(S.P.clips.indexOf(it) + 1, 0, b);
   else if (S.sel.type === "music") { b.start = (it.start || 0) + clipLen(it); S.P.music.push(b); }
+  else if (S.sel.type === "overlay") { b.start = (it.start || 0) + clipLen(it); b.bg = JSON.parse(JSON.stringify(it.bg || {})); S.P.overlays.push(b); }
   else { const len = it.end - it.start; b.start = it.end; b.end = it.end + len; S.P.texts.push(b); }
   if (S.sel.type !== "clip") relink(b);
   S.sel = { type: S.sel.type, id: b.id };
@@ -2237,6 +2483,7 @@ window.clapEvent = (event, data) => {
   else if (event === "subs") onSubs(data);
   else if (event === "faces") onFaces(data);
   else if (event === "fun") onFun(data);
+  else if (event === "detour") onDetour(data);
   else if (event === "voice") {
     const m = M(data.media);
     if (m) { m._voices = m._voices || {}; m._voices[data.voice] = data.ready ? true : "fail"; syncMusic(S.playing); }
@@ -2328,7 +2575,7 @@ function bind() {
   $("#exClose").onclick = () => ($("#exportDlg").hidden = true);
   $("#exShow").onclick = () => api.show_in_folder(exportPath);
   $("#exOpen").onclick = () => api.open_file(exportPath);
-  $("#stage").onclick = play;
+  $("#stage").onclick = (e) => { if (!e.target.closest(".ov")) play(); };
   $("#tlScroll").addEventListener("wheel", (e) => {
     if (!e.ctrlKey) return;
     e.preventDefault();

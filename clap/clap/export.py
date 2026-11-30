@@ -183,6 +183,11 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
     clips = [c for c in project.get("clips", []) if c.get("media") in media]
     music = [m for m in project.get("music", []) if m.get("media") in media and not m.get("off")
              and media[m["media"]].get("has_audio")]
+    overlays = [o for o in project.get("overlays", []) if o.get("media") in media and not o.get("off")
+                and media[o["media"]].get("has_video")]
+    # Le son des vidéos superposées est mixé comme celui de la piste Son.
+    music = music + [{**o, "voice": None} for o in overlays if media[o["media"]].get("has_audio")
+                     and media[o["media"]]["kind"] == "video" and not o.get("mute")]
     total = total_duration(project, kind)
     if kind == "video" and not clips:
         raise ExportError("Ajoute au moins une vidéo ou une image dans la piste principale.")
@@ -302,6 +307,63 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
 
     vout = "[vcat]"
     if want_video:
+        # Superpositions : chaque élément (fond retiré ou non) est posé par-dessus, dans l'ordre.
+        for j, o in enumerate(overlays):
+            m = media[o["media"]]
+            start = max(0.0, float(o.get("start") or 0))
+            length = min(clip_length(o, m), total - start)
+            if start >= total or length <= 0:
+                continue
+            src_in = float(o.get("in") or 0)
+            if m["kind"] == "image":
+                args += ["-loop", "1", "-framerate", f"{fps:g}", "-t", _f(length), "-i", m["path"]]
+            else:
+                args += ["-ss", _f(src_in), "-t", _f(length), "-i", m["path"]]
+            idx = n_in
+            n_in += 1
+            sw, sh = float(m.get("width") or W), float(m.get("height") or H)
+            ow = max(2, int(round(float(o.get("scale", 0.4)) * W / 2)) * 2)
+            oh = max(2, int(round(ow * sh / sw / 2)) * 2)
+            ox = int(round(float(o.get("x", 0.5)) * W - ow / 2))
+            oy = int(round(float(o.get("y", 0.5)) * H - oh / 2))
+            chain = (f"[{idx}:v:0]setpts=PTS-STARTPTS,fps={fps:g},scale={ow}:{oh},setsar=1,format=rgba,"
+                     f"trim=duration={_f(length)}")
+            bg = o.get("bg") or {}
+            if bg.get("mode") == "couleur":
+                from .detour import colorkey_filter
+                chain += "," + colorkey_filter(bg)
+            graph.append(chain + f"[os{j}]")
+            cur = f"[os{j}]"
+            if bg.get("mode") == "ia":
+                from .detour import mask_path
+                mk = mask_path(m)
+                if not mk.exists():
+                    raise ExportError(f"Le détourage de « {m['name']} » n'est pas encore prêt.")
+                if m["kind"] == "image":
+                    args += ["-loop", "1", "-framerate", f"{fps:g}", "-t", _f(length), "-i", str(mk)]
+                else:
+                    args += ["-ss", _f(src_in), "-t", _f(length), "-i", str(mk)]
+                midx = n_in
+                n_in += 1
+                graph.append(f"[{midx}:v:0]setpts=PTS-STARTPTS,fps={fps:g},scale={ow}:{oh},format=gray,"
+                             f"trim=duration={_f(length)}[om{j}]")
+                graph.append(f"{cur}[om{j}]alphamerge[oa{j}]")
+                cur = f"[oa{j}]"
+            post = []
+            op = max(0.0, min(1.0, float(o.get("opacity", 1.0))))
+            if op < 0.999:
+                post.append(f"colorchannelmixer=aa={op:.3f}")
+            fin = min(float(o.get("fade_in") or 0), length / 2)
+            fout = min(float(o.get("fade_out") or 0), length / 2)
+            if fin > 0:
+                post.append(f"fade=t=in:st=0:d={_f(fin)}:alpha=1")
+            if fout > 0:
+                post.append(f"fade=t=out:st={_f(length - fout)}:d={_f(fout)}:alpha=1")
+            post.append(f"setpts=PTS+{start:.3f}/TB")
+            graph.append(f"{cur}{','.join(post)}[ov{j}]")
+            graph.append(f"{vout}[ov{j}]overlay=x={ox}:y={oy}:eof_action=pass:format=auto"
+                         f":enable='between(t,{start:.3f},{start + length:.3f})'[vo{j}]")
+            vout = f"[vo{j}]"
         # « off » : texte lié à un moment de vidéo qui a été coupé du montage.
         texts = [t for t in project.get("texts", []) if str(t.get("text", "")).strip() and not t.get("off")]
         font = default_font()
@@ -336,7 +398,7 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
                 else:
                     dt += f":borderw={max(1, size // 18)}:bordercolor=black@0.8"
                 chain.append(dt)
-            graph.append("[vcat]" + ",".join(chain) + "[vtxt]")
+            graph.append(vout + ",".join(chain) + "[vtxt]")
             vout = "[vtxt]"
 
     fc = ";".join(graph)

@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from . import media as media_mod
+from . import detour, media as media_mod
 
 CHUNK = 256 * 1024
 mimetypes.add_type("video/mp4", ".m4v")
@@ -26,6 +26,7 @@ mimetypes.add_type("video/x-matroska", ".mkv")
 mimetypes.add_type("audio/flac", ".flac")
 mimetypes.add_type("audio/ogg", ".opus")
 mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("video/webm", ".webm")
 
 
 class MediaServer:
@@ -108,6 +109,10 @@ class MediaServer:
         elif kind == "r":  # voix robot (aperçu) : /r/<id>.<voix>
             parts_v = rest.split(".")
             p = media_mod.voice_path(mid, parts_v[1]) if len(parts_v) > 1 and parts_v[1].isalpha() else Path("")
+        elif kind == "d":  # copie détourée (fond transparent) : /d/<id>.<clé>
+            parts_d = rest.split(".")
+            key = parts_d[1] if len(parts_d) > 1 and parts_d[1].isalnum() else ""
+            p = detour.preview_path(self.library.items[mid], key) if key else Path("")
         elif kind == "i":  # image d'origine (aperçu des photos)
             p = Path(self.library.items[mid]["path"])
         else:

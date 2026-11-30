@@ -9,7 +9,7 @@ import sys
 import threading
 from pathlib import Path
 
-from . import APP, __version__, faces, ffmpeg_setup, fun, media, project, subtitles, tools
+from . import APP, __version__, detour, faces, ffmpeg_setup, fun, media, project, subtitles, tools
 from .export import AUDIO_FORMATS, VIDEO_FORMATS, ExportError, Exporter
 
 MEDIA_TYPES = ("Médias (" + ";".join("*" + e for e in sorted(media.SUPPORTED_EXT)) + ")",
@@ -37,6 +37,7 @@ class Api:
         self.transcriber = subtitles.Transcriber(notify=self._emit)
         self.analyser = faces.Analyser(notify=self._emit)
         self.fun = fun.Generator(notify=self._emit, library=self.library)
+        self.detourer = detour.Detourer(notify=self._emit)
         self._voices: set = set()
         self._autosave_lock = threading.Lock()
 
@@ -232,6 +233,21 @@ class Api:
 
     def faces_cancel(self) -> None:
         self.analyser.cancel()
+
+    # --- superpositions : retrait du fond --------------------------------------------------------
+    def detour_request(self, media_id: str, bg: dict) -> dict | None:
+        """Prépare (en arrière-plan) l'aperçu transparent d'un média ; dit s'il est déjà prêt."""
+        info = self.library.items.get(media_id)
+        if not info or not isinstance(bg, dict):
+            return None
+        key = detour.key_of(bg)
+        if not key:
+            return {"key": "", "ready": True}
+        return {"key": key, "ready": self.detourer.request(dict(info), bg)}
+
+    def detour_pick_color(self, media_id: str) -> str:
+        info = self.library.items.get(media_id)
+        return detour.pick_color(info) if info else "#00ff00"
 
     def voice_preview(self, media_id: str, voice: str) -> dict:
         """Prépare (en arrière-plan) le son « voix robot » d'un média pour l'aperçu."""
