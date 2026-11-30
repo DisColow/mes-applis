@@ -75,6 +75,8 @@ jobs:
           PYINSTALLER_COMPILE_BOOTLOADER: "1"
         run: pip install --no-binary pyinstaller pyinstaller
 
+      # numpy et OpenCV ne sont pas mis dans l'exe (ils sont téléchargés à la demande pour le flou
+      # des visages) : on les exclut, sinon PyInstaller les embarque (installés ici pour les tests).
       # OpenCV (téléchargé par Clap pour le flou des visages) a besoin de python3.dll et des
       # bibliothèques C++ de Microsoft : on les met dans l'exe, car beaucoup de PC ne les ont pas.
       - name: Compilation de l'exe
@@ -89,7 +91,9 @@ jobs:
           pyinstaller --noconfirm --onefile --windowed --name Clap `
             --icon assets/clap.ico --version-file build/version_info.txt `
             --add-data "clap/ui;clap/ui" --add-data "assets;assets" `
-            --collect-all webview @extra main.py
+            --collect-all webview @extra `
+            --exclude-module numpy --exclude-module cv2 --exclude-module scipy --exclude-module skimage `
+            main.py
 
       # Signature avec la clé fixe versionnée dans clap/signature (la même à chaque version).
       # Si un vrai certificat de signature de code est ajouté dans les secrets du dépôt
