@@ -607,6 +607,8 @@ $("#live").addEventListener("click", async () => {
 /* ------------------------------------------------------------------ mélange */
 function paintRange(el) {
   el.style.setProperty("--v", `${(el.value / el.max) * 100}%`);
+  const pct = el.parentElement.querySelector(".pct");
+  if (pct) pct.textContent = `${Math.round(el.value * 100)} %`;
 }
 function applyMix(dev) {
   S.mix = dev;
@@ -619,6 +621,19 @@ $$("input[data-mix]").forEach((el) => el.addEventListener("input", () => {
   clearTimeout(mixTimer);
   mixTimer = setTimeout(() => api.set_mix(el.dataset.mix, parseFloat(el.value)), 40);
 }));
+/* Molette sur un curseur (ou sur son libellé et son pourcentage) : 5 % par cran, 1 % avec Maj.
+   « passive: false » pour pouvoir empêcher la page de défiler en même temps. */
+$$(".fader").forEach((fader) => fader.addEventListener("wheel", (e) => {
+  const el = fader.querySelector("input[data-mix]");
+  e.preventDefault();
+  const delta = e.deltaY || e.deltaX;
+  if (!delta) return;
+  const step = e.shiftKey ? 0.01 : 0.05;
+  const value = Math.min(+el.max, Math.max(+el.min, Math.round((+el.value + (delta < 0 ? step : -step)) * 100) / 100));
+  if (value === +el.value) return;
+  el.value = value;
+  el.dispatchEvent(new Event("input"));  // même chemin que la souris : couleur, pourcentage, enregistrement
+}, { passive: false }));
 function setMic(on) {
   S.mix.mic_enabled = on;
   const b = $("#mic-toggle");

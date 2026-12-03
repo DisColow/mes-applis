@@ -767,3 +767,9 @@ kbd.big { font-size: 13px; padding: 6px 10px; color: var(--text); }
 .heading > div:first-child { min-width: 220px; flex: 1 1 260px; }
 .heading-actions { flex-wrap: wrap; justify-content: flex-end; }
 .secondary.icon-only { width: 36px; padding: 0; }
+
+/* pourcentage des curseurs de volume */
+.fader .pct { width: 40px; text-align: left; font-variant-numeric: tabular-nums; color: var(--text); font-size: 12px; font-weight: 600; }
+.fader:hover .pct { color: var(--accent-2); }
+.mixer { gap: 16px; }
+@media (max-width: 1100px) { .fader .pct { width: 34px; font-size: 11px; } }

@@ -85,7 +85,8 @@ Ensuite : un clic sur un son le joue dans le micro, **Échap** arrête tout.
 ## Utilisation au quotidien
 
 Le bouton micro du lecteur (en bas) coupe ou rétablit ta voix ; sa barre montre qu'elle passe.
-Les curseurs règlent séparément le volume des sons, de ta voix et du casque.
+Les curseurs règlent séparément le volume des sons, de ta voix et du casque (de 0 à 150 %, valeur affichée
+à côté). **Molette** au-dessus d'un curseur : 5 % par cran ; **Maj + molette** : 1 % par cran.
 
 ### Naviguer dans les dossiers
 
