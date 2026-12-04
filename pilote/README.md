@@ -138,6 +138,8 @@ interfaces chargées : c'est là que le mode hybride sert.
   sont mal lisibles. Claude, qui voit la capture, s'en sort mieux que l'IA locale.
 - Les applis **bancaires** bloquent souvent les captures d'écran (écran noir) ; la liste des éléments reste lisible.
 - Pilote ne peut pas **déverrouiller** le téléphone.
+- Une appli ouverte par Pilote peut reprendre sur son dernier écran (un sous-menu par exemple) : Pilote le sait,
+  regarde où il est, et revient en arrière si besoin. Une appli déjà ouverte n'est pas comptée comme un échec.
 - Le premier chargement de l'IA locale prend quelques secondes ; elle reste ensuite en mémoire.
 - Le modèle est téléchargé par Pilote lui-même, pas par le gestionnaire de téléchargements du téléphone : celui de
   HyperOS (Xiaomi) bloquait les fichiers de plusieurs Go.

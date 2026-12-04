@@ -141,3 +141,41 @@ class AgentTest {
         assertEquals(3, brain.calls)
     }
 }
+
+/** Ouvrir une appli déjà ouverte (ou qui reprend sur son dernier écran) n'est pas un échec. */
+class AgentOpenAppTest {
+    @Test fun appliDejaOuverteNEstPasUnEchec() {
+        val screen = ScreenState("Google Play Store", "com.android.vending", 1000, 2000,
+            listOf(UiElement(1, "Play Protect", UiElement.Kind.TEXT, 0, 0, 100, 100)))
+        val eyes = object : Agent.Eyes { override suspend fun look(withImage: Boolean) = Agent.View(screen, null, 0, 0, null) }
+        val hands = object : Agent.Hands {
+            override suspend fun act(action: Action, view: Agent.View) = true to "Google Play Store était déjà ouverte, sur l'écran affiché"
+        }
+        val opens = ArrayList<StepInput>()
+        val local = object : Brain {
+            override val name = "local"; override val wantsImage = false
+            override suspend fun decide(input: StepInput): Decision {
+                opens.add(input)
+                return Decision(if (opens.size <= 2) Action.OpenApp("Play Store") else Action.Done("ok", true))
+            }
+        }
+        val cloud = object : Brain {
+            override val name = "cloud"; override val wantsImage = false
+            override suspend fun decide(input: StepInput): Decision = error("ne doit pas être appelé")
+        }
+        var result: Boolean? = null
+        val ui = object : Agent.AgentUi {
+            override fun status(text: String, thinking: Boolean) {}
+            override fun log(line: String) {}
+            override fun highlight(element: UiElement?) {}
+            override suspend fun confirm(action: Action, description: String, reason: String?) = Agent.Choice.DO
+            override suspend fun ask(question: String): String? = null
+            override fun finished(message: String, success: Boolean) { result = success }
+        }
+        val agent = Agent(eyes, hands, ui, Agent.BrainChain(local, cloud), Agent.Options(false, 10, true))
+        runBlocking { agent.run("ouvre le Play Store") }
+        assertEquals(true, result)
+        assertTrue(agent.history.none { it.contains("n'a pas changé") })
+        assertTrue(agent.history[0], agent.history[0].contains("déjà ouverte") && agent.history[0].contains("au premier plan : Google Play Store"))
+    }
+}

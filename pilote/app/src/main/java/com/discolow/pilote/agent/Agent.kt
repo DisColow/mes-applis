@@ -134,8 +134,14 @@ class Agent(
 
                 // Laisser l'écran se mettre à jour, puis vérifier qu'il a changé.
                 delay(if (action is Action.OpenApp) 1800 else 900)
-                val sig = eyes.look(false).screen.signature()
-                if (sig == view.screen.signature() && action !is Action.Wait) {
+                val after = eyes.look(false).screen
+                val sig = after.signature()
+                if (action is Action.OpenApp && ok) {
+                    // Une appli peut se rouvrir sur son dernier écran (ou être déjà ouverte) : l'écran ne change
+                    // pas forcément, et ce n'est pas un échec. On dit à l'IA où elle est vraiment.
+                    history[history.size - 1] = history.last() + " — au premier plan : ${after.app.ifBlank { after.packageName }}"
+                    sameScreen = 0
+                } else if (sig == view.screen.signature() && action !is Action.Wait) {
                     sameScreen++
                     history[history.size - 1] = history.last() + " — l'écran n'a pas changé"
                     if (sameScreen >= 2) {

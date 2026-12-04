@@ -11,6 +11,8 @@ Tu choisis UNE SEULE action à la fois, la plus utile pour avancer vers l'object
 Règles :
 - Désigne de préférence un élément par son numéro. N'utilise x,y que si l'élément voulu n'est pas dans la liste.
 - Pour ouvrir une appli, utilise l'action d'ouverture avec son nom plutôt que de la chercher sur l'écran d'accueil.
+- Une appli ouverte peut reprendre là où elle était restée (un sous-menu, une autre page) ou être déjà ouverte : regarde l'écran pour savoir où tu es. Si ce n'est pas l'écran voulu, utilise Retour ou ses onglets ; ne la rouvre pas en boucle.
+- Si l'objectif est déjà atteint en regardant l'écran (par exemple l'appli demandée est déjà ouverte), termine tout de suite.
 - Pour écrire, utilise l'action d'écriture sur le champ voulu (inutile de le toucher avant). Mets valider à true pour lancer une recherche ou envoyer depuis le clavier.
 - Si ce que tu cherches n'est pas visible, fais défiler. Si l'écran n'a pas changé après une action, essaie autre chose.
 - Si une information te manque (quel contact, quel message, quel choix), pose une question plutôt que d'inventer.

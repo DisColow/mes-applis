@@ -68,7 +68,7 @@ class Executor(private val service: AccessibilityService) {
             is Action.Home -> Result(service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME))
             is Action.Recents -> Result(service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS))
             is Action.Notifications -> Result(service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
-            is Action.OpenApp -> openApp(action.name)
+            is Action.OpenApp -> openApp(action.name, state.packageName)
             is Action.Wait -> { delay(action.seconds * 1000L); Result(true) }
             is Action.Ask, is Action.Done -> Result(true)
         }
@@ -125,17 +125,19 @@ class Executor(private val service: AccessibilityService) {
         }.distinctBy { it.packageName }
     }
 
-    private fun openApp(name: String): Result {
+    /** [foreground] : appli au premier plan avant l'action. */
+    private fun openApp(name: String, foreground: String): Result {
         val apps = installedApps()
-        val ranked = AppMatcher.ranked(name, apps)
-        val app = ranked.firstOrNull()
+        val app = AppMatcher.ranked(name, apps).firstOrNull()
             ?: return Result(false, "aucune appli « $name » installée")
+        // Déjà au premier plan : rien à faire, et surtout ce n'est pas un échec si l'écran ne change pas.
+        if (app.packageName == foreground) return Result(true, "${app.label} était déjà ouverte, sur l'écran affiché")
         val launch = service.packageManager.getLaunchIntentForPackage(app.packageName)
             ?: return Result(false, "impossible d'ouvrir ${app.label}")
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         return try {
             service.startActivity(launch)
-            Result(true, if (Safety.normalize(app.label) != Safety.normalize(name)) "appli ouverte : ${app.label}" else "")
+            Result(true, "${app.label} ouverte ; elle a pu reprendre là où elle était restée, pas forcément sur son accueil")
         } catch (e: Exception) {
             Result(false, "impossible d'ouvrir ${app.label} : ${e.message}")
         }
