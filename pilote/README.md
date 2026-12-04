@@ -68,6 +68,10 @@ de la dictée. Les dernières demandes sont proposées en raccourcis.
 - si une information manque (« Quelle Marie ? »), Pilote pose la question à voix haute et **écoute la réponse**.
   Tu peux aussi l'écrire.
 
+**Pilote ne se voit jamais lui-même** : quand il lit l'écran, il ignore ses propres fenêtres (panneau, bulle,
+liseré) et le clavier ouvert pour son champ de saisie, et lit l'appli qui est dessous, même si c'est le panneau qui
+avait la main. Pour la capture d'écran envoyée à Claude, il se rend invisible le temps de la prendre.
+
 Le panneau monte en haut de l'écran quand il cache le bouton visé. Il devient invisible et laisse passer
 les touchers pendant chaque geste et chaque capture d'écran, pour ne pas se gêner lui-même.
 

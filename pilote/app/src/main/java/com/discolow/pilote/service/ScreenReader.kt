@@ -7,6 +7,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.discolow.pilote.agent.ScreenState
 import com.discolow.pilote.agent.UiElement
+import com.discolow.pilote.agent.WindowPicker
 
 /** Résultat d'une lecture : l'état décrit pour l'IA, et les nœuds Android pour agir dessus. */
 class Snapshot(val state: ScreenState, val nodes: Map<Int, AccessibilityNodeInfo>)
@@ -19,18 +20,25 @@ class ScreenReader(private val service: AccessibilityService) {
         val w = metrics.widthPixels
         val h = metrics.heightPixels
         val windows = runCatching { service.windows }.getOrDefault(emptyList())
-        val keyboard = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-        // Fenêtres à lire : l'appli active, plus les boîtes de dialogue système (permissions…). Jamais celles de Pilote.
+        // Fenêtres à lire : l'appli au premier plan, plus les fenêtres système (boîtes de dialogue, volet des
+        // notifications). Jamais celles de Pilote ni le clavier.
         val own = service.packageName
-        val roots = buildList {
-            service.rootInActiveWindow?.let { add(it) }
-            for (win in windows) {
-                if (win.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY || win.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
-                val r = win.root ?: continue
-                if (r.packageName == own) continue
-                if (none { it.windowId == r.windowId } && (win.type == AccessibilityWindowInfo.TYPE_SYSTEM || win.isActive)) add(r)
+        val summary = windows.map { win ->
+            val type = when (win.type) {
+                AccessibilityWindowInfo.TYPE_APPLICATION -> WindowPicker.Type.APP
+                AccessibilityWindowInfo.TYPE_SYSTEM -> WindowPicker.Type.SYSTEM
+                AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY -> WindowPicker.Type.OVERLAY
+                AccessibilityWindowInfo.TYPE_INPUT_METHOD -> WindowPicker.Type.KEYBOARD
+                else -> WindowPicker.Type.OTHER
             }
-        }.filter { it.packageName != own }
+            WindowPicker.Win(type, win.root?.packageName?.toString() ?: "", win.isActive, win.isFocused)
+        }
+        val choice = WindowPicker.pick(summary, own)
+        val keyboard = choice.keyboardOpen
+        val roots = choice.indices.mapNotNull { windows[it].root }.ifEmpty {
+            // Liste des fenêtres indisponible : repli sur la fenêtre active, si ce n'est pas Pilote.
+            listOfNotNull(service.rootInActiveWindow?.takeIf { it.packageName != own })
+        }
         val pkg = roots.firstOrNull()?.packageName?.toString() ?: ""
         val elements = ArrayList<UiElement>()
         val nodes = HashMap<Int, AccessibilityNodeInfo>()
