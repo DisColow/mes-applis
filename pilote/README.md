@@ -41,7 +41,10 @@ Les captures ci-dessus sont rendues sur une fausse appli de messagerie, pour l'e
    **Autoriser les paramètres restreints**, puis réessaie. C'est normal pour une appli installée hors du Play Store.
 3. Autorise le **micro** pour la commande vocale.
 4. Choisis le **cerveau** (voir plus bas) :
-   - pour l'IA sur le téléphone, touche **Télécharger** sur un modèle Gemma 4 (2,6 ou 3,7 Go, en Wi-Fi de préférence) ;
+   - pour l'IA sur le téléphone, touche **Télécharger** sur un modèle Gemma 4 (2,6 ou 3,7 Go, en Wi-Fi de préférence).
+     La progression s'affiche dans l'appli et en notification ; on peut mettre en pause et reprendre, et le
+     téléchargement reprend tout seul après une coupure de réseau. Une fois fini, **Tester l'IA locale** charge le
+     modèle et dit combien de temps il met à répondre (ou affiche l'erreur exacte) ;
    - pour Claude, colle ta **clé API** Anthropic (console.anthropic.com → *API Keys*), puis **Tester**.
 
 ## Utilisation
@@ -132,6 +135,8 @@ interfaces chargées : c'est là que le mode hybride sert.
 - Les applis **bancaires** bloquent souvent les captures d'écran (écran noir) ; la liste des éléments reste lisible.
 - Pilote ne peut pas **déverrouiller** le téléphone.
 - Le premier chargement de l'IA locale prend quelques secondes ; elle reste ensuite en mémoire.
+- Le modèle est téléchargé par Pilote lui-même, pas par le gestionnaire de téléchargements du téléphone : celui de
+  HyperOS (Xiaomi) bloquait les fichiers de plusieurs Go.
 - La clé API est stockée dans les données privées de l'appli (non chiffrée).
 
 ## Développement

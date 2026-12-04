@@ -163,6 +163,14 @@ class MainActivity : Activity() {
                 addView(smallButton("Oublier") { settings.importedModelPath.takeIf { it.isNotBlank() }?.let { File(it).delete() }; settings.importedModelPath = ""; refresh() }.apply { tag = "forget" })
             })
             addView(switch("Lui montrer aussi la capture de l'écran (plus lent)", settings.localVision) { settings.localVision = it })
+            val testResult = text("", 13f, muted)
+            addView(smallButton("Tester l'IA locale") {
+                val file = ModelStore.activeModel(this@MainActivity, settings)
+                if (file == null) { testResult.text = "Aucun modèle téléchargé ou importé."; return@smallButton }
+                testResult.text = "Chargement de ${file.name}… (jusqu'à une minute la première fois)"
+                scope.launch { testResult.text = com.discolow.pilote.brain.LocalBrain.selfTest(this@MainActivity, file, settings.localVision) }
+            })
+            addView(testResult)
         }, lp(top = 14))
 
         // IA en ligne
@@ -304,15 +312,22 @@ class MainActivity : Activity() {
         }
         private val status = text("", 13f, muted)
         private val bar = ProgressBar(this@MainActivity, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000 }
-        private val get = smallButton("Télécharger") { ModelStore.download(this@MainActivity, m); refresh() }
-        private val del = smallButton("Supprimer") { ModelStore.delete(this@MainActivity, m); refresh() }
+        private val get = smallButton("Télécharger") {
+            if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3)
+            }
+            ModelStore.download(this@MainActivity, m)
+            handler.postDelayed({ refresh() }, 300)
+        }
+        private val pause = smallButton("Pause") { ModelStore.cancel(this@MainActivity, m); handler.postDelayed({ refresh() }, 300) }
+        private val del = smallButton("Supprimer") { ModelStore.delete(this@MainActivity, m); handler.postDelayed({ refresh() }, 300) }
         val view = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             // Les boutons radio doivent être enfants directs d'un même RadioGroup pour s'exclure : on gère l'exclusion à la main.
             addView(choose)
             addView(status)
             addView(bar)
-            addView(LinearLayout(this@MainActivity).apply { addView(get); addView(del) })
+            addView(LinearLayout(this@MainActivity).apply { addView(get); addView(pause); addView(del) })
         }
         init {
             choose.setOnClickListener { modelRows.values.forEach { it.uncheckUnless(m.id) } }
@@ -323,17 +338,22 @@ class MainActivity : Activity() {
         fun refresh(): Boolean {
             val p = ModelStore.progress(this@MainActivity, m)
             fun go(b: Long) = String.format(Locale.FRANCE, "%.1f Go", b / 1e9)
+            val pct = p.done * 100 / maxOf(1, p.total)
             status.text = when (p.status) {
                 ModelStore.Status.READY -> "✓ Téléchargé (${go(p.total)})"
-                ModelStore.Status.DOWNLOADING -> "Téléchargement… ${p.done * 100 / maxOf(1, p.total)} % (${go(p.done)} / ${go(p.total)})"
-                ModelStore.Status.FAILED -> "✗ Échec du téléchargement : réessaie."
+                ModelStore.Status.DOWNLOADING -> "Téléchargement… $pct % (${go(p.done)} / ${go(p.total)})"
+                ModelStore.Status.PAUSED -> "En pause à $pct % (${go(p.done)} / ${go(p.total)})"
+                ModelStore.Status.FAILED -> "✗ Échec : ${p.error}" + if (p.done > 0) " — reprise possible à $pct %" else ""
                 ModelStore.Status.ABSENT -> "Pas encore téléchargé."
             }
-            bar.visibility = if (p.status == ModelStore.Status.DOWNLOADING) View.VISIBLE else View.GONE
+            status.setTextColor(if (p.status == ModelStore.Status.FAILED) 0xFFE03131.toInt() else muted)
+            val partial = p.status == ModelStore.Status.PAUSED || p.status == ModelStore.Status.FAILED
+            bar.visibility = if (p.status == ModelStore.Status.DOWNLOADING || partial && p.done > 0) View.VISIBLE else View.GONE
             bar.progress = (p.done * 1000 / maxOf(1, p.total)).toInt()
-            get.visibility = if (p.status == ModelStore.Status.ABSENT || p.status == ModelStore.Status.FAILED) View.VISIBLE else View.GONE
-            del.visibility = if (p.status == ModelStore.Status.READY || p.status == ModelStore.Status.DOWNLOADING) View.VISIBLE else View.GONE
-            del.text = if (p.status == ModelStore.Status.DOWNLOADING) "Annuler" else "Supprimer"
+            get.visibility = if (p.status != ModelStore.Status.READY && p.status != ModelStore.Status.DOWNLOADING) View.VISIBLE else View.GONE
+            get.text = if (p.done > 0) "Reprendre" else "Télécharger"
+            pause.visibility = if (p.status == ModelStore.Status.DOWNLOADING) View.VISIBLE else View.GONE
+            del.visibility = if (p.status == ModelStore.Status.READY || partial) View.VISIBLE else View.GONE
             return p.status == ModelStore.Status.DOWNLOADING
         }
     }

@@ -90,15 +90,36 @@ class LocalBrain(private val context: Context, private val modelFile: File, priv
                         maxNumTokens = 6144, cacheDir = cache))
                     e.initialize()
                     Log.i(TAG, "modèle chargé ($label)")
-                    engine = e; enginePath = key; engineHasVision = visionBackend != null
+                    engine = e; enginePath = key; engineHasVision = visionBackend != null; backendName = label
                     return e
                 } catch (t: Throwable) {
                     Log.w(TAG, "échec du chargement ($label)", t)
                     last = t
                 }
             }
-            throw BrainException("impossible de charger le modèle local : ${last?.message}", last)
+            throw BrainException("impossible de charger le modèle local (${file.name}) : ${last?.message ?: last}", last)
         }
+
+        /** Charge le modèle et lui fait dire « OK » : renvoie un compte rendu lisible (durées, ou l'erreur). */
+        suspend fun selfTest(context: Context, file: File, vision: Boolean): String = withContext(Dispatchers.Default) {
+            val t0 = System.currentTimeMillis()
+            try {
+                val e = engine(context, file, vision)
+                val t1 = System.currentTimeMillis()
+                val conv = e.createConversation(ConversationConfig(systemInstruction = Contents.of("Tu réponds en un mot.")))
+                val reply = try { conv.sendMessage(Contents.of("Réponds juste : OK")) } finally { runCatching { conv.close() } }
+                val text = reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }.trim()
+                val t2 = System.currentTimeMillis()
+                "✓ Modèle chargé en %.1f s (%s), réponse « %s » en %.1f s.".format(
+                    (t1 - t0) / 1000.0, backendName ?: "?", text.take(40), (t2 - t1) / 1000.0)
+            } catch (t: Throwable) {
+                Log.e(TAG, "test de l'IA locale", t)
+                "✗ " + (t.message ?: t.toString())
+            }
+        }
+
+        @Volatile var backendName: String? = null
+            private set
 
         fun release() {
             runCatching { engine?.close() }
