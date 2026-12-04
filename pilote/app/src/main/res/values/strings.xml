@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pilote</string>
+    <string name="a11y_summary">Pilote fait ce que tu lui demandes sur ton téléphone, à la voix ou par écrit.</string>
+    <string name="a11y_intro">Pilote lit l\'écran et touche à ta place pour faire ce que tu lui demandes.</string>
+    <string name="a11y_description">Pilote lit ce qui est affiché à l\'écran et peut toucher, glisser, écrire et ouvrir des applis pour accomplir ce que tu lui demandes, action par action ou tout seul. L\'écran est analysé par une IA sur le téléphone, ou en ligne (Claude) si tu l\'as choisi. Tu peux tout arrêter à tout moment avec le bouton Stop.</string>
+</resources>

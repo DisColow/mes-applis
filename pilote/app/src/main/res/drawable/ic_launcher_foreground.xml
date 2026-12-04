@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Une étincelle (l'IA) qui guide un doigt (le contrôle du téléphone). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Étincelle à quatre branches. -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M46,28 C48,40 52,44 64,46 C52,48 48,52 46,64 C44,52 40,48 28,46 C40,44 44,40 46,28 Z" />
+    <!-- Petite étincelle. -->
+    <path android:fillColor="#CCFFFFFF"
+        android:pathData="M68,30 C69,35 71,37 76,38 C71,39 69,41 68,46 C67,41 65,39 60,38 C65,37 67,35 68,30 Z" />
+    <!-- Point de contact du doigt, avec son onde. -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M66,72 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+    <path android:strokeColor="#99FFFFFF" android:strokeWidth="2.5" android:fillColor="#00000000"
+        android:pathData="M66,72 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0" />
+</vector>
