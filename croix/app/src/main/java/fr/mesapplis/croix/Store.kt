@@ -109,6 +109,21 @@ class Store(ctx: Context) {
         get() = sp.getString("recent", "")!!.split(",").filter { it.isNotBlank() }
         set(v) = sp.edit().putString("recent", v.takeLast(12).joinToString(",")).apply()
 
+    /** Comment afficher les rappels : voir Interrupt.MODE_*. Plein écran par défaut. */
+    var interruptMode: Int
+        get() = sp.getInt("interruptMode", Interrupt.MODE_ALWAYS)
+        set(v) = sp.edit().putInt("interruptMode", v).apply()
+
+    /** Secondes pendant lesquelles le plein écran ne peut pas être fermé. */
+    var lockSeconds: Int
+        get() = sp.getInt("lockSeconds", 10)
+        set(v) = sp.edit().putInt("lockSeconds", v).apply()
+
+    /** Carillon avec les rappels plein écran (le mode silencieux du téléphone est toujours respecté). */
+    var sound: Boolean
+        get() = sp.getBoolean("sound", true)
+        set(v) = sp.edit().putBoolean("sound", v).apply()
+
     fun plannerSettings() = Planner.Settings(startMin, endMin, Planner.PER_DAY[intensity], risky)
 
     private fun <T> parse(s: String?, f: (org.json.JSONObject) -> T): List<T> {

@@ -87,6 +87,7 @@ class PreviewTest {
         MainActivity.testTab = null
         PauseActivity.testStep = null
         RepairActivity.testStep = null
+        InterruptActivity.testRemaining = null
     }
 
     private fun save(bmp: Bitmap, name: String) {
@@ -173,6 +174,17 @@ class PreviewTest {
             e[1].setText("ma blague sur ta coupe de cheveux")
         }
     }
+
+    private fun interrupt(name: String, remaining: Int) {
+        InterruptActivity.testRemaining = remaining
+        val c = Store(ctx).croix[0]
+        val i = Interrupt.intent(ctx, Msg("c-0", "✕ ${c.avoid}", "À la place : ${Content.lowerFirst(c.instead)}", c.id), 0)
+        shoot(name, InterruptActivity::class.java, i)
+    }
+
+    @Test fun pleinEcranBloque() = interrupt("plein-ecran-1-decompte", 7)
+    @Test fun pleinEcranLibre() = interrupt("plein-ecran-2-reponse", 0)
+    @Test fun reglagesPleinEcran() = main("reglages-plein-ecran", 3, scrollDp = 400)
 
     // ------------------------------------------------------------ Notifications (dessinées comme dans le volet)
 

@@ -254,7 +254,13 @@ class MainActivity : Activity() {
                 "Jusqu'à ${DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(store.pausedUntil).atZone(zone))}."
             else -> "Rappels actifs" to
                 "Environ ${s.perDay} par jour entre ${Planner.hhmm(s.startMin)} et ${Planner.hhmm(s.endMin)}, " +
-                "à des moments imprévisibles" + (if (s.risky.isNotEmpty()) ", plus souvent aux moments à risque." else ".")
+                "à des moments imprévisibles" + (if (s.risky.isNotEmpty()) ", plus souvent aux moments à risque" else "") +
+                when (store.interruptMode) {
+                    Interrupt.MODE_ALWAYS -> ", en plein écran."
+                    Interrupt.MODE_HALF -> ", un sur deux en plein écran."
+                    Interrupt.MODE_RISKY -> ", en plein écran aux moments à risque."
+                    else -> "."
+                }
         }
         card.addView(ui.text(title, 16f, bold = true))
         card.addView(ui.text(body, 14f, ui.muted), ui.lp(top = 2f))
@@ -265,6 +271,13 @@ class MainActivity : Activity() {
             card.addView(ui.text("Les notifications sont bloquées : aucun rappel ne peut s'afficher.", 14f, Ui.SLIP, bold = true),
                 ui.lp(top = 8f))
             card.addView(ui.button("Autoriser les notifications", Ui.SLIP) { askNotifications() }, ui.lp(top = 8f))
+        }
+        if (testTab == null && store.enabled && store.interruptMode != Interrupt.MODE_NOTIF && !Interrupt.canOverlay(this)) {
+            card.addView(ui.text("Le plein écran ne s'ouvrira que téléphone verrouillé : autorise « Afficher par-dessus les autres applis ».",
+                14f, Ui.SLIP), ui.lp(top = 8f))
+            card.addView(ui.button("Autoriser", Ui.SLIP) {
+                runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+            }, ui.lp(top = 8f))
         }
         return card
     }
@@ -522,6 +535,56 @@ class MainActivity : Activity() {
         main.addView(ui.text("Jamais deux rappels à moins de 15 minutes. Le bilan du soir arrive à l'heure de fin.", 13f, ui.muted),
             ui.lp(top = 8f))
         page.addView(main, ui.lp(top = 12f))
+
+        // Plein écran.
+        page.addView(ui.sectionTitle("Comment ?"))
+        val how = ui.card()
+        how.addView(ui.flow(Interrupt.MODE_LABELS.mapIndexed { i, l ->
+            ui.text(l, 14f, if (i == store.interruptMode) Color.WHITE else ui.textC).apply {
+                background = if (i == store.interruptMode) ui.rounded(Ui.INK, 100f) else ui.rounded(0, 100f, ui.line)
+                setPadding(ui.px(14f), ui.px(8f), ui.px(14f), ui.px(8f))
+                setOnClickListener { store.interruptMode = i; render() }
+            }
+        }))
+        how.addView(ui.text(when (store.interruptMode) {
+            Interrupt.MODE_NOTIF -> "Une simple notification, qu'on peut balayer."
+            Interrupt.MODE_ALWAYS -> "Chaque rappel prend tout l'écran."
+            Interrupt.MODE_HALF -> "Au hasard, un rappel sur deux prend tout l'écran : encore moins prévisible."
+            else -> "Plein écran pendant les moments à risque, notification le reste du temps."
+        } + if (store.interruptMode != Interrupt.MODE_NOTIF)
+            " Jamais pendant un appel, et « Ne pas déranger » est respecté : ces fois-là, c'est une notification." else "",
+            13f, ui.muted), ui.lp(top = 8f))
+        if (store.interruptMode != Interrupt.MODE_NOTIF) {
+            how.addView(ui.text("Impossible de fermer pendant", 14f, ui.muted, bold = true), ui.lp(top = 16f, bottom = 6f))
+            how.addView(ui.flow(Interrupt.LOCK_CHOICES.map { sec ->
+                ui.text("$sec s", 14f, if (sec == store.lockSeconds) Color.WHITE else ui.textC).apply {
+                    background = if (sec == store.lockSeconds) ui.rounded(Ui.INK, 100f) else ui.rounded(0, 100f, ui.line)
+                    setPadding(ui.px(14f), ui.px(6f), ui.px(14f), ui.px(6f))
+                    setOnClickListener { store.lockSeconds = sec; render() }
+                }
+            }))
+            how.addView(View(this), ui.lp(h = ui.px(14f)))
+            how.addView(switchRow("Son", "Un petit carillon. Le mode silencieux ou vibreur du téléphone est toujours respecté.",
+                store.sound) { store.sound = it })
+            if (testTab != null || !Interrupt.canOverlay(this)) {
+                how.addView(ui.text("Pour prendre tout l'écran même pendant que tu utilises ton téléphone, Croix a besoin " +
+                    "de l'autorisation « Afficher par-dessus les autres applis ». Sans elle, le plein écran ne s'ouvre que " +
+                    "quand le téléphone est verrouillé.", 13f, Ui.SLIP), ui.lp(top = 14f))
+                how.addView(ui.button("Autoriser", Ui.SLIP, sp = 14f) {
+                    runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+                }, ui.lp(top = 8f))
+            }
+            if (testTab == null && !Interrupt.canFullScreenIntent(this)) {
+                how.addView(ui.text("Android bloque les notifications plein écran de Croix.", 13f, Ui.SLIP), ui.lp(top = 14f))
+                how.addView(ui.button("Débloquer", Ui.SLIP, sp = 14f) {
+                    runCatching { startActivity(Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:$packageName"))) }
+                }, ui.lp(top = 8f))
+            }
+            how.addView(ui.button("Essayer le plein écran", Ui.INK, filled = false, sp = 14f) {
+                startActivity(Interrupt.intent(this, Reminders.pickMessage(this, false), 0).putExtra("sound", true))
+            }, ui.lp(top = 12f))
+        }
+        page.addView(how)
 
         // Moments à risque.
         page.addView(ui.sectionTitle("Moments à risque"))

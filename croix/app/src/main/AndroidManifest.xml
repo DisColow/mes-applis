@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Rappels en plein écran : ouvrir l'écran quand le téléphone est verrouillé ou en veille… -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- … et par-dessus les autres applis quand on est en train de s'en servir (autorisation à donner à la main). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:allowBackup="true"
@@ -36,6 +40,16 @@
             android:excludeFromRecents="true"
             android:taskAffinity="fr.mesapplis.croix.pause"
             android:showWhenLocked="true"
+            android:theme="@style/PauseTheme" />
+
+        <activity
+            android:name=".InterruptActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="fr.mesapplis.croix.rappel"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
             android:theme="@style/PauseTheme" />
 
         <activity

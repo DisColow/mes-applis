@@ -112,6 +112,16 @@ class LogicTest {
         assertNull(RiskSlot.decode("n'importe quoi"))
     }
 
+    @Test fun choixDuPleinEcran() {
+        val rnd = Random(2)
+        assertTrue(Interrupt.wantsFullScreen(Interrupt.MODE_ALWAYS, false, rnd))
+        assertTrue(!Interrupt.wantsFullScreen(Interrupt.MODE_NOTIF, true, rnd))
+        assertTrue(Interrupt.wantsFullScreen(Interrupt.MODE_RISKY, true, rnd))
+        assertTrue(!Interrupt.wantsFullScreen(Interrupt.MODE_RISKY, false, rnd))
+        val n = (0 until 1000).count { Interrupt.wantsFullScreen(Interrupt.MODE_HALF, false, rnd) }
+        assertTrue("un sur deux : $n", n in 420..580)
+    }
+
     // ------------------------------------------------------------ Content
 
     private val croix = listOf(

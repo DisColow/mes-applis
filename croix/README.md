@@ -10,7 +10,7 @@ Croix est cette croix, mais qui ne s'efface pas, et surtout **qui ne devient pas
 <p>
 <img src="docs/accueil.png" width="230" alt="Accueil">
 <img src="docs/pause-2-questions.png" width="230" alt="Pause : avant de parler">
-<img src="docs/notification-rappels.png" width="300" alt="Notifications de rappel">
+<img src="docs/plein-ecran-1-decompte.png" width="230" alt="Rappel en plein écran">
 </p>
 
 [⬇️ Télécharger Croix.apk](https://github.com/DisColow/mes-applis/releases?q=croix&expanded=true)
@@ -24,6 +24,7 @@ C'était l'idée de départ, et elle a plusieurs défauts que Croix essaie de co
 
 | L'idée de départ | Le problème | Ce que fait Croix |
 |---|---|---|
+| Une notif | Une notification se balaie d'un geste, sans la lire. | Le rappel **prend tout l'écran**, avec un petit **carillon**, et ne peut pas être fermé pendant quelques secondes (10 par défaut). |
 | Une notif à intervalle régulier | Le cerveau s'habitue très vite à ce qui est prévisible (encore plus avec un TDAH) : au bout de quelques jours, on balaie la notif sans la lire. | Des rappels à des **moments imprévisibles** (tirés au hasard, en moyenne N par jour), et **jamais deux fois la même formulation** d'affilée. |
 | « Ne fais pas X » | Une interdiction ne dit pas quoi faire. Dans le feu de l'action, le cerveau a besoin d'un **plan de rechange** tout prêt. | Chaque croix est un plan « **si** l'envie arrive, **alors** je fais ça » : *Me moquer de quelqu'un → Je fais rire avec les gens, pas contre eux. Ou je me tais.* |
 | Le même rappel à 9 h comme à 23 h | Les dérapages arrivent surtout dans certaines situations : en groupe, fatigué, après un verre, en fin de journée. | Des **moments à risque** (deux fois plus de rappels), un rappel **juste avant les rendez-vous** de l'agenda, et un carnet qui montre **à quelle heure** et **pourquoi** ça dérape. |
@@ -69,9 +70,33 @@ il doit être concret et faisable en trois secondes (« je me tais et je souris 
 - L'interrupteur active ou met de côté une croix (les rappels ne parlent que des croix actives).
 - « Idées » : d'autres croix toutes prêtes à ajouter d'un geste.
 
-### Les rappels imprévisibles
+### Les rappels imprévisibles, en plein écran
 
-<img src="docs/notification-rappels.png" width="320" alt="Rappels">
+<p>
+<img src="docs/plein-ecran-1-decompte.png" width="230" alt="Plein écran : décompte">
+<img src="docs/plein-ecran-2-reponse.png" width="230" alt="Plein écran : répondre">
+</p>
+
+Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouillé : il allume l'écran) avec un petit **carillon** de deux notes.
+
+- **Impossible de le fermer pendant 10 secondes** (5, 10, 20 ou 30, au choix) : le bouton « retour » ne fait rien,
+  les boutons sont grisés, un décompte invite à respirer une fois.
+- Ensuite : **J'ai tenu bon**, **J'ai dérapé**, ou **garder le doigt sur la croix** une seconde et demie pour fermer.
+  Ce geste est voulu : c'est le même que toucher son bracelet.
+- **Garde-fous**, pour ne pas finir par désinstaller l'appli :
+  - jamais pendant un **appel téléphonique** (c'est alors une simple notification) ;
+  - le mode **« Ne pas déranger »** est respecté (notification à la place) ;
+  - le **mode silencieux** coupe le son, le **mode vibreur** le remplace par une vibration ;
+  - au choix, plein écran **à chaque rappel**, **un sur deux** (au hasard : encore moins prévisible), **seulement aux moments à risque**,
+    ou **jamais** (notification classique).
+- Le bouton « Accueil » du téléphone, lui, ne peut pas être bloqué : Android ne le permet à aucune appli
+  (heureusement, sinon un téléphone pourrait être pris en otage).
+
+<img src="docs/reglages-plein-ecran.png" width="260" alt="Réglages du plein écran">
+
+Le rappel en notification classique (mode « Notification », ou pendant un appel) :
+
+<img src="docs/notification-rappels.png" width="320" alt="Rappels en notification">
 
 - En moyenne **4, 8, 14 ou 22 rappels par jour** (Discret, Normal, Soutenu, Intensif), à des instants **tirés au hasard**,
   seulement dans la plage horaire choisie (8 h – 22 h par défaut), **jamais à moins de 15 minutes** d'écart.
@@ -152,6 +177,8 @@ c'est la vraie « croix sur la main ». Toucher la croix ou **Pause** ouvre la P
 
 <img src="docs/reglages.png" width="260" alt="Réglages">
 
+- **Comment ?** Notification, plein écran, un sur deux, ou plein écran aux moments à risque ; durée pendant laquelle on ne peut pas fermer ; son ;
+  et le bouton **Essayer le plein écran**.
 - Rappels imprévisibles : marche/arrêt, **combien** (Discret ≈ 4/jour, Normal ≈ 8, Soutenu ≈ 14, Intensif ≈ 22), **quand** (plage horaire, qui peut passer minuit).
 - **Moments à risque** : tous les jours, en semaine ou le week-end, de telle heure à telle heure ; deux fois plus de rappels pendant ces moments.
 - **Avant mes rendez-vous** (agenda), **Bilan du soir**, **Discret sur l'écran verrouillé** (n'affiche que « Croix — petit rappel »).
@@ -166,7 +193,11 @@ c'est la vraie « croix sur la main ». Toucher la croix ou **Pause** ouvre la P
    et télécharger **Croix.apk** (dans « Assets »).
 2. L'ouvrir. Android demande d'autoriser l'installation depuis le navigateur : accepter.
 3. Ouvrir Croix, choisir ses croix, toucher **C'est parti**, puis **autoriser les notifications**.
-4. Conseillé :
+4. Dans **Réglages → Comment ?**, toucher **Autoriser** et activer **« Afficher par-dessus les autres applis »** pour Croix :
+   sans cela, le plein écran ne s'ouvre que lorsque le téléphone est verrouillé ou en veille
+   (quand on est en train de s'en servir, Android le remplace par une notification en haut de l'écran).
+   Puis **Essayer le plein écran**.
+5. Conseillé :
    - ajouter la **tuile Pause** dans les réglages rapides ;
    - poser le **widget** sur l'écran d'accueil ;
    - dans Réglages, si le bouton apparaît, **autoriser Croix en arrière-plan** (sinon certains téléphones, Xiaomi,
@@ -180,6 +211,8 @@ Les mises à jour s'installent par-dessus l'ancienne version (même clé de sign
 | Autorisation | Pourquoi |
 |---|---|
 | Notifications | Les rappels. |
+| Notifications plein écran | Ouvrir le rappel en plein écran quand le téléphone est verrouillé ou en veille. |
+| Afficher par-dessus les autres applis (à donner à la main) | Ouvrir le rappel en plein écran pendant qu'on utilise le téléphone. |
 | Alarmes exactes | Envoyer le rappel à l'instant tiré au sort, même téléphone en veille. |
 | Démarrage du téléphone | Reprogrammer les rappels après un redémarrage. |
 | Agenda (lecture, facultatif) | Seulement si « Avant mes rendez-vous » est activé. |
@@ -191,6 +224,8 @@ Les mises à jour s'installent par-dessus l'ancienne version (même clé de sign
 
 ## Limites connues
 
+- Le plein écran ne peut pas empêcher d'appuyer sur « Accueil » pendant le décompte (Android l'interdit à toutes les applis).
+- Sans l'autorisation « Afficher par-dessus les autres applis », le plein écran n'apparaît que téléphone verrouillé ou en veille.
 - Les rappels « Penser à réparer » programmés sont perdus si le téléphone redémarre (le dérapage reste dans le carnet, avec son lien « Réparer → »).
 - Le rappel avant un rendez-vous concerne tous les événements avec une heure, y compris ceux où l'on est seul.
 - Le carnet n'est pas exportable, et il est sauvegardé par la sauvegarde Android du téléphone (si elle est activée).
@@ -213,6 +248,7 @@ croix/
 │   ├── Store.kt                stockage sur le téléphone
 │   ├── Reminders.kt            alarmes, notifications, boutons des notifications
 │   ├── MainActivity.kt         Aujourd'hui, Mes croix, Carnet, Réglages
+│   ├── Interrupt.kt            rappel plein écran, carillon, « garder le doigt pour fermer »
 │   ├── PauseActivity.kt        la Pause
 │   ├── RepairActivity.kt       noter un dérapage, réparer
 │   ├── CroixWidget.kt          widget

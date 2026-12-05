@@ -30,6 +30,7 @@ object Reminders {
     const val CH_BEFORE = "avant"
     const val CH_EVENING = "bilan"
     const val CH_REPAIR = "reparer"
+    const val CH_INTERRUPT = "plein-ecran"
 
     const val ID_REMIND = 1
     const val ID_BEFORE = 2
@@ -168,6 +169,9 @@ object Reminders {
                 NotificationManager.IMPORTANCE_DEFAULT, null),
             ch(CH_REPAIR, "Penser à réparer", "Les excuses que tu as prévu de faire.",
                 NotificationManager.IMPORTANCE_DEFAULT, null),
+            // Importance haute obligatoire pour ouvrir l'écran. Silencieux : Croix joue son propre carillon.
+            ch(CH_INTERRUPT, "Rappels en plein écran", "Le rappel qui prend tout l'écran.",
+                NotificationManager.IMPORTANCE_HIGH, null).apply { setSound(null, null); enableVibration(false) },
         ))
     }
 
@@ -221,6 +225,20 @@ object Reminders {
         return b.build()
     }
 
+    fun postRaw(ctx: Context, id: Int, n: Notification) = post(ctx, id, n)
+
+    /**
+     * Envoie un rappel : en plein écran si le réglage le demande (et jamais pendant un appel ni en
+     * « Ne pas déranger »), sinon en notification.
+     */
+    private fun deliver(ctx: Context, id: Int, msg: Msg, notif: Notification) {
+        val store = Store(ctx)
+        val risky = Planner.isRisky(now(), store.plannerSettings(), zone)
+        if (Interrupt.wantsFullScreen(store.interruptMode, risky) && Interrupt.blocker(ctx) == null) {
+            Interrupt.show(ctx, msg, id, notif)
+        } else post(ctx, id, notif)
+    }
+
     private fun post(ctx: Context, id: Int, n: Notification) {
         if (!canNotify(ctx)) return
         createChannels(ctx)
@@ -248,11 +266,17 @@ object Reminders {
         val now = now()
         val ok = store.enabled && !isPaused(store, now) && Planner.inWindow(now, store.plannerSettings(), zone)
         if (!ok && !force) return
-        post(ctx, ID_REMIND, reminderFor(ctx, pickMessage(ctx, true)))
+        val msg = pickMessage(ctx, true)
+        deliver(ctx, ID_REMIND, msg, reminderFor(ctx, msg))
         store.lastReminder = now
     }
 
     fun beforeEventNotif(ctx: Context, title: String, begin: Long): Notification {
+        val m = beforeEventMsg(ctx, title, begin)
+        return build(ctx, CH_BEFORE, ID_BEFORE, m.title, m.body, outcomeActions(ctx, ID_BEFORE, m.croixId, false))
+    }
+
+    fun beforeEventMsg(ctx: Context, title: String, begin: Long): Msg {
         val store = Store(ctx)
         val mins = ((begin - now()) / 60_000L).coerceAtLeast(0)
         val c = Content.croixOfDay(store.croix, today().toEpochDay())
@@ -261,8 +285,7 @@ object Reminders {
             append(c?.let { "Ta croix pour ce moment : ${Content.lowerFirst(it.instead)}" }
                 ?: "Sois du côté des gens que tu vas voir.")
         }
-        return build(ctx, CH_BEFORE, ID_BEFORE, "✕ Avant : $title", body,
-            outcomeActions(ctx, ID_BEFORE, c?.id, false))
+        return Msg("before", "✕ Avant : $title", body, c?.id)
     }
 
     fun eveningNotif(ctx: Context): Notification {
@@ -298,8 +321,9 @@ object Reminders {
             ACTION_BEFORE -> {
                 val key = intent.getStringExtra("key") ?: ""
                 if (key.isNotEmpty() && key != store.lastPrimed && !isPaused(store)) {
-                    post(ctx, ID_BEFORE, beforeEventNotif(ctx, intent.getStringExtra("title") ?: "Rendez-vous",
-                        intent.getLongExtra("begin", now())))
+                    val t = intent.getStringExtra("title") ?: "Rendez-vous"
+                    val b = intent.getLongExtra("begin", now())
+                    deliver(ctx, ID_BEFORE, beforeEventMsg(ctx, t, b), beforeEventNotif(ctx, t, b))
                 }
                 if (key.isNotEmpty()) store.lastPrimed = key
             }
