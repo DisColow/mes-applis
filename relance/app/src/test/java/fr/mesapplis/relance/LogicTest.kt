@@ -78,6 +78,21 @@ class LogicTest {
     }
 
     @Test
+    fun pickForReminder() {
+        val today = LocalDate.of(2026, 12, 5)
+        val tasks = listOf("sans1" to null, "demain" to today.plusDays(1), "retard" to today.minusDays(3),
+            "sans2" to null, "auj" to today)
+        val due = { t: Pair<String, LocalDate?> -> t.second }
+        // Tout tient : datées par échéance (retard d'abord), puis sans date.
+        assertEquals(listOf("retard", "auj", "demain", "sans1", "sans2"),
+            Logic.pickForReminder(tasks, due, 0).map { it.first })
+        // Plafond : les datées passent avant, les sans date tournent.
+        assertEquals(listOf("retard", "auj", "demain", "sans1"), Logic.pickForReminder(tasks, due, 0, cap = 4).map { it.first })
+        assertEquals(listOf("retard", "auj", "demain", "sans2"), Logic.pickForReminder(tasks, due, 1, cap = 4).map { it.first })
+        assertEquals(listOf("retard", "auj"), Logic.pickForReminder(tasks, due, 0, cap = 2).map { it.first })
+    }
+
+    @Test
     fun rotate() {
         val items = listOf("a", "b", "c", "d", "e")
         assertEquals(listOf("a", "b", "c"), Logic.rotate(items, 0, 3))

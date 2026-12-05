@@ -193,17 +193,25 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT
         }
         root.addView(times)
-        root.addView(text("Montrer les tâches à venir sur combien de jours", 14f))
+        root.addView(text("Dans l'appli, classer « à venir » les tâches des combien prochains jours", 14f))
         val horizon = EditText(this).apply {
             setText(prefs.horizonDays.toString())
             inputType = InputType.TYPE_CLASS_NUMBER
         }
         root.addView(horizon)
-        root.addView(check("Me rappeler aussi quelques tâches sans date", prefs.remindUndated) { prefs.remindUndated = it })
+        root.addView(check("Inclure les tâches sans date", prefs.remindUndated) { prefs.remindUndated = it })
+        root.addView(text("À chaque heure de relance, chaque tâche a sa propre notification. Entre deux relances, " +
+            "j'insiste sur ce qui est en retard, prévu aujourd'hui ou sans réponse, toutes les… (en heures, 0 = jamais)", 14f))
+        val nag = EditText(this).apply {
+            setText(prefs.nagHours.toString())
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        root.addView(nag)
         root.addView(button("Enregistrer") {
             val parsed = Logic.parseTimes(times.text.toString())
             prefs.reminderTimes = Logic.formatTimes(parsed)
             prefs.horizonDays = (horizon.text.toString().toIntOrNull() ?: 7).coerceIn(1, 60)
+            prefs.nagHours = (nag.text.toString().toIntOrNull() ?: 2).coerceIn(0, 12)
             // Le prochain horaire compte à partir de maintenant.
             prefs.lastSlotHandled = System.currentTimeMillis()
             Scheduler.schedule(this)
@@ -268,15 +276,14 @@ class MainActivity : Activity() {
             val list = groups[b].orEmpty().sortedBy { it.due }
             if (list.isEmpty()) return
             box.addView(text("$title (${list.size})", 15f, bold = true, color = color).apply { setPadding(0, dp(10), 0, 0) })
-            list.take(20).forEach { box.addView(taskRow(it, today)) }
+            list.take(50).forEach { box.addView(taskRow(it, today)) }
         }
         group("En retard", Logic.Bucket.OVERDUE, Color.rgb(198, 40, 40))
         group("Aujourd'hui", Logic.Bucket.TODAY, ACCENT)
         group("À venir", Logic.Bucket.UPCOMING, Color.DKGRAY)
-        if (tasks.none { Logic.bucket(it.due, today, prefs.horizonDays) in
-                setOf(Logic.Bucket.OVERDUE, Logic.Bucket.TODAY, Logic.Bucket.UPCOMING) }) {
-            box.addView(text("Rien en retard ni à venir. 👌", 14f))
-        }
+        group("Plus tard", Logic.Bucket.LATER, Color.DKGRAY)
+        group("Sans date", Logic.Bucket.UNDATED, Color.DKGRAY)
+        if (tasks.isEmpty()) box.addView(text("Aucune tâche en cours. 👌", 14f))
     }
 
     /** Un événement terminé sans réponse, avec les mêmes boutons que la notification. */

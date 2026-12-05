@@ -8,10 +8,16 @@ Appli Android qui :
    - **Pas fait → tâche** : crée une tâche Google Tasks pour aujourd'hui (titre de l'événement + description),
      qui sera relancée comme les autres ;
    - **Dans 1 h** : la question revient une heure plus tard.
-2. **Aux heures que tu choisis** (par défaut 9h et 18h), te relance sur tes tâches Google Tasks :
-   - une notification par tâche **en retard** ou **du jour**, avec les boutons *C'est fait*, *Demain*, *Dans 1 semaine* ;
-   - un récapitulatif des tâches **à venir** (7 prochains jours par défaut) ;
-   - quelques tâches **sans date** (3 à chaque fois, à tour de rôle), pour qu'elles te reviennent en tête.
+2. **Aux heures que tu choisis** (par défaut 9h et 18h), te relance sur **toutes** tes tâches Google Tasks,
+   **une notification par tâche**, chacune avec les boutons *C'est fait*, *Demain*, *Dans 1 semaine* :
+   en retard ⚠️, du jour 📌, à venir ou plus tard 📅, et sans date 💭 (réglable).
+   Les notifications s'affichent en haut de l'écran et la relance sonne une fois.
+   *(Au-delà de 40 tâches, limite d'Android, les tâches datées passent en premier et les tâches sans date
+   tournent d'une relance à l'autre.)*
+3. **Il insiste** : entre deux relances, **toutes les 2 heures** (réglable, 0 = jamais), il refait sonner
+   les tâches **en retard** ou **du jour**, et repose les questions **sans réponse** des 3 derniers jours,
+   tant que ce n'est pas traité (*C'est fait*, *Demain*…). Une notification balayée revient donc à la
+   prochaine insistance.
 
    Tu choisis **les listes Google Tasks** (tes catégories : Perso, Travail, Courses…) dont tu veux les relances,
    en les cochant dans l'appli. Par défaut, toutes les listes sont rappelées.

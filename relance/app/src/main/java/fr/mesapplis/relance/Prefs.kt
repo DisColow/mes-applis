@@ -78,7 +78,16 @@ class Prefs(context: Context) {
         get() = sp.getInt("horizonDays", 7)
         set(v) = sp.edit().putInt("horizonDays", v).apply()
 
-    /** Rappeler aussi quelques tâches sans date à chaque relance. */
+    /** Insister toutes les N heures sur ce qui est en retard, du jour ou sans réponse (0 = jamais). */
+    var nagHours: Int
+        get() = sp.getInt("nagHours", 2)
+        set(v) = sp.edit().putInt("nagHours", v).apply()
+
+    var lastNag: Long
+        get() = sp.getLong("lastNag", 0)
+        set(v) = sp.edit().putLong("lastNag", v).apply()
+
+    /** Inclure les tâches sans date dans les relances. */
     var remindUndated: Boolean
         get() = sp.getBoolean("remindUndated", true)
         set(v) = sp.edit().putBoolean("remindUndated", v).apply()

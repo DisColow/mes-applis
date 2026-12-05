@@ -46,6 +46,9 @@ object Scheduler {
         // Début de la journée (questions en attente pendant la nuit).
         val start = Logic.parseTime(prefs.dayStart, java.time.LocalTime.of(8, 0))
         millis(today.atTime(start)).let { candidates += if (it > now) it else millis(today.plusDays(1).atTime(start)) }
+        // Prochaine insistance.
+        // (déjà dépassée = on attend d'être libre : fin d'événement ou début de journée, comptés ci-dessus)
+        if (prefs.nagHours > 0) (prefs.lastNag + prefs.nagHours * 3600_000L).takeIf { it > now }?.let { candidates += it }
         // Questions remises à plus tard.
         prefs.snoozed().map { it.askAt }.filter { it > now }.minOrNull()?.let { candidates += it }
 

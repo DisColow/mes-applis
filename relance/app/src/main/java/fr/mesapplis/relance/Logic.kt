@@ -94,6 +94,22 @@ object Logic {
         }
     }
 
+    /** Plafond de notifications de tâches affichées en même temps (Android en accepte ~50 par appli). */
+    const val MAX_TASK_NOTIFS = 40
+
+    /**
+     * Tâches à rappeler, une notification chacune : les tâches datées de la plus ancienne échéance
+     * à la plus lointaine (donc en retard d'abord), puis les tâches sans date.
+     * Au-delà de [cap], les tâches sans date passent à tour de rôle d'une relance à l'autre.
+     */
+    fun <T> pickForReminder(items: List<T>, due: (T) -> LocalDate?, rotation: Int, cap: Int = MAX_TASK_NOTIFS): List<T> {
+        val dated = items.filter { due(it) != null }.sortedBy { due(it) }
+        val undated = items.filter { due(it) == null }
+        if (dated.size >= cap) return dated.take(cap)
+        val room = cap - dated.size
+        return dated + if (undated.size <= room) undated else rotate(undated, rotation, room)
+    }
+
     /** Choisit [count] tâches sans date à rappeler, en tournant à chaque relance. */
     fun <T> rotate(items: List<T>, offset: Int, count: Int): List<T> {
         if (items.isEmpty()) return emptyList()

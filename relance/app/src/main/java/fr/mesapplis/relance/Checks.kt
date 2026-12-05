@@ -89,23 +89,45 @@ object Checks {
         return prefs.lastSlotHandled < slotMillis
     }
 
-    /** Récupère les tâches Google Tasks et envoie les relances. Renvoie les tâches ouvertes. */
-    fun remindTasks(ctx: Context): List<GTask> {
+    /**
+     * Récupère les tâches Google Tasks et envoie une notification par tâche.
+     * [urgentOnly] : seulement celles en retard ou du jour (insistance entre deux relances).
+     */
+    fun remindTasks(ctx: Context, urgentOnly: Boolean = false): List<GTask> {
         val prefs = Prefs(ctx)
         val api = GoogleAuth.api(ctx)
         val all = api.allOpenTasks()
         Notifier.cancelAuth(ctx)
         Sync.checkLinkedTasks(ctx, api, all)
         val tasks = inChosenLists(prefs, all)
-        val undated = if (prefs.remindUndated) {
+        val today = LocalDate.now()
+        if (urgentOnly) {
+            val urgent = tasks.filter { it.due != null && !it.due.isAfter(today) }.sortedBy { it.due }
+            Notifier.remindTasks(ctx, urgent.take(Logic.MAX_TASK_NOTIFS), replaceAll = false)
+        } else {
+            val candidates = if (prefs.remindUndated) tasks else tasks.filter { it.due != null }
             val rot = prefs.rotation
             prefs.rotation = rot + 1
-            Logic.rotate(tasks.filter { it.due == null }, rot, 3)
-        } else emptyList()
-        Notifier.remindTasks(ctx, tasks, prefs.horizonDays, undated)
-        prefs.lastSlotHandled = System.currentTimeMillis()
+            val picked = Logic.pickForReminder(candidates, { it.due }, rot)
+            Notifier.remindTasks(ctx, picked, replaceAll = true, hidden = candidates.size - picked.size)
+            prefs.lastSlotHandled = System.currentTimeMillis()
+        }
         return tasks
     }
+
+    /** Repose (avec sonnerie) les questions sans réponse des 3 derniers jours. */
+    fun nagEvents(ctx: Context, now: Long = System.currentTimeMillis()) {
+        val prefs = Prefs(ctx)
+        val later = prefs.snoozed().filter { it.askAt > now }.map { it.key }.toSet()
+        // Pas de double sonnerie pour une question posée il y a moins de 10 min.
+        val fresh = Notifier.recentIds(ctx, now - 10 * 60_000L)
+        val list = CalendarRepo.unanswered(ctx, prefs)
+            .filter { it.key !in later && Notifier.eventNotifId(it.key) !in fresh }
+        Notifier.reaskEvents(ctx, list)
+    }
+
+    fun nagDue(prefs: Prefs, now: Long = System.currentTimeMillis()) =
+        prefs.nagHours > 0 && now - prefs.lastNag >= prefs.nagHours * 3600_000L - 60_000L
 
     /** Tâches des listes choisies pour les relances. */
     fun inChosenLists(prefs: Prefs, tasks: List<GTask>): List<GTask> {
@@ -117,18 +139,28 @@ object Checks {
     @Synchronized
     fun runAll(ctx: Context) {
         val prefs = Prefs(ctx)
-        prefs.lastRun = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        prefs.lastRun = now
         if (prefs.askEvents) runCatching { checkEvents(ctx) }
-        if (prefs.remindTasks && prefs.tasksConnected && slotDue(prefs) && busyReason(ctx) == null) {
+        if (busyReason(ctx) != null) return
+
+        val slot = prefs.remindTasks && prefs.tasksConnected && slotDue(prefs)
+        val nag = nagDue(prefs, now)
+        if (!slot && !nag) return
+        // Ce qui attend une réponse revient à chaque relance et à chaque insistance.
+        if (prefs.askEvents) runCatching { nagEvents(ctx, now) }
+        if (prefs.remindTasks && prefs.tasksConnected) {
             try {
-                remindTasks(ctx)
+                remindTasks(ctx, urgentOnly = !slot)
             } catch (e: NeedsAuthException) {
                 Notifier.needsAuth(ctx)
-                prefs.lastSlotHandled = System.currentTimeMillis()
+                prefs.lastSlotHandled = now
             } catch (e: Exception) {
                 // Pas de réseau, etc. : on réessaiera au prochain réveil.
+                return
             }
         }
+        prefs.lastNag = now
     }
 
     fun schedule(ctx: Context) {
