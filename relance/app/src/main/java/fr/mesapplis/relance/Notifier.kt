@@ -82,20 +82,28 @@ object Notifier {
         if (grouped) {
             val titles = others.mapNotNull { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE) } +
                 questions.map { "✔︎ ${it.title} ?" }
-            val count = titles.size
-            val style = Notification.InboxStyle().setBigContentTitle("$count bilans à faire")
-            titles.take(6).forEach { style.addLine(it) }
-            nm.notify(ID_EVENTS_SUMMARY, Notification.Builder(ctx, CH_EVENTS)
-                .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle("$count bilans à faire")
-                .setContentText("As-tu fait ce que tu avais à faire ?")
-                .setStyle(style)
-                .setGroup(GROUP_EVENTS).setGroupSummary(true)
-                .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
-                .setContentIntent(openApp(ctx))
-                .setAutoCancel(true)
-                .build())
+            eventSummary(ctx, titles, alert = true)
         }
+    }
+
+    /**
+     * Résumé du paquet de questions. On ne le supprime jamais tant qu'il reste des questions :
+     * Android supprimerait alors tout le paquet avec lui.
+     */
+    private fun eventSummary(ctx: Context, titles: List<CharSequence>, alert: Boolean) {
+        val title = if (titles.size > 1) "${titles.size} bilans à faire" else "1 bilan à faire"
+        val style = Notification.InboxStyle().setBigContentTitle(title)
+        titles.take(6).forEach { style.addLine(it) }
+        nm(ctx).notify(ID_EVENTS_SUMMARY, Notification.Builder(ctx, CH_EVENTS)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle(title)
+            .setContentText("As-tu fait ce que tu avais à faire ?")
+            .setStyle(style)
+            .setGroup(GROUP_EVENTS).setGroupSummary(true)
+            .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+            .setOnlyAlertOnce(!alert)
+            .setContentIntent(openApp(ctx))
+            .build())
     }
 
     /** Notifications posées depuis [since]. */
@@ -107,7 +115,6 @@ object Notifier {
         if (questions.isEmpty()) return
         val nm = nm(ctx)
         questions.forEach { nm.cancel(eventNotifId(it.key)) }
-        nm.cancel(ID_EVENTS_SUMMARY)
         askEvents(ctx, questions)
     }
 
@@ -138,13 +145,27 @@ object Notifier {
     }
 
     /** Retire le résumé d'un paquet quand il ne reste plus qu'une notification (ou aucune) dedans. */
-    fun tidyGroups(ctx: Context) {
+    fun tidyGroups(ctx: Context, removedId: Int = 0) {
         val nm = nm(ctx)
-        val active = nm.activeNotifications
-        val events = active.count { it.notification.channelId == CH_EVENTS && it.id != ID_EVENTS_SUMMARY }
-        if (events < 2) nm.cancel(ID_EVENTS_SUMMARY)
-        val tasks = active.count { it.notification.channelId == CH_TASKS && it.id != ID_TASKS_SUMMARY }
-        if (tasks == 0) nm.cancel(ID_TASKS_SUMMARY)
+        // La notification qu'on vient de retirer peut encore apparaître un court instant : on l'ignore.
+        val active = nm.activeNotifications.filter { it.id != removedId }
+        fun children(group: String, summaryId: Int) =
+            active.filter { it.notification.group == group && it.id != summaryId }
+        fun summary(id: Int) = active.firstOrNull { it.id == id }?.notification
+        fun titles(list: List<android.service.notification.StatusBarNotification>) =
+            list.mapNotNull { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE) }
+
+        // Paquet vide : on retire le résumé. Sinon on met juste son texte à jour, en silence.
+        val events = children(GROUP_EVENTS, ID_EVENTS_SUMMARY)
+        if (events.isEmpty()) nm.cancel(ID_EVENTS_SUMMARY)
+        else if (summary(ID_EVENTS_SUMMARY) != null) eventSummary(ctx, titles(events), alert = false)
+
+        val tasks = children(GROUP_TASKS, ID_TASKS_SUMMARY)
+        if (tasks.isEmpty()) nm.cancel(ID_TASKS_SUMMARY)
+        else summary(ID_TASKS_SUMMARY)?.let { old ->
+            val hidden = old.extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)
+            taskSummary(ctx, titles(tasks), null, hidden, alert = false)
+        }
     }
 
     // ---------- Relance des tâches ----------
@@ -168,9 +189,10 @@ object Notifier {
         if (tasks.isEmpty()) { tidyGroups(ctx); return }
         val today = LocalDate.now()
         val ids = tasks.map { taskNotifId(it.id) }.toSet()
-        val others = nm.activeNotifications.count {
+        val othersList = nm.activeNotifications.filter {
             it.notification.channelId == CH_TASKS && it.id != ID_TASKS_SUMMARY && it.id !in ids
         }
+        val others = othersList.size
         val grouped = tasks.size + others >= 2
         tasks.forEach { taskNotif(ctx, it, today, grouped) }
         if (!grouped) return
@@ -182,17 +204,26 @@ object Notifier {
             todayCount.takeIf { it > 0 }?.let { "$it pour aujourd'hui" },
             (tasks.size - late - todayCount).takeIf { it > 0 }?.let { "$it à venir ou sans date" },
         )
-        val title = "${tasks.size + others} tâche${if (tasks.size + others > 1) "s" else ""} à faire"
+        val titles = othersList.mapNotNull { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE) } +
+            tasks.map { it.title }
+        taskSummary(ctx, titles, parts.joinToString(" · "),
+            if (hidden > 0) "+ $hidden autres dans l'appli" else null, alert = true)
+    }
+
+    /** Résumé du paquet de tâches (jamais supprimé tant qu'il reste des tâches dedans). */
+    private fun taskSummary(ctx: Context, titles: List<CharSequence>, text: String?, hidden: CharSequence?, alert: Boolean) {
+        val title = "${titles.size} tâche${if (titles.size > 1) "s" else ""} à faire"
         val style = Notification.InboxStyle().setBigContentTitle(title)
-        tasks.take(7).forEach { style.addLine(it.title) }
-        if (hidden > 0) style.setSummaryText("+ $hidden autres dans l'appli")
-        nm.notify(ID_TASKS_SUMMARY, Notification.Builder(ctx, CH_TASKS)
+        titles.take(7).forEach { style.addLine(it) }
+        if (hidden != null) style.setSummaryText(hidden)
+        nm(ctx).notify(ID_TASKS_SUMMARY, Notification.Builder(ctx, CH_TASKS)
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle(title)
-            .setContentText(parts.joinToString(" · "))
+            .setContentText(text ?: titles.take(3).joinToString(", "))
             .setStyle(style)
             .setGroup(GROUP_TASKS).setGroupSummary(true)
             .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+            .setOnlyAlertOnce(!alert)
             .setCategory(Notification.CATEGORY_REMINDER)
             .setContentIntent(openApp(ctx))
             .build())

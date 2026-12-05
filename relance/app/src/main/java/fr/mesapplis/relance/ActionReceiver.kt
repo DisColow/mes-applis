@@ -46,9 +46,10 @@ class ActionReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
-        Notifier.cancel(ctx, intent.getIntExtra(EXTRA_NOTIF_ID, 0))
+        val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, 0)
+        Notifier.cancel(ctx, notifId)
         handle(ctx, intent)
-        Notifier.tidyGroups(ctx)
+        Notifier.tidyGroups(ctx, removedId = notifId)
         if (intent.action == EVENT_SNOOZE) Scheduler.schedule(ctx)
     }
 

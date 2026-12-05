@@ -205,6 +205,7 @@ object Sync {
             api.complete(it.listId, it.id)
             prefs.unlinkTask(it.id)
             Notifier.cancel(ctx, Notifier.taskNotifId(it.id))
+            Notifier.tidyGroups(ctx, removedId = Notifier.taskNotifId(it.id))
         }
         linked.forEach { prefs.unlinkTask(it) }
         return matches.size

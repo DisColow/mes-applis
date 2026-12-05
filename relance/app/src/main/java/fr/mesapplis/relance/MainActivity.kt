@@ -295,7 +295,7 @@ class MainActivity : Activity() {
         fun answer(action: String) {
             ActionReceiver().handle(this, ActionReceiver.eventIntent(action, q))
             Notifier.cancel(this, Notifier.eventNotifId(q.key))
-            Notifier.tidyGroups(this)
+            Notifier.tidyGroups(this, removedId = Notifier.eventNotifId(q.key))
             render()
         }
         val notDone = if (prefs.tasksConnected && prefs.createTaskWhenNotDone) "Pas fait → tâche" else "Pas fait"
@@ -325,6 +325,7 @@ class MainActivity : Activity() {
             main.post {
                 r.exceptionOrNull()?.let { toast("Échec : ${it.message}") }
                 Notifier.cancel(this, Notifier.taskNotifId(t.id))
+                Notifier.tidyGroups(this, removedId = Notifier.taskNotifId(t.id))
                 render()
             }
         }
