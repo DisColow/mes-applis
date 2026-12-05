@@ -60,6 +60,58 @@ class AgentTest {
         }
         override suspend fun ask(question: String) = answers.removeFirstOrNull()
         override fun finished(message: String, success: Boolean) { result = message to success }
+        val plans = ArrayList<Pair<String, Boolean>>()
+        val announced = ArrayList<String>()
+        val announceChoices = ArrayDeque<Agent.Choice>()
+        val thoughts = ArrayList<Pair<String, String>>()
+        override fun thought(seen: String, intention: String) { thoughts.add(seen to intention) }
+        override suspend fun announce(description: String, intention: String, millis: Long): Agent.Choice {
+            announced.add(description); return announceChoices.removeFirstOrNull() ?: Agent.Choice.DO
+        }
+        override suspend fun showPlan(plan: String, needApproval: Boolean): Agent.Choice { plans.add(plan to needApproval); return Agent.Choice.DO }
+    }
+
+    private class Planner(val planText: String?, vararg steps: Action) : Brain {
+        val queue = ArrayDeque(steps.toList())
+        val inputs = ArrayList<StepInput>()
+        override val name = "P"
+        override val wantsImage = false
+        override suspend fun plan(goal: String, screen: ScreenState) = planText
+        override suspend fun decide(input: StepInput): Decision {
+            inputs.add(input)
+            return Decision(queue.removeFirstOrNull() ?: Action.Done("fin", true), seen = "Une page de test")
+        }
+    }
+
+    @Test fun tourneEnRondPuisSArrete() {
+        val brain = Script("A", *Array(20) { Action.Tap(1, null, null, "lire la page") })
+        val (ui, phone, _) = run(brain)
+        assertEquals(false, ui.result?.second)
+        assertTrue(ui.result!!.first.contains("tourne en rond"))
+        assertEquals(4, phone.done.size)
+        assertTrue(ui.logs.any { it.startsWith("🔁") })
+    }
+
+    @Test fun planMontreEtTransmisALIA() {
+        val ui = Ui()
+        val brain = Planner("1. Toucher Suivant\n2. Vérifier", Action.Tap(2, null, null, "passer à la page 2"), Action.Done("ok", true))
+        val phone = Phone()
+        val agent = Agent(phone.eyes, phone.hands, ui, Agent.BrainChain(brain, null), Agent.Options(true, 10, true))
+        runBlocking { agent.run("aller page 2") }
+        assertEquals(listOf("1. Toucher Suivant\n2. Vérifier" to true), ui.plans)
+        assertEquals("1. Toucher Suivant\n2. Vérifier", brain.inputs[0].plan)
+        assertEquals("Une page de test" to "passer à la page 2", ui.thoughts[0])
+    }
+
+    @Test fun autonomeAnnonceAvantDAgirEtOnPeutRefuser() {
+        val ui = Ui().apply { announceChoices.add(Agent.Choice.SKIP) }
+        val phone = Phone()
+        val agent = Agent(phone.eyes, phone.hands, ui, Agent.BrainChain(Script("A", Action.Tap(2, null, null), Action.Tap(2, null, null), Action.Done("ok", true)), null),
+            Agent.Options(false, 10, true, announceMs = 2000))
+        runBlocking { agent.run("aller page 2") }
+        assertEquals(2, ui.announced.size)
+        assertEquals(1, phone.page)
+        assertTrue(agent.history[0].contains("refusé"))
     }
 
     private fun run(brain: Brain, backup: Brain? = null, ui: Ui = Ui(), stepByStep: Boolean = false, phone: Phone = Phone()): Triple<Ui, Phone, Agent> {

@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 /**
  * Lit l'action renvoyée par l'IA : un objet JSON comme
- * `{"action":"toucher","element":12,"raison":"…"}`. Tolère le texte autour, les blocs ```json,
+ * `{"vu":"…","intention":"…","action":"toucher","element":12}`. Tolère le texte autour, les blocs ```json,
  * les noms anglais ou français, les nombres écrits en texte.
  */
 object ActionParser {
@@ -66,7 +66,7 @@ object ActionParser {
             ?: throw ParseError("pas de champ \"action\"")
         val name = NAMES[rawName.trim().lowercase().replace(' ', '_').replace('-', '_')]
             ?: throw ParseError("action inconnue : $rawName")
-        val why = str(o, "raison", "why", "reason", "pourquoi") ?: ""
+        val why = str(o, "intention", "raison", "why", "reason", "pourquoi") ?: ""
         val target = int(o, "element", "élément", "target", "id", "cible")
         val x = int(o, "x"); val y = int(o, "y")
         return when (name) {
@@ -91,6 +91,9 @@ object ActionParser {
             else -> throw ParseError("action inconnue : $rawName")
         }
     }
+
+    /** Ce que l'IA dit voir à l'écran (champ « vu »), ou "". */
+    fun seen(o: JSONObject): String = str(o, "vu", "observation", "ecran", "écran", "seen") ?: ""
 
     fun direction(s: String): Action.Direction = when (s.trim().lowercase()) {
         "up", "haut", "vers_le_haut", "monter" -> Action.Direction.UP

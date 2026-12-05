@@ -9,8 +9,11 @@ ou par écrit : « Envoie “j'arrive dans 10 minutes” à Marie sur WhatsApp �
 Il s'affiche **par-dessus n'importe quelle appli**, comme le partage d'écran de Gemini : un liseré lumineux
 fait le tour de l'écran pendant qu'il travaille, et un panneau en bas montre ce qu'il fait et ce qu'il va faire.
 
+- **Il dit ce qu'il va faire avant de le faire** : un plan au départ, puis pour chaque action ce qu'il voit (👀) et
+  ce qu'il compte faire (💭).
 - **Pas à pas** : il propose chaque action (le bouton visé est encadré à l'écran) et attend ton « Faire ».
-- **Autonome** : il enchaîne les actions seul, avec un bouton **Stop** toujours visible.
+- **Autonome** : il enchaîne les actions seul, en annonçant chacune 2 secondes avant (tu peux la refuser),
+  avec un bouton **Stop** toujours visible.
 - **Hybride** : une IA tourne **sur le téléphone** (Gemma 4, gratuite, rien ne sort du téléphone).
   Si elle bloque, **Claude** (en ligne, avec ta clé API) prend le relais.
 
@@ -19,13 +22,17 @@ fait le tour de l'écran pendant qu'il travaille, et un panneau en bas montre ce
 
 ## Captures
 
-| Accueil du panneau | Dictée | Pas à pas |
+| Accueil du panneau | Dictée | Le plan, avant de commencer |
 |---|---|---|
-| ![Panneau](docs/panneau.png) | ![Dictée](docs/ecoute.png) | ![Validation d'une action](docs/pas_a_pas.png) |
+| ![Panneau](docs/panneau.png) | ![Dictée](docs/ecoute.png) | ![Plan](docs/plan.png) |
 
-| Question de l'IA | Mode autonome | Tâche terminée |
+| Pas à pas | Autonome : action annoncée | Question de l'IA |
 |---|---|---|
-| ![Question](docs/question.png) | ![Autonome](docs/autonome.png) | ![Terminé](docs/fini.png) |
+| ![Validation d'une action](docs/pas_a_pas.png) | ![Autonome](docs/autonome.png) | ![Question](docs/question.png) |
+
+| Tâche terminée |
+|---|
+| ![Terminé](docs/fini.png) |
 
 Les captures ci-dessus sont rendues sur une fausse appli de messagerie, pour l'exemple.
 
@@ -60,7 +67,15 @@ Le bouton d'accessibilité et la tuile ouvrent le panneau **et écoutent tout de
 **Donner un ordre** : touche le micro 🎙 et parle, ou écris dans le champ puis ➤. Par défaut, la tâche part dès la fin
 de la dictée. Les dernières demandes sont proposées en raccourcis.
 
-**Pendant la tâche**, le panneau affiche ce que Pilote regarde, pense et fait :
+**Avant de commencer**, Pilote écrit (et dit) son **plan** en quelques étapes. En pas à pas, tu l'acceptes
+(**C'est parti**), tu le laisses de côté (**Sans plan**) ou tu passes en autonome (**Tout seul**).
+
+**Pendant la tâche**, le panneau affiche ce que Pilote regarde, pense et fait. Avant chaque action :
+- 👀 **ce qu'il voit** (« La conversation avec Marie est ouverte, le champ Message est vide ») ;
+- 💭 **ce qu'il compte faire et pourquoi** (« écrire le message dans le champ ») ;
+- en **autonome**, l'action est annoncée **2 secondes avant** d'être faite (« Dans 2 s : Écrire… ») :
+  **Faire maintenant**, **Passer** (l'IA cherche autre chose) ou **Stop**. Réglable, et on peut lui faire dire
+  chaque action à voix haute ;
 - en **pas à pas**, l'action prévue est écrite en haut du panneau et l'élément visé est encadré à l'écran :
   **Faire**, **Passer** (l'IA propose autre chose) ou **Tout seul** (passe en autonome pour la suite) ;
 - la pastille **Pas à pas / Autonome** change de mode à tout moment ;
@@ -80,7 +95,10 @@ les touchers pendant chaque geste et chaque capture d'écran, pour ne pas se gê
 - **Payer, acheter, envoyer, publier, supprimer, appeler…** : Pilote demande toujours confirmation, **même en mode
   autonome** (réglage *Toujours demander avant…*, activé par défaut).
 - Il **ne saisit jamais de mot de passe ni de code bancaire** : il te demande de le faire.
-- Nombre d'actions limité par tâche (15, 30 ou 60).
+- Nombre d'actions limité par tâche (10, 20 ou 40 ; 20 par défaut).
+- **Anti-boucle** : s'il refait la même action sur le même écran 3 fois, ou répète un petit cycle (A, B, A, B), il
+  change d'approche (et passe à Claude en hybride) ; si ça recommence, il s'arrête : « Je tourne en rond, j'arrête. »
+- Il vérifie à chaque étape si le but est déjà atteint, et s'arrête au lieu de « vérifier » en touchant au hasard.
 - Les champs mot de passe sont masqués (« •••• ») dans ce qui est envoyé à l'IA.
 
 ## Les cerveaux
@@ -88,7 +106,7 @@ les touchers pendant chaque geste et chaque capture d'écran, pour ne pas se gê
 | Mode | Comment | Pour qui |
 |---|---|---|
 | **Hybride** (par défaut) | Gemma 4 sur le téléphone d'abord ; Claude prend le relais si l'IA locale abandonne, répond n'importe quoi ou tourne en rond (l'écran ne change plus). | Le meilleur des deux |
-| **Sur le téléphone** | Gemma 4 E2B (2,6 Go, rapide) ou E4B (3,7 Go, plus malin), sur le **GPU** via LiteRT-LM de Google (repli sur le processeur). Gratuit, hors ligne, rien ne sort du téléphone. | Tâches simples, confidentialité |
+| **Sur le téléphone** | Gemma 4 E4B (3,7 Go, **recommandé**, plus fiable) ou E2B (2,6 Go, plus rapide mais se perd plus), sur le **GPU** via LiteRT-LM de Google (repli sur le processeur). Gratuit, hors ligne, rien ne sort du téléphone. | Tâches simples, confidentialité |
 | **En ligne** | Claude Opus 5.5 (le plus fiable), Sonnet 5.5 (plus rapide, moins cher) ou Haiku 5.5 (très rapide, très peu cher). Ta clé API, payée à l'usage : quelques centimes par tâche au plus. | Tâches longues ou compliquées |
 
 On peut aussi **importer un autre modèle** au format `.litertlm` (par exemple depuis
@@ -97,6 +115,10 @@ On peut aussi **importer un autre modèle** au format `.litertlm` (par exemple d
 **Capture d'écran** : par défaut, Claude reçoit la liste des éléments de l'écran **et** une capture où chaque élément
 est encadré avec son numéro. L'IA locale ne reçoit que la liste, ce qui est bien plus rapide. Les deux réglages se
 changent dans l'appli.
+
+**Quel modèle choisir ?** Sur le téléphone, **Gemma 4 E4B** est le meilleur qui tienne (les modèles locaux plus
+gros, comme Qwen 4 35B, pèsent près de 30 Go). Pour que les tâches aboutissent vraiment, le plus efficace est le mode
+**hybride avec Claude** : Sonnet 5.5 est un bon compromis, Opus 5.5 le plus fiable, Haiku 5.5 le moins cher.
 
 Ce qu'un petit modèle local sait faire : ouvrir une appli, écrire et envoyer un message, régler un réveil, activer un
 réglage, chercher quelque chose. Il se perd plus souvent sur les tâches longues (plus de 10 à 15 étapes) ou dans les
@@ -108,6 +130,9 @@ interfaces chargées : c'est là que le mode hybride sert.
    Ta demande (voix ou texte)
             │
             ▼
+   0. Plan en quelques étapes (écrit et dit)
+            │
+            ▼
  ┌───────────────────────┐   1. Regarder : arbre d'accessibilité de l'appli au premier plan
  │      Agent (boucle)   │      → éléments numérotés « [12] bouton « Envoyer » (980,2210) »
  │                       │      (+ capture annotée pour les IA qui voient)
@@ -115,7 +140,7 @@ interfaces chargées : c'est là que le mode hybride sert.
  │  (valider) → agir     │      ouvrir une appli, retour, question, terminé…)
  │                       │   3. Valider : en pas à pas, ou si l'action est sensible
  └───────────────────────┘   4. Agir : clic d'accessibilité, geste, saisie, action globale
-            │                5. Vérifier : l'écran a-t-il changé ? Sinon, le signaler / passer à Claude
+            │                5. Vérifier : l'écran a-t-il changé ? tourne-t-il en rond ? Sinon, passer à Claude / s'arrêter
             ▼
    « Terminé : message envoyé à Marie. »  (lu à voix haute)
 ```

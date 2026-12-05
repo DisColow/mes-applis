@@ -11,9 +11,11 @@ class StepInput(
     val image: ByteArray?,
     val imageWidth: Int = 0,
     val imageHeight: Int = 0,
+    val plan: String? = null,
 )
 
-class Decision(val action: Action, val note: String = "", val brain: String = "")
+/** [seen] : ce que l'IA dit voir à l'écran ; l'intention est dans [Action.why]. */
+class Decision(val action: Action, val note: String = "", val brain: String = "", val seen: String = "")
 
 /** Une IA qui choisit l'action suivante. */
 interface Brain {
@@ -21,6 +23,9 @@ interface Brain {
     /** Vrai si ce cerveau sait regarder une capture d'écran. */
     val wantsImage: Boolean
     suspend fun decide(input: StepInput): Decision
+
+    /** Plan court (quelques étapes numérotées) avant de commencer, ou null si ce cerveau n'en fait pas. */
+    suspend fun plan(goal: String, screen: ScreenState): String? = null
     fun cancel() {}
     fun close() {}
 }

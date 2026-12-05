@@ -142,12 +142,24 @@ class PreviewTest {
         GlobalScope.launch(Dispatchers.Unconfined) { o.confirm(Action.Tap(9, null, null), "Toucher « Envoyer »", "action sensible (« envoyer »)") }
     }
 
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test fun panneauPlan() = renderOverlay("plan") { o ->
+        o.taskStarted("Réponds à Marie que j'arrive à 20 h")
+        o.log("🧠 IA locale (gemma-4-E4B-it) (secours : Claude (sonnet-5-5))")
+        GlobalScope.launch(Dispatchers.Unconfined) {
+            o.showPlan("1. Ouvrir WhatsApp\n2. Ouvrir la conversation avec Marie\n3. Écrire « J'arrive à 20 h »\n4. Envoyer (après ton accord)", true)
+        }
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
     @Test fun panneauAutonome() = renderOverlay("autonome") { o ->
         o.setMode(false)
-        o.taskStarted("Mets un réveil à 7 h demain")
-        o.log("🧠 Claude (opus-5-5)")
-        o.log("▶ Ouvrir l'appli Horloge")
-        o.status("Je réfléchis à la suite…", true)
+        o.taskStarted("Écris « j'arrive » à Marie sur WhatsApp (sans l'envoyer)")
+        o.log("🧠 Claude (sonnet-5-5)")
+        o.log("▶ Ouvrir l'appli WhatsApp")
+        o.log("▶ Toucher « Marie »")
+        o.thought("La conversation avec Marie est ouverte, le champ « Message » est vide", "écrire le message dans le champ")
+        GlobalScope.launch(Dispatchers.Unconfined) { o.announce("Écrire « j'arrive » dans « Message »", "écrire le message dans le champ", 2_000) }
     }
 
     @OptIn(DelicateCoroutinesApi::class)

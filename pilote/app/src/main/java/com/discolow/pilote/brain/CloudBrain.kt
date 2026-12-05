@@ -20,6 +20,7 @@ import com.anthropic.models.beta.messages.MessageCreateParams
 import com.discolow.pilote.agent.Action
 import com.discolow.pilote.agent.ActionParser
 import com.discolow.pilote.agent.Prompts
+import com.discolow.pilote.agent.ScreenState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -54,6 +55,14 @@ class CloudBrain(apiKey: String, private val model: String, private val vision: 
         toDecision(response, name)
     }
 
+    override suspend fun plan(goal: String, screen: ScreenState): String? = withContext(Dispatchers.IO) {
+        val r = client.beta().messages().create(MessageCreateParams.builder().model(model).maxTokens(2048L)
+            .systemOfBetaTextBlockParams(listOf(BetaTextBlockParam.builder().text(Prompts.SYSTEM).build()))
+            .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.LOW).build())
+            .addUserMessage(Prompts.plan(goal, screen)).build())
+        Prompts.cleanPlan(r.content().mapNotNull { b -> b.text().map { it.text() }.orElse(null) }.joinToString("\n"))
+    }
+
     /** Vérifie la clé avec une toute petite demande. Renvoie null si tout va bien, sinon le problème. */
     suspend fun check(): String? = withContext(Dispatchers.IO) {
         try {
@@ -80,7 +89,7 @@ class CloudBrain(apiKey: String, private val model: String, private val vision: 
                         .build())
                     .build()))
                 add(BetaContentBlockParam.ofText(BetaTextBlockParam.builder()
-                    .text(Prompts.step(input.goal, input.history, input.screen, input.image != null, scale)
+                    .text(Prompts.step(input.goal, input.history, input.screen, input.image != null, scale, input.plan)
                         + "\n\nAppelle exactement un outil.")
                     .build()))
             }
@@ -117,7 +126,7 @@ class CloudBrain(apiKey: String, private val model: String, private val vision: 
                 }, brain = brainName)
             val json = JSONObject(jsonOf(toolUse._input()))
             json.put("action", toolUse.name())
-            return Decision(ActionParser.fromJson(json), note = note, brain = brainName)
+            return Decision(ActionParser.fromJson(json), note = note, brain = brainName, seen = ActionParser.seen(json))
         }
 
         private val MAPPER = com.fasterxml.jackson.databind.ObjectMapper()
@@ -125,7 +134,11 @@ class CloudBrain(apiKey: String, private val model: String, private val vision: 
         private fun jsonOf(v: JsonValue): String = MAPPER.writeValueAsString(v.convert(Any::class.java) ?: emptyMap<String, Any>())
 
         private fun tool(name: String, description: String, props: Map<String, Map<String, Any>>, required: List<String>): BetaTool {
-            val all = props + ("raison" to mapOf("type" to "string", "description" to "Pourquoi cette action, en une courte phrase."))
+            // Chaque outil demande d'abord ce que Claude voit et ce qu'il compte faire : l'utilisateur les lit.
+            val all = linkedMapOf<String, Map<String, Any>>(
+                "vu" to mapOf("type" to "string", "description" to "Ce que montre l'écran, où on en est, en une phrase."),
+                "intention" to mapOf("type" to "string", "description" to "« Je vais … pour … », en une phrase."),
+            ) + props
             return BetaTool.builder()
                 .name(name)
                 .description(description)
@@ -133,7 +146,7 @@ class CloudBrain(apiKey: String, private val model: String, private val vision: 
                     .properties(BetaTool.InputSchema.Properties.builder().apply {
                         all.forEach { (k, v) -> putAdditionalProperty(k, JsonValue.from(v)) }
                     }.build())
-                    .required(required)
+                    .required(listOf("vu") + (if (name == "termine" || name == "abandon") emptyList() else listOf("intention")) + required)
                     .build())
                 .build()
         }

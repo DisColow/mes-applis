@@ -15,6 +15,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.runInterruptible
+import com.discolow.pilote.agent.ScreenState
 import java.io.File
 
 /**
@@ -32,7 +35,7 @@ class LocalBrain(private val context: Context, private val modelFile: File, priv
     override suspend fun decide(input: StepInput): Decision = withContext(Dispatchers.Default) {
         val engine = engine(context, modelFile, vision).also { visionReady = vision && engineHasVision }
         val prompt = Prompts.step(input.goal, input.history, input.screen, input.image != null && visionReady,
-            if (input.imageWidth > 0) input.imageWidth.toFloat() / input.screen.width else 1f) + "\n\n" + Prompts.JSON_FORMAT
+            if (input.imageWidth > 0) input.imageWidth.toFloat() / input.screen.width else 1f, input.plan) + "\n\n" + Prompts.JSON_FORMAT
         val parts = buildList {
             if (input.image != null && visionReady) add(Content.ImageBytes(input.image))
             add(Content.Text(prompt))
@@ -40,32 +43,56 @@ class LocalBrain(private val context: Context, private val modelFile: File, priv
         var lastError: Exception? = null
         // Deux essais : un petit modèle rend parfois un JSON incomplet.
         repeat(2) { attempt ->
-            val conversation = engine.createConversation(
-                ConversationConfig(
-                    systemInstruction = Contents.of(Prompts.SYSTEM),
-                    samplerConfig = SamplerConfig(topK = 20, topP = 0.9, temperature = if (attempt == 0) 0.2 else 0.6),
-                )
-            )
-            currentConversation = conversation
             try {
-                val reply = conversation.sendMessage(Contents.of(parts))
-                val text = reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
+                val text = ask(engine, Prompts.SYSTEM, Contents.of(parts), if (attempt == 0) 0.2 else 0.6, MAX_ANSWER_TOKENS)
                 Log.d(TAG, "réponse : $text")
-                return@withContext Decision(ActionParser.parse(text), brain = name)
+                val json = ActionParser.extractJson(text) ?: throw ActionParser.ParseError("aucun JSON dans la réponse")
+                return@withContext Decision(ActionParser.fromJson(json), brain = name, seen = ActionParser.seen(json))
             } catch (e: ActionParser.ParseError) {
                 lastError = e
-            } finally {
-                currentConversation = null
-                runCatching { conversation.close() }
             }
         }
         throw BrainException("l'IA locale a donné une réponse illisible (${lastError?.message})", lastError)
+    }
+
+    override suspend fun plan(goal: String, screen: ScreenState): String? = withContext(Dispatchers.Default) {
+        val engine = engine(context, modelFile, vision)
+        Prompts.cleanPlan(ask(engine, Prompts.SYSTEM, Contents.of(Prompts.plan(goal, screen)), 0.2, 200))
+    }
+
+    /**
+     * Une question au modèle, dans une conversation neuve. La réponse est bornée en longueur et en temps :
+     * un petit modèle peut sinon « bavarder » sans fin.
+     */
+    private suspend fun ask(engine: Engine, system: String, contents: Contents, temperature: Double, maxTokens: Int): String {
+        val conversation = engine.createConversation(
+            ConversationConfig(
+                systemInstruction = Contents.of(system),
+                samplerConfig = SamplerConfig(topK = 20, topP = 0.9, temperature = temperature),
+                maxOutputToken = maxTokens,
+            )
+        )
+        currentConversation = conversation
+        try {
+            val reply = withTimeoutOrNull(STEP_TIMEOUT_MS) {
+                runInterruptible { conversation.sendMessage(contents) }
+            } ?: run {
+                runCatching { conversation.cancelProcess() }
+                throw BrainException("l'IA locale a mis plus de ${STEP_TIMEOUT_MS / 1000} s à répondre")
+            }
+            return reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
+        } finally {
+            currentConversation = null
+            runCatching { conversation.close() }
+        }
     }
 
     override fun cancel() { runCatching { currentConversation?.cancelProcess() } }
 
     companion object {
         private const val TAG = "PiloteLocal"
+        private const val MAX_ANSWER_TOKENS = 320
+        private const val STEP_TIMEOUT_MS = 90_000L
         private val lock = Mutex()
         private var engine: Engine? = null
         private var enginePath: String? = null

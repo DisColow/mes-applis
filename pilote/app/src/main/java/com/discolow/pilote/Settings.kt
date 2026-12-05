@@ -19,12 +19,27 @@ class Settings(context: Context) {
         set(v) = p.edit().putBoolean("stepByStep", v).apply()
 
     var maxSteps: Int
-        get() = p.getInt("maxSteps", 30)
+        get() = p.getInt("maxSteps", 20)
         set(v) = p.edit().putInt("maxSteps", v).apply()
 
     var confirmSensitive: Boolean
         get() = p.getBoolean("confirmSensitive", true)
         set(v) = p.edit().putBoolean("confirmSensitive", v).apply()
+
+    /** Faire un plan (dit et écrit) avant de commencer. */
+    var makePlan: Boolean
+        get() = p.getBoolean("makePlan", true)
+        set(v) = p.edit().putBoolean("makePlan", v).apply()
+
+    /** En autonome : annoncer chaque action ce temps-là avant de la faire (0 = pas d'attente). */
+    var announceMs: Long
+        get() = p.getLong("announceMs", 2000)
+        set(v) = p.edit().putLong("announceMs", v).apply()
+
+    /** Dire à voix haute ce que l'IA va faire, à chaque action. */
+    var speakActions: Boolean
+        get() = p.getBoolean("speakActions", false)
+        set(v) = p.edit().putBoolean("speakActions", v).apply()
 
     var speak: Boolean
         get() = p.getBoolean("speak", true)
@@ -92,7 +107,7 @@ class Settings(context: Context) {
             LocalModel("gemma-4-e2b", "Gemma 4 E2B", "2,6 Go — rapide",
                 "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
                 "gemma-4-E2B-it.litertlm", 2_590_000_000L),
-            LocalModel("gemma-4-e4b", "Gemma 4 E4B", "3,7 Go — plus malin, plus lent",
+            LocalModel("gemma-4-e4b", "Gemma 4 E4B", "3,7 Go — recommandé : plus fiable, un peu plus lent",
                 "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm",
                 "gemma-4-E4B-it.litertlm", 3_660_000_000L),
         )

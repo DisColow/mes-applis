@@ -21,6 +21,10 @@ class Agent(
         var stepByStep: Boolean,
         val maxSteps: Int,
         val confirmSensitive: Boolean,
+        /** En autonome : temps pendant lequel l'action prévue est annoncée avant d'être faite (0 = aucun). */
+        val announceMs: Long = 0,
+        /** Faire un plan avant la première action. */
+        val plan: Boolean = true,
     )
 
     /** Ce que voit l'agent. [withImage] : faut-il aussi une capture d'écran. */
@@ -42,6 +46,12 @@ class Agent(
         fun log(line: String)
         fun highlight(element: UiElement?)
         suspend fun confirm(action: Action, description: String, reason: String?): Choice
+        /** Ce que l'IA voit et ce qu'elle compte faire, avant d'agir. */
+        fun thought(seen: String, intention: String) {}
+        /** Annonce l'action prévue pendant [millis] ms ; l'utilisateur peut la passer ou tout arrêter. */
+        suspend fun announce(description: String, intention: String, millis: Long): Choice = Choice.DO
+        /** Montre le plan ; en pas à pas, attend l'accord de l'utilisateur. */
+        suspend fun showPlan(plan: String, needApproval: Boolean): Choice = Choice.DO
         /** Pose une question ; renvoie la réponse, ou null si l'utilisateur arrête. */
         suspend fun ask(question: String): String?
         fun finished(message: String, success: Boolean)
@@ -57,10 +67,30 @@ class Agent(
 
     val history = ArrayList<String>()
 
+    var plan: String? = null
+        private set
+
     suspend fun run(goal: String) {
         var sameScreen = 0
         var failures = 0
+        var loopWarnings = 0
+        val loopKeys = ArrayList<String>()
         try {
+            if (options.plan) {
+                // Le plan : ce que l'IA a l'intention de faire, annoncé avant de commencer.
+                ui.status("Je prépare un plan…", true)
+                val first = eyes.look(false).screen
+                plan = try { brains.current.plan(goal, first) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                plan?.let { p ->
+                    if (Safety.normalize(p).startsWith("deja fait")) { ui.finished("C'est déjà fait.", true); return }
+                    when (ui.showPlan(p, options.stepByStep)) {
+                        Choice.STOP -> { ui.finished("Arrêté.", false); return }
+                        Choice.SKIP -> plan = null
+                        Choice.AUTO -> options.stepByStep = false
+                        Choice.DO -> {}
+                    }
+                }
+            }
             for (step in 1..options.maxSteps) {
                 ui.status("Je regarde l'écran…", true)
                 val brain = brains.current
@@ -68,7 +98,7 @@ class Agent(
 
                 ui.status(if (step == 1) "Je réfléchis…" else "Je réfléchis à la suite…", true)
                 val decision = try {
-                    brain.decide(StepInput(goal, history, view.screen, view.image, view.imageWidth, view.imageHeight))
+                    brain.decide(StepInput(goal, history, view.screen, view.image, view.imageWidth, view.imageHeight, plan))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -84,6 +114,8 @@ class Agent(
                 val action = decision.action
                 val label: (Int) -> String? = { id -> view.screen.element(id)?.label?.takeIf { it.isNotBlank() } }
                 val text = action.describe(label)
+                val intention = action.why.ifBlank { text }
+                ui.thought(decision.seen, if (action is Action.Done || action is Action.Ask) "" else intention)
 
                 when (action) {
                     is Action.Done -> {
@@ -108,6 +140,21 @@ class Agent(
                     else -> {}
                 }
 
+                // Tourner en rond : on prévient l'IA, puis on passe au secours, puis on s'arrête.
+                loopKeys.add(text + "@" + view.screen.signature())
+                if (Loops.detect(loopKeys)) {
+                    loopWarnings++
+                    loopKeys.clear()
+                    val next = brains.escalate()
+                    when {
+                        next != null -> ui.log("🔁 Je tourne en rond : je passe à ${next.name}")
+                        loopWarnings >= 2 -> { ui.highlight(null); ui.finished("Je tourne en rond sans avancer, j'arrête.", false); return }
+                        else -> ui.log("🔁 Je tourne en rond : je change d'approche")
+                    }
+                    history.add("⚠ Tu répètes les mêmes actions sans avancer (« $text »). Change complètement d'approche, ou abandonne si c'est impossible.")
+                    continue
+                }
+
                 val target = action.targetId?.let { view.screen.element(it) }
                 ui.highlight(target)
                 val sensitive = if (options.confirmSensitive) Safety.reason(action, view.screen) else null
@@ -123,10 +170,21 @@ class Agent(
                         Choice.AUTO -> options.stepByStep = false
                         Choice.DO -> {}
                     }
+                } else if (options.announceMs > 0) {
+                    // Autonome : l'action est annoncée un court instant avant d'être faite.
+                    when (ui.announce(text, intention, options.announceMs)) {
+                        Choice.STOP -> { ui.highlight(null); ui.finished("Arrêté.", false); return }
+                        Choice.SKIP -> {
+                            history.add("$text — refusé par l'utilisateur, proposer autre chose")
+                            ui.log("⤼ Refusé : $text")
+                            continue
+                        }
+                        else -> {}
+                    }
                 }
 
                 ui.status(text, false)
-                ui.log("▶ $text" + (if (action.why.isNotBlank()) " — ${action.why}" else ""))
+                ui.log("▶ $text")
                 val (ok, note) = hands.act(action, view)
                 ui.highlight(null)
                 history.add(text + (if (!ok) " — ÉCHEC" else "") + (if (note.isNotBlank()) " ($note)" else ""))

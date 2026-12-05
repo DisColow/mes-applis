@@ -18,31 +18,35 @@ Règles :
 - Si une information te manque (quel contact, quel message, quel choix), pose une question plutôt que d'inventer.
 - Avant une action irréversible (payer, acheter, supprimer, envoyer un message ou un mail, appeler), vérifie que c'est bien ce qui est demandé.
 - Ne saisis jamais de mot de passe ni de code bancaire : demande à l'utilisateur de le faire lui-même.
+- À CHAQUE étape, commence par vérifier si l'objectif est déjà atteint en regardant l'écran : si oui, termine tout de suite. Ne fais jamais d'action « pour vérifier » ou « pour être sûr ».
 - Quand l'objectif est atteint, termine avec un court message qui dit ce qui a été fait. Si c'est impossible, termine en expliquant pourquoi.
-- Réponds en français. Ta raison tient en une courte phrase.
+- Ne répète pas une action qui n'a rien donné : essaie autre chose, et abandonne après deux ou trois approches différentes sans succès.
+- Avant chaque action, écris ce que tu vois (« vu » : où on en est, en une phrase) et ce que tu vas faire (« intention » : « Je vais … pour … »). L'utilisateur les lit.
+- Réponds en français, en phrases courtes.
 """.trim()
 
     /** Format JSON attendu du cerveau local (le cerveau en ligne utilise des outils à la place). */
     val JSON_FORMAT = """
-Réponds UNIQUEMENT par un objet JSON sur une ligne, sans texte autour, de l'une de ces formes :
-{"action":"toucher","element":12,"raison":"…"}
-{"action":"toucher","x":540,"y":1200,"raison":"…"}
-{"action":"appui_long","element":12,"raison":"…"}
-{"action":"ecrire","element":5,"texte":"…","valider":false,"raison":"…"}
-{"action":"defiler","direction":"bas","raison":"…"}   (direction : bas, haut, gauche, droite)
-{"action":"glisser","x1":540,"y1":1800,"x2":540,"y2":600,"raison":"…"}
-{"action":"retour","raison":"…"}
-{"action":"accueil","raison":"…"}
-{"action":"ouvrir_appli","appli":"WhatsApp","raison":"…"}
-{"action":"notifications","raison":"…"}
-{"action":"attendre","secondes":2,"raison":"…"}
-{"action":"question","question":"…","raison":"…"}
-{"action":"termine","message":"…"}
-{"action":"abandon","message":"…"}
+Réponds UNIQUEMENT par un objet JSON sur une ligne, sans texte autour. Il commence toujours par "vu" (ce que montre l'écran, où on en est) et "intention" (« Je vais … pour … »), puis l'action, de l'une de ces formes :
+{"vu":"…","intention":"…","action":"toucher","element":12}
+{"vu":"…","intention":"…","action":"toucher","x":540,"y":1200}
+{"vu":"…","intention":"…","action":"appui_long","element":12}
+{"vu":"…","intention":"…","action":"ecrire","element":5,"texte":"…","valider":false}
+{"vu":"…","intention":"…","action":"defiler","direction":"bas"}   (direction : bas, haut, gauche, droite)
+{"vu":"…","intention":"…","action":"glisser","x1":540,"y1":1800,"x2":540,"y2":600}
+{"vu":"…","intention":"…","action":"retour"}
+{"vu":"…","intention":"…","action":"accueil"}
+{"vu":"…","intention":"…","action":"ouvrir_appli","appli":"WhatsApp"}
+{"vu":"…","intention":"…","action":"notifications"}
+{"vu":"…","intention":"…","action":"attendre","secondes":2}
+{"vu":"…","intention":"…","action":"question","question":"…"}
+{"vu":"…","action":"termine","message":"…"}
+{"vu":"…","action":"abandon","message":"…"}
 """.trim()
 
-    fun step(goal: String, history: List<String>, screen: ScreenState, hasImage: Boolean, imageScale: Float = 1f): String = buildString {
+    fun step(goal: String, history: List<String>, screen: ScreenState, hasImage: Boolean, imageScale: Float = 1f, plan: String? = null): String = buildString {
         append("OBJECTIF : ").append(goal).append("\n\n")
+        if (!plan.isNullOrBlank()) append("PLAN PRÉVU (à adapter si l'écran ne correspond pas) :\n").append(plan.trim()).append("\n\n")
         if (history.isEmpty()) append("Aucune action faite pour l'instant.\n")
         else {
             append("DÉJÀ FAIT :\n")
@@ -59,6 +63,22 @@ Réponds UNIQUEMENT par un objet JSON sur une ligne, sans texte autour, de l'une
             append(".\n")
         }
         append("\nQuelle est la prochaine action ?")
+    }
+
+    /** Demande d'un plan, avant la première action. */
+    fun plan(goal: String, screen: ScreenState): String = buildString {
+        append("OBJECTIF : ").append(goal).append("\n\n")
+        append("ÉCRAN ACTUEL :\n").append(screen.describe())
+        append("\nAvant de commencer, écris ton plan : 2 à 6 étapes courtes et numérotées (« 1. Ouvrir WhatsApp »), ")
+        append("sans rien d'autre. Si l'objectif est déjà atteint à l'écran, écris seulement « Déjà fait. ». ")
+        append("S'il manque une information indispensable, la dernière étape est de la demander.")
+    }
+
+    /** Nettoie un plan renvoyé par l'IA : lignes utiles seulement, 6 au plus. */
+    fun cleanPlan(text: String): String? {
+        val lines = text.lines().map { it.trim().trim('*', '`').trim() }.filter { it.isNotEmpty() && !it.startsWith("```") }
+        if (lines.isEmpty()) return null
+        return lines.take(6).joinToString("\n") { it.take(120) }
     }
 
     const val MAX_HISTORY = 15

@@ -147,7 +147,7 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
             overlay.showPanel(); overlay.finished(e.message ?: "Configuration incomplète.", false); return
         }
         settings.rememberTask(goal)
-        val options = Agent.Options(settings.stepByStep, settings.maxSteps, settings.confirmSensitive)
+        val options = Agent.Options(settings.stepByStep, settings.maxSteps, settings.confirmSensitive, announceMs = settings.announceMs, plan = settings.makePlan)
         currentOptions = options
         overlay.taskStarted(goal)
         overlay.log("🧠 ${chain.primary.name}" + (chain.backup?.let { " (secours : ${it.name})" } ?: ""))
@@ -226,6 +226,14 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
         override suspend fun ask(question: String): String? {
             if (settings.speak) voice.speak(question) { if (o.state == Overlay.State.ASK) onMic() }
             return o.ask(question)
+        }
+        override fun thought(seen: String, intention: String) {
+            o.thought(seen, intention)
+            if (settings.speak && settings.speakActions && intention.isNotBlank()) voice.speak(intention)
+        }
+        override suspend fun showPlan(plan: String, needApproval: Boolean): Agent.Choice {
+            if (settings.speak) voice.speak("Mon plan : " + plan.lines().joinToString(". ") { it.trimStart('-', '•', ' ', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', ')') })
+            return o.showPlan(plan, needApproval)
         }
         override fun finished(message: String, success: Boolean) {
             o.finished(message, success)

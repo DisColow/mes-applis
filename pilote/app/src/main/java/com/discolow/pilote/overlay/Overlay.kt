@@ -30,6 +30,7 @@ import com.discolow.pilote.agent.Action
 import com.discolow.pilote.agent.Agent
 import com.discolow.pilote.agent.UiElement
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 /**
@@ -276,14 +277,39 @@ class Overlay(private val context: Context, private val callbacks: Callbacks) : 
     fun tapAnimation(x: Int, y: Int) = glow.tap(x, y)
 
     override suspend fun confirm(action: Action, description: String, reason: String?): Agent.Choice {
+        if (reason != null) log("ℹ $reason")
+        return waitChoice(description)
+    }
+
+    override fun thought(seen: String, intention: String) {
+        if (seen.isNotBlank()) log("👀 $seen")
+        if (intention.isNotBlank()) { log("💭 $intention"); statusText.text = intention }
+    }
+
+    override suspend fun announce(description: String, intention: String, millis: Long): Agent.Choice {
+        val secs = ((millis + 999) / 1000).coerceAtLeast(1)
+        return waitChoice("Dans $secs s : $description", doLabel = "Faire maintenant", timeoutMs = millis)
+    }
+
+    override suspend fun showPlan(plan: String, needApproval: Boolean): Agent.Choice {
+        log("📋 Mon plan :\n$plan")
+        if (!needApproval) return Agent.Choice.DO
+        return waitChoice("Voilà ce que je compte faire. On y va ?", doLabel = "C'est parti", skipLabel = "Sans plan")
+    }
+
+    /** Affiche les boutons Faire / Passer / Tout seul et attend un choix (ou [timeoutMs] → Faire). */
+    private suspend fun waitChoice(text: String, doLabel: String = "Faire", skipLabel: String = "Passer", timeoutMs: Long = 0): Agent.Choice {
         val wait = CompletableDeferred<Agent.Choice>()
         confirmWait = wait
         state = State.CONFIRM
-        statusText.text = description
-        if (reason != null) log("ℹ $reason")
+        statusText.text = text
+        btnDo.text = doLabel; btnSkip.text = skipLabel
         render()
-        return try { wait.await() } finally {
+        return try {
+            if (timeoutMs > 0) withTimeoutOrNull(timeoutMs) { wait.await() } ?: Agent.Choice.DO else wait.await()
+        } finally {
             confirmWait = null
+            btnDo.text = "Faire"; btnSkip.text = "Passer"
             if (state == State.CONFIRM) state = State.RUNNING
             render()
         }

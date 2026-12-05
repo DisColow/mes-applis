@@ -210,13 +210,16 @@ class MainActivity : Activity() {
         // Comportement
         col.addView(card("Comportement") {
             addView(switch("Pas à pas : valider chaque action avant qu'elle soit faite", settings.stepByStep) { settings.stepByStep = it; PiloteService.instance?.refreshSettings() })
+            addView(switch("Annoncer son plan avant de commencer", settings.makePlan) { settings.makePlan = it })
+            addView(switch("En autonome : annoncer chaque action 2 s avant de la faire (pour pouvoir la refuser)", settings.announceMs > 0) { settings.announceMs = if (it) 2000 else 0 })
+            addView(switch("Dire à voix haute chaque action prévue", settings.speakActions) { settings.speakActions = it })
             addView(switch("Toujours demander avant de payer, envoyer, supprimer…", settings.confirmSensitive) { settings.confirmSensitive = it })
             addView(switch("Lire les questions et les réponses à voix haute", settings.speak) { settings.speak = it })
             addView(switch("Lancer la tâche dès la fin de la dictée", settings.autoSendVoice) { settings.autoSendVoice = it })
             addView(switch("Bulle flottante", settings.bubble) { settings.bubble = it; PiloteService.instance?.refreshSettings() })
             addView(text("Nombre maximum d'actions par tâche", 14f, fg), lp(top = 8))
             val group = RadioGroup(this@MainActivity).apply { orientation = RadioGroup.HORIZONTAL }
-            for (n in listOf(15, 30, 60)) group.addView(radio("$n").apply {
+            for (n in listOf(10, 20, 40)) group.addView(radio("$n").apply {
                 id = View.generateViewId(); isChecked = settings.maxSteps == n
                 setOnCheckedChangeListener { _, on -> if (on) settings.maxSteps = n }
             })
