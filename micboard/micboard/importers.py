@@ -141,36 +141,71 @@ def wc3_worker(path: str) -> str | None:
     return None
 
 
+WC3_ALERTS = "Messages d'alerte"   # « inventaire plein », « pas assez d'or »… (Sound/Interface/Warning)
+WC3_OTHERS = "Autres sons du jeu"
+
+
+def wc3_is_alert(path: str) -> bool:
+    """Messages d'alerte de l'interface : dans un dossier « warning » du jeu."""
+    parts = path.replace("\\", "/").lower().split("/")[:-1]
+    return any(part in ("warning", "warnings") for part in parts)
+
+
+def _after(parts: tuple, name: str) -> tuple | None:
+    """Ce qui suit le dernier dossier `name` dans le chemin (None s'il n'y en a pas)."""
+    low = [p.lower() for p in parts[:-1]]
+    if name not in low:
+        return None
+    i = len(low) - 1 - low[::-1].index(name)
+    return parts[i + 1:]
+
+
 def _wc3_relative(rel: Path) -> Path:
-    """Garde l'arborescence du jeu à partir du dossier « units » (units/Human/Peasant/x.wav ->
-    Human/Peasant/x.wav), ou depuis le dossier choisi s'il n'y en a pas."""
+    """Où ranger un son du jeu en gardant son arborescence :
+    units/Human/Peasant/x.wav -> Human/Peasant/x.wav (comme avant) ;
+    sound/interface/warning/human/x.wav -> Messages d'alerte/human/x.wav ;
+    sound/ambient/x.wav -> Autres sons du jeu/ambient/x.wav."""
     parts = rel.parts
-    for i, part in enumerate(parts[:-1]):
-        if part.lower() == "units":
-            return Path(*parts[i + 1:])
+    if wc3_is_alert(str(rel)):
+        rest = _after(parts, "warning") or _after(parts, "warnings")
+        return Path(WC3_ALERTS, *rest)
+    rest = _after(parts, "units")
+    if rest is not None:
+        return Path(*rest)
+    rest = _after(parts, "sound")
+    if rest is not None:
+        return Path(WC3_OTHERS, *rest)
     return rel
 
 
 def import_wc3(folder: Path, dest: Path, workers_only: bool = True,
-               progress: Progress = lambda _m: None) -> int:
+               progress: Progress = lambda _m: None) -> dict:
+    """Importe les sons d'un dossier extrait de Warcraft III.
+
+    workers_only=True : les ouvriers (paysan, péon, acolyte, feu follet) et les messages d'alerte
+    (« inventaire plein »…) ; False : tous les sons. Renvoie les nombres de sons copiés, d'alertes
+    parmi eux, et de sons laissés de côté, pour pouvoir le dire à l'utilisateur."""
     folder = Path(folder)
-    count = 0
+    copied = alerts = skipped = 0
     for root, _dirs, files in os.walk(folder):
         for f in files:
             if not is_audio(f):
                 continue
             src = Path(root) / f
             rel = src.relative_to(folder)
-            if workers_only and wc3_worker(str(rel)) is None:
+            alert = wc3_is_alert(str(rel))
+            if workers_only and not alert and wc3_worker(str(rel)) is None:
+                skipped += 1
                 continue
             target = dest / _wc3_relative(rel)
             if not target.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, target)
-                count += 1
-                if count % 50 == 0:
-                    progress(f"{count} sons copiés…")
-    return count
+                copied += 1
+                alerts += alert
+                if copied % 50 == 0:
+                    progress(f"{copied} sons copiés…")
+    return {"added": copied, "alerts": alerts, "skipped": skipped}
 
 
 # --- Dossiers quelconques ----------------------------------------------------------------

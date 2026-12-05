@@ -993,7 +993,9 @@ class Api:
                 src = self._dialog("folder")
                 if not src:
                     return {"cancelled": True}
-                n = importers.import_wc3(Path(src), self._root / "Warcraft III - Paysans", True)
+                r = importers.import_wc3(Path(src), self._root / "Warcraft III - Paysans", voices_only)
+                self.rescan()
+                return r
             elif game == "files":
                 src = self._dialog("file", "", ("Sons (*.wav;*.ogg;*.flac;*.mp3)", "Tous les fichiers (*.*)"),
                                    multiple=True)

@@ -117,7 +117,7 @@ def test_import_wc3_keeps_game_tree(tmp_path):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(b"x")
     dest = tmp_path / "wc3"
-    assert importers.import_wc3(tmp_path / "extrait", dest) == 3
+    assert importers.import_wc3(tmp_path / "extrait", dest) == {"added": 3, "alerts": 0, "skipped": 1}
     assert (dest / "Human" / "Peasant" / "PeasantYes1.wav").exists()
     assert (dest / "Orc" / "Peon" / "PeonWhat2.wav").exists()
     assert (dest / "undead" / "acolyte" / "acolytepissed1.flac").exists()
@@ -139,3 +139,26 @@ def test_import_folder_keeps_tree(tmp_path):
     assert importers.import_folder(src, lib)[0] == 0  # déjà importé : rien en double
     with pytest.raises(ValueError):
         importers.import_folder(src, src / "Portes")
+
+
+def test_import_wc3_alerts_and_everything(tmp_path):
+    src = tmp_path / "extrait"
+    for rel in ["Units/Human/Peasant/PeasantWhat1.wav",
+                "Sound/Interface/Warning/Human/KnightInventoryFull1.wav",   # « inventaire plein »
+                "Sound/Interface/Warning/Orc/GruntNoGold1.wav",
+                "Units/Human/Footman/FootmanYes1.wav",
+                "Sound/Ambient/Birds1.wav"]:
+        p = src / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"x")
+    dest = tmp_path / "wc3"
+    r = importers.import_wc3(src, dest)  # ouvriers et alertes
+    assert r == {"added": 3, "alerts": 2, "skipped": 2}
+    assert (dest / "Human" / "Peasant" / "PeasantWhat1.wav").exists()
+    assert (dest / "Messages d'alerte" / "Human" / "KnightInventoryFull1.wav").exists()
+    assert (dest / "Messages d'alerte" / "Orc" / "GruntNoGold1.wav").exists()
+
+    r = importers.import_wc3(src, dest, workers_only=False)  # tous les sons : le reste arrive
+    assert r == {"added": 2, "alerts": 0, "skipped": 0}
+    assert (dest / "Human" / "Footman" / "FootmanYes1.wav").exists()
+    assert (dest / "Autres sons du jeu" / "Ambient" / "Birds1.wav").exists()

@@ -214,12 +214,18 @@ ou tous les sons du jeu.
 
 **Warcraft III** range ses sons dans une archive qu'il faut d'abord extraire :
 - *Reforged* : ouvre le dossier du jeu avec [CascView](http://www.zezula.net/en/casc/main.html) et
-  extrais le dossier `units` ;
+  extrais les dossiers `units` **et** `sound` ;
 - *version classique (1.26 ou avant)* : ouvre `War3.mpq` avec
-  [MPQ Editor](http://www.zezula.net/en/mpq/download.html) et extrais `Units`.
+  [MPQ Editor](http://www.zezula.net/en/mpq/download.html) et extrais `Units` **et** `Sound`.
 
-Puis choisis ce dossier dans MicBoard : seuls les sons du Paysan, du Péon, de l'Acolyte et du Feu follet
-sont gardés, dans l'arborescence du jeu (par exemple `Human/Peasant`, `Orc/Peon`).
+Puis choisis le dossier où tu les as mis, avec l'un des deux boutons :
+- **Ouvriers et alertes** : les voix du Paysan, du Péon, de l'Acolyte et du Feu follet, dans
+  l'arborescence du jeu (`Human/Peasant`, `Orc/Peon`…), et les **messages d'alerte** de l'interface
+  (« inventaire plein », « pas assez d'or »…), qui sont dans `sound` : dossier *Messages d'alerte* ;
+- **Tous les sons** : en plus, toutes les autres unités, musiques et bruitages (*Autres sons du jeu*).
+
+À la fin, MicBoard dit combien de sons ont été laissés de côté. Réimporter avec « Tous les sons » ajoute
+seulement ceux qui manquent.
 
 Pour Wolfenstein ET et CS:S aussi, les sons gardent les dossiers du jeu (`chat/allies`, `radio`, `bot`…).
 

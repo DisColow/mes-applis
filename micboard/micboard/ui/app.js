@@ -649,7 +649,7 @@ $("#mic-toggle").addEventListener("click", () => {
 
 /* ------------------------------------------------------------------ actions globales */
 document.addEventListener("click", async (e) => {
-  const a = e.target.closest("[data-action]");
+  const a = e.target.closest("[data-action], [data-game]");  // les boutons des jeux n'ont que data-game
   if (!a || a.closest("#nav")) return;
   const act = a.dataset.action;
   if (act === "settings") openSettings();
@@ -917,7 +917,8 @@ const GAMES = [
   { id: "css", cat: "Counter-Strike Source", title: "Counter-Strike: Source",
     text: "Choisis cstrike\\cstrike_pak_dir.vpk dans Steam. La radio et les bots : « Fire in the hole! »…", voices: true },
   { id: "wc3", cat: "Warcraft III - Paysans", title: "Warcraft III",
-    text: "Extrais d'abord le dossier « units » (CascView pour Reforged, MPQ Editor pour la version classique), puis choisis-le. Seuls les ouvriers sont gardés.", voices: false },
+    text: "Extrais d'abord les dossiers « units » ET « sound » (CascView pour Reforged, MPQ Editor pour la version classique), puis choisis le dossier où tu les as mis. Les messages d'alerte (« inventaire plein »…) sont dans « sound ».",
+    voices: true, labels: ["Ouvriers et alertes", "Tous les sons"] },
 ];
 function gamesHTML() {
   return `<div class="games">${GAMES.map((g) => {
@@ -926,8 +927,8 @@ function gamesHTML() {
       <span class="cat-ico">${icon(c.icon)}</span>
       <h3>${g.title}</h3><p>${esc(g.text)}</p>
       <div class="row">${g.voices
-        ? `<button class="primary small" data-game="${g.id}" data-voices="1" type="button">Les voix</button>
-           <button class="secondary small" data-game="${g.id}" data-voices="0" type="button">Tous les sons</button>`
+        ? `<button class="primary small" data-game="${g.id}" data-voices="1" type="button">${(g.labels || [])[0] || "Les voix"}</button>
+           <button class="secondary small" data-game="${g.id}" data-voices="0" type="button">${(g.labels || [])[1] || "Tous les sons"}</button>`
         : `<button class="primary small" data-game="${g.id}" type="button">Choisir le dossier</button>`}</div>
     </div>`;
   }).join("")}</div>`;
@@ -949,6 +950,23 @@ async function importGame(game, voices) {
   if (r.cancelled) return;
   if (r.error) { toast(`Import impossible : ${r.error}`, "err"); return; }
   const target = { et: "Wolfenstein Enemy Territory", css: "Counter-Strike Source", wc3: "Warcraft III - Paysans", files: "Mes sons" }[game];
+  if (game === "wc3" && (r.skipped || !r.added)) {  // dire ce qui a été laissé de côté, et comment l'avoir
+    closeModal();
+    await refreshTree();
+    openFolder(target);
+    openModal(`<div class="offer"><span class="offer-ic">${icon("help")}</span>
+      <h2>${r.added ? `${plural(r.added, "son")} importé${r.added > 1 ? "s" : ""}` : "Aucun son importé"}</h2>
+      <p class="muted">${r.alerts ? `Dont ${plural(r.alerts, "message")} d'alerte (« inventaire plein »…), dans le dossier « Messages d'alerte ». ` : ""}
+        ${r.skipped ? `<b>${r.skipped.toLocaleString("fr-FR")} autre${r.skipped > 1 ? "s" : ""} son${r.skipped > 1 ? "s" : ""} du jeu ${r.skipped > 1 ? "ont été laissés" : "a été laissé"} de côté</b> (autres unités, musiques, bruitages…).
+        Pour les avoir aussi, réimporte avec « Tous les sons » : ceux déjà importés ne seront pas copiés en double.` : ""}
+        ${r.alerts ? "" : "<br><br>Aucun message d'alerte trouvé : as-tu bien extrait le dossier « sound » du jeu, en plus de « units » ?"}</p>
+      <div class="modal-actions">
+        ${r.skipped ? `<button class="secondary" data-game="wc3" data-voices="0" type="button">Importer tous les sons</button>` : ""}
+        ${r.added ? `<button class="primary" data-tr-start="${esc(target)}" type="button">${icon("pen")}Renseigner les répliques</button>`
+                  : `<button class="primary" data-action="close" type="button">Fermer</button>`}
+      </div></div>`, true);
+    return;
+  }
   await afterImport(r, `importé${r.added > 1 ? "s" : ""}`, target || "");
 }
 
