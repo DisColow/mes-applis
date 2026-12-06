@@ -8,7 +8,7 @@ L'idée de départ, c'est la **petite croix au stylo sur la main** pour se souve
 Impulsions, c'est cette croix, mais qui ne s'efface pas, et surtout **qui ne devient pas invisible** au bout de trois jours.
 
 > Depuis la version 1.4, tous les textes de l'appli sont rédigés en phrases complètes, et la barre de navigation
-> a des icônes.
+> a des icônes. Depuis la 1.5, chaque rappel nomme en titre l'impulsion à surveiller.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -170,6 +170,8 @@ Le rappel en notification classique (mode « Notification », ou pendant un appe
   (« Qui est autour de toi ? »), des **petits défis** (« Fais un compliment sincère à la prochaine personne à qui tu parles »),
   les **signaux du corps**, et de temps en temps **tes progrès** (« Cette semaine, tu as tenu bon 12 fois »).
   Les 12 derniers rappels envoyés ne reviennent pas.
+- **Chaque rappel nomme l'impulsion à surveiller** dans son titre (« ✕ Me moquer de quelqu'un »), même quand
+  c'est une question, un défi ou un message sur tes progrès : on sait toujours de quoi il s'agit.
 - Deux petites vibrations courtes : la « tape sur l'épaule ».
 - Boutons : **J'ai tenu bon** (noté directement), **J'ai dérapé** (ouvre l'écran pour noter et réparer),
   **Pause 1 h** (plus de rappel pendant une heure).

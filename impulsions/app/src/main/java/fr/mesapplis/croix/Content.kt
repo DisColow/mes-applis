@@ -59,9 +59,9 @@ object Content {
     /** Rappels construits à partir d'une impulsion : plusieurs tournures, pour ne pas s'y habituer. */
     private fun specific(c: Croix): List<Msg> = listOf(
         Msg("c${c.id}-0", "✕ ${c.avoid}", "À la place, ${lowerFirst(c.instead)}", c.id),
-        Msg("c${c.id}-1", "Petit rappel", c.instead, c.id),
-        Msg("c${c.id}-2", "Là, maintenant", "Si l'envie de « ${lowerFirst(c.avoid)} » arrive, voici ce que tu fais : ${lowerFirst(c.instead)}", c.id),
-        Msg("c${c.id}-3", "Ton plan", "Quand l'envie monte, voici ce que tu fais : ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-1", "✕ ${c.avoid}", "Si l'envie arrive, voici ton plan : ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-2", "✕ ${c.avoid}", "Là, maintenant, rappelle-toi ce que tu fais à la place : ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-3", "✕ ${c.avoid}", "Quand l'envie monte, tu sais quoi faire : ${lowerFirst(c.instead)}", c.id),
     )
 
     private fun progress(heldWeek: Int, repairedMonth: Int): List<Msg> = buildList {
@@ -124,7 +124,12 @@ object Content {
         }
         // Si toute cette catégorie vient d'être envoyée, on pioche ailleurs plutôt que de répéter.
         val choice = fresh(pool).ifEmpty { fresh(spec + gen) }.ifEmpty { spec + gen }
-        return choice.random(rnd)
+        val msg = choice.random(rnd)
+        // Chaque rappel nomme l'impulsion à surveiller : les défis et les questions générales
+        // sont rattachés à une des impulsions actives, qui devient le titre.
+        if (msg.croixId != null || active.isEmpty()) return msg
+        val c = active.random(rnd)
+        return msg.copy(title = "✕ ${c.avoid}", croixId = c.id)
     }
 
     /** L'impulsion du jour (celle du widget) : change chaque jour, tourne parmi les impulsions actives. */

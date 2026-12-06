@@ -209,7 +209,7 @@ class PreviewTest {
     private fun interrupt(name: String, remaining: Int) {
         InterruptActivity.testRemaining = remaining
         val c = Store(ctx).croix[0]
-        val i = Interrupt.intent(ctx, Msg("c-0", "✕ ${c.avoid}", "À la place : ${Content.lowerFirst(c.instead)}", c.id), 0)
+        val i = Interrupt.intent(ctx, Msg("c-0", "✕ ${c.avoid}", "À la place, ${Content.lowerFirst(c.instead)}", c.id), 0)
         shoot(name, InterruptActivity::class.java, i)
     }
 
@@ -265,9 +265,9 @@ class PreviewTest {
         val store = Store(ctx)
         val c = store.croix
         shade("notification-rappels", listOf(
-            Reminders.reminderFor(ctx, Msg("c-0", "✕ ${c[0].avoid}", "À la place : ${Content.lowerFirst(c[0].instead)}", c[0].id)),
-            Reminders.reminderFor(ctx, Msg("g4", "Petit défi", "Dans ta prochaine conversation, pose deux questions avant de donner ton avis.")),
-            Reminders.reminderFor(ctx, Msg("p0", "Ça marche", "Cette semaine, tu as tenu bon ${Content.times(12)}. Chaque fois renforce le réflexe.")),
+            Reminders.reminderFor(ctx, Msg("c-1", "✕ ${c[0].avoid}", "Si l'envie arrive, voici ton plan : ${Content.lowerFirst(c[0].instead)}", c[0].id)),
+            Reminders.reminderFor(ctx, Msg("g4", "✕ ${c[1].avoid}", "Dans ta prochaine conversation, pose deux questions avant de donner ton avis.", c[1].id)),
+            Reminders.reminderFor(ctx, Msg("p0", "✕ ${c[2].avoid}", "Cette semaine, tu as tenu bon ${Content.times(12)}. Chaque fois renforce le réflexe.", c[2].id)),
         ))
         shade("notification-autres", listOf(
             Reminders.beforeEventNotif(ctx, "Déjeuner avec l'équipe", at(0, 16, 50)),

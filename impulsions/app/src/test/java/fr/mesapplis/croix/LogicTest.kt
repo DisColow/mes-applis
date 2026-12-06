@@ -138,6 +138,8 @@ class LogicTest {
             val m = Content.pick(croix, recent.takeLast(12), heldWeek = 3, repairedMonth = 1, rnd = rnd)
             assertTrue(m.title.isNotBlank() && m.body.isNotBlank())
             assertTrue("pas d'impulsion inactive", m.croixId != 3L)
+            val named = croix.firstOrNull { it.id == m.croixId }
+            assertTrue("le rappel nomme l'impulsion : ${m.title}", named != null && m.title == "✕ ${named.avoid}")
             assertTrue("pas de répétition récente", m.key !in recent.takeLast(12))
             recent += m.key; keys += m.key
         }
