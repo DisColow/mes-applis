@@ -139,7 +139,7 @@ class LogicTest {
             assertTrue(m.title.isNotBlank() && m.body.isNotBlank())
             assertTrue("pas d'impulsion inactive", m.croixId != 3L)
             val named = croix.firstOrNull { it.id == m.croixId }
-            assertTrue("le rappel nomme l'impulsion : ${m.title}", named != null && m.title == "✕ ${named.avoid}")
+            assertTrue("le rappel nomme l'impulsion : ${m.title}", named != null && m.title == Content.watchTitle(named))
             assertTrue("pas de répétition récente", m.key !in recent.takeLast(12))
             recent += m.key; keys += m.key
         }

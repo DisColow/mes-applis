@@ -209,7 +209,7 @@ class PreviewTest {
     private fun interrupt(name: String, remaining: Int) {
         InterruptActivity.testRemaining = remaining
         val c = Store(ctx).croix[0]
-        val i = Interrupt.intent(ctx, Msg("c-0", "✕ ${c.avoid}", "À la place, ${Content.lowerFirst(c.instead)}", c.id), 0)
+        val i = Interrupt.intent(ctx, Msg("c-0", Content.watchTitle(c), "À la place, ${Content.lowerFirst(c.instead)}", c.id), 0)
         shoot(name, InterruptActivity::class.java, i)
     }
 
@@ -235,7 +235,7 @@ class PreviewTest {
             }
             val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             head.addView(ImageView(ctx).apply {
-                setImageBitmap(InkCross.bitmap(ui.px(22f), android.graphics.Color.WHITE, Ui.INK))
+                setImageBitmap(InkWave.bitmap(ui.px(22f), android.graphics.Color.WHITE, Ui.INK))
             }, LinearLayout.LayoutParams(ui.px(22f), ui.px(22f)))
             head.addView(ui.text("Impulsions  •  maintenant", 12f, 0xFF5F6368.toInt()).apply { setPadding(ui.px(8f), 0, 0, 0) })
             card.addView(head)
@@ -265,9 +265,9 @@ class PreviewTest {
         val store = Store(ctx)
         val c = store.croix
         shade("notification-rappels", listOf(
-            Reminders.reminderFor(ctx, Msg("c-1", "✕ ${c[0].avoid}", "Si l'envie arrive, voici ton plan : ${Content.lowerFirst(c[0].instead)}", c[0].id)),
-            Reminders.reminderFor(ctx, Msg("g4", "✕ ${c[1].avoid}", "Dans ta prochaine conversation, pose deux questions avant de donner ton avis.", c[1].id)),
-            Reminders.reminderFor(ctx, Msg("p0", "✕ ${c[2].avoid}", "Cette semaine, tu as tenu bon ${Content.times(12)}. Chaque fois renforce le réflexe.", c[2].id)),
+            Reminders.reminderFor(ctx, Msg("c-1", Content.watchTitle(c[0]), "Si l'envie arrive, voici ton plan : ${Content.lowerFirst(c[0].instead)}", c[0].id)),
+            Reminders.reminderFor(ctx, Msg("g4", Content.watchTitle(c[1]), "Dans ta prochaine conversation, pose deux questions avant de donner ton avis.", c[1].id)),
+            Reminders.reminderFor(ctx, Msg("p0", Content.watchTitle(c[2]), "Cette semaine, tu as tenu bon ${Content.times(12)}. Chaque fois renforce le réflexe.", c[2].id)),
         ))
         shade("notification-autres", listOf(
             Reminders.beforeEventNotif(ctx, "Déjeuner avec l'équipe", at(0, 16, 50)),

@@ -33,7 +33,7 @@ import kotlin.random.Random
 
 /**
  * Le rappel en plein écran : il prend tout l'écran, joue un petit carillon,
- * et ne se ferme qu'au bout de quelques secondes, en gardant le pouce sur la croix.
+ * et ne se ferme qu'au bout de quelques secondes, en gardant le pouce sur la vague.
  */
 object Interrupt {
     /** Façons d'afficher les rappels (réglage « Comment ? »). */
@@ -136,7 +136,7 @@ object Chime {
 
 /**
  * L'écran du rappel. Pendant le décompte, impossible de le fermer avec « retour ».
- * Ensuite : « J'ai tenu bon », « J'ai dérapé », ou garder le pouce sur la croix pour fermer.
+ * Ensuite : « J'ai tenu bon », « J'ai dérapé », ou garder le pouce sur la vague pour fermer.
  */
 class InterruptActivity : Activity() {
     companion object {
@@ -228,8 +228,12 @@ class InterruptActivity : Activity() {
         ui.keepClearOfBars(root)
 
         col.addView(View(this), ui.lp(h = 0, weight = 1f))
-        col.addView(InkCrossView(this, Color.WHITE), LinearLayout.LayoutParams(ui.px(84f), ui.px(84f)))
-        col.addView(white((intent.getStringExtra("title") ?: "Petit rappel").removePrefix("✕ "), 28f, bold = true), ui.lp(top = 20f))
+        col.addView(InkWaveView(this, Color.WHITE), LinearLayout.LayoutParams(ui.px(84f), ui.px(84f)))
+        val title = intent.getStringExtra("title") ?: "Petit rappel"
+        if (title.startsWith(Content.WATCH)) {
+            col.addView(white("À SURVEILLER", 13f, bold = true, alpha = 0.75f).apply { letterSpacing = 0.1f }, ui.lp(top = 20f))
+            col.addView(white(title.removePrefix(Content.WATCH).replaceFirstChar { it.uppercase() }, 28f, bold = true), ui.lp(top = 4f))
+        } else col.addView(white(title, 28f, bold = true), ui.lp(top = 20f))
         col.addView(white(intent.getStringExtra("body") ?: "", 20f, alpha = 0.92f), ui.lp(top = 10f))
         col.addView(View(this), ui.lp(h = 0, weight = 1f))
 
@@ -301,7 +305,7 @@ class InterruptActivity : Activity() {
     }
 }
 
-/** « Garde le pouce sur la croix pour fermer » : le geste du bracelet, en 1,5 seconde. */
+/** « Garde le pouce sur la vague pour fermer » : le geste du bracelet, en 1,5 seconde. */
 class HoldToClose(ctx: Context, private val ui: Ui, private val onDone: () -> Unit) : View(ctx) {
     private var progress = 0f
     private var start = 0L
@@ -345,8 +349,8 @@ class HoldToClose(ctx: Context, private val ui: Ui, private val onDone: () -> Un
             val m = 2 * ui.dp
             c.drawArc(RectF(cx - r + m, m, cx + r - m, h - m), -90f, 360f * progress, false, p)
         }
-        InkCross.draw(c, cx, r, h * 0.42f, Color.WHITE)
-        val label = if (progress > 0f) "Garde le doigt…" else "Garde le doigt sur la croix pour fermer"
+        InkWave.draw(c, cx, r, h * 0.5f, Color.WHITE)
+        val label = if (progress > 0f) "Garde le doigt…" else "Garde le doigt sur la vague pour fermer"
         c.drawText(label, h + 12 * ui.dp, r + tp.textSize / 3, tp)
     }
 }

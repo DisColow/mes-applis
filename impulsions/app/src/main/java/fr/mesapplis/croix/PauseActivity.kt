@@ -78,8 +78,8 @@ class PauseActivity : Activity() {
         content.removeAllViews()
         content.addView(white("Stop.", 40f, bold = true), ui.lp(top = 24f))
         content.addView(white("Tu n'as rien à dire tout de suite.", 17f, alpha = 0.85f), ui.lp(top = 4f))
-        val cross = InkCrossView(this, Color.WHITE, 0x33FFFFFF).apply { scale = 0.5f }
-        content.addView(cross, LinearLayout.LayoutParams(ui.px(240f), ui.px(240f)).apply { topMargin = ui.px(36f) })
+        val wave = InkWaveView(this, Color.WHITE, 0x33FFFFFF).apply { scale = 0.5f }
+        content.addView(wave, LinearLayout.LayoutParams(ui.px(240f), ui.px(240f)).apply { topMargin = ui.px(36f) })
         val hint = white("Inspire…", 22f, bold = true)
         content.addView(hint, ui.lp(top = 24f))
         val count = white("", 15f, alpha = 0.7f)
@@ -89,7 +89,7 @@ class PauseActivity : Activity() {
 
         if (testStep != null) {
             // Capture d'écran : une image fixe au milieu de l'inspiration.
-            cross.scale = 0.8f
+            wave.scale = 0.8f
             count.text = "Respiration 1 sur $BREATHS"
             return
         }
@@ -101,7 +101,7 @@ class PauseActivity : Activity() {
                 val phase = v - v.toInt()          // 0 → 1 dans une respiration
                 val inhale = phase < 0.4f
                 val s = if (inhale) phase / 0.4f else 1f - (phase - 0.4f) / 0.6f
-                cross.scale = 0.45f + 0.55f * AccelerateDecelerateInterpolator().getInterpolation(s)
+                wave.scale = 0.45f + 0.55f * AccelerateDecelerateInterpolator().getInterpolation(s)
                 hint.text = if (inhale) "Inspire…" else "Souffle, lentement…"
                 count.text = "Respiration ${minOf(v.toInt() + 1, BREATHS)} sur $BREATHS"
             }
@@ -138,7 +138,7 @@ class PauseActivity : Activity() {
                 setPadding(ui.px(20f), ui.px(16f), ui.px(20f), ui.px(16f))
             }
             plan.addView(ui.text("À SURVEILLER AUJOURD'HUI", 12f, Ui.INK, bold = true).apply { letterSpacing = 0.08f })
-            plan.addView(ui.text("✕ ${c.avoid}", 16f, 0xFF1F2430.toInt(), bold = true), ui.lp(top = 6f))
+            plan.addView(ui.text(c.avoid, 16f, 0xFF1F2430.toInt(), bold = true), ui.lp(top = 6f))
             plan.addView(ui.text("À la place, ${Content.lowerFirst(c.instead)}", 16f, 0xFF1F2430.toInt()), ui.lp(top = 4f))
             content.addView(plan, ui.lp(top = 16f))
         }

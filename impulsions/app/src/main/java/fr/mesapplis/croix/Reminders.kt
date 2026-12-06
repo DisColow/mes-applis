@@ -285,7 +285,7 @@ object Reminders {
             append(c?.let { "Attention à « ${Content.lowerFirst(it.avoid)} ». À la place, ${Content.lowerFirst(it.instead)}" }
                 ?: "Sois du côté des gens que tu vas voir.")
         }
-        return Msg("before", "✕ Avant : $title", body, c?.id)
+        return Msg("before", "Avant : $title", body, c?.id)
     }
 
     fun eveningNotif(ctx: Context): Notification {

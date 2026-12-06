@@ -32,7 +32,7 @@ class CroixWidget : AppWidgetProvider() {
             val wk = Stats.week(store.entries, today, zone)
             val v = RemoteViews(ctx.packageName, R.layout.widget_croix)
             val size = (56 * ctx.resources.displayMetrics.density).toInt()
-            v.setImageViewBitmap(R.id.w_cross, InkCross.bitmap(size, Ui.INK, 0xFFE6ECFD.toInt()))
+            v.setImageViewBitmap(R.id.w_cross, InkWave.bitmap(size, Ui.INK, 0xFFE6ECFD.toInt()))
             v.setTextViewText(R.id.w_avoid, c?.avoid ?: "Choisis tes impulsions")
             v.setTextViewText(R.id.w_instead, c?.let { "À la place, ${Content.lowerFirst(it.instead)}" } ?: "Touche ici pour ouvrir Impulsions.")
             v.setTextViewText(R.id.w_stats, "Cette semaine : ${wk.held} ✓  ·  ${wk.slips} ✕")

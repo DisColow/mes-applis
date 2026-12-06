@@ -5,7 +5,7 @@ import kotlin.random.Random
 /** Un rappel prêt à être envoyé. key sert à ne pas répéter les mêmes trop souvent. */
 data class Msg(val key: String, val title: String, val body: String, val croixId: Long? = null)
 
-/** Tous les textes de l'appli : croix proposées, rappels, déclencheurs, excuses. */
+/** Tous les textes de l'appli : impulsions proposées, rappels, déclencheurs, excuses. */
 object Content {
 
     /** Impulsions proposées au premier lancement (les deux premières sont cochées). */
@@ -58,10 +58,10 @@ object Content {
 
     /** Rappels construits à partir d'une impulsion : plusieurs tournures, pour ne pas s'y habituer. */
     private fun specific(c: Croix): List<Msg> = listOf(
-        Msg("c${c.id}-0", "✕ ${c.avoid}", "À la place, ${lowerFirst(c.instead)}", c.id),
-        Msg("c${c.id}-1", "✕ ${c.avoid}", "Si l'envie arrive, voici ton plan : ${lowerFirst(c.instead)}", c.id),
-        Msg("c${c.id}-2", "✕ ${c.avoid}", "Là, maintenant, rappelle-toi ce que tu fais à la place : ${lowerFirst(c.instead)}", c.id),
-        Msg("c${c.id}-3", "✕ ${c.avoid}", "Quand l'envie monte, tu sais quoi faire : ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-0", watchTitle(c), "À la place, ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-1", watchTitle(c), "Si l'envie arrive, voici ton plan : ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-2", watchTitle(c), "Là, maintenant, rappelle-toi ce que tu fais à la place : ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-3", watchTitle(c), "Quand l'envie monte, tu sais quoi faire : ${lowerFirst(c.instead)}", c.id),
     )
 
     private fun progress(heldWeek: Int, repairedMonth: Int): List<Msg> = buildList {
@@ -70,6 +70,11 @@ object Content {
         if (repairedMonth >= 1) add(Msg("p1", "Réparer compte",
             "Ce mois-ci, tu as réparé ${times(repairedMonth)}. C'est ce que les gens retiennent."))
     }
+
+    const val WATCH = "À surveiller : "
+
+    /** Titre d'un rappel : « À surveiller : me moquer de quelqu'un ». */
+    fun watchTitle(c: Croix) = WATCH + lowerFirst(c.avoid)
 
     fun times(n: Int) = if (n == 1) "une fois" else "$n fois"
 
@@ -129,7 +134,7 @@ object Content {
         // sont rattachés à une des impulsions actives, qui devient le titre.
         if (msg.croixId != null || active.isEmpty()) return msg
         val c = active.random(rnd)
-        return msg.copy(title = "✕ ${c.avoid}", croixId = c.id)
+        return msg.copy(title = watchTitle(c), croixId = c.id)
     }
 
     /** L'impulsion du jour (celle du widget) : change chaque jour, tourne parmi les impulsions actives. */

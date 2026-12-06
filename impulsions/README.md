@@ -7,8 +7,13 @@ couper la parole…
 L'idée de départ, c'est la **petite croix au stylo sur la main** pour se souvenir de quelque chose.
 Impulsions, c'est cette croix, mais qui ne s'efface pas, et surtout **qui ne devient pas invisible** au bout de trois jours.
 
+Le symbole de l'appli est une **vague** : une grande vague (l'envie qui monte, puis redescend toute seule si on la
+laisse passer) au-dessus d'une petite vague calme. Pendant la Pause, la grande vague monte et descend au rythme de
+la respiration.
+
 > Depuis la version 1.4, tous les textes de l'appli sont rédigés en phrases complètes, et la barre de navigation
 > a des icônes. Depuis la 1.5, chaque rappel nomme en titre l'impulsion à surveiller.
+> Depuis la 1.6, le symbole de l'appli est une vague, et non plus une croix.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -147,7 +152,7 @@ Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouill�
 
 - **Impossible de le fermer pendant 10 secondes** (5, 10, 20 ou 30, au choix) : le bouton « retour » ne fait rien,
   les boutons sont grisés, un décompte invite à respirer une fois.
-- Ensuite : **J'ai tenu bon**, **J'ai dérapé**, ou **garder le doigt sur la croix** une seconde et demie pour fermer.
+- Ensuite : **J'ai tenu bon**, **J'ai dérapé**, ou **garder le doigt sur la vague** une seconde et demie pour fermer.
   Ce geste est voulu : c'est le même que toucher son bracelet.
 - **Garde-fous**, pour ne pas finir par désinstaller l'appli :
   - jamais pendant un **appel téléphonique** (c'est alors une simple notification) ;
@@ -170,7 +175,7 @@ Le rappel en notification classique (mode « Notification », ou pendant un appe
   (« Qui est autour de toi ? »), des **petits défis** (« Fais un compliment sincère à la prochaine personne à qui tu parles »),
   les **signaux du corps**, et de temps en temps **tes progrès** (« Cette semaine, tu as tenu bon 12 fois »).
   Les 12 derniers rappels envoyés ne reviennent pas.
-- **Chaque rappel nomme l'impulsion à surveiller** dans son titre (« ✕ Me moquer de quelqu'un »), même quand
+- **Chaque rappel nomme l'impulsion à surveiller** dans son titre (« À surveiller : me moquer de quelqu'un »), même quand
   c'est une question, un défi ou un message sur tes progrès : on sait toujours de quoi il s'agit.
 - Deux petites vibrations courtes : la « tape sur l'épaule ».
 - Boutons : **J'ai tenu bon** (noté directement), **J'ai dérapé** (ouvre l'écran pour noter et réparer),
@@ -203,7 +208,7 @@ La Pause s'ouvre depuis l'accueil, et surtout en un geste depuis :
 
 - la **tuile « Pause »** des réglages rapides (glisser deux fois du haut de l'écran, ✎, puis ajouter la tuile Pause) ;
   elle marche même téléphone verrouillé ;
-- le **widget** (toucher la croix ou le bouton Pause) ;
+- le **widget** (toucher la vague ou le bouton Pause) ;
 - l'**appui long sur l'icône** d'Impulsions (raccourcis « Pause » et « J'ai dérapé »).
 
 ### J'ai dérapé : noter, puis réparer
@@ -239,7 +244,7 @@ La Pause s'ouvre depuis l'accueil, et surtout en un geste depuis :
 <img src="docs/widget.png" width="320" alt="Widget">
 
 L'impulsion du jour sur l'écran d'accueil (4 × 2 cases, redimensionnable) : on la voit à chaque déverrouillage,
-c'est la vraie « croix sur la main ». Toucher la croix ou **Pause** ouvre la Pause ; toucher le reste ouvre l'appli.
+c'est la vraie « croix sur la main ». Toucher la vague ou **Pause** ouvre la Pause ; toucher le reste ouvre l'appli.
 
 ### Réglages
 
@@ -323,7 +328,7 @@ impulsions/
 │   ├── RepairActivity.kt       noter un dérapage, réparer
 │   ├── CroixWidget.kt          widget
 │   ├── PauseTile.kt            tuile des réglages rapides
-│   └── Ui.kt                   couleurs, croix au stylo, graphiques
+│   └── Ui.kt                   couleurs, vague au stylo (le symbole), graphiques
 └── app/src/test/…              LogicTest (tirage, choix des rappels, stats), PreviewTest (captures)
 ```
 

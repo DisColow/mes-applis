@@ -23,7 +23,7 @@ import kotlin.math.max
 /** Couleurs et petits morceaux d'interface communs à tous les écrans. */
 class Ui(val ctx: Context) {
     companion object {
-        /** Bleu stylo bille : la croix sur la main. */
+        /** Bleu stylo bille : le symbole d'Impulsions. */
         const val INK = 0xFF2F5BEA.toInt()
         const val HELD = 0xFF2E9E6B.toInt()
         /** Orange plutôt que rouge : un dérapage n'est pas une faute grave, c'est une info. */
@@ -150,48 +150,56 @@ class FlowLayout(ctx: Context, private val gap: Int) : android.view.ViewGroup(ct
     }
 }
 
-/** La croix, tracée comme au stylo : deux traits un peu courbes, bouts arrondis. */
-object InkCross {
-    fun draw(c: Canvas, cx: Float, cy: Float, size: Float, color: Int, strokeRatio: Float = 0.13f) {
+/**
+ * Le symbole d'Impulsions, tracé comme au stylo : une grande vague (l'envie qui monte, puis redescend)
+ * au-dessus d'une petite vague calme. [rise] (0 → 1) règle la hauteur de la grande vague.
+ */
+object InkWave {
+    private const val K = 0.3642f  // demi-sinusoïde approchée par une courbe de Bézier
+
+    private fun wave(cx: Float, cy: Float, half: Float, y0: Float, amp: Float) = Path().apply {
+        val x0 = -0.9f; val w = 1.8f / 3f
+        moveTo(cx + x0 * half, cy + y0 * half)
+        for (i in 0 until 3) {
+            val xa = x0 + i * w; val xb = xa + w
+            val peak = y0 + (if (i % 2 == 0) -1 else 1) * amp * 1.27f
+            cubicTo(cx + (xa + w * K) * half, cy + peak * half, cx + (xb - w * K) * half, cy + peak * half, cx + xb * half, cy + y0 * half)
+        }
+    }
+
+    fun draw(c: Canvas, cx: Float, cy: Float, size: Float, color: Int, rise: Float = 1f, strokeRatio: Float = 0.105f) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
             strokeWidth = size * strokeRatio
         }
-        val h = size / 2f
-        val a = Path().apply {
-            moveTo(cx - h * 0.92f, cy - h * 0.80f)
-            quadTo(cx - h * 0.05f, cy + h * 0.02f, cx + h * 0.86f, cy + h * 0.92f)
-        }
-        val b = Path().apply {
-            moveTo(cx + h * 0.80f, cy - h * 0.90f)
-            quadTo(cx + h * 0.10f, cy - h * 0.12f, cx - h * 0.84f, cy + h * 0.84f)
-        }
-        c.drawPath(a, p)
-        c.drawPath(b, p)
+        val half = size / 2f
+        c.drawPath(wave(cx, cy, half, -0.12f, 0.32f * (0.35f + 0.65f * rise)), p)
+        c.drawPath(wave(cx, cy, half, 0.30f, 0.16f), p)
     }
 
     fun bitmap(sizePx: Int, color: Int, bg: Int? = null): android.graphics.Bitmap {
         val bmp = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         if (bg != null) c.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = bg })
-        val inner = if (bg != null) sizePx * 0.5f else sizePx * 0.86f
+        val inner = if (bg != null) sizePx * 0.62f else sizePx * 0.92f
         draw(c, sizePx / 2f, sizePx / 2f, inner, color)
         return bmp
     }
 }
 
-class InkCrossView(ctx: Context, var color: Int = Ui.INK, var circle: Int? = null) : View(ctx) {
-    /** 0 → 1 : taille relative (pour l'animation de respiration). */
+class InkWaveView(ctx: Context, var color: Int = Ui.INK, var circle: Int? = null) : View(ctx) {
+    /** 0 → 1 : pour la respiration, la grande vague monte (inspire) puis redescend (souffle). */
     var scale = 1f
         set(v) { field = v; invalidate() }
 
     override fun onDraw(canvas: Canvas) {
         val s = minOf(width, height).toFloat()
         val cx = width / 2f; val cy = height / 2f
-        circle?.let { canvas.drawCircle(cx, cy, s / 2f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = it }) }
-        InkCross.draw(canvas, cx, cy, s * (if (circle != null) 0.46f else 0.86f) * (0.6f + 0.4f * scale), color)
+        circle?.let { canvas.drawCircle(cx, cy, s / 2f * (0.85f + 0.15f * scale), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = it }) }
+        InkWave.draw(canvas, cx, cy, s * (if (circle != null) 0.62f else 0.92f), color, rise = scale)
     }
 }
 

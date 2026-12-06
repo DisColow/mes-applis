@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Impulsions</string>
     <string name="tile_label">Pause</string>
-    <string name="widget_description">L\'impulsion à surveiller aujourd\'hui, sous les yeux. Touche la croix pour faire une pause.</string>
+    <string name="widget_description">L\'impulsion à surveiller aujourd\'hui, sous les yeux. Touche la vague pour faire une pause.</string>
     <string name="shortcut_pause">Pause</string>
     <string name="shortcut_pause_long">L\'envie monte : pause</string>
     <string name="shortcut_slip">J\'ai dérapé</string>

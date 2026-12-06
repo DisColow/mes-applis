@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Une « croix » : ce qu'on veut éviter, et surtout ce qu'on fait à la place.
+ * Une impulsion (classe Croix, l'ancien nom) : ce qu'on veut éviter, et surtout ce qu'on fait à la place.
  * (Un plan « si… alors… » marche bien mieux qu'un simple « ne fais pas ».)
  */
 data class Croix(
