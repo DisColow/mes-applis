@@ -1,9 +1,0 @@
-<resources>
-    <string name="app_name">Croix</string>
-    <string name="tile_label">Pause</string>
-    <string name="widget_description">Ta croix du jour, sous les yeux. Touche la croix pour faire une pause.</string>
-    <string name="shortcut_pause">Pause</string>
-    <string name="shortcut_pause_long">L\'envie monte : pause</string>
-    <string name="shortcut_slip">J\'ai dérapé</string>
-    <string name="shortcut_slip_long">J\'ai dérapé : noter et réparer</string>
-</resources>

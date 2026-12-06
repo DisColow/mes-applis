@@ -1,0 +1,116 @@
+name: Impulsions APK
+
+# Teste et compile l'APK à chaque modification de l'appli (ou à la demande depuis l'onglet Actions),
+# le publie dans une release GitHub téléchargeable depuis le téléphone,
+# puis met à jour les captures d'écran du README (impulsions/docs).
+on:
+  push:
+    paths: ["impulsions/**", ".github/workflows/impulsions-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: impulsions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: impulsions
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # historique complet, pour retrouver le dernier changement de l'appli
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      # Le SDK Android est préinstallé sur les machines ubuntu-latest (ANDROID_HOME).
+      - name: Tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Compilation de l'APK
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Renommer l'APK
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk Impulsions.apk
+
+      # Vérifie que l'APK est bien signé avec la clé fixe de l'appli (app/impulsions.keystore),
+      # sinon il ne s'installerait pas par-dessus la version précédente.
+      - name: Vérifier la signature
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose --print-certs Impulsions.apk | tee signature.txt
+          CERT=$(grep -m1 'certificate SHA-256 digest' signature.txt | awk '{print $NF}')
+          EXPECTED=$(keytool -list -v -keystore app/impulsions.keystore -storepass croix-android -alias croix \
+            | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Certificat de l'APK : $CERT"
+          echo "Clé de l'appli      : $EXPECTED"
+          test -n "$CERT" && test "$CERT" = "$EXPECTED"
+          echo "CERT=$CERT" >> "$GITHUB_ENV"
+
+      # Contenu de la release : le message du dernier commit qui a modifié l'appli, sans les signatures.
+      - name: Résumé de la release
+        run: |
+          {
+            echo "## Contenu de cette version"
+            echo
+            git log -1 --format='**%s**%n%n%b' -- . ':!docs' | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by):'
+            echo
+            echo "---"
+            echo "Ouvrez **Impulsions.apk** sur votre téléphone Android (10 ou plus) pour l'installer."
+            echo
+            echo "APK signé (v1, v2, v3) avec la clé d'Impulsions — empreinte SHA-256 du certificat :"
+            echo "\`${{ env.CERT }}\`"
+            echo "Compilé depuis \`${{ github.ref_name }}\` @ ${{ github.sha }}."
+          } > ../release-notes.md
+          cat ../release-notes.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Impulsions-${{ env.VERSION }}-apk
+          path: impulsions/Impulsions.apk
+
+      - name: Publier une release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: impulsions-v${{ env.VERSION }}-${{ github.run_number }}
+          name: Impulsions ${{ env.VERSION }} (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          body_path: release-notes.md
+          files: impulsions/Impulsions.apk
+
+      # Captures d'écran du README, rendues avec un carnet fictif (Robolectric),
+      # et enregistrées sur la branche si elles ont changé ([skip ci] : pas de nouvelle compilation).
+      - name: Captures d'écran
+        continue-on-error: true
+        env:
+          PREVIEW: "1"
+        run: |
+          ./gradlew --no-daemon testDebugUnitTest --tests '*PreviewTest*'
+          mkdir -p docs
+          cp app/build/preview/*.png docs/
+          git add docs
+          if git diff --cached --quiet; then echo "Captures inchangées."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Impulsions : met à jour les captures d'écran [skip ci]"
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Impulsions-captures
+          path: impulsions/app/build/preview/*.png
+          if-no-files-found: ignore
