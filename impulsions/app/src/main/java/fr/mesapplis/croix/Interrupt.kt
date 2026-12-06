@@ -29,6 +29,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.util.Locale
 import kotlin.random.Random
 
 /**
@@ -138,6 +139,11 @@ object Chime {
  * L'écran du rappel. Pendant le décompte, impossible de le fermer avec « retour ».
  * Ensuite : « J'ai tenu bon », « J'ai dérapé », ou garder le pouce sur la vague pour fermer.
  */
+// Couleurs des étiquettes du rappel plein écran.
+private val PEACH = 0xFFFFB38A.toInt()
+private val MINT = 0xFF7EE8B4.toInt()
+private val SKY = 0xFF9DB8FF.toInt()
+
 class InterruptActivity : Activity() {
     companion object {
         /** Pour les captures : secondes restantes figées (0 = décompte fini). */
@@ -215,6 +221,24 @@ class InterruptActivity : Activity() {
     private fun white(s: String, sp: Float, bold: Boolean = false, alpha: Float = 1f) =
         ui.text(s, sp, Color.WHITE, bold).apply { gravity = Gravity.CENTER; this.alpha = alpha }
 
+    /** Carte translucide avec une petite étiquette colorée (pastille + majuscules) au-dessus du texte. */
+    private fun labelled(label: String, accent: Int, text: String, sp: Float, bold: Boolean = false): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ui.rounded(0x1AFFFFFF, 22f, 0x2EFFFFFF)
+            setPadding(ui.px(20f), ui.px(16f), ui.px(20f), ui.px(18f))
+        }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(View(this).apply { background = ui.rounded(accent, 100f) }, LinearLayout.LayoutParams(ui.px(8f), ui.px(8f)))
+        head.addView(ui.text(label.uppercase(Locale.FRENCH), 12f, accent, bold = true).apply {
+            letterSpacing = 0.12f
+            setPadding(ui.px(8f), 0, 0, 0)
+        })
+        card.addView(head)
+        card.addView(ui.text(text, sp, Color.WHITE, bold).apply { setLineSpacing(0f, 1.1f) }, ui.lp(top = 8f))
+        return card
+    }
+
     private fun build(): View {
         val root = FrameLayout(this).apply { setBackgroundColor(if (ui.night) 0xFF0F1424.toInt() else 0xFF1C2A5E.toInt()) }
         val scroll = ScrollView(this).apply { isFillViewport = true }
@@ -228,13 +252,22 @@ class InterruptActivity : Activity() {
         ui.keepClearOfBars(root)
 
         col.addView(View(this), ui.lp(h = 0, weight = 1f))
-        col.addView(InkWaveView(this, Color.WHITE), LinearLayout.LayoutParams(ui.px(84f), ui.px(84f)))
+        col.addView(InkWaveView(this, Color.WHITE), LinearLayout.LayoutParams(ui.px(64f), ui.px(64f)))
         val title = intent.getStringExtra("title") ?: "Petit rappel"
-        if (title.startsWith(Content.WATCH)) {
-            col.addView(white("À SURVEILLER", 13f, bold = true, alpha = 0.75f).apply { letterSpacing = 0.1f }, ui.lp(top = 20f))
-            col.addView(white(title.removePrefix(Content.WATCH).replaceFirstChar { it.uppercase() }, 28f, bold = true), ui.lp(top = 4f))
-        } else col.addView(white(title, 28f, bold = true), ui.lp(top = 20f))
-        col.addView(white(intent.getStringExtra("body") ?: "", 20f, alpha = 0.92f), ui.lp(top = 10f))
+        val body = intent.getStringExtra("body") ?: ""
+        val c = store.croixById(intent.getLongExtra("croix", -1L).takeIf { it >= 0 })
+        if (c != null) {
+            // Deux cartes étiquetées : l'impulsion, puis comment lutter contre elle.
+            col.addView(labelled("Mon impulsion", PEACH, c.avoid, 25f, bold = true), ui.lp(top = 20f))
+            col.addView(labelled("Comment lutter", MINT, c.instead, 19f), ui.lp(top = 12f))
+            // Un défi, une question ou un progrès accompagne parfois le rappel.
+            if (!body.contains(Content.lowerFirst(c.instead))) {
+                col.addView(labelled("Le mot du moment", SKY, body, 17f), ui.lp(top = 12f))
+            }
+        } else {
+            col.addView(white(title.removePrefix(Content.WATCH).replaceFirstChar { it.uppercase() }, 28f, bold = true), ui.lp(top = 20f))
+            col.addView(white(body, 20f, alpha = 0.92f), ui.lp(top = 10f))
+        }
         col.addView(View(this), ui.lp(h = 0, weight = 1f))
 
         countView = white("", 44f, bold = true)

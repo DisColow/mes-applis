@@ -13,7 +13,8 @@ la respiration.
 
 > Depuis la version 1.4, tous les textes de l'appli sont rédigés en phrases complètes, et la barre de navigation
 > a des icônes. Depuis la 1.5, chaque rappel nomme en titre l'impulsion à surveiller.
-> Depuis la 1.6, le symbole de l'appli est une vague, et non plus une croix.
+> Depuis la 1.6, le symbole de l'appli est une vague, et non plus une croix. Depuis la 1.8, le rappel plein écran
+> range son contenu sous des étiquettes : « Mon impulsion », « Comment lutter ».
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -146,10 +147,14 @@ il doit être concret et faisable en trois secondes (« je me tais et je souris 
 <p>
 <img src="docs/plein-ecran-1-decompte.png" width="230" alt="Plein écran : décompte">
 <img src="docs/plein-ecran-2-reponse.png" width="230" alt="Plein écran : répondre">
+<img src="docs/plein-ecran-3-defi.png" width="230" alt="Plein écran : avec un petit défi">
 </p>
 
 Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouillé : il allume l'écran) avec un petit **carillon** de deux notes.
 
+- Le contenu est rangé dans des cartes, chacune avec une étiquette de couleur :
+  **Mon impulsion** (orange) pour ce qu'on veut arrêter, **Comment lutter** (vert) pour ce qu'on fait à la place,
+  et parfois **Le mot du moment** (bleu) pour un petit défi, une question ou un progrès de la semaine.
 - **Impossible de le fermer pendant 10 secondes** (5, 10, 20 ou 30, au choix) : le bouton « retour » ne fait rien,
   les boutons sont grisés, un décompte invite à respirer une fois.
 - Ensuite : **J'ai tenu bon**, **J'ai dérapé**, ou **garder le doigt sur la vague** une seconde et demie pour fermer.

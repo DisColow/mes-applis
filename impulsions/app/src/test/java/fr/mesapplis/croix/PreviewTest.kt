@@ -206,15 +206,17 @@ class PreviewTest {
         }
     }
 
-    private fun interrupt(name: String, remaining: Int) {
+    private fun interrupt(name: String, remaining: Int, body: String? = null) {
         InterruptActivity.testRemaining = remaining
         val c = Store(ctx).croix[0]
-        val i = Interrupt.intent(ctx, Msg("c-0", Content.watchTitle(c), "À la place, ${Content.lowerFirst(c.instead)}", c.id), 0)
+        val i = Interrupt.intent(ctx, Msg("c-0", Content.watchTitle(c), body ?: "À la place, ${Content.lowerFirst(c.instead)}", c.id), 0)
         shoot(name, InterruptActivity::class.java, i)
     }
 
     @Test fun pleinEcranBloque() = interrupt("plein-ecran-1-decompte", 7)
     @Test fun pleinEcranLibre() = interrupt("plein-ecran-2-reponse", 0)
+    @Test fun pleinEcranDefi() = interrupt("plein-ecran-3-defi", 6,
+        "Fais un compliment sincère à la prochaine personne à qui tu parles.")
     @Test fun reglagesPleinEcran() = main("reglages-plein-ecran", 3, scrollDp = 400)
 
     // ------------------------------------------------------------ Notifications (dessinées comme dans le volet)
