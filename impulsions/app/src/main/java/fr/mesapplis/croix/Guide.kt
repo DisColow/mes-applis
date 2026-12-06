@@ -40,7 +40,7 @@ object Guide {
                 "ralentissant au bon moment (la Pause, le bracelet), en repérant les situations à risque (le carnet), " +
                 "et en réparant quand ça rate. C'est exactement ce que fait Impulsions.",
             steps = listOf(
-                "Commence petit : une ou deux impulsions à surveiller, pas plus.",
+                "Commence petit, avec une ou deux impulsions à surveiller, pas plus.",
                 "Laisse les rappels faire leur travail pendant deux ou trois semaines : un réflexe se construit en le répétant.",
                 "Note surtout les fois où tu as tenu bon : c'est ce qui montre (et entretient) le progrès.",
                 "Les jours de fatigue, de faim ou d'alcool, le frein est encore plus faible : ces jours-là, augmente les rappels.",
@@ -62,11 +62,11 @@ object Guide {
                 "à la place. Les psychologues appellent ça un plan « si… alors… » (si j'ai envie de me moquer, alors je " +
                 "pose une question). C'est une des méthodes les plus efficaces pour changer une habitude.",
             steps = listOf(
-                "Va dans l'onglet « Mes impulsions ».",
+                "Va dans l'onglet « Impulsions », en bas de l'écran.",
                 "Touche une impulsion pour la modifier, ou « + Nouvelle impulsion » pour en créer une.",
                 "Écris l'impulsion à arrêter, avec tes mots.",
-                "Écris ce que tu fais à la place : court, concret, faisable en trois secondes (te taire et sourire, poser une question, dire « on en reparle »).",
-                "Garde deux ou trois impulsions actives, pas plus : trop de règles à la fois, c'est n'en retenir aucune. L'interrupteur à droite met une impulsion de côté sans l'effacer.",
+                "Écris ce que tu feras à la place. Choisis quelque chose de court et de concret, que tu peux faire en trois secondes : te taire et sourire, poser une question, proposer d'en reparler plus tard.",
+                "Garde deux ou trois impulsions actives, pas plus : avec trop de règles à la fois, on n'en retient aucune. L'interrupteur à droite met une impulsion de côté sans l'effacer.",
             ),
             tip = "Chaque jour, une de tes impulsions devient « l'impulsion du jour » : c'est elle qui s'affiche sur l'accueil, le widget et la Pause.",
             related = listOf(RAPPELS, PAUSE),
@@ -82,10 +82,10 @@ object Guide {
                 "secondes bloquées t'obligent à vraiment le lire au lieu de le chasser d'un geste. Chaque rappel lu est " +
                 "un petit entraînement : le « à la place » devient un réflexe, qui reviendra tout seul le jour où l'envie arrivera.",
             steps = listOf(
-                "Rien à faire pour les recevoir : ils arrivent tout seuls entre l'heure de début et l'heure de fin (Réglages → « Quand ? »).",
-                "Quand un rappel s'affiche : lis-le, et respire une fois, lentement, pendant le décompte.",
-                "Puis réponds : « J'ai tenu bon » si tu as réussi à te retenir récemment, « J'ai dérapé » si ça vient d'arriver, ou garde le doigt sur la croix pour simplement fermer.",
-                "Trop de rappels ? Réglages → « Combien ? ». Trop envahissant ? Réglages → « Comment ? » → « Un sur deux ».",
+                "Tu n'as rien à faire pour les recevoir : ils arrivent tout seuls entre l'heure de début et l'heure de fin, que tu choisis dans les réglages, rubrique « Quand ? ».",
+                "Quand un rappel s'affiche, lis-le et respire une fois, lentement, pendant le décompte.",
+                "Ensuite, touche « J'ai tenu bon » si tu as réussi à te retenir récemment, ou « J'ai dérapé » si ça vient d'arriver. Pour simplement fermer le rappel, garde le doigt sur la croix.",
+                "Si tu trouves les rappels trop nombreux, réduis-les dans les réglages, rubrique « Combien ? ». S'ils sont trop envahissants, choisis « Un sur deux » dans la rubrique « Comment ? ».",
                 "Pendant un appel, en mode « Ne pas déranger » ou en silencieux, les rappels se font discrets tout seuls.",
             ),
             tip = "Pour que le plein écran marche aussi quand tu es en train d'utiliser ton téléphone, il faut une autorisation : voir « Les autorisations ».",
@@ -93,17 +93,18 @@ object Guide {
         ),
         Topic(
             PAUSE, "La Pause",
-            "L'écran à ouvrir quand tu sens l'envie monter.",
-            what = "Un écran à ouvrir au moment où tu sens que tu vas dire quelque chose que tu pourrais regretter : " +
-                "deux respirations guidées, puis quatre questions (est-ce vrai ? gentil ? utile ? est-ce que ça peut attendre ?).",
+            "C'est l'écran à ouvrir quand tu sens l'envie monter.",
+            what = "C'est un écran à ouvrir au moment où tu sens que tu vas dire quelque chose que tu pourrais regretter. " +
+                "Il te propose deux respirations guidées, puis quatre questions : est-ce que c'est vrai ? gentil ? utile ? " +
+                "Est-ce que ça peut attendre ?",
             why = "Une impulsion, c'est comme une vague : elle monte très vite, puis redescend toute seule en quelques " +
                 "secondes, à condition de ne pas agir pendant qu'elle est en haut. La Pause sert juste à t'occuper " +
                 "pendant ces secondes. Après, tu décides la tête froide.",
             steps = listOf(
-                "Ouvre-la : bouton bleu « L'envie monte ? Pause » sur l'accueil, ou plus vite avec la tuile ou le widget (voir ces guides).",
+                "Pour l'ouvrir, touche le bouton bleu « L'envie monte ? Pause » sur l'accueil. La tuile et le widget permettent de l'ouvrir encore plus vite (voir leurs guides).",
                 "Suis la respiration : inspire quand la croix grandit, souffle lentement quand elle rapetisse.",
-                "Lis les quatre questions. Un seul « non », et ça peut attendre.",
-                "Dis à Impulsions ce qui s'est passé : « J'ai tenu bon » ou « Je l'ai dit quand même ».",
+                "Lis les quatre questions. Si tu réponds « non » à une seule d'entre elles, ce que tu voulais dire peut attendre.",
+                "Enfin, indique ce qui s'est passé en touchant « J'ai tenu bon » ou « Je l'ai dit quand même ».",
             ),
             tip = "En pleine conversation, on ne peut pas toujours sortir son téléphone. C'est pour ça que les rappels " +
                 "entraînent le réflexe à l'avance, et que le bracelet existe.",
@@ -115,13 +116,13 @@ object Guide {
             what = "Quand tu fais glisser ton doigt du haut de l'écran vers le bas, des boutons apparaissent : Wi-Fi, " +
                 "Bluetooth, lampe torche… C'est le menu des « réglages rapides », et chacun de ces boutons s'appelle " +
                 "une « tuile ». Impulsions peut en ajouter une : « Pause ».",
-            why = "C'est le chemin le plus rapide vers la Pause : un glissement du doigt et un appui, même téléphone " +
-                "verrouillé, sans chercher l'appli.",
+            why = "C'est le chemin le plus rapide vers la Pause : il suffit de faire glisser le doigt et de toucher la tuile, " +
+                "même quand le téléphone est verrouillé, sans avoir à chercher l'appli.",
             steps = listOf(
                 "Le plus simple : touche « Ajouter la tuile pour moi » ci-dessus, puis « Ajouter » dans la fenêtre qui s'ouvre.",
-                "Si le bouton n'est pas là (téléphones plus anciens) : fais glisser ton doigt du haut de l'écran vers le bas, deux fois, pour voir tous les boutons.",
+                "Si ce bouton n'apparaît pas (c'est le cas sur certains téléphones plus anciens), fais glisser ton doigt deux fois du haut de l'écran vers le bas pour voir tous les boutons.",
                 "Touche le crayon ✎ (ou « Modifier »).",
-                "Cherche la tuile « Pause » avec une impulsion, souvent tout en bas.",
+                "Cherche la tuile « Pause », marquée d'une croix. Elle se trouve souvent tout en bas.",
                 "Garde le doigt dessus et fais-la glisser parmi les premiers boutons, puis touche « Terminé » ou la flèche retour.",
             ),
             related = listOf(PAUSE, WIDGET),
@@ -135,7 +136,7 @@ object Guide {
                 "par jour. C'est exactement le rôle de la croix au stylo sur la main.",
             steps = listOf(
                 "Le plus simple : touche « Poser le widget pour moi » ci-dessus, puis « Ajouter » dans la fenêtre qui s'ouvre.",
-                "Sinon : sur l'écran d'accueil, garde le doigt appuyé sur un espace vide.",
+                "Sinon, garde le doigt appuyé sur un espace vide de l'écran d'accueil.",
                 "Touche « Widgets ».",
                 "Cherche « Impulsions » dans la liste.",
                 "Garde le doigt sur « Impulsion du jour » et pose-le où tu veux.",
@@ -153,7 +154,7 @@ object Guide {
                 "conversation, sans sortir le téléphone. C'est la croix au stylo, mais qui ne s'efface pas.",
             steps = listOf(
                 "Choisis un objet que tu portes tous les jours, toujours au même poignet.",
-                "À chaque rappel, touche-le pendant que tu lis le rappel.",
+                "À chaque rappel, touche-le pendant que tu lis le message.",
                 "Pour fermer un rappel plein écran, tu gardes le doigt sur la croix : c'est voulu, fais le même geste qu'avec ton bracelet.",
                 "Quand tu sens l'envie monter, touche ton bracelet : c'est ton bouton pause.",
             ),
@@ -162,17 +163,17 @@ object Guide {
         Topic(
             CARNET, "Le carnet",
             "Voir tes progrès, et comprendre quand et pourquoi ça dérape.",
-            what = "La liste des moments que tu as notés : les fois où tu as tenu bon (en vert), où tu as dérapé " +
-                "(en orange), et où tu as réparé (en violet). Avec des graphiques simples.",
+            what = "C'est la liste des moments que tu as notés : les fois où tu as tenu bon (en vert), celles où tu as dérapé " +
+                "(en orange) et celles où tu as réparé (en violet). Des graphiques simples les résument.",
             why = "Noter les fois où tu as tenu bon montre que tu progresses, et ça motive. Noter les dérapages, sans " +
                 "te juger, montre quand et pourquoi ils arrivent : le soir ? avec la fatigue ? en groupe ? Une fois que tu le " +
                 "sais, tu peux t'y préparer.",
             steps = listOf(
-                "Pour noter : « J'ai tenu bon » ou « J'ai dérapé », sur l'accueil, dans un rappel ou à la fin d'une Pause.",
+                "Pour noter un moment, touche « J'ai tenu bon » ou « J'ai dérapé ». Ces boutons se trouvent sur l'accueil, dans les rappels et à la fin de la Pause.",
                 "Une fois par semaine, regarde l'onglet « Carnet ».",
-                "« Les heures où ça dérape » : si une heure revient souvent, un bouton propose d'en faire un moment à risque.",
-                "« Ce qui fait déraper » : tes déclencheurs les plus fréquents (fatigue, groupe, alcool…).",
-                "Pas besoin d'être parfait : oublier de noter, ce n'est pas grave.",
+                "La rubrique « Les heures où ça dérape » montre à quelle heure tu dérapes. Si une heure revient souvent, un bouton te propose d'en faire un moment à risque.",
+                "La rubrique « Ce qui fait déraper » montre ce qui te fait déraper le plus souvent : la fatigue, le groupe, l'alcool…",
+                "Personne n'est parfait : si tu oublies de noter, ce n'est pas grave.",
             ),
             tip = "Il n'y a volontairement pas de « série de jours sans dérapage » : un seul faux pas la remettrait à zéro, et le découragement fait déraper davantage.",
             related = listOf(RISQUE, REPARER),
@@ -180,34 +181,34 @@ object Guide {
         Topic(
             REPARER, "Réparer après un dérapage",
             "S'excuser vite et bien, avec un message tout prêt.",
-            what = "Un écran pour t'aider à t'excuser après un dérapage : quelques conseils, et un message d'excuse " +
-                "préparé, à modifier avec tes mots.",
+            what = "C'est un écran qui t'aide à t'excuser après un dérapage. Il te donne quelques conseils et un message " +
+                "d'excuse tout prêt, que tu modifies avec tes mots.",
             why = "Tout le monde dérape parfois. Ce qui reste dans la tête des gens, c'est souvent moins la phrase " +
                 "de travers que ce qui se passe après. S'excuser vite et sincèrement répare la relation, et soulage la " +
                 "honte (qui, elle, fait plutôt déraper davantage).",
             steps = listOf(
-                "Touche « J'ai dérapé » (accueil, rappel ou Pause).",
-                "En dix secondes : quelle impulsion, et ce qui a joué (fatigue, groupe…).",
+                "Touche « J'ai dérapé », sur l'accueil, dans un rappel ou dans la Pause.",
+                "En dix secondes, indique de quelle impulsion il s'agit et ce qui a joué : la fatigue, le groupe…",
                 "Écris le prénom de la personne et ce que tu as dit : Impulsions prépare un message d'excuse.",
                 "Modifie-le avec tes mots, puis envoie-le, ou sers-t'en d'antisèche pour le dire en face (c'est encore mieux).",
-                "Pas le moment ? Choisis quand Impulsions doit te le rappeler.",
+                "Si ce n'est pas le bon moment, choisis quand Impulsions doit te le rappeler.",
                 "Une fois fait, touche « C'est réparé ».",
             ),
-            tip = "Une bonne excuse est courte, sans « mais », et parle de ce que l'autre a ressenti. Le TDAH peut expliquer, mais pas excuser à ta place : tu pourras en parler plus tard si c'est utile.",
+            tip = "Une bonne excuse est courte, sans « mais », et parle de ce que l'autre a ressenti. Le TDAH peut expliquer ton comportement, mais il ne s'excuse pas à ta place. Tu pourras en parler plus tard si c'est utile.",
             related = listOf(CARNET),
         ),
         Topic(
             RISQUE, "Les moments à risque",
             "Plus de rappels quand tu en as le plus besoin.",
-            what = "Les moments de la semaine où tu sais que tu dérapes plus souvent : le repas avec les collègues, " +
+            what = "Ce sont les moments de la semaine où tu sais que tu dérapes plus souvent : le repas avec les collègues, " +
                 "les soirées entre amis, la fin de journée quand la fatigue est là…",
             why = "Pendant ces moments, Impulsions envoie deux fois plus de rappels : ce que tu dois faire à la place est tout frais dans ta tête au moment " +
                 "où tu en as le plus besoin. Tu peux aussi choisir que seuls ces rappels-là prennent tout l'écran.",
             steps = listOf(
-                "Va dans Réglages → « Moments à risque » → « + Ajouter un moment ».",
+                "Dans l'onglet « Réglages », rubrique « Moments à risque », touche « + Ajouter un moment ».",
                 "Choisis les jours (tous les jours, en semaine ou le week-end).",
                 "Choisis l'heure de début, puis l'heure de fin.",
-                "Pas d'idée ? Après une ou deux semaines, le Carnet montre les heures où tu dérapes le plus et propose de les ajouter.",
+                "Si tu ne sais pas lesquels choisir, attends une ou deux semaines : le carnet montrera les heures où tu dérapes le plus et te proposera de les ajouter.",
             ),
             related = listOf(RAPPELS, CARNET),
         ),
@@ -215,8 +216,8 @@ object Guide {
             AUTORISATIONS, "Les autorisations",
             "Ce qu'Impulsions demande à Android, pourquoi, et comment l'accorder.",
             what = "Android protège ton téléphone : une appli doit te demander la permission pour certaines choses, " +
-                "comme afficher des notifications. Impulsions en a besoin de quelques-unes. Ci-dessous, chacune avec son " +
-                "état (✓ accordée) et un bouton pour l'accorder.",
+                "comme afficher des notifications. Impulsions en a besoin de quelques-unes. Tu les trouveras ci-dessous, chacune avec " +
+                "son état (✓ veut dire « accordée ») et un bouton pour l'accorder.",
             why = "Sans elles, les rappels n'arrivent pas, arrivent en retard, ou ne prennent pas tout l'écran. " +
                 "Impulsions n'a pas accès à Internet : rien de ce que tu écris ne sort de ton téléphone.",
             steps = listOf(

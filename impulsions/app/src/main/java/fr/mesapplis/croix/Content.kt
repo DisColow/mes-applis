@@ -43,25 +43,25 @@ object Content {
     /** Rappels qui ne dépendent d'aucune impulsion : questions, défis, signaux du corps. */
     private val GENERIC: List<Pair<String, String>> = listOf(
         "Qui est autour de toi ?" to "Pense à une personne que tu vas croiser aujourd'hui. Sois de son côté.",
-        "Avant de parler" to "Est-ce vrai ? Est-ce gentil ? Est-ce utile ? Sinon, ça peut attendre.",
-        "Ralentis" to "Pendant les cinq prochaines minutes : une respiration avant chaque phrase.",
+        "Avant de parler" to "Demande-toi si c'est vrai, gentil et utile. Si ce n'est pas le cas, ça peut attendre.",
+        "Ralentis" to "Pendant les cinq prochaines minutes, prends une respiration avant chaque phrase.",
         "Petit défi" to "Fais un compliment sincère à la prochaine personne à qui tu parles.",
         "Petit défi" to "Dans ta prochaine conversation, pose deux questions avant de donner ton avis.",
         "Rire avec, pas contre" to "Si c'est drôle seulement pour toi, ce n'est pas une blague.",
-        "Ton corps te prévient" to "Mâchoire serrée, cœur qui accélère, sourire en coin : c'est le signal. Pause.",
-        "Où en es-tu ?" to "La fatigue, la faim et l'agacement font déraper. Là, maintenant, comment tu te sens ?",
+        "Ton corps te prévient" to "Une mâchoire serrée, un cœur qui accélère, un sourire en coin : ce sont des signaux d'alerte. Quand tu les sens, fais une pause.",
+        "Où en es-tu ?" to "La fatigue, la faim et l'agacement font déraper. Comment te sens-tu en ce moment ?",
         "Trois secondes" to "Entre l'envie et la phrase, il y a trois secondes. Elles t'appartiennent.",
         "Avant d'envoyer" to "Ce message, relis-le en imaginant le visage de la personne qui va le lire.",
         "Ton bouton pause" to "Pose le pouce sur ta main (ou ton bracelet) : c'est ton bouton pause.",
-        "Ce que tu veux être" to "Les gens se souviennent de comment tu les as fait se sentir.",
+        "Ce que tu veux être" to "Les gens se souviennent surtout de ce que tu leur as fait ressentir.",
     )
 
     /** Rappels construits à partir d'une impulsion : plusieurs tournures, pour ne pas s'y habituer. */
     private fun specific(c: Croix): List<Msg> = listOf(
-        Msg("c${c.id}-0", "✕ ${c.avoid}", "À la place : ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-0", "✕ ${c.avoid}", "À la place, ${lowerFirst(c.instead)}", c.id),
         Msg("c${c.id}-1", "Petit rappel", c.instead, c.id),
-        Msg("c${c.id}-2", "Là, maintenant", "Si l'envie « ${lowerFirst(c.avoid)} » arrive : ${lowerFirst(c.instead)}", c.id),
-        Msg("c${c.id}-3", "Ton plan", "Quand ça monte → ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-2", "Là, maintenant", "Si l'envie de « ${lowerFirst(c.avoid)} » arrive, voici ce que tu fais : ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-3", "Ton plan", "Quand l'envie monte, voici ce que tu fais : ${lowerFirst(c.instead)}", c.id),
     )
 
     private fun progress(heldWeek: Int, repairedMonth: Int): List<Msg> = buildList {
@@ -72,6 +72,24 @@ object Content {
     }
 
     fun times(n: Int) = if (n == 1) "une fois" else "$n fois"
+
+    /** « tu as tenu bon 2 fois et tu as dérapé une fois » (sans majuscule ni point). */
+    fun daySummary(held: Int, slips: Int): String = listOfNotNull(
+        if (held > 0) "tu as tenu bon ${times(held)}" else null,
+        if (slips > 0) "tu as dérapé ${times(slips)}" else null,
+    ).joinToString(" et ").ifEmpty { "tu n'as rien noté" }
+
+    /** Résumé de la semaine en phrases complètes. */
+    fun weekSummary(held: Int, slips: Int, repaired: Int): String {
+        if (held == 0 && slips == 0) return "Tu n'as rien noté."
+        val first = daySummary(held, slips).replaceFirstChar { it.uppercase() }
+        return when {
+            slips == 0 -> "$first, sans aucun dérapage."
+            repaired >= slips -> "$first. Tu as tout réparé."
+            repaired == 0 -> "$first. Tu n'as encore rien réparé."
+            else -> "$first. Tu as réparé ${times(repaired)}."
+        }
+    }
 
     fun lowerFirst(s: String): String {
         val t = s.trim()
@@ -127,8 +145,8 @@ object Content {
 
     val REPAIR_TIPS = listOf(
         "Le plus tôt est le mieux, mais il n'est jamais trop tard.",
-        "Pas de « mais » : « pardon, mais… » annule l'excuse.",
-        "Parle de ce que l'autre a ressenti, pas de ton TDAH. Il explique, il n'excuse pas à ta place — tu pourras en parler plus tard si c'est utile.",
-        "Pas besoin d'en faire trop : court et sincère, c'est parfait.",
+        "N'ajoute pas de « mais » : « pardon, mais… » annule l'excuse.",
+        "Parle de ce que l'autre a ressenti, pas de ton TDAH. Il explique ton comportement, mais il ne s'excuse pas à ta place. Tu pourras en parler plus tard si c'est utile.",
+        "Inutile d'en faire trop : une excuse courte et sincère, c'est parfait.",
     )
 }

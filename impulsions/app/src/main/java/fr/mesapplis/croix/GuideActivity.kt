@@ -142,7 +142,7 @@ class GuideActivity : Activity() {
     private fun list() {
         topBar("GUIDE")
         col.addView(ui.text("Comment marche Impulsions", 28f, bold = true), ui.lp(top = 4f))
-        col.addView(ui.text("Chaque outil expliqué simplement : ce que c'est, pourquoi ça aide, et comment faire, étape par étape.",
+        col.addView(ui.text("Chaque outil est expliqué simplement : ce que c'est, pourquoi ça aide et comment faire, étape par étape.",
             16f, ui.muted), ui.lp(top = 6f, bottom = 8f))
         Guide.TOPICS.forEach { t ->
             val card = ui.card(14f).apply {
@@ -250,11 +250,11 @@ class GuideActivity : Activity() {
         col.addView(heading("Où en es-tu ?", Ui.INK), ui.lp(top = 20f))
         data class P(val name: String, val why: String, val ok: Boolean, val optional: Boolean, val go: () -> Unit)
         val list = buildList {
-            add(P("Notifications", "Pour pouvoir t'envoyer des rappels. Indispensable.",
+            add(P("Notifications", "Elles permettent à Impulsions de t'envoyer des rappels. Cette autorisation est indispensable.",
                 Reminders.canNotify(this@GuideActivity), false) { Setup.openNotificationSettings(this@GuideActivity) })
             add(P("Afficher par-dessus les autres applis",
-                "Pour que le rappel prenne tout l'écran même quand tu es dans une autre appli (messages, vidéos…). " +
-                    "Sans elle, il ne s'affiche en grand que téléphone verrouillé. Le nom exact change selon les téléphones : " +
+                "Elle permet au rappel de prendre tout l'écran, même quand tu utilises une autre appli (messages, vidéos…). " +
+                    "Sans elle, il ne s'affiche en grand que lorsque le téléphone est verrouillé. Le nom exact change selon les téléphones : " +
                     "« superposition », « apparaître au-dessus »…",
                 Interrupt.canOverlay(this@GuideActivity), false) { Setup.openOverlaySettings(this@GuideActivity) })
             add(P("Ne pas endormir Impulsions",
@@ -262,12 +262,12 @@ class GuideActivity : Activity() {
                     "et les rappels arrivent en retard ou plus du tout. Impulsions n'utilise presque pas de batterie.",
                 Setup.ignoresBattery(this@GuideActivity), false) { Setup.openBatterySettings(this@GuideActivity) })
             if (Build.VERSION.SDK_INT >= 34) add(P("Notifications plein écran",
-                "Pour allumer l'écran quand le téléphone est en veille. Normalement déjà accordée.",
+                "Elle permet d'allumer l'écran quand le téléphone est en veille. Elle est normalement déjà accordée.",
                 Interrupt.canFullScreenIntent(this@GuideActivity), false) {
                 runCatching { startActivity(Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:$packageName"))) }
             })
             add(P("Agenda (facultatif)",
-                "Seulement si tu actives « Avant mes rendez-vous » dans les réglages. Impulsions lit l'heure et le titre des événements, rien d'autre.",
+                "Elle ne sert que si tu actives « Avant mes rendez-vous » dans les réglages. Impulsions lit alors l'heure et le titre des événements, rien d'autre.",
                 Reminders.canReadCalendar(this@GuideActivity), true) { openTab(3) })
         }
         list.forEach { p ->

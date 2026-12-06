@@ -200,4 +200,13 @@ class LogicTest {
         val c = Croix(3, "a", "b", false)
         assertEquals(c, Croix.fromJson(c.toJson()))
     }
+
+    @Test fun resumesEnPhrasesCompletes() {
+        assertEquals("tu as tenu bon 2 fois et tu as dérapé une fois", Content.daySummary(2, 1))
+        assertEquals("tu as dérapé 3 fois", Content.daySummary(0, 3))
+        assertEquals("Tu as tenu bon une fois, sans aucun dérapage.", Content.weekSummary(1, 0, 0))
+        assertEquals("Tu as tenu bon 4 fois et tu as dérapé 2 fois. Tu as réparé une fois.", Content.weekSummary(4, 2, 1))
+        assertEquals("Tu as dérapé une fois. Tu as tout réparé.", Content.weekSummary(0, 1, 1))
+        assertEquals("Tu n'as rien noté.", Content.weekSummary(0, 0, 0))
+    }
 }

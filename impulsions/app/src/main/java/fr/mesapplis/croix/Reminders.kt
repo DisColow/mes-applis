@@ -161,13 +161,13 @@ object Reminders {
             }
         nm.createNotificationChannels(listOf(
             // Deux petites vibrations courtes : la « tape sur l'épaule ».
-            ch(CH_REMIND, "Rappels imprévisibles", "Tes impulsions et quoi faire à la place, à des moments surprises.",
+            ch(CH_REMIND, "Rappels imprévisibles", "Ce que tu veux arrêter et ce que tu feras à la place, à des moments imprévisibles.",
                 NotificationManager.IMPORTANCE_DEFAULT, longArrayOf(0, 60, 120, 60)),
-            ch(CH_BEFORE, "Avant un rendez-vous", "Juste avant de voir du monde.",
+            ch(CH_BEFORE, "Avant un rendez-vous", "Un rappel juste avant de voir du monde.",
                 NotificationManager.IMPORTANCE_HIGH, longArrayOf(0, 60, 120, 60, 120, 60)),
-            ch(CH_EVENING, "Bilan du soir", "Une fois par jour, pour noter la journée.",
+            ch(CH_EVENING, "Bilan du soir", "Une notification par jour, pour noter ta journée.",
                 NotificationManager.IMPORTANCE_DEFAULT, null),
-            ch(CH_REPAIR, "Penser à réparer", "Les excuses que tu as prévu de faire.",
+            ch(CH_REPAIR, "Penser à réparer", "Les excuses que tu as prévu de présenter.",
                 NotificationManager.IMPORTANCE_DEFAULT, null),
             // Importance haute obligatoire pour ouvrir l'écran. Silencieux : Impulsions joue son propre carillon.
             ch(CH_INTERRUPT, "Rappels en plein écran", "Le rappel qui prend tout l'écran.",
@@ -281,8 +281,8 @@ object Reminders {
         val mins = ((begin - now()) / 60_000L).coerceAtLeast(0)
         val c = Content.croixOfDay(store.croix, today().toEpochDay())
         val body = buildString {
-            append(if (mins <= 1) "Ça commence maintenant. " else "Dans $mins min. ")
-            append(c?.let { "Attention à « ${Content.lowerFirst(it.avoid)} ». À la place : ${Content.lowerFirst(it.instead)}" }
+            append(if (mins <= 1) "Ça commence maintenant. " else "Ça commence dans $mins min. ")
+            append(c?.let { "Attention à « ${Content.lowerFirst(it.avoid)} ». À la place, ${Content.lowerFirst(it.instead)}" }
                 ?: "Sois du côté des gens que tu vas voir.")
         }
         return Msg("before", "✕ Avant : $title", body, c?.id)
@@ -293,11 +293,10 @@ object Reminders {
         val today = today()
         val c = Stats.today(store.entries, today, zone)
         val body = if (c.held == 0 && c.slips == 0)
-            "Rien de noté aujourd'hui. Repense à un moment où tu as tenu ta langue : il compte aussi."
+            "Tu n'as rien noté aujourd'hui. Repense à un moment où tu as tenu ta langue : il compte aussi."
         else buildString {
-            append("Aujourd'hui : tenu bon ${Content.times(c.held)}")
-            if (c.slips > 0) append(", ${c.slips} dérapage${if (c.slips > 1) "s" else ""}")
-            if (c.slips > c.repaired) append(". Il reste quelque chose à réparer ?") else append(". Bien joué.")
+            append("Aujourd'hui, ${Content.daySummary(c.held, c.slips)}.")
+            if (c.slips > c.repaired) append(" As-tu quelque chose à réparer ?") else append(" Bien joué !")
         }
         return build(ctx, CH_EVENING, ID_EVENING, "Bilan de la journée", body,
             outcomeActions(ctx, ID_EVENING, null, false))
@@ -306,7 +305,7 @@ object Reminders {
     fun repairNotif(ctx: Context, entryId: Long, who: String): Notification {
         val id = repairNotifId(entryId)
         val title = if (who.isBlank()) "Penser à réparer" else "Penser à réparer avec $who"
-        return build(ctx, CH_REPAIR, id, title, "Court et sincère, sans « mais ». Tu avais préparé ton message.",
+        return build(ctx, CH_REPAIR, id, title, "Tu avais préparé ton message. Reste court et sincère, sans « mais ».",
             listOf(action(ctx, "C'est fait", actionPi(ctx, ActionReceiver.REPAIRED, id * 10 + 1) {
                 putExtra("notif", id); putExtra("entry", entryId)
             })),
@@ -363,17 +362,17 @@ class ActionReceiver : BroadcastReceiver() {
             HELD -> {
                 store.addEntry(Entry(store.newId(), Reminders.now(), Kind.HELD,
                     intent.getLongExtra("croix", -1L).takeIf { it >= 0 }))
-                android.widget.Toast.makeText(ctx, "Noté. Bien joué.", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(ctx, "C'est noté. Bien joué !", android.widget.Toast.LENGTH_SHORT).show()
             }
             PAUSE_1H -> {
                 store.pausedUntil = Reminders.now() + 3_600_000L
                 Reminders.reschedule(ctx, newDraw = true)
-                android.widget.Toast.makeText(ctx, "Pas de rappel pendant une heure.", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(ctx, "Tu n'auras pas de rappel pendant une heure.", android.widget.Toast.LENGTH_SHORT).show()
             }
             REPAIRED -> {
                 val id = intent.getLongExtra("entry", -1L)
                 store.entries.firstOrNull { it.id == id }?.let { store.updateEntry(it.copy(repaired = true)) }
-                android.widget.Toast.makeText(ctx, "Réparé. C'est ça qui compte.", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(ctx, "C'est réparé, et c'est ça qui compte.", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
         CroixWidget.updateAll(ctx)

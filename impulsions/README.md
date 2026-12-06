@@ -7,6 +7,9 @@ couper la parole…
 L'idée de départ, c'est la **petite croix au stylo sur la main** pour se souvenir de quelque chose.
 Impulsions, c'est cette croix, mais qui ne s'efface pas, et surtout **qui ne devient pas invisible** au bout de trois jours.
 
+> Depuis la version 1.4, tous les textes de l'appli sont rédigés en phrases complètes, et la barre de navigation
+> a des icônes.
+>
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
 
@@ -102,6 +105,12 @@ les moments à risque et les autorisations. Chaque sujet répond à trois questi
 On y accède par le bouton **?** en haut des écrans, les liens « ⓘ Comment ça marche ? » des réglages,
 « Pourquoi cet écran ? » sur le rappel plein écran, et « Comment bien s'excuser ? » sur l'écran Réparer.
 
+### La barre de navigation
+
+En bas de l'écran, quatre onglets, chacun avec une icône et son nom : **Aujourd'hui** (maison),
+**Impulsions** (éclair), **Carnet** (livre) et **Réglages** (curseurs). L'onglet ouvert est écrit en bleu et en gras,
+avec une pastille bleue derrière son icône.
+
 ### Aujourd'hui
 
 <img src="docs/accueil.png" width="260" alt="Accueil">
@@ -116,7 +125,7 @@ Le mode sombre suit celui du téléphone :
 
 <img src="docs/sombre.png" width="260" alt="Mode sombre">
 
-### Mes impulsions
+### Mes impulsions (onglet « Impulsions »)
 
 <img src="docs/mes-impulsions.png" width="260" alt="Mes impulsions">
 

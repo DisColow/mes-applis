@@ -126,7 +126,7 @@ class PauseActivity : Activity() {
         Content.PAUSE_QUESTIONS.forEach { q ->
             box.addView(ui.text(q, 19f, Color.WHITE, bold = true).apply { setPadding(0, ui.px(6f), 0, ui.px(6f)) })
         }
-        box.addView(ui.text("Un seul « non », et ça peut attendre.", 15f, 0xCCFFFFFF.toInt()).apply {
+        box.addView(ui.text("Si la réponse à une seule de ces questions est « non », ça peut attendre.", 15f, 0xCCFFFFFF.toInt()).apply {
             setPadding(0, ui.px(8f), 0, 0)
         })
         content.addView(box, ui.lp(top = 24f))
@@ -139,12 +139,12 @@ class PauseActivity : Activity() {
             }
             plan.addView(ui.text("À SURVEILLER AUJOURD'HUI", 12f, Ui.INK, bold = true).apply { letterSpacing = 0.08f })
             plan.addView(ui.text("✕ ${c.avoid}", 16f, 0xFF1F2430.toInt(), bold = true), ui.lp(top = 6f))
-            plan.addView(ui.text("À la place : ${Content.lowerFirst(c.instead)}", 16f, 0xFF1F2430.toInt()), ui.lp(top = 4f))
+            plan.addView(ui.text("À la place, ${Content.lowerFirst(c.instead)}", 16f, 0xFF1F2430.toInt()), ui.lp(top = 4f))
             content.addView(plan, ui.lp(top = 16f))
         }
 
         content.addView(View(this), ui.lp(h = 0, weight = 1f))
-        content.addView(white("Et alors ?", 15f, alpha = 0.8f), ui.lp(top = 24f))
+        content.addView(white("Comment ça s'est passé ?", 15f, alpha = 0.8f), ui.lp(top = 24f))
         content.addView(ui.button("J'ai tenu bon", Ui.HELD) {
             store.addEntry(Entry(store.newId(), Reminders.now(), Kind.HELD, croix?.id))
             CroixWidget.updateAll(this)
@@ -171,7 +171,7 @@ class PauseActivity : Activity() {
         content.addView(white("Bien joué.", 34f, bold = true), ui.lp(top = 24f))
         content.addView(white("Tu viens d'entraîner exactement le bon muscle : l'espace entre l'envie et la parole.", 17f,
             alpha = 0.9f), ui.lp(top = 8f))
-        content.addView(white("Cette semaine : tenu bon ${Content.times(held)}.", 16f, bold = true, alpha = 0.9f), ui.lp(top = 20f))
+        content.addView(white("Cette semaine, tu as tenu bon ${Content.times(held)}.", 16f, bold = true, alpha = 0.9f), ui.lp(top = 20f))
         content.addView(View(this), ui.lp(h = 0, weight = 1f))
         content.addView(lightButton("Fermer") { finish() }, ui.lp(top = 24f))
     }

@@ -1,12 +1,13 @@
 package fr.mesapplis.croix
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.Manifest
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
@@ -17,15 +18,16 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.time.format.DateTimeFormatter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -98,11 +100,12 @@ class MainActivity : Activity() {
         scroll.addView(page)
         root.addView(scroll, ui.lp(h = 0, weight = 1f))
 
+        // Barre de navigation : un trait fin au-dessus, puis quatre onglets (icône + nom).
+        root.addView(View(this).apply { setBackgroundColor(ui.line) }, ui.lp(h = maxOf(1, ui.px(1f))))
         tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(ui.card)
-            setPadding(ui.px(8f), ui.px(6f), ui.px(8f), ui.px(6f))
-            elevation = 6 * ui.dp
+            setPadding(ui.px(4f), ui.px(8f), ui.px(4f), ui.px(10f))
         }
         root.addView(tabs, ui.lp())
         ui.keepClearOfBars(root)
@@ -111,14 +114,36 @@ class MainActivity : Activity() {
 
     private fun renderTabs() {
         tabs.removeAllViews()
-        listOf("Aujourd'hui", "Mes impulsions", "Carnet", "Réglages").forEachIndexed { i, label ->
+        listOf(
+            Triple("Aujourd'hui", R.drawable.nav_today, "Aujourd'hui"),
+            Triple("Impulsions", R.drawable.nav_impulses, "Mes impulsions"),
+            Triple("Carnet", R.drawable.nav_journal, "Carnet"),
+            Triple("Réglages", R.drawable.nav_settings, "Réglages"),
+        ).forEachIndexed { i, (label, icon, spoken) ->
             val on = i == tab
-            tabs.addView(ui.text(label, 13f, if (on) Ui.INK else ui.muted, bold = on).apply {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                isSelected = on
+                contentDescription = spoken
+                setOnClickListener { if (tab != i) { tab = i; render(); scroll.scrollTo(0, 0) } }
+            }
+            // Pastille colorée derrière l'icône de l'onglet ouvert.
+            val pill = FrameLayout(this).apply { background = if (on) ui.rounded(ui.inkSoft, 100f) else null }
+            pill.addView(ImageView(this).apply {
+                setImageResource(icon)
+                imageTintList = ColorStateList.valueOf(if (on) Ui.INK else ui.textC)
+                alpha = if (on) 1f else 0.72f
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, FrameLayout.LayoutParams(ui.px(24f), ui.px(24f), Gravity.CENTER))
+            item.addView(pill, LinearLayout.LayoutParams(ui.px(60f), ui.px(32f)))
+            item.addView(ui.text(label, 13f, if (on) Ui.INK else ui.textC, bold = on).apply {
                 gravity = Gravity.CENTER
-                setPadding(0, ui.px(10f), 0, ui.px(10f))
-                background = if (on) ui.rounded(ui.inkSoft, 100f) else null
-                setOnClickListener { tab = i; render(); scroll.scrollTo(0, 0) }
-            }, ui.lp(w = 0, weight = 1f).apply { leftMargin = ui.px(2f); rightMargin = ui.px(2f) })
+                maxLines = 1
+                alpha = if (on) 1f else 0.8f
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, ui.lp(top = 4f))
+            tabs.addView(item, ui.lp(w = 0, weight = 1f))
         }
     }
 
@@ -187,20 +212,20 @@ class MainActivity : Activity() {
                 })
                 page.addView(ui.text("Bienvenue dans Impulsions", 28f, bold = true).apply { gravity = Gravity.CENTER }, ui.lp(top = 28f))
                 page.addView(ui.text("Tu connais l'astuce de la croix au stylo sur la main, pour ne pas oublier quelque chose ? " +
-                    "Impulsions, c'est pareil, pour arrêter de dire les choses qu'on regrette : se moquer, blesser, s'emporter.",
+                    "Impulsions marche de la même façon, pour t'aider à ne plus dire ce que tu regrettes ensuite : te moquer, blesser, t'emporter.",
                     17f).apply { gravity = Gravity.CENTER }, ui.lp(top = 12f))
-                page.addView(ui.text("Ici, pas de jugement : être impulsif, ce n'est pas être méchant. C'est un frein qui marche mal, " +
+                page.addView(ui.text("Ici, personne ne te juge : l'impulsivité n'est pas de la méchanceté. C'est un frein qui fonctionne mal, " +
                     "et un frein, ça s'entraîne.", 16f, ui.muted).apply { gravity = Gravity.CENTER }, ui.lp(top = 12f))
                 next("Comment ça marche ?")
             }
             1 -> {
                 page.addView(ui.text("Comment ça marche", 28f, bold = true), ui.lp(top = 24f))
-                page.addView(ui.text("Quatre outils, qui marchent ensemble.", 16f, ui.muted), ui.lp(top = 4f))
+                page.addView(ui.text("L'appli repose sur quatre outils qui fonctionnent ensemble.", 16f, ui.muted), ui.lp(top = 4f))
                 listOf(
-                    Triple(Ui.INK, "Tu choisis tes impulsions", "Ce que tu veux arrêter, et surtout ce que tu fais à la place. Par exemple : « me moquer de quelqu'un » → « je fais rire avec les gens, pas contre eux »."),
-                    Triple(Ui.INK, "Impulsions te les rappelle", "Plusieurs fois par jour, à des moments surprises, en plein écran pendant quelques secondes. Pas d'heure fixe : sinon, on ne les voit plus au bout de trois jours."),
-                    Triple(Ui.HELD, "Quand l'envie monte : la Pause", "Un écran qui t'aide à laisser passer la vague : deux respirations, quatre questions."),
-                    Triple(Ui.REPAIR, "Tu notes, et tu répares", "Un carnet montre tes progrès et les moments où ça dérape. Et si ça dérape, Impulsions t'aide à t'excuser."),
+                    Triple(Ui.INK, "Tu choisis tes impulsions", "Tu notes ce que tu veux arrêter et, surtout, ce que tu feras à la place. Par exemple, au lieu de « me moquer de quelqu'un » : « je fais rire avec les gens, pas contre eux »."),
+                    Triple(Ui.INK, "Impulsions te les rappelle", "L'appli te les rappelle plusieurs fois par jour, à des moments surprises, en plein écran pendant quelques secondes. Il n'y a pas d'heure fixe, car un rappel prévisible, on ne le voit plus au bout de trois jours."),
+                    Triple(Ui.HELD, "Quand l'envie monte : la Pause", "Quand tu sens l'envie monter, la Pause t'aide à laisser passer la vague, avec deux respirations guidées et quatre questions."),
+                    Triple(Ui.REPAIR, "Tu notes, et tu répares", "Le carnet montre tes progrès et les moments où tu dérapes. Quand ça arrive, Impulsions t'aide à t'excuser."),
                 ).forEachIndexed { i, (color, title, text) ->
                     val row = ui.card(14f).apply { orientation = LinearLayout.HORIZONTAL }
                     row.addView(ui.text("${i + 1}", 16f, Color.WHITE, bold = true).apply {
@@ -219,8 +244,8 @@ class MainActivity : Activity() {
                 page.addView(ui.text("Ce qui va se passer", 28f, bold = true), ui.lp(top = 24f))
                 listOf(
                     "🔔" to "Impulsions va te demander d'autoriser les notifications : c'est ce qui permet les rappels.",
-                    "✓" to "Ensuite, sur l'accueil, une liste « Bien démarrer » te guide pas à pas : plein écran, widget, tuile, bracelet… Chaque étape est expliquée, et souvent un bouton le fait pour toi.",
-                    "?" to "Perdu ? Le bouton « ? » en haut de chaque écran explique tout, sans jargon.",
+                    "✓" to "Ensuite, sur l'accueil, la liste « Bien démarrer » te guide pas à pas pour installer le plein écran, le widget, la tuile et le bracelet. Chaque étape est expliquée, et un bouton la fait souvent à ta place.",
+                    "?" to "Si tu ne sais plus quoi faire, le bouton « ? » en haut de chaque écran explique tout, sans jargon.",
                     "🔒" to "Tout reste sur ton téléphone. Impulsions n'a même pas accès à Internet.",
                 ).forEach { (icon, text) ->
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
@@ -239,8 +264,8 @@ class MainActivity : Activity() {
 
     private fun chooseFirstCroix() {
         page.addView(ui.text("Tes premières impulsions", 28f, bold = true), ui.lp(top = 24f))
-        page.addView(ui.text("Coche ce que tu veux arrêter. Sous chacune, en bleu, ce que tu feras à la place. " +
-            "Commence par une ou deux : tu pourras les modifier, ou écrire les tiennes, dans « Mes impulsions ».", 16f, ui.muted),
+        page.addView(ui.text("Coche ce que tu veux arrêter. Sous chaque impulsion, le texte en bleu indique ce que tu feras à la place. " +
+            "Commence par une ou deux : tu pourras les modifier ou écrire les tiennes plus tard, dans l'onglet « Impulsions ».", 16f, ui.muted),
             ui.lp(top = 6f))
         val chosen = mutableSetOf(0, 1)
         Content.SUGGESTIONS.forEachIndexed { i, (avoid, instead) ->
@@ -290,7 +315,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, ui.px(6f), done.toFloat() + 0.0001f))
         bar.addView(View(this), LinearLayout.LayoutParams(0, ui.px(6f), (items.size - done).toFloat()))
         card.addView(bar, ui.lp(top = 8f, bottom = 4f))
-        card.addView(ui.text("Touche une étape : elle est expliquée, et souvent un bouton la fait pour toi.", 13f, ui.muted),
+        card.addView(ui.text("Touche une étape pour savoir comment la faire. Souvent, un bouton la fait à ta place.", 13f, ui.muted),
             ui.lp(bottom = 4f))
         items.forEach { it ->
             val row = LinearLayout(this).apply {
@@ -335,7 +360,7 @@ class MainActivity : Activity() {
         t.addView(ui.text("À SURVEILLER AUJOURD'HUI", 12f, Ui.INK, bold = true).apply { letterSpacing = 0.08f })
         if (c != null) {
             t.addView(ui.text(c.avoid, 18f, bold = true), ui.lp(top = 2f))
-            t.addView(ui.text("À la place : ${Content.lowerFirst(c.instead)}", 15f, ui.muted), ui.lp(top = 2f))
+            t.addView(ui.text("À la place, ${Content.lowerFirst(c.instead)}", 15f, ui.muted), ui.lp(top = 2f))
         } else t.addView(ui.text("Aucune impulsion active. Touche ici pour en choisir une.", 15f, ui.muted))
         day.addView(t, ui.lp(w = 0, weight = 1f))
         page.addView(day, ui.lp(top = 12f))
@@ -350,7 +375,7 @@ class MainActivity : Activity() {
         row.addView(ui.button("J'ai tenu bon", Ui.HELD) {
             store.addEntry(Entry(store.newId(), Reminders.now(), Kind.HELD, c?.id))
             CroixWidget.updateAll(this)
-            Toast.makeText(this, "Noté. Bien joué.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "C'est noté. Bien joué !", Toast.LENGTH_SHORT).show()
             render()
         }, ui.lp(w = 0, weight = 1f))
         row.addView(ui.button("J'ai dérapé", Ui.SLIP, filled = false) {
@@ -375,8 +400,8 @@ class MainActivity : Activity() {
         numRow.addView(num(wk.slips, "dérapages", Ui.SLIP), ui.lp(w = 0, weight = 1f))
         numRow.addView(num(wk.repaired, "réparés", Ui.REPAIR), ui.lp(w = 0, weight = 1f))
         nums.addView(numRow, ui.lp(top = 8f))
-        val todayLine = if (td.held + td.slips == 0) "Rien de noté aujourd'hui pour l'instant."
-        else "Aujourd'hui : tenu bon ${Content.times(td.held)}" + (if (td.slips > 0) ", ${td.slips} dérapage${if (td.slips > 1) "s" else ""}" else "") + "."
+        val todayLine = if (td.held + td.slips == 0) "Tu n'as encore rien noté aujourd'hui."
+        else "Aujourd'hui, ${Content.daySummary(td.held, td.slips)}."
         nums.addView(ui.text(todayLine, 14f, ui.muted).apply { gravity = Gravity.CENTER }, ui.lp(top = 10f))
         page.addView(nums, ui.lp(top = 16f))
 
@@ -386,9 +411,9 @@ class MainActivity : Activity() {
         // Le conseil du jour.
         val tips = listOf(
             "Mets un bracelet ou un élastique au poignet. Chaque fois qu'Impulsions vibre, touche-le. Au bout de quelques semaines, toucher le bracelet suffit à déclencher la pause, même sans téléphone.",
-            "Ajoute la tuile « Pause » dans les réglages rapides (glisse deux fois du haut de l'écran, puis ✎). Elle est à un geste, même téléphone verrouillé.",
+            "Ajoute la tuile « Pause » dans les réglages rapides (fais glisser ton doigt deux fois depuis le haut de l'écran, puis touche ✎). Elle reste à portée d'un geste, même quand le téléphone est verrouillé.",
             "Pose le widget Impulsions sur ton écran d'accueil : tu verras l'impulsion à surveiller aujourd'hui à chaque fois que tu déverrouilles.",
-            "Fatigue, faim, alcool, traitement oublié : ces jours-là, passe l'intensité des rappels un cran au-dessus.",
+            "Les jours de fatigue, de faim, d'alcool ou d'oubli du traitement, augmente d'un cran le nombre de rappels.",
             "Noter les fois où tu as tenu bon compte autant que noter les dérapages : c'est ce qui entraîne le réflexe.",
             "Faire rire, c'est une qualité. L'idée n'est pas de l'éteindre, mais de viser avec les gens plutôt que contre eux.",
         )
@@ -406,15 +431,15 @@ class MainActivity : Activity() {
         val (title, body) = when {
             !store.enabled -> "Rappels désactivés" to "Active-les dans les réglages."
             Reminders.isPaused(store, now) -> "Rappels en pause" to
-                "Jusqu'à ${DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(store.pausedUntil).atZone(zone))}."
+                "Ils reprendront à ${DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(store.pausedUntil).atZone(zone))}."
             else -> "Rappels actifs" to
-                "Environ ${s.perDay} par jour entre ${Planner.hhmm(s.startMin)} et ${Planner.hhmm(s.endMin)}, " +
-                "à des moments imprévisibles" + (if (s.risky.isNotEmpty()) ", plus souvent aux moments à risque" else "") +
+                "Tu reçois environ ${s.perDay} rappels par jour entre ${Planner.hhmm(s.startMin)} et ${Planner.hhmm(s.endMin)}, " +
+                "à des moments imprévisibles" + (if (s.risky.isNotEmpty()) ", et davantage aux moments à risque. " else ". ") +
                 when (store.interruptMode) {
-                    Interrupt.MODE_ALWAYS -> ", en plein écran."
-                    Interrupt.MODE_HALF -> ", un sur deux en plein écran."
-                    Interrupt.MODE_RISKY -> ", en plein écran aux moments à risque."
-                    else -> "."
+                    Interrupt.MODE_ALWAYS -> "Ils s'affichent en plein écran."
+                    Interrupt.MODE_HALF -> "Un sur deux s'affiche en plein écran."
+                    Interrupt.MODE_RISKY -> "Pendant les moments à risque, ils s'affichent en plein écran."
+                    else -> "Ils arrivent sous forme de notification."
                 }
         }
         card.addView(ui.text(title, 16f, bold = true))
@@ -428,7 +453,7 @@ class MainActivity : Activity() {
             card.addView(ui.button("Autoriser les notifications", Ui.SLIP) { askNotifications() }, ui.lp(top = 8f))
         }
         if (testTab == null && store.enabled && store.interruptMode != Interrupt.MODE_NOTIF && !Interrupt.canOverlay(this)) {
-            card.addView(ui.text("Le plein écran ne s'ouvrira que téléphone verrouillé : autorise « Afficher par-dessus les autres applis ».",
+            card.addView(ui.text("Pour l'instant, le plein écran ne s'ouvre que lorsque le téléphone est verrouillé. Pour qu'il s'ouvre tout le temps, autorise « Afficher par-dessus les autres applis ».",
                 14f, Ui.SLIP), ui.lp(top = 8f))
             card.addView(ui.button("Autoriser", Ui.SLIP) {
                 runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
@@ -450,8 +475,8 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------ Mes impulsions
 
     private fun croixPage() {
-        header("Mes impulsions", help = Guide.CROIX, sub = "Pour chaque impulsion : ce que tu veux arrêter, et ce que tu fais à la place. Le « à la place » compte le plus : " +
-            "le cerveau suit mieux « fais ça » que « ne fais pas ça ».")
+        header("Mes impulsions", help = Guide.CROIX, sub = "Pour chaque impulsion, tu notes ce que tu veux arrêter et ce que tu feras à la place. C'est le « à la place » qui " +
+            "compte le plus : le cerveau suit plus facilement une consigne comme « fais ça » qu'une interdiction comme « ne fais pas ça ».")
         val list = store.croix
         list.forEach { c ->
             val cardV = ui.card().apply {
@@ -472,10 +497,10 @@ class MainActivity : Activity() {
             })
             page.addView(cardV, ui.lp(top = 12f))
         }
-        if (list.none { it.active }) page.addView(ui.text("Aucune impulsion active : les rappels ne parleront que de façon générale.",
+        if (list.none { it.active }) page.addView(ui.text("Aucune impulsion n'est active : les rappels resteront généraux.",
             14f, Ui.SLIP), ui.lp(top = 8f))
         page.addView(ui.button("+ Nouvelle impulsion", Ui.INK, filled = false) { editCroix(null) }, ui.lp(top = 16f))
-        page.addView(ui.text("Touche une impulsion pour la modifier, appui long pour la supprimer.", 13f, ui.muted).apply {
+        page.addView(ui.text("Touche une impulsion pour la modifier. Pour la supprimer, garde le doigt appuyé dessus.", 13f, ui.muted).apply {
             gravity = Gravity.CENTER
         }, ui.lp(top = 8f))
 
@@ -509,7 +534,7 @@ class MainActivity : Activity() {
         box.addView(ui.text("Ce que je fais à la place", 13f, ui.muted, bold = true), ui.lp(top = 12f))
         val instead = field("Ex. : je pose une question sincère", c?.instead ?: "")
         box.addView(instead)
-        box.addView(ui.text("Concret et faisable en 3 secondes : « je me tais et je souris », « je dis : on en reparle ».",
+        box.addView(ui.text("Choisis quelque chose de concret, que tu peux faire en trois secondes : « je me tais et je souris », « je propose d'en reparler plus tard »…",
             13f, ui.muted), ui.lp(top = 8f))
         AlertDialog.Builder(this)
             .setTitle(if (c == null) "Nouvelle impulsion" else "Modifier l'impulsion")
@@ -543,10 +568,9 @@ class MainActivity : Activity() {
         val wk = Stats.week(e, today(), zone)
         val sum = ui.card()
         val rate = Stats.holdRate(wk)
-        sum.addView(ui.text(if (rate == null) "Rien de noté cette semaine." else "Cette semaine, tu as tenu bon $rate % des fois notées.",
+        sum.addView(ui.text(if (rate == null) "Tu n'as rien noté cette semaine." else "Cette semaine, tu as tenu bon $rate % des fois notées.",
             17f, bold = true))
-        sum.addView(ui.text("Tenu bon ${Content.times(wk.held)} · ${wk.slips} dérapage${if (wk.slips > 1) "s" else ""} · " +
-            "${wk.repaired} réparé${if (wk.repaired > 1) "s" else ""}", 14f, ui.muted), ui.lp(top = 4f))
+        sum.addView(ui.text(Content.weekSummary(wk.held, wk.slips, wk.repaired), 14f, ui.muted), ui.lp(top = 4f))
         page.addView(sum, ui.lp(top = 12f))
 
         page.addView(ui.sectionTitle("Les 7 derniers jours"))
@@ -564,14 +588,14 @@ class MainActivity : Activity() {
             val hc = ui.card()
             hc.addView(ChartView(this, ui).apply { this.hours = hours })
             val peak = hours.indices.maxBy { hours[it] }
-            hc.addView(ui.text("C'est autour de ${peak}h que ça arrive le plus.", 15f), ui.lp(top = 8f))
+            hc.addView(ui.text("C'est vers ${peak} h que tu dérapes le plus souvent.", 15f), ui.lp(top = 8f))
             val start = Math.floorMod(peak - 1, 24) * 60
             val end = Math.floorMod(peak + 2, 24) * 60
             if (store.risky.none { it.startMin == start && it.endMin == end }) {
                 hc.addView(ui.button("Plus de rappels de ${Planner.hhmm(start)} à ${Planner.hhmm(end)}", Ui.INK, filled = false, sp = 14f) {
                     store.risky = store.risky + RiskSlot(RiskSlot.EVERY_DAY, start, end)
                     Reminders.reschedule(this, newDraw = true)
-                    Toast.makeText(this, "Moment à risque ajouté.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Le moment à risque a été ajouté.", Toast.LENGTH_SHORT).show()
                     render()
                 }, ui.lp(top = 8f))
             }
@@ -665,7 +689,7 @@ class MainActivity : Activity() {
         val changed = { Reminders.reschedule(this, newDraw = true); render() }
 
         val main = ui.card()
-        main.addView(switchRow("Rappels imprévisibles", "Tes impulsions et quoi faire à la place, à des moments surprises.", store.enabled) {
+        main.addView(switchRow("Rappels imprévisibles", "Impulsions te rappelle ce que tu veux arrêter et ce que tu feras à la place, à des moments imprévisibles.", store.enabled) {
             store.enabled = it; changed()
         })
         main.addView(ui.text("Combien ?", 14f, ui.muted, bold = true), ui.lp(top = 16f, bottom = 6f))
@@ -687,7 +711,7 @@ class MainActivity : Activity() {
             pickTime(store.endMin) { store.endMin = it; changed() }
         })
         main.addView(hours)
-        main.addView(ui.text("Jamais deux rappels à moins de 15 minutes. Le bilan du soir arrive à l'heure de fin.", 13f, ui.muted),
+        main.addView(ui.text("Deux rappels sont toujours séparés d'au moins 15 minutes. Le bilan du soir arrive à l'heure de fin.", 13f, ui.muted),
             ui.lp(top = 8f))
         main.addView(helpLink(Guide.RAPPELS, "Pourquoi des rappels surprises ?"), ui.lp(top = 4f))
         page.addView(main, ui.lp(top = 12f))
@@ -703,15 +727,15 @@ class MainActivity : Activity() {
             }
         }))
         how.addView(ui.text(when (store.interruptMode) {
-            Interrupt.MODE_NOTIF -> "Une simple notification, qu'on peut balayer."
+            Interrupt.MODE_NOTIF -> "Chaque rappel arrive sous forme de notification, que tu peux balayer."
             Interrupt.MODE_ALWAYS -> "Chaque rappel prend tout l'écran."
-            Interrupt.MODE_HALF -> "Au hasard, un rappel sur deux prend tout l'écran : encore moins prévisible."
-            else -> "Plein écran pendant les moments à risque, notification le reste du temps."
+            Interrupt.MODE_HALF -> "Un rappel sur deux, tiré au hasard, prend tout l'écran : c'est encore moins prévisible."
+            else -> "Les rappels prennent tout l'écran pendant les moments à risque, et arrivent en notification le reste du temps."
         } + if (store.interruptMode != Interrupt.MODE_NOTIF)
-            " Jamais pendant un appel, et « Ne pas déranger » est respecté : ces fois-là, c'est une notification." else "",
+            " Pendant un appel ou en mode « Ne pas déranger », le rappel arrive en simple notification." else "",
             13f, ui.muted), ui.lp(top = 8f))
         if (store.interruptMode != Interrupt.MODE_NOTIF) {
-            how.addView(ui.text("Impossible de fermer pendant", 14f, ui.muted, bold = true), ui.lp(top = 16f, bottom = 6f))
+            how.addView(ui.text("Délai avant de pouvoir fermer", 14f, ui.muted, bold = true), ui.lp(top = 16f, bottom = 6f))
             how.addView(ui.flow(Interrupt.LOCK_CHOICES.map { sec ->
                 ui.text("$sec s", 14f, if (sec == store.lockSeconds) Color.WHITE else ui.textC).apply {
                     background = if (sec == store.lockSeconds) ui.rounded(Ui.INK, 100f) else ui.rounded(0, 100f, ui.line)
@@ -720,7 +744,7 @@ class MainActivity : Activity() {
                 }
             }))
             how.addView(View(this), ui.lp(h = ui.px(14f)))
-            how.addView(switchRow("Son", "Un petit carillon. Le mode silencieux ou vibreur du téléphone est toujours respecté.",
+            how.addView(switchRow("Son", "Un petit carillon accompagne le rappel. Le mode silencieux ou vibreur du téléphone est toujours respecté.",
                 store.sound) { store.sound = it })
             if (testTab != null || !Interrupt.canOverlay(this)) {
                 how.addView(ui.text("Pour prendre tout l'écran même pendant que tu utilises ton téléphone, Impulsions a besoin " +
@@ -731,7 +755,7 @@ class MainActivity : Activity() {
                 }, ui.lp(top = 8f))
             }
             if (testTab == null && !Interrupt.canFullScreenIntent(this)) {
-                how.addView(ui.text("Android bloque les notifications plein écran d'Impulsions.", 13f, Ui.SLIP), ui.lp(top = 14f))
+                how.addView(ui.text("Android empêche Impulsions d'afficher ses rappels en plein écran.", 13f, Ui.SLIP), ui.lp(top = 14f))
                 how.addView(ui.button("Débloquer", Ui.SLIP, sp = 14f) {
                     runCatching { startActivity(Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:$packageName"))) }
                 }, ui.lp(top = 8f))
@@ -746,7 +770,7 @@ class MainActivity : Activity() {
         // Moments à risque.
         page.addView(ui.sectionTitle("Moments à risque"))
         val risk = ui.card()
-        risk.addView(ui.text("Deux fois plus de rappels pendant ces moments : repas avec les collègues, soirées, fin de journée fatigante…",
+        risk.addView(ui.text("Pendant ces moments, tu reçois deux fois plus de rappels. Par exemple : les repas avec les collègues, les soirées, ou les fins de journée fatigantes.",
             14f, ui.muted))
         store.risky.forEachIndexed { idx, r ->
             risk.addView(ui.text("${Planner.daysLabel(r.days)}, de ${Planner.hhmm(r.startMin)} à ${Planner.hhmm(r.endMin)}   ✕", 16f).apply {
@@ -766,7 +790,7 @@ class MainActivity : Activity() {
         page.addView(ui.sectionTitle("Autres rappels"))
         val other = ui.card()
         other.addView(switchRow("Avant mes rendez-vous",
-            "${store.beforeMinutes} min avant chaque événement de l'agenda : quoi faire à la place, à garder en tête pour ce moment.",
+            "${store.beforeMinutes} minutes avant chaque événement de ton agenda, Impulsions te rappelle ce que tu feras à la place si l'envie arrive.",
             store.beforeEvents) {
             store.beforeEvents = it
             if (it && !Reminders.canReadCalendar(this)) requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), REQ_CAL)
@@ -780,11 +804,11 @@ class MainActivity : Activity() {
             }
         }).apply { setPadding(0, ui.px(8f), 0, 0) })
         other.addView(View(this), ui.lp(h = ui.px(14f)))
-        other.addView(switchRow("Bilan du soir", "Une notification à ${Planner.hhmm(store.endMin)} pour noter la journée.", store.evening) {
+        other.addView(switchRow("Bilan du soir", "Une notification arrive à ${Planner.hhmm(store.endMin)} pour que tu notes ta journée.", store.evening) {
             store.evening = it; changed()
         })
         other.addView(View(this), ui.lp(h = ui.px(14f)))
-        other.addView(switchRow("Discret sur l'écran verrouillé", "Affiche seulement « Impulsions — petit rappel » quand le téléphone est verrouillé.",
+        other.addView(switchRow("Discret sur l'écran verrouillé", "Quand le téléphone est verrouillé, la notification affiche seulement « Impulsions — petit rappel ».",
             store.discreet) { store.discreet = it; render() })
         page.addView(other)
 
@@ -823,7 +847,7 @@ class MainActivity : Activity() {
         page.addView(ui.sectionTitle("À savoir"))
         val about = ui.card()
         about.addView(ui.text("Tout reste sur ton téléphone : Impulsions n'a même pas accès à Internet.", 14f))
-        about.addView(ui.text("Impulsions aide à créer un réflexe, mais ne remplace pas un suivi. Un psy formé aux TCC pour le TDAH, " +
+        about.addView(ui.text("Impulsions t'aide à créer un réflexe, mais ne remplace pas un suivi. Un psychologue formé aux TCC pour le TDAH, " +
             "ou ton médecin pour le traitement, peuvent t'aider à aller beaucoup plus loin.", 14f, ui.muted), ui.lp(top = 8f))
         about.addView(ui.text("Impulsions ${runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""}",
             12f, ui.muted), ui.lp(top = 8f))
@@ -834,9 +858,9 @@ class MainActivity : Activity() {
         val presets = arrayOf("Tous les jours", "En semaine", "Le week-end")
         val masks = intArrayOf(RiskSlot.EVERY_DAY, RiskSlot.WEEKDAYS, 0b1100000)
         AlertDialog.Builder(this).setTitle("Quels jours ?").setItems(presets) { _, which ->
-            Toast.makeText(this, "Heure de début", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Choisis l'heure de début.", Toast.LENGTH_SHORT).show()
             pickTime(12 * 60) { start ->
-                Toast.makeText(this, "Heure de fin", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Choisis l'heure de fin.", Toast.LENGTH_SHORT).show()
                 pickTime(minOf(start + 120, 23 * 60 + 59)) { end ->
                     store.risky = store.risky + RiskSlot(masks[which], start, end)
                     Reminders.reschedule(this, newDraw = true)

@@ -169,17 +169,17 @@ class RepairActivity : Activity() {
             Toast.makeText(this, "Copié.", Toast.LENGTH_SHORT).show()
         }, ui.lp(w = 0, weight = 1f).apply { leftMargin = ui.px(8f) })
         col.addView(row, ui.lp(top = 12f))
-        col.addView(ui.text("Le dire en face, c'est encore mieux. Le message peut servir d'antisèche.", 13f, ui.muted),
+        col.addView(ui.text("C'est encore mieux de le dire en face : le message peut alors te servir d'antisèche.", 13f, ui.muted),
             ui.lp(top = 8f))
 
-        col.addView(ui.sectionTitle("Pas maintenant ? Me le rappeler"))
+        col.addView(ui.sectionTitle("Pas le bon moment ? Choisis quand y repenser"))
         val zone = ZoneId.systemDefault()
         val now = Reminders.now()
         val tonight = Planner.nextAt(now, store.endMin - 60, zone)
         val tomorrow = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).plusMinutes(store.startMin + 60L).toInstant().toEpochMilli()
         fun later(at: Long, label: String) = ui.chip(label, false, Ui.REPAIR) {
             Reminders.scheduleRepair(this, e.id, at, who.text.toString().trim())
-            Toast.makeText(this, "Je te le rappelle ($label).", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "C'est noté : Impulsions te le rappellera (${label.lowercase()}).", Toast.LENGTH_SHORT).show()
             finish()
         }
         col.addView(ui.flow(listOf(
@@ -191,7 +191,7 @@ class RepairActivity : Activity() {
         col.addView(ui.button(if (e.repaired) "Déjà réparé ✓" else "C'est réparé", Ui.HELD) {
             store.updateEntry(e.copy(repaired = true))
             CroixWidget.updateAll(this)
-            Toast.makeText(this, "Réparé. C'est ça qui compte.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "C'est réparé, et c'est ça qui compte.", Toast.LENGTH_SHORT).show()
             finish()
         }, ui.lp(top = 28f))
     }
