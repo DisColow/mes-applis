@@ -26,7 +26,7 @@ def main() -> None:
     # Icône dans la zone de notification ; « --tray » (lancement avec Windows) démarre caché dedans.
     tray = system.Tray(assets_dir() / "micboard.png", on_open=api._show_window,
                        on_toggle_live=api._tray_toggle_live, on_stop=lambda: api.stop(),
-                       on_quit=api.win_close, is_live=lambda: api._engine.running)
+                       on_quit=api.win_quit, is_live=lambda: api._engine.running)
     tray_ok = tray.start()
     api._tray = tray if tray_ok else None
     hidden = system.TRAY_ARG in sys.argv and tray_ok
@@ -39,6 +39,7 @@ def main() -> None:
     api._attach(window)
     window.events.shown += api._frame.on_shown
     window.events.loaded += api._on_window_ready
+    window.events.closing += api._on_closing   # croix, Alt+F4 : demander réduire ou quitter
     window.events.closed += api.shutdown
     icon = icon_path()
     webview.start(debug="--debug" in sys.argv, icon=str(icon) if icon.exists() else None)

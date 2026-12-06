@@ -240,6 +240,10 @@ double-clic pour l'agrandir (sans recouvrir la barre des tâches), et on la redi
 
 ## Zone de notification et lancement avec Windows
 
+- La **croix** (et Alt+F4) demande à chaque fois : **Réduire dans la zone de notification** (MicBoard reste
+  actif, tes raccourcis marchent toujours) ou **Quitter MicBoard**. Le menu de l'icône près de l'horloge
+  permet aussi de quitter directement.
+
 - **Réduire** (barre de titre) range MicBoard dans la **zone de notification**, près de l'horloge : la
   fenêtre disparaît mais l'appli tourne toujours, et tes raccourcis clavier continuent de marcher. Un
   clic sur l'icône la rouvre ; clic droit pour activer ou couper le micro, tout arrêter ou quitter.

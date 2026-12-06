@@ -74,6 +74,7 @@ class Api:
         self._frame = Frame()
         self._tray = None            # icône de la zone de notification (créée par app.py)
         self._tray_hint_shown = False
+        self._quitting = False       # vrai seulement quand l'utilisateur a choisi « Quitter »
         self._last_running = False
         self._message = ""
         self._apply_mix()
@@ -126,7 +127,26 @@ class Api:
         return self._frame.toggle_maximize()
 
     def win_close(self) -> None:
+        """Croix de la barre de titre : on demande toujours (réduire ou quitter), voir app.js."""
+        self._ask_close()
+
+    def win_quit(self) -> None:
+        """Quitter vraiment MicBoard (choix « Quitter », ou menu de l'icône près de l'horloge)."""
+        self._quitting = True
         self._frame.close()
+
+    def _ask_close(self) -> None:
+        if self._window is not None:
+            # dans un autre fil : evaluate_js attend la page, et on peut être sur le fil de la fenêtre
+            threading.Thread(target=lambda: self._window.evaluate_js("askClose()"), daemon=True).start()
+
+    def _on_closing(self):
+        """Fermeture demandée par Windows (Alt+F4, barre des tâches…) : sauf si on quitte vraiment,
+        on l'annule et on pose la question. Renvoyer False annule la fermeture (pywebview)."""
+        if self._quitting:
+            return True
+        self._ask_close()
+        return False
 
     def win_geometry(self) -> dict:
         return self._frame.geometry()

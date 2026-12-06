@@ -1545,7 +1545,7 @@ $(".tb-btns").addEventListener("click", (e) => {
   if (!b) return;
   if (b.dataset.win === "min") api.win_minimize();
   else if (b.dataset.win === "max") toggleMax();
-  else if (b.dataset.win === "close") api.win_close();
+  else if (b.dataset.win === "close") askClose();
 });
 $$("[data-drag]").forEach((el) => el.addEventListener("dblclick", toggleMax));
 
@@ -1986,3 +1986,32 @@ function confirmDelete(paths) {
     else toast(`${plural(r.deleted, "son")} mis à la corbeille`, "ok");
   });
 }
+
+/* ------------------------------------------------------------------ fermer : réduire ou quitter ? */
+/* Appelée par la croix de la barre de titre, et par Python pour Alt+F4 (window.events.closing). */
+let askingClose = false;
+async function askClose() {
+  if (askingClose) return;
+  askingClose = true;
+  let trayOk = true;
+  try { trayOk = (await api.devices()).tray_available !== false; } catch { /* hors de l'appli */ }
+  openModal(`<div class="offer close-ask">
+    <span class="offer-ic">${icon("logo")}</span>
+    <h2>Fermer MicBoard ?</h2>
+    <p class="muted">${trayOk
+      ? "En le réduisant, MicBoard reste actif dans la zone de notification, près de l'horloge : tes raccourcis clavier continuent de marcher."
+      : "En le réduisant, MicBoard reste actif dans la barre des tâches : tes raccourcis clavier continuent de marcher."}
+      ${S.running ? "<br><b>Ton micro est en direct :</b> si tu quittes, les sons ne passeront plus dans Discord ou ton jeu." : ""}</p>
+    <div class="close-choices">
+      <button class="primary" id="close-min" type="button">${icon("down")}${trayOk ? "Réduire dans la zone de notification" : "Réduire"}</button>
+      <button class="secondary danger" id="close-quit" type="button">${icon("x")}Quitter MicBoard</button>
+    </div>
+    <button class="link close-cancel" data-action="close" type="button">Annuler</button>
+  </div>`, true);
+  $("#close-min").focus();
+  $("#close-min").addEventListener("click", () => { closeModal(); api.win_minimize(); });
+  $("#close-quit").addEventListener("click", () => { closeModal(); api.win_quit(); });
+}
+/* la fenêtre de question se referme : on pourra la redemander */
+new MutationObserver(() => { if ($("#modal").hidden) askingClose = false; })
+  .observe($("#modal"), { attributes: true, attributeFilter: ["hidden"] });

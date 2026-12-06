@@ -111,3 +111,24 @@ def test_tray_menu_and_start_live(tmp_path, monkeypatch):
     a.set_option("start_live", True)
     a._on_window_ready()
     assert a._engine.running and a.devices()["start_live"] is True
+
+
+def test_close_asks_then_quit_really_quits(tmp_path, monkeypatch):
+    import threading
+    a, _ = make_api(tmp_path, monkeypatch)
+    asked = threading.Event()
+
+    class Win(FakeWindow):
+        def evaluate_js(self, code):
+            assert code == "askClose()"
+            asked.set()
+        def destroy(self):
+            self.calls.append("destroy")
+
+    w = Win()
+    a._attach(w)
+    assert a._on_closing() is False  # Alt+F4 / croix : fermeture annulée…
+    assert asked.wait(2)             # … et la question est posée dans l'interface
+    assert "destroy" not in w.calls
+    a.win_quit()                     # choix « Quitter »
+    assert w.calls[-1] == "destroy" and a._on_closing() is True
