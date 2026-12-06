@@ -81,6 +81,7 @@ class Ui(val ctx: Context) {
 
     fun card(padDp: Float = 16f) = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
+        isBaselineAligned = false
         background = rounded(card, 20f)
         setPadding(px(padDp), px(padDp), px(padDp), px(padDp))
         elevation = if (night) 0f else 1.5f * dp

@@ -88,6 +88,7 @@ class PreviewTest {
         PauseActivity.testStep = null
         RepairActivity.testStep = null
         InterruptActivity.testRemaining = null
+        MainActivity.testIntro = null
     }
 
     private fun save(bmp: Bitmap, name: String) {
@@ -146,10 +147,40 @@ class PreviewTest {
     @Test fun carnetSuite() = main("carnet-suite", 2, scrollDp = 560)
     @Test fun reglages() = main("reglages", 3)
 
-    @Test fun premierLancement() {
+    private fun intro(name: String, step: Int) {
         Store(ctx).onboarded = false
-        main("premier-lancement", 0)
+        MainActivity.testIntro = step
+        main(name, 0)
     }
+
+    @Test fun intro1() = intro("presentation-1-bienvenue", 0)
+    @Test fun intro2() = intro("presentation-2-comment", 1)
+    @Test fun intro3() = intro("presentation-3-la-suite", 2)
+    @Test fun intro4() = intro("presentation-4-premieres-croix", 3)
+
+    @Test fun accueilDebut() {
+        Store(ctx).apply { entries = emptyList(); bracelet = true }
+        main("accueil-bien-demarrer", 0)
+    }
+
+    private fun guide(name: String, topic: String?, scrollDp: Int = 0) {
+        val i = Intent(ctx, GuideActivity::class.java).apply { if (topic != null) putExtra("topic", topic) }
+        shoot(name, GuideActivity::class.java, i) { a ->
+            if (scrollDp > 0) {
+                val dm = a.resources.displayMetrics
+                val r = a.window.decorView
+                r.measure(View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY))
+                r.layout(0, 0, dm.widthPixels, dm.heightPixels)
+                (find(r) { it is android.widget.ScrollView } as android.widget.ScrollView).scrollTo(0, (scrollDp * dm.density).toInt())
+            }
+        }
+    }
+
+    @Test fun guideListe() = guide("guide", null)
+    @Test fun guideCroix() = guide("guide-croix", Guide.CROIX)
+    @Test fun guideTuile() = guide("guide-tuile", Guide.TUILE)
+    @Test fun guideAutorisations() = guide("guide-autorisations", Guide.AUTORISATIONS, scrollDp = 330)
 
     @Config(qualifiers = "w400dp-h860dp-night-xxhdpi")
     @Test fun sombre() = main("sombre", 0)

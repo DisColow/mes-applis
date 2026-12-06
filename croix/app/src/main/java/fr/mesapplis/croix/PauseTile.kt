@@ -7,6 +7,10 @@ import android.service.quicksettings.TileService
 
 /** Tuile « Pause » des réglages rapides : la Pause à un geste, même téléphone verrouillé. */
 class PauseTile : TileService() {
+    override fun onTileAdded() { super.onTileAdded(); Store(this).tileAdded = true }
+    override fun onTileRemoved() { super.onTileRemoved(); Store(this).tileAdded = false }
+    override fun onStartListening() { super.onStartListening(); Store(this).tileAdded = true }
+
     @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()

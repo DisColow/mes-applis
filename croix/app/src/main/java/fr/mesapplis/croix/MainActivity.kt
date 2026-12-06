@@ -32,8 +32,9 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_NOTIF = 1
         private const val REQ_CAL = 2
-        /** Pour les captures : onglet à ouvrir. */
+        /** Pour les captures : onglet à ouvrir, étape de la présentation. */
         var testTab: Int? = null
+        var testIntro: Int? = null
     }
 
     private lateinit var ui: Ui
@@ -42,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var page: LinearLayout
     private lateinit var tabs: LinearLayout
     private var tab = 0
+    private var intro = 0
 
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private fun now() = Reminders.now()
@@ -51,7 +53,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         ui = Ui(this)
         store = Store(this)
-        tab = testTab ?: savedInstanceState?.getInt("tab") ?: 0
+        tab = testTab ?: savedInstanceState?.getInt("tab") ?: intent.getIntExtra("tab", 0)
+        intro = testIntro ?: savedInstanceState?.getInt("intro") ?: 0
         setContentView(buildUi())
         Reminders.createChannels(this)
     }
@@ -59,6 +62,12 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("tab", tab)
+        outState.putInt("intro", intro)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasExtra("tab")) { tab = intent.getIntExtra("tab", 0); render() }
     }
 
     override fun onResume() {
@@ -126,33 +135,132 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun header(title: String, sub: String? = null) {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private fun guide(topic: String? = null) =
+        startActivity(Intent(this, GuideActivity::class.java).apply { if (topic != null) putExtra("topic", topic) })
+
+    /** Petit bouton rond « ? » qui ouvre le guide (sur un sujet, ou la liste). */
+    private fun helpButton(topic: String?) = ui.text("?", 18f, Ui.INK, bold = true).apply {
+        gravity = Gravity.CENTER
+        background = ui.rounded(ui.inkSoft, 100f)
+        contentDescription = "Explications"
+        setOnClickListener { guide(topic) }
+    }
+
+    /** Lien « Comment ça marche ? » sous une section. */
+    private fun helpLink(topic: String, label: String = "Comment ça marche ?") = ui.text("ⓘ  $label", 14f, Ui.INK, bold = true).apply {
+        setPadding(ui.px(4f), ui.px(6f), ui.px(4f), ui.px(6f))
+        setOnClickListener { guide(topic) }
+    }
+
+    private fun header(title: String, sub: String? = null, help: String? = "") {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL }
         row.addView(InkCrossView(this), LinearLayout.LayoutParams(ui.px(30f), ui.px(30f)))
-        row.addView(ui.text(title, 26f, bold = true).apply { setPadding(ui.px(10f), 0, 0, 0) })
+        row.addView(ui.text(title, 26f, bold = true).apply { setPadding(ui.px(10f), 0, 0, 0) }, ui.lp(w = 0, weight = 1f))
+        if (help != null) row.addView(helpButton(help.ifEmpty { null }), LinearLayout.LayoutParams(ui.px(40f), ui.px(40f)))
         page.addView(row, ui.lp(top = 4f))
         if (sub != null) page.addView(ui.text(sub, 15f, ui.muted), ui.lp(top = 4f, bottom = 4f))
     }
 
     // ------------------------------------------------------------ Premier lancement
 
+    /**
+     * Présentation en quatre écrans : l'idée, comment ça marche, ce qui va se passer, puis le choix des croix.
+     * Volontairement simple : on explique avant de demander quoi que ce soit.
+     */
     private fun onboarding() {
-        header("Croix", "Comme la croix au stylo sur la main, mais qui ne s'efface pas — et qui ne devient pas invisible.")
-        val how = ui.card()
-        listOf(
-            "Des rappels à des moments imprévisibles, pas toutes les 30 minutes pile : sinon, on ne les voit plus au bout de trois jours.",
-            "Chaque croix dit quoi faire à la place, pas seulement « ne fais pas ».",
-            "Un bouton Pause pour le moment où l'envie monte, et un carnet pour voir quand et pourquoi ça dérape.",
-            "Quand ça dérape quand même : de l'aide pour réparer.",
-        ).forEach { how.addView(ui.text("✕  $it", 15f).apply { setPadding(0, ui.px(4f), 0, ui.px(4f)) }) }
-        page.addView(how, ui.lp(top = 12f))
+        fun dots(n: Int) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            for (i in 0 until 4) addView(View(this@MainActivity).apply {
+                background = ui.rounded(if (i == n) Ui.INK else ui.line, 100f)
+            }, LinearLayout.LayoutParams(ui.px(if (i == n) 22f else 8f), ui.px(8f)).apply { leftMargin = ui.px(3f); rightMargin = ui.px(3f) })
+        }
+        fun next(label: String = "Suivant") {
+            page.addView(View(this), ui.lp(h = ui.px(8f)))
+            page.addView(ui.button(label, Ui.INK) { intro++; render(); scroll.scrollTo(0, 0) }, ui.lp(top = 20f))
+            page.addView(dots(intro), ui.lp(top = 16f))
+        }
+        when (intro) {
+            0 -> {
+                page.addView(InkCrossView(this, Ui.INK, ui.inkSoft), LinearLayout.LayoutParams(ui.px(150f), ui.px(150f)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL; topMargin = ui.px(36f)
+                })
+                page.addView(ui.text("Bienvenue dans Croix", 28f, bold = true).apply { gravity = Gravity.CENTER }, ui.lp(top = 28f))
+                page.addView(ui.text("Tu connais l'astuce de la croix au stylo sur la main, pour ne pas oublier quelque chose ? " +
+                    "Croix, c'est pareil, pour arrêter de dire les choses qu'on regrette : se moquer, blesser, s'emporter.",
+                    17f).apply { gravity = Gravity.CENTER }, ui.lp(top = 12f))
+                page.addView(ui.text("Ici, pas de jugement : être impulsif, ce n'est pas être méchant. C'est un frein qui marche mal, " +
+                    "et un frein, ça s'entraîne.", 16f, ui.muted).apply { gravity = Gravity.CENTER }, ui.lp(top = 12f))
+                next("Comment ça marche ?")
+            }
+            1 -> {
+                page.addView(ui.text("Comment ça marche", 28f, bold = true), ui.lp(top = 24f))
+                page.addView(ui.text("Quatre outils, qui marchent ensemble.", 16f, ui.muted), ui.lp(top = 4f))
+                listOf(
+                    Triple(Ui.INK, "Tu choisis tes croix", "Ce que tu veux arrêter, et surtout ce que tu fais à la place. Par exemple : « me moquer de quelqu'un » → « je fais rire avec les gens, pas contre eux »."),
+                    Triple(Ui.INK, "Croix te les rappelle", "Plusieurs fois par jour, à des moments surprises, en plein écran pendant quelques secondes. Pas d'heure fixe : sinon, on ne les voit plus au bout de trois jours."),
+                    Triple(Ui.HELD, "Quand l'envie monte : la Pause", "Un écran qui t'aide à laisser passer la vague : deux respirations, quatre questions."),
+                    Triple(Ui.REPAIR, "Tu notes, et tu répares", "Un carnet montre tes progrès et les moments où ça dérape. Et si ça dérape, Croix t'aide à t'excuser."),
+                ).forEachIndexed { i, (color, title, text) ->
+                    val row = ui.card(14f).apply { orientation = LinearLayout.HORIZONTAL }
+                    row.addView(ui.text("${i + 1}", 16f, Color.WHITE, bold = true).apply {
+                        gravity = Gravity.CENTER
+                        background = ui.rounded(color, 100f)
+                    }, LinearLayout.LayoutParams(ui.px(30f), ui.px(30f)))
+                    val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.px(12f), 0, 0, 0) }
+                    t.addView(ui.text(title, 16f, bold = true))
+                    t.addView(ui.text(text, 14f, ui.muted), ui.lp(top = 2f))
+                    row.addView(t, ui.lp(w = 0, weight = 1f))
+                    page.addView(row, ui.lp(top = 10f))
+                }
+                next()
+            }
+            2 -> {
+                page.addView(ui.text("Ce qui va se passer", 28f, bold = true), ui.lp(top = 24f))
+                listOf(
+                    "🔔" to "Croix va te demander d'autoriser les notifications : c'est ce qui permet les rappels.",
+                    "✓" to "Ensuite, sur l'accueil, une liste « Bien démarrer » te guide pas à pas : plein écran, widget, tuile, bracelet… Chaque étape est expliquée, et souvent un bouton le fait pour toi.",
+                    "?" to "Perdu ? Le bouton « ? » en haut de chaque écran explique tout, sans jargon.",
+                    "🔒" to "Tout reste sur ton téléphone. Croix n'a même pas accès à Internet.",
+                ).forEach { (icon, text) ->
+                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+                    row.addView(ui.text(icon, 18f, Ui.INK, bold = true).apply {
+                        gravity = Gravity.CENTER
+                        background = ui.rounded(ui.inkSoft, 100f)
+                    }, LinearLayout.LayoutParams(ui.px(40f), ui.px(40f)))
+                    row.addView(ui.text(text, 16f).apply { setPadding(ui.px(14f), ui.px(2f), 0, 0) }, ui.lp(w = 0, weight = 1f))
+                    page.addView(row, ui.lp(top = 18f))
+                }
+                next("Choisir mes croix")
+            }
+            else -> chooseFirstCroix()
+        }
+    }
 
-        page.addView(ui.sectionTitle("Ce que tu veux arrêter (modifiable ensuite)"))
+    private fun chooseFirstCroix() {
+        page.addView(ui.text("Tes premières croix", 28f, bold = true), ui.lp(top = 24f))
+        page.addView(ui.text("Coche ce que tu veux arrêter. Sous chacune, en bleu, ce que tu feras à la place. " +
+            "Commence par une ou deux : tu pourras les modifier, ou écrire les tiennes, dans « Mes croix ».", 16f, ui.muted),
+            ui.lp(top = 6f))
         val chosen = mutableSetOf(0, 1)
-        page.addView(ui.flow(Content.SUGGESTIONS.mapIndexed { i, (avoid, _) ->
-            ui.chip(avoid, i in chosen) { if (it) chosen += i else chosen -= i }
-        }))
-
+        Content.SUGGESTIONS.forEachIndexed { i, (avoid, instead) ->
+            val card = ui.card(14f).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val check = ui.text("", 16f, Color.WHITE, bold = true).apply { gravity = Gravity.CENTER }
+            fun paint() {
+                val on = i in chosen
+                card.background = ui.rounded(ui.card, 20f, if (on) Ui.INK else ui.line)
+                check.text = if (on) "✓" else ""
+                check.background = if (on) ui.rounded(Ui.INK, 100f) else ui.rounded(0, 100f, ui.line)
+            }
+            card.addView(check, LinearLayout.LayoutParams(ui.px(28f), ui.px(28f)))
+            val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.px(12f), 0, 0, 0) }
+            t.addView(ui.text(avoid, 16f, bold = true))
+            t.addView(ui.text("→ $instead", 14f, Ui.INK), ui.lp(top = 2f))
+            card.addView(t, ui.lp(w = 0, weight = 1f))
+            card.setOnClickListener { if (i in chosen) chosen -= i else chosen += i; paint() }
+            paint()
+            page.addView(card, ui.lp(top = 10f))
+        }
         page.addView(ui.button("C'est parti", Ui.INK) {
             val base = store.newId()
             store.croix = chosen.sorted().mapIndexed { k, i ->
@@ -161,14 +269,59 @@ class MainActivity : Activity() {
             store.onboarded = true
             if (!Reminders.canNotify(this)) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
             Reminders.reschedule(this, newDraw = true)
+            tab = 0
             render()
+            scroll.scrollTo(0, 0)
         }, ui.lp(top = 24f))
+    }
+
+    /** « Bien démarrer » : ce qu'il reste à faire, chaque ligne ouvre son explication dans le guide. */
+    private fun checklist() {
+        val items = Setup.items(this)
+        val done = items.count { it.done }
+        if (store.checklistHidden || done == items.size) return
+        val card = ui.card()
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(ui.text("Bien démarrer", 18f, bold = true), ui.lp(w = 0, weight = 1f))
+        head.addView(ui.text("$done / ${items.size}", 14f, Ui.INK, bold = true))
+        card.addView(head)
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; background = ui.rounded(ui.line, 100f) }
+        bar.addView(View(this).apply { background = ui.rounded(Ui.HELD, 100f) },
+            LinearLayout.LayoutParams(0, ui.px(6f), done.toFloat() + 0.0001f))
+        bar.addView(View(this), LinearLayout.LayoutParams(0, ui.px(6f), (items.size - done).toFloat()))
+        card.addView(bar, ui.lp(top = 8f, bottom = 4f))
+        card.addView(ui.text("Touche une étape : elle est expliquée, et souvent un bouton la fait pour toi.", 13f, ui.muted),
+            ui.lp(bottom = 4f))
+        items.forEach { it ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, ui.px(8f), 0, ui.px(8f))
+                setOnClickListener { _ -> guide(it.topic) }
+            }
+            row.addView(ui.text(if (it.done) "✓" else "", 14f, Color.WHITE, bold = true).apply {
+                gravity = Gravity.CENTER
+                background = if (it.done) ui.rounded(Ui.HELD, 100f) else ui.rounded(0, 100f, ui.muted)
+            }, LinearLayout.LayoutParams(ui.px(24f), ui.px(24f)))
+            row.addView(ui.text(it.label, 15f, if (it.done) ui.muted else ui.textC, bold = !it.done).apply {
+                setPadding(ui.px(12f), 0, 0, 0)
+                if (it.done) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+            }, ui.lp(w = 0, weight = 1f))
+            if (!it.done) row.addView(ui.text("›", 22f, ui.muted))
+            card.addView(row)
+        }
+        card.addView(ui.text("Masquer cette liste", 13f, ui.muted).apply {
+            gravity = Gravity.END
+            setPadding(0, ui.px(6f), 0, 0)
+            setOnClickListener { store.checklistHidden = true; render() }
+        })
+        page.addView(card, ui.lp(top = 12f))
     }
 
     // ------------------------------------------------------------ Aujourd'hui
 
     private fun home() {
-        header("Croix")
+        header("Croix", help = "")
         val c = Content.croixOfDay(store.croix, today().toEpochDay())
 
         // La croix du jour.
@@ -186,13 +339,14 @@ class MainActivity : Activity() {
         } else t.addView(ui.text("Aucune croix active. Touche ici pour en choisir une.", 15f, ui.muted))
         day.addView(t, ui.lp(w = 0, weight = 1f))
         page.addView(day, ui.lp(top = 12f))
+        checklist()
 
         // Le bouton du moment de l'impulsion.
         page.addView(ui.button("L'envie monte ?  Pause", Ui.INK, sp = 18f) {
             startActivity(Intent(this, PauseActivity::class.java))
         }.apply { minHeight = ui.px(64f) }, ui.lp(top = 16f))
 
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
         row.addView(ui.button("J'ai tenu bon", Ui.HELD) {
             store.addEntry(Entry(store.newId(), Reminders.now(), Kind.HELD, c?.id))
             CroixWidget.updateAll(this)
@@ -210,7 +364,7 @@ class MainActivity : Activity() {
         val wk = Stats.week(e, today(), zone)
         val nums = ui.card()
         nums.addView(ui.text("CETTE SEMAINE", 12f, ui.muted, bold = true).apply { letterSpacing = 0.08f })
-        val numRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val numRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
         fun num(v: Int, label: String, color: Int) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -242,6 +396,7 @@ class MainActivity : Activity() {
         tip.addView(ui.text("LE CONSEIL DU JOUR", 12f, ui.muted, bold = true).apply { letterSpacing = 0.08f })
         tip.addView(ui.text(tips[Math.floorMod(today().toEpochDay(), tips.size.toLong()).toInt()], 15f), ui.lp(top = 6f))
         page.addView(tip, ui.lp(top = 12f))
+        page.addView(ui.button("Comment marche Croix ? Le guide", Ui.INK, filled = false, sp = 15f) { guide() }, ui.lp(top = 12f))
     }
 
     private fun reminderStatus(): View {
@@ -295,7 +450,7 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------ Mes croix
 
     private fun croixPage() {
-        header("Mes croix", "Une croix = ce que tu veux éviter + ce que tu fais à la place. Le « à la place » compte le plus : " +
+        header("Mes croix", help = Guide.CROIX, sub = "Une croix = ce que tu veux éviter + ce que tu fais à la place. Le « à la place » compte le plus : " +
             "le cerveau suit mieux « fais ça » que « ne fais pas ça ».")
         val list = store.croix
         list.forEach { c ->
@@ -383,7 +538,7 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------ Carnet
 
     private fun journal() {
-        header("Carnet")
+        header("Carnet", help = Guide.CARNET)
         val e = store.entries
         val wk = Stats.week(e, today(), zone)
         val sum = ui.card()
@@ -397,7 +552,7 @@ class MainActivity : Activity() {
         page.addView(ui.sectionTitle("Les 7 derniers jours"))
         val days = ui.card()
         days.addView(ChartView(this, ui).apply { this.days = Stats.lastDays(e, today(), zone) })
-        val legend = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val legend = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER }
         legend.addView(ui.text("●  tenu bon", 13f, Ui.HELD))
         legend.addView(ui.text("●  dérapé", 13f, Ui.SLIP).apply { setPadding(ui.px(20f), 0, 0, 0) })
         days.addView(legend, ui.lp(top = 6f))
@@ -429,9 +584,9 @@ class MainActivity : Activity() {
             val tc = ui.card()
             val max = trig.first().second
             trig.forEach { (name, n) ->
-                val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL }
                 r.addView(ui.text(name, 14f), LinearLayout.LayoutParams(ui.px(130f), WRAP_CONTENT))
-                val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
                 bar.addView(View(this).apply { background = ui.rounded(Ui.SLIP, 6f) },
                     LinearLayout.LayoutParams(0, ui.px(12f), n.toFloat()))
                 bar.addView(View(this), LinearLayout.LayoutParams(0, ui.px(12f), (max - n).toFloat() + 0.001f))
@@ -492,7 +647,7 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------ Réglages
 
     private fun switchRow(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit): View {
-        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL }
         val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         t.addView(ui.text(title, 16f, bold = true))
         if (sub != null) t.addView(ui.text(sub, 13f, ui.muted))
@@ -506,7 +661,7 @@ class MainActivity : Activity() {
 
     @SuppressLint("BatteryLife")
     private fun settings() {
-        header("Réglages")
+        header("Réglages", help = "")
         val changed = { Reminders.reschedule(this, newDraw = true); render() }
 
         val main = ui.card()
@@ -522,7 +677,7 @@ class MainActivity : Activity() {
             }
         }))
         main.addView(ui.text("Quand ?", 14f, ui.muted, bold = true), ui.lp(top = 16f, bottom = 6f))
-        val hours = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val hours = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL }
         hours.addView(ui.text("De ", 16f))
         hours.addView(ui.button(Planner.hhmm(store.startMin), Ui.INK, filled = false, sp = 15f) {
             pickTime(store.startMin) { store.startMin = it; changed() }
@@ -534,6 +689,7 @@ class MainActivity : Activity() {
         main.addView(hours)
         main.addView(ui.text("Jamais deux rappels à moins de 15 minutes. Le bilan du soir arrive à l'heure de fin.", 13f, ui.muted),
             ui.lp(top = 8f))
+        main.addView(helpLink(Guide.RAPPELS, "Pourquoi des rappels surprises ?"), ui.lp(top = 4f))
         page.addView(main, ui.lp(top = 12f))
 
         // Plein écran.
@@ -584,6 +740,7 @@ class MainActivity : Activity() {
                 startActivity(Interrupt.intent(this, Reminders.pickMessage(this, false), 0).putExtra("sound", true))
             }, ui.lp(top = 12f))
         }
+        how.addView(helpLink(Guide.AUTORISATIONS, "Les autorisations, expliquées"), ui.lp(top = 6f))
         page.addView(how)
 
         // Moments à risque.
@@ -602,6 +759,7 @@ class MainActivity : Activity() {
             })
         }
         risk.addView(ui.button("+ Ajouter un moment", Ui.INK, filled = false, sp = 14f) { addRisk() }, ui.lp(top = 10f))
+        risk.addView(helpLink(Guide.RISQUE), ui.lp(top = 4f))
         page.addView(risk)
 
         // Agenda, bilan, discrétion.
@@ -633,7 +791,7 @@ class MainActivity : Activity() {
         // Pause.
         page.addView(ui.sectionTitle("Faire une pause"))
         val pause = ui.card()
-        val pr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val pr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
         pr.addView(ui.button("1 heure", Ui.INK, filled = false, sp = 14f) {
             store.pausedUntil = now() + 3_600_000L; changed()
         }, ui.lp(w = 0, weight = 1f))

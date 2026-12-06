@@ -253,6 +253,15 @@ class InterruptActivity : Activity() {
         }, ui.lp(top = 8f))
         val hold = HoldToClose(this, ui) { finish() }
         actions.addView(hold, ui.lp(top = 16f, h = ui.px(64f)))
+        actions.addView(ui.text("Pourquoi cet écran ?", 14f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            alpha = 0.75f
+            setPadding(0, ui.px(10f), 0, ui.px(4f))
+            setOnClickListener {
+                startActivity(Intent(this@InterruptActivity, GuideActivity::class.java).putExtra("topic", Guide.RAPPELS))
+                finish()
+            }
+        }, ui.lp(top = 4f))
         col.addView(actions, ui.lp(top = 20f))
         return root
     }

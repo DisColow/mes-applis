@@ -18,6 +18,24 @@ Croix est cette croix, mais qui ne s'efface pas, et surtout **qui ne devient pas
 
 ---
 
+## Pour commencer, en 5 minutes
+
+1. **Installer** : sur le téléphone, ouvrir le lien ci-dessus, toucher **Croix.apk**, puis « Installer »
+   (Android demande d'abord d'autoriser l'installation depuis le navigateur : accepter).
+2. **Ouvrir Croix** : quatre écrans expliquent l'idée, puis on coche ses premières croix.
+3. **Suivre la liste « Bien démarrer »** sur l'accueil : chaque étape est expliquée en mots simples,
+   et pour la plupart, un bouton la fait à ta place (autorisations, widget, tuile…).
+4. **Perdu ?** Le bouton **?** en haut de chaque écran ouvre le guide : pour chaque outil, *c'est quoi*,
+   *pourquoi ça aide*, et *comment faire*, étape par étape.
+
+<p>
+<img src="docs/presentation-2-comment.png" width="230" alt="Présentation : comment ça marche">
+<img src="docs/accueil-bien-demarrer.png" width="230" alt="Bien démarrer">
+<img src="docs/guide-tuile.png" width="230" alt="Le guide : la tuile Pause">
+</p>
+
+---
+
 ## Pourquoi pas simplement « une notif toutes les 30 minutes » ?
 
 C'était l'idée de départ, et elle a plusieurs défauts que Croix essaie de corriger :
@@ -39,11 +57,47 @@ orientée TDAH, ou un traitement adapté, peuvent aller beaucoup plus loin.
 
 ## Ce que fait l'appli
 
-### Premier lancement
+### Premier lancement : la présentation
 
-On choisit ce qu'on veut arrêter parmi des idées (modifiables ensuite). Les deux premières sont cochées d'office.
+Quatre écrans courts, avant de demander quoi que ce soit : l'idée (sans jugement), comment marchent les quatre outils,
+ce qui va se passer ensuite, puis le choix des premières croix, chacune avec ce qu'on fera à la place.
 
-<img src="docs/premier-lancement.png" width="260" alt="Premier lancement">
+<p>
+<img src="docs/presentation-1-bienvenue.png" width="190" alt="Bienvenue">
+<img src="docs/presentation-2-comment.png" width="190" alt="Comment ça marche">
+<img src="docs/presentation-3-la-suite.png" width="190" alt="Ce qui va se passer">
+<img src="docs/presentation-4-premieres-croix.png" width="190" alt="Premières croix">
+</p>
+
+### Bien démarrer
+
+<img src="docs/accueil-bien-demarrer.png" width="260" alt="Bien démarrer">
+
+Sur l'accueil, une liste de ce qu'il reste à faire pour que Croix marche bien, avec une barre de progression :
+autoriser les notifications, autoriser le plein écran, empêcher le téléphone d'endormir Croix, poser le widget,
+ajouter la tuile « Pause », mettre un bracelet, et lire « Pourquoi c'est si dur de se retenir ».
+Chaque ligne ouvre son explication dans le guide. Les étapes se cochent toutes seules quand elles sont faites
+(sauf le bracelet, qu'on coche soi-même). La liste disparaît quand tout est fait, ou avec « Masquer cette liste ».
+
+### Le guide
+
+<p>
+<img src="docs/guide.png" width="230" alt="Le guide">
+<img src="docs/guide-croix.png" width="230" alt="Une croix, c'est quoi ?">
+<img src="docs/guide-autorisations.png" width="230" alt="Les autorisations">
+</p>
+
+Onze sujets, sans jargon : pourquoi c'est si dur de se retenir (l'impulsivité expliquée simplement), les croix,
+les rappels surprises en plein écran, la Pause, la tuile, le widget, le bracelet, le carnet, réparer,
+les moments à risque et les autorisations. Chaque sujet répond à trois questions, **C'est quoi ?**,
+**Pourquoi ça aide ?** et **Comment faire ?** (étapes numérotées), avec quand c'est possible un bouton qui le fait pour toi :
+
+- **Ajouter la tuile pour moi** (Android 13 et plus) et **Poser le widget pour moi** : Android ouvre une petite fenêtre, il suffit de toucher « Ajouter » ;
+- **Les autorisations** : l'état de chacune (✓ ou ✗), à quoi elle sert, et un bouton qui ouvre directement le bon réglage ;
+- **Essayer la Pause**, **Essayer un rappel plein écran**, **Voir mes croix**, **Ouvrir le carnet**…
+
+On y accède par le bouton **?** en haut des écrans, les liens « ⓘ Comment ça marche ? » des réglages,
+« Pourquoi cet écran ? » sur le rappel plein écran, et « Comment bien s'excuser ? » sur l'écran Réparer.
 
 ### Aujourd'hui
 
@@ -248,6 +302,8 @@ croix/
 │   ├── Store.kt                stockage sur le téléphone
 │   ├── Reminders.kt            alarmes, notifications, boutons des notifications
 │   ├── MainActivity.kt         Aujourd'hui, Mes croix, Carnet, Réglages
+│   ├── Guide.kt                textes du guide (c'est quoi ? pourquoi ? comment ?)
+│   ├── GuideActivity.kt        le guide, « Bien démarrer », boutons « fais-le pour moi »
 │   ├── Interrupt.kt            rappel plein écran, carillon, « garder le doigt pour fermer »
 │   ├── PauseActivity.kt        la Pause
 │   ├── RepairActivity.kt       noter un dérapage, réparer

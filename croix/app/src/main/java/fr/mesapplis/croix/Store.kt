@@ -124,6 +124,25 @@ class Store(ctx: Context) {
         get() = sp.getBoolean("sound", true)
         set(v) = sp.edit().putBoolean("sound", v).apply()
 
+    /** La tuile « Pause » est dans les réglages rapides (Android nous le dit quand on l'ajoute). */
+    var tileAdded: Boolean
+        get() = sp.getBoolean("tileAdded", false)
+        set(v) = sp.edit().putBoolean("tileAdded", v).apply()
+
+    /** « J'ai un bracelet » (coché à la main dans le guide). */
+    var bracelet: Boolean
+        get() = sp.getBoolean("bracelet", false)
+        set(v) = sp.edit().putBoolean("bracelet", v).apply()
+
+    /** La liste « Bien démarrer » a été masquée. */
+    var checklistHidden: Boolean
+        get() = sp.getBoolean("checklistHidden", false)
+        set(v) = sp.edit().putBoolean("checklistHidden", v).apply()
+
+    /** Sujets du guide déjà lus. */
+    fun seen(topic: String) = sp.getBoolean("seen_$topic", false)
+    fun markSeen(topic: String) = sp.edit().putBoolean("seen_$topic", true).apply()
+
     fun plannerSettings() = Planner.Settings(startMin, endMin, Planner.PER_DAY[intensity], risky)
 
     private fun <T> parse(s: String?, f: (org.json.JSONObject) -> T): List<T> {

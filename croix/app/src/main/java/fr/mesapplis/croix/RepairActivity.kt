@@ -128,6 +128,10 @@ class RepairActivity : Activity() {
         col.addView(ui.text("Réparer", 30f, bold = true), ui.lp(top = 8f))
         col.addView(ui.text("Les gens oublient vite la phrase de travers. Ils se souviennent de la personne qui est " +
             "revenue en parler.", 16f, ui.muted), ui.lp(top = 6f))
+        col.addView(ui.text("ⓘ  Comment bien s'excuser ?", 14f, Ui.INK, bold = true).apply {
+            setPadding(0, ui.px(8f), 0, 0)
+            setOnClickListener { startActivity(Intent(this@RepairActivity, GuideActivity::class.java).putExtra("topic", Guide.REPARER)) }
+        })
 
         val tips = ui.card()
         Content.REPAIR_TIPS.forEach { t ->
@@ -155,7 +159,7 @@ class RepairActivity : Activity() {
         col.addView(ui.text("Modifie-le avec tes mots : il doit sonner comme toi.", 13f, ui.muted), ui.lp(top = 12f, bottom = 4f))
         col.addView(msg)
 
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
         row.addView(ui.button("Envoyer…", Ui.REPAIR) {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, msg.text.toString()), "Envoyer le message"))
