@@ -222,7 +222,7 @@ class MainActivity : Activity() {
                 page.addView(ui.text("Comment ça marche", 28f, bold = true), ui.lp(top = 24f))
                 page.addView(ui.text("L'appli repose sur quatre outils qui fonctionnent ensemble.", 16f, ui.muted), ui.lp(top = 4f))
                 listOf(
-                    Triple(Ui.INK, "Tu choisis tes impulsions", "Tu notes ce que tu veux arrêter et, surtout, ce que tu feras à la place. Par exemple, au lieu de « me moquer de quelqu'un » : « je fais rire avec les gens, pas contre eux »."),
+                    Triple(Ui.INK, "Tu choisis tes impulsions", "Tu notes ce que tu veux arrêter et, surtout, ce que tu feras à la place. Par exemple, au lieu de « me moquer de quelqu'un » : « je fais rire les gens sans me moquer de personne »."),
                     Triple(Ui.INK, "Impulsions te les rappelle", "L'appli te les rappelle plusieurs fois par jour, à des moments surprises, en plein écran pendant quelques secondes. Il n'y a pas d'heure fixe, car un rappel prévisible, on ne le voit plus au bout de trois jours."),
                     Triple(Ui.HELD, "Quand l'envie monte : la Pause", "Quand tu sens l'envie monter, la Pause t'aide à laisser passer la vague, avec deux respirations guidées et quatre questions."),
                     Triple(Ui.REPAIR, "Tu notes, et tu répares", "Le carnet montre tes progrès et les moments où tu dérapes. Quand ça arrive, Impulsions t'aide à t'excuser."),
@@ -543,7 +543,7 @@ class MainActivity : Activity() {
                 val a = avoid.text.toString().trim()
                 val i = instead.text.toString().trim()
                 if (a.isEmpty()) return@setPositiveButton
-                store.saveCroix(Croix(c?.id ?: store.newId(), a, i.ifEmpty { "Je respire et je me tais trois secondes." }, c?.active ?: true))
+                store.saveCroix(Croix(c?.id ?: store.newId(), a, i.ifEmpty { "Je respire et je garde le silence pendant trois secondes." }, c?.active ?: true))
                 Reminders.reschedule(this)
                 render()
             }

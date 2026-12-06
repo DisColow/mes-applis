@@ -13,8 +13,8 @@ android {
         applicationId = "fr.mesapplis.croix"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = 8
+        versionName = "1.7"
     }
 
     // Clé de signature fixe, versionnée avec l'appli : les mises à jour s'installent

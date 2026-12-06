@@ -11,19 +11,40 @@ object Content {
     /** Impulsions proposées au premier lancement (les deux premières sont cochées). */
     val SUGGESTIONS: List<Pair<String, String>> = listOf(
         "Me moquer de quelqu'un" to
-            "Je fais rire avec les gens, pas contre eux. Ou je me tais.",
+            "Je fais rire les gens sans me moquer de personne. Si rien ne me vient, je me tais.",
         "Dire quelque chose de blessant" to
-            "Je respire, je compte jusqu'à trois, et je me demande si c'est utile.",
+            "Je respire, je compte jusqu'à trois et je me demande si ma phrase sera utile.",
         "Répondre sous le coup de l'énervement" to
-            "Je dis « je te réponds dans cinq minutes » et je m'éloigne.",
+            "Je dis « je te réponds dans cinq minutes », puis je m'éloigne pour me calmer.",
         "Critiquer quelqu'un qui n'est pas là" to
-            "Je ne dis rien que je ne dirais pas devant la personne.",
+            "Je ne dis d'une personne absente que ce que je pourrais lui dire en face.",
         "Taquiner jusqu'à ce que ça devienne lourd" to
-            "Une taquinerie, pas deux. Et je regarde son visage.",
+            "Je m'arrête après une seule taquinerie et je regarde comment la personne réagit.",
         "Couper la parole" to
-            "J'attends la fin de la phrase, puis je reformule ce que j'ai entendu.",
+            "J'attends que la personne ait fini sa phrase, puis je reformule ce qu'elle vient de dire.",
         "Envoyer un message sans le relire" to
-            "Je le relis une fois en imaginant la réaction de la personne.",
+            "Je relis mon message en imaginant comment la personne va le recevoir.",
+    )
+
+    /**
+     * Anciennes formulations des impulsions proposées → nouvelles. Les impulsions déjà enregistrées
+     * avec un ancien texte (jamais modifié par la personne) sont mises à jour à la lecture.
+     */
+    val REWORDED: Map<String, String> = mapOf(
+        "Je fais rire avec les gens, pas contre eux. Ou je me tais." to
+            "Je fais rire les gens sans me moquer de personne. Si rien ne me vient, je me tais.",
+        "Je respire, je compte jusqu'à trois, et je me demande si c'est utile." to
+            "Je respire, je compte jusqu'à trois et je me demande si ma phrase sera utile.",
+        "Je dis « je te réponds dans cinq minutes » et je m'éloigne." to
+            "Je dis « je te réponds dans cinq minutes », puis je m'éloigne pour me calmer.",
+        "Je ne dis rien que je ne dirais pas devant la personne." to
+            "Je ne dis d'une personne absente que ce que je pourrais lui dire en face.",
+        "Une taquinerie, pas deux. Et je regarde son visage." to
+            "Je m'arrête après une seule taquinerie et je regarde comment la personne réagit.",
+        "J'attends la fin de la phrase, puis je reformule ce que j'ai entendu." to
+            "J'attends que la personne ait fini sa phrase, puis je reformule ce qu'elle vient de dire.",
+        "Je le relis une fois en imaginant la réaction de la personne." to
+            "Je relis mon message en imaginant comment la personne va le recevoir.",
     )
 
     /** Ce qui fait déraper le plus souvent (à cocher dans le carnet). */

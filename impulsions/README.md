@@ -55,7 +55,7 @@ C'était l'idée de départ, et elle a plusieurs défauts qu'Impulsions essaie d
 |---|---|---|
 | Une notif | Une notification se balaie d'un geste, sans la lire. | Le rappel **prend tout l'écran**, avec un petit **carillon**, et ne peut pas être fermé pendant quelques secondes (10 par défaut). |
 | Une notif à intervalle régulier | Le cerveau s'habitue très vite à ce qui est prévisible (encore plus avec un TDAH) : au bout de quelques jours, on balaie la notif sans la lire. | Des rappels à des **moments imprévisibles** (tirés au hasard, en moyenne N par jour), et **jamais deux fois la même formulation** d'affilée. |
-| « Ne fais pas X » | Une interdiction ne dit pas quoi faire. Dans le feu de l'action, le cerveau a besoin d'un **plan de rechange** tout prêt. | Chaque impulsion est associée à un plan « **si** l'envie arrive, **alors** je fais ça » : *Me moquer de quelqu'un → Je fais rire avec les gens, pas contre eux. Ou je me tais.* |
+| « Ne fais pas X » | Une interdiction ne dit pas quoi faire. Dans le feu de l'action, le cerveau a besoin d'un **plan de rechange** tout prêt. | Chaque impulsion est associée à un plan « **si** l'envie arrive, **alors** je fais ça » : *Me moquer de quelqu'un → Je fais rire les gens sans me moquer de personne. Si rien ne me vient, je me tais.* |
 | Le même rappel à 9 h comme à 23 h | Les dérapages arrivent surtout dans certaines situations : en groupe, fatigué, après un verre, en fin de journée. | Des **moments à risque** (deux fois plus de rappels), un rappel **juste avant les rendez-vous** de l'agenda, et un carnet qui montre **à quelle heure** et **pourquoi** ça dérape. |
 | Une notif ne tombe jamais au bon moment | Entre l'envie et la phrase, il y a une ou deux secondes. Aucune notif ne tombera pile dans cet intervalle. | Les rappels servent à **entraîner le réflexe en amont**. Pour le moment même, il y a la **Pause** (tuile des réglages rapides, widget, raccourci), et l'idée d'un **bracelet** : à chaque vibration, on le touche, et au bout de quelques semaines, toucher le bracelet suffit à déclencher la pause, même sans téléphone. |
 | Ne compter que les échecs | La honte et le découragement font *plus* déraper, pas moins. | On note surtout les fois où on a **tenu bon**. Pas de « série de jours sans dérapage » qu'un seul faux pas remet à zéro. |
@@ -135,7 +135,7 @@ Le mode sombre suit celui du téléphone :
 <img src="docs/mes-impulsions.png" width="260" alt="Mes impulsions">
 
 Une impulsion = **ce que tu veux arrêter** + **ce que tu fais à la place**. Le « à la place » est le plus important :
-il doit être concret et faisable en trois secondes (« je me tais et je souris », « je dis : on en reparle »).
+il doit être concret et faisable en trois secondes (« je me tais et je souris », « je propose d'en reparler plus tard »).
 
 - Toucher une impulsion pour la modifier, appui long pour la supprimer.
 - L'interrupteur active ou met de côté une impulsion (les rappels ne parlent que des impulsions actives).

@@ -55,7 +55,7 @@ object Guide {
             "Ce que tu veux arrêter, et surtout ce que tu fais à la place.",
             what = "Une impulsion, c'est une envie soudaine qui te pousse à faire ou dire quelque chose sans réfléchir : " +
                 "« me moquer de quelqu'un », « répondre sèchement »… Dans l'appli, chaque impulsion que tu veux " +
-                "arrêter va avec ce que tu fais à la place (« je fais rire avec les gens, pas contre eux »). " +
+                "arrêter va avec ce que tu fais à la place (« je fais rire les gens sans me moquer de personne »). " +
                 "C'est la croix au stylo sur la main, mais avec le mode d'emploi.",
             why = "Quand l'envie arrive, le cerveau n'a pas le temps de réfléchir. S'il a seulement « ne fais pas ça », " +
                 "il n'a rien d'autre à faire… et l'envie gagne. S'il a déjà une autre action toute prête, il peut la faire " +

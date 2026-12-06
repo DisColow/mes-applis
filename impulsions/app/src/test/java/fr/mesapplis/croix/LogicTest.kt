@@ -211,4 +211,11 @@ class LogicTest {
         assertEquals("Tu as dérapé une fois. Tu as tout réparé.", Content.weekSummary(0, 1, 1))
         assertEquals("Tu n'as rien noté.", Content.weekSummary(0, 0, 0))
     }
+
+    @Test fun anciensPlansReformules() {
+        // Chaque ancienne formulation mène à un texte proposé aujourd'hui.
+        val now = Content.SUGGESTIONS.map { it.second }.toSet()
+        assertEquals(now, Content.REWORDED.values.toSet())
+        assertTrue(Content.REWORDED.keys.none { it in now })
+    }
 }

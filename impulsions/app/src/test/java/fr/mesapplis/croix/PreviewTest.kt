@@ -52,10 +52,10 @@ class PreviewTest {
         val s = Store(ctx)
         s.onboarded = true
         val c = listOf(
-            Croix(1, "Me moquer de quelqu'un", "Je fais rire avec les gens, pas contre eux. Ou je me tais."),
-            Croix(2, "Dire quelque chose de blessant", "Je respire, je compte jusqu'à trois, et je me demande si c'est utile."),
-            Croix(3, "Répondre sous le coup de l'énervement", "Je dis « je te réponds dans cinq minutes » et je m'éloigne."),
-            Croix(4, "Couper la parole", "J'attends la fin de la phrase, puis je reformule ce que j'ai entendu.", active = false),
+            Croix(1, "Me moquer de quelqu'un", "Je fais rire les gens sans me moquer de personne. Si rien ne me vient, je me tais."),
+            Croix(2, "Dire quelque chose de blessant", "Je respire, je compte jusqu'à trois et je me demande si ma phrase sera utile."),
+            Croix(3, "Répondre sous le coup de l'énervement", "Je dis « je te réponds dans cinq minutes », puis je m'éloigne pour me calmer."),
+            Croix(4, "Couper la parole", "J'attends que la personne ait fini sa phrase, puis je reformule ce qu'elle vient de dire.", active = false),
         )
         s.croix = c
         // Pour que l'impulsion du jour soit « me moquer » sur toutes les captures.

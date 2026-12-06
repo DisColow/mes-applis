@@ -11,6 +11,7 @@ class Store(ctx: Context) {
 
     var croix: List<Croix>
         get() = parse(sp.getString("croix", null)) { Croix.fromJson(it) }
+            .map { c -> Content.REWORDED[c.instead]?.let { c.copy(instead = it) } ?: c }
         set(v) = sp.edit().putString("croix", JSONArray(v.map { it.toJson() }).toString()).apply()
 
     fun saveCroix(c: Croix) {
