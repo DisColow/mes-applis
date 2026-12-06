@@ -30,6 +30,15 @@ class Ui(val ctx: Context) {
         const val SLIP = 0xFFE8833A.toInt()
         const val REPAIR = 0xFF8A5CF6.toInt()
 
+        // Couleurs des étiquettes « Mon impulsion » / « Comment lutter », sur fond clair puis sur fond sombre.
+        const val IMPULSE_LIGHT = 0xFFC2581F.toInt()
+        const val FIGHT_LIGHT = 0xFF1E8A58.toInt()
+        const val IMPULSE_DARK = 0xFFFFB38A.toInt()
+        const val FIGHT_DARK = 0xFF7EE8B4.toInt()
+        const val SKY_DARK = 0xFF9DB8FF.toInt()
+        const val BOOST_LIGHT = 0xFF6D42E0.toInt()
+        const val BOOST_DARK = 0xFFC4B2FF.toInt()
+
         /** Typographie française : espace insécable avant « ? ! : ; » et dans les guillemets,
          *  pour qu'un « ? » ou un « » » ne se retrouve jamais seul en début de ligne. */
         fun fr(s: CharSequence): CharSequence {
@@ -111,6 +120,34 @@ class Ui(val ctx: Context) {
         setPadding(px(14f), px(8f), px(14f), px(8f))
         paint()
         setOnClickListener { state = !state; paint(); onToggle(state) }
+    }
+
+    val impulseC get() = if (night) IMPULSE_DARK else IMPULSE_LIGHT
+    val fightC get() = if (night) FIGHT_DARK else FIGHT_LIGHT
+    val boostC get() = if (night) BOOST_DARK else BOOST_LIGHT
+    val infoC get() = if (night) SKY_DARK else INK
+
+    /** Petite étiquette : une pastille de couleur et un mot en majuscules (« ● MON IMPULSION »). */
+    fun label(s: String, accent: Int) = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(View(ctx).apply { background = rounded(accent, 100f) }, LinearLayout.LayoutParams(px(8f), px(8f)))
+        addView(text(s.uppercase(java.util.Locale.FRENCH), 12f, accent, bold = true).apply {
+            letterSpacing = 0.1f
+            setPadding(px(7f), 0, 0, 0)
+        })
+    }
+
+    /** Une impulsion avec ses deux étiquettes : « Mon impulsion » puis « Comment lutter ». */
+    fun impulseBlock(
+        c: Croix, avoidSp: Float = 17f, insteadSp: Float = 15f, first: String = "Mon impulsion",
+        textColor: Int = textC, insteadColor: Int = muted, impulseAccent: Int = impulseC, fightAccent: Int = fightC,
+    ) = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(label(first, impulseAccent))
+        addView(text(c.avoid, avoidSp, textColor, bold = true), lp(top = 3f))
+        addView(label("Comment lutter", fightAccent), lp(top = 10f))
+        addView(text(c.instead, insteadSp, insteadColor), lp(top = 3f))
     }
 
     fun sectionTitle(s: String) = text(s.uppercase(), 12f, muted, bold = true).apply {

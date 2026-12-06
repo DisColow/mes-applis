@@ -55,6 +55,21 @@ object Reminders {
 
     fun isPaused(store: Store, now: Long = now()) = store.pausedUntil > now
 
+    fun isBoosted(store: Store, now: Long = now()) = store.boostUntil > now
+
+    /** Lance le mode intensif pour [minutes] : lève une éventuelle pause et retire le prochain rappel. */
+    fun startBoost(ctx: Context, minutes: Int) {
+        val store = Store(ctx)
+        store.boostUntil = now() + minutes * 60_000L
+        store.pausedUntil = 0
+        reschedule(ctx, newDraw = true)
+    }
+
+    fun stopBoost(ctx: Context) {
+        Store(ctx).boostUntil = 0
+        reschedule(ctx, newDraw = true)
+    }
+
     // ------------------------------------------------------------ Programmation
 
     private fun pending(ctx: Context, action: String, req: Int, extras: Intent.() -> Unit = {}): PendingIntent =
@@ -78,7 +93,7 @@ object Reminders {
 
         // 1. Rappel imprévisible. On garde l'instant déjà tiré (sinon ouvrir l'appli le repousserait sans cesse).
         val remind = pending(ctx, ACTION_REMIND, ID_REMIND)
-        if (store.enabled) {
+        if (store.enabled || isBoosted(store, now)) {
             val from = maxOf(now, store.pausedUntil)
             var at = store.nextReminder
             if (newDraw || at <= now || at < store.pausedUntil) {
@@ -233,7 +248,7 @@ object Reminders {
      */
     private fun deliver(ctx: Context, id: Int, msg: Msg, notif: Notification) {
         val store = Store(ctx)
-        val risky = Planner.isRisky(now(), store.plannerSettings(), zone)
+        val risky = Planner.isRisky(now(), store.plannerSettings(), zone) || isBoosted(store)
         if (Interrupt.wantsFullScreen(store.interruptMode, risky) && Interrupt.blocker(ctx) == null) {
             Interrupt.show(ctx, msg, id, notif)
         } else post(ctx, id, notif)
@@ -264,7 +279,8 @@ object Reminders {
     fun fireReminder(ctx: Context, force: Boolean = false) {
         val store = Store(ctx)
         val now = now()
-        val ok = store.enabled && !isPaused(store, now) && Planner.inWindow(now, store.plannerSettings(), zone)
+        val ok = !isPaused(store, now) &&
+            ((store.enabled && Planner.inWindow(now, store.plannerSettings(), zone)) || isBoosted(store, now))
         if (!ok && !force) return
         val msg = pickMessage(ctx, true)
         deliver(ctx, ID_REMIND, msg, reminderFor(ctx, msg))

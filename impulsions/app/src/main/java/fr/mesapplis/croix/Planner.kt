@@ -18,7 +18,7 @@ import kotlin.random.Random
 object Planner {
     /** Nombre moyen de rappels par jour selon l'intensité choisie. */
     val PER_DAY = intArrayOf(4, 8, 14, 22)
-    val INTENSITY_LABELS = arrayOf("Discret", "Normal", "Soutenu", "Intensif")
+    val INTENSITY_LABELS = arrayOf("Discret", "Normal", "Soutenu", "Très soutenu")
 
     const val MIN_GAP = 15 * 60_000L
     const val RISK_FACTOR = 2.0
@@ -28,7 +28,18 @@ object Planner {
         val endMin: Int = 22 * 60,
         val perDay: Int = 8,
         val risky: List<RiskSlot> = emptyList(),
+        /** Fin du mode intensif lancé à la main (0 : pas de mode intensif). */
+        val boostUntil: Long = 0L,
     )
+
+    /**
+     * Mode intensif : rythme de tirage de 6 par heure. Avec l'écart minimal de 15 minutes,
+     * cela donne en moyenne un rappel toutes les 25 minutes (deux à trois par heure),
+     * même en dehors de la plage horaire.
+     */
+    const val BOOST_PER_HOUR = 6.0
+
+    fun isBoosted(t: Long, s: Settings) = t < s.boostUntil
 
     /** Durée de la plage horaire, en minutes (gère une plage qui passe minuit). */
     fun windowMinutes(s: Settings): Int {
@@ -84,15 +95,19 @@ object Planner {
      */
     fun next(now: Long, last: Long, s: Settings, zone: ZoneId, rnd: Random = Random.Default): Long {
         val perMs = s.perDay.coerceAtLeast(1) / (windowMinutes(s) * 60_000.0)
-        val maxRate = perMs * RISK_FACTOR
+        val boostMs = BOOST_PER_HOUR / 3_600_000.0
+        val maxRate = maxOf(perMs * RISK_FACTOR, if (s.boostUntil > now) boostMs else 0.0)
         var t = maxOf(now, last + MIN_GAP)
         repeat(100_000) {
-            if (!inWindow(t, s, zone)) t = nextWindowStart(t, s, zone)
+            if (!inWindow(t, s, zone) && !isBoosted(t, s)) t = nextWindowStart(t, s, zone)
             t += (-ln(1.0 - rnd.nextDouble()) / maxRate).toLong().coerceAtLeast(1L)
-            if (inWindow(t, s, zone)) {
-                val rate = if (isRisky(t, s, zone)) perMs * RISK_FACTOR else perMs
-                if (rnd.nextDouble() < rate / maxRate) return t
+            val rate = when {
+                isBoosted(t, s) -> maxOf(boostMs, if (inWindow(t, s, zone)) perMs * RISK_FACTOR else 0.0)
+                !inWindow(t, s, zone) -> 0.0
+                isRisky(t, s, zone) -> perMs * RISK_FACTOR
+                else -> perMs
             }
+            if (rate > 0 && rnd.nextDouble() < rate / maxRate) return t
         }
         return nextWindowStart(now, s, zone)
     }

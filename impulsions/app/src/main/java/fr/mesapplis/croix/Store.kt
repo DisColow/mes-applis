@@ -88,6 +88,11 @@ class Store(ctx: Context) {
         get() = sp.getBoolean("discreet", false)
         set(v) = sp.edit().putBoolean("discreet", v).apply()
 
+    /** Fin du mode intensif (0 : désactivé). */
+    var boostUntil: Long
+        get() = sp.getLong("boostUntil", 0L)
+        set(v) = sp.edit().putLong("boostUntil", v).apply()
+
     var pausedUntil: Long
         get() = sp.getLong("pausedUntil", 0L)
         set(v) = sp.edit().putLong("pausedUntil", v).apply()
@@ -144,7 +149,7 @@ class Store(ctx: Context) {
     fun seen(topic: String) = sp.getBoolean("seen_$topic", false)
     fun markSeen(topic: String) = sp.edit().putBoolean("seen_$topic", true).apply()
 
-    fun plannerSettings() = Planner.Settings(startMin, endMin, Planner.PER_DAY[intensity], risky)
+    fun plannerSettings() = Planner.Settings(startMin, endMin, Planner.PER_DAY[intensity], risky, boostUntil)
 
     private fun <T> parse(s: String?, f: (org.json.JSONObject) -> T): List<T> {
         if (s.isNullOrEmpty()) return emptyList()

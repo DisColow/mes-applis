@@ -208,6 +208,7 @@ object Guide {
                 "Dans l'onglet « Réglages », rubrique « Moments à risque », touche « + Ajouter un moment ».",
                 "Choisis les jours (tous les jours, en semaine ou le week-end).",
                 "Choisis l'heure de début, puis l'heure de fin.",
+                "Pour un moment difficile qui n'est pas prévu à l'avance, touche plutôt « Mode intensif » sur l'accueil : pendant 1, 2 ou 4 heures, tu reçois deux à trois rappels par heure, même en dehors de ta plage horaire.",
                 "Si tu ne sais pas lesquels choisir, attends une ou deux semaines : le carnet montrera les heures où tu dérapes le plus et te proposera de les ajouter.",
             ),
             related = listOf(RAPPELS, CARNET),

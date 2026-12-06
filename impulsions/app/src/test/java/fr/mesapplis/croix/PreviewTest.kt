@@ -144,6 +144,11 @@ class PreviewTest {
     @Test fun accueil() = main("accueil", 0)
     @Test fun croix() = main("mes-impulsions", 1)
     @Test fun carnet() = main("carnet", 2)
+    @Test fun accueilSuite() = main("accueil-suite", 0, scrollDp = 560)
+    @Test fun accueilModeIntensif() {
+        Store(ctx).boostUntil = at(0, 18, 40)
+        main("accueil-mode-intensif", 0, scrollDp = 560)
+    }
     @Test fun carnetSuite() = main("carnet-suite", 2, scrollDp = 560)
     @Test fun reglages() = main("reglages", 3)
 

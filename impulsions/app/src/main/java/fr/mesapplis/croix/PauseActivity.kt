@@ -137,9 +137,9 @@ class PauseActivity : Activity() {
                 background = ui.rounded(Color.WHITE, 20f)
                 setPadding(ui.px(20f), ui.px(16f), ui.px(20f), ui.px(16f))
             }
-            plan.addView(ui.text("À SURVEILLER AUJOURD'HUI", 12f, Ui.INK, bold = true).apply { letterSpacing = 0.08f })
-            plan.addView(ui.text(c.avoid, 16f, 0xFF1F2430.toInt(), bold = true), ui.lp(top = 6f))
-            plan.addView(ui.text("À la place, ${Content.lowerFirst(c.instead)}", 16f, 0xFF1F2430.toInt()), ui.lp(top = 4f))
+            plan.addView(ui.impulseBlock(c, avoidSp = 16f, insteadSp = 16f, first = "Mon impulsion du jour",
+                textColor = 0xFF1F2430.toInt(), insteadColor = 0xFF1F2430.toInt(),
+                impulseAccent = Ui.IMPULSE_LIGHT, fightAccent = Ui.FIGHT_LIGHT))
             content.addView(plan, ui.lp(top = 16f))
         }
 

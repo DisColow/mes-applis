@@ -29,13 +29,12 @@ class CroixWidget : AppWidgetProvider() {
             val zone = ZoneId.systemDefault()
             val today = java.time.Instant.ofEpochMilli(Reminders.now()).atZone(zone).toLocalDate()
             val c = Content.croixOfDay(store.croix, today.toEpochDay())
-            val wk = Stats.week(store.entries, today, zone)
             val v = RemoteViews(ctx.packageName, R.layout.widget_croix)
             val size = (56 * ctx.resources.displayMetrics.density).toInt()
             v.setImageViewBitmap(R.id.w_cross, InkWave.bitmap(size, Ui.INK, 0xFFE6ECFD.toInt()))
             v.setTextViewText(R.id.w_avoid, c?.avoid ?: "Choisis tes impulsions")
-            v.setTextViewText(R.id.w_instead, c?.let { "À la place, ${Content.lowerFirst(it.instead)}" } ?: "Touche ici pour ouvrir Impulsions.")
-            v.setTextViewText(R.id.w_stats, "Cette semaine : ${wk.held} ✓  ·  ${wk.slips} ✕")
+            v.setTextViewText(R.id.w_instead, c?.instead ?: "Touche ici pour ouvrir Impulsions.")
+            v.setViewVisibility(R.id.w_fight_label, if (c != null) android.view.View.VISIBLE else android.view.View.GONE)
             val pause = PendingIntent.getActivity(ctx, 50,
                 Intent(ctx, PauseActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

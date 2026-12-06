@@ -14,7 +14,9 @@ la respiration.
 > Depuis la version 1.4, tous les textes de l'appli sont rédigés en phrases complètes, et la barre de navigation
 > a des icônes. Depuis la 1.5, chaque rappel nomme en titre l'impulsion à surveiller.
 > Depuis la 1.6, le symbole de l'appli est une vague, et non plus une croix. Depuis la 1.8, le rappel plein écran
-> range son contenu sous des étiquettes : « Mon impulsion », « Comment lutter ».
+> range son contenu sous des étiquettes : « Mon impulsion », « Comment lutter ». Depuis la 1.9, ces étiquettes sont aussi
+> sur l'accueil, la liste des impulsions, la Pause et le widget, et un bouton « Mode intensif » multiplie les rappels
+> pendant 1, 2 ou 4 heures.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -119,13 +121,25 @@ avec une pastille bleue derrière son icône.
 
 ### Aujourd'hui
 
-<img src="docs/accueil.png" width="260" alt="Accueil">
+<p>
+<img src="docs/accueil.png" width="230" alt="Accueil">
+<img src="docs/accueil-suite.png" width="230" alt="Accueil, suite : le mode intensif">
+<img src="docs/accueil-mode-intensif.png" width="230" alt="Mode intensif activé">
+</p>
 
-- **À surveiller aujourd'hui** : une des impulsions actives, qui change chaque jour (la même que sur le widget).
+Chaque bloc porte une petite étiquette de couleur, pour savoir d'un coup d'œil de quoi il parle.
+
+- **Mon impulsion du jour** (orange) et **Comment lutter** (vert) : une des impulsions actives, qui change chaque jour
+  (la même que sur le widget), avec ce que tu fais à la place.
 - **L'envie monte ? Pause** : ouvre l'écran de pause (voir plus bas).
 - **J'ai tenu bon** / **J'ai dérapé** : pour noter ce qui vient de se passer, en un geste.
+- **Mode intensif** (violet) : avant un moment difficile (une soirée, un repas de famille, une réunion tendue), un bouton
+  **1 heure**, **2 heures** ou **4 heures** lance deux à trois rappels par heure, **même en dehors de la plage horaire**,
+  et en plein écran si le plein écran est autorisé (même en mode « Aux moments à risque »). La pause en cours éventuelle
+  est levée. Un bouton **Arrêter le mode intensif** le coupe à tout moment ; sinon, les rappels reprennent leur rythme
+  habituel à l'heure prévue.
 - **Cette semaine** : combien de fois tu as tenu bon, combien de dérapages, combien réparés.
-- **État des rappels** (actifs, en pause…) et **le conseil du jour**.
+- **Mes rappels** (actifs, en pause, mode intensif en cours…) et **le conseil du jour**.
 
 Le mode sombre suit celui du téléphone :
 
@@ -135,7 +149,7 @@ Le mode sombre suit celui du téléphone :
 
 <img src="docs/mes-impulsions.png" width="260" alt="Mes impulsions">
 
-Une impulsion = **ce que tu veux arrêter** + **ce que tu fais à la place**. Le « à la place » est le plus important :
+Une impulsion = **ce que tu veux arrêter** (étiquette « Mon impulsion ») + **ce que tu fais à la place** (étiquette « Comment lutter »). Le « à la place » est le plus important :
 il doit être concret et faisable en trois secondes (« je me tais et je souris », « je propose d'en reparler plus tard »).
 
 - Toucher une impulsion pour la modifier, appui long pour la supprimer.
@@ -174,7 +188,7 @@ Le rappel en notification classique (mode « Notification », ou pendant un appe
 
 <img src="docs/notification-rappels.png" width="320" alt="Rappels en notification">
 
-- En moyenne **4, 8, 14 ou 22 rappels par jour** (Discret, Normal, Soutenu, Intensif), à des instants **tirés au hasard**,
+- En moyenne **4, 8, 14 ou 22 rappels par jour** (Discret, Normal, Soutenu, Très soutenu), à des instants **tirés au hasard**,
   seulement dans la plage horaire choisie (8 h – 22 h par défaut), **jamais à moins de 15 minutes** d'écart.
 - Plusieurs sortes de rappels, mélangés : **tes impulsions** et quoi faire à la place (sous plusieurs formulations), des **questions**
   (« Qui est autour de toi ? »), des **petits défis** (« Fais un compliment sincère à la prochaine personne à qui tu parles »),
@@ -248,8 +262,8 @@ La Pause s'ouvre depuis l'accueil, et surtout en un geste depuis :
 
 <img src="docs/widget.png" width="320" alt="Widget">
 
-L'impulsion du jour sur l'écran d'accueil (4 × 2 cases, redimensionnable) : on la voit à chaque déverrouillage,
-c'est la vraie « croix sur la main ». Toucher la vague ou **Pause** ouvre la Pause ; toucher le reste ouvre l'appli.
+L'impulsion du jour sur l'écran d'accueil (4 × 2 cases, redimensionnable), avec ses deux étiquettes
+« Mon impulsion du jour » et « Comment lutter » : on la voit à chaque déverrouillage, c'est la vraie « croix sur la main ». Toucher la vague ou **Pause** ouvre la Pause ; toucher le reste ouvre l'appli.
 
 ### Réglages
 
@@ -257,7 +271,7 @@ c'est la vraie « croix sur la main ». Toucher la vague ou **Pause** ouvre la P
 
 - **Comment ?** Notification, plein écran, un sur deux, ou plein écran aux moments à risque ; durée pendant laquelle on ne peut pas fermer ; son ;
   et le bouton **Essayer le plein écran**.
-- Rappels imprévisibles : marche/arrêt, **combien** (Discret ≈ 4/jour, Normal ≈ 8, Soutenu ≈ 14, Intensif ≈ 22), **quand** (plage horaire, qui peut passer minuit).
+- Rappels imprévisibles : marche/arrêt, **combien** (Discret ≈ 4/jour, Normal ≈ 8, Soutenu ≈ 14, Très soutenu ≈ 22), **quand** (plage horaire, qui peut passer minuit).
 - **Moments à risque** : tous les jours, en semaine ou le week-end, de telle heure à telle heure ; deux fois plus de rappels pendant ces moments.
 - **Avant mes rendez-vous** (agenda), **Bilan du soir**, **Discret sur l'écran verrouillé** (n'affiche que « Impulsions — petit rappel »).
 - **Faire une pause** : 1 heure, jusqu'à demain, reprendre ; et **envoyer un rappel maintenant** pour essayer.

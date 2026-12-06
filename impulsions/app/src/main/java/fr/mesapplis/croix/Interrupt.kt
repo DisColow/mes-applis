@@ -29,7 +29,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import java.util.Locale
 import kotlin.random.Random
 
 /**
@@ -139,10 +138,10 @@ object Chime {
  * L'écran du rappel. Pendant le décompte, impossible de le fermer avec « retour ».
  * Ensuite : « J'ai tenu bon », « J'ai dérapé », ou garder le pouce sur la vague pour fermer.
  */
-// Couleurs des étiquettes du rappel plein écran.
-private val PEACH = 0xFFFFB38A.toInt()
-private val MINT = 0xFF7EE8B4.toInt()
-private val SKY = 0xFF9DB8FF.toInt()
+// Couleurs des étiquettes du rappel plein écran (fond sombre).
+private const val PEACH = Ui.IMPULSE_DARK
+private const val MINT = Ui.FIGHT_DARK
+private const val SKY = Ui.SKY_DARK
 
 class InterruptActivity : Activity() {
     companion object {
@@ -228,13 +227,7 @@ class InterruptActivity : Activity() {
             background = ui.rounded(0x1AFFFFFF, 22f, 0x2EFFFFFF)
             setPadding(ui.px(20f), ui.px(16f), ui.px(20f), ui.px(18f))
         }
-        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(View(this).apply { background = ui.rounded(accent, 100f) }, LinearLayout.LayoutParams(ui.px(8f), ui.px(8f)))
-        head.addView(ui.text(label.uppercase(Locale.FRENCH), 12f, accent, bold = true).apply {
-            letterSpacing = 0.12f
-            setPadding(ui.px(8f), 0, 0, 0)
-        })
-        card.addView(head)
+        card.addView(ui.label(label, accent))
         card.addView(ui.text(text, sp, Color.WHITE, bold).apply { setLineSpacing(0f, 1.1f) }, ui.lp(top = 8f))
         return card
     }

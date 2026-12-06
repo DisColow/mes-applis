@@ -264,7 +264,7 @@ class MainActivity : Activity() {
 
     private fun chooseFirstCroix() {
         page.addView(ui.text("Tes premières impulsions", 28f, bold = true), ui.lp(top = 24f))
-        page.addView(ui.text("Coche ce que tu veux arrêter. Sous chaque impulsion, le texte en bleu indique ce que tu feras à la place. " +
+        page.addView(ui.text("Coche ce que tu veux arrêter. Pour chaque impulsion, « Comment lutter » indique ce que tu feras à la place. " +
             "Commence par une ou deux : tu pourras les modifier ou écrire les tiennes plus tard, dans l'onglet « Impulsions ».", 16f, ui.muted),
             ui.lp(top = 6f))
         val chosen = mutableSetOf(0, 1)
@@ -279,8 +279,7 @@ class MainActivity : Activity() {
             }
             card.addView(check, LinearLayout.LayoutParams(ui.px(28f), ui.px(28f)))
             val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.px(12f), 0, 0, 0) }
-            t.addView(ui.text(avoid, 16f, bold = true))
-            t.addView(ui.text("→ $instead", 14f, Ui.INK), ui.lp(top = 2f))
+            t.addView(ui.impulseBlock(Croix(0, avoid, instead), avoidSp = 16f, insteadSp = 14f))
             card.addView(t, ui.lp(w = 0, weight = 1f))
             card.setOnClickListener { if (i in chosen) chosen -= i else chosen += i; paint() }
             paint()
@@ -357,11 +356,11 @@ class MainActivity : Activity() {
         }
         day.addView(InkWaveView(this, Ui.INK, ui.inkSoft), LinearLayout.LayoutParams(ui.px(76f), ui.px(76f)))
         val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.px(16f), 0, 0, 0) }
-        t.addView(ui.text("À SURVEILLER AUJOURD'HUI", 12f, Ui.INK, bold = true).apply { letterSpacing = 0.08f })
-        if (c != null) {
-            t.addView(ui.text(c.avoid, 18f, bold = true), ui.lp(top = 2f))
-            t.addView(ui.text("À la place, ${Content.lowerFirst(c.instead)}", 15f, ui.muted), ui.lp(top = 2f))
-        } else t.addView(ui.text("Aucune impulsion active. Touche ici pour en choisir une.", 15f, ui.muted))
+        if (c != null) t.addView(ui.impulseBlock(c, avoidSp = 18f, first = "Mon impulsion du jour"))
+        else {
+            t.addView(ui.label("Mon impulsion du jour", ui.impulseC))
+            t.addView(ui.text("Aucune impulsion n'est active. Touche ici pour en choisir une.", 15f, ui.muted), ui.lp(top = 3f))
+        }
         day.addView(t, ui.lp(w = 0, weight = 1f))
         page.addView(day, ui.lp(top = 12f))
         checklist()
@@ -383,12 +382,15 @@ class MainActivity : Activity() {
         }, ui.lp(w = 0, weight = 1f).apply { leftMargin = ui.px(10f) })
         page.addView(row, ui.lp(top = 10f))
 
+        // Le mode intensif, à lancer à la main avant un moment difficile.
+        page.addView(boostCard(), ui.lp(top = 12f))
+
         // Chiffres.
         val e = store.entries
         val td = Stats.today(e, today(), zone)
         val wk = Stats.week(e, today(), zone)
         val nums = ui.card()
-        nums.addView(ui.text("CETTE SEMAINE", 12f, ui.muted, bold = true).apply { letterSpacing = 0.08f })
+        nums.addView(ui.label("Cette semaine", ui.infoC))
         val numRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
         fun num(v: Int, label: String, color: Int) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -418,18 +420,53 @@ class MainActivity : Activity() {
             "Faire rire, c'est une qualité. L'idée n'est pas de l'éteindre, mais de viser avec les gens plutôt que contre eux.",
         )
         val tip = ui.card()
-        tip.addView(ui.text("LE CONSEIL DU JOUR", 12f, ui.muted, bold = true).apply { letterSpacing = 0.08f })
+        tip.addView(ui.label("Le conseil du jour", ui.infoC))
         tip.addView(ui.text(tips[Math.floorMod(today().toEpochDay(), tips.size.toLong()).toInt()], 15f), ui.lp(top = 6f))
         page.addView(tip, ui.lp(top = 12f))
         page.addView(ui.button("Comment marche Impulsions ? Le guide", Ui.INK, filled = false, sp = 15f) { guide() }, ui.lp(top = 12f))
     }
 
+    private fun boostCard(): View {
+        val card = ui.card()
+        card.addView(ui.label("Mode intensif", ui.boostC))
+        val now = now()
+        if (Reminders.isBoosted(store, now)) {
+            val end = DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(store.boostUntil).atZone(zone))
+            card.addView(ui.text("Activé jusqu'à $end", 18f, bold = true), ui.lp(top = 6f))
+            card.addView(ui.text("Tu reçois deux à trois rappels par heure, même en dehors de ta plage horaire, " +
+                "et ils s'affichent en plein écran si le plein écran est autorisé.", 14f, ui.muted), ui.lp(top = 2f))
+            card.addView(ui.button("Arrêter le mode intensif", ui.boostC, filled = false, sp = 15f) {
+                Reminders.stopBoost(this)
+                Toast.makeText(this, "Le mode intensif est arrêté.", Toast.LENGTH_SHORT).show()
+                render()
+            }, ui.lp(top = 10f))
+        } else {
+            card.addView(ui.text("Un moment difficile approche : une soirée, un repas de famille, une réunion tendue ? " +
+                "Active le mode intensif : tu recevras deux à trois rappels par heure, même en dehors de ta plage horaire.",
+                14f, ui.muted), ui.lp(top = 6f))
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+            listOf(60 to "1 heure", 120 to "2 heures", 240 to "4 heures").forEachIndexed { i, (m, l) ->
+                row.addView(ui.button(l, ui.boostC, filled = i == 1, sp = 15f) {
+                    Reminders.startBoost(this, m)
+                    Toast.makeText(this, "Mode intensif activé pour $l.", Toast.LENGTH_SHORT).show()
+                    render()
+                }, ui.lp(w = 0, weight = 1f).apply { if (i > 0) leftMargin = ui.px(8f) })
+            }
+            card.addView(row, ui.lp(top = 10f))
+        }
+        return card
+    }
+
     private fun reminderStatus(): View {
         val card = ui.card()
+        card.addView(ui.label("Mes rappels", ui.infoC))
         val s = store.plannerSettings()
         val now = now()
         val (title, body) = when {
             !store.enabled -> "Rappels désactivés" to "Active-les dans les réglages."
+            Reminders.isBoosted(store, now) -> "Mode intensif en cours" to
+                "Jusqu'à ${DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(store.boostUntil).atZone(zone))}, " +
+                "tu reçois deux à trois rappels par heure. Ensuite, les rappels reprennent leur rythme habituel."
             Reminders.isPaused(store, now) -> "Rappels en pause" to
                 "Ils reprendront à ${DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(store.pausedUntil).atZone(zone))}."
             else -> "Rappels actifs" to
@@ -442,7 +479,7 @@ class MainActivity : Activity() {
                     else -> "Ils arrivent sous forme de notification."
                 }
         }
-        card.addView(ui.text(title, 16f, bold = true))
+        card.addView(ui.text(title, 16f, bold = true), ui.lp(top = 6f))
         card.addView(ui.text(body, 14f, ui.muted), ui.lp(top = 2f))
         if (Reminders.isPaused(store, now)) card.addView(ui.button("Reprendre", Ui.INK, filled = false) {
             store.pausedUntil = 0; Reminders.reschedule(this, newDraw = true); render()
@@ -487,8 +524,7 @@ class MainActivity : Activity() {
                 setOnLongClickListener { deleteCroix(c); true }
             }
             val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            texts.addView(ui.text(c.avoid, 17f, bold = true))
-            texts.addView(ui.text("→ ${c.instead}", 15f, ui.muted), ui.lp(top = 4f))
+            texts.addView(ui.impulseBlock(c))
             cardV.addView(texts, ui.lp(w = 0, weight = 1f))
             cardV.addView(Switch(this).apply {
                 isChecked = c.active
@@ -528,10 +564,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(ui.px(20f), ui.px(8f), ui.px(20f), 0)
         }
-        box.addView(ui.text("Ce que je veux éviter", 13f, ui.muted, bold = true))
+        box.addView(ui.label("Mon impulsion", ui.impulseC))
         val avoid = field("Ex. : me moquer de quelqu'un", c?.avoid ?: "")
         box.addView(avoid)
-        box.addView(ui.text("Ce que je fais à la place", 13f, ui.muted, bold = true), ui.lp(top = 12f))
+        box.addView(ui.label("Comment lutter", ui.fightC), ui.lp(top = 14f))
         val instead = field("Ex. : je pose une question sincère", c?.instead ?: "")
         box.addView(instead)
         box.addView(ui.text("Choisis quelque chose de concret, que tu peux faire en trois secondes : « je me tais et je souris », « je propose d'en reparler plus tard »…",
@@ -700,6 +736,8 @@ class MainActivity : Activity() {
                 setOnClickListener { store.intensity = i; changed() }
             }
         }))
+        main.addView(ui.text("Pour un moment difficile précis, le bouton « Mode intensif » de l'accueil donne deux à trois rappels par heure, le temps que tu choisis.",
+            13f, ui.muted), ui.lp(top = 8f))
         main.addView(ui.text("Quand ?", 14f, ui.muted, bold = true), ui.lp(top = 16f, bottom = 6f))
         val hours = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL }
         hours.addView(ui.text("De ", 16f))

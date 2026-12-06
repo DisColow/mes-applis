@@ -79,7 +79,7 @@ object Content {
 
     /** Rappels construits à partir d'une impulsion : plusieurs tournures, pour ne pas s'y habituer. */
     private fun specific(c: Croix): List<Msg> = listOf(
-        Msg("c${c.id}-0", watchTitle(c), "À la place, ${lowerFirst(c.instead)}", c.id),
+        Msg("c${c.id}-0", watchTitle(c), "Comment lutter : ${lowerFirst(c.instead)}", c.id),
         Msg("c${c.id}-1", watchTitle(c), "Si l'envie arrive, voici ton plan : ${lowerFirst(c.instead)}", c.id),
         Msg("c${c.id}-2", watchTitle(c), "Là, maintenant, rappelle-toi ce que tu fais à la place : ${lowerFirst(c.instead)}", c.id),
         Msg("c${c.id}-3", watchTitle(c), "Quand l'envie monte, tu sais quoi faire : ${lowerFirst(c.instead)}", c.id),

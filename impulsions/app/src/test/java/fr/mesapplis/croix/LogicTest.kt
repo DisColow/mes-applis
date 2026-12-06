@@ -218,4 +218,23 @@ class LogicTest {
         assertEquals(now, Content.REWORDED.values.toSet())
         assertTrue(Content.REWORDED.keys.none { it in now })
     }
+
+    @Test fun modeIntensifMemeHorsPlage() {
+        val rnd = Random(3)
+        // 23 h : hors de la plage 8 h – 22 h, mode intensif pendant 4 heures.
+        val start = at(2026, 12, 7, 23, 0)
+        val s = Planner.Settings(8 * 60, 22 * 60, 4, boostUntil = start + 4 * 3_600_000L)
+        var now = start; var last = 0L; var n = 0
+        while (true) {
+            val t = Planner.next(now, last, s, zone, rnd)
+            if (t >= s.boostUntil) break
+            assertTrue("au moins 15 min", last == 0L || t - last >= Planner.MIN_GAP)
+            n++; last = t; now = t
+        }
+        // Deux à trois par heure : une dizaine en 4 heures.
+        assertTrue("rappels pendant 4 h : $n", n in 6..14)
+        // Après le mode intensif, retour à la plage horaire normale.
+        val after = Planner.next(s.boostUntil, last, s, zone, rnd)
+        assertTrue(Planner.inWindow(after, s, zone))
+    }
 }
