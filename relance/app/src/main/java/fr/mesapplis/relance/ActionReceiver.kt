@@ -22,6 +22,7 @@ class RelanceApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifier.createChannels(this)
+        Morning.createChannels(this)
         Checks.schedule(this)
     }
 }

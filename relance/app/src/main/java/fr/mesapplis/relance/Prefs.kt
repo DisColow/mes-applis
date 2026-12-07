@@ -107,6 +107,58 @@ class Prefs(context: Context) {
         get() = sp.getLong("lastRun", 0)
         set(v) = sp.edit().putLong("lastRun", v).apply()
 
+    // --- Point du matin ---
+
+    var morningEnabled: Boolean
+        get() = sp.getBoolean("morningEnabled", true)
+        set(v) = sp.edit().putBoolean("morningEnabled", v).apply()
+
+    /** Plage du matin : le point s'affiche au premier déverrouillage entre ces deux heures. */
+    var morningFrom: String
+        get() = sp.getString("morningFrom", "5h")!!
+        set(v) = sp.edit().putString("morningFrom", v).apply()
+
+    var morningUntil: String
+        get() = sp.getString("morningUntil", "12h")!!
+        set(v) = sp.edit().putString("morningUntil", v).apply()
+
+    /** Jour (epochDay) où le point du matin a été lu jusqu'au bout. */
+    var morningDoneDay: Long
+        get() = sp.getLong("morningDoneDay", -1)
+        set(v) = sp.edit().putLong("morningDoneDay", v).apply()
+
+    /** Le point du matin est à l'écran (jusqu'à cette heure) : pas d'autre notification de Relance par-dessus. */
+    var briefShownUntil: Long
+        get() = sp.getLong("briefShownUntil", 0)
+        set(v) = sp.edit().putLong("briefShownUntil", v).apply()
+
+    // --- Dernières tâches connues (pour afficher le point du matin même sans réseau) ---
+
+    var tasksCacheTime: Long
+        get() = sp.getLong("tasksCacheTime", 0)
+        set(v) = sp.edit().putLong("tasksCacheTime", v).apply()
+
+    @Synchronized
+    fun saveTasks(tasks: List<GTask>) {
+        val arr = JSONArray()
+        tasks.forEach {
+            arr.put(JSONObject().put("listId", it.listId).put("listTitle", it.listTitle).put("id", it.id)
+                .put("title", it.title).put("notes", it.notes).put("due", it.due?.toString() ?: ""))
+        }
+        sp.edit().putString("tasksCache", arr.toString()).apply()
+        tasksCacheTime = System.currentTimeMillis()
+    }
+
+    @Synchronized
+    fun cachedTasks(): List<GTask> {
+        val arr = JSONArray(sp.getString("tasksCache", "[]"))
+        return (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            GTask(o.getString("listId"), o.optString("listTitle"), o.getString("id"), o.optString("title"),
+                o.optString("notes"), o.optString("due").takeIf { d -> d.isNotEmpty() }?.let { d -> java.time.LocalDate.parse(d) })
+        }
+    }
+
     var lastCalendarCheck: Long
         get() = sp.getLong("lastCalendarCheck", 0)
         set(v) = sp.edit().putLong("lastCalendarCheck", v).apply()

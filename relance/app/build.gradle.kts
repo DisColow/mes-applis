@@ -11,8 +11,8 @@ android {
         applicationId = "fr.mesapplis.relance"
         minSdk = 29
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.4.1"
+        versionCode = 7
+        versionName = "1.5"
     }
 
     // Clé de signature fixe, versionnée avec l'appli : l'empreinte SHA-1 ne change jamais,
@@ -43,10 +43,23 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Les captures d'écran (Robolectric, gros téléchargement) seulement sur demande.
+            if (System.getenv("PREVIEW") != "1") it.exclude("**/PreviewTest*")
+            // Miroir Maven facultatif pour le moteur Android de Robolectric (si Maven Central refuse).
+            System.getenv("ROBOLECTRIC_REPO")?.let { url -> it.systemProperty("robolectric.dependency.repo.url", url) }
+        }
+    }
 }
 
 dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.android.gms:play-services-auth:21.2.0")
     testImplementation("junit:junit:4.13.2")
+    // org.json réel pour les tests sur PC (celui d'android.jar n'est qu'une coquille vide).
+    testImplementation("org.json:json:20240303")
+    // Captures d'écran rendues sur PC (test lancé seulement avec PREVIEW=1).
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

@@ -4,4 +4,10 @@
         <item name="android:colorPrimary">#3F51B5</item>
         <item name="android:statusBarColor">#3F51B5</item>
     </style>
+
+    <style name="BriefTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#241B4F</item>
+        <item name="android:statusBarColor">#241B4F</item>
+        <item name="android:navigationBarColor">#F39A6B</item>
+    </style>
 </resources>

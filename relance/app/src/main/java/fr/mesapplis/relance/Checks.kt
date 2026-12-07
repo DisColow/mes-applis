@@ -97,6 +97,7 @@ object Checks {
         val prefs = Prefs(ctx)
         val api = GoogleAuth.api(ctx)
         val all = api.allOpenTasks()
+        prefs.saveTasks(all)
         Notifier.cancelAuth(ctx)
         Sync.checkLinkedTasks(ctx, api, all)
         val tasks = inChosenLists(prefs, all)
@@ -143,6 +144,8 @@ object Checks {
         prefs.lastRun = now
         if (prefs.askEvents) runCatching { checkEvents(ctx) }
         if (busyReason(ctx) != null) return
+        // Pas de notification de Relance par-dessus le point du matin quand il est à l'écran.
+        if (prefs.briefShownUntil > now) return
 
         val slot = prefs.remindTasks && prefs.tasksConnected && slotDue(prefs)
         val nag = nagDue(prefs, now)
@@ -177,6 +180,7 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     override suspend fun doWork(): Result {
         Checks.runAll(applicationContext)
         runCatching { Scheduler.schedule(applicationContext) }
+        Morning.ensure(applicationContext)
         return Result.success()
     }
 }

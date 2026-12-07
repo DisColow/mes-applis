@@ -93,6 +93,21 @@ class LogicTest {
     }
 
     @Test
+    fun morning() {
+        val d = LocalDate.of(2026, 12, 7)
+        val from = LocalTime.of(5, 0)
+        val until = LocalTime.of(12, 0)
+        assertEquals(false, Logic.morningPending(d.atTime(4, 59), from, until, -1))
+        assertEquals(true, Logic.morningPending(d.atTime(7, 30), from, until, -1))
+        assertEquals(true, Logic.morningPending(d.atTime(7, 30), from, until, d.minusDays(1).toEpochDay()))
+        assertEquals(false, Logic.morningPending(d.atTime(7, 30), from, until, d.toEpochDay()))
+        assertEquals(false, Logic.morningPending(d.atTime(12, 0), from, until, -1))
+        assertEquals(15, Logic.readingSeconds(0))
+        assertEquals(30, Logic.readingSeconds(10))
+        assertEquals(90, Logic.readingSeconds(100))
+    }
+
+    @Test
     fun rotate() {
         val items = listOf("a", "b", "c", "d", "e")
         assertEquals(listOf("a", "b", "c"), Logic.rotate(items, 0, 3))

@@ -94,6 +94,13 @@ object Logic {
         }
     }
 
+    /** Le point du matin est-il à montrer maintenant ? (dans la plage du matin, pas encore lu aujourd'hui) */
+    fun morningPending(now: LocalDateTime, from: LocalTime, until: LocalTime, doneDay: Long): Boolean =
+        now.toLocalDate().toEpochDay() != doneDay && inDay(now.toLocalTime(), from, until)
+
+    /** Temps minimum de lecture du point du matin : 10 s + 2 s par élément, entre 15 et 90 s. */
+    fun readingSeconds(items: Int): Int = (10 + 2 * items).coerceIn(15, 90)
+
     /** Plafond de notifications de tâches affichées en même temps (Android en accepte ~50 par appli). */
     const val MAX_TASK_NOTIFS = 40
 

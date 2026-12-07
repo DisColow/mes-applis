@@ -115,6 +115,42 @@ class MainActivity : Activity() {
             })
         }
 
+        // Point du matin
+        section("Point du matin")
+        root.addView(text("Le matin, au premier déverrouillage, toute ta journée s'affiche en plein écran : " +
+            "rendez-vous, bilans en attente et toutes tes tâches. Pour le fermer, il faut le faire défiler jusqu'en bas " +
+            "et prendre quelques secondes pour le lire.", 13f, color = Color.GRAY))
+        root.addView(check("Afficher mon point du matin", prefs.morningEnabled) {
+            prefs.morningEnabled = it
+            if (it) Morning.ensure(this) else stopService(Intent(this, MorningService::class.java))
+            Scheduler.schedule(this)
+        })
+        val mFrom = EditText(this).apply { setText(Logic.formatTime(Morning.from(prefs))); hint = "5h" }
+        val mUntil = EditText(this).apply { setText(Logic.formatTime(Morning.until(prefs))); hint = "12h" }
+        root.addView(row(text("Au premier déverrouillage entre ", 14f), mFrom, text(" et ", 14f), mUntil))
+        root.addView(row(
+            button("Enregistrer") {
+                prefs.morningFrom = Logic.formatTime(Logic.parseTime(mFrom.text.toString(), java.time.LocalTime.of(5, 0)))
+                prefs.morningUntil = Logic.formatTime(Logic.parseTime(mUntil.text.toString(), java.time.LocalTime.of(12, 0)))
+                Scheduler.schedule(this)
+                Morning.ensure(this)
+                toast("Point du matin : ${prefs.morningFrom} – ${prefs.morningUntil}")
+                render()
+            },
+            button("Voir mon point") { startActivity(Intent(this, BriefActivity::class.java)) },
+        ))
+        if (Morning.canOverlay(this)) root.addView(text("✅ Il peut s'ouvrir tout seul", 14f))
+        else {
+            root.addView(text("Pour qu'il s'ouvre tout seul au déverrouillage, autorise Relance à « s'afficher " +
+                "par-dessus les autres applis ». Sinon, tu auras seulement une notification à toucher.", 13f, color = Color.DKGRAY))
+            root.addView(button("Autoriser l'affichage par-dessus les autres applis") {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:$packageName")))
+            })
+        }
+        if (prefs.morningDoneDay == LocalDate.now().toEpochDay())
+            root.addView(text("Point d'aujourd'hui lu ✓", 13f, color = Color.GRAY))
+
         // Quand me déranger
         section("Quand me déranger")
         val reason = Checks.busyReason(this)
@@ -245,7 +281,9 @@ class MainActivity : Activity() {
             val result = runCatching {
                 val api = GoogleAuth.api(this)
                 val lists = api.lists()
-                lists to lists.flatMap { (id, title) -> api.openTasks(id, title) }
+                val all = lists.flatMap { (id, title) -> api.openTasks(id, title) }
+                prefs.saveTasks(all)
+                lists to all
             }
             main.post { if (box == tasksBox) showTasks(box, result) }
         }

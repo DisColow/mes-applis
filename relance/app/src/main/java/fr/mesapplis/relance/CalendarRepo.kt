@@ -115,6 +115,46 @@ object CalendarRepo {
         return null
     }
 
+    /** Un rendez-vous de la journée, pour le point du matin. */
+    data class DayEvent(val title: String, val begin: Long, val end: Long, val allDay: Boolean)
+
+    /** Les rendez-vous d'aujourd'hui (agendas surveillés), y compris ceux sur toute la journée. */
+    fun todayEvents(ctx: Context, prefs: Prefs, day: java.time.LocalDate = java.time.LocalDate.now()): List<DayEvent> {
+        if (!hasPermission(ctx)) return emptyList()
+        val ids = watchedIds(ctx, prefs)
+        val zone = java.time.ZoneId.systemDefault()
+        val start = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val uri = Instances.CONTENT_URI.buildUpon().also {
+            ContentUris.appendId(it, start - 24 * 3600_000L)
+            ContentUris.appendId(it, end + 24 * 3600_000L)
+        }.build()
+        val out = mutableListOf<DayEvent>()
+        ctx.contentResolver.query(
+            uri,
+            arrayOf(Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.CALENDAR_ID,
+                Instances.SELF_ATTENDEE_STATUS, Instances.STATUS),
+            null, null, Instances.BEGIN,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                if (c.getLong(4) !in ids) continue
+                if (c.getInt(5) == Attendees.ATTENDEE_STATUS_DECLINED) continue
+                if (!c.isNull(6) && c.getInt(6) == Events.STATUS_CANCELED) continue
+                val allDay = c.getInt(3) == 1
+                val b = c.getLong(1)
+                val e = c.getLong(2)
+                val inDay = if (allDay) {
+                    // Les événements « journée entière » sont rangés en heure UTC.
+                    val first = java.time.Instant.ofEpochMilli(b).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                    val last = java.time.Instant.ofEpochMilli(e - 1).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                    !day.isBefore(first) && !day.isAfter(last)
+                } else b < end && e > start
+                if (inDay) out += DayEvent(c.getString(0)?.takeIf { it.isNotBlank() } ?: "(Sans titre)", b, e, allDay)
+            }
+        }
+        return out.sortedWith(compareBy({ !it.allDay }, { it.begin }))
+    }
+
     /** Heure de fin du prochain événement qui se termine après [now] (dans les 24 h), ou null. */
     fun nextEnd(ctx: Context, now: Long, calendarIds: Set<Long>): Long? {
         if (!hasPermission(ctx) || calendarIds.isEmpty()) return null

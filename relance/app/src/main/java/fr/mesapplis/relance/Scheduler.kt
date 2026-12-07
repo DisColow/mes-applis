@@ -49,6 +49,8 @@ object Scheduler {
         // Prochaine insistance.
         // (déjà dépassée = on attend d'être libre : fin d'événement ou début de journée, comptés ci-dessus)
         if (prefs.nagHours > 0) (prefs.lastNag + prefs.nagHours * 3600_000L).takeIf { it > now }?.let { candidates += it }
+        // Début de la plage du matin (attente du premier déverrouillage).
+        Morning.nextStart(ctx, now)?.let { candidates += it }
         // Questions remises à plus tard.
         prefs.snoozed().map { it.askAt }.filter { it > now }.minOrNull()?.let { candidates += it }
 
@@ -78,6 +80,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 Checks.runAll(app)
             } finally {
                 runCatching { Scheduler.schedule(app) }
+                Morning.ensure(app)
                 pending.finish()
             }
         }

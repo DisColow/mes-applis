@@ -42,8 +42,42 @@ enchaînées, les deux questions arrivent à la fin de la seconde ; une relance 
 un rendez-vous arrive quand il se termine ; ce qui tombe le soir arrive le lendemain matin.
 Les boutons « Revoir les événements » et « Me relancer maintenant » de l'appli, eux, agissent tout de suite.
 
+<img src="docs/accueil.png" width="300" alt="L'écran principal de Relance">
+
 L'écran de l'appli montre aussi tes tâches (en retard / aujourd'hui / à venir) avec les mêmes boutons,
 l'historique de tes réponses, et les réglages : agendas surveillés, heures de relance, nombre de jours « à venir ».
+
+## Le point du matin
+
+Le matin, **la première fois que tu déverrouilles ton téléphone** (entre 5h et 12h par défaut), toute ta
+journée s'affiche **en plein écran** : tes rendez-vous du jour, les bilans en attente, et **toutes** tes tâches
+(en retard, aujourd'hui, cette semaine, plus tard, sans date).
+
+<p>
+<img src="docs/matin-haut.png" width="300" alt="Le point du matin, en haut : agenda, bilans en attente, tâches en retard">
+<img src="docs/matin-bas.png" width="300" alt="Le point du matin, en bas : cette semaine, plus tard, sans date, et le bouton J'ai tout lu">
+</p>
+
+**Pour le fermer, il faut l'avoir lu** : le bouton *J'ai tout lu ✓* ne s'active qu'une fois la page
+**défilée jusqu'en bas** et après un **temps de lecture** (10 s + 2 s par élément, entre 15 et 90 s), qui ne
+s'écoule que quand la page est à l'écran. Avant ça, *Retour* ne fait rien, et si tu en sors avec le bouton
+*Accueil*, il revient (3 fois au plus ; ensuite il attend ton prochain déverrouillage). Tant qu'il n'est pas lu,
+il revient à chaque déverrouillage jusqu'à la fin de la plage du matin.
+
+Pour qu'il s'ouvre tout seul, autorise Relance à **« s'afficher par-dessus les autres applis »** (bouton dans
+l'appli, section *Point du matin*). Sans cette autorisation, Android ne permet qu'une notification à toucher.
+Pendant la plage du matin, tant que le point n'est pas lu, une petite notification discrète
+*« Point du matin prêt »* indique que l'appli attend ton déverrouillage (Android l'exige pour pouvoir le détecter).
+
+**Bon voisinage avec Impulsions** (et toute appli qui ouvre un écran d'elle-même) :
+- le point ne repasse devant que si **toi** tu l'as quitté (bouton Accueil) : quand un rappel d'Impulsions
+  s'ouvre par-dessus, Android ne le signale pas comme un départ, donc le point attend sagement en dessous
+  et tu le retrouves en fermant le rappel ;
+- son temps de lecture est en pause tant qu'il est caché par un autre écran ;
+- il attend ~1 s après le déverrouillage, ne fait **aucun son**, ne s'ouvre jamais pendant un appel, et
+  Relance n'envoie aucune autre notification tant qu'il est affiché ;
+- si un rappel d'Impulsions était déjà à l'écran au moment du déverrouillage, le point s'ouvre par-dessus ;
+  le rappel reste en dessous, et tu le retrouves en fermant le point.
 
 ## Comment ça marche
 
@@ -104,5 +138,9 @@ Pas besoin de copier de clé ou d'identifiant dans l'appli : Google reconnaît l
   à chaque compilation (nécessaire pour Google Tasks et pour installer les mises à jour par-dessus).
   Ne la change pas, sinon il faudra mettre à jour la SHA-1 dans Google Cloud et réinstaller l'appli.
 - Tests : `./gradlew testDebugUnitTest` · APK : `./gradlew assembleRelease`
+- Captures d'écran du README (rendues sur PC avec Robolectric, journée fictive) :
+  `PREVIEW=1 ./gradlew testDebugUnitTest --tests '*PreviewTest*'` → `app/build/preview/`, à copier dans `docs/`.
+  Si Maven Central refuse le téléchargement (erreur 429), ajouter
+  `ROBOLECTRIC_REPO=https://maven-central.storage-download.googleapis.com/maven2`.
 - L'APK est compilé et publié automatiquement par `.github/workflows/relance-android.yml`
   à chaque modification du dossier `relance/`.
