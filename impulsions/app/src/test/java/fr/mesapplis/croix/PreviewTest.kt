@@ -202,12 +202,23 @@ class PreviewTest {
         }
     }
 
-    @Test fun reparer() {
+    @Test fun reparer() = reparer("reparer", 0)
+    @Test fun reparerSuite() = reparer("reparer-suite", 640)
+
+    private fun reparer(name: String, scrollDp: Int) {
         RepairActivity.testStep = 1
-        shoot("reparer", RepairActivity::class.java) { a ->
+        shoot(name, RepairActivity::class.java) { a ->
             val e = all(a.window.decorView) { it is EditText }.map { it as EditText }
             e[0].setText("Léa")
             e[1].setText("ma blague sur ta coupe de cheveux")
+            if (scrollDp > 0) {
+                val r = a.window.decorView
+                val dm = a.resources.displayMetrics
+                r.measure(View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY))
+                r.layout(0, 0, dm.widthPixels, dm.heightPixels)
+                (find(r) { it is android.widget.ScrollView } as android.widget.ScrollView).scrollTo(0, (scrollDp * dm.density).toInt())
+            }
         }
     }
 

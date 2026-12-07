@@ -24,7 +24,7 @@ sans répondre, on maintient le **bouton pause** du logo (voir plus bas).
 > range son contenu sous des étiquettes : « Mon impulsion », « Comment lutter ». Depuis la 1.9, ces étiquettes sont aussi
 > sur l'accueil, la liste des impulsions, la Pause et le widget, et un bouton « Mode intensif » multiplie les rappels
 > pendant 1, 2 ou 4 heures. Depuis la 2.0, l'appli a son nouveau logo, et depuis la 2.1 on ferme le plein écran
-> en maintenant le bouton pause du logo.
+> en maintenant le bouton pause du logo. La 2.2 rend l'écran Réparer plus explicite.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -119,7 +119,7 @@ les moments à risque et les autorisations. Chaque sujet répond à trois questi
 - **Essayer la Pause**, **Essayer un rappel plein écran**, **Voir mes impulsions**, **Ouvrir le carnet**…
 
 On y accède par le bouton **?** en haut des écrans, les liens « ⓘ Comment ça marche ? » des réglages,
-« Pourquoi cet écran ? » sur le rappel plein écran, et « Comment bien s'excuser ? » sur l'écran Réparer.
+« Pourquoi cet écran ? » sur le rappel plein écran, et « En savoir plus dans le guide » sur l'écran Réparer.
 
 ### La barre de navigation
 
@@ -246,12 +246,14 @@ La Pause s'ouvre depuis l'accueil, et surtout en un geste depuis :
 <p>
 <img src="docs/derapage.png" width="260" alt="Noter un dérapage">
 <img src="docs/reparer.png" width="260" alt="Réparer">
+<img src="docs/reparer-suite.png" width="260" alt="Réparer, suite : le message d'excuse">
 </p>
 
 - **Noter** (dix secondes) : quelle impulsion, ce qui a joué (fatigue, faim, énervement, ennui, pour faire rire, en groupe,
   alcool, stress, réseaux, traitement oublié), et deux mots pour soi. Le ton est volontairement sans jugement.
-- **Réparer** : quelques conseils (le plus tôt est le mieux ; pas de « mais » ; parler de ce que l'autre a ressenti,
-  pas de son TDAH ; court et sincère), puis un **message d'excuse préparé** à partir du prénom et de ce qui a été dit,
+- **Réparer** : une phrase explique ce que veut dire « réparer », puis une carte « Comment bien s'excuser » donne
+  quatre conseils, chacun avec un titre et un exemple (s'excuser vite ; ne pas dire « pardon, mais… » ; parler de ce que
+  la personne a ressenti, pas de son TDAH ; faire court et sincère). Ensuite, un **message d'excuse préparé** à partir du prénom et de ce qui a été dit,
   à modifier avec ses propres mots, à **envoyer** (n'importe quelle messagerie) ou **copier**, ou à garder comme antisèche pour le dire en face.
 - **Pas maintenant ?** Un rappel dans 1 h, ce soir ou demain matin.
 - **C'est réparé** : le dérapage passe en violet dans le carnet.

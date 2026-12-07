@@ -169,15 +169,22 @@ object Content {
     fun apology(name: String, what: String): String {
         val who = name.trim().ifEmpty { "" }
         val hello = if (who.isEmpty()) "" else "$who, "
-        val fact = what.trim().ifEmpty { "ce que j'ai dit tout à l'heure" }
+        val fact = lowerFirst(what.trim().trimEnd('.', '!', ' ')).ifEmpty { "ce que j'ai dit tout à l'heure" }
         return "${hello}je repense à $fact. C'était blessant et tu ne méritais pas ça. " +
             "Je te demande pardon. Je fais attention à ne pas recommencer."
     }
 
-    val REPAIR_TIPS = listOf(
-        "Le plus tôt est le mieux, mais il n'est jamais trop tard.",
-        "N'ajoute pas de « mais » : « pardon, mais… » annule l'excuse.",
-        "Parle de ce que l'autre a ressenti, pas de ton TDAH. Il explique ton comportement, mais il ne s'excuse pas à ta place. Tu pourras en parler plus tard si c'est utile.",
-        "Inutile d'en faire trop : une excuse courte et sincère, c'est parfait.",
+    /** Conseils pour s'excuser : un titre court, puis une explication avec un exemple. */
+    val REPAIR_TIPS: List<Pair<String, String>> = listOf(
+        "Excuse-toi vite" to
+            "Le jour même, c'est l'idéal. Mais même plusieurs jours après, une excuse fait encore du bien : il n'est jamais trop tard.",
+        "Ne dis pas « pardon, mais… »" to
+            "Tout ce qui vient après le « mais » sonne comme une justification, et la personne n'entend plus l'excuse. " +
+            "Dis plutôt : « Pardon pour ce que j'ai dit. » et arrête-toi là.",
+        "Parle de ce que la personne a ressenti" to
+            "Par exemple : « Ça a dû te vexer devant tout le monde. » Ne commence pas par ton TDAH : il aide à comprendre " +
+            "pourquoi ça arrive, mais ce n'est pas une excuse. Si tu veux lui en parler, fais-le plus tard, à un autre moment.",
+        "Fais court et sincère" to
+            "Trois phrases suffisent : ce que tu as dit, le fait que tu le regrettes, et que tu vas faire attention.",
     )
 }

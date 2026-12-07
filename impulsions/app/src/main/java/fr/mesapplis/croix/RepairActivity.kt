@@ -126,22 +126,27 @@ class RepairActivity : Activity() {
         val e = entry ?: return
         col.removeAllViews()
         col.addView(ui.text("Réparer", 30f, bold = true), ui.lp(top = 8f))
-        col.addView(ui.text("Les gens oublient vite la phrase de travers. Ils se souviennent de la personne qui est " +
-            "revenue en parler.", 16f, ui.muted), ui.lp(top = 6f))
-        col.addView(ui.text("ⓘ  Comment bien s'excuser ?", 14f, Ui.INK, bold = true).apply {
-            setPadding(0, ui.px(8f), 0, 0)
-            setOnClickListener { startActivity(Intent(this@RepairActivity, GuideActivity::class.java).putExtra("topic", Guide.REPARER)) }
-        })
+        col.addView(ui.text("Réparer, c'est retourner voir la personne que tu as blessée pour t'excuser. Une phrase " +
+            "blessante s'oublie vite ; ce dont les gens se souviennent, c'est que tu as pris la peine d'en reparler.",
+            16f, ui.muted), ui.lp(top = 6f))
 
         val tips = ui.card()
-        Content.REPAIR_TIPS.forEach { t ->
-            tips.addView(ui.text("•  $t", 15f).apply { setPadding(0, ui.px(3f), 0, ui.px(3f)) })
+        tips.addView(ui.label("Comment bien s'excuser", Ui.REPAIR))
+        Content.REPAIR_TIPS.forEachIndexed { i, (title, body) ->
+            tips.addView(ui.text("${i + 1}. $title", 16f, bold = true), ui.lp(top = if (i == 0) 10f else 14f))
+            tips.addView(ui.text(body, 15f, ui.muted), ui.lp(top = 3f))
         }
+        tips.addView(ui.text("ⓘ  En savoir plus dans le guide", 14f, Ui.INK, bold = true).apply {
+            setPadding(0, ui.px(14f), 0, ui.px(2f))
+            setOnClickListener { startActivity(Intent(this@RepairActivity, GuideActivity::class.java).putExtra("topic", Guide.REPARER)) }
+        })
         col.addView(tips, ui.lp(top = 16f))
 
-        col.addView(ui.sectionTitle("Ton message"))
-        val who = edit("À qui ? (prénom)")
-        val what = edit("Ce que tu as dit, en quelques mots").apply { setText(e.note) }
+        col.addView(ui.sectionTitle("Ton message d'excuse"))
+        col.addView(ui.text("Remplis les deux cases : Impulsions écrit un message d'excuse, que tu pourras ensuite modifier.",
+            14f, ui.muted), ui.lp(bottom = 8f))
+        val who = edit("À qui t'excuses-tu ? (prénom)")
+        val what = edit("Ce que tu as dit ou fait (ex. : ma blague sur ta coupe)")
         val msg = edit("", 4)
         var touched = false
         fun regen() { if (!touched) msg.setText(Content.apology(who.text.toString(), what.text.toString())) }
@@ -156,7 +161,7 @@ class RepairActivity : Activity() {
         msg.setOnFocusChangeListener { _, f -> if (f) touched = true }
         col.addView(who)
         col.addView(what, ui.lp(top = 8f))
-        col.addView(ui.text("Modifie-le avec tes mots : il doit sonner comme toi.", 13f, ui.muted), ui.lp(top = 12f, bottom = 4f))
+        col.addView(ui.text("Voici le message proposé. Change-le avec tes mots, pour qu'il sonne comme toi.", 13f, ui.muted), ui.lp(top = 12f, bottom = 4f))
         col.addView(msg)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
@@ -172,7 +177,7 @@ class RepairActivity : Activity() {
         col.addView(ui.text("C'est encore mieux de le dire en face : le message peut alors te servir d'antisèche.", 13f, ui.muted),
             ui.lp(top = 8f))
 
-        col.addView(ui.sectionTitle("Pas le bon moment ? Choisis quand y repenser"))
+        col.addView(ui.sectionTitle("Pas le bon moment ? Impulsions te le rappellera"))
         val zone = ZoneId.systemDefault()
         val now = Reminders.now()
         val tonight = Planner.nextAt(now, store.endMin - 60, zone)
