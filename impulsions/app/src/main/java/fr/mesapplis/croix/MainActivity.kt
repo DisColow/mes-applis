@@ -179,7 +179,7 @@ class MainActivity : Activity() {
 
     private fun header(title: String, sub: String? = null, help: String? = "") {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL }
-        row.addView(InkWaveView(this), LinearLayout.LayoutParams(ui.px(30f), ui.px(30f)))
+        row.addView(ui.logo(), LinearLayout.LayoutParams(ui.px(34f), ui.px(34f)))
         row.addView(ui.text(title, 26f, bold = true).apply { setPadding(ui.px(10f), 0, 0, 0) }, ui.lp(w = 0, weight = 1f))
         if (help != null) row.addView(helpButton(help.ifEmpty { null }), LinearLayout.LayoutParams(ui.px(40f), ui.px(40f)))
         page.addView(row, ui.lp(top = 4f))
@@ -207,7 +207,7 @@ class MainActivity : Activity() {
         }
         when (intro) {
             0 -> {
-                page.addView(InkWaveView(this, Ui.INK, ui.inkSoft), LinearLayout.LayoutParams(ui.px(150f), ui.px(150f)).apply {
+                page.addView(ui.logo(), LinearLayout.LayoutParams(ui.px(160f), ui.px(160f)).apply {
                     gravity = Gravity.CENTER_HORIZONTAL; topMargin = ui.px(36f)
                 })
                 page.addView(ui.text("Bienvenue dans Impulsions", 28f, bold = true).apply { gravity = Gravity.CENTER }, ui.lp(top = 28f))
@@ -354,7 +354,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setOnClickListener { tab = 1; render() }
         }
-        day.addView(InkWaveView(this, Ui.INK, ui.inkSoft), LinearLayout.LayoutParams(ui.px(76f), ui.px(76f)))
+        day.addView(ui.logo(), LinearLayout.LayoutParams(ui.px(72f), ui.px(72f)))
         val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.px(16f), 0, 0, 0) }
         if (c != null) t.addView(ui.impulseBlock(c, avoidSp = 18f, first = "Mon impulsion du jour"))
         else {

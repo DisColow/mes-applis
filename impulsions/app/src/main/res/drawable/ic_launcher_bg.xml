@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Couleur peau claire : la main. -->
+<!-- Le bleu sarcelle du fond du logo : il prolonge le cercle jusqu'aux bords de l'icône. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#F6E3D3" />
+    <solid android:color="#133843" />
 </shape>

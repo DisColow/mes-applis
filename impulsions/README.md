@@ -1,5 +1,7 @@
 # Impulsions
 
+<img src="docs/logo.png" width="140" alt="Logo d'Impulsions">
+
 **Impulsions** est une appli Android pour les personnes impulsives (TDAH ou pas) qui veulent arrêter un comportement
 qui blesse les autres : se moquer, dire quelque chose de blessant, répondre sous le coup de l'énervement,
 couper la parole…
@@ -7,16 +9,21 @@ couper la parole…
 L'idée de départ, c'est la **petite croix au stylo sur la main** pour se souvenir de quelque chose.
 Impulsions, c'est cette croix, mais qui ne s'efface pas, et surtout **qui ne devient pas invisible** au bout de trois jours.
 
-Le symbole de l'appli est une **vague** : une grande vague (l'envie qui monte, puis redescend toute seule si on la
-laisse passer) au-dessus d'une petite vague calme. Pendant la Pause, la grande vague monte et descend au rythme de
-la respiration.
+Le **logo** : une main ouverte qui porte une jeune pousse, un bouton pause et des ondes qui s'apaisent, sur un cercle
+bleu sarcelle. On le retrouve sur l'icône de l'appli, en haut des écrans, sur le widget et sur le rappel plein écran ;
+sa silhouette blanche sert d'icône aux notifications et à la tuile.
+
+<img src="docs/icone.png" width="420" alt="L'icône sur un écran d'accueil (ronde, carrée arrondie, monochrome)">
+
+La **vague** reste le geste de l'appli : pendant la Pause, elle monte et descend au rythme de la respiration, et on garde
+le doigt dessus pour fermer un rappel plein écran.
 
 > Depuis la version 1.4, tous les textes de l'appli sont rédigés en phrases complètes, et la barre de navigation
 > a des icônes. Depuis la 1.5, chaque rappel nomme en titre l'impulsion à surveiller.
 > Depuis la 1.6, le symbole de l'appli est une vague, et non plus une croix. Depuis la 1.8, le rappel plein écran
 > range son contenu sous des étiquettes : « Mon impulsion », « Comment lutter ». Depuis la 1.9, ces étiquettes sont aussi
 > sur l'accueil, la liste des impulsions, la Pause et le widget, et un bouton « Mode intensif » multiplie les rappels
-> pendant 1, 2 ou 4 heures.
+> pendant 1, 2 ou 4 heures. Depuis la 2.0, l'appli a son nouveau logo.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -347,7 +354,7 @@ impulsions/
 │   ├── RepairActivity.kt       noter un dérapage, réparer
 │   ├── CroixWidget.kt          widget
 │   ├── PauseTile.kt            tuile des réglages rapides
-│   └── Ui.kt                   couleurs, vague au stylo (le symbole), graphiques
+│   └── Ui.kt                   couleurs, logo, étiquettes, vague au stylo, graphiques
 └── app/src/test/…              LogicTest (tirage, choix des rappels, stats), PreviewTest (captures)
 ```
 

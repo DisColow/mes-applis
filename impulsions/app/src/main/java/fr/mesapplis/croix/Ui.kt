@@ -150,6 +150,13 @@ class Ui(val ctx: Context) {
         addView(text(c.instead, insteadSp, insteadColor), lp(top = 3f))
     }
 
+    /** Le logo de l'appli (le cercle sarcelle : la main, la pousse et le bouton pause). */
+    fun logo() = android.widget.ImageView(ctx).apply {
+        setImageResource(R.drawable.logo)
+        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        contentDescription = "Impulsions"
+    }
+
     fun sectionTitle(s: String) = text(s.uppercase(), 12f, muted, bold = true).apply {
         letterSpacing = 0.08f
         setPadding(px(4f), px(20f), 0, px(8f))

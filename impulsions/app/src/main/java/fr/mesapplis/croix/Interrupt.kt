@@ -245,7 +245,7 @@ class InterruptActivity : Activity() {
         ui.keepClearOfBars(root)
 
         col.addView(View(this), ui.lp(h = 0, weight = 1f))
-        col.addView(InkWaveView(this, Color.WHITE), LinearLayout.LayoutParams(ui.px(64f), ui.px(64f)))
+        col.addView(ui.logo(), LinearLayout.LayoutParams(ui.px(72f), ui.px(72f)))
         val title = intent.getStringExtra("title") ?: "Petit rappel"
         val body = intent.getStringExtra("body") ?: ""
         val c = store.croixById(intent.getLongExtra("croix", -1L).takeIf { it >= 0 })

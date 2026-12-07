@@ -242,7 +242,7 @@ class PreviewTest {
             }
             val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             head.addView(ImageView(ctx).apply {
-                setImageBitmap(InkWave.bitmap(ui.px(22f), android.graphics.Color.WHITE, Ui.INK))
+                setImageResource(R.drawable.logo)
             }, LinearLayout.LayoutParams(ui.px(22f), ui.px(22f)))
             head.addView(ui.text("Impulsions  •  maintenant", 12f, 0xFF5F6368.toInt()).apply { setPadding(ui.px(8f), 0, 0, 0) })
             card.addView(head)
