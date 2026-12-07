@@ -15,15 +15,16 @@ sa silhouette blanche sert d'icône aux notifications et à la tuile.
 
 <img src="docs/icone.png" width="420" alt="L'icône sur un écran d'accueil (ronde, carrée arrondie, monochrome)">
 
-La **vague** reste le geste de l'appli : pendant la Pause, elle monte et descend au rythme de la respiration, et on garde
-le doigt dessus pour fermer un rappel plein écran.
+La **vague** reste dans la Pause : elle monte et descend au rythme de la respiration. Pour fermer un rappel plein écran
+sans répondre, on maintient le **bouton pause** du logo (voir plus bas).
 
 > Depuis la version 1.4, tous les textes de l'appli sont rédigés en phrases complètes, et la barre de navigation
 > a des icônes. Depuis la 1.5, chaque rappel nomme en titre l'impulsion à surveiller.
 > Depuis la 1.6, le symbole de l'appli est une vague, et non plus une croix. Depuis la 1.8, le rappel plein écran
 > range son contenu sous des étiquettes : « Mon impulsion », « Comment lutter ». Depuis la 1.9, ces étiquettes sont aussi
 > sur l'accueil, la liste des impulsions, la Pause et le widget, et un bouton « Mode intensif » multiplie les rappels
-> pendant 1, 2 ou 4 heures. Depuis la 2.0, l'appli a son nouveau logo.
+> pendant 1, 2 ou 4 heures. Depuis la 2.0, l'appli a son nouveau logo, et depuis la 2.1 on ferme le plein écran
+> en maintenant le bouton pause du logo.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -169,6 +170,7 @@ il doit être concret et faisable en trois secondes (« je me tais et je souris 
 <img src="docs/plein-ecran-1-decompte.png" width="230" alt="Plein écran : décompte">
 <img src="docs/plein-ecran-2-reponse.png" width="230" alt="Plein écran : répondre">
 <img src="docs/plein-ecran-3-defi.png" width="230" alt="Plein écran : avec un petit défi">
+<img src="docs/plein-ecran-4-fermeture.png" width="230" alt="Plein écran : maintenir pour fermer">
 </p>
 
 Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouillé : il allume l'écran) avec un petit **carillon** de deux notes.
@@ -178,7 +180,9 @@ Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouill�
   et parfois **Le mot du moment** (bleu) pour un petit défi, une question ou un progrès de la semaine.
 - **Impossible de le fermer pendant 10 secondes** (5, 10, 20 ou 30, au choix) : le bouton « retour » ne fait rien,
   les boutons sont grisés, un décompte invite à respirer une fois.
-- Ensuite : **J'ai tenu bon**, **J'ai dérapé**, ou **garder le doigt sur la vague** une seconde et demie pour fermer.
+- Ensuite : **J'ai tenu bon**, **J'ai dérapé**, ou **maintenir le bouton « Maintiens pour fermer »** une seconde et demie pour fermer sans répondre :
+  les deux barres saumon du logo sur un rond sarcelle ; un anneau vert en fait le tour et la pilule se remplit
+  pendant qu'on appuie, puis une petite vibration confirme.
   Ce geste est voulu : c'est le même que toucher son bracelet.
 - **Garde-fous**, pour ne pas finir par désinstaller l'appli :
   - jamais pendant un **appel téléphonique** (c'est alors une simple notification) ;
@@ -234,7 +238,7 @@ La Pause s'ouvre depuis l'accueil, et surtout en un geste depuis :
 
 - la **tuile « Pause »** des réglages rapides (glisser deux fois du haut de l'écran, ✎, puis ajouter la tuile Pause) ;
   elle marche même téléphone verrouillé ;
-- le **widget** (toucher la vague ou le bouton Pause) ;
+- le **widget** (toucher le logo ou le bouton Pause) ;
 - l'**appui long sur l'icône** d'Impulsions (raccourcis « Pause » et « J'ai dérapé »).
 
 ### J'ai dérapé : noter, puis réparer
@@ -270,7 +274,7 @@ La Pause s'ouvre depuis l'accueil, et surtout en un geste depuis :
 <img src="docs/widget.png" width="320" alt="Widget">
 
 L'impulsion du jour sur l'écran d'accueil (4 × 2 cases, redimensionnable), avec ses deux étiquettes
-« Mon impulsion du jour » et « Comment lutter » : on la voit à chaque déverrouillage, c'est la vraie « croix sur la main ». Toucher la vague ou **Pause** ouvre la Pause ; toucher le reste ouvre l'appli.
+« Mon impulsion du jour » et « Comment lutter » : on la voit à chaque déverrouillage, c'est la vraie « croix sur la main ». Toucher le logo ou **Pause** ouvre la Pause ; toucher le reste ouvre l'appli.
 
 ### Réglages
 

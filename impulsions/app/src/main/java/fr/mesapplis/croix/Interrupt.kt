@@ -33,7 +33,7 @@ import kotlin.random.Random
 
 /**
  * Le rappel en plein écran : il prend tout l'écran, joue un petit carillon,
- * et ne se ferme qu'au bout de quelques secondes, en gardant le pouce sur la vague.
+ * et ne se ferme qu'au bout de quelques secondes, en gardant le doigt appuyé sur le bouton « Maintiens pour fermer ».
  */
 object Interrupt {
     /** Façons d'afficher les rappels (réglage « Comment ? »). */
@@ -136,7 +136,7 @@ object Chime {
 
 /**
  * L'écran du rappel. Pendant le décompte, impossible de le fermer avec « retour ».
- * Ensuite : « J'ai tenu bon », « J'ai dérapé », ou garder le pouce sur la vague pour fermer.
+ * Ensuite : « J'ai tenu bon », « J'ai dérapé », ou maintenir le bouton pause pour fermer sans répondre.
  */
 // Couleurs des étiquettes du rappel plein écran (fond sombre).
 private const val PEACH = Ui.IMPULSE_DARK
@@ -147,6 +147,8 @@ class InterruptActivity : Activity() {
     companion object {
         /** Pour les captures : secondes restantes figées (0 = décompte fini). */
         var testRemaining: Int? = null
+        /** Pour les captures : bouton « Maintiens pour fermer » à moitié appuyé. */
+        var testHold: Float? = null
         const val HOLD_MS = 1500L
     }
 
@@ -331,52 +333,127 @@ class InterruptActivity : Activity() {
     }
 }
 
-/** « Garde le pouce sur la vague pour fermer » : le geste du bracelet, en 1,5 seconde. */
+/**
+ * « Maintiens pour fermer » : une pilule avec, à gauche, le bouton pause du logo (deux barres saumon
+ * sur un rond sarcelle). En gardant le doigt appuyé 1,5 seconde, un anneau vert fait le tour du rond
+ * et la pilule se remplit doucement de gauche à droite. C'est le geste du bracelet.
+ */
 class HoldToClose(ctx: Context, private val ui: Ui, private val onDone: () -> Unit) : View(ctx) {
     private var progress = 0f
     private var start = 0L
+    private var done = false
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        textSize = 15f * ui.dp
+        textSize = 16f * ui.dp
         typeface = android.graphics.Typeface.DEFAULT_BOLD
+    }
+    private val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xB3FFFFFF.toInt()
+        textSize = 13f * ui.dp
     }
     private val frame = object : Runnable {
         override fun run() {
             progress = ((System.currentTimeMillis() - start).toFloat() / InterruptActivity.HOLD_MS).coerceAtMost(1f)
             invalidate()
-            if (progress >= 1f) onDone() else postOnAnimation(this)
+            if (progress >= 1f && !done) {
+                done = true
+                performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+                onDone()
+            } else if (progress < 1f) postOnAnimation(this)
         }
     }
 
-    init { contentDescription = "Garder le doigt appuyé pour fermer" }
+    init {
+        contentDescription = "Maintenir le doigt appuyé pour fermer sans répondre"
+        InterruptActivity.testHold?.let { progress = it }
+    }
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!isEnabled) return false
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { start = System.currentTimeMillis(); postOnAnimation(frame) }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { removeCallbacks(frame); progress = 0f; invalidate() }
+            MotionEvent.ACTION_DOWN -> {
+                start = System.currentTimeMillis()
+                performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                postOnAnimation(frame)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { removeCallbacks(frame); if (!done) { progress = 0f; invalidate() } }
         }
         return true
     }
 
     override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
         val h = height.toFloat()
         val r = h / 2f
-        val cx = r
+        val pill = RectF(0f, 0f, w, h)
+
+        // La pilule : fond translucide, puis remplissage vert d'eau qui avance avec le doigt.
+        p.shader = null
         p.style = Paint.Style.FILL
-        p.color = 0x22FFFFFF
-        c.drawCircle(cx, r, r, p)
+        p.color = 0x1AFFFFFF
+        c.drawRoundRect(pill, r, r, p)
         if (progress > 0f) {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = 4 * ui.dp
-            p.color = Color.WHITE
-            val m = 2 * ui.dp
-            c.drawArc(RectF(cx - r + m, m, cx + r - m, h - m), -90f, 360f * progress, false, p)
+            c.save()
+            c.clipRect(0f, 0f, h + (w - h) * progress, h)
+            p.shader = android.graphics.LinearGradient(0f, 0f, w, 0f, 0x507EE8B4, 0xA07EE8B4.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            c.drawRoundRect(pill, r, r, p)
+            p.shader = null
+            c.restore()
         }
-        InkWave.draw(c, cx, r, h * 0.5f, Color.WHITE)
-        val label = if (progress > 0f) "Garde le doigt…" else "Garde le doigt sur la vague pour fermer"
-        c.drawText(label, h + 12 * ui.dp, r + tp.textSize / 3, tp)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.5f * ui.dp
+        p.color = 0x33FFFFFF
+        val half = p.strokeWidth / 2
+        c.drawRoundRect(RectF(half, half, w - half, h - half), r - half, r - half, p)
+
+        // Le rond du logo, avec son anneau de progression.
+        val cx = r
+        val inset = 6 * ui.dp
+        val knob = r - inset
+        p.style = Paint.Style.FILL
+        p.color = TEAL
+        c.drawCircle(cx, r, knob, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 3 * ui.dp
+        p.strokeCap = Paint.Cap.ROUND
+        val ring = RectF(cx - knob + 1.5f * ui.dp, r - knob + 1.5f * ui.dp, cx + knob - 1.5f * ui.dp, r + knob - 1.5f * ui.dp)
+        p.color = 0x337EE8B4
+        c.drawArc(ring, 0f, 360f, false, p)
+        if (progress > 0f) {
+            p.color = MINT_RING
+            c.drawArc(ring, -90f, 360f * progress, false, p)
+        }
+
+        // Les deux barres du bouton pause, saumon dégradé comme sur le logo.
+        val bw = knob * 0.26f
+        val bh = knob * 0.92f
+        val gap = knob * 0.18f
+        p.style = Paint.Style.FILL
+        p.color = Color.WHITE  // opaque : sinon le dégradé hérite de la transparence de l'anneau
+        p.shader = android.graphics.LinearGradient(0f, r - bh / 2, 0f, r + bh / 2, SALMON_TOP, SALMON_BOTTOM, android.graphics.Shader.TileMode.CLAMP)
+        c.drawRoundRect(RectF(cx - gap / 2 - bw, r - bh / 2, cx - gap / 2, r + bh / 2), bw / 2, bw / 2, p)
+        c.drawRoundRect(RectF(cx + gap / 2, r - bh / 2, cx + gap / 2 + bw, r + bh / 2), bw / 2, bw / 2, p)
+        p.shader = null
+
+        // Le texte, sur deux lignes.
+        val x = h + 10 * ui.dp
+        val (t1, t2) = when {
+            progress >= 1f -> "Fermé" to "À tout à l'heure."
+            progress > 0f -> "Continue d'appuyer…" to "Encore un instant."
+            else -> "Maintiens pour fermer" to "sans répondre"
+        }
+        val total = title.textSize + 4 * ui.dp + sub.textSize
+        val top = r - total / 2
+        c.drawText(t1, x, top + title.textSize * 0.82f, title)
+        c.drawText(t2, x, top + title.textSize + 4 * ui.dp + sub.textSize * 0.82f, sub)
+    }
+
+    private companion object {
+        val TEAL = 0xFF133843.toInt()
+        val MINT_RING = 0xFF7EE8B4.toInt()
+        val SALMON_TOP = 0xFFF2A584.toInt()
+        val SALMON_BOTTOM = 0xFFD8755A.toInt()
     }
 }

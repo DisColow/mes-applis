@@ -220,6 +220,10 @@ class PreviewTest {
 
     @Test fun pleinEcranBloque() = interrupt("plein-ecran-1-decompte", 7)
     @Test fun pleinEcranLibre() = interrupt("plein-ecran-2-reponse", 0)
+    @Test fun pleinEcranFermeture() {
+        InterruptActivity.testHold = 0.6f
+        try { interrupt("plein-ecran-4-fermeture", 0) } finally { InterruptActivity.testHold = null }
+    }
     @Test fun pleinEcranDefi() = interrupt("plein-ecran-3-defi", 6,
         "Fais un compliment sincère à la prochaine personne à qui tu parles.")
     @Test fun reglagesPleinEcran() = main("reglages-plein-ecran", 3, scrollDp = 400)

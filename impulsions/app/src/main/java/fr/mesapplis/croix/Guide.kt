@@ -84,7 +84,7 @@ object Guide {
             steps = listOf(
                 "Tu n'as rien à faire pour les recevoir : ils arrivent tout seuls entre l'heure de début et l'heure de fin, que tu choisis dans les réglages, rubrique « Quand ? ».",
                 "Quand un rappel s'affiche, lis-le et respire une fois, lentement, pendant le décompte.",
-                "Ensuite, touche « J'ai tenu bon » si tu as réussi à te retenir récemment, ou « J'ai dérapé » si ça vient d'arriver. Pour simplement fermer le rappel, garde le doigt sur la vague.",
+                "Ensuite, touche « J'ai tenu bon » si tu as réussi à te retenir récemment, ou « J'ai dérapé » si ça vient d'arriver. Pour simplement fermer le rappel sans répondre, maintiens le bouton « Maintiens pour fermer » (le rond avec le symbole pause) jusqu'à ce que l'anneau vert ait fait le tour.",
                 "Si tu trouves les rappels trop nombreux, réduis-les dans les réglages, rubrique « Combien ? ». S'ils sont trop envahissants, choisis « Un sur deux » dans la rubrique « Comment ? ».",
                 "Pendant un appel, en mode « Ne pas déranger » ou en silencieux, les rappels se font discrets tout seuls.",
             ),
@@ -122,7 +122,7 @@ object Guide {
                 "Le plus simple : touche « Ajouter la tuile pour moi » ci-dessus, puis « Ajouter » dans la fenêtre qui s'ouvre.",
                 "Si ce bouton n'apparaît pas (c'est le cas sur certains téléphones plus anciens), fais glisser ton doigt deux fois du haut de l'écran vers le bas pour voir tous les boutons.",
                 "Touche le crayon ✎ (ou « Modifier »).",
-                "Cherche la tuile « Pause », marquée d'une vague. Elle se trouve souvent tout en bas.",
+                "Cherche la tuile « Pause », marquée de la silhouette du logo d'Impulsions. Elle se trouve souvent tout en bas.",
                 "Garde le doigt dessus et fais-la glisser parmi les premiers boutons, puis touche « Terminé » ou la flèche retour.",
             ),
             related = listOf(PAUSE, WIDGET),
@@ -141,7 +141,7 @@ object Guide {
                 "Cherche « Impulsions » dans la liste.",
                 "Garde le doigt sur « Impulsion du jour » et pose-le où tu veux.",
             ),
-            tip = "Toucher la vague ou « Pause » sur le widget ouvre directement la Pause.",
+            tip = "Toucher le logo ou « Pause » sur le widget ouvre directement la Pause.",
             related = listOf(TUILE, PAUSE),
         ),
         Topic(
@@ -155,7 +155,7 @@ object Guide {
             steps = listOf(
                 "Choisis un objet que tu portes tous les jours, toujours au même poignet.",
                 "À chaque rappel, touche-le pendant que tu lis le message.",
-                "Pour fermer un rappel plein écran, tu gardes le doigt sur la vague : c'est voulu, fais le même geste qu'avec ton bracelet.",
+                "Pour fermer un rappel plein écran sans répondre, tu maintiens le bouton pause : c'est voulu, fais le même geste qu'avec ton bracelet.",
                 "Quand tu sens l'envie monter, touche ton bracelet : c'est ton bouton pause.",
             ),
             related = listOf(RAPPELS, PAUSE),
