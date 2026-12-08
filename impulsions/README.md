@@ -25,6 +25,7 @@ sans répondre, on maintient le **bouton pause** du logo (voir plus bas).
 > sur l'accueil, la liste des impulsions, la Pause et le widget, et un bouton « Mode intensif » multiplie les rappels
 > pendant 1, 2 ou 4 heures. Depuis la 2.0, l'appli a son nouveau logo, et depuis la 2.1 on ferme le plein écran
 > en maintenant le bouton pause du logo. La 2.2 rend l'écran Réparer plus explicite.
+> Depuis la 2.3, le rappel plein écran laisse l'écran se remettre en veille normalement.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -173,7 +174,7 @@ il doit être concret et faisable en trois secondes (« je me tais et je souris 
 <img src="docs/plein-ecran-4-fermeture.png" width="230" alt="Plein écran : maintenir pour fermer">
 </p>
 
-Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouillé : il allume l'écran) avec un petit **carillon** de deux notes.
+Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouillé : il allume l'écran, qui se remet ensuite en veille comme d'habitude) avec un petit **carillon** de deux notes.
 
 - Le contenu est rangé dans des cartes, chacune avec une étiquette de couleur :
   **Mon impulsion** (orange) pour ce qu'on veut arrêter, **Comment lutter** (vert) pour ce qu'on fait à la place,

@@ -24,7 +24,6 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -172,8 +171,9 @@ class InterruptActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
+        // Le rappel allume l'écran, mais ne l'empêche pas de se remettre en veille :
+        // la mise en veille habituelle du téléphone s'applique.
         setTurnScreenOn(true)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ui = Ui(this)
         store = Store(this)
         intent.getIntExtra("notif", 0).takeIf { it != 0 }?.let {

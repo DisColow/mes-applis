@@ -229,6 +229,18 @@ class PreviewTest {
         shoot(name, InterruptActivity::class.java, i)
     }
 
+    @Test fun pleinEcranLaisseLaVeille() {
+        InterruptActivity.testRemaining = 7
+        try {
+            val c = Store(ctx).croix[0]
+            val i = Interrupt.intent(ctx, Msg("c-0", Content.watchTitle(c), c.instead, c.id), 0)
+            org.robolectric.Robolectric.buildActivity(InterruptActivity::class.java, i).setup().use { ctl ->
+                val flags = ctl.get().window.attributes.flags
+                org.junit.Assert.assertEquals(0, flags and android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        } finally { InterruptActivity.testRemaining = null }
+    }
+
     @Test fun pleinEcranBloque() = interrupt("plein-ecran-1-decompte", 7)
     @Test fun pleinEcranLibre() = interrupt("plein-ecran-2-reponse", 0)
     @Test fun pleinEcranFermeture() {
