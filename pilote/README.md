@@ -116,6 +116,10 @@ console.anthropic.com.
 - **Payer, acheter, envoyer, publier, supprimer, appeler…** : Pilote demande toujours confirmation, **même en mode
   autonome** (réglage *Toujours demander avant…*, activé par défaut).
 - Il **ne saisit jamais de mot de passe ni de code bancaire** : il te demande de le faire.
+- **Rien depuis l'écran de verrouillage** : tant que le téléphone est verrouillé (ou l'écran éteint), Pilote
+  n'affiche ni bulle ni panneau, n'écoute pas, ne lit pas l'écran et n'agit pas. Le bouton d'accessibilité est
+  ignoré, et la tuile des réglages rapides demande d'abord de déverrouiller. Si le téléphone se verrouille pendant une
+  tâche, elle s'arrête aussitôt ; la bulle revient après le déverrouillage.
 - Nombre d'actions limité par tâche (10, 20 ou 40 ; 20 par défaut).
 - **Anti-boucle** : s'il refait la même action sur le même écran 3 fois, ou répète un petit cycle (A, B, A, B), il
   change d'approche (et passe à Claude en hybride) ; si ça recommence, il s'arrête : « Je tourne en rond, j'arrête. »
@@ -183,7 +187,7 @@ interfaces chargées : c'est là que le mode hybride sert.
 - Les **jeux**, vidéos et applis dessinées sans éléments d'accessibilité (certaines applis en Flutter ou Unity)
   sont mal lisibles. Claude, qui voit la capture, s'en sort mieux que l'IA locale.
 - Les applis **bancaires** bloquent souvent les captures d'écran (écran noir) ; la liste des éléments reste lisible.
-- Pilote ne peut pas **déverrouiller** le téléphone.
+- Pilote ne peut pas **déverrouiller** le téléphone, et ne fonctionne pas sur l'écran de verrouillage (voulu).
 - Une appli ouverte par Pilote peut reprendre sur son dernier écran (un sous-menu par exemple) : Pilote le sait,
   regarde où il est, et revient en arrière si besoin. Une appli déjà ouverte n'est pas comptée comme un échec.
 - Le premier chargement de l'IA locale prend quelques secondes ; elle reste ensuite en mémoire.

@@ -217,6 +217,14 @@ class Overlay(private val context: Context, private val callbacks: Callbacks) : 
         glow.setActive(active, listening)
     }
 
+    /** Téléphone verrouillé : plus rien de Pilote à l'écran (panneau, bulle, liseré). */
+    fun hideAll() {
+        stopWaiting()
+        hidePanel()
+        hideBubble()
+        if (glowShown) { runCatching { wm.removeView(glow) }; glowShown = false }
+    }
+
     fun destroy() {
         confirmWait?.complete(Agent.Choice.STOP); askWait?.complete(null)
         for (v in listOf(glow, bubble, panelFrame)) runCatching { wm.removeView(v) }

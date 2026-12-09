@@ -20,6 +20,11 @@ class PiloteTile : TileService() {
     }
 
     override fun onClick() {
+        // Depuis l'écran de verrouillage : il faut d'abord déverrouiller le téléphone.
+        if (isLocked) unlockAndRun { open() } else open()
+    }
+
+    private fun open() {
         val svc = PiloteService.instance
         if (svc != null) {
             svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)

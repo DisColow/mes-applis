@@ -56,14 +56,56 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
             setMode(settings.stepByStep)
             suggestionsProvider = { settings.lastTasks.take(4) }
         }
-        if (settings.bubble) overlay.showBubble(settings.bubbleX, settings.bubbleY)
+        registerReceiver(lockReceiver, android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
+        })
+        if (locked) hiddenForLock = true
+        else if (settings.bubble) overlay.showBubble(settings.bubbleX, settings.bubbleY)
         // Bouton d'accessibilité (barre de navigation ou geste) : ouvre Pilote et écoute tout de suite.
         buttonCallback = object : AccessibilityButtonController.AccessibilityButtonCallback() {
             override fun onClicked(controller: AccessibilityButtonController) { summon(listen = true) }
         }.also { accessibilityButtonController.registerAccessibilityButtonCallback(it) }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    // ---------- Verrouillage : Pilote ne fait rien tant que le téléphone est verrouillé ----------
+
+    private val keyguard by lazy { getSystemService(android.app.KeyguardManager::class.java) }
+    private val power by lazy { getSystemService(android.os.PowerManager::class.java) }
+
+    /** Écran éteint, ou écran de verrouillage affiché. */
+    val locked get() = !power.isInteractive || keyguard.isKeyguardLocked
+    private var hiddenForLock = false
+
+    private val lockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_SCREEN_OFF -> onLocked()
+                Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> if (locked) onLocked() else onUnlocked()
+            }
+        }
+    }
+
+    /** Arrête la tâche en cours, coupe le micro et retire tout ce que Pilote affiche. */
+    private fun onLocked() {
+        if (!::overlay.isInitialized) return
+        if (running) stopTask("Arrêté : le téléphone a été verrouillé.")
+        if (voice.listening) voice.stopListening()
+        overlay.hideAll()
+        hiddenForLock = true
+    }
+
+    private fun onUnlocked() {
+        if (!hiddenForLock) return
+        hiddenForLock = false
+        if (settings.bubble) overlay.showBubble(settings.bubbleX, settings.bubbleY)
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // L'écran de verrouillage peut apparaître sans que l'écran s'éteigne (bouton, verrouillage auto…).
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (locked) { if (!hiddenForLock || running) onLocked() } else onUnlocked()
+        }
+    }
     override fun onInterrupt() {}
 
     override fun onTrimMemory(level: Int) {
@@ -73,6 +115,7 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
 
     override fun onDestroy() {
         instance = null
+        runCatching { unregisterReceiver(lockReceiver) }
         stopTask()
         buttonCallback?.let { runCatching { accessibilityButtonController.unregisterAccessibilityButtonCallback(it) } }
         if (::overlay.isInitialized) overlay.destroy()
@@ -84,12 +127,14 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
 
     /** Ouvre le panneau (depuis la bulle, le bouton d'accessibilité, la tuile ou l'appli). */
     fun summon(listen: Boolean) {
+        if (locked) return
         overlay.showPanel()
         if (listen && !running && !voice.listening) onMic()
     }
 
     fun refreshSettings() {
         overlay.setMode(settings.stepByStep)
+        if (locked) return
         if (settings.bubble) overlay.showBubble(settings.bubbleX, settings.bubbleY) else overlay.hideBubble()
     }
 
@@ -98,6 +143,7 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
     override fun onSubmit(goal: String) = startTask(goal)
 
     override fun onMic() {
+        if (locked) return
         if (voice.listening) { voice.stopListening(); overlay.setListening(false); return }
         if (!voice.available) { overlay.status("La reconnaissance vocale n'est pas disponible sur ce téléphone.", false); return }
         overlay.showPanel()
@@ -118,6 +164,7 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
     fun onVoicePartial(text: String) = overlay.setListening(true, text)
 
     fun onVoiceFinal(text: String) {
+        if (locked) return
         overlay.setListening(false, text)
         if (overlay.answer(text)) { overlay.setInputText(""); return }
         if (settings.autoSendVoice && !running) startTask(text)
@@ -155,7 +202,7 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
     private var trace: TaskTrace? = null
 
     fun startTask(goal: String) {
-        if (running) return
+        if (running || locked) return
         voice.stopListening()
         val journal = if (settings.debug) TaskTrace.newJournal(java.io.File(filesDir, JournalProvider.DIR)) else null
         var firstCloudCall = true
@@ -210,7 +257,7 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
         }
     }
 
-    fun stopTask() {
+    fun stopTask(reason: String = "Arrêté.") {
         val t = task ?: return
         brains.forEach { it.cancel() }
         t.cancel()
@@ -218,8 +265,8 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
         if (::overlay.isInitialized) {
             overlay.stopWaiting()
             overlay.setPassThrough(false)
-            overlay.finished("Arrêté.", false)
-            trace?.let { endTrace(it, "Arrêté par l'utilisateur.", false) }
+            overlay.finished(reason, false)
+            trace?.let { endTrace(it, if (reason == "Arrêté.") "Arrêté par l'utilisateur." else reason, false) }
         }
     }
 
@@ -252,8 +299,16 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
         return chain
     }
 
+    /** Dernier filet : jamais lire l'écran ni agir pendant que le téléphone est verrouillé. */
+    private fun stopIfLocked() {
+        if (!locked) return
+        onLocked()
+        throw kotlinx.coroutines.CancellationException("téléphone verrouillé")
+    }
+
     private val eyes = object : Agent.Eyes {
         override suspend fun look(withImage: Boolean): Agent.View {
+            stopIfLocked()
             val snap = withContext(Dispatchers.Default) { reader.read() }
             if (!withImage) return Agent.View(snap.state, null, 0, 0, snap)
             // Pilote se cache le temps de la capture, pour ne pas se voir lui-même.
@@ -266,6 +321,7 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
 
     private val hands = object : Agent.Hands {
         override suspend fun act(action: Action, view: Agent.View): Pair<Boolean, String> {
+            stopIfLocked()
             val snap = view.handle as Snapshot
             val gesture = action is Action.Tap || action is Action.LongPress || action is Action.Scroll || action is Action.Swipe || action is Action.Type
             if (gesture) { overlay.setPassThrough(true); delay(60) }
