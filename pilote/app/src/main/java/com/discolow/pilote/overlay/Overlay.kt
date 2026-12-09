@@ -47,6 +47,8 @@ class Overlay(private val context: Context, private val callbacks: Callbacks) : 
         fun onModeChanged(stepByStep: Boolean)
         fun onBubbleMoved(x: Int, y: Int)
         fun onClosed()
+        /** Ouvrir le journal de la dernière tâche (mode debug). */
+        fun onOpenJournal() {}
     }
 
     enum class State { IDLE, LISTENING, RUNNING, CONFIRM, ASK }
@@ -82,6 +84,9 @@ class Overlay(private val context: Context, private val callbacks: Callbacks) : 
     private val logScroll = ScrollView(context).apply { addView(logText); isVerticalScrollBarEnabled = false }
     private val suggestions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     private val suggestionsScroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(suggestions) }
+
+    private val journalChip = chip("📄 Journal complet")
+    private val usageText = TextView(context).apply { setTextColor(0x99FFFFFF.toInt()); textSize = 12f; visibility = View.GONE }
 
     private val btnDo = pill("Faire", GlowView.VIOLET, Color.WHITE)
     private val btnSkip = pill("Passer", 0x33FFFFFF, Color.WHITE)
@@ -121,6 +126,8 @@ class Overlay(private val context: Context, private val callbacks: Callbacks) : 
             addView(closeBtn, LinearLayout.LayoutParams(dp(36), dp(36)))
         })
         addView(logScroll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        addView(usageText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        addView(journalChip, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
         addView(suggestionsScroll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         addView(confirmRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         addView(inputRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -137,6 +144,10 @@ class Overlay(private val context: Context, private val callbacks: Callbacks) : 
 
     var state = State.IDLE
         private set
+    /** Mode debug : détails techniques dans le panneau, journal plus long, bouton vers le journal complet. */
+    var debug = false
+        set(v) { field = v; render() }
+    private var hasJournal = false
     private var stepByStep = true
     private var panelShown = false
     private var bubbleShown = false
@@ -154,6 +165,7 @@ class Overlay(private val context: Context, private val callbacks: Callbacks) : 
         sendBtn.setOnClickListener { submit() }
         micBtn.setOnClickListener { callbacks.onMic() }
         stopBtn.setOnClickListener { callbacks.onStop() }
+        journalChip.setOnClickListener { callbacks.onOpenJournal() }
         btnDo.setOnClickListener { confirmWait?.complete(Agent.Choice.DO) }
         btnSkip.setOnClickListener { confirmWait?.complete(Agent.Choice.SKIP) }
         btnAuto.setOnClickListener { setMode(false); callbacks.onModeChanged(false); confirmWait?.complete(Agent.Choice.AUTO) }
@@ -239,7 +251,11 @@ class Overlay(private val context: Context, private val callbacks: Callbacks) : 
 
     // ---------- AgentUi ----------
 
-    fun taskStarted(goal: String) {
+    /** Compteur de tokens de la tâche en cours (vide = caché). */
+    fun setUsage(text: String) { usageText.text = text; usageText.visibility = if (text.isBlank()) View.GONE else View.VISIBLE }
+
+    fun taskStarted(goal: String, journal: Boolean = false) {
+        hasJournal = journal; setUsage("")
         state = State.RUNNING
         logLines.clear(); log("🎯 $goal")
         setFocusable(false); input.setText("")
@@ -253,7 +269,7 @@ class Overlay(private val context: Context, private val callbacks: Callbacks) : 
     }
 
     override fun log(line: String) {
-        logLines.addLast(line); while (logLines.size > 40) logLines.removeFirst()
+        logLines.addLast(line); while (logLines.size > (if (debug) 300 else 40)) logLines.removeFirst()
         logText.text = logLines.joinToString("\n")
         logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
         render()
@@ -374,7 +390,9 @@ class Overlay(private val context: Context, private val callbacks: Callbacks) : 
         input.hint = if (state == State.ASK) "Ta réponse…" else "Que dois-je faire ?"
         stopBtn.visibility = if (!idle) View.VISIBLE else View.GONE
         logScroll.visibility = if (logLines.isEmpty()) View.GONE else View.VISIBLE
-        logScroll.layoutParams = logScroll.layoutParams.apply { height = if (logLines.size > 5) dp(118) else ViewGroup.LayoutParams.WRAP_CONTENT }
+        val maxLines = if (debug) 12 else 5
+        logScroll.layoutParams = logScroll.layoutParams.apply { height = if (logLines.size > maxLines) dp(if (debug) 260 else 118) else ViewGroup.LayoutParams.WRAP_CONTENT }
+        journalChip.visibility = if (debug && hasJournal && state == State.IDLE) View.VISIBLE else View.GONE
         val sugg = if (state == State.IDLE && logLines.isEmpty()) suggestionsProvider() else emptyList()
         suggestions.removeAllViews()
         for (s in sugg) suggestions.addView(chip(s.take(36)).apply { setOnClickListener { setInputText(s) } },

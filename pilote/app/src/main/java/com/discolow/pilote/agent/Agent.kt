@@ -16,6 +16,7 @@ class Agent(
     private val ui: AgentUi,
     private val brains: BrainChain,
     private val options: Options,
+    private val tracer: Tracer = Tracer.NONE,
 ) {
     data class Options(
         var stepByStep: Boolean,
@@ -81,6 +82,7 @@ class Agent(
                 ui.status("Je prépare un plan…", true)
                 val first = eyes.look(false).screen
                 plan = try { brains.current.plan(goal, first) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                tracer.event("Plan", plan ?: "(aucun)")
                 plan?.let { p ->
                     if (Safety.normalize(p).startsWith("deja fait")) { ui.finished("C'est déjà fait.", true); return }
                     when (ui.showPlan(p, options.stepByStep)) {
@@ -95,6 +97,9 @@ class Agent(
                 ui.status("Je regarde l'écran…", true)
                 val brain = brains.current
                 val view = eyes.look(brain.wantsImage)
+                tracer.event("Étape $step/${options.maxSteps} — écran lu : ${view.screen.app.ifBlank { view.screen.packageName }}, " +
+                    "${view.screen.elements.size} éléments" + (if (view.image != null) ", capture ${view.imageWidth}×${view.imageHeight}" else "") +
+                    " · cerveau : ${brain.name}", view.screen.describe())
 
                 ui.status(if (step == 1) "Je réfléchis…" else "Je réfléchis à la suite…", true)
                 val decision = try {
@@ -115,6 +120,12 @@ class Agent(
                 val label: (Int) -> String? = { id -> view.screen.element(id)?.label?.takeIf { it.isNotBlank() } }
                 val text = action.describe(label)
                 val intention = action.why.ifBlank { text }
+                tracer.event("Décision (${decision.brain.ifBlank { brain.name }})", buildString {
+                    if (decision.seen.isNotBlank()) appendLine("vu : ${decision.seen}")
+                    if (action.why.isNotBlank()) appendLine("intention : ${action.why}")
+                    appendLine("action : $text")
+                    if (decision.note.isNotBlank()) appendLine("texte libre : ${decision.note}")
+                })
                 ui.thought(decision.seen, if (action is Action.Done || action is Action.Ask) "" else intention)
 
                 when (action) {
@@ -189,6 +200,7 @@ class Agent(
                 ui.highlight(null)
                 history.add(text + (if (!ok) " — ÉCHEC" else "") + (if (note.isNotBlank()) " ($note)" else ""))
                 if (!ok) ui.log("⚠ Échec" + if (note.isNotBlank()) " : $note" else "")
+                tracer.event("Résultat : " + (if (ok) "fait" else "ÉCHEC") + if (note.isNotBlank()) " ($note)" else "")
 
                 // Laisser l'écran se mettre à jour, puis vérifier qu'il a changé.
                 delay(if (action is Action.OpenApp) 1800 else 900)
@@ -200,6 +212,7 @@ class Agent(
                     history[history.size - 1] = history.last() + " — au premier plan : ${after.app.ifBlank { after.packageName }}"
                     sameScreen = 0
                 } else if (sig == view.screen.signature() && action !is Action.Wait) {
+                    tracer.event("L'écran n'a pas changé (${sameScreen + 1} fois de suite)")
                     sameScreen++
                     history[history.size - 1] = history.last() + " — l'écran n'a pas changé"
                     if (sameScreen >= 2) {

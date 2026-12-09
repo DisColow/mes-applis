@@ -49,6 +49,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Journaux du mode debug. -->
+        <activity
+            android:name=".ui.JournalActivity"
+            android:exported="false"
+            android:label="Journaux de Pilote" />
+
+        <provider
+            android:name=".debug.JournalProvider"
+            android:authorities="com.discolow.pilote.journaux"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <!-- Écoute au premier plan, si le téléphone refuse le micro au service en arrière-plan. -->
         <activity
             android:name=".voice.VoiceActivity"

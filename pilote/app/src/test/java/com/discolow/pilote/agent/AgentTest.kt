@@ -83,6 +83,18 @@ class AgentTest {
         }
     }
 
+    @Test fun journalDeLaTache() {
+        val events = ArrayList<String>()
+        val tracer = object : Tracer { override fun event(title: String, detail: String) { events.add(title + "|" + detail) } }
+        val phone = Phone()
+        val agent = Agent(phone.eyes, phone.hands, Ui(), Agent.BrainChain(Script("A", Action.Tap(2, null, null, "suivant"), Action.Done("ok", true)), null),
+            Agent.Options(false, 10, true), tracer)
+        runBlocking { agent.run("aller page 2") }
+        assertTrue(events.any { it.startsWith("Étape 1/10 — écran lu : Test") && it.contains("Suivant") })
+        assertTrue(events.any { it.startsWith("Décision") && it.contains("intention : suivant") })
+        assertTrue(events.any { it.startsWith("Résultat : fait") })
+    }
+
     @Test fun tourneEnRondPuisSArrete() {
         val brain = Script("A", *Array(20) { Action.Tap(1, null, null, "lire la page") })
         val (ui, phone, _) = run(brain)

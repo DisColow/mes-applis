@@ -18,13 +18,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.runInterruptible
 import com.discolow.pilote.agent.ScreenState
+import com.discolow.pilote.agent.ModelCall
+import com.discolow.pilote.agent.Tracer
 import java.io.File
 
 /**
  * Cerveau sur le téléphone : un modèle Gemma 4 (.litertlm) exécuté par LiteRT-LM, sur le GPU
  * (ou le processeur si le GPU refuse). Le modèle reste chargé entre deux tâches.
  */
-class LocalBrain(private val context: Context, private val modelFile: File, private val vision: Boolean) : Brain {
+class LocalBrain(private val context: Context, private val modelFile: File, private val vision: Boolean, private val tracer: Tracer = Tracer.NONE) : Brain {
 
     override val name = "IA locale (${modelFile.nameWithoutExtension})"
     override val wantsImage get() = vision && visionReady
@@ -44,7 +46,8 @@ class LocalBrain(private val context: Context, private val modelFile: File, priv
         // Deux essais : un petit modèle rend parfois un JSON incomplet.
         repeat(2) { attempt ->
             try {
-                val text = ask(engine, Prompts.SYSTEM, Contents.of(parts), if (attempt == 0) 0.2 else 0.6, MAX_ANSWER_TOKENS)
+                val text = ask(engine, Prompts.SYSTEM, Contents.of(parts), if (attempt == 0) 0.2 else 0.6, MAX_ANSWER_TOKENS,
+                    if (attempt == 0) "étape" else "étape, 2e essai", prompt, parts.size > 1)
                 Log.d(TAG, "réponse : $text")
                 val json = ActionParser.extractJson(text) ?: throw ActionParser.ParseError("aucun JSON dans la réponse")
                 return@withContext Decision(ActionParser.fromJson(json), brain = name, seen = ActionParser.seen(json))
@@ -57,14 +60,17 @@ class LocalBrain(private val context: Context, private val modelFile: File, priv
 
     override suspend fun plan(goal: String, screen: ScreenState): String? = withContext(Dispatchers.Default) {
         val engine = engine(context, modelFile, vision)
-        Prompts.cleanPlan(ask(engine, Prompts.SYSTEM, Contents.of(Prompts.plan(goal, screen)), 0.2, 200))
+        val prompt = Prompts.plan(goal, screen)
+        Prompts.cleanPlan(ask(engine, Prompts.SYSTEM, Contents.of(prompt), 0.2, 200, "plan", prompt, false))
     }
 
     /**
      * Une question au modèle, dans une conversation neuve. La réponse est bornée en longueur et en temps :
      * un petit modèle peut sinon « bavarder » sans fin.
      */
-    private suspend fun ask(engine: Engine, system: String, contents: Contents, temperature: Double, maxTokens: Int): String {
+    private suspend fun ask(engine: Engine, system: String, contents: Contents, temperature: Double, maxTokens: Int,
+                            purpose: String, promptText: String, image: Boolean): String {
+        val t0 = System.currentTimeMillis()
         val conversation = engine.createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(system),
@@ -78,14 +84,29 @@ class LocalBrain(private val context: Context, private val modelFile: File, priv
                 runInterruptible { conversation.sendMessage(contents) }
             } ?: run {
                 runCatching { conversation.cancelProcess() }
-                throw BrainException("l'IA locale a mis plus de ${STEP_TIMEOUT_MS / 1000} s à répondre")
+                val msg = "l'IA locale a mis plus de ${STEP_TIMEOUT_MS / 1000} s à répondre"
+                tracer.call(ModelCall(name, purpose, promptText, image, "", System.currentTimeMillis() - t0, Usage.ZERO, msg))
+                throw BrainException(msg)
             }
-            return reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
+            val text = reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
+            // Nombre exact de tokens si LiteRT-LM le donne, sinon une estimation (≈ 4 caractères par token).
+            val usage = exactUsage(conversation)
+                ?: Usage(input = ((system.length + promptText.length) / 4).toLong(), output = (text.length / 4).toLong(), estimated = true)
+            tracer.call(ModelCall(name + " · " + (backendName ?: "?"), purpose, promptText, image, text, System.currentTimeMillis() - t0, usage))
+            return text
         } finally {
             currentConversation = null
             runCatching { conversation.close() }
         }
     }
+
+    /** Les compteurs de LiteRT-LM (API non publique en Kotlin : lue par réflexion), ou null s'ils manquent. */
+    private fun exactUsage(c: Any): Usage? = runCatching {
+        val info = c.javaClass.getMethod("getBenchmarkInfo").invoke(c) ?: return null
+        val prefill = (info.javaClass.getMethod("getLastPrefillTokenCount").invoke(info) as Int).toLong()
+        val decode = (info.javaClass.getMethod("getLastDecodeTokenCount").invoke(info) as Int).toLong()
+        if (prefill > 0) Usage(input = prefill, output = decode) else null
+    }.getOrNull()
 
     override fun cancel() { runCatching { currentConversation?.cancelProcess() } }
 

@@ -40,10 +40,31 @@ class CloudBrainTest {
     }
 
     /** Une réponse telle que l'API la renvoie (JSON), lue par le SDK. */
-    private fun message(content: String, stop: String = "tool_use"): BetaMessage = jsonMapper().readValue("""
+    private fun message(content: String, stop: String = "tool_use",
+                        usage: String = """{"input_tokens":10,"output_tokens":5}"""): BetaMessage = jsonMapper().readValue("""
         {"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[$content],
-         "stop_reason":"$stop","stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":5}}
+         "stop_reason":"$stop","stop_sequence":null,"usage":$usage}
     """, BetaMessage::class.java)
+
+    @Test fun tokensEtCout() {
+        val m = message("""{"type":"text","text":"ok"}""", "end_turn",
+            """{"input_tokens":1000,"output_tokens":100,"cache_read_input_tokens":4000,"cache_creation_input_tokens":2000}""")
+        val u = CloudBrain.usageOf(m, "claude-opus-5-5")
+        assertEquals(7000L, u.totalInput)
+        assertEquals(100L, u.output)
+        // Opus 5.5 : 4 $ / 20 $ par million, lecture du cache 0,20 $, écriture 5 $.
+        assertEquals((1000 * 4.0 + 100 * 20.0 + 4000 * 0.20 + 2000 * 5.0) / 1e6, u.costUsd, 1e-9)
+    }
+
+    @Test fun reponseBruteLisible() {
+        val m = message("""{"type":"text","text":"Je réponds."},
+            {"type":"tool_use","id":"t1","name":"toucher","input":{"vu":"accueil","element":4}}""")
+        val raw = CloudBrain.rawText(m)
+        assertTrue(raw.contains("Je réponds."))
+        assertTrue(raw.contains("outil toucher"))
+        assertTrue(raw.contains("\"element\":4"))
+        assertTrue(raw.endsWith("[fin : tool_use]"))
+    }
 
     @Test fun outilDevientAction() {
         val m = message("""{"type":"thinking","thinking":"","signature":"x"},

@@ -41,6 +41,56 @@ class Settings(context: Context) {
         get() = p.getBoolean("speakActions", false)
         set(v) = p.edit().putBoolean("speakActions", v).apply()
 
+    /** Mode debug : journal détaillé de chaque tâche, et détails techniques dans le panneau. */
+    var debug: Boolean
+        get() = p.getBoolean("debug", false)
+        set(v) = p.edit().putBoolean("debug", v).apply()
+
+    // ---------- Consommation de tokens (Claude payant, IA locale gratuite) ----------
+
+    class Totals(val input: Long, val output: Long, val cacheRead: Long, val costUsd: Double, val tasks: Int, val since: String)
+
+    private fun month() = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.FRANCE).format(java.util.Date())
+
+    private fun totals(prefix: String) = Totals(p.getLong("${prefix}In", 0), p.getLong("${prefix}Out", 0), p.getLong("${prefix}Cache", 0),
+        p.getLong("${prefix}Micro", 0) / 1_000_000.0, p.getInt("${prefix}Tasks", 0), p.getString("${prefix}Since", "") ?: "")
+
+    /** Depuis toujours (ou la dernière remise à zéro). */
+    val totalAll get() = totals("tok")
+    /** Ce mois-ci. */
+    val totalMonth get() = if (p.getString("tokMonth", "") == month()) totals("tokM") else Totals(0, 0, 0, 0.0, 0, month())
+    /** Résumé de la dernière tâche. */
+    var lastTaskUsage: String
+        get() = p.getString("lastTaskUsage", "") ?: ""
+        set(v) = p.edit().putString("lastTaskUsage", v).apply()
+
+    /** Ajoute la consommation d'un appel en ligne (l'IA locale ne coûte rien et n'est pas comptée ici). */
+    @Synchronized fun addUsage(u: com.discolow.pilote.brain.Usage, newTask: Boolean) {
+        val m = month()
+        val e = p.edit()
+        if (p.getString("tokMonth", "") != m) {
+            e.putString("tokMonth", m).putLong("tokMIn", 0).putLong("tokMOut", 0).putLong("tokMCache", 0).putLong("tokMMicro", 0)
+                .putInt("tokMTasks", 0).putString("tokMSince", m)
+        }
+        if (p.getString("tokSince", "").isNullOrEmpty()) e.putString("tokSince", java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.FRANCE).format(java.util.Date()))
+        e.apply()
+        val e2 = p.edit()
+        for (prefix in listOf("tok", "tokM")) {
+            e2.putLong("${prefix}In", p.getLong("${prefix}In", 0) + u.input + u.cacheWrite)
+            e2.putLong("${prefix}Out", p.getLong("${prefix}Out", 0) + u.output)
+            e2.putLong("${prefix}Cache", p.getLong("${prefix}Cache", 0) + u.cacheRead)
+            e2.putLong("${prefix}Micro", p.getLong("${prefix}Micro", 0) + Math.round(u.costUsd * 1_000_000))
+            if (newTask) e2.putInt("${prefix}Tasks", p.getInt("${prefix}Tasks", 0) + 1)
+        }
+        e2.apply()
+    }
+
+    fun resetUsage() {
+        val e = p.edit()
+        for (k in p.all.keys) if (k.startsWith("tok")) e.remove(k)
+        e.remove("lastTaskUsage").apply()
+    }
+
     var speak: Boolean
         get() = p.getBoolean("speak", true)
         set(v) = p.edit().putBoolean("speak", v).apply()

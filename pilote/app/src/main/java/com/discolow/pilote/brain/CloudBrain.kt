@@ -21,6 +21,8 @@ import com.discolow.pilote.agent.Action
 import com.discolow.pilote.agent.ActionParser
 import com.discolow.pilote.agent.Prompts
 import com.discolow.pilote.agent.ScreenState
+import com.discolow.pilote.agent.ModelCall
+import com.discolow.pilote.agent.Tracer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -30,7 +32,7 @@ import java.time.Duration
  * Cerveau en ligne : Claude (API Anthropic), avec la clé API de l'utilisateur.
  * Chaque action possible est un outil ; Claude en appelle un par étape.
  */
-class CloudBrain(apiKey: String, private val model: String, private val vision: Boolean) : Brain {
+class CloudBrain(apiKey: String, private val model: String, private val vision: Boolean, private val tracer: Tracer = Tracer.NONE) : Brain {
 
     override val name = "Claude (${model.removePrefix("claude-")})"
     override val wantsImage get() = vision
@@ -41,26 +43,46 @@ class CloudBrain(apiKey: String, private val model: String, private val vision: 
         .build()
 
     override suspend fun decide(input: StepInput): Decision = withContext(Dispatchers.IO) {
-        val response = try {
-            client.beta().messages().create(buildParams(model, input))
-        } catch (e: UnauthorizedException) {
-            throw BrainException("clé API refusée : vérifie-la dans l'appli Pilote", e)
-        } catch (e: RateLimitException) {
-            throw BrainException("trop de demandes à Claude, réessaie dans un moment", e)
-        } catch (e: AnthropicServiceException) {
-            throw BrainException("erreur de Claude (${e.statusCode()}) : ${e.message}", e)
-        } catch (e: AnthropicIoException) {
-            throw BrainException("pas de connexion à Claude : ${e.message}", e)
-        }
+        val prompt = stepText(input)
+        val response = traced("étape", prompt, input.image != null) { client.beta().messages().create(buildParams(model, input)) }
         toDecision(response, name)
     }
 
     override suspend fun plan(goal: String, screen: ScreenState): String? = withContext(Dispatchers.IO) {
-        val r = client.beta().messages().create(MessageCreateParams.builder().model(model).maxTokens(2048L)
-            .systemOfBetaTextBlockParams(listOf(BetaTextBlockParam.builder().text(Prompts.SYSTEM).build()))
-            .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.LOW).build())
-            .addUserMessage(Prompts.plan(goal, screen)).build())
+        val prompt = Prompts.plan(goal, screen)
+        val r = traced("plan", prompt, false) {
+            client.beta().messages().create(MessageCreateParams.builder().model(model).maxTokens(2048L)
+                .systemOfBetaTextBlockParams(listOf(BetaTextBlockParam.builder().text(Prompts.SYSTEM).build()))
+                .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.LOW).build())
+                .addUserMessage(prompt).build())
+        }
         Prompts.cleanPlan(r.content().mapNotNull { b -> b.text().map { it.text() }.orElse(null) }.joinToString("\n"))
+    }
+
+    /** Fait l'appel, le chronomètre et le signale au [tracer] (réponse brute, tokens, coût), erreurs comprises. */
+    private fun traced(purpose: String, prompt: String, image: Boolean, call: () -> BetaMessage): BetaMessage {
+        val t0 = System.currentTimeMillis()
+        val response = try {
+            call()
+        } catch (e: Exception) {
+            val be = when (e) {
+                is UnauthorizedException -> BrainException("clé API refusée : vérifie-la dans l'appli Pilote", e)
+                is RateLimitException -> BrainException("trop de demandes à Claude, réessaie dans un moment", e)
+                is AnthropicServiceException -> BrainException("erreur de Claude (${e.statusCode()}) : ${e.message}", e)
+                is AnthropicIoException -> BrainException("pas de connexion à Claude : ${e.message}", e)
+                else -> e
+            }
+            tracer.call(ModelCall(name, purpose, prompt, image, "", System.currentTimeMillis() - t0, Usage.ZERO, be.message ?: be.toString()))
+            throw be
+        }
+        tracer.call(ModelCall(name + modelNote(response), purpose, prompt, image, rawText(response), System.currentTimeMillis() - t0, usageOf(response, model)))
+        return response
+    }
+
+    /** Si l'API est passée à un autre modèle (refus), on le dit. */
+    private fun modelNote(r: BetaMessage): String {
+        val used = runCatching { r.model().asString() }.getOrNull() ?: return ""
+        return if (used.isNotBlank() && !used.contains(model.removePrefix("claude-"))) " → $used" else ""
     }
 
     /** Vérifie la clé avec une toute petite demande. Renvoie null si tout va bien, sinon le problème. */
@@ -78,9 +100,34 @@ class CloudBrain(apiKey: String, private val model: String, private val vision: 
     override fun close() { runCatching { client.close() } }
 
     companion object {
+        /** Le texte de la demande d'une étape (sans la capture). */
+        fun stepText(input: StepInput): String {
+            val scale = if (input.image != null && input.imageWidth > 0) input.imageWidth.toFloat() / input.screen.width else 1f
+            return Prompts.step(input.goal, input.history, input.screen, input.image != null, scale, input.plan) + "\n\nAppelle exactement un outil."
+        }
+
+        /** Tokens et coût d'une réponse de Claude. */
+        fun usageOf(r: BetaMessage, model: String): Usage {
+            val u = r.usage()
+            val input = u.inputTokens()
+            val output = u.outputTokens()
+            val read = u.cacheReadInputTokens().orElse(0L)
+            val write = u.cacheCreationInputTokens().orElse(0L)
+            val used = runCatching { r.model().asString() }.getOrNull()?.takeIf { it.isNotBlank() } ?: model
+            return Usage(input, output, read, write, Pricing.cost(used, input, output, read, write))
+        }
+
+        /** La réponse brute, lisible : texte, outil appelé avec ses paramètres, raison de fin. */
+        fun rawText(r: BetaMessage): String = buildString {
+            for (b in r.content()) {
+                b.text().ifPresent { appendLine(it.text()) }
+                b.toolUse().ifPresent { appendLine("outil ${it.name()} ${jsonOf(it._input())}") }
+            }
+            append("[fin : ").append(r.stopReason().map { it.toString() }.orElse("?")).append("]")
+        }.trim()
+
         /** La demande envoyée à Claude pour une étape. */
         fun buildParams(model: String, input: StepInput): MessageCreateParams {
-            val scale = if (input.image != null && input.imageWidth > 0) input.imageWidth.toFloat() / input.screen.width else 1f
             val content = buildList<BetaContentBlockParam> {
                 if (input.image != null) add(BetaContentBlockParam.ofImage(BetaImageBlockParam.builder()
                     .source(BetaBase64ImageSource.builder()
@@ -88,10 +135,7 @@ class CloudBrain(apiKey: String, private val model: String, private val vision: 
                         .data(java.util.Base64.getEncoder().encodeToString(input.image))
                         .build())
                     .build()))
-                add(BetaContentBlockParam.ofText(BetaTextBlockParam.builder()
-                    .text(Prompts.step(input.goal, input.history, input.screen, input.image != null, scale, input.plan)
-                        + "\n\nAppelle exactement un outil.")
-                    .build()))
+                add(BetaContentBlockParam.ofText(BetaTextBlockParam.builder().text(stepText(input)).build()))
             }
             val builder = MessageCreateParams.builder()
                 .model(model)

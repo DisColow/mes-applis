@@ -8,6 +8,10 @@ import android.view.accessibility.AccessibilityEvent
 import com.discolow.pilote.Settings
 import com.discolow.pilote.agent.Action
 import com.discolow.pilote.agent.Agent
+import com.discolow.pilote.agent.Tracer
+import com.discolow.pilote.debug.JournalProvider
+import com.discolow.pilote.debug.TaskTrace
+import com.discolow.pilote.ui.JournalActivity
 import com.discolow.pilote.brain.Brain
 import com.discolow.pilote.brain.CloudBrain
 import com.discolow.pilote.brain.LocalBrain
@@ -133,6 +137,14 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
         currentOptions?.stepByStep = stepByStep
     }
 
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    override fun onOpenJournal() {
+        overlay.hidePanel()
+        startActivity(Intent(this, JournalActivity::class.java).putExtra(JournalActivity.EXTRA_FILE, JournalActivity.LAST)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+    }
+
     override fun onBubbleMoved(x: Int, y: Int) { settings.bubbleX = x; settings.bubbleY = y }
     override fun onClosed() { if (voice.listening) { voice.stopListening(); overlay.setListening(false) } }
 
@@ -140,19 +152,47 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
 
     private var currentOptions: Agent.Options? = null
 
+    private var trace: TaskTrace? = null
+
     fun startTask(goal: String) {
         if (running) return
         voice.stopListening()
-        val chain = try { buildBrains() } catch (e: IllegalStateException) {
+        val journal = if (settings.debug) TaskTrace.newJournal(java.io.File(filesDir, JournalProvider.DIR)) else null
+        var firstCloudCall = true
+        val t = TaskTrace(journal) { call, sum ->
+            // Seul Claude est payant : sa consommation s'ajoute aux totaux du mois et depuis le début.
+            if (call.usage.costUsd > 0 || call.brain.startsWith("Claude")) { settings.addUsage(call.usage, firstCloudCall); firstCloudCall = false }
+            main.post {
+                overlay.setUsage("Σ " + sum.short())
+                if (settings.debug) {
+                    overlay.log("🔧 ${call.brain} · ${call.purpose} · ${TaskTrace.seconds(call.millis)} · ${call.usage.short()}")
+                    if (call.error != null) overlay.log("🔧 erreur : ${call.error}")
+                    else overlay.log("🔧 ↳ " + call.response.replace('\n', ' ').take(240))
+                }
+            }
+        }
+        trace = t
+        val chain = try { buildBrains(t) } catch (e: IllegalStateException) {
             overlay.showPanel(); overlay.finished(e.message ?: "Configuration incomplète.", false); return
         }
         settings.rememberTask(goal)
         val options = Agent.Options(settings.stepByStep, settings.maxSteps, settings.confirmSensitive, announceMs = settings.announceMs, plan = settings.makePlan)
         currentOptions = options
-        overlay.taskStarted(goal)
+        overlay.debug = settings.debug
+        overlay.taskStarted(goal, journal = journal != null)
         overlay.log("🧠 ${chain.primary.name}" + (chain.backup?.let { " (secours : ${it.name})" } ?: ""))
-        val ui = SpeakingUi(overlay)
-        val agent = Agent(eyes, hands, ui, chain, options)
+        t.header(listOf(
+            "Date : " + java.text.SimpleDateFormat("d MMMM yyyy, HH:mm:ss", java.util.Locale.FRANCE).format(java.util.Date()),
+            "Demande : $goal",
+            "Cerveau : ${chain.primary.name}" + (chain.backup?.let { " (secours : ${it.name})" } ?: ""),
+            "Mode : " + (if (options.stepByStep) "pas à pas" else "autonome") + ", ${options.maxSteps} actions max, " +
+                "annonce ${options.announceMs} ms, plan ${if (options.plan) "oui" else "non"}, " +
+                "capture : locale ${if (settings.localVision) "oui" else "non"} / Claude ${if (settings.cloudVision) "oui" else "non"}",
+            "Pilote ${packageManager.getPackageInfo(packageName, 0).versionName}, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}",
+        ))
+        t.event("Consignes système (envoyées à chaque appel, identiques)", com.discolow.pilote.agent.Prompts.SYSTEM)
+        val ui = SpeakingUi(overlay, t)
+        val agent = Agent(eyes, hands, ui, chain, options, t)
         task = scope.launch {
             try {
                 agent.run(goal)
@@ -161,6 +201,8 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
             } catch (e: Exception) {
                 Log.e(TAG, "tâche interrompue", e)
                 overlay.finished("Erreur : ${e.message ?: e}", false)
+                t.event("Erreur inattendue", Log.getStackTraceString(e))
+                endTrace(t, "Erreur : ${e.message ?: e}", false)
             } finally {
                 overlay.setPassThrough(false)
                 brains.forEach { if (it is CloudBrain) it.close() }
@@ -177,13 +219,26 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
             overlay.stopWaiting()
             overlay.setPassThrough(false)
             overlay.finished("Arrêté.", false)
+            trace?.let { endTrace(it, "Arrêté par l'utilisateur.", false) }
         }
     }
 
-    private fun buildBrains(): Agent.BrainChain {
+    /** Fin de tâche : résumé des tokens dans le panneau, le journal et les réglages. */
+    private fun endTrace(t: TaskTrace, message: String, success: Boolean) {
+        if (trace !== t) return
+        trace = null
+        t.event((if (success) "✓ " else "✗ ") + "Fin : $message", t.summary())
+        overlay.setUsage("")
+        if (t.calls > 0) {
+            overlay.log("Σ " + t.summary())
+            settings.lastTaskUsage = t.summary()
+        }
+    }
+
+    private fun buildBrains(tracer: Tracer): Agent.BrainChain {
         val model = ModelStore.activeModel(this, settings)
-        val local = model?.let { LocalBrain(this, it, settings.localVision) }
-        val cloud = if (settings.hasApiKey) CloudBrain(settings.apiKey, settings.cloudModel, settings.cloudVision) else null
+        val local = model?.let { LocalBrain(this, it, settings.localVision, tracer) }
+        val cloud = if (settings.hasApiKey) CloudBrain(settings.apiKey, settings.cloudModel, settings.cloudVision, tracer) else null
         val chain = when (settings.brainMode) {
             Settings.BrainMode.LOCAL -> Agent.BrainChain(local ?: error("Aucun modèle local : télécharge-en un dans l'appli Pilote."), null)
             Settings.BrainMode.CLOUD -> Agent.BrainChain(cloud ?: error("Aucune clé API Claude : ajoute-la dans l'appli Pilote."), null)
@@ -222,7 +277,10 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
     }
 
     /** Ajoute la voix : lit les questions (puis écoute la réponse) et le résultat final. */
-    private inner class SpeakingUi(private val o: Overlay) : Agent.AgentUi by o {
+    private inner class SpeakingUi(private val o: Overlay, private val t: TaskTrace) : Agent.AgentUi by o {
+        // Tout ce qui s'affiche dans le panneau va aussi dans le journal.
+        override fun log(line: String) { o.log(line); t.event("Panneau : $line") }
+        override fun status(text: String, thinking: Boolean) { o.status(text, thinking) }
         override suspend fun ask(question: String): String? {
             if (settings.speak) voice.speak(question) { if (o.state == Overlay.State.ASK) onMic() }
             return o.ask(question)
@@ -237,6 +295,7 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
         }
         override fun finished(message: String, success: Boolean) {
             o.finished(message, success)
+            endTrace(t, message, success)
             if (settings.speak) voice.speak(message)
         }
     }

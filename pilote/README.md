@@ -30,9 +30,9 @@ fait le tour de l'écran pendant qu'il travaille, et un panneau en bas montre ce
 |---|---|---|
 | ![Validation d'une action](docs/pas_a_pas.png) | ![Autonome](docs/autonome.png) | ![Question](docs/question.png) |
 
-| Tâche terminée |
-|---|
-| ![Terminé](docs/fini.png) |
+| Tâche terminée | Mode debug | Journal d'une tâche |
+|---|---|---|
+| ![Terminé](docs/fini.png) | ![Mode debug](docs/debug.png) | ![Journal](docs/journal.png) |
 
 Les captures ci-dessus sont rendues sur une fausse appli de messagerie, pour l'exemple.
 
@@ -89,6 +89,27 @@ avait la main. Pour la capture d'écran envoyée à Claude, il se rend invisible
 
 Le panneau monte en haut de l'écran quand il cache le bouton visé. Il devient invisible et laisse passer
 les touchers pendant chaque geste et chaque capture d'écran, pour ne pas se gêner lui-même.
+
+### Mode debug et consommation de tokens
+
+**Mode debug** (réglage *Consommation et debug*) : Pilote note **tout ce qu'il pense et fait**.
+- Dans le panneau, en plus du reste, une ligne 🔧 par appel à une IA : laquelle (et sur GPU ou processeur), pour quoi
+  (plan, étape, 2e essai), la durée, les tokens envoyés → reçus et le coût ; puis sa **réponse brute** (🔧 ↳).
+- Un **journal complet** par tâche, gardé sur le téléphone (les 30 dernières tâches) : réglages utilisés, consignes
+  système, et pour chaque étape l'**écran lu** (la liste exacte des éléments), le **texte exact envoyé** à l'IA (avec ou
+  sans capture), sa **réponse brute**, la décision (vu, intention, action), le résultat, les changements d'écran, les
+  boucles, les passages à Claude, les erreurs. Bouton **📄 Journal complet** à la fin de la tâche, ou *Voir les
+  journaux* dans l'appli ; on peut le **partager** (mail, Drive…) ou le copier.
+- Attention : le journal contient le texte des écrans lus (messages, noms…). Il ne quitte le téléphone que si tu le
+  partages.
+
+**Consommation** : à chaque tâche, le total s'affiche à la fin (« Σ 9 appels aux IA · 37 200 → 640 tokens (31 000
+en cache) · 2,51 ¢ »). Dans l'appli, la carte *Consommation et debug* montre les tokens de Claude **ce mois-ci** et
+**depuis le début**, avec le coût estimé d'après les prix publics de l'API (Opus 5.5 : 4 $ / 20 $ le million de tokens
+envoyés / reçus ; Sonnet 5.5 : 2 $ / 10 $ ; Haiku 5.5 : 0,10 $ / 0,50 $ ; les consignes, identiques à chaque étape,
+sont mises en cache et coûtent 20 fois moins). L'IA locale est gratuite : ses tokens sont comptés (exactement si
+LiteRT-LM les donne, sinon estimés, marqués « ≈ ») mais pas facturés. Le montant réel fait foi sur
+console.anthropic.com.
 
 ### Sécurité
 

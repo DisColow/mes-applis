@@ -39,9 +39,19 @@ class PreviewTest {
     private val out = File("build/preview").apply { mkdirs() }
     private fun save(bmp: Bitmap, name: String) = File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
-    private fun renderMain(name: String) {
+    /** Une consommation d'exemple pour les captures. */
+    private fun sampleUsage() {
+        val s = com.discolow.pilote.Settings(RuntimeEnvironment.getApplication())
+        s.resetUsage()
+        s.addUsage(com.discolow.pilote.brain.Usage(18_400, 2_150, 96_000, 9_000, 0.1135), true)
+        s.addUsage(com.discolow.pilote.brain.Usage(6_200, 640, 31_000, 0, 0.0251), true)
+        s.lastTaskUsage = "9 appels aux IA · 37 200 → 640 tokens (31 000 en cache) · 2,51 ¢"
+    }
+
+    private fun renderMain(name: String) = renderActivity(name, Robolectric.buildActivity(MainActivity::class.java).also { sampleUsage() }.setup().get())
+
+    private fun renderActivity(name: String, activity: android.app.Activity) {
         assumeTrue(System.getenv("PREVIEW") == "1")
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val scroll = activity.window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
         val inner = scroll.getChildAt(0)
         val w = 1200
@@ -55,6 +65,25 @@ class PreviewTest {
     }
 
     @Test fun reglages() = renderMain("reglages")
+
+    @Test fun journal() {
+        assumeTrue(System.getenv("PREVIEW") == "1")
+        val ctx = RuntimeEnvironment.getApplication()
+        val f = com.discolow.pilote.debug.TaskTrace.newJournal(File(ctx.filesDir, com.discolow.pilote.debug.JournalProvider.DIR))
+        val t = com.discolow.pilote.debug.TaskTrace(f)
+        t.header(listOf("Date : 9 décembre 2026, 18:42:07", "Demande : Écris « j'arrive » à Marie sur WhatsApp",
+            "Cerveau : IA locale (gemma-4-E4B-it) (secours : Claude (sonnet-5-5))", "Mode : autonome, 20 actions max, annonce 2000 ms, plan oui"))
+        t.event("Étape 3/20 — écran lu : WhatsApp, 14 éléments · cerveau : Claude (sonnet-5-5)",
+            "Appli : WhatsApp\n[1] texte « Marie »\n[2] bouton « Retour » (60,150)\n[7] champ « Message » (520,2380) modifiable\n[8] bouton « Envoyer » (1110,2380)")
+        t.call(com.discolow.pilote.agent.ModelCall("Claude (sonnet-5-5)", "étape",
+            "BUT : Écris « j'arrive » à Marie sur WhatsApp\nPLAN PRÉVU :\n1. Ouvrir WhatsApp\n2. Ouvrir la conversation avec Marie\n3. Écrire le message\nDÉJÀ FAIT :\n1. Ouvrir l'appli WhatsApp\n2. Toucher « Marie »\nÉCRAN ACTUEL : …",
+            true, "outil ecrire {\"vu\":\"La conversation avec Marie est ouverte\",\"intention\":\"Je vais écrire le message dans le champ\",\"element\":7,\"texte\":\"j'arrive\"}\n[fin : tool_use]",
+            2340, com.discolow.pilote.brain.Usage(812, 96, 3_420, 0, 0.00230)))
+        t.event("Décision (Claude (sonnet-5-5))", "vu : La conversation avec Marie est ouverte\nintention : Je vais écrire le message dans le champ\naction : Écrire « j'arrive » dans « Message »")
+        t.event("Résultat : fait")
+        val intent = android.content.Intent(ctx, JournalActivity::class.java).putExtra(JournalActivity.EXTRA_FILE, JournalActivity.LAST)
+        renderActivity("journal", Robolectric.buildActivity(JournalActivity::class.java, intent).setup().get())
+    }
 
     @Test @Config(sdk = [34], qualifiers = "+night")
     fun reglagesSombre() = renderMain("reglages_sombre")
@@ -167,6 +196,22 @@ class PreviewTest {
         o.taskStarted("Écris à Marie que je suis en retard")
         o.log("▶ Ouvrir l'appli WhatsApp")
         GlobalScope.launch(Dispatchers.Unconfined) { o.ask("Il y a deux Marie : Marie Dupont ou Marie (Travail) ?") }
+    }
+
+    @Test fun panneauDebug() = renderOverlay("debug") { o ->
+        o.debug = true
+        o.taskStarted("Écris « j'arrive » à Marie sur WhatsApp", journal = true)
+        o.log("🧠 IA locale (gemma-4-E4B-it) (secours : Claude (sonnet-5-5))")
+        o.log("🔧 IA locale (gemma-4-E4B-it) · GPU · plan · 3,1 s · 1 240 → 38 tokens · gratuit")
+        o.log("📋 Mon plan :\n1. Ouvrir WhatsApp\n2. Ouvrir la conversation avec Marie\n3. Écrire « j'arrive »")
+        o.log("🔧 IA locale (gemma-4-E4B-it) · GPU · étape · 4,8 s · 2 310 → 61 tokens · gratuit")
+        o.log("🔧 ↳ {\"vu\":\"Écran d'accueil\",\"intention\":\"ouvrir WhatsApp\",\"action\":\"ouvrir_appli\",\"appli\":\"WhatsApp\"}")
+        o.log("▶ Ouvrir l'appli WhatsApp")
+        o.log("🔧 Claude (sonnet-5-5) · étape · 2,3 s · 4 232 → 96 tokens (3 420 en cache) · 0,23 ¢")
+        o.log("🔧 ↳ outil ecrire {\"vu\":\"La conversation avec Marie est ouverte\",\"element\":7,\"texte\":\"j'arrive\"} [fin : tool_use]")
+        o.log("▶ Écrire « j'arrive » dans « Message »")
+        o.log("Σ 4 appels aux IA · 11 020 → 250 tokens (3 420 en cache) · 0,23 ¢")
+        o.finished("Message « j'arrive » écrit dans la conversation avec Marie.", true)
     }
 
     @Test fun panneauFini() = renderOverlay("fini") { o ->

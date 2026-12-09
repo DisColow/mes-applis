@@ -35,6 +35,8 @@ import android.widget.Toast
 import com.discolow.pilote.R
 import com.discolow.pilote.Settings
 import com.discolow.pilote.brain.CloudBrain
+import com.discolow.pilote.brain.Pricing
+import com.discolow.pilote.brain.Usage
 import com.discolow.pilote.brain.ModelStore
 import com.discolow.pilote.overlay.GlowView
 import com.discolow.pilote.service.PiloteService
@@ -68,6 +70,7 @@ class MainActivity : Activity() {
     private lateinit var talkBtn: TextView
     private val modelRows = LinkedHashMap<String, ModelRow>()
     private lateinit var importedText: TextView
+    private lateinit var usageText: TextView
     private lateinit var keyStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -226,6 +229,19 @@ class MainActivity : Activity() {
             addView(group)
         }, lp(top = 14))
 
+        // Consommation et debug
+        col.addView(card("Consommation et debug") {
+            usageText = text("", 14f, fg)
+            addView(usageText, lp(top = 4))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(smallButton("Remettre à zéro") { settings.resetUsage(); refresh() })
+            })
+            addView(switch("Mode debug : tout noter (écran lu, demandes envoyées aux IA, réponses brutes, durées, tokens)", settings.debug) { settings.debug = it })
+            addView(text("Le journal reste sur le téléphone. Il contient le texte des écrans lus : attention avant de le partager.", 13f, muted), lp(top = 2))
+            addView(smallButton("Voir les journaux") { startActivity(Intent(this@MainActivity, JournalActivity::class.java)) }, lp(top = 4))
+        }, lp(top = 14))
+
         // Ouvrir Pilote
         col.addView(card("Ouvrir Pilote n'importe où") {
             addView(text("• Toucher la bulle flottante.\n• Le bouton d'accessibilité (barre de navigation ou geste à deux doigts), réglable dans Accessibilité → Pilote → Raccourci.\n• La tuile « Pilote » des réglages rapides.", 14f, fg))
@@ -242,6 +258,7 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- État
 
     private fun refresh() {
+        if (::usageText.isInitialized) usageText.text = usageSummary()
         if (!::a11yRow.isInitialized) return
         val svcOn = PiloteService.instance != null
         a11yRow.set(svcOn)
@@ -358,6 +375,20 @@ class MainActivity : Activity() {
             pause.visibility = if (p.status == ModelStore.Status.DOWNLOADING) View.VISIBLE else View.GONE
             del.visibility = if (p.status == ModelStore.Status.READY || partial) View.VISIBLE else View.GONE
             return p.status == ModelStore.Status.DOWNLOADING
+        }
+    }
+
+    /** Les tokens de Claude : dernière tâche, ce mois-ci, depuis le début, avec le coût estimé. */
+    private fun usageSummary(): String {
+        fun line(label: String, t: Settings.Totals) =
+            "$label : ${Usage.fmt(t.input + t.cacheRead)} tokens envoyés (dont ${Usage.fmt(t.cacheRead)} en cache), " +
+                "${Usage.fmt(t.output)} reçus · ${t.tasks} tâche${if (t.tasks > 1) "s" else ""} · ≈ ${Pricing.money(t.costUsd)}"
+        val all = settings.totalAll
+        return buildString {
+            appendLine("Claude (payant, selon les prix publics de l'API) :")
+            appendLine("• " + line("Ce mois-ci", settings.totalMonth))
+            appendLine("• " + line("Depuis " + all.since.ifBlank { "le début" }, all))
+            append("Dernière tâche (IA locale comprise, gratuite) : " + settings.lastTaskUsage.ifBlank { "—" })
         }
     }
 
