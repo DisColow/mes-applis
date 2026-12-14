@@ -29,6 +29,8 @@ data class Question(
 data class Answer(
     val key: String, val title: String, val end: Long, val done: Boolean, val taskCreated: Boolean,
     val ticked: Boolean = false,
+    /** « N'a pas eu lieu » (ou événement qu'on ne veut plus suivre) : ni fait ni pas fait. */
+    val skipped: Boolean = false,
 )
 
 class Prefs(context: Context) {
@@ -140,6 +142,12 @@ class Prefs(context: Context) {
 
     @Synchronized
     fun saveTasks(tasks: List<GTask>) {
+        // Une échéance qui recule depuis la dernière fois = un report (depuis Relance ou Google Tasks).
+        val before = cachedTasks().associate { it.id to it.due }
+        val counts = postponeCounts().toMutableMap()
+        tasks.forEach { if (Logic.isPostponed(before[it.id], it.due)) counts[it.id] = (counts[it.id] ?: 0) + 1 }
+        val ids = tasks.map { it.id }.toSet()
+        setPostponeCounts(counts.filterKeys { it in ids })
         val arr = JSONArray()
         tasks.forEach {
             arr.put(JSONObject().put("listId", it.listId).put("listTitle", it.listTitle).put("id", it.id)
@@ -223,7 +231,7 @@ class Prefs(context: Context) {
         return (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
             Answer(o.getString("key"), o.optString("title"), o.optLong("end"),
-                o.optBoolean("done"), o.optBoolean("taskCreated"), o.optBoolean("ticked"))
+                o.optBoolean("done"), o.optBoolean("taskCreated"), o.optBoolean("ticked"), o.optBoolean("skipped"))
         }
     }
 
@@ -233,8 +241,157 @@ class Prefs(context: Context) {
         val arr = JSONArray()
         list.forEach {
             arr.put(JSONObject().put("key", it.key).put("title", it.title).put("end", it.end)
-                .put("done", it.done).put("taskCreated", it.taskCreated).put("ticked", it.ticked))
+                .put("done", it.done).put("taskCreated", it.taskCreated).put("ticked", it.ticked)
+                .put("skipped", it.skipped))
         }
         sp.edit().putString("history", arr.toString()).apply()
     }
+
+    /** Change l'échéance d'une tâche dans la liste connue, sans que ça compte comme un report. */
+    @Synchronized
+    fun patchCachedDue(taskId: String, due: java.time.LocalDate?) {
+        val list = cachedTasks()
+        if (list.none { it.id == taskId }) return
+        val arr = JSONArray()
+        list.map { if (it.id == taskId) it.copy(due = due) else it }.forEach {
+            arr.put(JSONObject().put("listId", it.listId).put("listTitle", it.listTitle).put("id", it.id)
+                .put("title", it.title).put("notes", it.notes).put("due", it.due?.toString() ?: ""))
+        }
+        sp.edit().putString("tasksCache", arr.toString()).apply()
+    }
+
+    // --- Reports (tâches zombies) ---
+
+    @Synchronized
+    fun postponeCounts(): Map<String, Int> {
+        val o = JSONObject(sp.getString("postpones", "{}")!!)
+        return o.keys().asSequence().associateWith { o.optInt(it) }
+    }
+
+    @Synchronized
+    fun setPostponeCounts(m: Map<String, Int>) {
+        val o = JSONObject()
+        m.forEach { (k, v) -> if (v > 0) o.put(k, v) }
+        sp.edit().putString("postpones", o.toString()).apply()
+    }
+
+    fun postponeCount(taskId: String) = postponeCounts()[taskId] ?: 0
+
+    @Synchronized
+    fun resetPostpones(taskId: String) = setPostponeCounts(postponeCounts() - taskId)
+
+    // --- Créneaux posés dans l'agenda ---
+
+    /** Durée d'un créneau posé par « Planifier », en minutes. */
+    var slotMinutes: Int
+        get() = sp.getInt("slotMinutes", 30)
+        set(v) = sp.edit().putInt("slotMinutes", v).apply()
+
+    /** Créneau à venir d'une tâche (l'événement lié pas encore terminé), ou null. */
+    fun plannedSlot(taskId: String, now: Long = System.currentTimeMillis()): Question? =
+        taskLinks()[taskId]?.takeIf { it.end > now }
+
+    // --- Événements à ne plus suivre (par titre) ---
+
+    /** Titre normalisé → titre affiché. */
+    @Synchronized
+    fun ignoredTitles(): Map<String, String> {
+        val o = JSONObject(sp.getString("ignored", "{}")!!)
+        return o.keys().asSequence().associateWith { o.optString(it) }
+    }
+
+    @Synchronized
+    fun setIgnored(m: Map<String, String>) {
+        val o = JSONObject()
+        m.forEach { (k, v) -> o.put(k, v) }
+        sp.edit().putString("ignored", o.toString()).apply()
+    }
+
+    fun ignore(title: String) {
+        val key = Logic.normalizeTitle(title)
+        if (key.isNotEmpty()) setIgnored(ignoredTitles() + (key to title.replace(Logic.DONE_MARK, "").trim()))
+    }
+
+    fun unignore(key: String) = setIgnored(ignoredTitles() - key)
+
+    // --- Priorités du jour (choisies au bilan du soir) ---
+
+    var priorityDay: Long
+        get() = sp.getLong("priorityDay", -1)
+        set(v) = sp.edit().putLong("priorityDay", v).apply()
+
+    fun prioritiesFor(day: java.time.LocalDate): Set<String> =
+        if (priorityDay == day.toEpochDay()) sp.getStringSet("priorityIds", emptySet())!!.toSet() else emptySet()
+
+    fun setPriorities(day: java.time.LocalDate, ids: Set<String>) {
+        sp.edit().putLong("priorityDay", day.toEpochDay()).putStringSet("priorityIds", ids).apply()
+    }
+
+    fun togglePriority(day: java.time.LocalDate, id: String) {
+        val cur = prioritiesFor(day)
+        setPriorities(day, if (id in cur) cur - id else cur + id)
+    }
+
+    // --- Bilan du soir ---
+
+    var eveningEnabled: Boolean
+        get() = sp.getBoolean("eveningEnabled", true)
+        set(v) = sp.edit().putBoolean("eveningEnabled", v).apply()
+
+    var eveningAt: String
+        get() = sp.getString("eveningAt", "20h30")!!
+        set(v) = sp.edit().putString("eveningAt", v).apply()
+
+    var eveningDoneDay: Long
+        get() = sp.getLong("eveningDoneDay", -1)
+        set(v) = sp.edit().putLong("eveningDoneDay", v).apply()
+
+    var eveningLastNotif: Long
+        get() = sp.getLong("eveningLastNotif", 0)
+        set(v) = sp.edit().putLong("eveningLastNotif", v).apply()
+
+    // --- Revue du dimanche (tâches sans date) ---
+
+    var weeklyEnabled: Boolean
+        get() = sp.getBoolean("weeklyEnabled", true)
+        set(v) = sp.edit().putBoolean("weeklyEnabled", v).apply()
+
+    /** Jour de la revue : 1 = lundi … 7 = dimanche. */
+    var weeklyDay: Int
+        get() = sp.getInt("weeklyDay", 7)
+        set(v) = sp.edit().putInt("weeklyDay", v).apply()
+
+    var weeklyAt: String
+        get() = sp.getString("weeklyAt", "18h")!!
+        set(v) = sp.edit().putString("weeklyAt", v).apply()
+
+    var weeklyDoneWeek: String
+        get() = sp.getString("weeklyDoneWeek", "")!!
+        set(v) = sp.edit().putString("weeklyDoneWeek", v).apply()
+
+    var weeklyLastNotif: Long
+        get() = sp.getLong("weeklyLastNotif", 0)
+        set(v) = sp.edit().putLong("weeklyLastNotif", v).apply()
+
+    // --- Escalade en plein écran ---
+
+    var escalateEnabled: Boolean
+        get() = sp.getBoolean("escalateEnabled", true)
+        set(v) = sp.edit().putBoolean("escalateEnabled", v).apply()
+
+    /** Une tâche en retard depuis ce nombre de jours passe en plein écran. */
+    var escalateDays: Int
+        get() = sp.getInt("escalateDays", 7)
+        set(v) = sp.edit().putInt("escalateDays", v).apply()
+
+    /** Jour (epochDay) de la dernière escalade : une fois par jour au plus. */
+    var escalateShownDay: Long
+        get() = sp.getLong("escalateShownDay", -1)
+        set(v) = sp.edit().putLong("escalateShownDay", v).apply()
+
+    // --- Point du matin à voix haute ---
+
+    var morningSpeak: Boolean
+        get() = sp.getBoolean("morningSpeak", false)
+        set(v) = sp.edit().putBoolean("morningSpeak", v).apply()
 }

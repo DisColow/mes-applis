@@ -61,7 +61,7 @@ object Checks {
         }
         val waiting = prefs.snoozed().toMutableList()
         val waitingKeys = waiting.map { it.key }.toSet()
-        CalendarRepo.endedBetween(ctx, from, now, CalendarRepo.watchedIds(ctx, prefs))
+        CalendarRepo.endedBetween(ctx, from, now, CalendarRepo.watchedIds(ctx, prefs), prefs.ignoredTitles().keys)
             .filter { it.key !in answered && it.key !in waitingKeys }
             .forEach { waiting += it.copy(askAt = it.end) }
         if (!manual) prefs.lastCalendarCheck = now
@@ -100,10 +100,13 @@ object Checks {
         prefs.saveTasks(all)
         Notifier.cancelAuth(ctx)
         Sync.checkLinkedTasks(ctx, api, all)
-        val tasks = inChosenLists(prefs, all)
+        // Une tâche calée dans l'agenda attend son créneau : c'est lui qui posera la question.
+        val tasks = inChosenLists(prefs, all).filter { prefs.plannedSlot(it.id) == null }
         val today = LocalDate.now()
+        val priorities = prefs.prioritiesFor(today)
         if (urgentOnly) {
-            val urgent = tasks.filter { it.due != null && !it.due.isAfter(today) }.sortedBy { it.due }
+            val urgent = tasks.filter { it.id in priorities || (it.due != null && !it.due.isAfter(today)) }
+                .sortedWith(compareBy<GTask> { it.id !in priorities }.thenBy { it.due })
             Notifier.remindTasks(ctx, urgent.take(Logic.MAX_TASK_NOTIFS), replaceAll = false)
         } else {
             val candidates = if (prefs.remindUndated) tasks else tasks.filter { it.due != null }
@@ -143,6 +146,8 @@ object Checks {
         val now = System.currentTimeMillis()
         prefs.lastRun = now
         if (prefs.askEvents) runCatching { checkEvents(ctx) }
+        // Bilan du soir et revue du dimanche : il suffit que l'agenda soit libre (même après la journée).
+        if (prefs.briefShownUntil <= now) runCatching { Rituals.check(ctx, now) }
         if (busyReason(ctx) != null) return
         // Pas de notification de Relance par-dessus le point du matin quand il est à l'écran.
         if (prefs.briefShownUntil > now) return
@@ -154,7 +159,9 @@ object Checks {
         if (prefs.askEvents) runCatching { nagEvents(ctx, now) }
         if (prefs.remindTasks && prefs.tasksConnected) {
             try {
-                remindTasks(ctx, urgentOnly = !slot)
+                val tasks = remindTasks(ctx, urgentOnly = !slot)
+                // Une fois par jour, à une heure de relance : les vieilles tâches en retard en plein écran.
+                if (slot) runCatching { Rituals.escalate(ctx, tasks) }
             } catch (e: NeedsAuthException) {
                 Notifier.needsAuth(ctx)
                 prefs.lastSlotHandled = now

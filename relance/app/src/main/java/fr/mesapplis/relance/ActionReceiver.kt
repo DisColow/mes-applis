@@ -37,6 +37,12 @@ class ActionReceiver : BroadcastReceiver() {
         const val TASK_DONE = "fr.mesapplis.relance.TASK_DONE"
         const val TASK_TOMORROW = "fr.mesapplis.relance.TASK_TOMORROW"
         const val TASK_NEXT_WEEK = "fr.mesapplis.relance.TASK_NEXT_WEEK"
+        const val TASK_PLAN = "fr.mesapplis.relance.TASK_PLAN"
+        const val TASK_UNPLAN = "fr.mesapplis.relance.TASK_UNPLAN"
+        const val TASK_ABANDON = "fr.mesapplis.relance.TASK_ABANDON"
+        const val TASK_SET_DUE = "fr.mesapplis.relance.TASK_SET_DUE"
+        const val EVENT_SKIPPED = "fr.mesapplis.relance.EVENT_SKIPPED"
+        const val EVENT_IGNORE = "fr.mesapplis.relance.EVENT_IGNORE"
 
         fun eventIntent(action: String, q: Question) = Intent(action)
             .putExtra("key", q.key).putExtra("title", q.title).putExtra("description", q.description)
@@ -44,14 +50,41 @@ class ActionReceiver : BroadcastReceiver() {
 
         fun taskIntent(action: String, t: GTask) = Intent(action)
             .putExtra("listId", t.listId).putExtra("taskId", t.id).putExtra("title", t.title)
+
+        /** Travail Google Tasks (réseau) fait en arrière-plan, réessayé si besoin. */
+        fun work(ctx: Context, action: String, values: Map<String, Any>) {
+            val data = Data.Builder().putString("action", action)
+            values.forEach { (k, v) ->
+                when (v) {
+                    is String -> data.putString(k, v)
+                    is Long -> data.putLong(k, v)
+                }
+            }
+            WorkManager.getInstance(ctx).enqueue(
+                OneTimeWorkRequestBuilder<ActionWorker>()
+                    .setInputData(data.build())
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                    .build(),
+            )
+        }
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
         val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, 0)
         Notifier.cancel(ctx, notifId)
-        handle(ctx, intent)
-        Notifier.tidyGroups(ctx, removedId = notifId)
-        if (intent.action == EVENT_SNOOZE) Scheduler.schedule(ctx)
+        // « Planifier » lit l'agenda : on travaille hors du fil principal.
+        val pending = goAsync()
+        val app = ctx.applicationContext
+        kotlin.concurrent.thread {
+            try {
+                handle(app, intent)
+                Notifier.tidyGroups(app, removedId = notifId)
+                if (intent.action == EVENT_SNOOZE) Scheduler.schedule(app)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 
     /** Traite une réponse (depuis une notification ou depuis l'écran de l'appli). */
@@ -66,12 +99,54 @@ class ActionReceiver : BroadcastReceiver() {
                 if (prefs.tasksConnected) enqueue(ctx, action, intent)
             }
             EVENT_NOT_DONE -> {
-                val createTask = prefs.tasksConnected && prefs.createTaskWhenNotDone
+                // Créneau d'une tâche : la tâche existe déjà, on n'en crée pas une deuxième.
+                val key = intent.getStringExtra("key").orEmpty()
+                val linked = prefs.taskLinks().values.any { it.key == key }
+                val createTask = prefs.tasksConnected && prefs.createTaskWhenNotDone && !linked
                 prefs.addAnswer(answer(intent, done = false, taskCreated = createTask))
                 if (createTask) enqueue(ctx, action, intent)
             }
+            EVENT_SKIPPED -> prefs.addAnswer(answer(intent, done = false, taskCreated = false).copy(skipped = true))
+            EVENT_IGNORE -> ignore(ctx, question(intent))
             TASK_DONE, TASK_TOMORROW, TASK_NEXT_WEEK -> enqueue(ctx, action, intent)
+            TASK_ABANDON -> {
+                val taskId = intent.getStringExtra("taskId").orEmpty()
+                prefs.resetPostpones(taskId)
+                // Un créneau à venir pour cette tâche n'a plus lieu d'être.
+                prefs.plannedSlot(taskId)?.let { Planner.unplan(ctx, taskId, it.key) }
+                enqueue(ctx, action, intent)
+            }
+            TASK_PLAN -> {
+                val taskId = intent.getStringExtra("taskId") ?: return
+                val title = intent.getStringExtra("title").orEmpty()
+                try {
+                    val q = Planner.plan(ctx, intent.getStringExtra("listId").orEmpty(), taskId, title)
+                    Notifier.planned(ctx, taskId, q)
+                } catch (e: Exception) {
+                    Notifier.info(ctx, "Impossible de caler « $title »", e.message ?: "Erreur inconnue")
+                }
+            }
+            TASK_UNPLAN -> {
+                Planner.unplan(ctx, intent.getStringExtra("taskId").orEmpty(), intent.getStringExtra("key").orEmpty())
+                runCatching { Scheduler.schedule(ctx) }
+            }
         }
+    }
+
+    /** « Ne plus demander » : cet événement (et ceux qui portent le même titre) ne sont plus suivis. */
+    private fun ignore(ctx: Context, q: Question) {
+        val prefs = Prefs(ctx)
+        prefs.ignore(q.title)
+        prefs.addAnswer(Answer(q.key, q.title, q.end, done = false, taskCreated = false, skipped = true))
+        val key = Logic.normalizeTitle(q.title)
+        // Les questions déjà posées ou en attente pour ce titre disparaissent aussi.
+        prefs.setSnoozed(prefs.snoozed().filter { Logic.normalizeTitle(it.title) != key })
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        nm.activeNotifications.filter {
+            it.notification.channelId == Notifier.CH_EVENTS && Logic.normalizeTitle(
+                it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+                    ?.removePrefix("✔︎ ")?.removeSuffix(" ?") ?: "") == key
+        }.forEach { nm.cancel(it.id) }
     }
 
     private fun question(i: Intent) = Question(
@@ -84,20 +159,15 @@ class ActionReceiver : BroadcastReceiver() {
     )
 
     private fun enqueue(ctx: Context, action: String, i: Intent) {
-        val data = Data.Builder().putString("action", action)
+        val values = mutableMapOf<String, Any>()
         i.extras?.keySet()?.forEach { k ->
+            @Suppress("DEPRECATION")
             when (val v = i.extras?.get(k)) {
-                is String -> data.putString(k, v)
-                is Long -> data.putLong(k, v)
+                is String -> values[k] = v
+                is Long -> values[k] = v
             }
         }
-        WorkManager.getInstance(ctx).enqueue(
-            OneTimeWorkRequestBuilder<ActionWorker>()
-                .setInputData(data.build())
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-                .build(),
-        )
+        work(ctx, action, values)
     }
 }
 
@@ -119,6 +189,12 @@ class ActionWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                     d.getLong("begin", 0), d.getLong("end", 0)))
                 ActionReceiver.TASK_TOMORROW -> api.setDue(d.getString("listId")!!, d.getString("taskId")!!, today.plusDays(1))
                 ActionReceiver.TASK_NEXT_WEEK -> api.setDue(d.getString("listId")!!, d.getString("taskId")!!, today.plusDays(7))
+                ActionReceiver.TASK_SET_DUE -> api.setDue(d.getString("listId")!!, d.getString("taskId")!!,
+                    LocalDate.parse(d.getString("due")!!))
+                ActionReceiver.TASK_ABANDON -> {
+                    api.abandon(d.getString("listId")!!, d.getString("taskId")!!)
+                    Prefs(ctx).unlinkTask(d.getString("taskId")!!)
+                }
                 ActionReceiver.EVENT_NOT_DONE -> {
                     val begin = Instant.ofEpochMilli(d.getLong("begin", 0)).atZone(ZoneId.systemDefault()).toLocalDateTime()
                     val notes = buildString {

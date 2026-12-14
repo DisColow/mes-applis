@@ -115,4 +115,69 @@ class LogicTest {
         assertEquals(listOf("a"), Logic.rotate(listOf("a"), 7, 3))
         assertEquals(emptyList<String>(), Logic.rotate(emptyList<String>(), 2, 3))
     }
+
+    private val day = LocalDate.of(2026, 12, 14) // un lundi
+    private fun at(h: Int, m: Int = 0, d: LocalDate = day) = d.atTime(h, m)
+    private val eight = LocalTime.of(8, 0)
+    private val nine = LocalTime.of(21, 0)
+
+    @Test
+    fun roundUp() {
+        assertEquals(at(14, 15), Logic.roundUp(at(14, 7)))
+        assertEquals(at(14, 15), Logic.roundUp(at(14, 15)))
+        assertEquals(at(15, 0), Logic.roundUp(at(14, 46)))
+        assertEquals(at(14, 30), Logic.roundUp(at(14, 15).plusSeconds(20)))
+    }
+
+    @Test
+    fun freeSlot() {
+        val busy = listOf(Logic.Span(at(9), at(10)), Logic.Span(at(10, 30), at(12)))
+        // Libre tout de suite.
+        assertEquals(at(8, 15), Logic.freeSlot(busy, at(8, 10), eight, nine, 30))
+        // Le trou de 10h à 10h30 est trop court avec 5 min d'air : on passe après midi.
+        assertEquals(at(12, 15), Logic.freeSlot(busy, at(9, 20), eight, nine, 30))
+        // Trou assez long pour 15 min (10h → 11h).
+        val busy2 = listOf(Logic.Span(at(9), at(10)), Logic.Span(at(11), at(12)))
+        assertEquals(at(10, 15), Logic.freeSlot(busy2, at(9, 20), eight, nine, 15))
+        assertEquals(at(12, 15), Logic.freeSlot(busy2, at(9, 20), eight, nine, 60))
+        // Avant le début de la journée : on commence à 8h.
+        assertEquals(at(8), Logic.freeSlot(emptyList(), at(6, 3), eight, nine, 30))
+        // Trop tard ce soir : demain 8h.
+        assertEquals(at(8, d = day.plusDays(1)), Logic.freeSlot(emptyList(), at(20, 40), eight, nine, 30))
+        // 20h30 → 21h tient pile.
+        assertEquals(at(20, 30), Logic.freeSlot(emptyList(), at(20, 20), eight, nine, 30))
+        // Agenda plein 7 jours : rien.
+        val full = (0..8L).map { Logic.Span(at(0, d = day.plusDays(it)), at(23, 59, d = day.plusDays(it))) }
+        assertNull(Logic.freeSlot(full, at(8), eight, nine, 30))
+    }
+
+    @Test
+    fun postponed() {
+        assertEquals(true, Logic.isPostponed(day, day.plusDays(1)))
+        assertEquals(false, Logic.isPostponed(day, day))
+        assertEquals(false, Logic.isPostponed(day, day.minusDays(1)))
+        assertEquals(false, Logic.isPostponed(null, day))
+        assertEquals(false, Logic.isPostponed(day, null))
+        assertEquals(9L, Logic.daysLate(day.minusDays(9), day))
+    }
+
+    @Test
+    fun rituals() {
+        val evening = LocalTime.of(20, 30)
+        assertEquals(false, Logic.eveningDue(at(20, 29), evening, -1))
+        assertEquals(true, Logic.eveningDue(at(20, 30), evening, -1))
+        assertEquals(false, Logic.eveningDue(at(22), evening, day.toEpochDay()))
+        assertEquals(true, Logic.eveningDue(at(22), evening, day.minusDays(1).toEpochDay()))
+
+        val sunday = day.minusDays(1)
+        assertEquals("2026-W50", Logic.weekKey(sunday))
+        assertEquals("2026-W51", Logic.weekKey(day))
+        val six = LocalTime.of(18, 0)
+        assertEquals(true, Logic.weeklyDue(at(18, d = sunday), 7, six, ""))
+        assertEquals(false, Logic.weeklyDue(at(17, d = sunday), 7, six, ""))
+        assertEquals(false, Logic.weeklyDue(at(19, d = sunday), 7, six, "2026-W50"))
+        assertEquals(false, Logic.weeklyDue(at(19), 7, six, ""))
+        assertEquals("1 h 30", Logic.duration(90))
+        assertEquals("45 min", Logic.duration(45))
+    }
 }

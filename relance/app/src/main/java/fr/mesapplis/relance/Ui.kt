@@ -428,3 +428,35 @@ class SunView(ctx: Context) : View(ctx) {
         c.drawCircle(cx, cy, r, paint)
     }
 }
+
+/** Croissant de lune avec son halo, pour le bilan du soir. */
+class MoonView(ctx: Context) : View(ctx) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+    }
+
+    init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
+
+    override fun onDraw(c: Canvas) {
+        val glow = height * 0.5f
+        val r = height * 0.24f
+        val cx = width - glow
+        val cy = height * 0.5f
+        paint.shader = RadialGradient(cx, cy, glow, intArrayOf(0x40C9D4FF, 0x00C9D4FF), null, Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, glow, paint)
+        val layer = c.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
+        paint.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.3f, r * 1.3f,
+            intArrayOf(0xFFFFFBEA.toInt(), 0xFFE8E2C8.toInt()), null, Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, r, paint)
+        c.drawCircle(cx + r * 0.55f, cy - r * 0.35f, r * 0.9f, cut)
+        c.restoreToCount(layer)
+        // Quelques étoiles.
+        paint.shader = null
+        paint.color = 0xCCFFFFFF.toInt()
+        val d = resources.displayMetrics.density
+        listOf(0.62f to 0.18f, 0.58f to 0.78f, 0.9f to 0.85f, 0.95f to 0.15f).forEach { (fx, fy) ->
+            c.drawCircle(width * fx, height * fy, 1.6f * d, paint)
+        }
+    }
+}

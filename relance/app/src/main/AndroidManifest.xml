@@ -43,6 +43,41 @@
             android:screenOrientation="portrait"
             android:theme="@style/BriefTheme" />
 
+        <activity
+            android:name=".EveningActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="fr.mesapplis.relance.soir"
+            android:screenOrientation="portrait"
+            android:theme="@style/RitualTheme" />
+
+        <activity
+            android:name=".WeekActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="fr.mesapplis.relance.revue"
+            android:screenOrientation="portrait"
+            android:theme="@style/RitualTheme" />
+
+        <activity
+            android:name=".EscalationActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="fr.mesapplis.relance.urgent"
+            android:screenOrientation="portrait"
+            android:theme="@style/RitualTheme" />
+
+        <activity
+            android:name=".ChoiceActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/ChoiceTheme" />
+
         <service
             android:name=".MorningService"
             android:exported="false"

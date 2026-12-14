@@ -178,12 +178,13 @@ object CalendarRepo {
     fun unanswered(ctx: Context, prefs: Prefs, hours: Int = 72): List<Question> {
         val now = System.currentTimeMillis()
         val answered = prefs.history().map { it.key }.toSet()
-        return endedBetween(ctx, now - hours * 3600_000L, now, watchedIds(ctx, prefs))
+        return endedBetween(ctx, now - hours * 3600_000L, now, watchedIds(ctx, prefs), prefs.ignoredTitles().keys)
             .filter { it.key !in answered }.sortedByDescending { it.end }
     }
 
     /** Événements (hors journée entière, refusés ou annulés) terminés dans ]from, to]. */
-    fun endedBetween(ctx: Context, from: Long, to: Long, calendarIds: Set<Long>): List<Question> {
+    fun endedBetween(ctx: Context, from: Long, to: Long, calendarIds: Set<Long>,
+                     ignored: Set<String> = emptySet()): List<Question> {
         if (!hasPermission(ctx) || calendarIds.isEmpty()) return emptyList()
         val uri = Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, from - 3 * 24 * 3600_000L)
@@ -204,6 +205,8 @@ object CalendarRepo {
                 if (!c.isNull(7) && c.getInt(7) == Events.STATUS_CANCELED) continue
                 // Déjà coché (dans l'appli ou à la main) : pas besoin de demander.
                 if (Logic.isMarkedDone(c.getString(1) ?: "")) continue
+                // Événement qu'on a demandé à ne plus suivre (déjeuner, sport…).
+                if (ignored.isNotEmpty() && Logic.normalizeTitle(c.getString(1) ?: "") in ignored) continue
                 val begin = c.getLong(3)
                 out += Question(
                     key = "${c.getLong(0)}@$begin",
@@ -216,4 +219,76 @@ object CalendarRepo {
         }
         return out
     }
+
+    /** Plages occupées entre [from] et [to] (hors journée entière, refusé, annulé, « disponible »). */
+    fun busySpans(ctx: Context, from: Long, to: Long, calendarIds: Set<Long>): List<Logic.Span> {
+        if (!hasPermission(ctx) || calendarIds.isEmpty()) return emptyList()
+        val zone = java.time.ZoneId.systemDefault()
+        fun local(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDateTime()
+        val uri = Instances.CONTENT_URI.buildUpon().also {
+            ContentUris.appendId(it, from - 24 * 3600_000L)
+            ContentUris.appendId(it, to)
+        }.build()
+        val out = mutableListOf<Logic.Span>()
+        ctx.contentResolver.query(
+            uri,
+            arrayOf(Instances.BEGIN, Instances.END, Instances.CALENDAR_ID, Instances.SELF_ATTENDEE_STATUS,
+                Instances.STATUS, Instances.AVAILABILITY),
+            "${Instances.END} > ? AND ${Instances.BEGIN} < ? AND ${Instances.ALL_DAY} = 0",
+            arrayOf(from.toString(), to.toString()), Instances.BEGIN,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                if (c.getLong(2) !in calendarIds) continue
+                if (c.getInt(3) == Attendees.ATTENDEE_STATUS_DECLINED) continue
+                if (!c.isNull(4) && c.getInt(4) == Events.STATUS_CANCELED) continue
+                if (c.getInt(5) == Events.AVAILABILITY_FREE) continue
+                out += Logic.Span(local(c.getLong(0)), local(c.getLong(1)))
+            }
+        }
+        return out
+    }
+
+    /**
+     * Agenda où poser les créneaux : un agenda surveillé et modifiable, de préférence l'agenda principal
+     * du compte Google (pour que la question « C'est fait ? » arrive bien à la fin).
+     */
+    fun targetCalendar(ctx: Context, prefs: Prefs): Long? {
+        if (!hasPermission(ctx) || !canWrite(ctx)) return null
+        val watched = watchedIds(ctx, prefs)
+        var fallback: Long? = null
+        ctx.contentResolver.query(
+            Calendars.CONTENT_URI,
+            arrayOf(Calendars._ID, Calendars.IS_PRIMARY, Calendars.CALENDAR_ACCESS_LEVEL, Calendars.ACCOUNT_NAME,
+                Calendars.OWNER_ACCOUNT),
+            "${Calendars.VISIBLE} = 1", null, null,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                if (id !in watched || c.getInt(2) < Calendars.CAL_ACCESS_CONTRIBUTOR) continue
+                val primary = c.getInt(1) == 1 || (c.getString(3) != null && c.getString(3) == c.getString(4))
+                if (primary) return id
+                if (fallback == null) fallback = id
+            }
+        }
+        return fallback
+    }
+
+    /** Crée un événement et renvoie son identifiant. */
+    fun insertEvent(ctx: Context, calendarId: Long, title: String, description: String, begin: Long, end: Long): Long? =
+        runCatching {
+            val values = android.content.ContentValues().apply {
+                put(Events.CALENDAR_ID, calendarId)
+                put(Events.TITLE, title)
+                put(Events.DESCRIPTION, description)
+                put(Events.DTSTART, begin)
+                put(Events.DTEND, end)
+                put(Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().id)
+                put(Events.AVAILABILITY, Events.AVAILABILITY_BUSY)
+            }
+            ctx.contentResolver.insert(Events.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
+        }.getOrNull()
+
+    fun deleteEvent(ctx: Context, eventId: Long): Boolean = runCatching {
+        ctx.contentResolver.delete(ContentUris.withAppendedId(Events.CONTENT_URI, eventId), null, null) > 0
+    }.getOrDefault(false)
 }

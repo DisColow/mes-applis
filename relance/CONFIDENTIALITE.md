@@ -1,6 +1,6 @@
 # Relance — Règles de confidentialité
 
-*Dernière mise à jour : 23 novembre 2026*
+*Dernière mise à jour : 14 décembre 2026*
 
 Relance est une appli Android personnelle, sans serveur, sans publicité et sans statistiques d'usage.
 
@@ -8,11 +8,16 @@ Relance est une appli Android personnelle, sans serveur, sans publicité et sans
 
 - **Agenda du téléphone** (autorisations « lire » et « modifier l'agenda ») : Relance lit les événements
   pour savoir lesquels viennent de se terminer et si un événement est en cours. Quand on répond « C'est fait »,
-  elle ajoute la coche ✅ au titre de l'événement. Rien d'autre n'est modifié.
+  elle ajoute la coche ✅ au titre de l'événement. Quand on demande de « caler un créneau » pour une tâche,
+  elle crée un événement dans un agenda de l'utilisateur (et le supprime si on annule ce créneau).
+  Rien d'autre n'est modifié.
 - **Google Tasks** (autorisation `https://www.googleapis.com/auth/tasks`) : Relance lit les tâches non
   terminées pour envoyer des rappels, et, à la demande de l'utilisateur, termine une tâche, change son
-  échéance ou crée une tâche (après un événement « pas fait »).
-- **Réglages et historique des réponses** : enregistrés uniquement sur le téléphone.
+  échéance, crée une tâche (après un événement « pas fait ») ou abandonne une tâche (elle est alors
+  terminée, avec la mention « Abandonnée » dans ses notes). Elle lit aussi les tâches terminées du jour
+  pour le bilan du soir.
+- **Réglages, historique des réponses et priorités du jour** : enregistrés uniquement sur le téléphone.
+- **Lecture à voix haute** (optionnelle) : le point du matin est lu par la synthèse vocale du téléphone.
 
 ## Ce que Relance ne fait pas
 

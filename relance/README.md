@@ -6,10 +6,18 @@ Appli Android qui :
    « *Réunion X ?* — As-tu fait ce que tu avais à faire ? » avec la description de l'événement et trois boutons :
    - **C'est fait**
    - **Pas fait → tâche** : crée une tâche Google Tasks pour aujourd'hui (titre de l'événement + description),
-     qui sera relancée comme les autres ;
-   - **Dans 1 h** : la question revient une heure plus tard.
+     qui sera relancée comme les autres. Si l'événement est un créneau calé pour une tâche, le bouton
+     devient **Pas fait** : la tâche existe déjà et continue d'être relancée ;
+   - **Autre…** ouvre un petit choix :
+     - **Dans 1 h** : la question revient une heure plus tard ;
+     - **N'a pas eu lieu** : réunion annulée, rendez-vous déplacé… La réponse est notée à part et ne
+       compte pas dans ton score ;
+     - **Ne plus me demander** : pour les événements qui reviennent sans rien à faire (repas, trajet, sport…).
+       Plus aucune question pour **tous les événements portant ce titre**. La liste se trouve dans
+       *Réglages → Je ne demande plus pour*, avec un bouton *Redemander*.
 2. **Aux heures que tu choisis** (par défaut 9h et 18h), te relance sur **toutes** tes tâches Google Tasks,
-   **une notification par tâche**, chacune avec les boutons *C'est fait*, *Demain*, *Dans 1 semaine* :
+   **une notification par tâche**, chacune avec les boutons *C'est fait*, *Demain*, *Planifier*
+   (voir [Caler un créneau](#caler-un-créneau) ; *Dans 1 semaine* reste dans le menu de la tâche, dans l'appli) :
    en retard ⚠️, du jour 📌, à venir ou plus tard 📅, et sans date 💭 (réglable).
    Les notifications s'affichent en haut de l'écran et la relance sonne une fois.
    *(Au-delà de 40 tâches, limite d'Android, les tâches datées passent en premier et les tâches sans date
@@ -17,7 +25,7 @@ Appli Android qui :
 3. **Il insiste** : entre deux relances, **toutes les 2 heures** (réglable, 0 = jamais), il refait sonner
    les tâches **en retard** ou **du jour**, et repose les questions **sans réponse** des 3 derniers jours,
    tant que ce n'est pas traité (*C'est fait*, *Demain*…). Une notification balayée revient donc à la
-   prochaine insistance.
+   prochaine insistance. Tes **priorités du jour** ⭐ insistent aussi, et passent en premier.
 
    Tu choisis **les listes Google Tasks** (tes catégories : Perso, Travail, Courses…) dont tu veux les relances,
    en les cochant dans l'appli. Par défaut, toutes les listes sont rappelées.
@@ -42,6 +50,82 @@ enchaînées, les deux questions arrivent à la fin de la seconde ; une relance 
 un rendez-vous arrive quand il se termine ; ce qui tombe le soir arrive le lendemain matin.
 Les boutons « Revoir les événements » et « Me relancer maintenant » de l'appli, eux, agissent tout de suite.
 
+## Caler un créneau
+
+Une tâche qui traîne, c'est souvent une tâche qui n'a pas de moment pour elle. Le bouton **Planifier**
+(sur la notification) ou **Caler un créneau** (menu « ⋮ » de la tâche dans l'appli) lui en trouve un :
+
+- Relance cherche dans tes agendas surveillés le **premier trou libre** d'au moins la durée choisie
+  (30 min par défaut, de 15 min à 2 h dans les réglages), en journée (tes heures « quand me déranger »),
+  avec 5 min de marge avant et après les autres rendez-vous, sur les 7 prochains jours ;
+- elle **crée l'événement dans ton agenda** (ton agenda principal s'il est surveillé), avec le titre de la
+  tâche, et met l'échéance de la tâche à ce jour-là ;
+- une notification confirme : « Calée demain à 9h · 30 min », avec un bouton **Annuler le créneau**.
+
+Tant que le créneau est à venir, la tâche **n'est plus relancée** (elle a son moment). À la fin du créneau,
+tu reçois la question habituelle : *C'est fait* termine la tâche, *Pas fait* la laisse ouverte et elle repart
+dans les relances. Dans l'appli, la tâche porte le badge « Calée demain à 9h ».
+
+## Tâches zombies 🧟
+
+Relance compte combien de fois une tâche a été **repoussée** (son échéance avancée à une date plus lointaine,
+depuis Relance ou depuis Google Tasks). À partir de **3 reports**, elle devient une tâche zombie :
+
+- sa notification l'annonce (« 🧟 Repoussée 3 fois ») et propose **C'est fait**, **Planifier** et
+  **Abandonner** à la place de *Demain* ;
+- dans l'appli, elle porte le badge rouge « Repoussée ×3 ».
+
+**Abandonner** termine la tâche dans Google Tasks en ajoutant « Abandonnée le … (Relance) » au début de ses
+notes : elle ne te relance plus, mais tu gardes une trace. Abandonner est aussi possible depuis le menu de
+chaque tâche.
+
+## Les rituels
+
+<p>
+<img src="docs/soir.png" width="260" alt="Bilan du soir : ta journée, bilans en attente">
+<img src="docs/soir-bas.png" width="260" alt="Bilan du soir : encore ouvert et 3 priorités pour demain">
+<img src="docs/revue.png" width="260" alt="Revue du dimanche : une tâche sans date à la fois">
+</p>
+
+### Le bilan du soir 🌙
+
+À **20h30** (réglable), une notification propose de boucler la journée (elle revient toutes les 45 min
+pendant un peu plus de 2 h si tu ne l'ouvres pas, toujours seulement quand ton agenda est libre).
+L'écran du bilan montre :
+
+- **Ta journée** : les tâches terminées aujourd'hui et les événements faits ;
+- **Bilans en attente** : les événements du jour sans réponse (*C'est fait*, *Pas fait*, *N'a pas eu lieu*) ;
+- **Encore ouvert** : les tâches en retard ou du jour, avec *C'est fait*, *Demain*, *Plus tard* (dans 7 jours)
+  et *Abandonner* ;
+- **Tes 3 priorités pour demain** : touche l'étoile ☆ de 3 tâches au plus.
+
+*Bonne nuit 🌙* enregistre tes priorités. Le lendemain, elles ouvrent le point du matin (carte « ⭐ Tes
+priorités »), passent en tête de la liste de l'appli avec le badge « ★ Priorité », et insistent en premier.
+Tu peux aussi marquer une priorité du jour à tout moment dans le menu d'une tâche.
+
+### La revue du dimanche ☀️
+
+Le **dimanche à 18h** (jour et heure réglables), une notification t'invite à trier tes **tâches sans date**,
+une par une : **Lui donner une date** (calendrier), **Garder sans date**, **C'est fait** ou **Abandonner**
+(avec *← Précédente* pour revenir en arrière). Les tâches gardées sans date **continuent de tourner** dans
+les relances, comme avant.
+
+### L'escalade 🚨
+
+<img src="docs/escalade.png" width="260" align="right" alt="Escalade : une tâche en retard depuis 9 jours">
+
+Une tâche **en retard depuis 7 jours ou plus** (réglable de 2 à 30) et sans créneau calé déclenche, une fois
+par jour, après une relance, un **écran plein écran** (rouge) qu'on ne peut pas balayer : pour chaque tâche
+concernée, il faut choisir **C'est fait**, **Je la cale dans mon agenda**, **Je l'abandonne** ou
+**Pas aujourd'hui**. *Retour* ne fait rien tant que tout n'est pas tranché.
+
+Comme le point du matin, il s'ouvre tout seul si Relance a le droit de s'afficher par-dessus les autres
+applis (sinon, une notification plein écran), jamais pendant un appel ni pendant un rendez-vous.
+
+Les trois rituels s'activent ou se coupent dans *Réglages → Rituels*, qui permet aussi de les lancer
+tout de suite.
+<br clear="right">
+
 ## L'appli
 
 Deux onglets, aux couleurs de l'aube comme le point du matin.
@@ -50,6 +134,7 @@ Deux onglets, aux couleurs de l'aube comme le point du matin.
 <img src="docs/accueil.png" width="260" alt="Onglet Aujourd'hui : en-tête, résumé, bilans en attente, agenda">
 <img src="docs/accueil-bas.png" width="260" alt="Onglet Aujourd'hui : tâches et derniers bilans">
 <img src="docs/reglages.png" width="260" alt="Onglet Réglages">
+<img src="docs/reglages-rituels.png" width="260" alt="Réglages : rituels du soir, du dimanche et escalade">
 </p>
 
 **Aujourd'hui** : tout ce qui compte maintenant, en un coup d'œil.
@@ -60,25 +145,34 @@ Deux onglets, aux couleurs de l'aube comme le point du matin.
 - **Bien démarrer** (seulement s'il manque quelque chose) : les autorisations, la connexion Google Tasks,
   les réveils précis, la batterie et l'ouverture automatique du point du matin, avec une barre de progression
   et un bouton pour chaque étape.
-- **À faire le point** : les événements terminés sans réponse, avec *C'est fait* et *Pas fait → tâche*.
-- **Point du matin** : un bandeau pour le (re)voir à tout moment.
+- **À faire le point** : les événements terminés sans réponse, avec *C'est fait*, *Pas fait → tâche* et
+  *Autre…* (*N'a pas eu lieu*, *Ne plus me demander*).
+- **Point du matin**, **Bilan du soir**, **Revue du dimanche** : des bandeaux pour les ouvrir quand c'est l'heure.
 - **Ton agenda** : la journée en frise ; ce qui est passé s'estompe, ce qui est en cours ressort.
 - **Mes tâches** : filtres (Tout, En retard, Aujourd'hui, À venir, Sans date) ; une case ronde à toucher
-  pour terminer une tâche (elle se coche puis disparaît), et le menu « ⋮ » pour la repousser à demain ou
-  à dans une semaine. La dernière liste connue s'affiche tout de suite, puis se met à jour en ligne.
-- **Derniers bilans** : tes réponses récentes et le score de la semaine.
+  pour terminer une tâche (elle se coche puis disparaît), des badges (★ Priorité, Calée…, Repoussée ×N) et
+  le menu « ⋮ » : *Caler un créneau* (ou l'annuler), *Priorité du jour*, *Demain*, *Dans 1 semaine*,
+  *Abandonner*. Les priorités du jour passent en tête. La dernière liste connue s'affiche tout de suite,
+  puis se met à jour en ligne.
+- **Derniers bilans** : tes réponses récentes et le score de la semaine (les « n'a pas eu lieu » ne comptent pas).
 
 **Réglages**, regroupés par thème, avec des interrupteurs, une horloge pour choisir les heures et des
 boutons − / + pour les nombres : Google Tasks (compte, listes à rappeler), relances des tâches (heures,
-insistance, tâches sans date, horizon « à venir »), après les événements (question, création de tâche,
-agendas surveillés), quand me déranger (début et fin de journée, attendre un agenda libre), point du matin,
-et fiabilité (réveils précis, batterie, dernière vérification et prochain réveil).
+insistance, tâches sans date, horizon « à venir », durée d'un créneau), après les événements (question,
+création de tâche, agendas surveillés, événements pour lesquels je ne demande plus), quand me déranger
+(début et fin de journée, attendre un agenda libre), point du matin (dont la lecture à voix haute), rituels
+(bilan du soir, revue du dimanche, escalade), et fiabilité (réveils précis, batterie, dernière vérification et prochain réveil).
 
 ## Le point du matin
 
 Le matin, **la première fois que tu déverrouilles ton téléphone** (entre 5h et 12h par défaut), toute ta
-journée s'affiche **en plein écran** : tes rendez-vous du jour, les bilans en attente, et **toutes** tes tâches
-(en retard, aujourd'hui, cette semaine, plus tard, sans date).
+journée s'affiche **en plein écran** : tes **priorités** choisies la veille au bilan du soir, tes rendez-vous
+du jour, les bilans en attente, et **toutes** tes tâches (en retard, aujourd'hui, cette semaine, plus tard,
+sans date).
+
+Le bouton **🔊 Écouter mon point** le lit à voix haute (synthèse vocale du téléphone, en français) : priorités,
+rendez-vous, nombre de tâches en retard et du jour. Pour qu'il se lise tout seul à l'ouverture, active
+*Réglages → Point du matin → Le lire à voix haute* (désactivé par défaut).
 
 <p>
 <img src="docs/matin-haut.png" width="300" alt="Le point du matin, en haut : agenda, bilans en attente, tâches en retard">
@@ -111,7 +205,8 @@ Pendant la plage du matin, tant que le point n'est pas lu, une petite notificati
 - **Agenda** : lu directement sur le téléphone (l'agenda Android synchronisé avec Google Agenda),
   sans connexion supplémentaire. Sont ignorés : les événements « journée entière », ceux que tu as refusés,
   les annulés, et par défaut les agendas en lecture seule (jours fériés, anniversaires…). Tu peux cocher/décocher
-  les agendas dans l'appli.
+  les agendas dans l'appli. Les créneaux calés pour une tâche y sont créés directement et remontent
+  vers Google Agenda par la synchronisation du téléphone.
 - **Google Tasks** : via l'API officielle, avec ton compte Google.
 - **Réveils à l'heure** : l'appli programme un réveil précis au prochain moment utile (fin du prochain
   événement, heure de relance, début de journée, question remise à plus tard), et au moins toutes les 30 min.

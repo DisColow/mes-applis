@@ -51,6 +51,8 @@ object Scheduler {
         if (prefs.nagHours > 0) (prefs.lastNag + prefs.nagHours * 3600_000L).takeIf { it > now }?.let { candidates += it }
         // Début de la plage du matin (attente du premier déverrouillage).
         Morning.nextStart(ctx, now)?.let { candidates += it }
+        // Bilan du soir et revue du dimanche.
+        candidates += Rituals.nextTimes(ctx, now)
         // Questions remises à plus tard.
         prefs.snoozed().map { it.askAt }.filter { it > now }.minOrNull()?.let { candidates += it }
 

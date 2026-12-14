@@ -35,12 +35,14 @@ object Notifier {
         })
         nm.createNotificationChannel(NotificationChannel(CH_INFO, "Informations",
             NotificationManager.IMPORTANCE_LOW))
+        Rituals.createChannel(ctx)
     }
 
     private fun nm(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
 
     fun eventNotifId(key: String) = 1000 + (key.hashCode() and 0x3fffffff)
     fun taskNotifId(taskId: String) = 1000 + ("t:$taskId".hashCode() and 0x3fffffff)
+    fun plannedNotifId(taskId: String) = 1000 + ("p:$taskId".hashCode() and 0x3fffffff)
 
     private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
         ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -126,8 +128,7 @@ object Notifier {
             if (q.description.isNotEmpty()) append("\n\n").append(q.description.take(600))
             append("\n\nTerminé ").append(ended)
         }
-        val prefs = Prefs(ctx)
-        val notDoneLabel = if (prefs.tasksConnected && prefs.createTaskWhenNotDone) "Pas fait → tâche" else "Pas fait"
+        val notDoneLabel = notDoneLabel(ctx, q)
         val b = Notification.Builder(ctx, CH_EVENTS)
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle("✔︎ ${q.title} ?")
@@ -139,9 +140,27 @@ object Notifier {
             .setOnlyAlertOnce(true)
             .addAction(action(ctx, "C'est fait", ActionReceiver.eventIntent(ActionReceiver.EVENT_DONE, q), id))
             .addAction(action(ctx, notDoneLabel, ActionReceiver.eventIntent(ActionReceiver.EVENT_NOT_DONE, q), id))
-            .addAction(action(ctx, "Dans 1 h", ActionReceiver.eventIntent(ActionReceiver.EVENT_SNOOZE, q), id))
+            .addAction(more(ctx, q, id))
         if (grouped) b.setGroup(GROUP_EVENTS).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         return b.build()
+    }
+
+    /** « Pas fait → tâche », sauf si l'événement est le créneau d'une tâche (elle existe déjà). */
+    fun notDoneLabel(ctx: Context, q: Question): String {
+        val prefs = Prefs(ctx)
+        val linked = prefs.taskLinks().values.any { it.key == q.key }
+        return if (prefs.tasksConnected && prefs.createTaskWhenNotDone && !linked) "Pas fait → tâche" else "Pas fait"
+    }
+
+    /** « Autre… » : Dans 1 h, N'a pas eu lieu, Ne plus demander (petite fenêtre de choix). */
+    private fun more(ctx: Context, q: Question, notifId: Int): Notification.Action {
+        val i = ActionReceiver.eventIntent(ChoiceActivity.ACTION, q)
+            .setClass(ctx, ChoiceActivity::class.java)
+            .putExtra(ActionReceiver.EXTRA_NOTIF_ID, notifId)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_HISTORY)
+        val pi = PendingIntent.getActivity(ctx, ("more" + notifId).hashCode(), i,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return Notification.Action.Builder(null, "Autre…", pi).build()
     }
 
     /** Retire le résumé d'un paquet quand il ne reste plus qu'une notification (ou aucune) dedans. */
@@ -230,8 +249,14 @@ object Notifier {
     }
 
     private fun taskNotif(ctx: Context, t: GTask, today: LocalDate, grouped: Boolean) {
+        val prefs = Prefs(ctx)
         val id = taskNotifId(t.id)
+        val postponed = prefs.postponeCount(t.id)
+        val zombie = postponed >= Logic.ZOMBIE_AFTER
+        val priority = t.id in prefs.prioritiesFor(today)
         val header = when {
+            priority -> "⭐ Priorité du jour"
+            zombie -> "🧟 Repoussée $postponed fois"
             t.due == null -> "💭 Sans date"
             t.due.isBefore(today) -> "⚠️ En retard · prévu ${Logic.relative(t.due, today)}"
             t.due == today -> "📌 Pour aujourd'hui"
@@ -239,6 +264,7 @@ object Notifier {
         }
         val big = buildString {
             append(header).append("\n\n").append(t.title)
+            if (zombie) append("\n\nTu l'as repoussée $postponed fois. Fais-la, cale-la dans ton agenda, ou abandonne-la.")
             if (t.notes.isNotEmpty()) append("\n\n").append(t.notes.take(500))
             append("\n\nListe : ").append(t.listTitle)
         }
@@ -251,10 +277,32 @@ object Notifier {
             .setCategory(Notification.CATEGORY_REMINDER)
             .setContentIntent(openApp(ctx))
             .addAction(action(ctx, "C'est fait", ActionReceiver.taskIntent(ActionReceiver.TASK_DONE, t), id))
+        if (zombie) b
+            .addAction(action(ctx, "Planifier", ActionReceiver.taskIntent(ActionReceiver.TASK_PLAN, t), id))
+            .addAction(action(ctx, "Abandonner", ActionReceiver.taskIntent(ActionReceiver.TASK_ABANDON, t), id))
+        else b
             .addAction(action(ctx, "Demain", ActionReceiver.taskIntent(ActionReceiver.TASK_TOMORROW, t), id))
-            .addAction(action(ctx, "Dans 1 semaine", ActionReceiver.taskIntent(ActionReceiver.TASK_NEXT_WEEK, t), id))
+            .addAction(action(ctx, "Planifier", ActionReceiver.taskIntent(ActionReceiver.TASK_PLAN, t), id))
         if (grouped) b.setGroup(GROUP_TASKS).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         nm(ctx).notify(id, b.build())
+    }
+
+    /** La tâche est calée dans l'agenda (avec un bouton pour annuler si le créneau ne va pas). */
+    fun planned(ctx: Context, taskId: String, q: Question) {
+        val id = plannedNotifId(taskId)
+        val undo = Intent(ActionReceiver.TASK_UNPLAN).putExtra("taskId", taskId).putExtra("key", q.key)
+            .putExtra("title", q.title)
+        nm(ctx).notify(id, Notification.Builder(ctx, CH_INFO)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("📅 Calée : ${Planner.describe(q)}")
+            .setContentText("« ${q.title} » est dans ton agenda. À la fin, je te demanderai si c'est fait.")
+            .setStyle(Notification.BigTextStyle().bigText(
+                "« ${q.title} » est dans ton agenda. À la fin, je te demanderai si c'est fait."))
+            .setContentIntent(openApp(ctx))
+            .setTimeoutAfter(6 * 3600_000L)
+            .setAutoCancel(true)
+            .addAction(action(ctx, "Annuler le créneau", undo, id))
+            .build())
     }
 
     // ---------- Divers ----------

@@ -123,4 +123,83 @@ object Logic {
         val start = Math.floorMod(offset * count, items.size)
         return (0 until minOf(count, items.size)).map { items[(start + it) % items.size] }
     }
+
+    // ---------------------------------------------------------------- Créneaux
+
+    /** Une plage occupée de l'agenda. */
+    data class Span(val start: LocalDateTime, val end: LocalDateTime)
+
+    /** Arrondit au quart d'heure suivant (14h07 → 14h15 ; 14h15 reste 14h15). */
+    fun roundUp(t: LocalDateTime, step: Long = 15): LocalDateTime {
+        val base = t.withSecond(0).withNano(0)
+        val extra = (step - base.minute % step) % step
+        val r = base.plusMinutes(extra)
+        return if (r.isBefore(t)) r.plusMinutes(step) else r
+    }
+
+    /**
+     * Premier créneau libre de [minutes] à partir de [from] (arrondi au quart d'heure), dans la journée
+     * [dayStart, dayEnd[, sans chevaucher l'agenda (avec [margin] minutes d'air autour), sur [days] jours.
+     */
+    fun freeSlot(
+        busy: List<Span>, from: LocalDateTime, dayStart: LocalTime, dayEnd: LocalTime,
+        minutes: Long, days: Int = 7, margin: Long = 5,
+    ): LocalDateTime? {
+        val sorted = busy.sortedBy { it.start }
+        val limit = from.toLocalDate().plusDays(days.toLong())
+        var t = roundUp(from)
+        repeat(4000) {
+            if (t.toLocalDate().isAfter(limit)) return null
+            val end = t.plusMinutes(minutes)
+            val fits = inDay(t.toLocalTime(), dayStart, dayEnd) &&
+                inDay(end.minusMinutes(1).toLocalTime(), dayStart, dayEnd) &&
+                (dayStart > dayEnd || end.toLocalDate() == t.toLocalDate()) &&
+                (dayStart > dayEnd || !end.toLocalTime().isAfter(dayEnd) || end.toLocalTime() == LocalTime.MIDNIGHT)
+            if (!fits) {
+                // Hors de la journée : on saute au prochain début de journée.
+                val startToday = t.toLocalDate().atTime(dayStart)
+                t = if (dayStart <= dayEnd && t.isBefore(startToday)) startToday
+                else if (dayStart <= dayEnd) t.toLocalDate().plusDays(1).atTime(dayStart)
+                else t.plusMinutes(15)
+                return@repeat
+            }
+            val clash = sorted.firstOrNull {
+                it.start.isBefore(end.plusMinutes(margin)) && it.end.isAfter(t.minusMinutes(margin))
+            } ?: return t
+            t = roundUp(maxOf(clash.end.plusMinutes(margin), t.plusMinutes(15)))
+        }
+        return null
+    }
+
+    /** « 45 min », « 1 h », « 2 h 30 ». */
+    fun duration(minutes: Long): String = when {
+        minutes < 60 -> "$minutes min"
+        minutes % 60 == 0L -> "${minutes / 60} h"
+        else -> "${minutes / 60} h %02d".format(minutes % 60)
+    }
+
+    // ---------------------------------------------------------------- Reports et tâches zombies
+
+    /** Au-delà de ce nombre de reports, Relance demande de trancher. */
+    const val ZOMBIE_AFTER = 3
+
+    /** L'échéance a reculé (« Demain », « Dans 1 semaine », ou changée dans Google Tasks). */
+    fun isPostponed(old: LocalDate?, new: LocalDate?) = old != null && new != null && new.isAfter(old)
+
+    fun daysLate(due: LocalDate, today: LocalDate) = java.time.temporal.ChronoUnit.DAYS.between(due, today)
+
+    // ---------------------------------------------------------------- Rituels
+
+    /** Le bilan du soir est-il à faire ? (l'heure est passée et il n'est pas fait aujourd'hui) */
+    fun eveningDue(now: LocalDateTime, at: LocalTime, doneDay: Long): Boolean =
+        now.toLocalDate().toEpochDay() != doneDay && !now.toLocalTime().isBefore(at)
+
+    /** Identifiant de la semaine (lundi → dimanche), ex. « 2026-W50 ». */
+    fun weekKey(d: LocalDate): String =
+        "%d-W%02d".format(d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR),
+            d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR))
+
+    /** La revue de la semaine est-elle à faire ? (le bon jour, après l'heure, pas encore faite cette semaine) */
+    fun weeklyDue(now: LocalDateTime, dayOfWeek: Int, at: LocalTime, doneWeek: String): Boolean =
+        now.dayOfWeek.value == dayOfWeek && !now.toLocalTime().isBefore(at) && weekKey(now.toLocalDate()) != doneWeek
 }

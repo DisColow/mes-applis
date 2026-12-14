@@ -104,6 +104,41 @@ class TasksApi(private val token: String) {
         call("PATCH", "/lists/${enc(listId)}/tasks/${enc(taskId)}", JSONObject().put("due", Logic.formatDue(due)))
     }
 
+    /**
+     * Abandonne une tâche : elle est cochée (donc retirée des relances) avec une note qui le dit.
+     * Rien n'est supprimé : on peut la décocher dans Google Tasks pour la reprendre.
+     */
+    fun abandon(listId: String, taskId: String) {
+        val path = "/lists/${enc(listId)}/tasks/${enc(taskId)}"
+        val old = call("GET", path).optString("notes")
+        val day = LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d/MM/yyyy"))
+        val notes = "Abandonnée le $day (Relance)." + if (old.isNotBlank()) "\n\n$old" else ""
+        call("PATCH", path, JSONObject().put("status", "completed").put("notes", notes))
+    }
+
+    /** Titres et heures des tâches cochées depuis [since] (toutes listes). */
+    fun completedSince(since: java.time.Instant): List<Pair<String, java.time.Instant>> {
+        val out = mutableListOf<Pair<String, java.time.Instant>>()
+        val min = enc(since.toString())
+        lists().forEach { (listId, _) ->
+            var page: String? = null
+            do {
+                val o = call("GET", "/lists/${enc(listId)}/tasks?showCompleted=true&showHidden=true&maxResults=100" +
+                    "&completedMin=$min" + (page?.let { "&pageToken=${enc(it)}" } ?: ""))
+                val items = o.optJSONArray("items")
+                for (i in 0 until (items?.length() ?: 0)) {
+                    val t = items!!.getJSONObject(i)
+                    if (t.optString("status") != "completed" || t.optBoolean("deleted")) continue
+                    val title = t.optString("title").trim()
+                    val at = runCatching { java.time.Instant.parse(t.optString("completed")) }.getOrNull() ?: continue
+                    if (title.isNotEmpty() && !at.isBefore(since)) out += title to at
+                }
+                page = o.optString("nextPageToken").ifEmpty { null }
+            } while (page != null)
+        }
+        return out.sortedBy { it.second }
+    }
+
     /** Crée une tâche et renvoie son identifiant. */
     fun create(title: String, notes: String, due: LocalDate?, listId: String = "@default"): String {
         val body = JSONObject().put("title", title).put("notes", notes)

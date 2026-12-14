@@ -50,6 +50,7 @@ class PreviewTest {
                 Question("1@1", "Préparer le devis Martin", "", at(15, d = day.minusDays(1)), at(16, d = day.minusDays(1))),
             ),
             tasks = listOf(
+                task("z", "Rappeler le plombier", "Perso", day.minusDays(9)),
                 task("a", "Renvoyer le formulaire de la mutuelle", "Perso", day.minusDays(3)),
                 task("b", "Relire la présentation", "Travail", day.minusDays(1)),
                 task("c", "Acheter le cadeau de Léa", "Perso", day),
@@ -70,6 +71,7 @@ class PreviewTest {
         MainActivity.testNow = null
         MainActivity.testTab = null
         MainActivity.testCalendars = null
+        RitualTest.reset()
         BriefActivity.testData = null
         BriefActivity.testRemaining = null
         BriefActivity.testNow = null
@@ -109,6 +111,12 @@ class PreviewTest {
     }
 
     @Test fun captures() {
+        val prefs = Prefs(RuntimeEnvironment.getApplication())
+        prefs.setPriorities(day, setOf("c"))
+        prefs.setPostponeCounts(mapOf("b" to 3, "a" to 1))
+        // Un créneau calé demain à 9h (en vrai temps : le badge se calcule par rapport à maintenant).
+        val tomorrow9 = LocalDate.now(zone).plusDays(1).atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+        prefs.linkTask("e", Question("9@$tomorrow9", "Réserver le train pour Noël", "", tomorrow9, tomorrow9 + 1_800_000))
         BriefActivity.testData = data()
         BriefActivity.testNow = LocalTime.of(7, 42)
         BriefActivity.testRemaining = 23
@@ -148,5 +156,25 @@ class PreviewTest {
         }
         MainActivity.testTab = MainActivity.TAB_SETTINGS
         shoot("reglages", MainActivity::class.java)
+        shoot("reglages-rituels", MainActivity::class.java) { a ->
+            val s = scrollOf(a.window.decorView)!!
+            s.scrollTo(0, (s.getChildAt(0).height * 0.52).toInt())
+        }
+
+        // Rituels
+        RitualTest.tasks = d.tasks
+        RitualTest.pending = d.unanswered
+        RitualTest.doneToday = listOf("Acheter le cadeau de Léa", "Envoyer le bilan mensuel")
+        RitualTest.now = day.atTime(20, 45)
+        prefs.setPriorities(day.plusDays(1), setOf("a", "e"))
+        shoot("soir", EveningActivity::class.java)
+        shoot("soir-bas", EveningActivity::class.java) { a ->
+            val s = scrollOf(a.window.decorView)!!
+            s.scrollTo(0, s.getChildAt(0).height)
+        }
+        RitualTest.now = day.minusDays(1).atTime(18, 10)
+        shoot("revue", WeekActivity::class.java)
+        RitualTest.now = day.atTime(9, 5)
+        shoot("escalade", EscalationActivity::class.java)
     }
 }

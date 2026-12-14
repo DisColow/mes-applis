@@ -261,6 +261,14 @@ class MainActivity : Activity() {
         box.addView(tiles, ui.lp().apply { topMargin = -ui.dp(38) })
 
         setupCard()?.let { box.addView(it) }
+        if (testing || Rituals.eveningDue(prefs, n)) box.addView(banner(IconView.Kind.MOON, "Bilan du soir",
+            "Ce que tu as fait, ce qui reste, et tes 3 priorités de demain.", 0xFF0F0B2E.toInt(), Pal.NIGHT) {
+            startActivity(Intent(this, EveningActivity::class.java))
+        })
+        if (!testing && Rituals.weeklyDue(prefs, n)) box.addView(banner(IconView.Kind.LIST, "Revue du dimanche",
+            "Tes tâches sans date, une par une.", Pal.NIGHT, Pal.DAWN) {
+            startActivity(Intent(this, WeekActivity::class.java))
+        })
         if (pending.isNotEmpty()) box.addView(pendingCard(pending))
         if (prefs.morningEnabled) box.addView(morningCard())
         agendaCardView = null
@@ -347,14 +355,48 @@ class MainActivity : Activity() {
                 }
                 render()
             }
-            val notDone = if (prefs.tasksConnected && prefs.createTaskWhenNotDone) "Pas fait → tâche" else "Pas fait"
-            row.addView(ui.hbox().apply {
-                addView(ui.pill("C'est fait", Pal.GREEN) { answer(ActionReceiver.EVENT_DONE) })
-                addView(ui.pill(notDone, Pal.INK, Ui.Style.OUTLINE) { answer(ActionReceiver.EVENT_NOT_DONE) },
-                    LinearLayout.LayoutParams(-2, -2).apply { marginStart = ui.dp(8) })
-            })
+            val notDone = Notifier.notDoneLabel(this, q)
+            lateinit var other: View
+            other = ui.pill("Autre…", Pal.MUTED, Ui.Style.TEXT) {
+                PopupMenu(this, other).apply {
+                    menu.add(0, 1, 0, "N'a pas eu lieu")
+                    menu.add(0, 2, 1, "Ne plus me demander pour « ${q.title.take(30)} »")
+                    setOnMenuItemClickListener {
+                        answer(if (it.itemId == 1) ActionReceiver.EVENT_SKIPPED else ActionReceiver.EVENT_IGNORE)
+                        true
+                    }
+                }.show()
+            }
+            row.addView(ui.chipRow(
+                ui.pill("C'est fait", Pal.GREEN) { answer(ActionReceiver.EVENT_DONE) },
+                ui.pill(notDone, Pal.INK, Ui.Style.OUTLINE) { answer(ActionReceiver.EVENT_NOT_DONE) },
+                other,
+            ))
             card.addView(row)
         }
+        return card
+    }
+
+    /** Bandeau d'un rituel (bilan du soir, revue du dimanche). */
+    private fun banner(icon: IconView.Kind, title: String, sub: String, from: Int, to: Int, onClick: () -> Unit): View {
+        val card = ui.hbox().apply {
+            background = ui.ripple(ui.gradient(from, to, radius = 24f, orientation = GradientDrawable.Orientation.LEFT_RIGHT),
+                24f, 0x33FFFFFF)
+            setPadding(ui.dp(18), ui.dp(16), ui.dp(16), ui.dp(16))
+            elevation = ui.dpf(1.5f)
+            layoutParams = ui.lp().apply { setMargins(ui.dp(16), ui.dp(14), ui.dp(16), 0) }
+            setOnClickListener { onClick() }
+        }
+        card.addView(IconView(this, icon, 0xFFE8E2FF.toInt()).apply { background = ui.rounded(0x22FFFFFF, 14f) },
+            LinearLayout.LayoutParams(ui.dp(42), ui.dp(42)).apply { marginEnd = ui.dp(14) })
+        val col = ui.vbox()
+        col.addView(ui.text(title, 16f, Color.WHITE, ui.bold))
+        col.addView(ui.text(sub, 12.5f, 0xCCFFFFFF.toInt()).apply { setPadding(0, ui.dp(4), 0, 0) })
+        card.addView(col, ui.lp(0, -2, 1f))
+        card.addView(ui.text("Ouvrir", 13.5f, Pal.NIGHT, ui.medium).apply {
+            background = ui.rounded(0xFFE8E2FF.toInt(), 100f)
+            setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8))
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ui.dp(10) })
         return card
     }
 
@@ -459,6 +501,7 @@ class MainActivity : Activity() {
             return card
         }
         val chosen = Checks.inChosenLists(prefs, tasks)
+        val priorities = prefs.prioritiesFor(today)
         val sub = when {
             tasksError is NeedsAuthException -> "Connexion à renouveler"
             tasksError != null && !tasksOnline -> "Hors ligne · dernière liste connue"
@@ -487,7 +530,7 @@ class MainActivity : Activity() {
         }
 
         val shown = chosen.filter { matches(filter, it, today) }
-            .sortedWith(compareBy<GTask> { it.due == null }.thenBy { it.due })
+            .sortedWith(compareBy<GTask> { it.id !in priorities }.thenBy { it.due == null }.thenBy { it.due })
         if (shown.isEmpty() && !(tasksLoading && tasks.isEmpty())) {
             card.addView(ui.vbox().apply {
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -536,6 +579,25 @@ class MainActivity : Activity() {
             addView(ui.text(dueTxt, 12.5f, color, if (urgent) ui.medium else Typeface.DEFAULT, lines = 1))
             addView(ui.text("  ·  ${t.listTitle}", 12.5f, Pal.MUTED, lines = 1))
         })
+        // Pastilles : priorité du jour, créneau calé, reports.
+        val planned = prefs.plannedSlot(t.id)
+        val postponed = prefs.postponeCount(t.id)
+        val priority = t.id in prefs.prioritiesFor(today)
+        val badges = listOfNotNull(
+            if (priority) Triple("★ Priorité", 0xFFB7791F.toInt(), 0xFFFDF1DE.toInt()) else null,
+            planned?.let { Triple("Calée ${Planner.describe(it).substringBefore(" ·")}", Pal.ACCENT, Pal.ACCENT_SOFT) },
+            if (postponed > 0) Triple("Repoussée ×$postponed", if (postponed >= Logic.ZOMBIE_AFTER) Pal.RED else Pal.AMBER,
+                if (postponed >= Logic.ZOMBIE_AFTER) Pal.RED_SOFT else Pal.AMBER_SOFT) else null,
+        )
+        if (badges.isNotEmpty()) col.addView(ui.hbox().apply {
+            setPadding(0, ui.dp(6), 0, 0)
+            badges.forEach { (label, fg, bg) ->
+                addView(ui.text(label, 11.5f, fg, ui.medium, lines = 1).apply {
+                    background = ui.rounded(bg, 100f)
+                    setPadding(ui.dp(8), ui.dp(3), ui.dp(8), ui.dp(3))
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ui.dp(6) })
+            }
+        })
         row.addView(col, ui.lp(0, -2, 1f))
         val more = IconView(this, IconView.Kind.MORE, Pal.MUTED).apply { background = ui.ripple(null, 100f) }
         row.addView(more, LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)))
@@ -550,14 +612,32 @@ class MainActivity : Activity() {
             tasks = tasks.map { if (it.id == t.id) it.copy(due = today.plusDays(days)) else it }
             taskAction(t) { api -> api.setDue(t.listId, t.id, today.plusDays(days)) }
         }
+        fun abandon() = ui.collapse(row) {
+            tasks = tasks.filter { it.id != t.id }
+            render()
+            if (!testing) io.execute {
+                ActionReceiver().handle(this, ActionReceiver.taskIntent(ActionReceiver.TASK_ABANDON, t))
+                Notifier.cancel(this, Notifier.taskNotifId(t.id))
+                Notifier.tidyGroups(this, removedId = Notifier.taskNotifId(t.id))
+            }
+        }
         check.setOnClickListener { complete() }
         more.setOnClickListener {
             PopupMenu(this, more).apply {
                 menu.add(0, 1, 0, "C'est fait")
-                menu.add(0, 2, 1, "Demain")
-                menu.add(0, 3, 2, "Dans 1 semaine")
+                if (planned == null) menu.add(0, 4, 1, "Caler un créneau dans l'agenda")
+                else menu.add(0, 5, 1, "Annuler le créneau (${Planner.describe(planned).substringBefore(" ·")})")
+                menu.add(0, 6, 2, if (priority) "Retirer des priorités du jour" else "Priorité du jour")
+                menu.add(0, 2, 3, "Demain")
+                menu.add(0, 3, 4, "Dans 1 semaine")
+                menu.add(0, 7, 5, "Abandonner")
                 setOnMenuItemClickListener {
-                    when (it.itemId) { 1 -> complete(); 2 -> postpone(1); 3 -> postpone(7) }
+                    when (it.itemId) {
+                        1 -> complete(); 2 -> postpone(1); 3 -> postpone(7); 7 -> abandon()
+                        4 -> planTask(t)
+                        5 -> { if (!testing) io.execute { Planner.unplan(this@MainActivity, t.id, planned!!.key) }; main.postDelayed({ render() }, 300) }
+                        6 -> { prefs.togglePriority(today, t.id); render() }
+                    }
                     true
                 }
             }.show()
@@ -567,19 +647,37 @@ class MainActivity : Activity() {
         return row
     }
 
+    private fun planTask(t: GTask) {
+        if (testing) return
+        io.execute {
+            val r = runCatching { Planner.plan(this, t.listId, t.id, t.title) }
+            main.post {
+                r.onSuccess {
+                    Notifier.cancel(this, Notifier.taskNotifId(t.id))
+                    tasks = tasks.map { x -> if (x.id == t.id) x.copy(due = java.time.Instant.ofEpochMilli(it.begin)
+                        .atZone(ZoneId.systemDefault()).toLocalDate()) else x }
+                    toast("Calée : ${Planner.describe(it)}")
+                    render()
+                }.onFailure { toast(it.message ?: "Impossible de caler la tâche") }
+            }
+        }
+    }
+
     private fun historyCard(): View? {
         val history = prefs.history()
         if (history.isEmpty()) return null
         val card = ui.card()
         val week = history.filter { it.end > System.currentTimeMillis() - 7 * 86_400_000L }
         val done = week.count { it.done }
+        val counted = week.count { !it.skipped }
         card.addView(ui.cardHeader("Derniers bilans",
-            if (week.isEmpty()) null else "$done fait${if (done > 1) "s" else ""} sur ${week.size} cette semaine",
+            if (week.isEmpty()) null else "$done fait${if (done > 1) "s" else ""} sur $counted cette semaine",
             Pal.GREEN, IconView.Kind.CLOCK))
         val n = if (showAllHistory) 15 else 4
         history.take(n).forEach { a ->
             val row = ui.hbox().apply { setPadding(0, ui.dp(12), 0, ui.dp(2)) }
             val (color, status) = when {
+                a.skipped -> Pal.MUTED to "N'a pas eu lieu"
                 a.done && a.ticked -> Pal.GREEN to "Fait · coché dans l'agenda"
                 a.done -> Pal.GREEN to "Fait"
                 a.taskCreated -> Pal.AMBER to "Pas fait · tâche créée"
@@ -646,6 +744,8 @@ class MainActivity : Activity() {
             c.addView(ui.switchRow("Inclure les tâches sans date", null, prefs.remindUndated) { prefs.remindUndated = it })
             c.addView(ui.stepper("« À venir » couvre", "Au-delà, la tâche passe dans « Plus tard ».",
                 prefs.horizonDays, 1, 60, { "$it j" }) { prefs.horizonDays = it })
+            c.addView(ui.stepper("Durée d'un créneau", "Quand tu cales une tâche dans l'agenda (« Planifier »).",
+                prefs.slotMinutes / 15, 1, 8, { Logic.duration(it * 15L) }) { prefs.slotMinutes = it * 15 })
         })
 
         box.addView(group("Après les événements", IconView.Kind.CALENDAR, Pal.DAWN) { c ->
@@ -667,6 +767,57 @@ class MainActivity : Activity() {
                     prefs.chosenCalendars = cur
                 })
             }
+            val ignored = prefs.ignoredTitles()
+            if (ignored.isNotEmpty()) {
+                c.addView(ui.divider())
+                c.addView(subTitle("Je ne demande plus pour"))
+                ignored.forEach { (key, title) ->
+                    val row = ui.hbox().apply { setPadding(ui.dp(4), ui.dp(6), 0, ui.dp(6)) }
+                    row.addView(ui.text(title, 15f, Pal.INK, ui.medium, lines = 1), ui.lp(0, -2, 1f))
+                    row.addView(ui.pill("Redemander", Pal.ACCENT, Ui.Style.TEXT) { prefs.unignore(key); render() })
+                    c.addView(row)
+                }
+            }
+        })
+
+        box.addView(group("Rituels", IconView.Kind.MOON, 0xFF4A2A6E.toInt()) { c ->
+            c.addView(ui.switchRow("Bilan du soir", "Ce que tu as fait, un geste par tâche restante, et tes 3 priorités de demain.",
+                prefs.eveningEnabled) { prefs.eveningEnabled = it; Scheduler.schedule(this); render() })
+            if (prefs.eveningEnabled) {
+                val at = Rituals.eveningAt(prefs)
+                c.addView(ui.valueRow("Heure du bilan", Logic.formatTime(at)) {
+                    pickTime(at) { prefs.eveningAt = Logic.formatTime(it); Scheduler.schedule(this); render() }
+                })
+                c.addView(ui.pill("Faire mon bilan maintenant", 0xFF4A2A6E.toInt(), Ui.Style.TONAL) {
+                    startActivity(Intent(this, EveningActivity::class.java))
+                }, ui.lp(-2, -2).apply { setMargins(ui.dp(4), ui.dp(2), 0, ui.dp(6)) })
+            }
+            c.addView(ui.divider())
+            c.addView(ui.switchRow("Revue du dimanche", "Les tâches sans date, une par une : une date, on garde, ou on abandonne.",
+                prefs.weeklyEnabled) { prefs.weeklyEnabled = it; Scheduler.schedule(this); render() })
+            if (prefs.weeklyEnabled) {
+                val days = java.time.DayOfWeek.values()
+                fun dayName(i: Int) = days[i - 1].getDisplayName(java.time.format.TextStyle.FULL, Locale.FRENCH)
+                c.addView(ui.valueRow("Jour", dayName(prefs.weeklyDay)) {
+                    AlertDialog.Builder(this).setTitle("Jour de la revue")
+                        .setSingleChoiceItems(days.map { dayName(it.value) }.toTypedArray(), prefs.weeklyDay - 1) { d, i ->
+                            prefs.weeklyDay = i + 1; Scheduler.schedule(this); d.dismiss(); render()
+                        }.show()
+                })
+                val at = Rituals.weeklyAt(prefs)
+                c.addView(ui.valueRow("Heure", Logic.formatTime(at)) {
+                    pickTime(at) { prefs.weeklyAt = Logic.formatTime(it); Scheduler.schedule(this); render() }
+                })
+                c.addView(ui.pill("Faire ma revue maintenant", 0xFF4A2A6E.toInt(), Ui.Style.TONAL) {
+                    startActivity(Intent(this, WeekActivity::class.java))
+                }, ui.lp(-2, -2).apply { setMargins(ui.dp(4), ui.dp(2), 0, ui.dp(6)) })
+            }
+            c.addView(ui.divider())
+            c.addView(ui.switchRow("Escalade en plein écran",
+                "Une fois par jour, les tâches en retard depuis longtemps s'affichent en grand, à régler une par une.",
+                prefs.escalateEnabled) { prefs.escalateEnabled = it; render() })
+            if (prefs.escalateEnabled) c.addView(ui.stepper("En retard depuis", null, prefs.escalateDays, 2, 30,
+                { "$it jours" }) { prefs.escalateDays = it })
         })
 
         box.addView(group("Quand me déranger", IconView.Kind.MOON, Pal.NIGHT) { c ->
@@ -703,6 +854,8 @@ class MainActivity : Activity() {
                     pickTime(until) { prefs.morningUntil = Logic.formatTime(it); Scheduler.schedule(this); Morning.ensure(this); render() }
                 })
                 val overlay = testing || Morning.canOverlay(this)
+                c.addView(ui.switchRow("Le lire à voix haute", "Avec la voix du téléphone, dès qu'il s'ouvre.",
+                    prefs.morningSpeak) { prefs.morningSpeak = it })
                 c.addView(ui.statusRow("S'ouvre tout seul", if (overlay) null else "Sinon, une notification à toucher.",
                     overlay, "Autoriser") { openOverlaySettings() })
                 c.addView(ui.pill("Voir mon point maintenant", Pal.SUNRISE, Ui.Style.TONAL) {

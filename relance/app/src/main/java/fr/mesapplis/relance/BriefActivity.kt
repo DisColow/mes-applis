@@ -78,6 +78,8 @@ class BriefActivity : Activity() {
     private var finished = false
     private var leaves = 0
     private var backCallback: Any? = null
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var spoken = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -127,7 +129,26 @@ class BriefActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        tts?.shutdown()
         super.onDestroy()
+    }
+
+    /** Lit le point avec la voix du téléphone. */
+    private fun speak(d: BriefData, priorities: List<GTask>, force: Boolean) {
+        spoken = true
+        val text = Brief.speech(d, priorities)
+        val current = tts
+        if (current != null) {
+            if (force && current.isSpeaking) { current.stop(); return }
+            current.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "point")
+            return
+        }
+        tts = android.speech.tts.TextToSpeech(this) { status ->
+            if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                tts?.language = Locale.FRENCH
+                tts?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "point")
+            }
+        }
     }
 
     /**
@@ -258,11 +279,14 @@ class BriefActivity : Activity() {
         content.addView(header)
 
         val today = d.day
-        val late = d.tasks.filter { it.due != null && it.due.isBefore(today) }.sortedBy { it.due }
-        val todayTasks = d.tasks.filter { it.due == today }
-        val soon = d.tasks.filter { it.due != null && it.due.isAfter(today) && !it.due.isAfter(today.plusDays(7)) }.sortedBy { it.due }
-        val later = d.tasks.filter { it.due != null && it.due.isAfter(today.plusDays(7)) }.sortedBy { it.due }
-        val undated = d.tasks.filter { it.due == null }
+        val priorityIds = prefs.prioritiesFor(today)
+        val priorities = d.tasks.filter { it.id in priorityIds }
+        val others = d.tasks.filter { it.id !in priorityIds }
+        val late = others.filter { it.due != null && it.due.isBefore(today) }.sortedBy { it.due }
+        val todayTasks = others.filter { it.due == today }
+        val soon = others.filter { it.due != null && it.due.isAfter(today) && !it.due.isAfter(today.plusDays(7)) }.sortedBy { it.due }
+        val later = others.filter { it.due != null && it.due.isAfter(today.plusDays(7)) }.sortedBy { it.due }
+        val undated = others.filter { it.due == null }
 
         // Résumé en pastilles.
         val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -278,9 +302,23 @@ class BriefActivity : Activity() {
             addView(chips)
         })
 
+        // Lecture à voix haute (bouton toujours là ; automatique si l'option est activée).
+        content.addView(label("🔊  Écouter mon point", 14f, Color.WHITE, "sans-serif-medium").apply {
+            setPadding(dp(14), dp(8), dp(16), dp(8))
+            background = GradientDrawable().apply { setColor(0x33FFFFFF); cornerRadius = dp(20).toFloat() }
+            setOnClickListener { speak(d, priorities, force = true) }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(10)
+        })
+        if (prefs.morningSpeak && !spoken && testData == null) speak(d, priorities, force = false)
+
         val zone = ZoneId.systemDefault()
         fun hm(t: Long) = Instant.ofEpochMilli(t).atZone(zone).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) }
 
+        if (priorities.isNotEmpty()) card("⭐", "Tes priorités", "Choisies hier soir : on commence par elles", 0xFFE8A33D.toInt()) { box ->
+            priorities.forEach { box.addView(row("★", it.title, it.due?.let { d -> "${Logic.relative(d, today)} · ${it.listTitle}" } ?: it.listTitle,
+                0xFFE8A33D.toInt())) }
+        }
         card("📅", "Ton agenda", if (d.events.isEmpty()) "Aucun rendez-vous aujourd'hui" else null, BLUE) { box ->
             d.events.forEach { e ->
                 val time = if (e.allDay) "Journée" else "${hm(e.begin)}\n${hm(e.end)}"
@@ -412,5 +450,33 @@ class BriefActivity : Activity() {
     override fun onBackPressed() {
         if (!canLeave()) return
         finishBrief()
+    }
+}
+
+/** Le texte lu à voix haute. */
+object Brief {
+    fun speech(d: BriefData, priorities: List<GTask>): String {
+        val zone = ZoneId.systemDefault()
+        fun hm(t: Long) = Instant.ofEpochMilli(t).atZone(zone).toLocalTime().let { Logic.formatTime(it).replace("h", " heures ") }
+        val today = d.day
+        val date = today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH))
+        val parts = mutableListOf("Bonjour. Nous sommes $date.")
+        if (priorities.isNotEmpty()) parts += "Tes priorités : " + priorities.joinToString(", ") { it.title } + "."
+        val timed = d.events.filter { !it.allDay }
+        d.events.filter { it.allDay }.forEach { parts += "Toute la journée : ${it.title}." }
+        parts += when (timed.size) {
+            0 -> "Aucun rendez-vous aujourd'hui."
+            else -> "${timed.size} rendez-vous. " + timed.joinToString(". ") { "À ${hm(it.begin)}, ${it.title}" } + "."
+        }
+        if (d.unanswered.isNotEmpty()) parts += "${d.unanswered.size} bilan${if (d.unanswered.size > 1) "s" else ""} en attente : " +
+            d.unanswered.joinToString(", ") { it.title } + "."
+        val others = d.tasks.filter { t -> priorities.none { it.id == t.id } }
+        val late = others.filter { it.due != null && it.due.isBefore(today) }
+        val now = others.filter { it.due == today }
+        if (late.isNotEmpty()) parts += "En retard : " + late.joinToString(", ") { it.title } + "."
+        if (now.isNotEmpty()) parts += "Pour aujourd'hui : " + now.joinToString(", ") { it.title } + "."
+        if (late.isEmpty() && now.isEmpty() && priorities.isEmpty()) parts += "Aucune tâche urgente."
+        parts += "Bonne journée !"
+        return parts.joinToString(" ")
     }
 }

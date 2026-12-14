@@ -13,4 +13,14 @@
         <item name="android:statusBarColor">#241B4F</item>
         <item name="android:navigationBarColor">#F39A6B</item>
     </style>
+
+    <style name="RitualTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#241B4F</item>
+        <item name="android:colorAccent">#5B4BC4</item>
+    </style>
+
+    <style name="ChoiceTheme" parent="android:Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorAccent">#5B4BC4</item>
+    </style>
 </resources>
