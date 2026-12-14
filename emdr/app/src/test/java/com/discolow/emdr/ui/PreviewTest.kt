@@ -74,7 +74,7 @@ class PreviewTest {
     /** Rend tout le contenu (même ce qui dépasse de l'écran) d'une page qui défile. */
     private fun render(a: MainActivity, name: String, maxHeight: Int = 4200) {
         val content = a.window.decorView.findViewById<ViewGroup>(android.R.id.content)
-        val root = content.getChildAt(0)
+        val root = (content.getChildAt(0) as ViewGroup).getChildAt(0)
         val w = 1200
         val target: View
         val h: Int
@@ -127,7 +127,7 @@ class PreviewTest {
 
     /** La série en cours : boule vers la droite, compteur. */
     private fun running(a: MainActivity, position: Double, count: String) {
-        val root = a.window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as FrameLayout
+        val root = a.window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).let { (it as ViewGroup).getChildAt(0) } as FrameLayout
         (root.getChildAt(0) as BlsView).position = position
         val top = root.getChildAt(1) as ViewGroup
         (top.getChildAt(0) as TextView).text = count

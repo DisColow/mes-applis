@@ -5,10 +5,13 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.window.OnBackInvokedDispatcher
+import com.discolow.emdr.bls.BlsView
 import com.discolow.emdr.data.Journal
 import com.discolow.emdr.data.Settings
 
@@ -77,7 +80,21 @@ class MainActivity : Activity() {
 
     fun render() {
         val s = top
-        setContentView(s.build(this))
+        // Cadre autour de l'écran : à partir d'Android 15, l'appli s'affiche sous les barres du système
+        // (heure, batterie, boutons de navigation) ; on laisse leur place, ainsi que celle de l'encoche
+        // et du clavier, en gardant la couleur de fond derrière elles.
+        val frame = FrameLayout(this).apply {
+            setBackgroundColor(if (s.immersive) BlsView.BG else ui.c.bg)
+            addView(s.build(this@MainActivity), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        if (Build.VERSION.SDK_INT >= 35) {
+            frame.setOnApplyWindowInsetsListener { f, insets ->
+                val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                f.setPadding(b.left, b.top, b.right, b.bottom)
+                WindowInsets.CONSUMED
+            }
+        }
+        setContentView(frame)
         immersive(s.immersive) // après setContentView : la fenêtre doit exister
 
     }
@@ -92,6 +109,10 @@ class MainActivity : Activity() {
                     it.hide(WindowInsets.Type.systemBars())
                     it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 } else it.show(WindowInsets.Type.systemBars())
+                // Icônes des barres foncées sur fond clair, claires sur fond sombre.
+                val light = !on && !ui.c.dark
+                val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                it.setSystemBarsAppearance(if (light) mask else 0, mask)
             }
         } else {
             window.decorView.systemUiVisibility = if (on)
