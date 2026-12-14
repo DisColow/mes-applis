@@ -40,7 +40,7 @@ sleep 3
 adb exec-out screencap -p > "$OUT/demarrage.png"
 adb logcat -d > "$OUT/logcat-interface.txt"
 echo "--- Messages de l'interface"
-grep -E "ClapWeb|python.std" "$OUT/logcat-interface.txt" | tail -30
+grep -E "ClapWeb|Clap\b|python.std|AndroidRuntime|FATAL|DEBUG  |chromium|cr_|ActivityManager.*clap|ActivityTaskManager.*clap" "$OUT/logcat-interface.txt" | grep -v "avc:" | tail -80
 # Capture dans le journal (les artefacts ne sont pas toujours lisibles) : à décoder avec base64 -d.
 echo "--- CAPTURE"; python3 -c "
 from PIL import Image; im=Image.open('$OUT/demarrage.png'); im.thumbnail((540,1200)); im.save('$OUT/petit.png', optimize=True)" \

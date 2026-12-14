@@ -14,6 +14,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.JsResult
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -100,6 +101,14 @@ class MainActivity : Activity() {
                 return true
             }
 
+            // Si le moteur de la page plante (manque de mémoire…), on la recharge au lieu de
+            // fermer l'appli ; le montage est sauvegardé automatiquement.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.e("ClapWeb", "moteur de la page arrêté (plantage : ${detail.didCrash()})")
+                recreate()
+                return true
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
                 if (url.startsWith("http://127.0.0.1")) {
                     flushShared()
@@ -123,7 +132,17 @@ class MainActivity : Activity() {
                 Log.i("ClapTest", "FIN code=$code")
                 return@thread
             }
-            val u = clap.callAttr("start", filesDir.absolutePath, applicationInfo.nativeLibraryDir).toString()
+            val u = runCatching {
+                clap.callAttr("start", filesDir.absolutePath, applicationInfo.nativeLibraryDir).toString()
+            }.getOrElse {
+                Log.e("Clap", "démarrage", it)
+                val msg = android.text.Html.escapeHtml(it.message ?: it.toString())
+                runOnUiThread {
+                    web.loadDataWithBaseURL(null, SPLASH.replace("Clap démarre…",
+                        "Clap n'a pas pu démarrer :<br><small>$msg</small>"), "text/html", "utf-8", null)
+                }
+                return@thread
+            }
             runOnUiThread {
                 url = u
                 web.loadUrl(u)
