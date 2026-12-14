@@ -28,7 +28,7 @@ class Lecteur {
                 .build())
             .setAudioFormat(AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(Synthe.FREQ)
+                .setSampleRate(Montage.FREQ)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                 .build())
             .setTransferMode(AudioTrack.MODE_STATIC)

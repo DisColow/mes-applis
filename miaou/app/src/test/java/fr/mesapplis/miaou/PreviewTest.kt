@@ -73,7 +73,7 @@ class PreviewTest {
         if (note != null) MainActivity.testPosition = { r ->
             val debut = r.debuts[note]
             val fin = r.debuts.getOrElse(note + 1) { r.pcm.size }
-            (debut until fin step Synthe.TRANCHE).maxByOrNull { r.volumeA(it) } ?: debut
+            (debut until fin step Montage.TRANCHE).maxByOrNull { r.volumeA(it) } ?: debut
         }
         shoot(name, scrollDp)
     }
@@ -90,6 +90,7 @@ class PreviewTest {
     @Test fun sonsSuite() { MainActivity.testOnglet = 1; shoot("les-sons-suite", scrollDp = 1300) }
     @Test fun explications() { MainActivity.testOnglet = 2; shoot("comment-ca-marche") }
     @Test fun sources() { MainActivity.testOnglet = 2; shoot("les-etudes", scrollDp = 900) }
+    @Test fun enregistrements() { MainActivity.testOnglet = 2; shoot("les-enregistrements", scrollDp = 5000) }
 
     @Config(qualifiers = "w400dp-h860dp-night-xxhdpi")
     @Test fun sombre() = traduit("sombre", "Coucou mon minou !", note = 1)

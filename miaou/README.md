@@ -4,7 +4,8 @@
 
 Tu parles, ton téléphone miaule. Miaou écoute ta phrase, devine son **intention** (bonjour, faim,
 câlin, colère, peur…) et la « traduit » avec les sons qu'un chat utiliserait dans cette situation,
-d'après les études scientifiques sur la communication du chat : miaous qui montent ou qui descendent,
+d'après les études scientifiques sur la communication du chat, avec des **enregistrements de vrais chats** :
+miaous qui montent ou qui descendent,
 trille, ronronnement, grognement, feulement, claquètement… Un chat dessiné les « prononce » en même temps.
 
 [Télécharger Miaou.apk](https://github.com/DisColow/mes-applis/releases?q=miaou&expanded=true)
@@ -85,19 +86,71 @@ Ensuite :
 - **la même phrase donne toujours la même traduction** (les petites variations sont tirées au sort
   à partir de la phrase elle-même).
 
-### Les sons sont calculés, pas enregistrés
+### De vrais chats
 
-Il n'y a aucun enregistrement de chat dans l'appli : chaque son est fabriqué à partir de la physique
-de la voix (`Synthe.kt`), comme en phonétique :
+Tous les sons sont des **enregistrements de vrais chats** : 54 extraits tirés de 39 enregistrements
+offerts au domaine public (licence **Creative Commons 0**) sur [Freesound](https://freesound.org).
+Ils ont été découpés, nettoyés (grondements graves coupés, fondus) et mis au même volume, puis rangés par famille
+dans `app/src/main/assets/sons/` :
 
-- **miaou** : une voix faite d'harmoniques (vers 560 Hz pour un chat adulte), filtrée par la « bouche »
-  du chat, qui s'ouvre puis se referme ; les voyelles glissent de *i* à *a* puis *ou*, et la mélodie
-  fait un arc qui finit en montant ou en descendant ;
-- **trille** : bouche fermée, le volume vibre environ 27 fois par seconde (le « rrr ») ;
-- **ronronnement** : bouffées de bruit grave environ 25 fois par seconde, à l'expiration puis à
-  l'inspiration ; celui qui réclame cache en plus un petit cri aigu ;
-- **grognement** : voix très grave, instable et rauque ; **feulement** : souffle sans voix, au départ explosif ;
-- **claquètement** : petits cris très rapides avec le « clic » des dents ; **pépiement** : cri court qui monte.
+- les **miaous** sont classés selon leur mélodie, mesurée sur chaque enregistrement : `miaou_montant`
+  (pour les demandes et la faim, dont ceux d'un chat qui réclame sa pâtée), `miaou_neutre` et
+  `miaou_descendant` (fins de phrase) ;
+- `plaintif` (longs miaulements, pour la peur), `trille`, `pepiement`, `claquetement`, `ronron`,
+  `grognement` et `feulement` ;
+- le **ronron qui réclame** mélange un ronronnement et, discrètement, un miaou de demande : c'est le
+  « cri caché dans le ronron » décrit par McComb (2009).
+
+Pour chaque note de la traduction, Miaou prend un extrait de la bonne famille, de la durée la plus proche
+de celle voulue, sans répéter deux fois de suite le même. Le ronronnement, le grognement et le claquètement
+sont coupés ou répétés en boucle (avec un fondu) à la bonne longueur. La voix **Chaton** joue les enregistrements
+1,3 fois plus vite (plus aigus), **Gros matou** 0,8 fois (plus graves).
+
+L'onglet « Comment ça marche » remercie les auteurs ; la liste complète, avec les liens :
+
+| Enregistrement | Auteur | Utilisé pour |
+|---|---|---|
+| [Cat Meowing_Yowl_far_mono.wav](https://freesound.org/s/406613/) | _stubb | miaulements plaintifs |
+| [Cat Hissing](https://freesound.org/s/485952/) | aunrea | feulements |
+| [Purr2a.wav](https://freesound.org/s/126151/) | Buskieboy | ronronnements |
+| [Loud chatter](https://freesound.org/s/850110/) | CatPhony | claquètements |
+| [Excited and desperate chatter](https://freesound.org/s/850108/) | CatPhony | claquètements |
+| [Cat_Meow](https://freesound.org/s/763906/) | Countrygirls13 | miaous qui montent |
+| [kitten20.wav](https://freesound.org/s/64015/) | Department64 | miaous |
+| [Cat Growling and Hissing](https://freesound.org/s/679954/) | dinoroki | grognements |
+| [cat chirp.wav](https://freesound.org/s/451250/) | dreamstobecome | pépiements |
+| [Cat Annoyed Meow / Wail](https://freesound.org/s/440735/) | jbierfeldt | miaulements plaintifs |
+| [Cat trilling](https://freesound.org/s/200336/) | jsbarrett | trilles |
+| [mr spock meow](https://freesound.org/s/381761/) | killumimati | miaous |
+| [Cat, Meows 3x](https://freesound.org/s/741166/) | Kinoton | miaulements plaintifs |
+| [Begging Meow](https://freesound.org/s/732521/) | Lukey1028 | miaous qui descendent |
+| [Cat meow 1](https://freesound.org/s/668817/) | MBPL | miaous |
+| [Cat trill 4](https://freesound.org/s/668825/) | MBPL | trilles |
+| [meow-1.wav](https://freesound.org/s/686775/) | nathan-osman | miaous qui descendent |
+| [Cat Wants Food](https://freesound.org/s/120160/) | Oneirophile | miaous qui montent, miaous |
+| [meow (hungry).wav](https://freesound.org/s/532215/) | patchytherat | miaulements plaintifs |
+| [Small Cat Meow](https://freesound.org/s/795848/) | PolterKaist | miaous qui descendent |
+| [Meow 9](https://freesound.org/s/859734/) | PuzzlingGGG | miaous |
+| [Cat Meowing](https://freesound.org/s/813113/) | qubodup | miaous |
+| [Cat Purr](https://freesound.org/s/575933/) | RazzleDizzle | ronronnements |
+| [Growl3](https://freesound.org/s/846957/) | RetroGooby | grognements |
+| [Cat purr](https://freesound.org/s/585775/) | Richard1052 | ronronnements |
+| [Cat hissing #2](https://freesound.org/s/826834/) | rickismyname | feulements |
+| [Cat hissing](https://freesound.org/s/819958/) | rickismyname | feulements |
+| [Pearl mmrrovvv sound](https://freesound.org/s/844502/) | Sadiquecat | trilles |
+| [cat meow short](https://freesound.org/s/412017/) | skymary | miaous qui descendent |
+| [Cat Meow3.wav](https://freesound.org/s/262314/) | steffcaffrey | miaous |
+| [New Cat Meow 1](https://freesound.org/s/479272/) | steffcaffrey | miaous qui descendent |
+| [cat-meow-annoyed](https://freesound.org/s/845517/) | steprock | miaous |
+| [meow51252153 (2).ogg](https://freesound.org/s/698633/) | suicdxsaturday | miaous |
+| [Siamese Cat Yowls](https://freesound.org/s/826683/) | tcurless | miaulements plaintifs |
+| [cat meow](https://freesound.org/s/110011/) | tuberatanka | miaous |
+| [Xoraya begging for fish](https://freesound.org/s/362327/) | vlcikamen | miaous qui montent |
+| [meow.wav](https://freesound.org/s/528743/) | wifewife928 | miaulements plaintifs |
+| [catmeow1](https://freesound.org/s/156643/) | Yoyodaman234 | miaous |
+| [catHisses1.wav](https://freesound.org/s/146963/) | Zabuhailo | feulements |
+
+![Les enregistrements](docs/les-enregistrements.png)
 
 ### Les études utilisées
 
@@ -148,15 +201,16 @@ Projet Gradle classique (Kotlin, sans bibliothèque externe), dans ce dossier :
 | Fichier | Rôle |
 |---|---|
 | `Traducteur.kt` | phrase → intention → liste de notes (son, durée, mélodie, volume) |
-| `Synthe.kt` | notes → son (PCM 16 bits, 22 050 Hz), export WAV |
+| `Montage.kt` | notes → son, en assemblant les enregistrements (PCM 16 bits, 22 050 Hz), export WAV |
+| `assets/sons/` | les extraits de vrais chats, par famille, et `CREDITS.tsv` (source de chacun) |
 | `Sons.kt` | le répertoire des sons du chat, leur sens et les sources |
 | `ChatView.kt` | le chat dessiné et animé pendant la lecture |
 | `MainActivity.kt` | écrans, reconnaissance vocale, lecture, partage |
 | `Fichiers.kt` | donne le son à l'appli choisie pour le partage |
 
 ```sh
-./gradlew testDebugUnitTest                 # tests (traduction et synthèse)
-WAV=1 ./gradlew testDebugUnitTest           # + écrit des exemples de sons dans app/build/wav
+./gradlew testDebugUnitTest                 # tests (traduction et montage des sons)
+WAV=1 ./gradlew testDebugUnitTest           # + écrit des exemples de traductions dans app/build/wav
 PREVIEW=1 ./gradlew testDebugUnitTest --tests '*PreviewTest*'   # captures d'écran dans app/build/preview
 ./gradlew assembleRelease                   # APK signé avec app/miaou.keystore
 ```
@@ -164,3 +218,7 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*PreviewTest*'   # captures d'éc
 Le workflow `.github/workflows/miaou-android.yml` lance les tests, compile l'APK, vérifie sa signature,
 publie une release avec `Miaou.apk` à chaque modification du dossier `miaou/`, puis met à jour les
 captures d'écran de `docs/`.
+
+Les scripts qui ont servi à préparer les sons sont dans `outils/` : `fs.py` cherche des enregistrements CC0
+sur Freesound, `segments.py` découpe chaque fichier en sons isolés et mesure leur mélodie, `export.py`
+nettoie, égalise et range les extraits choisis dans `app/src/main/assets/sons/` (avec `CREDITS.tsv`).

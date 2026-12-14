@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     private lateinit var ui: Ui
     private lateinit var memoire: Memoire
     private val lecteur = Lecteur()
+    /** Les enregistrements de chats, lus une fois pour toutes. */
+    private val banque by lazy { Banque.depuisAssets(assets) }
     private lateinit var chat: ChatView
     private lateinit var micro: MicroView
     private lateinit var saisie: EditText
@@ -232,7 +234,7 @@ class MainActivity : Activity() {
     private fun traduire(phrase: String, jouer: Boolean = true) {
         val t = Traducteur.traduire(phrase)
         traduction = t
-        val r = Synthe.rendre(t.notes, memoire.voix)
+        val r = Montage.rendre(t.notes, memoire.voix, banque)
         rendu = r
         chat.humeurNotes = t.notes
         chat.humeur = t.humeur
@@ -268,7 +270,7 @@ class MainActivity : Activity() {
             Son.CLIGNEMENT -> Note(son, 1100)
         }
         val notes = if (son == Son.PEPIEMENT) listOf(n, n.copy(debut = 1.08f, fin = 1.08f)) else listOf(n)
-        jouer(Synthe.rendre(notes, memoire.voix), notes)
+        jouer(Montage.rendre(notes, memoire.voix, banque), notes)
     }
 
     private fun partager() {
@@ -359,7 +361,7 @@ class MainActivity : Activity() {
         for (v in Voix.values()) {
             voix.addView(ui.pastille(v.nom, memoire.voix == v) {
                 memoire.voix = v
-                traduction?.let { tr -> rendu = Synthe.rendre(tr.notes, v); jouer(rendu!!, tr.notes) }
+                traduction?.let { tr -> rendu = Montage.rendre(tr.notes, v, banque); jouer(rendu!!, tr.notes) }
                 afficher()
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = ui.px(6f) })
         }
@@ -456,9 +458,10 @@ class MainActivity : Activity() {
                 "pour la colère, longs miaous qui descendent pour la peur.",
             "4. Il suit ta phrase" to "Une longue phrase donne plus de miaous, une question finit en montant, les points d'exclamation " +
                 "font parler plus fort. La même phrase donne toujours la même traduction.",
-            "5. Il fabrique le son" to "Aucun enregistrement : chaque son est calculé à partir de la physique de la voix du chat " +
-                "(hauteur, harmoniques, forme de la bouche qui passe de « i » à « a » puis « ou »). Choisis la voix d'un chaton, " +
-                "d'un chat ou d'un gros matou.",
+            "5. Il fait parler de vrais chats" to "Tous les sons sont des enregistrements de vrais chats (une cinquantaine d'extraits, " +
+                "rangés par famille). Miaou mesure la mélodie de chaque miaou : pour une demande, il prend un miaou qui monte (dont ceux " +
+                "d'un chat qui réclame sa pâtée), pour une fin de phrase un miaou qui descend, pour la peur un long miaulement plaintif. " +
+                "La voix « chaton » joue les enregistrements plus vite et plus aigus, « gros matou » plus lents et plus graves.",
         )
         for ((titre, texte) in etapes) {
             c.addView(ui.text(titre, 16f, ui.accent, bold = true), ui.lp(top = 12f))
@@ -477,8 +480,26 @@ class MainActivity : Activity() {
         val s = ui.carte()
         s.addView(ui.text("Les études", 19f, ui.texte, bold = true))
         for (src in Sources.liste) s.addView(ui.text("•  $src", 13.5f, ui.gris), ui.lp(top = 8f))
-        contenu.addView(s)
+        contenu.addView(s, ui.lp(bottom = 14f))
+
+        val e = ui.carte()
+        e.addView(ui.text("Les enregistrements", 19f, ui.texte, bold = true))
+        e.addView(ui.text("Les chats de Miaou viennent de Freesound (freesound.org), où leurs auteurs les ont offerts au domaine public " +
+            "(licence Creative Commons 0). Merci à eux :", 15f, ui.gris), ui.lp(top = 6f))
+        val auteurs = credits().groupBy({ it.first }, { it.second }).entries.sortedBy { it.key.lowercase() }
+        for ((auteur, sons) in auteurs) {
+            e.addView(ui.text("•  $auteur — ${sons.distinct().joinToString(", ") { "« $it »" }}", 13.5f, ui.gris), ui.lp(top = 6f))
+        }
+        contenu.addView(e)
     }
+
+    /** Les auteurs et titres des enregistrements utilisés (assets/sons/CREDITS.tsv). */
+    private fun credits(): List<Pair<String, String>> = try {
+        assets.open("${Banque.DOSSIER}/CREDITS.tsv").bufferedReader().readLines().mapNotNull { l ->
+            val c = l.split('\t')
+            if (c.size >= 4) c[2] to c[3].removeSuffix(".wav").removeSuffix(".aif").removeSuffix(".mp3").removeSuffix(".m4a").removeSuffix(".ogg") else null
+        }
+    } catch (e: Exception) { emptyList() }
 
     private fun couleurHumeur(h: Humeur) = when (h) {
         Humeur.SALUT -> Son.TRILLE.couleur

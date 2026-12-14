@@ -8,6 +8,27 @@ import java.io.File
 import kotlin.math.abs
 
 class LogiqueTest {
+    private val banque = Banque.depuisDossier(File("src/main/assets/sons"))
+
+    @Test fun banqueComplete() {
+        for (s in Son.values()) if (s != Son.CLIGNEMENT) assertTrue(s.name, banque.famille(Montage.famille(Note(s, 600))).isNotEmpty())
+        for (f in listOf("miaou_montant", "miaou_neutre", "miaou_descendant")) assertTrue(f, banque.famille(f).size >= 3)
+        for (l in banque.familles.values) for (x in l) assertTrue(x.size > Montage.FREQ / 5 && x.any { kotlin.math.abs(it) > 0.2f })
+    }
+
+    @Test fun famillesSelonLaMelodie() {
+        assertEquals("miaou_montant", Montage.famille(Note(Son.MIAOU, 500, 1f, 1.3f)))
+        assertEquals("miaou_descendant", Montage.famille(Note(Son.MIAOU, 500, 1f, 0.8f)))
+        assertEquals("miaou_neutre", Montage.famille(Note(Son.MIAOU, 500, 1f, 1f)))
+    }
+
+    @Test fun longueurEtVitesse() {
+        val x = FloatArray(1000) { 0.5f }
+        assertEquals(5000, Montage.longueur(x, 5000).size)
+        assertEquals(500, Montage.longueur(x, 500).size)
+        assertEquals(769, Montage.vitesse(x, 1.3f).size)
+        assertEquals(1250, Montage.vitesse(x, 0.8f).size)
+    }
 
     @Test fun normalise() {
         assertEquals("j ai tres faim !", Traducteur.normaliser("J'ai TRÈS faim !"))
@@ -85,10 +106,10 @@ class LogiqueTest {
             "Bonne nuit", "Le ciel est bleu", "Est-ce que tu vas bien")
         for (p in phrases) for (v in Voix.values()) {
             val t = Traducteur.traduire(p)
-            val r = Synthe.rendre(t.notes, v)
-            assertTrue(p, r.pcm.size > Synthe.FREQ / 4)
+            val r = Montage.rendre(t.notes, v, banque)
+            assertTrue(p, r.pcm.size > Montage.FREQ / 4)
             val crete = r.pcm.maxOf { abs(it.toInt()) }
-            assertTrue("$p : crête $crete", crete in 20000..32767)
+            assertTrue("$p : crête $crete", crete in 15000..32767)
             assertEquals(t.notes.size, r.debuts.size)
             assertTrue(r.debuts.toList().zipWithNext().all { (a, b) -> a < b })
             assertEquals(0, r.noteA(r.debuts[0]))
@@ -98,14 +119,14 @@ class LogiqueTest {
 
     @Test fun chacunDesSons() {
         for (s in Son.values()) {
-            val r = Synthe.rendre(listOf(Note(s, 600)))
+            val r = Montage.rendre(listOf(Note(s, 600)), Voix.CHAT, banque)
             assertTrue(s.name, r.pcm.size > 0)
             if (s != Son.CLIGNEMENT) assertTrue(s.name, r.pcm.any { abs(it.toInt()) > 10000 })
         }
     }
 
     @Test fun wav() {
-        val r = Synthe.rendre(Traducteur.traduire("Coucou").notes)
+        val r = Montage.rendre(Traducteur.traduire("Coucou").notes, Voix.CHAT, banque)
         val w = r.wav()
         assertEquals("RIFF", String(w, 0, 4))
         assertEquals("WAVE", String(w, 8, 4))
@@ -116,9 +137,9 @@ class LogiqueTest {
             for ((nom, p) in listOf("salut" to "Bonjour !", "faim" to "J'ai faim !", "demande" to "Ouvre la porte s'il te plaît !",
                 "amour" to "Je t'aime", "jeu" to "On joue avec la souris ?", "colere" to "Arrête, dégage !",
                 "peur" to "J'ai peur, on va chez le vétérinaire", "dodo" to "Bonne nuit", "bavardage" to "Tu as passé une bonne journée ?")) {
-                File(dir, "$nom.wav").writeBytes(Synthe.rendre(Traducteur.traduire(p).notes).wav())
+                File(dir, "$nom.wav").writeBytes(Montage.rendre(Traducteur.traduire(p).notes, Voix.CHAT, banque).wav())
             }
-            for (s in Son.values()) File(dir, "son-${s.name.lowercase()}.wav").writeBytes(Synthe.rendre(listOf(Note(s, 1500, 1f, 1.2f))).wav())
+            for (s in Son.values()) File(dir, "son-${s.name.lowercase()}.wav").writeBytes(Montage.rendre(listOf(Note(s, 1500, 1f, 1.2f)), Voix.CHAT, banque).wav())
         }
     }
 }
