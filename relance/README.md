@@ -42,10 +42,37 @@ enchaînées, les deux questions arrivent à la fin de la seconde ; une relance 
 un rendez-vous arrive quand il se termine ; ce qui tombe le soir arrive le lendemain matin.
 Les boutons « Revoir les événements » et « Me relancer maintenant » de l'appli, eux, agissent tout de suite.
 
-<img src="docs/accueil.png" width="300" alt="L'écran principal de Relance">
+## L'appli
 
-L'écran de l'appli montre aussi tes tâches (en retard / aujourd'hui / à venir) avec les mêmes boutons,
-l'historique de tes réponses, et les réglages : agendas surveillés, heures de relance, nombre de jours « à venir ».
+Deux onglets, aux couleurs de l'aube comme le point du matin.
+
+<p>
+<img src="docs/accueil.png" width="260" alt="Onglet Aujourd'hui : en-tête, résumé, bilans en attente, agenda">
+<img src="docs/accueil-bas.png" width="260" alt="Onglet Aujourd'hui : tâches et derniers bilans">
+<img src="docs/reglages.png" width="260" alt="Onglet Réglages">
+</p>
+
+**Aujourd'hui** : tout ce qui compte maintenant, en un coup d'œil.
+- En-tête « Bonjour / Bon après-midi / Bonsoir » avec la date et l'état du moment
+  (« Je peux te notifier » ou « En pause : réunion en cours », et le nombre de questions en attente).
+- Trois tuiles : tâches **en retard**, tâches **du jour**, **rendez-vous** du jour. Toucher une tuile
+  filtre la liste des tâches.
+- **Bien démarrer** (seulement s'il manque quelque chose) : les autorisations, la connexion Google Tasks,
+  les réveils précis, la batterie et l'ouverture automatique du point du matin, avec une barre de progression
+  et un bouton pour chaque étape.
+- **À faire le point** : les événements terminés sans réponse, avec *C'est fait* et *Pas fait → tâche*.
+- **Point du matin** : un bandeau pour le (re)voir à tout moment.
+- **Ton agenda** : la journée en frise ; ce qui est passé s'estompe, ce qui est en cours ressort.
+- **Mes tâches** : filtres (Tout, En retard, Aujourd'hui, À venir, Sans date) ; une case ronde à toucher
+  pour terminer une tâche (elle se coche puis disparaît), et le menu « ⋮ » pour la repousser à demain ou
+  à dans une semaine. La dernière liste connue s'affiche tout de suite, puis se met à jour en ligne.
+- **Derniers bilans** : tes réponses récentes et le score de la semaine.
+
+**Réglages**, regroupés par thème, avec des interrupteurs, une horloge pour choisir les heures et des
+boutons − / + pour les nombres : Google Tasks (compte, listes à rappeler), relances des tâches (heures,
+insistance, tâches sans date, horizon « à venir »), après les événements (question, création de tâche,
+agendas surveillés), quand me déranger (début et fin de journée, attendre un agenda libre), point du matin,
+et fiabilité (réveils précis, batterie, dernière vérification et prochain réveil).
 
 ## Le point du matin
 

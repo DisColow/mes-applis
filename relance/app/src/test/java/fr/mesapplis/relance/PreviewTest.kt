@@ -64,6 +64,12 @@ class PreviewTest {
     }
 
     @After fun tearDown() {
+        MainActivity.testTasks = null
+        MainActivity.testEvents = null
+        MainActivity.testPending = null
+        MainActivity.testNow = null
+        MainActivity.testTab = null
+        MainActivity.testCalendars = null
         BriefActivity.testData = null
         BriefActivity.testRemaining = null
         BriefActivity.testNow = null
@@ -116,7 +122,31 @@ class PreviewTest {
             a.javaClass.getDeclaredMethod("checkEnd").apply { isAccessible = true }.invoke(a)
         }
 
-        Prefs(RuntimeEnvironment.getApplication()).morningEnabled = true
+        val d = data()
+        Prefs(RuntimeEnvironment.getApplication()).apply {
+            morningEnabled = true
+            tasksConnected = true
+            account = "moi@gmail.com"
+            addAnswer(Answer("x3", "Sport", at(19, d = day.minusDays(2)), done = true, taskCreated = false, ticked = true))
+            addAnswer(Answer("x2", "Préparer le devis Martin", at(16, d = day.minusDays(1)), done = false, taskCreated = true))
+            addAnswer(Answer("x1", "Réunion budget", at(11, d = day.minusDays(1)), done = true, taskCreated = false, ticked = true))
+        }
+        MainActivity.testTasks = d.tasks
+        MainActivity.testEvents = d.events
+        MainActivity.testPending = d.unanswered
+        MainActivity.testNow = day.atTime(10, 40)
+        MainActivity.testCalendars = listOf(
+            CalendarInfo(1, "Perso", "moi@gmail.com", true),
+            CalendarInfo(2, "Travail", "moi@gmail.com", true),
+            CalendarInfo(3, "Jours fériés en France", "moi@gmail.com", false),
+        )
+        MainActivity.testTab = MainActivity.TAB_TODAY
         shoot("accueil", MainActivity::class.java)
+        shoot("accueil-bas", MainActivity::class.java) { a ->
+            val s = scrollOf(a.window.decorView)!!
+            s.scrollTo(0, s.getChildAt(0).height)
+        }
+        MainActivity.testTab = MainActivity.TAB_SETTINGS
+        shoot("reglages", MainActivity::class.java)
     }
 }

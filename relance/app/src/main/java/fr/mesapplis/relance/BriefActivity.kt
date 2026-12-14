@@ -414,19 +414,3 @@ class BriefActivity : Activity() {
         finishBrief()
     }
 }
-
-/** Un soleil levant, doux, en haut du point du matin. */
-private class SunView(ctx: Context) : View(ctx) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    override fun onDraw(c: Canvas) {
-        // Le halo s'éteint avant les bords de la vue (sinon il serait coupé en carré).
-        val glow = height * 0.5f
-        val r = height * 0.28f
-        val cx = width - glow
-        val cy = height * 0.5f
-        paint.shader = RadialGradient(cx, cy, glow, intArrayOf(0x55FFD59E, 0x00FFD59E), null, Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, glow, paint)
-        paint.shader = RadialGradient(cx, cy, r, intArrayOf(0xFFFFE7B0.toInt(), 0xFFFFB86B.toInt()), null, Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, r, paint)
-    }
-}
