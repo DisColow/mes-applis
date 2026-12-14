@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Oreilles -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30,52 L31,27 L49,40 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M70,52 L69,27 L51,40 Z" />
+    <!-- Tête -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M50,36 C64,36 74,45 74,57 C74,69 63,77 50,77 C37,77 26,69 26,57 C26,45 36,36 50,36 Z" />
+    <!-- Intérieur des oreilles -->
+    <path android:fillColor="#FFF9B98A" android:pathData="M34,45 L34.5,32 L44,39 Z" />
+    <path android:fillColor="#FFF9B98A" android:pathData="M66,45 L65.5,32 L56,39 Z" />
+    <!-- Yeux -->
+    <path android:fillColor="#FF3A2A1E" android:pathData="M41,51 m-3,0 a3,4 0,1 0,6 0 a3,4 0,1 0,-6 0" />
+    <path android:fillColor="#FF3A2A1E" android:pathData="M59,51 m-3,0 a3,4 0,1 0,6 0 a3,4 0,1 0,-6 0" />
+    <!-- Nez et bouche ouverte -->
+    <path android:fillColor="#FFE86F7C" android:pathData="M46.5,59 L53.5,59 L50,63 Z" />
+    <path android:fillColor="#FF3A2A1E" android:pathData="M45,66 C45,64.5 55,64.5 55,66 C55,71 45,71 45,66 Z" />
+    <!-- Ondes sonores -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M79,50 C82,54 82,60 79,64" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M84,45 C89,52 89,62 84,69" />
+</vector>
