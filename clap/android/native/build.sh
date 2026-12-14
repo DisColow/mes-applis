@@ -5,7 +5,7 @@
 #
 #   build.sh <abi> <dossier de sortie>        abi : arm64-v8a (téléphones) ou x86_64 (émulateur)
 #
-# Il faut ANDROID_NDK_HOME (NDK r26 ou plus), nasm, pkg-config, cmake, autotools-dev.
+# Il faut ANDROID_NDK_HOME (NDK r26 ou plus), nasm, pkg-config, cmake, meson, ninja, autotools-dev.
 # Les programmes sont rangés sous des noms en lib*.so : c'est la seule façon pour une appli
 # Android de lancer un programme (Android ne les exécute que depuis le dossier des
 # bibliothèques natives de l'appli).
@@ -24,6 +24,7 @@ VPX_TAG=v1.17.0
 OPUS_TAG=v1.5.2
 LAME_VER=3.100
 FREETYPE_TAG=VER-2-14-3
+HARFBUZZ_TAG=15.2.0
 WHISPER_TAG=v1.9.6
 
 case "$ABI" in
@@ -93,6 +94,33 @@ cmake -S freetype -B freetype-build "${CMAKE_ANDROID[@]}" -DFT_DISABLE_ZLIB=ON -
   -DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON > /dev/null
 cmake --build freetype-build -j"$JOBS" --target install > /dev/null
 
+# HarfBuzz : depuis FFmpeg 6.1, le filtre drawtext (titres et sous-titres) en a besoin.
+step "HarfBuzz"
+fetch harfbuzz https://github.com/harfbuzz/harfbuzz.git "$HARFBUZZ_TAG"
+cat > meson-android.txt <<EOT
+[binaries]
+c = '$CC'
+cpp = '$CXX'
+ar = 'llvm-ar'
+strip = 'llvm-strip'
+pkg-config = 'pkg-config'
+[properties]
+pkg_config_libdir = ['$PREFIX/lib/pkgconfig']
+[host_machine]
+system = 'android'
+cpu_family = '$ARCH'
+cpu = '$ARCH'
+endian = 'little'
+EOT
+rm -rf harfbuzz-build
+meson setup harfbuzz-build harfbuzz --cross-file meson-android.txt --prefix="$PREFIX" --libdir=lib \
+  --buildtype=release --default-library=static --wrap-mode=nofallback -Dfreetype=enabled \
+  -Dglib=disabled -Dgobject=disabled -Dcairo=disabled -Dchafa=disabled -Dicu=disabled \
+  -Dgraphite=disabled -Dpng=disabled -Dzlib=disabled -Dtests=disabled -Dintrospection=disabled \
+  -Ddocs=disabled -Dutilities=disabled -Dbenchmark=disabled -Dsubset=disabled > /dev/null \
+  || { cat harfbuzz-build/meson-logs/meson-log.txt | tail -60; exit 1; }
+ninja -C harfbuzz-build install > /dev/null
+
 step "FFmpeg"
 fetch ffmpeg https://github.com/FFmpeg/FFmpeg.git "$FFMPEG_TAG"
 FF_ASM=()
@@ -101,9 +129,9 @@ FF_ASM=()
   --cc="$CC" --cxx="$CXX" --ar=llvm-ar --ranlib=llvm-ranlib --nm=llvm-nm --strip=llvm-strip \
   --pkg-config=pkg-config --pkg-config-flags=--static "${FF_ASM[@]}" \
   --enable-gpl --enable-version3 --enable-shared --disable-static --enable-pic \
-  --enable-libx264 --enable-libvpx --enable-libopus --enable-libmp3lame --enable-libfreetype \
+  --enable-libx264 --enable-libvpx --enable-libopus --enable-libmp3lame --enable-libfreetype --enable-libharfbuzz \
   --disable-ffplay --disable-doc --disable-debug --disable-vulkan --disable-avdevice \
-  --extra-cflags="-I$PREFIX/include" --extra-ldflags="-L$PREFIX/lib" \
+  --extra-cflags="-I$PREFIX/include" --extra-ldflags="-L$PREFIX/lib" --extra-libs="-lc++_static -lc++abi" \
   || { tail -60 ffbuild/config.log; exit 1; })
 (cd ffmpeg && make -j"$JOBS" > /dev/null && make install > /dev/null)
 

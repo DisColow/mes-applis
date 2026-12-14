@@ -39,7 +39,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq nasm autotools-dev pkg-config > /dev/null
+          sudo apt-get install -y -qq nasm autotools-dev pkg-config meson ninja-build > /dev/null
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           echo "NDK : $ANDROID_NDK_HOME"
           WORK="$RUNNER_TEMP/natif" bash clap/android/native/build.sh ${{ matrix.abi }} clap/android/native/libs/${{ matrix.abi }}
