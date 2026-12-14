@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  canRetrieveWindowContent + flagReportViewIds : reconnaître l'écran Shorts / Reels.
+  canTakeScreenshot : voir la vidéo (fin de la barre de progression, retour au début).
+  canPerformGestures : glisser vers le haut pour passer à la vidéo suivante.
+  Événements limités aux applis gérées (défilement manuel = nouvelle vidéo).
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeViewScrolled|typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:packageNames="com.google.android.youtube,com.instagram.android,com.zhiliaoapp.musically,com.ss.android.ugc.trill"
+    android:canPerformGestures="true"
+    android:canTakeScreenshot="true"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="100"
+    android:description="@string/a11y_description"
+    android:summary="@string/a11y_summary"
+    android:intro="@string/a11y_intro"
+    android:htmlDescription="@string/a11y_html"
+    android:settingsActivity="com.discolow.defile.ui.MainActivity" />

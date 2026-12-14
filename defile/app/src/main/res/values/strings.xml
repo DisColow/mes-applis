@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Défile</string>
+    <string name="tile_label">Défile</string>
+    <string name="a11y_summary">Passe au Short ou au Reel suivant quand la vidéo est finie</string>
+    <string name="a11y_intro">⏭ Les Shorts et les Reels s\'enchaînent tout seuls, sans toucher l\'écran.</string>
+    <string name="a11y_description">Défile regarde la vidéo en cours dans YouTube Shorts, Instagram Reels ou TikTok. Quand elle est finie, il glisse vers le haut à ta place pour passer à la suivante. Rien n\'est enregistré ni envoyé sur Internet.</string>
+    <string name="a11y_html"><![CDATA[
+<p><b>Ce que fait Défile</b></p>
+<p>Quand un Short, un Reel ou un TikTok se termine, Défile passe tout seul à la vidéo suivante, comme si tu glissais vers le haut.</p>
+<p><b>Pourquoi l\'accessibilité ?</b> Pour reconnaître l\'écran Shorts / Reels, voir où en est la vidéo (captures d\'écran analysées puis oubliées aussitôt) et glisser à ta place. Rien n\'est enregistré ni envoyé sur Internet.</p>
+]]></string>
+</resources>
