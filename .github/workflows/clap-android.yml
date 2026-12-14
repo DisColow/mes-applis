@@ -9,7 +9,7 @@ name: Clap Android
 #  4. la release GitHub avec Clap.apk.
 on:
   push:
-    paths: ["clap/**", "!clap/docs/**", "!clap/README.md", ".github/workflows/clap-android.yml"]
+    paths: ["clap/**", "!clap/docs/**", "!clap/README.md", "!clap/android/docs/**", "!clap/android/README.md", ".github/workflows/clap-android.yml"]
   workflow_dispatch:
 
 permissions:
@@ -190,7 +190,7 @@ jobs:
           {
             echo "## Contenu de cette version"
             echo
-            git log -1 --format='**%s**%n%n%b' -- clap ':!clap/docs' ':!clap/README.md' | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by):'
+            git log -1 --format='**%s**%n%n%b' -- clap ':!clap/docs' ':!clap/README.md' ':!clap/android/docs' ':!clap/android/README.md' | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by):'
             echo
             echo "---"
             echo "Ouvrez **Clap.apk** (${SIZE} Mo) sur votre téléphone Android (10 ou plus, processeur 64 bits) pour l'installer."

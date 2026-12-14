@@ -55,9 +55,9 @@ tes projets et réglages sont gardés.
 
 ### Sous-titres, visages, mode fun
 
-| ![Sous-titres](docs/soustitres.png) | ![Mode fun](docs/fun.png) | ![Vide](docs/vide.png) |
+| ![Sous-titres](docs/soustitres.png) | ![Mode fun](docs/fun.png) | ![Sur l'émulateur](docs/emulateur.png) |
 |---|---|---|
-| **Sous-titres automatiques** (Whisper sur le téléphone) | **Mode fun** : 6 genres, voix au choix | **Premier lancement** |
+| **Sous-titres automatiques** (Whisper sur le téléphone) | **Mode fun** : 6 genres, voix au choix | **Premier lancement**, capture de l'APK sur l'émulateur Android 14 de la CI |
 
 - **Sous-titres automatiques** : Whisper tourne **sur le téléphone**. Le modèle est téléchargé
   une seule fois (« Rapide » 142 Mo, choisi par défaut sur téléphone ; « Précis » 466 Mo, plus lent).
@@ -120,7 +120,8 @@ dans `clap/` :
    visage qui bouge et une phrase enregistrée. Elle vérifie les encodeurs FFmpeg, trouve et suit
    le visage, exporte une vidéo floutée avec voix déguisée et texte, détoure une image avec l'IA
    et fait les sous-titres avec le vrai Whisper. Résultats (`selftest.json`, journal, capture)
-   dans l'artefact `resultats-emulateur`.
+   dans l'artefact `resultats-emulateur`. Puis l'appli est relancée normalement : le test vérifie
+   que l'interface s'affiche et met sa capture dans le journal.
 4. **Release** `clap-android-v<version>-<build>` avec **Clap.apk**, seulement si tout est passé.
 
 Pour compiler à la main : lancer `native/build.sh arm64-v8a native/libs/arm64-v8a` (NDK requis),
