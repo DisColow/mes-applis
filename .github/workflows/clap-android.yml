@@ -48,3 +48,165 @@ jobs:
         with:
           name: natifs-${{ matrix.abi }}
           path: clap/android/native/libs/${{ matrix.abi }}
+
+  apk:
+    name: APK
+    needs: natifs
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clap/android
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # historique complet, pour retrouver le dernier changement de l'appli
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      # Chaquopy compile le Python de l'appli avec la même version de Python.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: natifs-*
+          path: clap/android/native/libs-dl
+
+      - name: Outils natifs
+        run: |
+          mkdir -p native/libs
+          for d in native/libs-dl/natifs-*; do mv "$d" "native/libs/${d##*/natifs-}"; done
+          chmod +x native/libs/*/*.so
+          ls -la native/libs/*
+
+      # Le code Python est commun avec la version Windows : ses tests tournent ici aussi.
+      - name: Tests du code Python
+        working-directory: clap
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+          pip install -q pytest pillow edge-tts
+          python -m pytest -q tests
+
+      - name: Compilation des APK
+        run: |
+          ./gradlew --no-daemon assembleRelease -Pabis=arm64-v8a
+          cp app/build/outputs/apk/release/app-release.apk ../../Clap.apk
+          # Version de test pour l'émulateur (processeur x86_64)
+          ./gradlew --no-daemon assembleDebug -Pabis=x86_64
+          cp app/build/outputs/apk/debug/app-debug.apk ../../Clap-test-x86_64.apk
+          ls -la ../../*.apk
+
+      # Vérifie que l'APK est bien signé avec la clé fixe de l'appli (app/clap.keystore),
+      # sinon il ne s'installerait pas par-dessus la version précédente.
+      - name: Vérifier la signature
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose --print-certs ../../Clap.apk | tee signature.txt
+          CERT=$(grep -m1 'certificate SHA-256 digest' signature.txt | awk '{print $NF}')
+          EXPECTED=$(keytool -list -v -keystore app/clap.keystore -storepass clap-android -alias clap \
+            | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Certificat de l'APK : $CERT"
+          echo "Clé de l'appli      : $EXPECTED"
+          test -n "$CERT" && test "$CERT" = "$EXPECTED"
+          echo "$CERT" > ../../cert.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            Clap.apk
+            Clap-test-x86_64.apk
+            cert.txt
+
+  emulateur:
+    name: Auto-test sur émulateur
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: apk
+
+      - name: Fichiers de test (visage qui bouge, phrase dite)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
+          pip install -q scikit-image imageio
+          mkdir -p test
+          python clap/tools/visage_de_test.py test/visage.mp4
+          espeak-ng -v fr -s 140 -w test/parole-brut.wav "Bonjour à tous, voici un essai des sous-titres automatiques sur le téléphone."
+          ffmpeg -v error -y -i test/parole-brut.wav -ar 16000 -ac 1 test/parole.wav
+          ls -la test
+
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Émulateur Android 14 et auto-test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash clap/android/tools/test-emulateur.sh Clap-test-x86_64.apk test resultats
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultats-emulateur
+          path: resultats
+
+  release:
+    name: Release
+    needs: [apk, emulateur]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: apk
+
+      # Contenu de la release : le message du dernier commit qui a modifié l'appli, sans les signatures.
+      - name: Résumé de la release
+        run: |
+          VERSION=$(grep -oP '__version__ = "\K[^"]+' clap/clap/__init__.py)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          SIZE=$(du -m Clap.apk | cut -f1)
+          {
+            echo "## Contenu de cette version"
+            echo
+            git log -1 --format='**%s**%n%n%b' -- clap ':!clap/docs' ':!clap/README.md' | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by):'
+            echo
+            echo "---"
+            echo "Ouvrez **Clap.apk** (${SIZE} Mo) sur votre téléphone Android (10 ou plus, processeur 64 bits) pour l'installer."
+            echo
+            echo "APK signé (v1, v2, v3) avec la clé de Clap — empreinte SHA-256 du certificat :"
+            echo "\`$(cat cert.txt)\`"
+            echo "Testé sur un émulateur Android 14 (visages, détourage, sous-titres Whisper, export)."
+            echo "Compilé depuis \`${{ github.ref_name }}\` @ ${{ github.sha }}."
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Publier une release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: clap-android-v${{ env.VERSION }}-${{ github.run_number }}
+          name: Clap Android ${{ env.VERSION }} (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          body_path: release-notes.md
+          files: Clap.apk

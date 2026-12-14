@@ -610,7 +610,7 @@ function updateFunNote(st) {
   if (st.android && v && v.ready) { $("#funNote").textContent = pre + "Voix de synthèse du téléphone : hors ligne, rien à télécharger."; return; }
   if (!st.piper) need.push("la synthèse vocale Piper (≈ 20 Mo)");
   if (v && !v.ready) need.push(`la voix « ${v.label} » (≈ 60 Mo)`);
-  $("#funNote").textContent = need.length ? `La première fois, Clap télécharge ${need.join(" et ")}, une seule fois. Tout se fait ensuite sur l'ordinateur.` : "La voix est prête.";
+  $("#funNote").textContent = need.length ? `La première fois, Clap télécharge ${need.join(" et ")}, une seule fois. Tout se fait ensuite sur ${S.android ? "le téléphone" : "l'ordinateur"}.` : "La voix est prête.";
 }
 async function startFun() {
   const G = GENRES[funGenre];
@@ -1238,7 +1238,7 @@ const TEXT_MAX_W = 0.92, TEXT_MAX_H = 0.85;
 const textPad = (size, boxed) => (boxed ? Math.max(4, size / 4) : Math.max(1, size / 18));
 const measureCtx = document.createElement("canvas").getContext("2d");
 function textWidth(t, size) {
-  measureCtx.font = `700 ${size}px "Segoe UI", sans-serif`;
+  measureCtx.font = `700 ${size}px ${S.android ? '"Clap Texte"' : '"Segoe UI"'}, sans-serif`;
   return measureCtx.measureText(t).width;
 }
 function wrapWords(text, size, maxW) {
@@ -1349,7 +1349,7 @@ function renderTimeline() {
   tracks.innerHTML = "";
   const mk = (k) => { const d = el("div", "track " + k); d.dataset.track = k; d.style.height = L[k].h + "px"; tracks.appendChild(d); return d; };
   const tText = mk("text"), tOver = mk("overlay"), tMain = mk("main"), tMusic = mk("music");
-  if (!(S.P.overlays || []).length) tOver.appendChild(el("div", "hint", "Glisse ici une vidéo ou une photo à superposer (fond retirable)"));
+  if (!(S.P.overlays || []).length) tOver.appendChild(el("div", "hint", document.body.classList.contains("mobile") ? "Superposer : bouton ▣ d'un média (fond retirable)" : "Glisse ici une vidéo ou une photo à superposer (fond retirable)"));
   for (const o of S.P.overlays || []) {
     if (o.off) continue;
     const m = M(o.media);
@@ -1363,8 +1363,9 @@ function renderTimeline() {
     tOver.appendChild(d);
   }
   if (!S.P.texts.length) tText.appendChild(el("div", "hint", "Bouton « T Texte » pour ajouter un titre"));
-  if (!S.P.clips.length) tMain.appendChild(el("div", "hint", "Glisse ici tes vidéos et photos"));
-  if (!S.P.music.length) tMusic.appendChild(el("div", "hint", "Glisse ici une musique ou une voix off"));
+  const touch = document.body.classList.contains("mobile");
+  if (!S.P.clips.length) tMain.appendChild(el("div", "hint", touch ? "Ajoute tes vidéos et photos avec « 🎞 Médias » (bouton +)" : "Glisse ici tes vidéos et photos"));
+  if (!S.P.music.length) tMusic.appendChild(el("div", "hint", touch ? "Musique ou voix off : « 🎞 Médias », bouton + d'un son" : "Glisse ici une musique ou une voix off"));
 
   for (const s of segments()) {
     const d = clipBox("clip", s.c, s.start, s.len, s.m);
@@ -1623,6 +1624,12 @@ $("#tlInner").addEventListener("pointerdown", (e) => {
     seek(timeAtX(e.clientX));
     return;
   }
+  // Au doigt : glisser fait défiler la frise. Toucher un élément le sélectionne ;
+  // un élément déjà sélectionné se déplace (ou se raccourcit par ses poignées).
+  if (e.pointerType === "touch" && (!box || !box.classList.contains("sel"))) {
+    drag = { mode: "tap", box: box ? { type: box.dataset.type, id: box.dataset.id } : null, x0: e.clientX, y0: e.clientY };
+    return;
+  }
   if (!box) {
     // Zone vide : cliquer place la tête de lecture, glisser dessine un rectangle de sélection.
     const add = e.ctrlKey || e.metaKey || e.shiftKey;
@@ -1651,8 +1658,12 @@ $("#tlInner").addEventListener("pointerdown", (e) => {
     grab: timeAtX(e.clientX) - (type === "text" ? item.start : type === "music" || type === "overlay" ? (item.start || 0) : 0) };
   renderTimeline(); renderInspector(); renderTexts();
 });
+window.addEventListener("pointercancel", () => {  // le doigt fait défiler la frise
+  if (drag && (drag.mode === "tap" || drag.mode === "marquee")) { drag = null; $("#marquee").style.display = "none"; }
+});
 window.addEventListener("pointermove", (e) => {
   if (!drag) return;
+  if (drag.mode === "tap") return;
   if (drag.mode === "scrub") { seek(timeAtX(e.clientX)); return; }
   if (drag.mode === "marquee") { marquee(e); return; }
   const dx = e.clientX - drag.x0;
@@ -1726,6 +1737,19 @@ function trim(item, o, dt, e) {
 }
 window.addEventListener("pointerup", (e) => {
   if (!drag) return;
+  if (drag.mode === "tap") {
+    const b = drag.box;
+    drag = null;
+    if (b) {
+      S.multi = new Set([b.type + ":" + b.id]);
+      S.sel = { type: b.type, id: b.id };
+    } else {
+      setSelection([]);
+      seek(timeAtX(e.clientX));
+    }
+    renderTimeline(); renderInspector(); renderTexts();
+    return;
+  }
   if (drag.mode === "marquee") {
     $("#marquee").style.display = "none";
     if (!drag.moved) {  // simple clic dans le vide
@@ -1757,6 +1781,7 @@ window.addEventListener("pointerup", (e) => {
 });
 $("#tlInner").addEventListener("dblclick", (e) => {
   const box = e.target.closest(".clip");
+  if (box && document.body.classList.contains("mobile")) openSheet("inspector");
   if (box && box.dataset.type === "text") { const ta = $("#inspector textarea"); if (ta) { ta.focus(); ta.select(); } }
 });
 
@@ -1816,11 +1841,11 @@ function renderBin() {
     add.title = "Ajouter au montage";
     add.onclick = (e) => { e.stopPropagation(); addToTimeline(m); };
     d.appendChild(add);
-    d.ondblclick = () => addToTimeline(m);
+    d.ondblclick = () => { if (!document.body.classList.contains("mobile")) addToTimeline(m); };
     if (m.has_video && !m.missing) {
       const ov = el("button", "add ov-add", "▣");
       ov.title = "Superposer à la tête de lecture (piste Superpositions)";
-      ov.onclick = (e) => { e.stopPropagation(); checkpoint(); placeMedia([m], { track: "overlay", time: S.t }); changed(); };
+      ov.onclick = (e) => { e.stopPropagation(); checkpoint(); placeMedia([m], { track: "overlay", time: S.t }); changed(); if (closeSheets()) toast(`« ${m.name} » superposé à la tête de lecture`); };
       d.appendChild(ov);
     }
     d.onclick = async () => {
@@ -1838,6 +1863,7 @@ function addToTimeline(m) {
   checkpoint();
   placeMedia([m], m.kind === "audio" ? { track: "music", time: S.P.music.length ? S.t : 0 } : { track: "main" });
   changed();
+  if (closeSheets()) toast(`« ${m.name} » ajouté au montage`);
 }
 
 /* ---------- Inspecteur ---------- */
@@ -1872,6 +1898,12 @@ function renderInspector() {
   if (box.dataset.for === key && document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA") return;
   box.dataset.for = key;
   box.innerHTML = "";
+  $("#mInsp").classList.toggle("has", !!(S.sel || keys.length));
+  if (document.body.classList.contains("mobile")) {
+    const x = el("button", "sheet-close", "✕");
+    x.onclick = closeSheets;
+    box.appendChild(x);
+  }
   if (keys.length > 1) return renderMultiInspector(box, keys);
   const item = findSel();
   if (!item) return renderProjectInfo(box);
@@ -2355,7 +2387,9 @@ async function openSubs() {
     `<option value="${m.id}">${esc(m.label)} — ${m.mb >= 1000 ? (m.mb / 1000).toFixed(1) + " Go" : m.mb + " Mo"}${subsInfo.models[m.id] ? " ✓" : ""}</option>`).join("");
   const last = S.P.subs || {};
   $("#subsLang").value = last.language_asked || "fr";
-  $("#subsModel").value = last.model || (subsInfo.models.small || !subsInfo.models.base ? "small" : "base");
+  // Sur téléphone, « Rapide » (base) par défaut : « Précis » y est lent et pèse 466 Mo.
+  $("#subsModel").value = last.model || (S.android ? (subsInfo.models.small ? "small" : "base")
+    : (subsInfo.models.small || !subsInfo.models.base ? "small" : "base"));
   selectSubsStyle(last.style || "phrases", last.opts);
   $("#subsRestyle").hidden = !(S.P.subs && S.P.subs.words && S.P.subs.words.length);
   $("#subsModel").onchange = updateSubsNote;
@@ -2492,6 +2526,55 @@ window.clapEvent = (event, data) => {
   }
 };
 
+/* ---------- Téléphone : panneaux qui s'ouvrent depuis le bas ---------- */
+function setMobile() {
+  // (largeur de l'écran en CSS : innerWidth peut être faussé tant que la page déborde)
+  const on = matchMedia("(max-width: 899px)").matches || matchMedia("(pointer: coarse) and (max-height: 559px)").matches;
+  const changedMode = document.body.classList.contains("mobile") !== on;
+  document.body.classList.toggle("mobile", on);
+  const lab = on ? ["📄", "📂", "💾"] : ["Nouveau", "Ouvrir", "Enregistrer"];
+  ["#bNew", "#bOpen", "#bSave"].forEach((id, i) => { $(id).textContent = lab[i]; });
+  if (!on) closeSheets();
+  return changedMode;
+}
+function openSheet(name) {
+  const p = name === "media" ? $("#mediaPanel") : $("#inspector");
+  const other = name === "media" ? $("#inspector") : $("#mediaPanel");
+  other.classList.remove("open");
+  p.classList.toggle("open");
+  $("#mMedia").classList.toggle("on", $("#mediaPanel").classList.contains("open"));
+  $("#mInsp").classList.toggle("on", $("#inspector").classList.contains("open"));
+}
+function closeSheets() {
+  const was = !!document.querySelector(".panel.open");
+  document.querySelectorAll(".panel.open").forEach((p) => p.classList.remove("open"));
+  $("#mMedia").classList.remove("on"); $("#mInsp").classList.remove("on");
+  return was;
+}
+/* Bouton Retour d'Android : ferme d'abord une fenêtre ou un panneau ouvert. */
+window.clapBack = () => {
+  const modal = [...document.querySelectorAll(".modal")].find((m) => !m.hidden);
+  if (modal) {
+    const close = modal.querySelector("#exCancel, #exClose, #subsClose, #facesCancel, #cvCancel, #funClose");
+    const visible = [...modal.querySelectorAll("#exCancel, #exClose, #subsClose, #facesCancel, #cvCancel, #funClose")].find((b) => b.offsetParent);
+    if (visible || close) { (visible || close).click(); return true; }
+    return true;  // export ou analyse en cours : on reste
+  }
+  return closeSheets();
+};
+function setupAndroid() {
+  document.body.classList.add("android");
+  if (document.fonts) document.fonts.load('700 20px "Clap Texte"').then(() => { renderTexts(); }).catch(() => {});
+  // Textes : « ordinateur » → « téléphone », emplacement d'export automatique.
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    n.nodeValue = n.nodeValue.replace(/ton ordinateur/g, "ton téléphone").replace(/l'ordinateur/g, "le téléphone");
+  }
+  $("#exGo").textContent = "Exporter";
+  $("#exShow").textContent = "Partager";
+  $("#binEmpty").innerHTML = '<div class="drop-icon">🎞</div><p>Ajoute tes <b>vidéos, photos et musiques</b></p><p class="muted">avec « + Importer », ou partage-les vers Clap depuis la galerie</p>';
+}
+
 /* ---------- Divers ---------- */
 function toast(msg, err = false) {
   const t = el("div", "toast" + (err ? " err" : ""));
@@ -2529,6 +2612,9 @@ function bind() {
   $("#bSave").onclick = () => saveProject(false);
   $("#bUndo").onclick = undo; $("#bRedo").onclick = redo;
   $("#bExport").onclick = openExport;
+  $("#mMedia").onclick = () => openSheet("media");
+  $("#mInsp").onclick = () => openSheet("inspector");
+  document.querySelectorAll("[data-close]").forEach((b) => { b.onclick = closeSheets; });
   $("#bPlay").onclick = play;
   $("#bStart").onclick = () => seek(0);
   $("#bEnd").onclick = () => seek(totalLen());
@@ -2632,6 +2718,10 @@ async function start() {
   setZoom(40);
   const st = await api.get_state();
   S.base = st.base;
+  S.android = !!st.android;
+  if (S.android) setupAndroid();
+  setMobile();
+  window.addEventListener("resize", () => { if (setMobile()) renderAll(); else layoutStage(); });
   document.title = `Clap ${st.version}`;
   if (!st.ffmpeg) $("#setup").hidden = false;
   if (st.autosave && (st.autosave.clips.length || st.autosave.music.length || st.autosave.media.length)) {

@@ -63,13 +63,17 @@ def setup(files_dir: str, native_dir: str, font: str = "") -> Path:
         "TMPDIR": str(data / "tmp"),
     })
     (data / "tmp").mkdir(exist_ok=True)
-    if font:
+    font = font or str(Path(__file__).resolve().parent / "ui" / "fonts" / "texte.ttf")
+    if Path(font).is_file():  # même police dans l'aperçu (CSS) et à l'export (drawtext)
         os.environ["CLAP_FONT"] = font
     return data
 
 
 def start(files_dir: str, native_dir: str, font: str = "") -> str:
     """Démarre Clap ; renvoie l'adresse de l'interface pour la WebView."""
+    global _api, _url
+    if _api is not None:  # activité recréée : le serveur tourne déjà
+        return _url
     setup(files_dir, native_dir, font)
     from .server import MediaServer
     api = AndroidApi()
@@ -77,19 +81,105 @@ def start(files_dir: str, native_dir: str, font: str = "") -> str:
     server.api = api
     api._attach(None, server)
     server.start()
-    global _api
     _api = api
-    return f"{server.base}/ui/index.html"
+    _url = f"{server.base}/ui/index.html"
+    return _url
 
 
 _api = None
+_url = ""
 
 
-def selftest(out_dir: str) -> int:
-    from .selftest import run
-    d = Path(out_dir)
-    d.mkdir(parents=True, exist_ok=True)
-    return run(str(d / "entree"), str(d / "sortie"))
+def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
+    """Auto-test sur un vrai Android (lancé par la CI sur un émulateur).
+
+    input_dir contient visage.mp4 (une personne qui bouge) et parole.wav (une phrase dite).
+    Le résultat est écrit dans <files_dir>/selftest.json (lisible avec « adb shell run-as »).
+    """
+    import json
+    import traceback
+    setup(files_dir, native_dir)
+    res: dict = {"ok": False}
+    out = Path(files_dir) / "selftest.json"
+
+    def check(name, fn):
+        t0 = time.time()
+        try:
+            res[name] = fn()
+        except Exception:  # noqa: BLE001
+            res[name] = {"erreur": traceback.format_exc()[-1500:]}
+        res[name + "_s"] = round(time.time() - t0, 1)
+        out.write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
+
+    from . import detour, export, faces, fun, media, project, subtitles, tools
+    src = Path(input_dir)
+
+    def outils():
+        enc = tools.run([tools.ffmpeg(), "-hide_banner", "-encoders"]).stdout.decode()
+        flt = tools.run([tools.ffmpeg(), "-hide_banner", "-filters"]).stdout.decode()
+        need = ["libx264", "libvpx-vp9", "libopus", "libmp3lame", "aac", "flac"]
+        r = {k: k in enc for k in need}
+        r["drawtext"] = " drawtext " in flt
+        r["ffprobe"] = tools.run([tools.ffprobe(), "-version"]).returncode == 0
+        r["whisper"] = bool(subtitles.find_cli())
+        r["ok"] = all(r.values())
+        return r
+    check("outils", outils)
+
+    def visages():
+        info = media.probe(str(src / "visage.mp4"))
+        a = faces.analyse(info, lambda *x: None)
+        p = project.empty()
+        p["media"] = [info]
+        p["clips"] = [{"id": "1", "media": info["id"], "in": 0, "out": info["duration"],
+                       "blur": {"tracks": a["tracks"], "margin": 0.35}, "voice": "grave"}]
+        p["texts"] = [{"id": "t", "text": "Clap sur Android", "start": 0, "end": 2, "size": 48}]
+        dest = Path(files_dir) / "selftest-export.mp4"
+        args, _ = export.build_command(p, str(dest), quality="rapide", workdir=str(Path(files_dir) / "selftest-w"))
+        r = tools.run(args, timeout=None)
+        ok = r.returncode == 0 and dest.exists() and dest.stat().st_size > 1000
+        return {"pistes": len(a["tracks"]), "export": ok, "ok": ok and len(a["tracks"]) >= 1,
+                **({} if ok else {"stderr": r.stderr.decode("utf-8", "replace")[-800:]})}
+    check("visages", visages)
+
+    def detourage():
+        img = Path(files_dir) / "selftest-image.png"
+        tools.run([tools.ffmpeg(), "-v", "error", "-y", "-ss", "1", "-i", str(src / "visage.mp4"),
+                   "-frames:v", "1", str(img)])
+        info = media.probe(str(img))
+        prev = detour.make_preview(info, {"mode": "ia"}, lambda *x: None)
+        # une partie transparente (le fond), une partie opaque (la personne)
+        r = tools.run([tools.ffmpeg(), "-v", "error", "-i", str(prev), "-vf", "scale=16:16,format=rgba",
+                       "-f", "rawvideo", "-"])
+        alpha = r.stdout[3::4]
+        fond, sujet = sum(a < 50 for a in alpha) / 256, sum(a > 200 for a in alpha) / 256
+        return {"fond": round(fond, 2), "sujet": round(sujet, 2), "ok": fond > 0.1 and sujet > 0.05}
+    check("detourage", detourage)
+
+    def sous_titres():
+        info = media.probe(str(src / "parole.wav"))
+        p = project.empty()
+        p["media"] = [info]
+        p["music"] = [{"id": "m", "media": info["id"], "start": 0, "in": 0, "out": info["duration"]}]
+        got: list = []
+        t = subtitles.Transcriber(notify=lambda e, d: got.append(d))
+        t.start(p, "tiny", "fr", True)
+        while t.busy:
+            time.sleep(0.5)
+        last = got[-1] if got else {}
+        words = [w.get("text") for w in last.get("words", [])]
+        return {"etat": last.get("state"), "message": last.get("message"), "mots": words[:30],
+                "ok": last.get("state") == "done" and len(words) >= 3}
+    check("sous_titres", sous_titres)
+
+    def voix_en_ligne():  # facultatif : dépend du réseau de l'émulateur
+        d = fun.synthesize("Bonjour, ceci est un essai.", "henri", Path(files_dir) / "selftest-voix.wav")
+        return {"duree": d, "ok": d > 0.5}
+    check("voix_en_ligne", voix_en_ligne)
+
+    res["ok"] = all(isinstance(res.get(k), dict) and res[k].get("ok") for k in ("outils", "visages", "detourage", "sous_titres"))
+    out.write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
+    return 0 if res["ok"] else 1
 
 
 # --- vision : OpenCV pour Android (Kotlin) --------------------------------------------------------

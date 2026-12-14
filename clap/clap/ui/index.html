@@ -28,6 +28,7 @@
     <div class="panel-head">
       <span>Médias</span>
       <button id="bImport" class="primary small">+ Importer</button>
+      <button class="sheet-close" data-close="mediaPanel" title="Fermer">✕</button>
     </div>
     <div class="bin" id="bin"></div>
     <div class="bin-empty" id="binEmpty">
@@ -270,6 +271,12 @@
     </div>
   </div>
 </div>
+
+<!-- Téléphone : les panneaux Médias et Réglages s'ouvrent depuis le bas -->
+<nav class="mnav" id="mnav">
+  <button id="mMedia">🎞 Médias</button>
+  <button id="mInsp">⚙ Réglages</button>
+</nav>
 
 <div class="drop-hint" id="dropHint"><div>Dépose tes fichiers</div></div>
 <div class="toasts" id="toasts"></div>
