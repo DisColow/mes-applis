@@ -27,7 +27,23 @@ adb logcat -d -s ClapTest:I | grep -q "FIN code=0" || { echo "Auto-test en éche
 
 # Capture de l'appli au démarrage (interface réelle dans la WebView).
 adb shell am force-stop $PKG
+adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity
-sleep 25
+ui=0
+for i in $(seq 1 24); do   # 2 minutes au plus
+  sleep 5
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml > "$OUT/ecran.xml" 2>/dev/null
+  if grep -q "Médias" "$OUT/ecran.xml" && grep -q "Exporter" "$OUT/ecran.xml"; then ui=1; break; fi
+done
+sleep 3
 adb exec-out screencap -p > "$OUT/demarrage.png"
+adb logcat -d > "$OUT/logcat-interface.txt"
+echo "--- Messages de l'interface"
+grep -E "ClapWeb|python.std" "$OUT/logcat-interface.txt" | tail -30
+# Capture dans le journal (les artefacts ne sont pas toujours lisibles) : à décoder avec base64 -d.
+echo "--- CAPTURE"; python3 -c "
+from PIL import Image; im=Image.open('$OUT/demarrage.png'); im.thumbnail((540,1200)); im.save('$OUT/petit.png', optimize=True)" \
+  && base64 -w0 "$OUT/petit.png"; echo; echo "--- FIN CAPTURE"
+[ $ui = 1 ] || { echo "L'interface n'est pas apparue"; exit 1; }
 echo "Auto-test réussi"
