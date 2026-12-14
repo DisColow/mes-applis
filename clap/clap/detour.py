@@ -69,12 +69,18 @@ def colorkey_filter(bg: dict) -> str:
 
 
 # --- masque par IA -------------------------------------------------------------------------------
-def _net(progress, cancelled):
+def _net(progress, cancelled, w: int, h: int):
+    """Fonction qui calcule le masque (octets gris, blanc = sujet) d'une image BGR brute w×h."""
     cv2 = faces.install(lambda f, t: progress(0.9 * f, t), cancelled)
     if not model_path().is_file():
         faces._download(MODEL_URL, model_path(), lambda f, t: progress(0.9 + 0.1 * f, t),
                         "Téléchargement du modèle de détourage", cancelled)
-    return cv2, cv2.dnn.readNetFromONNX(str(model_path()))
+    if tools.ANDROID:
+        from . import android
+        return android.segmenter(str(model_path()), w, h)
+    import numpy as np
+    net = cv2.dnn.readNetFromONNX(str(model_path()))
+    return lambda buf: _predict(cv2, np, net, np.frombuffer(buf, np.uint8).reshape(h, w, 3)).tobytes()
 
 
 def _predict(cv2, np, net, img):
@@ -98,9 +104,8 @@ def make_mask(info: dict, progress, cancelled=lambda: False) -> Path:
     out = mask_path(info)
     if out.exists():
         return out
-    cv2, net = _net(lambda f, t: progress("download", f, t), cancelled)
-    import numpy as np
     mw, mh = mask_size(info)
+    predict = _net(lambda f, t: progress("download", f, t), cancelled, mw, mh)
     still = info["kind"] == "image"
     args = [tools.ffmpeg(), "-v", "error", "-nostdin", "-i", info["path"]]
     args += ["-frames:v", "1"] if still else ["-an", "-r", str(MASK_FPS)]
@@ -120,8 +125,7 @@ def make_mask(info: dict, progress, cancelled=lambda: False) -> Path:
             buf = src.stdout.read(size)
             if len(buf) < size:
                 break
-            img = np.frombuffer(buf, np.uint8).reshape(mh, mw, 3)
-            enc.stdin.write(_predict(cv2, np, net, img).tobytes())
+            enc.stdin.write(predict(buf))
             n += 1
             if n % 3 == 0 or still:
                 progress("mask", min(0.99, n / total), f"Détourage… {min(99, int(100 * n / total))} %")

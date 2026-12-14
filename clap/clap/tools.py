@@ -12,6 +12,8 @@ from . import APP
 
 EXE = ".exe" if os.name == "nt" else ""
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
+# Version Android (Chaquopy) : réglée par le lanceur de l'appli (clap/android.py).
+ANDROID = bool(os.environ.get("CLAP_ANDROID"))
 
 
 def data_dir() -> Path:

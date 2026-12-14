@@ -4,7 +4,7 @@ name: Clap Windows
 # Actions), le signe avec la clé fixe du dépôt, puis le publie dans une release GitHub.
 on:
   push:
-    paths: ["clap/**", ".github/workflows/clap-windows.yml"]
+    paths: ["clap/**", "!clap/android/**", ".github/workflows/clap-windows.yml"]
   workflow_dispatch:
 
 permissions:

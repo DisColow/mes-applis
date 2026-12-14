@@ -607,6 +607,7 @@ function updateFunNote(st) {
     return;
   }
   const need = [];
+  if (st.android && v && v.ready) { $("#funNote").textContent = pre + "Voix de synthèse du téléphone : hors ligne, rien à télécharger."; return; }
   if (!st.piper) need.push("la synthèse vocale Piper (≈ 20 Mo)");
   if (v && !v.ready) need.push(`la voix « ${v.label} » (≈ 60 Mo)`);
   $("#funNote").textContent = need.length ? `La première fois, Clap télécharge ${need.join(" et ")}, une seule fois. Tout se fait ensuite sur l'ordinateur.` : "La voix est prête.";

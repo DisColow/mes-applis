@@ -42,7 +42,7 @@ def _esc_path(p: str) -> str:
 
 
 def default_font() -> str | None:
-    cands = []
+    cands = [os.environ["CLAP_FONT"]] if os.environ.get("CLAP_FONT") else []  # Android : police fournie
     if os.name == "nt":
         windir = os.environ.get("WINDIR", "C:/Windows")
         cands += [f"{windir}/Fonts/segoeuib.ttf", f"{windir}/Fonts/arialbd.ttf",

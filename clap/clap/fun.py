@@ -37,6 +37,10 @@ VOICES = {
     "femme": {"engine": "piper", "name": "siwis", "quality": "medium", "label": "Siwis (femme, hors ligne)"},
 }
 DEFAULT_VOICE = "henri"
+if tools.ANDROID:
+    # Sur Android, les voix hors ligne sont celles du téléphone (synthèse vocale d'Android).
+    VOICES["homme"] = {"engine": "android", "gender": "homme", "label": "Voix du téléphone (homme, hors ligne)"}
+    VOICES["femme"] = {"engine": "android", "gender": "femme", "label": "Voix du téléphone (femme, hors ligne)"}
 
 # Genres du mode fun : ton de la voix (débit, hauteur), pour Edge et pour Piper.
 GENRES = {
@@ -89,9 +93,9 @@ def model_path(voice: str) -> Path:
 
 
 def status() -> dict:
-    return {"piper": bool(find_piper()), "default": DEFAULT_VOICE,
+    return {"piper": bool(find_piper()), "android": tools.ANDROID, "default": DEFAULT_VOICE,
             "voices": [{"id": k, "label": v["label"], "online": v["engine"] == "edge",
-                        "ready": v["engine"] == "edge" or model_path(k).is_file()} for k, v in VOICES.items()]}
+                        "ready": v["engine"] != "piper" or model_path(k).is_file()} for k, v in VOICES.items()]}
 
 
 def pick_piper_url(releases: list) -> str | None:
@@ -131,8 +135,8 @@ def _download(url: str, dest: Path, progress, label: str, cancelled) -> None:
 def install(voice: str, progress, cancelled=lambda: False) -> None:
     if voice not in VOICES:
         raise FunError("Voix inconnue.")
-    if VOICES[voice]["engine"] == "edge":
-        return  # rien à installer : la voix est fabriquée en ligne
+    if VOICES[voice]["engine"] != "piper":
+        return  # rien à installer : voix en ligne, ou voix du téléphone
     if not find_piper():
         if os.name != "nt":
             raise FunError("Piper introuvable (pip install piper-tts, ou règle CLAP_PIPER).")
@@ -212,6 +216,15 @@ def synthesize(text: str, voice: str, out: Path, genre: str = "sordide") -> floa
     if VOICES[voice]["engine"] == "edge":
         raw = out.with_name(out.stem + ".brut.mp3")
         edge_speak(text, voice, raw, genre)
+        return _finish(raw, out)
+    if VOICES[voice]["engine"] == "android":
+        from . import android
+        raw = out.with_name(out.stem + ".brut.wav")
+        g = GENRES.get(genre) or {}
+        pitch = 1.0 + float(str(g.get("pitch", "+0Hz")).removesuffix("Hz")) / 60  # -12 Hz → 0,8
+        android.speak(clean_text(text), raw, VOICES[voice]["gender"], 1.0 / float(g.get("length", LENGTH_SCALE)), pitch)
+        if not raw.is_file() or raw.stat().st_size < 1000:
+            raise FunError("La voix du téléphone n'a rien produit (synthèse vocale d'Android indisponible ?).")
         return _finish(raw, out)
     piper = find_piper()
     if not piper:

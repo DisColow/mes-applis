@@ -53,6 +53,8 @@ def model_path() -> Path:
 
 
 def engine_ready() -> bool:
+    if tools.ANDROID:  # OpenCV est inclus dans l'appli Android : seul le modèle se télécharge
+        return model_path().is_file()
     try:
         _import_cv2(install=False)
     except FaceError:
@@ -171,7 +173,8 @@ def _import_cv2(install: bool, progress=lambda f, t: None, cancelled=lambda: Fal
 
 
 def install(progress, cancelled=lambda: False):
-    cv2 = _import_cv2(True, lambda f, t: progress(0.95 * f, t), cancelled)
+    """Installe le moteur (OpenCV) et le modèle de visages. Renvoie cv2 (None sur Android)."""
+    cv2 = None if tools.ANDROID else _import_cv2(True, lambda f, t: progress(0.95 * f, t), cancelled)
     if not model_path().is_file():
         _download(MODEL_URL, model_path(), lambda f, t: progress(0.95 + 0.05 * f, t),
                   "Téléchargement du modèle de visages", cancelled)
@@ -316,7 +319,6 @@ def analyse(info: dict, progress, cancelled=lambda: False) -> dict:
         except (OSError, json.JSONDecodeError):
             pass
     cv2 = install(lambda f, t: progress("download", f, t), cancelled)
-    import numpy as np
 
     vw, vh = int(info.get("width") or 0), int(info.get("height") or 0)
     if not vw or not vh:
@@ -324,7 +326,7 @@ def analyse(info: dict, progress, cancelled=lambda: False) -> dict:
     tw = min(640, vw)
     th = max(2, int(round(vh * tw / vw / 2)) * 2)
     tw = max(2, int(round(tw / 2)) * 2)
-    det = cv2.FaceDetectorYN.create(str(model_path()), "", (tw, th), 0.55, 0.3, 5000)
+    detect = detector(cv2, tw, th)
     still = info["kind"] == "image"
     args = [tools.ffmpeg(), "-v", "error", "-nostdin"]
     if still:
@@ -344,12 +346,9 @@ def analyse(info: dict, progress, cancelled=lambda: False) -> dict:
             buf = proc.stdout.read(size)
             if len(buf) < size:
                 break
-            img = np.frombuffer(buf, np.uint8).reshape(th, tw, 3)
             t = n / SAMPLE_FPS
-            _, found = det.detect(img)
             dets = []
-            for f in (found if found is not None else []):
-                x, y, w, h, score = float(f[0]), float(f[1]), float(f[2]), float(f[3]), float(f[-1])
+            for x, y, w, h, score in detect(buf):
                 x, y = max(0.0, x), max(0.0, y)
                 w, h = min(w, tw - x), min(h, th - y)
                 if w > 2 and h > 2:
@@ -375,6 +374,21 @@ def analyse(info: dict, progress, cancelled=lambda: False) -> dict:
     result = {"id": info["id"], "fps": SAMPLE_FPS, "tracks": tracks, "frames": n}
     cached.write_text(json.dumps(result), encoding="utf-8")
     return result
+
+
+def detector(cv2, tw: int, th: int):
+    """Fonction qui trouve les visages d'une image BGR brute : [(x, y, w, h, score), …] en pixels."""
+    if tools.ANDROID:
+        from . import android
+        return android.face_detector(str(model_path()), tw, th)
+    import numpy as np
+    det = cv2.FaceDetectorYN.create(str(model_path()), "", (tw, th), 0.55, 0.3, 5000)
+
+    def detect(buf: bytes) -> list:
+        _, found = det.detect(np.frombuffer(buf, np.uint8).reshape(th, tw, 3))
+        return [(float(f[0]), float(f[1]), float(f[2]), float(f[3]), float(f[-1]))
+                for f in (found if found is not None else [])]
+    return detect
 
 
 def _thumb(info, t, box, tw, th, still) -> str:

@@ -1,0 +1,50 @@
+name: Clap Android
+
+# Compile Clap pour Android à chaque modification de l'appli (ou à la demande depuis l'onglet
+# Actions) :
+#  1. les outils natifs (FFmpeg, FFprobe, whisper-cli) pour téléphone (arm64) et émulateur (x86_64),
+#     gardés en cache tant que le script de compilation ne change pas ;
+#  2. l'APK, signé avec la clé fixe de l'appli ;
+#  3. un auto-test sur un émulateur Android (visages, détourage, sous-titres, export) ;
+#  4. la release GitHub avec Clap.apk.
+on:
+  push:
+    paths: ["clap/**", "!clap/docs/**", "!clap/README.md", ".github/workflows/clap-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clap-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  natifs:
+    name: Outils natifs (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: clap/android/native/libs/${{ matrix.abi }}
+          key: natifs-${{ matrix.abi }}-${{ hashFiles('clap/android/native/build.sh') }}
+
+      - name: Compilation (FFmpeg, x264, libvpx, Opus, LAME, FreeType, whisper.cpp)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm autotools-dev pkg-config > /dev/null
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          echo "NDK : $ANDROID_NDK_HOME"
+          WORK="$RUNNER_TEMP/natif" bash clap/android/native/build.sh ${{ matrix.abi }} clap/android/native/libs/${{ matrix.abi }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natifs-${{ matrix.abi }}
+          path: clap/android/native/libs/${{ matrix.abi }}
