@@ -89,6 +89,8 @@ val copyPython by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("python-src/clap"))
 }
 tasks.named("preBuild") { dependsOn(copyPython) }
+// Les tâches de Chaquopy qui lisent build/python-src doivent attendre la copie.
+tasks.configureEach { if (name.contains("Python") && name != "copyPython") dependsOn(copyPython) }
 
 dependencies {
     // Visages (YuNet) et détourage (U²-Net) : les mêmes modèles que sur Windows.

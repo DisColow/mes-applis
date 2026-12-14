@@ -4,6 +4,8 @@ Clap est un logiciel de montage **léger** (un seul `Clap.exe`, rien à installe
 vite un petit film : mettre des vidéos et des photos bout à bout, couper ce qui ne sert pas,
 ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seulement le son (MP3, WAV…)**.
 
+📱 **Aussi sur Android**, avec toutes les mêmes fonctions : voir [Clap pour Android](android/README.md).
+
 ![Le montage](docs/montage.png)
 
 ## Ce que fait Clap
