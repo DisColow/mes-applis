@@ -65,6 +65,16 @@ class Store(ctx: Context) {
     fun challenge(id: String): Int = p.getInt("challenge_$id", 0)
     fun setChallenge(id: String, v: Int) = p.edit().putInt("challenge_$id", v).apply()
 
+    // ——— Atelier repartie ———
+    /** Les jokers choisis (phrases passe-partout à apprendre par cœur). */
+    var jokers: List<String>
+        get() = try { JSONArray(p.getString("jokers", "[]")).let { a -> (0 until a.length()).map { a.getString(it) } } } catch (_: Exception) { emptyList() }
+        set(v) = p.edit().putString("jokers", JSONArray(v).toString()).apply()
+
+    /** Meilleur score (sur une série) pour chaque niveau d'entraînement. */
+    fun repartieBest(level: Int): Int = p.getInt("repartieBest_$level", -1)
+    fun setRepartieBest(level: Int, v: Int) = p.edit().putInt("repartieBest_$level", v).apply()
+
     // ——— Carnet ———
     var entries: List<Entry>
         get() = Entry.parse(p.getString("journal", "[]") ?: "[]")

@@ -201,6 +201,40 @@ class PreviewTest {
         lesson("lecon-terminee", "non", 6)
     }
 
+    @Test fun atelier() {
+        store().jokers = listOf("C'est tout ce que tu as trouvé ?", "Merci, ça me touche.", "Pas mal. Six sur dix.")
+        screen("atelier-repartie") { a -> a.go(RepartieScreen()) }
+    }
+
+    @Test fun recette() { store(); screen("recette-surenchere") { a -> a.go(RecipeScreen("surenchere")) } }
+
+    private fun drill(name: String, level: DrillLevel, setup: (DrillScreen) -> Unit = {}) {
+        store().jokers = listOf("C'est tout ce que tu as trouvé ?", "Merci, ça me touche.", "Pas mal. Six sur dix.")
+        screen(name) { a ->
+            val d = DrillScreen(level, random = kotlin.random.Random(3))
+            d.index = 2; d.score = 2
+            setup(d)
+            a.go(d)
+        }
+    }
+
+    @Test fun drillDecouverte() = drill("repartie-1-decouverte", DrillLevel.DISCOVERY)
+
+    @Test fun drillReponse() = drill("repartie-reponse", DrillLevel.DISCOVERY) { d ->
+        d.chosen = d.series[2].answers.first { it.kind == com.discolow.bouclier.data.Riposte.Kind.FLAT }
+        d.phase = DrillScreen.Phase.ANSWERED
+    }
+
+    @Test fun drillReflexe() = drill("repartie-2-reflexe", DrillLevel.REFLEX) { d -> d.deadline = System.currentTimeMillis() + 4_800 }
+
+    @Test fun drillTempsEcoule() = drill("repartie-temps-ecoule", DrillLevel.REFLEX) { d -> d.phase = DrillScreen.Phase.TIMEOUT }
+
+    @Test fun drillVoixHaute() = drill("repartie-3-voix-haute", DrillLevel.REAL) { d -> d.deadline = System.currentTimeMillis() + 3_400 }
+
+    @Test fun drillRevelation() = drill("repartie-3-revelation", DrillLevel.REAL) { d -> d.phase = DrillScreen.Phase.REVEAL }
+
+    @Test fun drillBilan() = drill("repartie-bilan", DrillLevel.DISCOVERY) { d -> d.index = 8; d.score = 7 }
+
     @Test fun reglages() { store(); screen("reglages") { a -> a.go(SettingsScreen()) } }
 
     @Test

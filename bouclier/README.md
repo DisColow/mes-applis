@@ -44,7 +44,7 @@ L'étoile garde la carte dans « Mes phrases » ; « Qu'est-ce que j'ai le droit
 « Mes droits » qui correspond à la situation ; « Noter ce qui s'est passé » ouvre le carnet avec la
 situation déjà choisie.
 
-12 situations, 55 cartes : insulte, moquerie, humiliation devant les autres, coupé ou ignoré, on profite
+12 situations, 57 cartes : insulte, moquerie, humiliation devant les autres, coupé ou ignoré, on profite
 de moi, pression ou chantage, « c'est ta faute » / « t'es trop susceptible », rumeurs, attaque en ligne,
 harcèlement qui dure, et deux situations **danger** (menace, contact physique) qui affichent en haut
 les boutons **Appeler le 17**, **SMS au 114** et **112**.
@@ -82,6 +82,34 @@ la progression et la prochaine leçon. Les **mises en situation** (12 quiz) rest
 | 4. Ta phrase | 5. À voix haute | 6. Défi | Fin de leçon |
 |---|---|---|---|
 | <img src="docs/lecon-4-phrase.png" width="200"> | <img src="docs/lecon-5-voix-haute.png" width="200"> | <img src="docs/lecon-6-defi.png" width="200"> | <img src="docs/lecon-terminee.png" width="200"> |
+
+### Atelier repartie : apprendre à répondre du tac au tac
+
+La repartie n'est pas un don : ce sont des **recettes** et quelques **phrases toutes prêtes**, entraînées
+jusqu'à devenir des réflexes. L'atelier (dans « S'entraîner » sur l'accueil) se fait en trois temps :
+
+1. **Les 6 recettes**, chacune avec son principe, comment faire, 3 exemples (pique → réplique) et un
+   entraînement ciblé : la surenchère, le faux compliment, le retour à l'envoyeur, la question faussement
+   naïve, le détachement, noter la blague.
+2. **Mes jokers** : on choisit 3 phrases passe-partout (« C'est tout ce que tu as trouvé ? »,
+   « Merci, ça me touche. »…) à apprendre par cœur, pour quand rien ne vient.
+3. **L'entraînement**, par séries de 8 piques tirées parmi 32 :
+   - **Niveau 1 · Découverte** : sans chrono, 3 répliques au choix (bonne repartie, trop méchante, tombe à
+     plat), avec la recette en indice et l'explication de chaque réponse ;
+   - **Niveau 2 · Réflexe** : 8 secondes pour choisir ; si le temps est écoulé, l'appli rappelle tes jokers ;
+   - **Niveau 3 · En vrai** : 6 secondes pour dire sa réplique **à voix haute**, puis ce qui aurait marché,
+     et « J'ai répliqué » / « Rien n'est venu ».
+
+Certaines piques apprennent aussi quand **ne pas** faire d'humour : avec un chef (réponse sérieuse) ou un
+inconnu dans la rue (l'indifférence). Le meilleur score de chaque niveau est gardé.
+
+| Atelier | Une recette | Niveau 1 | Après la réponse |
+|---|---|---|---|
+| <img src="docs/atelier-repartie.png" width="200"> | <img src="docs/recette-surenchere.png" width="200"> | <img src="docs/repartie-1-decouverte.png" width="200"> | <img src="docs/repartie-reponse.png" width="200"> |
+
+| Niveau 2 (chrono) | Temps écoulé | Niveau 3 (à voix haute) | Bilan |
+|---|---|---|---|
+| <img src="docs/repartie-2-reflexe.png" width="200"> | <img src="docs/repartie-temps-ecoule.png" width="200"> | <img src="docs/repartie-3-revelation.png" width="200"> | <img src="docs/repartie-bilan.png" width="200"> |
 
 ### Mes droits : ce qui est socialement acceptable (10 fiches)
 
@@ -198,6 +226,7 @@ bouclier/app/src/main/java/com/discolow/bouclier/
   data/Social.kt       fiches « Mes droits » (socialement acceptable, avec verdicts)
   data/Rights.kt       fiches « La loi »
   data/Coaching.kt     leçons du coaching guidé (étapes)
+  data/Repartie.kt     atelier repartie : recettes, jokers, piques
   data/Training.kt     mises en situation (quiz), phrases du jour
   data/Journal.kt      carnet (JSON, texte à envoyer)
   data/Store.kt        préférences (favoris, carnet, accords, thème)

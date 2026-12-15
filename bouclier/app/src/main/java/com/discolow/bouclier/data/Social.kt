@@ -41,7 +41,7 @@ object Social {
                 "Intéressant. Et sinon, ça va ?",
                 "Tu te sens mieux, là ?",
             )
-            tip("La repartie se prépare : garde deux ou trois répliques dans « Mes phrases » et entraîne-toi à les dire avec un ton léger, presque amusé. Le ton compte plus que les mots.")
+            tip("La repartie se prépare et s'entraîne : l'Atelier repartie (dans S'entraîner) t'apprend les recettes et te fait répondre à des piques chronométrées. Le ton compte plus que les mots : léger, presque amusé.")
         },
 
         article("colere", "Hausser le ton, montrer sa colère", "Ai-je le droit de me fâcher ? Oui, mais pas n'importe comment.") {

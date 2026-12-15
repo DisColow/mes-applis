@@ -56,6 +56,7 @@ class CoachListScreen : Screen() {
             }
 
             ui.section(this, "Pour aller plus loin")
+            addView(ui.row(IconView(a, Glyph.BUBBLE, Palette.REPLY), "Atelier repartie", "Apprendre à répondre du tac au tac, avec un chrono") { a.go(RepartieScreen()) }, ui.lp(top = 10))
             addView(ui.row(IconView(a, Glyph.TARGET, Palette.TRAIN), "Mises en situation", "${a.store.trained.size} / ${Training.all.size} réussies · choisir la bonne réponse") { a.go(TrainingScreen()) }, ui.lp(top = 10))
         }
     }
@@ -361,6 +362,10 @@ class LessonScreen(private val lessonId: String) : Screen() {
                 setPadding(0, ui.dp(10), 0, 0)
                 if (!saved) setOnClickListener { a.store.phrases = a.store.phrases + phrase; a.render() }
             })
+        }
+        if (l.id == "repartie") {
+            ui.notice(p, "Pour que la repartie devienne un réflexe, entraîne-toi dans l'Atelier repartie : recettes, jokers et piques chronométrées.", top = 18)
+            ui.addButton(p, ui.secondaryButton("Ouvrir l'Atelier repartie", Palette.REPLY[0]) { a.go(RepartieScreen()) })
         }
         val i = Coaching.all.indexOf(l)
         if (i + 1 < Coaching.all.size) {

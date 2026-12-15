@@ -59,6 +59,7 @@ class HomeScreen : Screen() {
             // ——— S'entraîner : le coaching guidé en vedette ———
             ui.section(this, "S'entraîner")
             addView(coachCard(a), ui.lp(top = 10))
+            addView(ui.row(IconView(a, Glyph.BUBBLE, Palette.REPLY), "Atelier repartie", "Apprendre à répondre du tac au tac : recettes, jokers, réflexes") { a.go(RepartieScreen()) }, ui.lp(top = 12))
 
             // ——— Apprendre ———
             ui.section(this, "Apprendre")
