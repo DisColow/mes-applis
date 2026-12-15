@@ -78,6 +78,15 @@ object Repartie {
                 "Fais pas cette tête, je rigole !" to "D'accord. Préviens-moi quand ce sera drôle.",
             ),
             "Ça marche très bien en groupe : les autres rient de la note, pas de toi."),
+        Recipe("blase", "La réponse blasée",
+            "La plus simple de toutes : deux ou trois mots qui montrent que la pique ne t'atteint pas. Pas besoin d'être drôle. C'est la stratégie enseignée par le programme PEERS, testé avec des jeunes adultes autistes.",
+            listOf("Dis deux ou trois mots, d'un ton vraiment détaché : « Et alors ? », « Ok. », « Si tu le dis. »", "Tu peux hausser les épaules.", "Puis passe à autre chose, ou éloigne-toi tranquillement."),
+            listOf(
+                "T'as encore mangé seul à midi ?" to "Et alors ?",
+                "Ton jeu, c'est un truc de gamin." to "Si tu le dis.",
+                "T'as vu comment tu marches ?" to "Ok. Et ?",
+            ),
+            "Tout est dans le ton : si ta voix tremble ou monte, ça ne marche pas. Entraîne-toi à le dire avec un air ennuyé, presque bâilleur. Ne te moque pas en retour, et ne te justifie pas."),
     )
 
     fun recipe(id: String) = recipes.first { it.id == id }
@@ -94,6 +103,8 @@ object Repartie {
         "Tu l'as trouvée tout seul ?",
         "Intéressant.",
         "Je note.",
+        "Et alors ?",
+        "Si tu le dis.",
     )
 
     private val G = Riposte.Kind.GOOD
@@ -101,6 +112,22 @@ object Repartie {
     private val F = Riposte.Kind.FLAT
 
     val piques = listOf(
+        Pique("midi", "Un collègue", "T'as encore mangé tout seul à midi ?", listOf(
+            Riposte("Et alors ?", G, "blase"),
+            Riposte("Au moins je ne suis pas obligé{e} de supporter des gens comme toi.", M),
+            Riposte("Euh… oui, mais c'est parce que j'avais du travail, en fait…", F))),
+        Pique("gamin", "Ton frère", "Tes jeux vidéo, c'est vraiment un truc de gamin.", listOf(
+            Riposte("Si tu le dis.", G, "blase"),
+            Riposte("Et toi, ta vie, c'est un truc de raté.", M),
+            Riposte("Non mais c'est pas que pour les enfants, il y a plein d'adultes qui… ", F))),
+        Pique("demarche", "Un passant", "Eh, t'as vu comment tu marches ?", listOf(
+            Riposte("Ok. (Et tu continues ton chemin.)", G, "blase"),
+            Riposte("Viens me le dire en face, si t'es un homme !", M),
+            Riposte("(Tu t'arrêtes pour lui expliquer que c'est ta façon de marcher.)", F))),
+        Pique("cheveux", "Ta cousine", "Tu t'es coiffé{e} avec un pétard ou quoi ?", listOf(
+            Riposte("Et alors ? Ça me va.", G, "blase"),
+            Riposte("Et toi, t'as vu ta tête ?", M),
+            Riposte("Ah bon ? C'est si moche que ça ? Je vais aller me recoiffer…", F))),
         Pique("pull", "Un collègue", "T'as encore mis ton pull de grand-père ?", listOf(
             Riposte("Oui, il te plaît ? Je peux te donner l'adresse.", G, "merci"),
             Riposte("Et toi, t'as vu ta tête ?", M),

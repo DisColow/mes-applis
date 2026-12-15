@@ -9,10 +9,11 @@ class JournalTest {
     @Test
     fun allerRetourJson() {
         val e = Entry(id = 5, date = 1_700_000_000_000, situation = "insulte", place = "Bureau", who = "Marc",
-            words = "Il a dit : « t'es débile »", witnesses = "Julie", reaction = "Rien", feeling = 7, proof = "")
+            words = "Il a dit : « t'es débile »", witnesses = "Julie", reaction = "Rien", feeling = 7, proof = "", learned = "La prochaine fois, je dis stop.")
         val back = Entry.parse(Entry.serialize(listOf(e))).single()
         assertEquals(e.toText(), back.toText())
         assertEquals(7, back.feeling)
+        assertEquals("La prochaine fois, je dis stop.", back.learned)
     }
 
     @Test

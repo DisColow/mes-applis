@@ -58,6 +58,8 @@ object Flirt {
             say("Pas de souci ! Bonne soirée.")
             p("Puis tu pars, ou tu changes de sujet et tu ne reviens pas sur la proposition. Pas de « pourquoi ? », pas de « allez ! ».")
             warn("Insister après un non, même implicite, met mal à l'aise et peut faire peur. Et dans la rue ou par message, une insistance répétée peut relever du harcèlement.")
+            p("La recherche le confirme : dans les conversations de tous les jours, presque tous les refus sont indirects (une hésitation, une excuse, un « peut-être »), et tout le monde les comprend comme des refus. Ce n'est pas à elle de dire « non » plus fort.")
+            sources("refus")
         },
 
         article("flirt", "Le flirt, c'est quoi ?", "Un jeu léger où on se montre qu'on se plaît, sans le dire tout de suite.") {
@@ -131,6 +133,8 @@ object Flirt {
             say("D'accord, pas de souci.")
             p("Tu t'arrêtes tout de suite, sans soupir ni reproche, et tu restes aimable. Ce n'est pas un échec : c'est exactement ce qu'il fallait faire.")
             warn("Imposer un geste sexuel sans consentement est une agression, punie par la loi. Insister, faire culpabiliser ou mettre la pression pour obtenir un oui, ce n'est pas un vrai oui.")
+            p("Le consentement te protège aussi : il vaut dans les deux sens. Tu as le droit de dire non, de ralentir ou d'arrêter, à tout moment (voir « Te protéger toi aussi »).")
+            sources("violences-femmes", "refus")
         },
 
         article("autisme", "Parler de mon autisme", "Le dire ou non, quand, et comment.") {
@@ -241,6 +245,31 @@ object Flirt {
             ok("Être direct, honnête et poli", "« Je vous trouve élégante, je voulais vous le dire. Bonne journée ! » ne met personne en danger.")
             tip("La question à se poser : « Est-ce qu'elle peut facilement me dire non et partir ? » Si la réponse est non, ce n'est pas le bon moment.")
         },
+
+        article("proteger", "Te protéger toi aussi", "Le consentement et le respect valent dans les deux sens : repérer quand c'est toi qu'on pousse ou qu'on manipule.") {
+            p("Les personnes autistes, hommes et femmes, sont plus souvent victimes de manipulation et de violences dans les relations. Souvent, parce qu'il est difficile de repérer les mauvaises intentions et de dire non à quelqu'un qu'on aime ou qui nous plaît.")
+            h("Les signes d'alerte")
+            bullets(
+                "On te demande de l'argent, surtout en ligne, avant même de t'avoir rencontré{e}.",
+                "On te met la pression pour aller plus vite que tu ne veux (se voir chez toi, envoyer des photos, avoir des relations).",
+                "On te fait des déclarations très fortes très vite, puis on te demande quelque chose.",
+                "On se fâche ou on menace de partir quand tu dis non.",
+                "On te coupe de tes amis ou de ta famille.",
+                "On se moque de toi, puis on dit que tu es « trop sensible ».",
+            )
+            h("Tes droits")
+            ok("Dire non, même après avoir dit oui", "Tu peux changer d'avis à tout moment. C'est vrai pour elle, et c'est vrai pour toi.")
+            ok("Aller à ton rythme", "« J'ai besoin de plus de temps » est une phrase normale et respectable.")
+            ok("Demander l'avis d'un proche", "Raconter une rencontre à un ami de confiance aide à voir ce qu'on ne voit pas soi-même.")
+            bad("Envoyer de l'argent ou des photos intimes à quelqu'un que tu n'as jamais vu", "C'est la base des arnaques sentimentales et du chantage en ligne.")
+            say(
+                "Non, je ne suis pas prêt{e} pour ça.",
+                "Je préfère qu'on aille moins vite.",
+                "Je ne prête pas d'argent, désolé{e}.",
+            )
+            warn("Si on te fait du chantage (photos, argent) ou si on t'a forcé{e} : tu n'as rien fait de mal. Parles-en, porte plainte, et pour les arnaques en ligne, signale-les sur la plateforme officielle PHAROS (internet-signalement.gouv.fr).")
+            sources("victimisation", "faux-amis")
+        },
     )
 
     fun byId(id: String) = all.firstOrNull { it.id == id }
@@ -264,6 +293,7 @@ object Approaches {
             p("C'est la situation la plus favorable : vous vous connaissez (amie, voisine, quelqu'un d'une activité commune) et tu as remarqué plusieurs signes d'intérêt. L'objectif est de vérifier en douceur que c'est réciproque, puis de proposer un moment à deux.")
             h("1. Vérifier les signes")
             p("Compte les signes (voir la fiche « Les signes qu'elle s'intéresse à toi »). Est-ce qu'elle te cherche du regard, te parle en premier, te pose des questions, rit avec toi, te touche le bras ? Est-ce qu'elle est pareille avec tout le monde ?")
+            p("Les programmes testés avec des jeunes adultes autistes conseillent aussi, avant de proposer quoi que ce soit : savoir si elle est libre (sans couple), avoir échangé plusieurs fois, et avoir trouvé des centres d'intérêt communs.")
             h("2. Créer un moment à deux")
             say(
                 "Tu restes un peu après ? On pourrait aller boire un verre.",
@@ -281,6 +311,7 @@ object Approaches {
             depends("Le dire par message", "Moins impressionnant pour toi, mais elle peut mal interpréter le ton. Mieux vaut en face, si tu peux.")
             bad("Changer de comportement si elle dit non (bouder, l'éviter)", "Elle aurait l'impression que ton amitié n'était qu'un calcul.")
             tip("Si c'est non, dis : « Merci d'être honnête. On reste comme avant ? » et garde ton comportement habituel.")
+            sources("peers")
         },
 
         article("rue", "Une inconnue dans la rue", "L'approche la plus délicate : quand c'est acceptable, comment faire, et comment partir avec élégance.") {
@@ -311,7 +342,9 @@ object Approaches {
             h("Partir avec élégance")
             say("Je vous laisse, bonne journée !")
             p("Au moindre doute, tu pars. Sans soupir, sans revenir, sans la suivre. Ce départ est la partie la plus importante de l'approche : c'est lui qui prouve que tu es quelqu'un de bien.")
+            tip("Pas besoin de « phrase d'accroche » : les études montrent que les phrases drôles ou toutes faites sont les moins bien reçues. Une question simple ou une phrase honnête marche mieux.")
             warn("Ne suis jamais une femme, même pour « finir la conversation ». Et les remarques sur le physique, sifflets ou insistances dans l'espace public sont punis par la loi (outrage sexiste et sexuel).")
+            sources("accroche")
         },
 
         article("soiree", "En soirée ou dans un bar", "Un lieu fait pour se rencontrer, avec ses propres codes.") {

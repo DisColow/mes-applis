@@ -18,13 +18,15 @@ class Entry(
     var reaction: String = "",
     var feeling: Int = -1,
     var proof: String = "",
+    /** Facultatif : ce que je ressens, ce que j'en retiens (écrire aide à digérer). */
+    var learned: String = "",
 ) {
     fun toJson() = JSONObject().apply {
         put("id", id); put("date", date); put("situation", situation); put("place", place); put("who", who)
-        put("words", words); put("witnesses", witnesses); put("reaction", reaction); put("feeling", feeling); put("proof", proof)
+        put("words", words); put("witnesses", witnesses); put("reaction", reaction); put("feeling", feeling); put("proof", proof); put("learned", learned)
     }
 
-    val isEmpty get() = place.isBlank() && who.isBlank() && words.isBlank() && witnesses.isBlank() && reaction.isBlank() && proof.isBlank()
+    val isEmpty get() = place.isBlank() && who.isBlank() && words.isBlank() && witnesses.isBlank() && reaction.isBlank() && proof.isBlank() && learned.isBlank()
 
     /** Le fait en texte, pour l'envoyer ou l'imprimer. */
     fun toText(): String = buildString {
@@ -37,12 +39,13 @@ class Entry(
         if (reaction.isNotBlank()) appendLine("Ma réaction : $reaction")
         if (feeling >= 0) appendLine("Impact sur moi : $feeling / 10")
         if (proof.isNotBlank()) appendLine("Preuves : $proof")
+        if (learned.isNotBlank()) appendLine("Ce que j'en retiens : $learned")
     }.trimEnd()
 
     companion object {
         fun fromJson(o: JSONObject) = Entry(
             o.optLong("id"), o.optLong("date"), o.optString("situation"), o.optString("place"), o.optString("who"),
-            o.optString("words"), o.optString("witnesses"), o.optString("reaction"), o.optInt("feeling", -1), o.optString("proof"),
+            o.optString("words"), o.optString("witnesses"), o.optString("reaction"), o.optInt("feeling", -1), o.optString("proof"), o.optString("learned"),
         )
 
         fun formatDate(t: Long): String = SimpleDateFormat("EEEE d MMMM yyyy 'à' HH'h'mm", Locale.FRANCE).format(Date(t))

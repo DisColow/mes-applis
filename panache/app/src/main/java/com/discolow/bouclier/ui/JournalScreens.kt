@@ -96,6 +96,9 @@ class EntryScreen(private val e: Entry) : Screen() {
             me.addView(ui.field("Ce que j'ai dit ou fait", e.reaction, lines = 2) { e.reaction = it }, ui.lp(top = 6))
             label(a, me, "Combien ça t'a touché{e} ?")
             me.addView(ui.scale(0, 10, e.feeling, "Pas du tout", "Énormément") { e.feeling = it }, ui.lp(top = 8))
+            label(a, me, "Ce que tu ressens, ce que tu en retiens (facultatif)")
+            me.addView(ui.muted("Mettre des mots sur ce qu'on a vécu aide un peu à le digérer. Écris librement, pour toi.", 13f), ui.lp(top = 2))
+            me.addView(ui.field("Par exemple : j'étais en colère, la prochaine fois je dirai…", e.learned, lines = 3) { e.learned = it }, ui.lp(top = 6))
 
             ui.addButton(this, ui.primaryButton("Enregistrer", Palette.JOURNAL) {
                 if (e.isEmpty && e.situation.isBlank()) { Toast.makeText(a, "Écris au moins ce qui s'est passé.", Toast.LENGTH_SHORT).show(); return@primaryButton }

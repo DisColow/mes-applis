@@ -22,6 +22,7 @@ class EmergencyScreen : Screen() {
         val ui = a.ui
         return ui.page("Que se passe-t-il ?", kicker = "Urgence", onBack = { a.back() }) {
             addView(ui.muted("Respire. Touche ce qui ressemble le plus à la situation : une carte sort tout de suite.", 14.5f), ui.lp(top = 4))
+            addView(ui.row(IconView(a, Glyph.HANDS, Palette.TRAIN), "Respirer d'abord", "Une minute guidée pour calmer le corps") { a.go(BreathScreen()) }, ui.lp(top = 14))
 
             ui.section(this, "Si tu te sens en danger", top = 20)
             for (s in Cards.defense.filter { it.danger }) addView(situationRow(a, s), ui.lp(top = 10))
@@ -37,6 +38,7 @@ class FlirtHelpScreen : Screen() {
         val ui = a.ui
         return ui.page("Qu'est-ce qui se passe ?", kicker = "Coup de pouce", onBack = { a.back() }) {
             addView(ui.muted("Touche le moment que tu vis : une carte sort avec quoi dire ou faire, comment, et la suite.", 14.5f), ui.lp(top = 4))
+            addView(ui.row(IconView(a, Glyph.HANDS, Palette.TRAIN), "Respirer d'abord", "Une minute guidée pour calmer le corps") { a.go(BreathScreen()) }, ui.lp(top = 14))
             for ((i, s) in FlirtCards.situations.withIndex()) addView(situationRow(a, s), ui.lp(top = if (i == 0) 18 else 10))
             ui.notice(this, "Toutes les cartes suivent la même règle : elle est libre. Un non, même dit à demi-mot, se respecte tout de suite, avec le sourire.", top = 20)
         }

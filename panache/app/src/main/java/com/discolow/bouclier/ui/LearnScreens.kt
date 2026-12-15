@@ -84,6 +84,7 @@ class ArticleScreen(private val kind: Kind, private val id: String) : Screen() {
                 is Block.Say -> { hasSay = true; for (line in b.lines) addView(bubble(a, line), ui.lp(top = 8)) }
                 is Block.Note -> ui.notice(this, b.text, important = b.important, top = 16)
                 is Block.Verdict -> addView(verdict(a, b), ui.lp(top = 10))
+                is Block.Sources -> addView(sourcesBox(a, b.ids), ui.lp(top = 20))
             }
             if (hasSay) addView(ui.muted("Appui long sur une phrase pour la garder dans « Mes phrases ».", 12.5f).apply { gravity = Gravity.CENTER }, ui.lp(top = 16))
 

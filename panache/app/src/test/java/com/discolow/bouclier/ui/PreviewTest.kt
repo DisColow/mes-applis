@@ -243,6 +243,20 @@ class PreviewTest {
 
     @Test fun ficheRue() { store(); screen("fiche-rue", 7000) { a -> a.go(ArticleScreen(Kind.SOCIAL, "rue")) } }
 
+    // ——— Sources scientifiques ———
+
+    @Test fun sources() { store(); screen("sources", 9000) { a -> a.go(SourcesScreen()) } }
+
+    @Test fun respirer() { store(); screen("respirer") { a -> a.go(BreathScreen()) } }
+
+    @Test fun ficheOutils() { store(); screen("fiche-outils-pas-masque", 7000) { a -> a.go(ArticleScreen(Kind.LEARN, "outils")) } }
+
+    @Test fun ficheFauxAmis() { store(); screen("fiche-faux-amis", 7000) { a -> a.go(ArticleScreen(Kind.LEARN, "fauxamis")) } }
+
+    @Test fun ficheProteger() { store(); screen("fiche-te-proteger", 7000) { a -> a.go(ArticleScreen(Kind.FLIRT, "proteger")) } }
+
+    @Test fun recetteBlase() { store(); screen("recette-blase") { a -> a.go(RecipeScreen("blase")) } }
+
     // ——— Séduction ———
 
     @Test fun seduction() {

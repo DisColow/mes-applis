@@ -65,11 +65,12 @@ en soirée ou dans un bar, dans une activité commune, au travail ou en études 
 |---|---|---|
 | <img src="docs/approches.png" width="260"> | <img src="docs/approche-inconnue-rue.png" width="260"> | <img src="docs/approche-elle-te-plait.png" width="260"> |
 
-### Comprendre la séduction (10 fiches)
+### Comprendre la séduction (11 fiches)
 
 Les signes d'intérêt (la règle des trois signes), les signes de désintérêt et le « non » poli, le flirt,
 les compliments, le consentement concrètement, parler de son autisme, le premier rendez-vous, les messages,
-recevoir un refus, et ce qui met mal à l'aise (insister, suivre, remarques sur le corps, « negging »).
+recevoir un refus, ce qui met mal à l'aise (insister, suivre, remarques sur le corps, « negging »), et
+**te protéger toi aussi** (arnaques sentimentales, pression, le droit de dire non).
 
 | Liste | Les signes d'intérêt | Le consentement |
 |---|---|---|
@@ -87,6 +88,36 @@ proposition précise à un ami…). Les mises en situation classent chaque répo
 | Parcours | Leçon : exemple | Leçon : question | Mise en situation |
 |---|---|---|---|
 | <img src="docs/coaching-seduction.png" width="200"> | <img src="docs/lecon-seduction-exemple.png" width="200"> | <img src="docs/lecon-seduction-question.png" width="200"> | <img src="docs/situation-seduction.png" width="200"> |
+
+---
+
+## Sur quoi s'appuie Panache
+
+Les conseils s'appuient sur des études scientifiques quand il en existe. L'écran **« Sur quoi s'appuie
+Panache »** (accueil, en bas, et dans les réglages) présente 16 sources. Pour chacune : ce qu'elle montre,
+ce qu'elle a changé dans l'appli et ses **limites**. Les fiches concernées ont un encadré « D'après la
+recherche » qui renvoie vers leurs études. Ce qui en est venu :
+
+- **Moqueries** : la recette « réponse blasée » du programme PEERS (UCLA, essais avec de jeunes adultes autistes).
+- **Dans la rue** : s'adresser à **une** personne précise (« Vous, avec le manteau bleu… »), à cause de
+  l'« effet témoin » (méta-analyse de Fischer et al., 2011).
+- **Camouflage et regard** : les techniques sont des outils à utiliser quand on veut, pas un masque
+  permanent (Hull et al. 2017, Cassidy et al. 2018, Trevisan et al. 2017, Milton 2012, Crompton et al. 2020).
+- **Faux amis et protection en séduction** : les adultes autistes sont plus souvent victimes de
+  manipulation (Weiss et Fardella 2018, Pearson et al. 2022, Cazalis et al. 2022).
+- **Séduction** : étapes avant de proposer un rendez-vous (PEERS), refus indirects (Kitzinger et Frith
+  1999), phrases d'approche simples plutôt que « drôles » (Kleinke et al. 1986).
+- **Respirer** : un écran guidé, 4 s pour inspirer et 6 s pour expirer, depuis l'Urgence et le Coup de pouce
+  (revue de Zaccaro et al. 2018).
+- **Carnet** : la question « ce que j'en retiens » (méta-analyse de Frattaroli 2006, effet modeste).
+
+| Les sources | Respirer | Les faux amis | Te protéger toi aussi |
+|---|---|---|---|
+| <img src="docs/sources.png" width="200"> | <img src="docs/respirer.png" width="200"> | <img src="docs/fiche-faux-amis.png" width="200"> | <img src="docs/fiche-te-proteger.png" width="200"> |
+
+| Des outils, pas un masque | La réponse blasée |
+|---|---|
+| <img src="docs/fiche-outils-pas-masque.png" width="260"> | <img src="docs/recette-blase.png" width="260"> |
 
 ---
 
@@ -164,12 +195,13 @@ la progression et la prochaine leçon. Les **mises en situation** (16 quiz) rest
 La repartie n'est pas un don : ce sont des **recettes** et quelques **phrases toutes prêtes**, entraînées
 jusqu'à devenir des réflexes. L'atelier (dans « S'entraîner » sur l'accueil) se fait en trois temps :
 
-1. **Les 6 recettes**, chacune avec son principe, comment faire, 3 exemples (pique → réplique) et un
+1. **Les 7 recettes**, chacune avec son principe, comment faire, 3 exemples (pique → réplique) et un
    entraînement ciblé : la surenchère, le faux compliment, le retour à l'envoyeur, la question faussement
-   naïve, le détachement, noter la blague.
+   naïve, le détachement, noter la blague, et **la réponse blasée** (« Et alors ? », « Si tu le dis. »),
+   la plus simple, issue du programme PEERS testé avec de jeunes adultes autistes.
 2. **Mes jokers** : on choisit 3 phrases passe-partout (« C'est tout ce que tu as trouvé ? »,
    « Merci, ça me touche. »…) à apprendre par cœur, pour quand rien ne vient.
-3. **L'entraînement**, par séries de 8 piques tirées parmi 32 :
+3. **L'entraînement**, par séries de 8 piques tirées parmi 36 :
    - **Niveau 1 · Découverte** : sans chrono, 3 répliques au choix (bonne repartie, trop méchante, tombe à
      plat), avec la recette en indice et l'explication de chaque réponse ;
    - **Niveau 2 · Réflexe** : 8 secondes pour choisir ; si le temps est écoulé, l'appli rappelle tes jokers ;
@@ -205,13 +237,14 @@ faut-il s'excuser.
 |---|---|
 | <img src="docs/fiche-famille.png" width="260"> | <img src="docs/fiche-rue.png" width="260"> |
 
-### Comprendre (13 fiches)
+### Comprendre (15 fiches)
 
 Ce qui se passe entre les gens, expliqué littéralement, avec des signes concrets pour reconnaître chaque
 situation : taquinerie ou moquerie, sarcasme et ironie, les « tests », pourquoi la première fois compte
 (précédent et escalade), le sourire gêné, voix-regard-posture, sous-entendus, le public et les rieurs,
 « t'es trop susceptible », les gens qui profitent, **quand ce n'est pas une attaque**, poli n'est pas
-soumis, l'honneur et le respect.
+soumis, l'honneur et le respect, **des outils, pas un masque** (le camouflage autistique et la « double
+empathie ») et **les faux amis** (repérer quand on profite de toi).
 
 ### Répliquer (10 techniques)
 
@@ -248,7 +281,8 @@ apprennent aussi à **ne pas** sur-réagir (sarcasme sur un vrai retard, taquine
 ### Carnet
 
 Pour noter chaque fait : date et heure, type de situation, lieu, personne, **mots exacts**, témoins,
-preuves, sa réaction et à quel point ça a touché (0 à 10). **Envoyer tout le carnet** produit un texte
+preuves, sa réaction, à quel point ça a touché (0 à 10), et une question facultative **« ce que j'en
+retiens »** (écrire sur ce qu'on a vécu aide un peu à le digérer). **Envoyer tout le carnet** produit un texte
 chronologique (mail, message, impression) à donner à un responsable, aux RH, à un médecin ou avec une plainte.
 
 | Carnet | Noter un fait |
@@ -316,6 +350,7 @@ panache/app/src/main/java/com/discolow/bouclier/
   data/FlirtCards.kt   séduction : situations et cartes du Coup de pouce
   data/Seduction.kt    séduction : fiches « Comprendre » et « Les approches »
   data/SeductionCoaching.kt  séduction : leçons et mises en situation
+  data/Sources.kt      études scientifiques citées (ce qu'elles montrent, leurs limites)
   data/Journal.kt      carnet (JSON, texte à envoyer)
   data/Store.kt        préférences (favoris, carnet, accords, thème)
   ui/…                 écrans, couleurs, pictogrammes dessinés

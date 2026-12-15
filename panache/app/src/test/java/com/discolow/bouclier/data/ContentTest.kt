@@ -64,6 +64,7 @@ class ContentTest {
                         is Block.Bullets -> b.items; is Block.Avoid -> b.items
                         is Block.Say -> b.lines; is Block.Note -> listOf(b.text)
                         is Block.Verdict -> listOf(b.action, b.why)
+                        is Block.Sources -> emptyList()
                     }
                 }
             } + (Training.all + FlirtTraining.all).flatMap { s -> listOf(s.situation) + s.answers.flatMap { listOf(it.text, it.feedback) } } +
@@ -115,6 +116,19 @@ class ContentTest {
         }
         assertTrue(Training.all.count { it.place.startsWith("En famille") } >= 2)
         assertTrue(Training.all.count { it.place.startsWith("Dans la rue") || it.place.startsWith("Dans le métro") } >= 2)
+    }
+
+    @Test
+    fun sourcesCiteesExistent() {
+        assertEquals(Sources.all.size, Sources.all.map { it.id }.toSet().size)
+        for (src in Sources.all) for (t in listOf(src.authors, src.title, src.where, src.finding, src.used, src.limits)) assertTrue(src.id, t.isNotBlank())
+        val articles = listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all).flatten()
+        val cited = articles.flatMap { a -> a.blocks.filterIsInstance<Block.Sources>().flatMap { it.ids } }
+        for (id in cited) assertTrue(id, Sources.byId(id) != null)
+        // Les fiches nouvelles ou modifiées d'après la recherche citent bien leurs sources.
+        for (id in listOf("outils", "fauxamis")) assertTrue(id, Lessons.all.first { it.id == id }.blocks.any { it is Block.Sources })
+        assertTrue(Flirt.byId("proteger")!!.blocks.any { it is Block.Sources })
+        assertTrue(Repartie.recipes.any { it.id == "blase" })
     }
 
     @Test

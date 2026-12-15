@@ -42,6 +42,7 @@ object Social {
                 "Tu te sens mieux, là ?",
             )
             tip("La repartie se prépare et s'entraîne : l'Atelier repartie (dans S'entraîner) t'apprend les recettes et te fait répondre à des piques chronométrées. Le ton compte plus que les mots : léger, presque amusé.")
+            sources("peers-teasing")
         },
 
         article("colere", "Hausser le ton, montrer sa colère", "Ai-je le droit de me fâcher ? Oui, mais pas n'importe comment.") {
@@ -61,6 +62,7 @@ object Social {
             bad("Se venger plus tard (rumeur, sabotage, messages)", "La vengeance cachée finit presque toujours par se savoir, et c'est toi qui deviens le problème.")
             depends("Une moquerie en retour entre amis", "Dans un groupe où tout le monde se taquine, c'est le jeu, et ça peut être accepté. Avec quelqu'un qui cherche à te blesser, ça lance une escalade.")
             ok("Une réplique qui vise sa remarque", "Voir « Répondre du tac au tac » : c'est la façon acceptée de « rendre » le coup.")
+            ok("Une réponse blasée : « Et alors ? »", "Deux mots détachés suffisent souvent. C'est ce qu'enseignent les programmes testés avec des jeunes adultes autistes : ni se vexer, ni se moquer en retour.")
             ok("Le laisser seul avec sa remarque", "Ne pas réagir, regarder ailleurs, reprendre la conversation : socialement, c'est souvent lui qui a l'air bête.")
         },
 
@@ -123,12 +125,13 @@ object Social {
             ok("Ne rien répondre et continuer ton chemin", "C'est ce que font la plupart des gens, et personne ne pense que tu as « perdu ». Celui qui insulte un inconnu passe pour le problème.")
             ok("Une phrase courte en passant, sans t'arrêter", "« Bonne journée à vous aussi. » Tu montres que ça ne t'atteint pas, sans ouvrir de dispute.")
             ok("Changer de trottoir, de place, de wagon", "Ce n'est pas de la lâcheté, c'est du bon sens. Tout le monde le comprend.")
-            ok("Demander de l'aide aux gens autour", "« Vous avez entendu ? » ou « Je peux rester près de vous ? » : les gens trouvent ça normal et aident souvent.")
+            ok("Demander de l'aide à une personne précise", "« Vous, avec le manteau bleu, je peux rester près de vous ? » Les gens trouvent ça normal. S'adresser à une seule personne marche mieux que parler à tout le monde, car chacun attend que les autres agissent.")
             ok("Appeler le 17, ou le 3117 dans les transports", "En cas de menace ou s'il te suit, c'est exactement ce qu'il faut faire.")
             depends("Répondre par une repartie", "Avec quelqu'un qui plaisante lourdement, ça peut passer. Avec quelqu'un d'agressif, ivre ou en groupe, ça risque de faire monter la tension.")
             bad("T'arrêter pour discuter, lui demander des comptes", "Tu ne sais pas qui il est ni comment il peut réagir. Personne n'attend ça de toi.")
             bad("L'insulter en retour, le suivre, le toucher", "C'est là que les bagarres commencent, et tu pourrais te retrouver en tort.")
             tip("Ton honneur n'est pas en jeu face à un inconnu : il ne te connaît pas, et tu ne le reverras pas. Rentrer chez toi tranquille, c'est gagner.")
+            sources("temoins")
         },
 
         article("famille", "En famille", "Ai-je le droit de répondre à mes parents, de refuser un sujet, de partir d'un repas ?") {

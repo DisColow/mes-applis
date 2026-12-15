@@ -72,6 +72,10 @@ class CoachListScreen(private val track: Track = Track.DEFENSE) : Screen() {
                 addView(ui.row(badge, l.title, sub) { a.go(LessonScreen(l.id)) }, ui.lp(top = 10))
             }
 
+            ui.section(this, "Pourquoi ça marche")
+            addView(ui.muted(if (track == Track.DEFENSE) "S'entraîner à s'affirmer (dire non, poser des limites) a des effets démontrés sur l'anxiété et l'estime de soi. Et se réécouter réussir aide à apprendre et à retenir." else "Les étapes viennent des programmes d'entraînement évalués pour les jeunes adultes autistes : montrer son intérêt, proposer un rendez-vous, accepter un refus. Et se réécouter réussir aide à apprendre.", 14f), ui.lp(top = 6))
+            addView(sourcesBox(a, if (track == Track.DEFENSE) listOf("assertivite", "video") else listOf("peers", "video")), ui.lp(top = 10))
+
             ui.section(this, "Pour aller plus loin")
             if (track == Track.DEFENSE) {
                 addView(ui.row(IconView(a, Glyph.BUBBLE, Palette.REPLY), "Atelier repartie", "Apprendre à répondre du tac au tac, avec un chrono") { a.go(RepartieScreen()) }, ui.lp(top = 10))

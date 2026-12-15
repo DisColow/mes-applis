@@ -105,6 +105,8 @@ object Lessons {
                 "Garde une distance d'environ un bras avec la personne.",
             )
             tip("Le silence après ta phrase est une force. Tu n'as pas à le remplir : laisse l'autre le porter.")
+            p("Si le contact visuel te met mal à l'aise, c'est normal : beaucoup de personnes autistes le vivent comme intrusif ou épuisant. Tu n'as pas à te forcer à fixer les yeux. Le regard entre les sourcils, quelques secondes seulement, est une astuce, pas une obligation.")
+            sources("regard")
         },
 
         article("sousentendus", "Sous-entendus et remarques piquantes", "Les critiques déguisées en compliments ou en questions.") {
@@ -212,6 +214,49 @@ object Lessons {
             )
             p("La loi protège aussi ton honneur : l'injure et la diffamation sont punies. C'est la justice qui sanctionne, pas toi. Voir La loi.")
             warn("Une réponse violente à une insulte n'est jamais de la légitime défense. Elle ferait de toi l'agresseur aux yeux de la loi, et des témoins.")
+        },
+
+        article("outils", "Des outils, pas un masque", "Les techniques de l'appli sont là pour toi, quand tu le choisis. Tu n'as pas à faire semblant d'être quelqu'un d'autre.") {
+            p("Beaucoup d'adultes autistes passent leur journée à « camoufler » : forcer le regard, imiter les autres, cacher ce qui les rend différents. Les études montrent que ça peut aider sur le moment, mais que c'est épuisant, et lié à plus d'anxiété et de déprime quand ça devient permanent.")
+            h("Ce que ça veut dire pour toi")
+            bullets(
+                "Les phrases et les postures de l'appli sont des outils pour les moments où tu en as besoin, pas une façon d'être à tenir toute la journée.",
+                "Tu peux choisir de ne pas camoufler avec les gens de confiance.",
+                "Après une journée où tu as beaucoup « tenu », prévois du temps pour récupérer, seul{e} ou dans le calme.",
+            )
+            h("Les malentendus viennent des deux côtés")
+            p("Quand la communication rate entre une personne autiste et une personne non autiste, ce n'est pas forcément « ta faute ». Les chercheurs parlent de « double empathie » : chacun comprend mal l'autre. Entre personnes autistes, d'ailleurs, l'information passe aussi bien qu'entre non autistes.")
+            say(
+                "Je préfère qu'on me dise les choses directement.",
+                "Je ne suis pas sûr{e} d'avoir compris : tu peux me le dire autrement ?",
+            )
+            p("Demander de l'explicite n'est pas un aveu de faiblesse : c'est aider la conversation à marcher dans les deux sens.")
+            warn("Si tu te sens épuisé{e} au point d'avoir des idées noires, parles-en à un professionnel ou appelle le 3114 (24 h/24).")
+            sources("camouflage", "camouflage-suicide", "double-empathie")
+        },
+
+        article("fauxamis", "Les faux amis", "Quand quelqu'un se dit ton ami mais profite de toi : les signes qui doivent alerter.") {
+            p("Les adultes autistes sont plus souvent victimes de moqueries, de manipulation et d'abus que les autres, et souvent par des gens qu'ils considèrent comme des amis. Ce n'est pas parce que tu es naïf ou naïve : la manipulation est faite pour ne pas se voir.")
+            h("Les signes d'alerte")
+            bullets(
+                "Il te demande souvent de l'argent, des services ou des objets, et rend rarement.",
+                "Il se moque de toi devant les autres, puis dit que « c'est pour rire » ou que « c'est comme ça entre amis ».",
+                "Il te menace de ne plus être ton ami si tu dis non.",
+                "Il te demande de garder des secrets, ou de faire des choses que tu trouves bizarres ou risquées.",
+                "Tu te sens souvent mal, coupable ou angoissé{e} après l'avoir vu.",
+                "Il ne vient vers toi que quand il a besoin de quelque chose.",
+            )
+            h("Le test simple")
+            p("Un vrai ami accepte tes « non » sans te punir. Essaie : refuse une petite demande, calmement. S'il se fâche, te fait culpabiliser ou te menace de partir, c'est un signal fort.")
+            say("Non, cette fois je ne peux pas.")
+            h("Ce que tu peux faire")
+            bullets(
+                "Parler de ce qui se passe à une autre personne de confiance, et lui demander son avis.",
+                "Noter les faits dans le carnet : ça aide à voir si ça se répète.",
+                "Prendre de la distance, même si tu as peur de te retrouver seul{e}.",
+            )
+            warn("Si on t'a pris de l'argent par la pression, menacé{e} ou forcé{e} à quelque chose, tu peux porter plainte. France Victimes (116 006) peut t'aider gratuitement.")
+            sources("victimisation", "faux-amis")
         },
     )
 

@@ -82,7 +82,8 @@ class HomeScreen : Screen() {
                 Tile(Glyph.STAR, Palette.STAR, "Mes phrases", if (f == 0) "Tes répliques préférées" else "$f phrase${if (f > 1) "s" else ""} prête${if (f > 1) "s" else ""}") { a.go(PhrasesScreen()) },
             )), ui.lp(top = 10))
 
-            addView(ui.row(IconView(a, Glyph.GEAR, intArrayOf(0xFF94A3B8.toInt(), 0xFF64748B.toInt())), "Réglages et à propos", "Accords, thème, numéros utiles") { a.go(SettingsScreen()) }, ui.lp(top = 22))
+            addView(ui.row(IconView(a, Glyph.BOOK, intArrayOf(0xFF0EA5E9.toInt(), 0xFF6366F1.toInt())), "Sur quoi s'appuie Panache", "Les études scientifiques derrière les conseils") { a.go(SourcesScreen()) }, ui.lp(top = 22))
+            addView(ui.row(IconView(a, Glyph.GEAR, intArrayOf(0xFF94A3B8.toInt(), 0xFF64748B.toInt())), "Réglages et à propos", "Accords, thème, numéros utiles") { a.go(SettingsScreen()) }, ui.lp(top = 10))
         }
     }
 
@@ -226,6 +227,7 @@ class SettingsScreen : Screen() {
             ui.notice(this, "Ni avocat, ni thérapeute : les informations juridiques concernent la France et restent générales. Pour un avis sur ta situation : France Victimes (116 006) ou un point-justice (consultations gratuites).", important = false)
 
             ui.addButton(this, ui.secondaryButton("Numéros utiles") { a.go(ArticleScreen(Kind.RIGHTS, "numeros")) }, top = 18)
+            ui.addButton(this, ui.secondaryButton("Sources scientifiques") { a.go(SourcesScreen()) })
             ui.addButton(this, ui.secondaryButton("Revoir l'introduction") { a.go(WelcomeScreen()) })
         }
     }
