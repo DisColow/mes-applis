@@ -48,8 +48,18 @@ class CloudBrain(apiKey: String, private val model: String, private val vision: 
         toDecision(response, name)
     }
 
-    override suspend fun plan(goal: String, screen: ScreenState): String? = withContext(Dispatchers.IO) {
-        val prompt = Prompts.plan(goal, screen)
+    override suspend fun complete(purpose: String, prompt: String, maxTokens: Int): String? = withContext(Dispatchers.IO) {
+        val r = traced(purpose, prompt, false) {
+            client.beta().messages().create(MessageCreateParams.builder().model(model).maxTokens(maxTokens.toLong() + 2048L)
+                .systemOfBetaTextBlockParams(listOf(BetaTextBlockParam.builder().text(Prompts.SYSTEM).build()))
+                .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.LOW).build())
+                .addUserMessage(prompt).build())
+        }
+        r.content().mapNotNull { b -> b.text().map { it.text() }.orElse(null) }.joinToString("\n")
+    }
+
+    override suspend fun plan(goal: String, screen: ScreenState, lessons: List<String>): String? = withContext(Dispatchers.IO) {
+        val prompt = Prompts.plan(goal, screen, lessons)
         val r = traced("plan", prompt, false) {
             client.beta().messages().create(MessageCreateParams.builder().model(model).maxTokens(2048L)
                 .systemOfBetaTextBlockParams(listOf(BetaTextBlockParam.builder().text(Prompts.SYSTEM).build()))
@@ -103,7 +113,7 @@ class CloudBrain(apiKey: String, private val model: String, private val vision: 
         /** Le texte de la demande d'une étape (sans la capture). */
         fun stepText(input: StepInput): String {
             val scale = if (input.image != null && input.imageWidth > 0) input.imageWidth.toFloat() / input.screen.width else 1f
-            return Prompts.step(input.goal, input.history, input.screen, input.image != null, scale, input.plan) + "\n\nAppelle exactement un outil."
+            return Prompts.step(input.goal, input.history, input.screen, input.image != null, scale, input.plan, input.lessons) + "\n\nAppelle exactement un outil."
         }
 
         /** Tokens et coût d'une réponse de Claude. */

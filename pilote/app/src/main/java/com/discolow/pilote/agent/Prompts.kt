@@ -44,8 +44,10 @@ Réponds UNIQUEMENT par un objet JSON sur une ligne, sans texte autour. Il comme
 {"vu":"…","action":"abandon","message":"…"}
 """.trim()
 
-    fun step(goal: String, history: List<String>, screen: ScreenState, hasImage: Boolean, imageScale: Float = 1f, plan: String? = null): String = buildString {
+    fun step(goal: String, history: List<String>, screen: ScreenState, hasImage: Boolean, imageScale: Float = 1f, plan: String? = null,
+             lessons: List<String> = emptyList()): String = buildString {
         append("OBJECTIF : ").append(goal).append("\n\n")
+        appendLessons(lessons)
         if (!plan.isNullOrBlank()) append("PLAN PRÉVU (à adapter si l'écran ne correspond pas) :\n").append(plan.trim()).append("\n\n")
         if (history.isEmpty()) append("Aucune action faite pour l'instant.\n")
         else {
@@ -66,12 +68,47 @@ Réponds UNIQUEMENT par un objet JSON sur une ligne, sans texte autour. Il comme
     }
 
     /** Demande d'un plan, avant la première action. */
-    fun plan(goal: String, screen: ScreenState): String = buildString {
+    fun plan(goal: String, screen: ScreenState, lessons: List<String> = emptyList()): String = buildString {
         append("OBJECTIF : ").append(goal).append("\n\n")
+        appendLessons(lessons)
         append("ÉCRAN ACTUEL :\n").append(screen.describe())
         append("\nAvant de commencer, écris ton plan : 2 à 6 étapes courtes et numérotées (« 1. Ouvrir WhatsApp »), ")
         append("sans rien d'autre. Si l'objectif est déjà atteint à l'écran, écris seulement « Déjà fait. ». ")
         append("S'il manque une information indispensable, la dernière étape est de la demander.")
+    }
+
+    private fun StringBuilder.appendLessons(lessons: List<String>) {
+        if (lessons.isEmpty()) return
+        append("LEÇONS DE TES ERREURS PASSÉES (tiens-en compte, ne refais pas ces erreurs) :\n")
+        lessons.forEach { append("- ").append(it).append('\n') }
+        append('\n')
+    }
+
+    /**
+     * Après une tâche difficile : demander à l'IA ce qu'il faut retenir pour ne pas refaire les mêmes erreurs.
+     * [known] : leçons déjà connues, à ne pas répéter.
+     */
+    fun reflect(goal: String, history: List<String>, outcome: String, success: Boolean, troubles: List<String>, known: List<String>): String = buildString {
+        append("Tu viens de faire cette tâche sur le téléphone, et des choses se sont mal passées.\n\n")
+        append("OBJECTIF : ").append(goal).append('\n')
+        append("RÉSULTAT : ").append(if (success) "réussi" else "échoué").append(" — ").append(outcome).append("\n\n")
+        append("ACTIONS FAITES :\n")
+        history.takeLast(25).forEachIndexed { i, h -> append(i + 1).append(". ").append(h).append('\n') }
+        if (troubles.isNotEmpty()) {
+            append("\nPROBLÈMES REPÉRÉS :\n")
+            troubles.distinct().take(10).forEach { append("- ").append(it).append('\n') }
+        }
+        if (known.isNotEmpty()) {
+            append("\nLEÇONS DÉJÀ CONNUES (ne les répète pas) :\n")
+            known.forEach { append("- ").append(it).append('\n') }
+        }
+        append("""
+Écris de 0 à 3 leçons pour faire mieux la prochaine fois, une par ligne, sous la forme :
+NomDeLAppli | leçon
+(ou « général | leçon » si elle vaut pour toutes les applis).
+Une leçon est courte (une phrase), concrète et réutilisable : où se trouve vraiment un réglage ou un bouton, ce qui ne marche pas et ce qu'il faut faire à la place, la bonne façon de s'y prendre.
+Pas de leçon vague (« faire attention », « mieux lire l'écran »), pas de détail propre à cette seule tâche (un nom de contact, un texte de message).
+Si rien d'utile n'est à retenir, écris seulement : AUCUNE""")
     }
 
     /** Nettoie un plan renvoyé par l'IA : lignes utiles seulement, 6 au plus. */

@@ -76,7 +76,7 @@ class AgentTest {
         val inputs = ArrayList<StepInput>()
         override val name = "P"
         override val wantsImage = false
-        override suspend fun plan(goal: String, screen: ScreenState) = planText
+        override suspend fun plan(goal: String, screen: ScreenState, lessons: List<String>) = planText
         override suspend fun decide(input: StepInput): Decision {
             inputs.add(input)
             return Decision(queue.removeFirstOrNull() ?: Action.Done("fin", true), seen = "Une page de test")
@@ -93,6 +93,39 @@ class AgentTest {
         assertTrue(events.any { it.startsWith("Étape 1/10 — écran lu : Test") && it.contains("Suivant") })
         assertTrue(events.any { it.startsWith("Décision") && it.contains("intention : suivant") })
         assertTrue(events.any { it.startsWith("Résultat : fait") })
+    }
+
+    /** Un cerveau qui, à la fin, tire une leçon de ce qui s'est passé. */
+    private class Learner(vararg steps: Action, val lesson: String) : Brain {
+        val queue = ArrayDeque(steps.toList())
+        val inputs = ArrayList<StepInput>()
+        val prompts = ArrayList<String>()
+        override val name = "L"
+        override val wantsImage = false
+        override suspend fun decide(input: StepInput): Decision { inputs.add(input); return Decision(queue.removeFirstOrNull() ?: Action.Done("fin", true)) }
+        override suspend fun complete(purpose: String, prompt: String, maxTokens: Int): String { prompts.add(prompt); return lesson }
+    }
+
+    @Test fun retientSesErreursEtSEnSouvient() {
+        val mem = Memory(java.io.File(java.nio.file.Files.createTempDirectory("mem").toFile(), "lecons.json"))
+        // 1re fois : toucher le texte [1] ne fait rien, puis le bon bouton.
+        val first = Learner(Action.Tap(1, null, null), Action.Tap(1, null, null), Action.Tap(2, null, null), Action.Done("page 2", true),
+            lesson = "Test | Pour passer à la page suivante, toucher « Suivant », pas le titre")
+        val ui1 = Ui()
+        val p1 = Phone()
+        runBlocking { Agent(p1.eyes, p1.hands, ui1, Agent.BrainChain(first, null), Agent.Options(false, 10, true, plan = false), memory = mem).run("aller page 2") }
+        assertTrue(first.prompts.toString(), first.prompts.single().contains("n'a rien changé"))
+        assertEquals(listOf("Test : Pour passer à la page suivante, toucher « Suivant », pas le titre"), mem.all().map { it.line() })
+        assertTrue(ui1.logs.any { it.startsWith("🧠 Retenu") })
+        // 2e fois : la leçon est rappelée à l'IA, et rien de nouveau n'est appris si tout va bien.
+        val second = Learner(Action.Tap(2, null, null), Action.Done("page 2", true), lesson = "Test | autre leçon inutile ici")
+        val ui2 = Ui()
+        val p2 = Phone()
+        runBlocking { Agent(p2.eyes, p2.hands, ui2, Agent.BrainChain(second, null), Agent.Options(false, 10, true, plan = false), memory = mem).run("aller page 2") }
+        assertEquals(listOf("Test : Pour passer à la page suivante, toucher « Suivant », pas le titre"), second.inputs[0].lessons)
+        assertTrue(ui2.logs.any { it.startsWith("📚 Je me souviens") })
+        assertTrue(second.prompts.isEmpty())
+        assertEquals(1, mem.all().single().uses)
     }
 
     @Test fun tourneEnRondPuisSArrete() {

@@ -41,6 +41,11 @@ class Settings(context: Context) {
         get() = p.getBoolean("speakActions", false)
         set(v) = p.edit().putBoolean("speakActions", v).apply()
 
+    /** Tirer des leçons de ses erreurs, et s'en souvenir aux tâches suivantes. */
+    var learn: Boolean
+        get() = p.getBoolean("learn", true)
+        set(v) = p.edit().putBoolean("learn", v).apply()
+
     /** Mode debug : journal détaillé de chaque tâche, et détails techniques dans le panneau. */
     var debug: Boolean
         get() = p.getBoolean("debug", false)

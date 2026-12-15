@@ -30,9 +30,9 @@ fait le tour de l'écran pendant qu'il travaille, et un panneau en bas montre ce
 |---|---|---|
 | ![Validation d'une action](docs/pas_a_pas.png) | ![Autonome](docs/autonome.png) | ![Question](docs/question.png) |
 
-| Tâche terminée | Mode debug | Journal d'une tâche |
-|---|---|---|
-| ![Terminé](docs/fini.png) | ![Mode debug](docs/debug.png) | ![Journal](docs/journal.png) |
+| Tâche terminée | Mémoire des erreurs | Mode debug | Journal d'une tâche |
+|---|---|---|---|
+| ![Terminé](docs/fini.png) | ![Mémoire](docs/memoire.png) | ![Mode debug](docs/debug.png) | ![Journal](docs/journal.png) |
 
 Les captures ci-dessus sont rendues sur une fausse appli de messagerie, pour l'exemple.
 
@@ -89,6 +89,26 @@ avait la main. Pour la capture d'écran envoyée à Claude, il se rend invisible
 
 Le panneau monte en haut de l'écran quand il cache le bouton visé. Il devient invisible et laisse passer
 les touchers pendant chaque geste et chaque capture d'écran, pour ne pas se gêner lui-même.
+
+### Mémoire : il apprend de ses erreurs
+
+Quand une tâche s'est mal passée (action en échec, écran qui ne change pas, action refusée avec **Passer**, boucle,
+IA locale qui abandonne, tâche ratée), Pilote demande à la fin à l'IA la plus forte disponible (Claude en hybride) ce
+qu'il faut retenir : **1 à 3 leçons courtes et concrètes**, rangées par appli (« Paramètres : le mode avion est dans
+Connexion et partage, pas dans Wi-Fi ») ou valables partout. Le panneau affiche « 🧠 Retenu pour la prochaine fois ».
+
+Aux tâches suivantes, les leçons de l'appli à l'écran, des applis citées dans la demande et les leçons générales
+(8 au plus) sont **rappelées à l'IA** avant chaque décision et pour le plan ; le panneau affiche « 📚 Je me souviens ».
+Une tâche qui se passe bien n'ajoute rien.
+
+- **« Retiens que … »** (à la voix ou par écrit, aussi « N'oublie pas que … ») : la phrase est gardée telle quelle,
+  sans lancer de tâche. Exemple : « Retiens que mon WhatsApp est WhatsApp Business ».
+- Carte **Mémoire** dans l'appli : la liste des leçons (et combien de fois chacune a servi), **Oublier** une leçon,
+  **Tout oublier**, ou désactiver l'apprentissage.
+- Les leçons restent sur le téléphone (80 au plus : les plus anciennes jamais utilisées partent d'abord, jamais celles
+  que tu as dictées). Une leçon en double n'est pas ajoutée.
+- Tirer les leçons coûte un appel de plus à l'IA, seulement après une tâche difficile. Si tu lances une autre tâche
+  pendant ce temps, Pilote laisse tomber et passe à ta demande.
 
 ### Mode debug et consommation de tokens
 

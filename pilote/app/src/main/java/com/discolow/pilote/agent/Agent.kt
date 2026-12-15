@@ -5,6 +5,7 @@ import com.discolow.pilote.brain.BrainException
 import com.discolow.pilote.brain.StepInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * La boucle de l'agent : regarder l'écran → demander l'action à l'IA → (faire valider) → agir → recommencer.
@@ -17,6 +18,8 @@ class Agent(
     private val brains: BrainChain,
     private val options: Options,
     private val tracer: Tracer = Tracer.NONE,
+    /** Leçons tirées des erreurs passées ; null = pas de mémoire. */
+    private val memory: Memory? = null,
 ) {
     data class Options(
         var stepByStep: Boolean,
@@ -26,6 +29,8 @@ class Agent(
         val announceMs: Long = 0,
         /** Faire un plan avant la première action. */
         val plan: Boolean = true,
+        /** Après une tâche où des erreurs ont eu lieu, en tirer des leçons pour la prochaine fois. */
+        val learn: Boolean = true,
     )
 
     /** Ce que voit l'agent. [withImage] : faut-il aussi une capture d'écran. */
@@ -58,6 +63,10 @@ class Agent(
         fun finished(message: String, success: Boolean)
     }
 
+    companion object {
+        const val LEARN_TIMEOUT_MS = 60_000L
+    }
+
     /** Le cerveau principal, et un cerveau de secours plus fort (mode hybride) quand le premier bloque. */
     class BrainChain(val primary: Brain, val backup: Brain?) {
         var current: Brain = primary
@@ -71,6 +80,53 @@ class Agent(
     var plan: String? = null
         private set
 
+    /** Ce qui s'est mal passé pendant la tâche : matière pour en tirer des leçons. */
+    val troubles = ArrayList<String>()
+    private val usedLessons = LinkedHashSet<Memory.Lesson>()
+    private var lastScreen: ScreenState? = null
+
+    /** Vrai pendant que Pilote note ses leçons, après la fin de la tâche. */
+    @Volatile var learning = false
+        private set
+
+    /** Les leçons utiles pour cet écran ; les nouvelles sont annoncées dans le panneau. */
+    private fun lessonsFor(goal: String, screen: ScreenState): List<String> {
+        val mem = memory ?: return emptyList()
+        val list = mem.relevant(goal, screen.app, screen.packageName)
+        for (l in list) if (usedLessons.add(l)) ui.log("📚 Je me souviens : ${l.line()}")
+        return list.map { it.line() }
+    }
+
+    private suspend fun finish(goal: String, message: String, success: Boolean) {
+        ui.highlight(null)
+        ui.finished(message, success)
+        memory?.markUsed(usedLessons)
+        if (!success && !message.startsWith("Arrêté")) troubles.add("fin sans succès : $message")
+        learn(goal, message, success)
+    }
+
+    /** Demande à l'IA (la plus forte disponible) quoi retenir de ses erreurs, et le garde en mémoire. */
+    private suspend fun learn(goal: String, message: String, success: Boolean) {
+        val mem = memory ?: return
+        if (!options.learn || troubles.isEmpty() || history.isEmpty()) return
+        val brain = brains.backup ?: brains.current
+        learning = true
+        try {
+            ui.status("Je note ce que j'ai appris…", true)
+            val screen = lastScreen
+            val known = mem.relevant(goal, screen?.app ?: "", screen?.packageName ?: "", 20).map { it.line() }
+            val text = try {
+                withTimeoutOrNull(LEARN_TIMEOUT_MS) { brain.complete("leçons", Prompts.reflect(goal, history, message, success, troubles, known), 300) }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { ui.log("⚠ Leçons non notées : ${e.message ?: e}"); null }
+            val added = Memory.parse(text ?: "").filter { (app, lesson) -> mem.add(app, lesson) }
+            for ((app, lesson) in added) ui.log("🧠 Retenu pour la prochaine fois : " + (if (app.isBlank()) "" else "$app : ") + lesson)
+            tracer.event("Leçons retenues", added.joinToString("\n") { (a, l) -> (a.ifBlank { "général" }) + " | " + l }.ifBlank { "(aucune)" })
+            ui.status(message, false)
+        } finally {
+            learning = false
+        }
+    }
+
     suspend fun run(goal: String) {
         var sameScreen = 0
         var failures = 0
@@ -81,12 +137,14 @@ class Agent(
                 // Le plan : ce que l'IA a l'intention de faire, annoncé avant de commencer.
                 ui.status("Je prépare un plan…", true)
                 val first = eyes.look(false).screen
-                plan = try { brains.current.plan(goal, first) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                lastScreen = first
+                val lessons = lessonsFor(goal, first)
+                plan = try { brains.current.plan(goal, first, lessons) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 tracer.event("Plan", plan ?: "(aucun)")
                 plan?.let { p ->
-                    if (Safety.normalize(p).startsWith("deja fait")) { ui.finished("C'est déjà fait.", true); return }
+                    if (Safety.normalize(p).startsWith("deja fait")) { finish(goal, "C'est déjà fait.", true); return }
                     when (ui.showPlan(p, options.stepByStep)) {
-                        Choice.STOP -> { ui.finished("Arrêté.", false); return }
+                        Choice.STOP -> { finish(goal, "Arrêté.", false); return }
                         Choice.SKIP -> plan = null
                         Choice.AUTO -> options.stepByStep = false
                         Choice.DO -> {}
@@ -97,22 +155,25 @@ class Agent(
                 ui.status("Je regarde l'écran…", true)
                 val brain = brains.current
                 val view = eyes.look(brain.wantsImage)
+                lastScreen = view.screen
+                val lessons = lessonsFor(goal, view.screen)
                 tracer.event("Étape $step/${options.maxSteps} — écran lu : ${view.screen.app.ifBlank { view.screen.packageName }}, " +
                     "${view.screen.elements.size} éléments" + (if (view.image != null) ", capture ${view.imageWidth}×${view.imageHeight}" else "") +
                     " · cerveau : ${brain.name}", view.screen.describe())
 
                 ui.status(if (step == 1) "Je réfléchis…" else "Je réfléchis à la suite…", true)
                 val decision = try {
-                    brain.decide(StepInput(goal, history, view.screen, view.image, view.imageWidth, view.imageHeight, plan))
+                    brain.decide(StepInput(goal, history, view.screen, view.image, view.imageWidth, view.imageHeight, plan, lessons))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     failures++
                     val msg = (e as? BrainException)?.message ?: e.message ?: e.toString()
                     ui.log("⚠ ${brain.name} : $msg")
+                    troubles.add("erreur de ${brain.name} : $msg")
                     val next = brains.escalate()
                     if (next != null) { ui.log("☁ Je passe à ${next.name}"); continue }
-                    if (failures >= 3 || e is BrainException && brain === brains.backup) { ui.finished("Je n'y arrive pas : $msg", false); return }
+                    if (failures >= 3 || e is BrainException && brain === brains.backup) { finish(goal, "Je n'y arrive pas : $msg", false); return }
                     delay(1000)
                     continue
                 }
@@ -135,15 +196,16 @@ class Agent(
                             ui.log("✗ ${action.message}")
                             brains.escalate()?.let { ui.log("☁ Je passe à ${it.name}") }
                             history.add("L'IA précédente a abandonné : ${action.message}")
+                            troubles.add("l'IA locale a abandonné : ${action.message}")
                             continue
                         }
                         ui.highlight(null)
-                        ui.finished(action.message, action.success)
+                        finish(goal, action.message, action.success)
                         return
                     }
                     is Action.Ask -> {
                         ui.highlight(null)
-                        val answer = ui.ask(action.question) ?: run { ui.finished("Arrêté.", false); return }
+                        val answer = ui.ask(action.question) ?: run { finish(goal, "Arrêté.", false); return }
                         history.add("J'ai demandé : « ${action.question} » — réponse : « $answer »")
                         ui.log("💬 $answer")
                         continue
@@ -159,9 +221,10 @@ class Agent(
                     val next = brains.escalate()
                     when {
                         next != null -> ui.log("🔁 Je tourne en rond : je passe à ${next.name}")
-                        loopWarnings >= 2 -> { ui.highlight(null); ui.finished("Je tourne en rond sans avancer, j'arrête.", false); return }
+                        loopWarnings >= 2 -> { ui.highlight(null); finish(goal, "Je tourne en rond sans avancer, j'arrête.", false); return }
                         else -> ui.log("🔁 Je tourne en rond : je change d'approche")
                     }
+                    troubles.add("tourné en rond en répétant « $text »")
                     history.add("⚠ Tu répètes les mêmes actions sans avancer (« $text »). Change complètement d'approche, ou abandonne si c'est impossible.")
                     continue
                 }
@@ -172,9 +235,10 @@ class Agent(
                 if (options.stepByStep || sensitive != null) {
                     ui.status(text, false)
                     when (ui.confirm(action, text, sensitive ?: action.why.takeIf { it.isNotBlank() })) {
-                        Choice.STOP -> { ui.highlight(null); ui.finished("Arrêté.", false); return }
+                        Choice.STOP -> { ui.highlight(null); finish(goal, "Arrêté.", false); return }
                         Choice.SKIP -> {
                             history.add("$text — refusé par l'utilisateur, proposer autre chose")
+                            troubles.add("l'utilisateur a refusé : $text (sur ${view.screen.app})")
                             ui.log("⤼ Refusé : $text")
                             continue
                         }
@@ -184,9 +248,10 @@ class Agent(
                 } else if (options.announceMs > 0) {
                     // Autonome : l'action est annoncée un court instant avant d'être faite.
                     when (ui.announce(text, intention, options.announceMs)) {
-                        Choice.STOP -> { ui.highlight(null); ui.finished("Arrêté.", false); return }
+                        Choice.STOP -> { ui.highlight(null); finish(goal, "Arrêté.", false); return }
                         Choice.SKIP -> {
                             history.add("$text — refusé par l'utilisateur, proposer autre chose")
+                            troubles.add("l'utilisateur a refusé : $text (sur ${view.screen.app})")
                             ui.log("⤼ Refusé : $text")
                             continue
                         }
@@ -199,7 +264,10 @@ class Agent(
                 val (ok, note) = hands.act(action, view)
                 ui.highlight(null)
                 history.add(text + (if (!ok) " — ÉCHEC" else "") + (if (note.isNotBlank()) " ($note)" else ""))
-                if (!ok) ui.log("⚠ Échec" + if (note.isNotBlank()) " : $note" else "")
+                if (!ok) {
+                    ui.log("⚠ Échec" + if (note.isNotBlank()) " : $note" else "")
+                    troubles.add("échec de « $text » sur ${view.screen.app}" + if (note.isNotBlank()) " ($note)" else "")
+                }
                 tracer.event("Résultat : " + (if (ok) "fait" else "ÉCHEC") + if (note.isNotBlank()) " ($note)" else "")
 
                 // Laisser l'écran se mettre à jour, puis vérifier qu'il a changé.
@@ -215,13 +283,14 @@ class Agent(
                     tracer.event("L'écran n'a pas changé (${sameScreen + 1} fois de suite)")
                     sameScreen++
                     history[history.size - 1] = history.last() + " — l'écran n'a pas changé"
+                    troubles.add("« $text » n'a rien changé sur ${view.screen.app}")
                     if (sameScreen >= 2) {
                         brains.escalate()?.let { ui.log("☁ Bloqué : je passe à ${it.name}"); sameScreen = 0 }
                     }
                 } else sameScreen = 0
             }
             ui.highlight(null)
-            ui.finished("J'ai atteint la limite de ${options.maxSteps} actions sans finir.", false)
+            finish(goal, "J'ai atteint la limite de ${options.maxSteps} actions sans finir.", false)
         } catch (e: CancellationException) {
             ui.highlight(null)
             throw e

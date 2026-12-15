@@ -71,6 +71,8 @@ class MainActivity : Activity() {
     private val modelRows = LinkedHashMap<String, ModelRow>()
     private lateinit var importedText: TextView
     private lateinit var usageText: TextView
+    private lateinit var lessonsBox: LinearLayout
+    private val memory by lazy { PiloteService.instance?.memory ?: com.discolow.pilote.agent.Memory(File(filesDir, "lecons.json")) }
     private lateinit var keyStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -229,6 +231,16 @@ class MainActivity : Activity() {
             addView(group)
         }, lp(top = 14))
 
+        // Mémoire des erreurs
+        col.addView(card("Mémoire") {
+            addView(text("Après une tâche où il s'est trompé, Pilote note en une phrase ce qu'il doit faire autrement, " +
+                "et s'en souvient les fois suivantes. Tu peux aussi lui dire « Retiens que … ».", 13f, muted), lp(top = 2))
+            addView(switch("Apprendre de ses erreurs", settings.learn) { settings.learn = it })
+            lessonsBox = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            addView(lessonsBox, lp(top = 4))
+            addView(smallButton("Tout oublier") { memory.clear(); refresh() }.apply { tag = "forgetAll" })
+        }, lp(top = 14))
+
         // Consommation et debug
         col.addView(card("Consommation et debug") {
             usageText = text("", 14f, fg)
@@ -259,6 +271,7 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         if (::usageText.isInitialized) usageText.text = usageSummary()
+        if (::lessonsBox.isInitialized) showLessons()
         if (!::a11yRow.isInitialized) return
         val svcOn = PiloteService.instance != null
         a11yRow.set(svcOn)
@@ -376,6 +389,23 @@ class MainActivity : Activity() {
             del.visibility = if (p.status == ModelStore.Status.READY || partial) View.VISIBLE else View.GONE
             return p.status == ModelStore.Status.DOWNLOADING
         }
+    }
+
+    /** Les leçons apprises, chacune avec un bouton pour l'oublier. */
+    private fun showLessons() {
+        lessonsBox.removeAllViews()
+        val all = memory.all().sortedWith(compareBy<com.discolow.pilote.agent.Memory.Lesson> { it.app.ifBlank { "\uffff" }.lowercase() }.thenByDescending { it.created })
+        if (all.isEmpty()) {
+            lessonsBox.addView(text("Rien retenu pour l'instant.", 14f, fg))
+            return
+        }
+        lessonsBox.addView(text("${all.size} leçon${if (all.size > 1) "s" else ""} retenue${if (all.size > 1) "s" else ""} :", 14f, fg, bold = true))
+        for (l in all) lessonsBox.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(text((if (l.app.isBlank()) "Partout" else l.app) + (if (l.fromUser) " (de toi)" else "") + " — " + l.text +
+                if (l.uses > 0) "  ·  servie ${l.uses} fois" else "", 14f, fg), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(smallButton("Oublier") { memory.remove(l); refresh() })
+        }, lp(top = 2))
     }
 
     /** Les tokens de Claude : dernière tâche, ce mois-ci, depuis le début, avec le coût estimé. */

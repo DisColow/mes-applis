@@ -37,7 +37,7 @@ class LocalBrain(private val context: Context, private val modelFile: File, priv
     override suspend fun decide(input: StepInput): Decision = withContext(Dispatchers.Default) {
         val engine = engine(context, modelFile, vision).also { visionReady = vision && engineHasVision }
         val prompt = Prompts.step(input.goal, input.history, input.screen, input.image != null && visionReady,
-            if (input.imageWidth > 0) input.imageWidth.toFloat() / input.screen.width else 1f, input.plan) + "\n\n" + Prompts.JSON_FORMAT
+            if (input.imageWidth > 0) input.imageWidth.toFloat() / input.screen.width else 1f, input.plan, input.lessons) + "\n\n" + Prompts.JSON_FORMAT
         val parts = buildList {
             if (input.image != null && visionReady) add(Content.ImageBytes(input.image))
             add(Content.Text(prompt))
@@ -58,9 +58,13 @@ class LocalBrain(private val context: Context, private val modelFile: File, priv
         throw BrainException("l'IA locale a donné une réponse illisible (${lastError?.message})", lastError)
     }
 
-    override suspend fun plan(goal: String, screen: ScreenState): String? = withContext(Dispatchers.Default) {
+    override suspend fun complete(purpose: String, prompt: String, maxTokens: Int): String? = withContext(Dispatchers.Default) {
+        ask(engine(context, modelFile, vision), Prompts.SYSTEM, Contents.of(prompt), 0.3, maxTokens, purpose, prompt, false)
+    }
+
+    override suspend fun plan(goal: String, screen: ScreenState, lessons: List<String>): String? = withContext(Dispatchers.Default) {
         val engine = engine(context, modelFile, vision)
-        val prompt = Prompts.plan(goal, screen)
+        val prompt = Prompts.plan(goal, screen, lessons)
         Prompts.cleanPlan(ask(engine, Prompts.SYSTEM, Contents.of(prompt), 0.2, 200, "plan", prompt, false))
     }
 

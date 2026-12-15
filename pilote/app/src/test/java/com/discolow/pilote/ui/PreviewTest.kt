@@ -46,6 +46,12 @@ class PreviewTest {
         s.addUsage(com.discolow.pilote.brain.Usage(18_400, 2_150, 96_000, 9_000, 0.1135), true)
         s.addUsage(com.discolow.pilote.brain.Usage(6_200, 640, 31_000, 0, 0.0251), true)
         s.lastTaskUsage = "9 appels aux IA · 37 200 → 640 tokens (31 000 en cache) · 2,51 ¢"
+        val m = com.discolow.pilote.agent.Memory(File(RuntimeEnvironment.getApplication().filesDir, "lecons.json"))
+        m.clear()
+        m.add("Paramètres", "Le mode avion est dans « Connexion et partage », pas dans « Wi-Fi »", now = 1)
+        m.add("WhatsApp", "Pour trouver un contact, utiliser la loupe en haut plutôt que de faire défiler", now = 2)
+        m.add("", "Mon WhatsApp est le WhatsApp Business", fromUser = true, now = 3)
+        m.markUsed(m.all().take(1))
     }
 
     private fun renderMain(name: String) = renderActivity(name, Robolectric.buildActivity(MainActivity::class.java).also { sampleUsage() }.setup().get())
@@ -212,6 +218,14 @@ class PreviewTest {
         o.log("▶ Écrire « j'arrive » dans « Message »")
         o.log("Σ 4 appels aux IA · 11 020 → 250 tokens (3 420 en cache) · 0,23 ¢")
         o.finished("Message « j'arrive » écrit dans la conversation avec Marie.", true)
+    }
+
+    @Test fun panneauMemoire() = renderOverlay("memoire") { o ->
+        o.taskStarted("Active le mode avion")
+        o.log("📚 Je me souviens : Paramètres : Le mode avion est dans « Connexion et partage », pas dans « Wi-Fi »")
+        o.log("▶ Toucher « Connexion et partage », puis « Mode avion »")
+        o.finished("Le mode avion est activé.", true)
+        o.log("🧠 Retenu pour la prochaine fois : Paramètres : Le bouton « Mode avion » est un interrupteur, un seul appui suffit")
     }
 
     @Test fun panneauFini() = renderOverlay("fini") { o ->

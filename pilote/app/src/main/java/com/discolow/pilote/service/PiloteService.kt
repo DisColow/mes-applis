@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityEvent
 import com.discolow.pilote.Settings
 import com.discolow.pilote.agent.Action
 import com.discolow.pilote.agent.Agent
+import com.discolow.pilote.agent.Memory
 import com.discolow.pilote.agent.Tracer
 import com.discolow.pilote.debug.JournalProvider
 import com.discolow.pilote.debug.TaskTrace
@@ -201,9 +202,32 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
 
     private var trace: TaskTrace? = null
 
+    /** Leçons tirées des erreurs passées (fichier dans les données privées de l'appli). */
+    val memory by lazy { Memory(java.io.File(filesDir, "lecons.json")) }
+    private var agent: Agent? = null
+
     fun startTask(goal: String) {
-        if (running || locked) return
+        if (locked) return
+        if (running) {
+            // Pilote note encore ses leçons de la tâche précédente : on les abandonne pour ne pas faire attendre.
+            val old = task
+            if (agent?.learning == true && old != null) {
+                brains.forEach { it.cancel() }
+                old.cancel()
+                scope.launch { old.join(); startTask(goal) }
+            }
+            return
+        }
         voice.stopListening()
+        // « Retiens que … » : une leçon dictée par l'utilisateur, pas une tâche.
+        Memory.userLesson(goal)?.let { lesson ->
+            memory.add("", lesson, fromUser = true)
+            overlay.showPanel()
+            overlay.log("🧠 C'est noté : $lesson")
+            overlay.finished("C'est noté, je m'en souviendrai.", true)
+            if (settings.speak) voice.speak("C'est noté, je m'en souviendrai.")
+            return
+        }
         val journal = if (settings.debug) TaskTrace.newJournal(java.io.File(filesDir, JournalProvider.DIR)) else null
         var firstCloudCall = true
         val t = TaskTrace(journal) { call, sum ->
@@ -223,7 +247,8 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
             overlay.showPanel(); overlay.finished(e.message ?: "Configuration incomplète.", false); return
         }
         settings.rememberTask(goal)
-        val options = Agent.Options(settings.stepByStep, settings.maxSteps, settings.confirmSensitive, announceMs = settings.announceMs, plan = settings.makePlan)
+        val options = Agent.Options(settings.stepByStep, settings.maxSteps, settings.confirmSensitive, announceMs = settings.announceMs,
+            plan = settings.makePlan, learn = settings.learn)
         currentOptions = options
         overlay.debug = settings.debug
         overlay.taskStarted(goal, journal = journal != null)
@@ -239,7 +264,9 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
         ))
         t.event("Consignes système (envoyées à chaque appel, identiques)", com.discolow.pilote.agent.Prompts.SYSTEM)
         val ui = SpeakingUi(overlay, t)
-        val agent = Agent(eyes, hands, ui, chain, options, t)
+        val agent = Agent(eyes, hands, ui, chain, options, t, if (settings.learn) memory else null)
+        this.agent = agent
+        val taskBrains = brains
         task = scope.launch {
             try {
                 agent.run(goal)
@@ -252,7 +279,7 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
                 endTrace(t, "Erreur : ${e.message ?: e}", false)
             } finally {
                 overlay.setPassThrough(false)
-                brains.forEach { if (it is CloudBrain) it.close() }
+                taskBrains.forEach { if (it is CloudBrain) it.close() }
             }
         }
     }
@@ -262,6 +289,8 @@ class PiloteService : AccessibilityService(), Overlay.Callbacks {
         brains.forEach { it.cancel() }
         t.cancel()
         task = null
+        // La tâche était finie, Pilote notait seulement ses leçons : on garde le message de fin.
+        if (agent?.learning == true) return
         if (::overlay.isInitialized) {
             overlay.stopWaiting()
             overlay.setPassThrough(false)
