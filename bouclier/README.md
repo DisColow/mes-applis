@@ -7,10 +7,12 @@ autistes (TSA) sans déficience intellectuelle, et utile à tout le monde.
 
 Bouclier explique ce qui se passe entre les gens quand ce n'est pas dit clairement (moqueries, sarcasme,
 sous-entendus, « tests »), apprend à répondre aux insultes, aux moqueries et au harcèlement avec calme et
-fermeté, et dit ce que la loi permet pour se défendre (et ce qui se retournerait contre soi).
-Le bouton **Urgence** sort une carte avec la phrase à dire tout de suite.
+fermeté, dit **ce qu'on a le droit de faire aux yeux des autres** (ce qui est accepté, ce qui dépend, ce qui
+est mal vu) et ce que dit la loi. Un **coaching guidé** fait pratiquer pas à pas, à voix haute, avec des
+défis pour la vraie vie. Le bouton **Urgence** sort une carte avec la phrase à dire tout de suite.
 
-Rien ne quitte le téléphone : pas de compte, pas d'internet, aucune autorisation demandée.
+Rien ne quitte le téléphone : pas de compte, pas d'internet. Seule autorisation, facultative : le micro,
+pour s'enregistrer pendant le coaching.
 
 **Télécharger :** [Bouclier.apk](https://github.com/DisColow/mes-applis/releases?q=bouclier&expanded=true)
 (la plus récente est en haut, le fichier est dans « Assets »).
@@ -38,7 +40,8 @@ Le gros bouton **URGENCE** de l'accueil ouvre la liste des situations. On touche
 
 **Autre carte** en tire une nouvelle (la carte se retourne). Le tirage est **aléatoire et en rotation** :
 une carte ne revient qu'une fois toutes les autres de la situation sorties, et jamais deux fois de suite.
-L'étoile garde la carte dans « Mes phrases » ; « Noter ce qui s'est passé » ouvre le carnet avec la
+L'étoile garde la carte dans « Mes phrases » ; « Qu'est-ce que j'ai le droit de faire ? » ouvre la fiche
+« Mes droits » qui correspond à la situation ; « Noter ce qui s'est passé » ouvre le carnet avec la
 situation déjà choisie.
 
 12 situations, 55 cartes : insulte, moquerie, humiliation devant les autres, coupé ou ignoré, on profite
@@ -52,6 +55,46 @@ les boutons **Appeler le 17**, **SMS au 114** et **112**.
 
 **Raccourci :** appui long sur l'icône de Bouclier → « Urgence ». On peut le faire glisser sur l'écran
 d'accueil pour avoir le bouton à un geste.
+
+### Coaching guidé (8 leçons)
+
+Un vrai parcours d'entraînement, à suivre dans l'ordre : **Dire non**, **Ne pas rire**, **Nommer les faits**,
+**Le brouillard**, **La repartie**, **Devant les autres**, **Revenir après coup**, **La limite avec conséquence**.
+Chaque leçon se déroule en 6 étapes :
+
+1. **Comprendre** : l'explication et les points à retenir ;
+2. **Exemple** : un dialogue (toi / l'autre) commenté ;
+3. **Question** : choisir la bonne réponse (on ne passe à la suite qu'avec la bonne) ;
+4. **Ta phrase** : choisir parmi des propositions ou écrire la sienne ;
+5. **À voix haute** : dire sa phrase 3 fois, debout ; **s'enregistrer et se réécouter** (facultatif, le
+   fichier est effacé en quittant la leçon), puis cocher ce qui est vrai : parlé lentement, voix qui
+   descend à la fin, pas de sourire, arrêt après la phrase ;
+6. **Défi** : une chose à faire dans la vraie vie cette semaine. Les défis acceptés restent affichés en haut
+   du parcours avec « Je l'ai fait » / « Pas encore ».
+
+À la fin, la phrase peut être gardée dans « Mes phrases ». La carte « Coaching guidé » de l'accueil montre
+la progression et la prochaine leçon. Les **mises en situation** (12 quiz) restent accessibles depuis le parcours.
+
+| Parcours | 1. Comprendre | 2. Exemple | 3. Question |
+|---|---|---|---|
+| <img src="docs/coaching.png" width="200"> | <img src="docs/lecon-1-explication.png" width="200"> | <img src="docs/lecon-2-exemple.png" width="200"> | <img src="docs/lecon-3-question.png" width="200"> |
+
+| 4. Ta phrase | 5. À voix haute | 6. Défi | Fin de leçon |
+|---|---|---|---|
+| <img src="docs/lecon-4-phrase.png" width="200"> | <img src="docs/lecon-5-voix-haute.png" width="200"> | <img src="docs/lecon-6-defi.png" width="200"> | <img src="docs/lecon-terminee.png" width="200"> |
+
+### Mes droits : ce qui est socialement acceptable (10 fiches)
+
+Pas la loi, mais **ce qu'on a le droit de faire aux yeux des autres** quand on se défend. Chaque action a un
+verdict : **Accepté**, **Ça dépend** (et de quoi) ou **Mal vu**, avec l'explication. Fiches : ce qui est
+toujours accepté, répondre du tac au tac (la repartie, avec des répliques prêtes), hausser le ton,
+rendre la pareille, prendre ses distances, en parler au chef (est-ce « balancer » ?), répondre devant les
+autres, selon la personne en face (ami, chef, famille, inconnu), défendre son honneur et garder la face,
+faut-il s'excuser.
+
+| Mes droits | Fiche « La repartie » | Fiche « Prendre ses distances » |
+|---|---|---|
+| <img src="docs/mes-droits.png" width="240"> | <img src="docs/fiche-repartie.png" width="240"> | <img src="docs/fiche-distance.png" width="240"> |
 
 ### Comprendre (13 fiches)
 
@@ -72,18 +115,18 @@ Les phrases à dire sont en bulles ; **appui long** sur une bulle pour la garder
 |---|---|---|---|
 | <img src="docs/comprendre.png" width="200"> | <img src="docs/fiche-taquinerie.png" width="200"> | <img src="docs/repliquer.png" width="200"> | <img src="docs/fiche-disque-raye.png" width="200"> |
 
-### Mes droits (9 fiches)
+### La loi (9 fiches)
 
 Ce que tu as toujours le droit de faire (et ce qui se retournerait contre toi), l'injure, la diffamation,
 les menaces, le harcèlement (au travail et ailleurs), violences et **légitime défense**, main courante et
 plainte pas à pas, autisme / handicap et discrimination, numéros utiles. Chaque fiche cite les textes
 (Code pénal, loi de 1881, Code du travail), les peines maximales et les délais pour agir.
 
-| Mes droits | Fiche « Violences et légitime défense » |
+| La loi | Fiche « Violences et légitime défense » |
 |---|---|
 | <img src="docs/droits.png" width="260"> | <img src="docs/fiche-legitime-defense.png" width="260"> |
 
-### S'entraîner (12 situations)
+### Mises en situation (12 quiz)
 
 Pour chaque situation (travail, famille, amis, en ligne, rue…), trois réponses : une trop passive, une
 trop agressive et une affirmée. On choisit, puis chaque réponse est expliquée. Certaines situations
@@ -123,15 +166,16 @@ comme le téléphone).
    si Android le demande.
 3. Au premier lancement, lire l'écran de bienvenue et choisir les accords.
 
-Aucune autorisation n'est demandée. Les mises à jour s'installent par-dessus l'ancienne version
+Seule autorisation, demandée au premier appui sur « Enregistrer » dans le coaching : le micro
+(facultatif). Les mises à jour s'installent par-dessus l'ancienne version
 (même clé de signature), sans perdre le carnet ni les phrases.
 
 ## Au quotidien
 
 - **Sur le moment :** URGENCE → situation → lire la phrase. « Autre carte » si elle ne convient pas.
 - **Juste après :** noter le fait dans le carnet (mots exacts, témoins).
-- **À tête reposée :** lire une fiche, faire une ou deux situations d'entraînement, garder 3 ou 4
-  phrases dans « Mes phrases » et les répéter à voix haute.
+- **À tête reposée :** une leçon de coaching guidé (10 minutes environ), puis son défi dans la semaine.
+  Lire une fiche « Mes droits » quand on se demande si une réaction est acceptable.
 
 ## Limites connues
 
@@ -151,8 +195,10 @@ bouclier/app/src/main/java/com/discolow/bouclier/
   data/Deck.kt         tirage aléatoire en rotation
   data/Lessons.kt      fiches « Comprendre »
   data/Techniques.kt   fiches « Répliquer »
-  data/Rights.kt       fiches « Mes droits »
-  data/Training.kt     situations d'entraînement, phrases du jour
+  data/Social.kt       fiches « Mes droits » (socialement acceptable, avec verdicts)
+  data/Rights.kt       fiches « La loi »
+  data/Coaching.kt     leçons du coaching guidé (étapes)
+  data/Training.kt     mises en situation (quiz), phrases du jour
   data/Journal.kt      carnet (JSON, texte à envoyer)
   data/Store.kt        préférences (favoris, carnet, accords, thème)
   ui/…                 écrans, couleurs, pictogrammes dessinés

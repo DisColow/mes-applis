@@ -12,6 +12,7 @@ import com.discolow.bouclier.data.Card
 import com.discolow.bouclier.data.Cards
 import com.discolow.bouclier.data.Entry
 import com.discolow.bouclier.data.Situation
+import com.discolow.bouclier.data.Social
 
 /** Bouton Urgence : choisir ce qui se passe, en un geste. */
 class EmergencyScreen : Screen() {
@@ -73,6 +74,9 @@ class CardScreen(private val situationId: String, private var card: Card? = null
                     holder.animate().rotationY(0f).setDuration(170).start()
                 }.start()
             }, top = 14)
+            ui.addButton(this, ui.secondaryButton("Qu'est-ce que j'ai le droit de faire ?", Palette.SOCIAL[0]) {
+                a.go(ArticleScreen(Kind.SOCIAL, Social.forSituation(situationId)))
+            })
             ui.addButton(this, ui.secondaryButton("Noter ce qui s'est passé dans le carnet") {
                 a.go(EntryScreen(Entry(situation = situationId)))
             })

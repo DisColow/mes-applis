@@ -39,7 +39,8 @@ class Palette(val dark: Boolean) {
         val URGENT = intArrayOf(0xFFFF4D6D.toInt(), 0xFFFF8E53.toInt())
         val LEARN = intArrayOf(0xFF06B6D4.toInt(), 0xFF3B82F6.toInt())
         val REPLY = intArrayOf(0xFF8B5CF6.toInt(), 0xFFEC4899.toInt())
-        val RIGHTS = intArrayOf(0xFFF59E0B.toInt(), 0xFFEF4444.toInt())
+        val RIGHTS = intArrayOf(0xFF475569.toInt(), 0xFF1D4ED8.toInt())
+        val SOCIAL = intArrayOf(0xFFEC4899.toInt(), 0xFFF59E0B.toInt())
         val TRAIN = intArrayOf(0xFF10B981.toInt(), 0xFF0EA5E9.toInt())
         val JOURNAL = intArrayOf(0xFF64748B.toInt(), 0xFF6366F1.toInt())
         val STAR = intArrayOf(0xFFFBBF24.toInt(), 0xFFF97316.toInt())
@@ -77,7 +78,7 @@ class Ui(val ctx: Context, val c: Palette, val gender: Int) {
 
     fun vertical(block: LinearLayout.() -> Unit = {}) = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; block() }
     fun horizontal(block: LinearLayout.() -> Unit = {}) = LinearLayout(ctx).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; block()
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false; block()
     }
 
     fun lp(w: Int = ViewGroup.LayoutParams.MATCH_PARENT, h: Int = ViewGroup.LayoutParams.WRAP_CONTENT, top: Int = 0, weight: Float = 0f) =

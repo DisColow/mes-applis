@@ -210,7 +210,7 @@ object Lessons {
                 "Ne pas t'abaisser au même niveau (insultes, coups, vengeance).",
                 "Tenir ce que tu annonces (« si ça recommence, je le signale » → tu le signales).",
             )
-            p("La loi protège aussi ton honneur : l'injure et la diffamation sont punies. C'est la justice qui sanctionne, pas toi. Voir Mes droits.")
+            p("La loi protège aussi ton honneur : l'injure et la diffamation sont punies. C'est la justice qui sanctionne, pas toi. Voir La loi.")
             warn("Une réponse violente à une insulte n'est jamais de la légitime défense. Elle ferait de toi l'agresseur aux yeux de la loi, et des témoins.")
         },
     )

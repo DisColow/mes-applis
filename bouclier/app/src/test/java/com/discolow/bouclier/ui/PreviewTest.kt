@@ -147,6 +147,60 @@ class PreviewTest {
         screen("mes-phrases") { a -> a.go(PhrasesScreen()) }
     }
 
+    @Test fun mesDroits() { store(); screen("mes-droits") { a -> a.go(ArticleListScreen(Kind.SOCIAL)) } }
+
+    @Test fun ficheRepartie() { store(); screen("fiche-repartie") { a -> a.go(ArticleScreen(Kind.SOCIAL, "repartie")) } }
+
+    @Test fun ficheDistance() { store(); screen("fiche-distance") { a -> a.go(ArticleScreen(Kind.SOCIAL, "distance")) } }
+
+    @Test fun coaching() {
+        store().apply {
+            lessonsDone = setOf("non", "neutre")
+            setChallenge("non", 2); setChallenge("neutre", 1)
+        }
+        screen("coaching") { a -> a.go(CoachListScreen()) }
+    }
+
+    /** Ouvre la leçon [id] à l'étape [step], avec les champs privés réglés par [tweak]. */
+    private fun lesson(name: String, id: String, step: Int, tweak: (LessonScreen) -> Unit = {}) {
+        screen(name) { a ->
+            val l = LessonScreen(id)
+            l.step = step
+            tweak(l)
+            a.go(l)
+        }
+    }
+
+    private fun set(l: LessonScreen, field: String, v: Any) {
+        val f = LessonScreen::class.java.getDeclaredField(field); f.isAccessible = true; f.set(l, v)
+    }
+
+    @Test fun leconExplication() { store(); lesson("lecon-1-explication", "repartie", 0) }
+
+    @Test fun leconExemple() { store(); lesson("lecon-2-exemple", "apres", 1) }
+
+    @Test fun leconQuestion() { store(); lesson("lecon-3-question", "repartie", 2) { set(it, "quizAnswer", 1) } }
+
+    @Test fun leconPhrase() {
+        store().setLessonPhrase("non", "Je comprends. Ma réponse reste non.")
+        lesson("lecon-4-phrase", "non", 3)
+    }
+
+    @Test fun leconVoixHaute() {
+        store().setLessonPhrase("non", "Je comprends. Ma réponse reste non.")
+        lesson("lecon-5-voix-haute", "non", 4) {
+            set(it, "saidCount", 3); set(it, "hasRecording", true)
+            @Suppress("UNCHECKED_CAST") (LessonScreen::class.java.getDeclaredField("checked").apply { isAccessible = true }.get(it) as HashSet<Int>).addAll(listOf(0, 1, 3))
+        }
+    }
+
+    @Test fun leconDefi() { store(); lesson("lecon-6-defi", "non", 5) }
+
+    @Test fun leconTerminee() {
+        store().setLessonPhrase("non", "Je comprends. Ma réponse reste non.")
+        lesson("lecon-terminee", "non", 6)
+    }
+
     @Test fun reglages() { store(); screen("reglages") { a -> a.go(SettingsScreen()) } }
 
     @Test

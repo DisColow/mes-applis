@@ -51,6 +51,20 @@ class Store(ctx: Context) {
         get() = p.getStringSet("trained", emptySet())!!.toSet()
         set(v) = p.edit().putStringSet("trained", v).apply()
 
+    // ——— Coaching guidé ———
+    /** Leçons terminées. */
+    var lessonsDone: Set<String>
+        get() = p.getStringSet("lessonsDone", emptySet())!!.toSet()
+        set(v) = p.edit().putStringSet("lessonsDone", v).apply()
+
+    /** Phrase préparée pour une leçon (utilisée pendant la répétition). */
+    fun lessonPhrase(id: String): String = p.getString("phrase_$id", "") ?: ""
+    fun setLessonPhrase(id: String, v: String) = p.edit().putString("phrase_$id", v).apply()
+
+    /** Défis : leçon → 1 = accepté (en cours), 2 = réussi. */
+    fun challenge(id: String): Int = p.getInt("challenge_$id", 0)
+    fun setChallenge(id: String, v: Int) = p.edit().putInt("challenge_$id", v).apply()
+
     // ——— Carnet ———
     var entries: List<Entry>
         get() = Entry.parse(p.getString("journal", "[]") ?: "[]")
@@ -62,4 +76,6 @@ class Store(ctx: Context) {
 
 /** Remplace « {e} » selon l'accord choisi : « prêt{e} » → « prêt(e) », « prêt » ou « prête ». */
 fun agree(text: String, gender: Int): String =
-    if (!text.contains('{')) text else text.replace("{e}", when (gender) { 1 -> ""; 2 -> "e"; else -> "(e)" })
+    (if (!text.contains('{')) text else text.replace("{e}", when (gender) { 1 -> ""; 2 -> "e"; else -> "(e)" }))
+        // Espaces insécables dans les guillemets, pour que « et » ne restent jamais seuls en bout de ligne.
+        .replace("« ", "«\u00A0").replace(" »", "\u00A0»")

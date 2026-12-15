@@ -12,11 +12,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import com.discolow.bouclier.data.Coaching
 import com.discolow.bouclier.data.Lessons
 import com.discolow.bouclier.data.Mantras
 import com.discolow.bouclier.data.Rights
 import com.discolow.bouclier.data.Techniques
-import com.discolow.bouclier.data.Training
 import kotlin.math.min
 
 /** Un pictogramme blanc seul, sur un disque translucide facultatif. */
@@ -56,13 +56,17 @@ class HomeScreen : Screen() {
             // ——— Bouton Urgence ———
             addView(urgentButton(a), ui.lp(top = 16))
 
+            // ——— S'entraîner : le coaching guidé en vedette ———
+            ui.section(this, "S'entraîner")
+            addView(coachCard(a), ui.lp(top = 10))
+
             // ——— Apprendre ———
             ui.section(this, "Apprendre")
             addView(grid(a, listOf(
                 Tile(Glyph.EYE, Palette.LEARN, "Comprendre", "${Lessons.all.size} fiches sur ce qui se passe entre les gens") { a.go(ArticleListScreen(Kind.LEARN)) },
                 Tile(Glyph.BUBBLE, Palette.REPLY, "Répliquer", "${Techniques.all.size} techniques, avec les phrases") { a.go(ArticleListScreen(Kind.REPLY)) },
-                Tile(Glyph.SCALES, Palette.RIGHTS, "Mes droits", "Ce que dit la loi, en clair") { a.go(ArticleListScreen(Kind.RIGHTS)) },
-                Tile(Glyph.TARGET, Palette.TRAIN, "S'entraîner", "${a.store.trained.size} / ${Training.all.size} situations réussies") { a.go(TrainingScreen()) },
+                Tile(Glyph.HANDS, Palette.SOCIAL, "Mes droits", "Ce qui est accepté, ou mal vu, quand je me défends") { a.go(ArticleListScreen(Kind.SOCIAL)) },
+                Tile(Glyph.SCALES, Palette.RIGHTS, "La loi", "Ce que dit la loi, en clair") { a.go(ArticleListScreen(Kind.RIGHTS)) },
             )), ui.lp(top = 10))
 
             // ——— À moi ———
@@ -104,6 +108,34 @@ class HomeScreen : Screen() {
         return b
     }
 
+    private fun coachCard(a: MainActivity): View {
+        val ui = a.ui
+        val done = a.store.lessonsDone
+        val next = Coaching.all.firstOrNull { it.id !in done }
+        val open = Coaching.all.count { a.store.challenge(it.id) == 1 }
+        val box = ui.vertical {
+            background = ui.ripple(ui.gradient(Palette.TRAIN, 28), light = true)
+            setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(20))
+            elevation = ui.dpf(4f)
+            setOnClickListener { a.go(CoachListScreen()) }
+        }
+        val top = ui.horizontal()
+        top.addView(GlyphView(a, Glyph.TARGET, 0x33FFFFFF, 0.24f), LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply { rightMargin = ui.dp(14) })
+        val t = ui.vertical()
+        t.addView(ui.text("Coaching guidé", 21f, Color.WHITE, heavy = true))
+        t.addView(ui.text("${done.size} / ${Coaching.all.size} leçons" + (if (open > 0) " · $open défi${if (open > 1) "s" else ""} en cours" else ""), 14f, 0xE6FFFFFF.toInt()))
+        top.addView(t, ui.lp(0, weight = 1f))
+        top.addView(ui.text("›", 30f, Color.WHITE))
+        box.addView(top)
+        val bar = LinearLayout(a).apply { background = ui.rounded(0x33FFFFFF, 6) }
+        val r = done.size.toFloat() / Coaching.all.size
+        bar.addView(View(a).apply { background = ui.rounded(Color.WHITE, 6) }, LinearLayout.LayoutParams(0, ui.dp(8), r.coerceAtLeast(0.001f)))
+        bar.addView(View(a), LinearLayout.LayoutParams(0, ui.dp(8), (1 - r).coerceAtLeast(0.001f)))
+        box.addView(bar, ui.lp(top = 14))
+        box.addView(ui.text(if (next == null) "Parcours terminé. Tu peux refaire les leçons quand tu veux." else "Prochaine leçon : ${next.title}. ${next.goal}", 15f, Color.WHITE, bold = true), ui.lp(top = 12))
+        return box
+    }
+
     private class Tile(val glyph: Glyph, val colors: IntArray, val title: String, val subtitle: String, val onClick: () -> Unit)
 
     private fun grid(a: MainActivity, tiles: List<Tile>): View {
@@ -142,7 +174,8 @@ class WelcomeScreen : Screen() {
             val body = ui.card(this, top = 22)
             point(a, body, Glyph.BOLT, Palette.URGENT, "Urgence", "Tu dis ce qui se passe, une carte sort avec la phrase à dire, comment la dire, et quoi faire ensuite.")
             point(a, body, Glyph.EYE, Palette.LEARN, "Comprendre", "Les choses implicites expliquées clairement : moqueries, sarcasme, sous-entendus, « tests »…")
-            point(a, body, Glyph.SCALES, Palette.RIGHTS, "Tes droits", "Ce que la loi te permet pour te défendre, et ce qui se retournerait contre toi.")
+            point(a, body, Glyph.TARGET, Palette.TRAIN, "Coaching guidé", "Des leçons pas à pas : tu prépares ta phrase, tu la dis à voix haute, et tu repars avec un défi.")
+            point(a, body, Glyph.HANDS, Palette.SOCIAL, "Mes droits", "Ce qui est accepté, ce qui dépend, et ce qui est mal vu quand tu te défends. Et ce que dit la loi.")
             point(a, body, Glyph.BOOK, Palette.JOURNAL, "Carnet", "Pour noter les faits et garder des preuves. Tout reste dans ton téléphone.")
 
             ui.notice(this, "Bouclier n'est ni un avocat ni un thérapeute. Les informations sur la loi concernent la France et restent générales. Si tu es en danger, appelle le 17 ou le 112 (ou envoie un SMS au 114).", important = true)

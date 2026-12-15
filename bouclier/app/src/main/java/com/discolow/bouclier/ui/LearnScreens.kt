@@ -12,6 +12,7 @@ import com.discolow.bouclier.data.Block
 import com.discolow.bouclier.data.Lessons
 import com.discolow.bouclier.data.Rights
 import com.discolow.bouclier.data.Scenario
+import com.discolow.bouclier.data.Social
 import com.discolow.bouclier.data.Style
 import com.discolow.bouclier.data.Techniques
 import com.discolow.bouclier.data.Training
@@ -21,9 +22,10 @@ import kotlin.random.Random
 enum class Kind(val title: String, val intro: String, val glyph: Glyph, val colors: IntArray) {
     LEARN("Comprendre", "Ce qui se passe entre les gens, expliqué clairement, sans sous-entendus.", Glyph.EYE, Palette.LEARN),
     REPLY("Répliquer", "Les techniques pour répondre, avec des phrases prêtes à l'emploi.", Glyph.BUBBLE, Palette.REPLY),
-    RIGHTS("Mes droits", "Ce que la loi française te permet pour te défendre, et ce qui se retournerait contre toi.", Glyph.SCALES, Palette.RIGHTS);
+    SOCIAL("Mes droits", "Ce que tu as le droit de faire aux yeux des autres : ce qui est accepté, ce qui dépend du contexte, et ce qui est mal vu.", Glyph.HANDS, Palette.SOCIAL),
+    RIGHTS("La loi", "Ce que la loi française te permet pour te défendre, et ce qui se retournerait contre toi.", Glyph.SCALES, Palette.RIGHTS);
 
-    val articles: List<Article> get() = when (this) { LEARN -> Lessons.all; REPLY -> Techniques.all; RIGHTS -> Rights.all }
+    val articles: List<Article> get() = when (this) { LEARN -> Lessons.all; REPLY -> Techniques.all; SOCIAL -> Social.all; RIGHTS -> Rights.all }
 }
 
 class ArticleListScreen(private val kind: Kind) : Screen() {
@@ -31,6 +33,12 @@ class ArticleListScreen(private val kind: Kind) : Screen() {
         val ui = a.ui
         return ui.page(kind.title, onBack = { a.back() }) {
             addView(ui.muted(kind.intro, 14.5f), ui.lp(top = 4))
+            if (kind == Kind.SOCIAL) {
+                val legend = ui.horizontal()
+                for (lvl in 0..2) legend.addView(verdictPill(a, lvl), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = ui.dp(8) })
+                addView(legend, ui.lp(top = 14))
+                addView(ui.muted("Ce sont les règles les plus courantes en France. Elles varient un peu selon les milieux et les personnes.", 13f), ui.lp(top = 8))
+            }
             if (kind == Kind.RIGHTS) ui.notice(this, "Droit français, informations générales : ce n'est pas un avis juridique. Pour ta situation précise : France Victimes (116 006) ou un point-justice (consultations gratuites).")
             kind.articles.forEachIndexed { i, art ->
                 val num = ui.text("${i + 1}", 16f, Color.WHITE, heavy = true).apply {
@@ -67,6 +75,7 @@ class ArticleScreen(private val kind: Kind, private val id: String) : Screen() {
                 }
                 is Block.Say -> { hasSay = true; for (line in b.lines) addView(bubble(a, line), ui.lp(top = 8)) }
                 is Block.Note -> ui.notice(this, b.text, important = b.important, top = 16)
+                is Block.Verdict -> addView(verdict(a, b), ui.lp(top = 10))
             }
             if (hasSay) addView(ui.muted("Appui long sur une phrase pour la garder dans « Mes phrases ».", 12.5f).apply { gravity = Gravity.CENTER }, ui.lp(top = 16))
 
@@ -77,6 +86,18 @@ class ArticleScreen(private val kind: Kind, private val id: String) : Screen() {
                 ui.addButton(this, ui.secondaryButton("Retour à la liste") { a.back() }, top = 26)
             }
         }
+    }
+
+    private fun verdict(a: MainActivity, b: Block.Verdict): View {
+        val ui = a.ui
+        val box = ui.vertical {
+            background = ui.rounded(ui.c.surface, 20, ui.c.outline)
+            setPadding(ui.dp(16), ui.dp(13), ui.dp(16), ui.dp(14))
+        }
+        box.addView(verdictPill(a, b.level), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        box.addView(ui.text(b.action, 16f, bold = true), ui.lp(top = 8))
+        box.addView(ui.text(b.why, 14.5f, ui.c.muted), ui.lp(top = 3))
+        return box
     }
 
     private fun bullet(a: MainActivity, t: String, color: Int, mark: String = "•"): View {
@@ -116,7 +137,7 @@ class TrainingScreen : Screen() {
     override fun build(a: MainActivity): View {
         val ui = a.ui
         val done = a.store.trained
-        return ui.page("S'entraîner", onBack = { a.back() }) {
+        return ui.page("Mises en situation", kicker = "S'entraîner", onBack = { a.back() }) {
             addView(ui.muted("Des situations courantes. Pour chacune, choisis la réponse qui te semble la meilleure : on t'explique pourquoi chaque réponse marche ou non.", 14.5f), ui.lp(top = 4))
 
             val prog = ui.card(this)
@@ -199,5 +220,16 @@ class ScenarioScreen(private val index: Int) : Screen() {
                 else ui.addButton(this, ui.primaryButton("Terminer", Palette.TRAIN) { a.back() }, top = 12)
             }
         }
+    }
+}
+
+/** Pastille « Accepté » (vert), « Ça dépend » (orange) ou « Mal vu » (rouge). */
+fun verdictPill(a: MainActivity, level: Int): View {
+    val ui = a.ui
+    val (label, color) = when (level) { 0 -> "Accepté" to ui.c.green; 1 -> "Ça dépend" to ui.c.warn; else -> "Mal vu" to ui.c.coral }
+    return ui.text(label.uppercase(), 11.5f, color, heavy = true).apply {
+        letterSpacing = 0.08f
+        background = ui.rounded((color and 0x00FFFFFF) or (if (ui.c.dark) 0x2E000000 else 0x1F000000), 12)
+        setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4))
     }
 }

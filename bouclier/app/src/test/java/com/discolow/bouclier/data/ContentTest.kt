@@ -30,7 +30,7 @@ class ContentTest {
 
     @Test
     fun fichesUniquesEtRemplies() {
-        for (list in listOf(Lessons.all, Techniques.all, Rights.all)) {
+        for (list in listOf(Lessons.all, Techniques.all, Rights.all, Social.all)) {
             assertEquals(list.size, list.map { it.id }.toSet().size)
             for (a in list) assertTrue(a.id, a.blocks.size >= 2)
         }
@@ -51,20 +51,23 @@ class ContentTest {
         assertEquals("seul", agree("seul{e}", 1))
         assertEquals("seule", agree("seul{e}", 2))
         assertEquals("rien à changer", agree("rien à changer", 2))
+        assertEquals("«\u00A0non\u00A0»", agree("« non »", 0))
     }
 
     @Test
     fun pasDAccoladeOubliee() {
         val texts = Cards.all.flatMap { listOf(it.title, it.say, it.how, it.next, it.why) } +
-            listOf(Lessons.all, Techniques.all, Rights.all).flatten().flatMap { a ->
+            listOf(Lessons.all, Techniques.all, Rights.all, Social.all).flatten().flatMap { a ->
                 listOf(a.title, a.summary) + a.blocks.flatMap { b ->
                     when (b) {
                         is Block.Para -> listOf(b.text); is Block.Head -> listOf(b.text)
                         is Block.Bullets -> b.items; is Block.Avoid -> b.items
                         is Block.Say -> b.lines; is Block.Note -> listOf(b.text)
+                        is Block.Verdict -> listOf(b.action, b.why)
                     }
                 }
-            } + Training.all.flatMap { s -> listOf(s.situation) + s.answers.flatMap { listOf(it.text, it.feedback) } }
+            } + Training.all.flatMap { s -> listOf(s.situation) + s.answers.flatMap { listOf(it.text, it.feedback) } } +
+            Coaching.all.flatMap { l -> listOf(l.title, l.goal) + l.steps.flatMap { stepTexts(it) } }
         for (t in texts) assertFalse(t, agree(t, 1).contains('{') || agree(t, 1).contains('}'))
     }
 
@@ -72,5 +75,32 @@ class ContentTest {
     fun phraseDuJourChangeChaqueJour() {
         val days = (0L until Mantras.all.size.toLong()).map { Mantras.ofDay(20000 + it) }
         assertEquals(Mantras.all.toSet(), days.toSet())
+    }
+
+    private fun stepTexts(s: Step): List<String> = when (s) {
+        is Step.Explain -> listOf(s.title, s.text) + s.points
+        is Step.Example -> s.lines + s.comment
+        is Step.Quiz -> s.options + s.question + s.explanation
+        is Step.Prepare -> s.suggestions + s.prompt
+        is Step.Rehearse -> s.checks + s.situation
+        is Step.Challenge -> listOf(s.text, s.tip)
+    }
+
+    @Test
+    fun leconsCompletes() {
+        assertEquals(Coaching.all.size, Coaching.all.map { it.id }.toSet().size)
+        for (l in Coaching.all) {
+            // Chaque leçon suit le même déroulé, et finit par un défi.
+            assertEquals(l.id, listOf(Step.Explain::class, Step.Example::class, Step.Quiz::class, Step.Prepare::class, Step.Rehearse::class, Step.Challenge::class),
+                l.steps.map { it::class })
+            for (q in l.steps.filterIsInstance<Step.Quiz>()) assertTrue(l.id, q.correct in q.options.indices)
+            for (p in l.steps.filterIsInstance<Step.Prepare>()) assertTrue(l.id, p.suggestions.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun fichesSocialesAvecVerdicts() {
+        for (a in Social.all) assertTrue(a.id, a.blocks.count { it is Block.Verdict } >= 3)
+        for (s in Cards.situations) assertTrue(s.id, Social.byId(Social.forSituation(s.id)) != null)
     }
 }

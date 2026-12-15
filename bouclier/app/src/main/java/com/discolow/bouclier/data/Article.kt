@@ -11,9 +11,11 @@ sealed class Block {
     class Avoid(val items: List<String>) : Block()
     /** Encadré : [important] = danger / loi, sinon conseil. */
     class Note(val text: String, val important: Boolean = false) : Block()
+    /** Une action et ce qu'en pensent les gens : [level] 0 = accepté, 1 = ça dépend, 2 = mal vu. */
+    class Verdict(val level: Int, val action: String, val why: String) : Block()
 }
 
-/** Une fiche (Comprendre, Répliquer ou Mes droits). */
+/** Une fiche (Comprendre, Répliquer, Mes droits ou La loi). */
 class Article(val id: String, val title: String, val summary: String, val blocks: List<Block>)
 
 class ArticleBuilder {
@@ -25,6 +27,9 @@ class ArticleBuilder {
     fun avoid(vararg items: String) { blocks.add(Block.Avoid(items.toList())) }
     fun tip(t: String) { blocks.add(Block.Note(t, false)) }
     fun warn(t: String) { blocks.add(Block.Note(t, true)) }
+    fun ok(action: String, why: String) { blocks.add(Block.Verdict(0, action, why)) }
+    fun depends(action: String, why: String) { blocks.add(Block.Verdict(1, action, why)) }
+    fun bad(action: String, why: String) { blocks.add(Block.Verdict(2, action, why)) }
 }
 
 fun article(id: String, title: String, summary: String, build: ArticleBuilder.() -> Unit) =

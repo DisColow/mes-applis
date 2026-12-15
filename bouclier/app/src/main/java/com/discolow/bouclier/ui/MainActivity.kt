@@ -118,7 +118,18 @@ class MainActivity : Activity() {
     @Deprecated("Remplacé par OnBackInvokedDispatcher à partir d'Android 13")
     override fun onBackPressed() = back()
 
+    /** Micro accordé (ou refusé) pour s'enregistrer pendant le coaching : on redessine l'écran. */
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_MIC) {
+            val ok = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            android.widget.Toast.makeText(this, if (ok) "Micro autorisé : appuie sur « Enregistrer »." else "Sans le micro, tu peux quand même t'entraîner à voix haute.", android.widget.Toast.LENGTH_LONG).show()
+            render()
+        }
+    }
+
     companion object {
+        const val REQUEST_MIC = 7
         const val ACTION_URGENCE = "com.discolow.bouclier.URGENCE"
     }
 }

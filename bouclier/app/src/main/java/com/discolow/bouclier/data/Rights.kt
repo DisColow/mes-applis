@@ -1,7 +1,7 @@
 package com.discolow.bouclier.data
 
 /**
- * « Mes droits » : ce que dit la loi française, en clair.
+ * « La loi » : ce que dit la loi française, en clair.
  * Informations générales, pas un avis juridique ; les montants sont des maximums prévus par les textes.
  */
 object Rights {

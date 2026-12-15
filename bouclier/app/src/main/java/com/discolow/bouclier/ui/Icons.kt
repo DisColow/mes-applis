@@ -16,7 +16,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** Les pictogrammes de l'appli, dessinés à la main (aucune police d'icônes nécessaire). */
-enum class Glyph { SHIELD, BOLT, EYE, BUBBLE, SCALES, TARGET, BOOK, STAR, GEAR, PHONE }
+enum class Glyph { SHIELD, BOLT, EYE, BUBBLE, SCALES, TARGET, BOOK, STAR, GEAR, PHONE, CHECK, HANDS, MIC }
 
 /** Tracé d'un bouclier dans un carré de 100 × 100. */
 fun shieldPath(scale: Float, dx: Float = 0f, dy: Float = 0f) = Path().apply {
@@ -113,6 +113,26 @@ fun drawGlyph(canvas: Canvas, g: Glyph, x: Float, y: Float, size: Float, ink: Pa
             }
             canvas.drawCircle(px(50f), py(50f), 28f * u, solid)
             canvas.drawCircle(px(50f), py(50f), 11f * u, Paint(solid).apply { color = 0x88000000.toInt() })
+        }
+        Glyph.CHECK -> canvas.drawPath(Path().apply {
+            moveTo(px(10f), py(52f)); lineTo(px(38f), py(80f)); lineTo(px(90f), py(22f))
+        }, Paint(stroke).apply { strokeWidth = 14f * u })
+        Glyph.HANDS -> {
+            // Deux bulles qui se répondent : ce qui se fait entre les gens.
+            canvas.drawPath(Path().apply {
+                addRoundRect(RectF(px(2f), py(6f), px(62f), py(52f)), 16f * u, 16f * u, Path.Direction.CW)
+                moveTo(px(14f), py(48f)); lineTo(px(10f), py(66f)); lineTo(px(30f), py(50f)); close()
+            }, solid)
+            canvas.drawPath(Path().apply {
+                addRoundRect(RectF(px(38f), py(40f), px(98f), py(86f)), 16f * u, 16f * u, Path.Direction.CW)
+                moveTo(px(86f), py(82f)); lineTo(px(90f), py(98f)); lineTo(px(70f), py(84f)); close()
+            }, Paint(solid).apply { alpha = 170 })
+        }
+        Glyph.MIC -> {
+            canvas.drawRoundRect(RectF(px(34f), py(2f), px(66f), py(62f)), 16f * u, 16f * u, solid)
+            canvas.drawArc(RectF(px(18f), py(26f), px(82f), py(76f)), 0f, 180f, false, stroke)
+            canvas.drawLine(px(50f), py(76f), px(50f), py(94f), stroke)
+            canvas.drawLine(px(32f), py(95f), px(68f), py(95f), stroke)
         }
         Glyph.PHONE -> canvas.drawPath(Path().apply {
             moveTo(px(22f), py(6f)); lineTo(px(38f), py(6f)); lineTo(px(46f), py(28f)); lineTo(px(34f), py(38f))

@@ -230,7 +230,7 @@ object Cards {
         Card("rumeur-signaler", "rumeur", "Faire remonter",
             "Des rumeurs circulent sur moi et ça me nuit. J'aimerais qu'on en parle.",
             "À un responsable, aux RH ou à une personne de confiance. Apporte tes notes.",
-            "Si on t'accuse faussement d'un fait précis, lis la fiche « Diffamation » dans Mes droits.",
+            "Si on t'accuse faussement d'un fait précis, lis la fiche « Diffamation » dans La loi.",
             "Au travail, l'employeur doit protéger la santé de ses salariés. Il ne peut agir que s'il est informé."),
 
         // ——— En ligne ———
@@ -274,7 +274,7 @@ object Cards {
         Card("repete-signaler", "repete", "Signaler officiellement",
             "Je veux signaler des faits de harcèlement. J'ai noté les dates et les témoins.",
             "Prépare ton carnet. Demande un rendez-vous, puis confirme par écrit ce qui a été dit.",
-            "Si rien ne change : main courante ou plainte (voir Mes droits).",
+            "Si rien ne change : main courante ou plainte (voir La loi).",
             "L'employeur a l'obligation de protéger ta santé. Un signalement écrit l'oblige à agir."),
 
         // ——— Menace ———
