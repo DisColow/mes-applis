@@ -34,6 +34,7 @@ import kotlin.concurrent.thread
  */
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
     private var url: String? = null
     private val pendingShared = mutableListOf<Uri>()
 
@@ -43,10 +44,9 @@ class MainActivity : Activity() {
         Host.activity = this
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val root = FrameLayout(this)
+        root = FrameLayout(this)
         root.setBackgroundColor(FOND)
-        web = WebView(this)
-        web.setBackgroundColor(FOND)
+        web = makeWeb()
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         // Android 15 affiche l'appli sous les barres du système : on laisse la place qu'il faut
@@ -63,59 +63,6 @@ class MainActivity : Activity() {
             WindowInsets.CONSUMED
         }
 
-        with(web.settings) {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            mediaPlaybackRequiresUserGesture = false
-            allowFileAccess = false
-            textZoom = 100
-            setSupportZoom(false)
-        }
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
-        web.webChromeClient = object : WebChromeClient() {
-            override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
-                AlertDialog.Builder(this@MainActivity).setMessage(message)
-                    .setPositiveButton("OK") { _, _ -> result.confirm() }
-                    .setOnCancelListener { result.confirm() }.show()
-                return true
-            }
-
-            override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
-                AlertDialog.Builder(this@MainActivity).setMessage(message)
-                    .setPositiveButton("OK") { _, _ -> result.confirm() }
-                    .setNegativeButton("Annuler") { _, _ -> result.cancel() }
-                    .setOnCancelListener { result.cancel() }.show()
-                return true
-            }
-
-            override fun onConsoleMessage(m: ConsoleMessage): Boolean {
-                Log.i("ClapWeb", "${m.message()} (${m.sourceId()}:${m.lineNumber()})")
-                return true
-            }
-        }
-        web.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val u = request.url
-                if (u.host == "127.0.0.1") return false
-                runCatching { startActivity(Intent(Intent.ACTION_VIEW, u)) }  // liens externes : navigateur
-                return true
-            }
-
-            // Si le moteur de la page plante (manque de mémoire…), on la recharge au lieu de
-            // fermer l'appli ; le montage est sauvegardé automatiquement.
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                Log.e("ClapWeb", "moteur de la page arrêté (plantage : ${detail.didCrash()})")
-                recreate()
-                return true
-            }
-
-            override fun onPageFinished(view: WebView, url: String) {
-                if (url.startsWith("http://127.0.0.1")) {
-                    flushShared()
-                    debugScript()
-                }
-            }
-        }
         web.loadDataWithBaseURL(null, SPLASH, "text/html", "utf-8", null)
 
         askPermissions()
@@ -125,6 +72,7 @@ class MainActivity : Activity() {
             if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
             val clap = Python.getInstance().getModule("clap.android")
             if (selftest != null && BuildConfig.DEBUG) {
+                if (!selftestStarted.compareAndSet(false, true)) return@thread  // activité recréée : déjà lancé
                 // Auto-test lancé par la CI : adb shell am start … --es selftest <dossier des fichiers de test>
                 val code = runCatching {
                     clap.callAttr("selftest", selftest, filesDir.absolutePath, applicationInfo.nativeLibraryDir).toInt()
@@ -148,6 +96,73 @@ class MainActivity : Activity() {
                 web.loadUrl(u)
             }
         }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun makeWeb(): WebView {
+        val w = WebView(this)
+        w.setBackgroundColor(FOND)
+        with(w.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            textZoom = 100
+            setSupportZoom(false)
+        }
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        w.webChromeClient = object : WebChromeClient() {
+            override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                AlertDialog.Builder(this@MainActivity).setMessage(message)
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setOnCancelListener { result.confirm() }.show()
+                return true
+            }
+
+            override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                AlertDialog.Builder(this@MainActivity).setMessage(message)
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setNegativeButton("Annuler") { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }.show()
+                return true
+            }
+
+            override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                Log.i("ClapWeb", "${m.message()} (${m.sourceId()}:${m.lineNumber()})")
+                return true
+            }
+        }
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val u = request.url
+                if (u.host == "127.0.0.1") return false
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, u)) }  // liens externes : navigateur
+                return true
+            }
+
+            // Si le moteur de la page plante (manque de mémoire…), on la recharge au lieu de
+            // fermer l'appli ; le montage est sauvegardé automatiquement.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.e("ClapWeb", "moteur de la page arrêté (plantage : ${detail.didCrash()}) : on le relance")
+                if (view === web) {
+                    root.removeView(web)
+                    web.destroy()
+                    web = makeWeb()
+                    root.addView(web, 0, FrameLayout.LayoutParams(-1, -1))
+                    val u = url
+                    if (u != null) web.loadUrl(u) else web.loadDataWithBaseURL(null, SPLASH, "text/html", "utf-8", null)
+                }
+                return true
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (url.startsWith("http://127.0.0.1")) {
+                    flushShared()
+                    debugScript()
+                }
+            }
+        }
+        return w
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -230,6 +245,7 @@ class MainActivity : Activity() {
 
     companion object {
         const val FOND = 0xFF111318.toInt()
+        private val selftestStarted = java.util.concurrent.atomic.AtomicBoolean(false)
         private const val SPLASH = """<html><body style="margin:0;background:#111318;color:#8b93a5;font:16px sans-serif;
             display:flex;align-items:center;justify-content:center;height:100vh">
             <div style="text-align:center"><div style="font-size:42px">🎬</div>Clap démarre…</div></body></html>"""
