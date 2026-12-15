@@ -108,7 +108,9 @@ L'étoile garde la carte dans « Mes phrases » ; « Qu'est-ce que j'ai le droit
 « Mes droits » qui correspond à la situation ; « Noter ce qui s'est passé » ouvre le carnet avec la
 situation déjà choisie.
 
-12 situations, 57 cartes : insulte, moquerie, humiliation devant les autres, coupé ou ignoré, on profite
+14 situations, 65 cartes, pour le travail comme pour le quotidien : insulte, moquerie, **un inconnu qui
+m'agresse dans la rue** (ou dans les transports), **un proche qui me rabaisse** (parent, frère, sœur,
+conjoint), humiliation devant les autres, coupé ou ignoré, on profite
 de moi, pression ou chantage, « c'est ta faute » / « t'es trop susceptible », rumeurs, attaque en ligne,
 harcèlement qui dure, et deux situations **danger** (menace, contact physique) qui affichent en haut
 les boutons **Appeler le 17**, **SMS au 114** et **112**.
@@ -117,13 +119,23 @@ les boutons **Appeler le 17**, **SMS au 114** et **112**.
 |---|---|---|---|
 | <img src="docs/urgence.png" width="200"> | <img src="docs/carte.png" width="200"> | <img src="docs/carte-danger.png" width="200"> | <img src="docs/carte-sombre.png" width="200"> |
 
+Dans la rue, la priorité est la sécurité : continuer son chemin, une phrase en passant sans s'arrêter,
+changer de wagon, prendre les gens à témoin, le 3117 dans les transports. En famille : poser une limite,
+fermer un sujet (célibat, travail, poids…), rappeler qu'on est adulte, quitter la table calmement, en
+reparler à deux plus tard.
+
+| Un inconnu dans la rue | Un proche me rabaisse |
+|---|---|
+| <img src="docs/carte-rue.png" width="260"> | <img src="docs/carte-famille.png" width="260"> |
+
 **Raccourci :** appui long sur l'icône de Panache → « Urgence ». On peut le faire glisser sur l'écran
 d'accueil pour avoir le bouton à un geste.
 
-### Coaching guidé (8 leçons)
+### Coaching guidé (10 leçons)
 
 Un vrai parcours d'entraînement, à suivre dans l'ordre : **Dire non**, **Ne pas rire**, **Nommer les faits**,
-**Le brouillard**, **La repartie**, **Devant les autres**, **Revenir après coup**, **La limite avec conséquence**.
+**Le brouillard**, **La repartie**, **Devant les autres**, **Revenir après coup**, **La limite avec conséquence**,
+**En famille**, **Face à un inconnu**.
 Chaque leçon se déroule en 6 étapes :
 
 1. **Comprendre** : l'explication et les points à retenir ;
@@ -137,7 +149,7 @@ Chaque leçon se déroule en 6 étapes :
    du parcours avec « Je l'ai fait » / « Pas encore ».
 
 À la fin, la phrase peut être gardée dans « Mes phrases ». La carte « Coaching guidé » de l'accueil montre
-la progression et la prochaine leçon. Les **mises en situation** (12 quiz) restent accessibles depuis le parcours.
+la progression et la prochaine leçon. Les **mises en situation** (16 quiz) restent accessibles depuis le parcours.
 
 | Parcours | 1. Comprendre | 2. Exemple | 3. Question |
 |---|---|---|---|
@@ -175,18 +187,23 @@ inconnu dans la rue (l'indifférence). Le meilleur score de chaque niveau est ga
 |---|---|---|---|
 | <img src="docs/repartie-2-reflexe.png" width="200"> | <img src="docs/repartie-temps-ecoule.png" width="200"> | <img src="docs/repartie-3-revelation.png" width="200"> | <img src="docs/repartie-bilan.png" width="200"> |
 
-### Mes droits : ce qui est socialement acceptable (10 fiches)
+### Mes droits : ce qui est socialement acceptable (12 fiches)
 
 Pas la loi, mais **ce qu'on a le droit de faire aux yeux des autres** quand on se défend. Chaque action a un
 verdict : **Accepté**, **Ça dépend** (et de quoi) ou **Mal vu**, avec l'explication. Fiches : ce qui est
 toujours accepté, répondre du tac au tac (la repartie, avec des répliques prêtes), hausser le ton,
-rendre la pareille, prendre ses distances, en parler au chef (est-ce « balancer » ?), répondre devant les
-autres, selon la personne en face (ami, chef, famille, inconnu), défendre son honneur et garder la face,
+rendre la pareille, prendre ses distances (amis, famille, travail), en parler à quelqu'un (est-ce
+« balancer » ?), répondre devant les autres, selon la personne en face (ami, chef, famille, inconnu),
+**face à un inconnu dans la rue**, **en famille**, défendre son honneur et garder la face,
 faut-il s'excuser.
 
 | Mes droits | Fiche « La repartie » | Fiche « Prendre ses distances » |
 |---|---|---|
 | <img src="docs/mes-droits.png" width="240"> | <img src="docs/fiche-repartie.png" width="240"> | <img src="docs/fiche-distance.png" width="240"> |
+
+| En famille | Face à un inconnu dans la rue |
+|---|---|
+| <img src="docs/fiche-famille.png" width="260"> | <img src="docs/fiche-rue.png" width="260"> |
 
 ### Comprendre (13 fiches)
 
@@ -218,7 +235,7 @@ plainte pas à pas, autisme / handicap et discrimination, numéros utiles. Chaqu
 |---|---|
 | <img src="docs/droits.png" width="260"> | <img src="docs/fiche-legitime-defense.png" width="260"> |
 
-### Mises en situation (12 quiz)
+### Mises en situation (16 quiz)
 
 Pour chaque situation (travail, famille, amis, en ligne, rue…), trois réponses : une trop passive, une
 trop agressive et une affirmée. On choisit, puis chaque réponse est expliquée. Certaines situations

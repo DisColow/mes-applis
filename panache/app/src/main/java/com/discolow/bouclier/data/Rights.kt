@@ -134,6 +134,8 @@ object Rights {
                 "17 — Police ou gendarmerie, en cas de danger immédiat.",
                 "112 — Numéro d'urgence européen, depuis n'importe quel téléphone.",
                 "114 — Urgence par SMS, si tu ne peux pas parler (surcharge, mutisme, danger si on t'entend).",
+                "3117 (ou SMS au 31177) — Sûreté dans les trains, le métro et le RER : si on t'agresse ou te suit dans les transports.",
+                "3919 — Violences dans le couple ou la famille (gratuit, anonyme, 24 h/24).",
                 "116 006 — France Victimes : aide gratuite aux victimes, tous les jours.",
                 "3018 — Cyberharcèlement et violences en ligne (gratuit, anonyme), surtout pour les jeunes.",
                 "3020 — Harcèlement à l'école.",

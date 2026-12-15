@@ -65,6 +65,26 @@ object Training {
             Answer("Tu vas le voir : « Hier, tu m'as traité{e} de “gogol”. Je n'ai pas réagi, mais je ne l'accepte pas. Ne recommence pas. »", Style.ASSERTIVE, "Revenir après coup, calme et préparé{e}, est très efficace. Note aussi la date : une injure liée au handicap peut être signalée."),
             Answer("Tu écris un mot insultant sur sa porte.", Style.AGGRESSIVE, "Une injure écrite et visible de tous est punie, et te met en tort."),
         )),
+        Scenario("rue-insulte", "Dans la rue", "Tu marches dans la rue. Un homme assis sur un banc te lance en passant : « Eh, le débile ! » Ses amis rigolent.", listOf(
+            Answer("Tu t'arrêtes devant eux : « Répète un peu, pour voir ? »", Style.AGGRESSIVE, "Avec des inconnus en groupe, s'arrêter pour les défier, c'est risquer la bagarre. Ton honneur n'est pas en jeu : ils ne te connaissent pas."),
+            Answer("Tu continues ton chemin, au même rythme, la tête droite.", Style.ASSERTIVE, "C'est la bonne réponse face à des inconnus : pas de précédent à éviter, et ta sécurité passe avant tout. Ce sont eux qui ont l'air bêtes."),
+            Answer("Tu baisses la tête, tu changes de trottoir en courant et tu rumines toute la journée.", Style.PASSIVE, "Partir était une bonne idée, mais pas en te sentant coupable. Tu n'as rien fait de mal. Respire, et note-le si ça t'aide à tourner la page."),
+        )),
+        Scenario("rue-metro", "Dans le métro", "Un passager te fixe et se moque à voix haute de ta façon de bouger. Il continue station après station.", listOf(
+            Answer("Tu changes de wagon ou tu te rapproches d'autres voyageurs. S'il te suit, tu appelles le 3117.", Style.ASSERTIVE, "Tu lui retires ton attention et tu te protèges. Changer de place n'est pas céder : c'est du bon sens."),
+            Answer("Tu restes figé{e} à ta place jusqu'à ton arrêt, en espérant qu'il se lasse.", Style.PASSIVE, "Tu as le droit de bouger. Rester exposé{e} longtemps à quelqu'un qui te vise est épuisant, et rien ne t'y oblige."),
+            Answer("Tu te lèves et tu le pousses pour qu'il se taise.", Style.AGGRESSIVE, "Le geste physique te mettrait en tort devant tous les témoins, et peut tourner très mal."),
+        )),
+        Scenario("famille-repas", "En famille", "Au repas de famille, ton oncle lance devant tout le monde : « Alors, toujours pas de travail ? À ton âge, il serait temps de te bouger ! »", listOf(
+            Answer("Tu ne dis rien, tu fixes ton assiette, et tu te sens mal le reste du repas.", Style.PASSIVE, "Ton silence peut être lu comme « il a raison ». Et il recommencera au prochain repas."),
+            Answer("« Je ne veux pas parler de ça aujourd'hui. Et toi, ton jardin, ça pousse ? »", Style.ASSERTIVE, "Tu fermes le sujet calmement et tu relances ailleurs. Personne ne perd la face, et ta limite est posée."),
+            Answer("« Et toi, à ton âge, toujours aussi lourd ? »", Style.AGGRESSIVE, "La pique fait rire un instant, mais tout le repas risque de tourner au conflit, et on retiendra ta réplique."),
+        )),
+        Scenario("famille-parent", "En famille", "Ta mère dit, devant ta sœur : « Laisse, je vais le faire, toi tu vas encore tout rater. » Elle te prend la tâche des mains.", listOf(
+            Answer("« Je sais que tu veux m'aider. Mais je suis adulte, je préfère le faire moi-même. »", Style.ASSERTIVE, "Tu reconnais son intention et tu affirmes ta place. C'est ferme sans être blessant."),
+            Answer("Tu la laisses faire : de toute façon, elle a sûrement raison.", Style.PASSIVE, "Laisser faire confirme l'idée que tu n'es pas capable. Et tu n'apprends pas à le faire."),
+            Answer("« Tu m'as toujours pris{e} pour un{e} incapable, c'est toi le problème ! »", Style.AGGRESSIVE, "Ressortir tout le passé transforme une remarque en dispute générale. Un sujet à la fois, calmement, marche mieux."),
+        )),
         Scenario("ami", "Entre amis", "Un ami proche te taquine sur ton amour des trains. Tu lui dis que ça te gêne. Il répond : « Ah pardon, je ne savais pas, j'arrête. »", listOf(
             Answer("« Merci. »", Style.ASSERTIVE, "C'était une taquinerie amicale : il a arrêté dès que tu l'as dit. Pas besoin d'aller plus loin."),
             Answer("« Tu le fais exprès pour m'humilier. »", Style.AGGRESSIVE, "Il a montré sa bonne foi en s'excusant. Répondre comme à une attaque risquerait d'abîmer l'amitié."),
@@ -90,6 +110,8 @@ object Mantras {
         "Tu as le droit de demander : « Tu veux dire quoi ? »",
         "Tu as le droit de prendre du temps avant de répondre.",
         "La gentillesse n'oblige à rien.",
+        "Être de ta famille ne donne pas tous les droits.",
+        "Face à un inconnu, rentrer tranquille, c'est gagner.",
         "Un non accepté avec le sourire, c'est aussi du panache.",
         "Tu as le droit de demander : « Tu en as envie aussi ? »",
         "Oser, c'est déjà réussir. La réponse lui appartient.",

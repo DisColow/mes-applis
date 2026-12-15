@@ -167,7 +167,7 @@ object Coaching {
             Step.Explain("Quand ça recommence", "Si une personne continue après un premier « stop », il faut monter d'une marche : décrire, dire ce que tu demandes, et annoncer une conséquence réaliste. Puis tenir parole.", listOf(
                 "Faits : « Depuis deux semaines, tu… »",
                 "Demande : « Je te demande d'arrêter. »",
-                "Conséquence : « Si ça continue, j'en parlerai à [responsable]. »",
+                "Conséquence : « Si ça continue, j'en parlerai à [quelqu'un]. » ou « je partirai ».",
                 "Une conséquence que tu peux vraiment appliquer (pas de menace).",
             )),
             Step.Example("Exemple", listOf("Depuis deux semaines, tu imites ma voix quand je parle au téléphone. Je te demande d'arrêter. Si ça continue, j'en parlerai à Claire.", "— T'es pas drôle…", "J'ai dit ce que j'avais à dire."), "La conséquence est réaliste et légitime : ce n'est pas une menace, c'est une information."),
@@ -176,9 +176,48 @@ object Coaching {
                 "« Si ça continue, j'en parlerai à notre responsable. »",
                 "« Si tu recommences, je raconte à tout le monde ce que tu m'as dit sur Paul. »",
             ), 1, "La 1 est une menace floue, la 3 du chantage : les deux se retourneraient contre toi. La 2 est claire, légitime, et applicable."),
-            Step.Prepare("Écris ta phrase complète (faits + demande + conséquence) :", listOf("Depuis [date], tu [faits]. Je te demande d'arrêter. Si ça continue, j'en parlerai à [responsable].", "C'est la troisième fois que tu [faits]. Je ne l'accepte pas. La prochaine fois, je le signale.")),
+            Step.Prepare("Écris ta phrase complète (faits + demande + conséquence) :", listOf("Depuis [date], tu [faits]. Je te demande d'arrêter. Si ça continue, j'en parlerai à [quelqu'un].",
+                "Chaque fois que tu [faits], je partirai. Je te le dis maintenant pour que ce soit clair.", "C'est la troisième fois que tu [faits]. Je ne l'accepte pas. La prochaine fois, je le signale.")),
             Step.Rehearse("La même personne recommence pour la troisième fois.", VOICE),
             Step.Challenge("Si une situation se répète en ce moment, dis ta phrase à la personne (ou envoie-la par écrit), et note-la dans le carnet.", "Si ça recommence, applique la conséquence : c'est ce qui rend ta parole crédible la prochaine fois."),
+        )),
+        Lesson("famille", "En famille", "Poser une limite à un proche, sans casser la relation.", listOf(
+            Step.Explain("Les gens qu'on aime aussi", "En famille, les remarques blessantes passent souvent pour « normales » : on se connaît, on se dit tout, c'est « pour ton bien ». Mais tu as le droit de poser des limites, même à tes parents. Le secret : rester calme, ne traiter qu'un sujet à la fois, et reparler à deux quand c'est important.", listOf(
+                "Sur le moment : une phrase courte, ou fermer le sujet.",
+                "Si ça monte : « Je vais prendre l'air cinq minutes. »",
+                "Plus tard, à deux : les faits, ce que ça t'a fait, ce que tu demandes.",
+            )),
+            Step.Example("Exemple", listOf("— Toujours célibataire ? Faudrait peut-être faire un effort, hein !", "Je ne veux pas parler de ça. Et toi, ta nouvelle voiture, ça roule ?", "— Oh là là, on peut plus rien te dire…", "Si, plein de choses. Mais pas ça."), "Il ferme le sujet, relance ailleurs, puis tient sa limite avec calme et un peu d'humour."),
+            Step.Quiz("Ton père te dit devant ta famille : « De toute façon, toi, t'as jamais su te débrouiller. » Que fais-tu ?", listOf(
+                "Tu ressors tout ce qu'il t'a fait depuis ton enfance.",
+                "« Je n'aime pas quand tu me parles comme ça. » Puis, plus tard, tu lui en parles à deux.",
+                "Tu ne dis rien et tu ne vas plus aux repas sans prévenir.",
+            ), 1, "Tout ressortir transforme le repas en procès. Disparaître sans rien dire ne règle rien. Une phrase calme sur le moment, puis une vraie discussion à deux : c'est ce qui change les choses."),
+            Step.Prepare("Ta phrase pour un proche qui te rabaisse :", listOf("Je n'aime pas quand tu me parles comme ça.", "Je ne veux pas parler de ça. Parlons d'autre chose.", "Je sais que tu t'inquiètes. Mais je suis adulte, c'est à moi de décider.")),
+            Step.Rehearse("Un proche te fait une remarque blessante pendant un repas de famille.", VOICE),
+            Step.Challenge("Choisis un sujet que tu ne veux plus entendre en famille, et prépare ta phrase pour le fermer. Utilise-la à la prochaine occasion.", "Tu peux prévenir à l'avance un proche qui te soutient : il pourra t'aider à changer de sujet."),
+        )),
+
+        Lesson("rue", "Face à un inconnu", "Dans la rue ou les transports : garder ta dignité et ta sécurité.", listOf(
+            Step.Explain("Les règles changent", "Avec un collègue ou un proche, ne rien dire crée un précédent. Avec un inconnu, non : tu ne le reverras sans doute jamais. Ta priorité, c'est ta sécurité. Ne pas répondre n'est pas perdre : c'est lui qui reste seul avec son insulte.", listOf(
+                "Continue ton chemin, au même rythme, tête droite.",
+                "Si tu veux répondre : une phrase courte, sans t'arrêter.",
+                "S'il insiste ou te suit : va vers du monde, demande de l'aide, 17 ou 3117.",
+            )),
+            Step.Example("Exemple", listOf("— Eh, t'as vu ta dégaine ?", "Bonne journée à vous aussi.", "(Il continue de marcher, sans se retourner.)"), "Une phrase polie, sans s'arrêter. L'insulte tombe à plat, et la scène est finie."),
+            Step.Quiz("Dans le bus, quelqu'un t'insulte et se rapproche de toi. Que fais-tu ?", listOf(
+                "Tu lui demandes ce qu'il a contre toi, pour comprendre.",
+                "Tu te lèves et tu vas vers le conducteur ou d'autres voyageurs.",
+                "Tu l'insultes à ton tour pour lui montrer que tu n'as pas peur.",
+            ), 1, "Discuter ou insulter en retour fait monter la tension avec quelqu'un dont tu ne connais pas les réactions. S'éloigner vers d'autres personnes te protège : ce n'est pas une défaite."),
+            Step.Prepare("Ta phrase à dire en passant (ou choisis de ne rien dire) :", listOf("Bonne journée à vous aussi.", "(Je continue mon chemin sans rien dire.)", "Vous avez entendu ? Cette personne vient de m'insulter.")),
+            Step.Rehearse("Un inconnu t'insulte en passant. Tu dis ta phrase en marchant, sans t'arrêter.", listOf(
+                "Je n'ai pas ralenti.",
+                "Ma voix était neutre, sans colère.",
+                "Je n'ai pas regardé la personne longtemps.",
+                "J'ai gardé la tête droite et les épaules détendues.",
+            )),
+            Step.Challenge("Pendant une semaine, entraîne-toi à marcher « tête droite » dans la rue : regard devant, épaules relâchées, pas régulier.", "Une démarche assurée attire moins les provocations. Et si ça arrive, ton corps sera déjà dans la bonne posture."),
         )),
     )
 

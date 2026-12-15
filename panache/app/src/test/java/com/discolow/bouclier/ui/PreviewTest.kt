@@ -235,6 +235,14 @@ class PreviewTest {
 
     @Test fun drillBilan() = drill("repartie-bilan", DrillLevel.DISCOVERY) { d -> d.index = 8; d.score = 7 }
 
+    @Test fun carteRue() { store(); screen("carte-rue") { a -> a.go(CardScreen("rue", Cards.byId("rue-phrase"))) } }
+
+    @Test fun carteFamille() { store(); screen("carte-famille") { a -> a.go(CardScreen("famille", Cards.byId("famille-sujet"))) } }
+
+    @Test fun ficheFamille() { store(); screen("fiche-famille", 7000) { a -> a.go(ArticleScreen(Kind.SOCIAL, "famille")) } }
+
+    @Test fun ficheRue() { store(); screen("fiche-rue", 7000) { a -> a.go(ArticleScreen(Kind.SOCIAL, "rue")) } }
+
     // ——— Séduction ———
 
     @Test fun seduction() {

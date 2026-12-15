@@ -106,6 +106,18 @@ class ContentTest {
     }
 
     @Test
+    fun quotidienPasQueLeTravail() {
+        // La défense couvre aussi la rue et la famille : situations, fiches, entraînement, leçons.
+        for (id in listOf("rue", "famille")) {
+            assertTrue(id, Cards.of(id).size >= 4)
+            assertTrue(id, Social.byId(Social.forSituation(id))?.id == id)
+            assertTrue(id, Coaching.byId(id) != null)
+        }
+        assertTrue(Training.all.count { it.place.startsWith("En famille") } >= 2)
+        assertTrue(Training.all.count { it.place.startsWith("Dans la rue") || it.place.startsWith("Dans le métro") } >= 2)
+    }
+
+    @Test
     fun seduction() {
         // Les situations séduction sont à part, et chacune renvoie vers une fiche qui existe.
         assertTrue(Cards.defense.none { it.flirt })

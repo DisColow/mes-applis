@@ -70,6 +70,10 @@ object Social {
             ok("Voir moins quelqu'un, ne plus l'inviter", "Tu choisis tes fréquentations. Personne ne peut t'obliger à être ami avec quelqu'un.")
             ok("Dire « Je préfère qu'on prenne de la distance »", "Clair et respectueux.")
             depends("Bloquer sur les réseaux sans prévenir", "Accepté si la personne t'a attaqué{e}. Pour une simple dispute, certains le vivront comme une punition.")
+            h("En famille")
+            ok("Espacer les visites, raccourcir les repas", "Tu as le droit de voir ta famille moins souvent ou moins longtemps si elle te blesse. « Je passerai pour le dessert » est une phrase acceptée.")
+            ok("Voir un proche seul plutôt qu'en grand groupe", "Beaucoup de remarques arrivent devant les autres. Un tête-à-tête est souvent plus calme.")
+            depends("Couper complètement les ponts", "C'est un choix grave, que l'entourage comprend surtout après des violences ou un mépris qui dure. Pour une dispute, il vaut mieux d'abord poser des limites.")
             h("Au travail ou à l'école")
             ok("Garder une relation « strictement professionnelle »", "Bonjour, travail, au revoir. C'est une distance polie, que tout le monde comprend.")
             ok("Ne plus rendre de services en dehors de ton poste", "Tu fais ton travail, pas le sien.")
@@ -77,12 +81,14 @@ object Social {
             bad("Refuser de travailler avec lui", "Ça peut t'être reproché comme une faute. Parles-en plutôt à ton responsable.")
         },
 
-        article("signaler", "En parler au chef, aux autres", "Est-ce que c'est « balancer » ? Pas toujours.") {
-            p("Beaucoup de gens ont peur de passer pour une « balance » ou un « rapporteur ». Voici comment c'est perçu en général.")
+        article("signaler", "En parler à quelqu'un", "À un proche, à un responsable, à la police : est-ce que c'est « balancer » ? Pas toujours.") {
+            p("Beaucoup de gens ont peur de passer pour une « balance » ou un « rapporteur », ou de « faire des histoires » dans la famille. Voici comment c'est perçu en général.")
             ok("Signaler quelque chose qui se répète", "Après plusieurs fois, ou après avoir demandé d'arrêter, c'est vu comme légitime.")
             ok("Signaler tout de suite une menace, un geste physique, une insulte grave", "Pas besoin d'essayer de régler ça seul{e}. Personne ne te le reprochera.")
             depends("Signaler une petite remarque, la première fois", "Certains trouveront que c'est « trop ». En général, on essaie d'abord de régler directement (« Je ne trouve pas ça drôle »), puis on signale si ça continue.")
-            ok("En parler à un ou deux collègues de confiance", "Normal : on cherche du soutien et un avis.")
+            ok("En parler à un ou deux proches de confiance", "Un ami, un frère, une collègue : chercher du soutien et un avis est normal.")
+            ok("En famille, demander l'appui d'un autre proche", "« Tu as remarqué comment papa me parle ? Tu pourrais m'aider à lui dire ? » Ce n'est pas monter les gens les uns contre les autres.")
+            ok("Après une agression dans la rue, prévenir la police ou porter plainte", "Même contre un inconnu, même pour une insulte grave : personne ne te le reprochera.")
             bad("En parler à tout le monde, faire campagne contre lui", "Ça ressemble à une rumeur, et peut se retourner contre toi.")
             tip("Une phrase qui évite l'effet « rapporteur » : « J'ai déjà essayé de régler ça directement avec lui, mais ça continue. » Elle montre que tu as d'abord été de bonne foi.")
         },
@@ -108,8 +114,35 @@ object Social {
             ok("Dire « Je n'aime pas quand tu dis ça »", "Tu as le droit de poser des limites même aux gens que tu aimes.")
             depends("Quitter un repas de famille", "Accepté si tu le fais calmement (« Je vais prendre l'air »). Une sortie fracassante crée un conflit durable.")
             h("Un inconnu")
-            ok("Ne pas répondre et continuer ton chemin", "Avec un inconnu, il n'y a pas de précédent à éviter. Personne ne pensera que tu as « perdu ».")
+            ok("Ne pas répondre et continuer ton chemin", "Avec un inconnu, il n'y a pas de précédent à éviter. Personne ne pensera que tu as « perdu ». Voir la fiche « Face à un inconnu dans la rue ».")
             bad("Le suivre ou lui demander des comptes", "Avec un inconnu, tu ne sais pas comment il peut réagir. Ce n'est pas socialement attendu, et c'est risqué.")
+        },
+
+        article("rue", "Face à un inconnu dans la rue", "Un passant m'insulte ou me provoque : ai-je le droit de ne rien dire ? De répondre ?") {
+            p("Dans la rue ou les transports, les règles changent. Avec un collègue ou un proche, ne rien dire peut créer un précédent. Avec un inconnu, il n'y a pas de « prochaine fois » : ta priorité est ta sécurité, pas de gagner l'échange.")
+            ok("Ne rien répondre et continuer ton chemin", "C'est ce que font la plupart des gens, et personne ne pense que tu as « perdu ». Celui qui insulte un inconnu passe pour le problème.")
+            ok("Une phrase courte en passant, sans t'arrêter", "« Bonne journée à vous aussi. » Tu montres que ça ne t'atteint pas, sans ouvrir de dispute.")
+            ok("Changer de trottoir, de place, de wagon", "Ce n'est pas de la lâcheté, c'est du bon sens. Tout le monde le comprend.")
+            ok("Demander de l'aide aux gens autour", "« Vous avez entendu ? » ou « Je peux rester près de vous ? » : les gens trouvent ça normal et aident souvent.")
+            ok("Appeler le 17, ou le 3117 dans les transports", "En cas de menace ou s'il te suit, c'est exactement ce qu'il faut faire.")
+            depends("Répondre par une repartie", "Avec quelqu'un qui plaisante lourdement, ça peut passer. Avec quelqu'un d'agressif, ivre ou en groupe, ça risque de faire monter la tension.")
+            bad("T'arrêter pour discuter, lui demander des comptes", "Tu ne sais pas qui il est ni comment il peut réagir. Personne n'attend ça de toi.")
+            bad("L'insulter en retour, le suivre, le toucher", "C'est là que les bagarres commencent, et tu pourrais te retrouver en tort.")
+            tip("Ton honneur n'est pas en jeu face à un inconnu : il ne te connaît pas, et tu ne le reverras pas. Rentrer chez toi tranquille, c'est gagner.")
+        },
+
+        article("famille", "En famille", "Ai-je le droit de répondre à mes parents, de refuser un sujet, de partir d'un repas ?") {
+            p("En famille, on se parle souvent plus durement qu'ailleurs, et les vieilles habitudes durent : le « petit dernier », celui qui est « bizarre », celui qui « ne fait rien de sa vie ». Tu as le droit de poser des limites, même aux gens que tu aimes et qui t'aiment.")
+            ok("Dire « Je n'aime pas quand tu me parles comme ça »", "C'est une limite claire et respectueuse. Être de la famille ne donne pas tous les droits.")
+            ok("Refuser un sujet : célibat, travail, poids, diagnostic", "« Je ne veux pas parler de ça » est accepté, surtout si tu enchaînes sur autre chose.")
+            ok("Rappeler que tu es adulte", "« Je sais que tu t'inquiètes, mais c'est à moi de décider. » Ferme et gentil à la fois.")
+            ok("Quitter la pièce calmement quelques minutes", "« Je vais prendre l'air » : tout le monde le comprend, et ça évite la dispute.")
+            ok("En reparler plus tard, à deux", "C'est souvent là que les choses changent vraiment : sans public, à tête reposée.")
+            depends("Répondre devant toute la famille", "Une phrase courte et calme, oui. Un règlement de comptes à table, c'est ce dont on se souviendra pendant des années.")
+            depends("Répondre par l'humour à un oncle ou un grand-parent", "Ça marche avec ceux qui taquinent. Avec ceux qui sont très attachés au respect des aînés, préfère une phrase calme et sérieuse.")
+            bad("Ressortir tous les vieux reproches d'un coup", "La discussion devient un procès et plus personne n'écoute. Un sujet à la fois.")
+            bad("Crier, claquer les portes, insulter", "Même si tu as raison sur le fond, on retiendra ta réaction, et on dira que « c'est toi le problème ».")
+            tip("Si un proche te frappe, te menace ou t'humilie sans cesse, ce n'est plus une dispute de famille : c'est de la violence. Tu peux en parler à ton médecin, appeler le 3919 (violences conjugales) ou le 17.")
         },
 
         article("honneur", "Défendre son honneur, garder la face", "Ce qui fait que les autres te respectent après une attaque.") {
@@ -117,7 +150,7 @@ object Social {
             h("Ce qui fait gagner le respect")
             ok("Une réponse courte et calme, puis passer à autre chose", "Ça montre que l'attaque ne t'a pas déstabilisé{e}.")
             ok("Une réplique bien placée (repartie)", "Très valorisé : tu montres de l'assurance et de l'esprit.")
-            ok("Tenir ce que tu annonces", "Si tu dis « la prochaine fois, j'en parle au chef », fais-le. Ta parole prend du poids.")
+            ok("Tenir ce que tu annonces", "Si tu dis « la prochaine fois, je pars » ou « j'en parle à quelqu'un », fais-le. Ta parole prend du poids.")
             ok("Revenir dessus plus tard, calmement", "Ça montre que tu n'oublies pas et que tu te respectes.")
             h("Ce qui fait perdre la face")
             bad("Rire avec ceux qui se moquent de toi", "Le groupe comprend que tu acceptes d'être la cible.")
@@ -139,6 +172,8 @@ object Social {
 
     /** La fiche à ouvrir depuis une carte d'urgence (« Qu'ai-je le droit de faire ? »). */
     fun forSituation(situation: String) = when (situation) {
+        "rue" -> "rue"
+        "famille" -> "famille"
         "insulte", "pression", "retournement" -> "colere"
         "moquerie" -> "repartie"
         "public", "coupe" -> "public"
