@@ -1308,7 +1308,10 @@ function renderTimeline() {
   const labels = $("#tlLabels");
   labels.innerHTML = "";
   for (const [k, name, col] of [["text", "Textes", "var(--texte)"], ["overlay", "Superpositions", "var(--overlay)"], ["main", "Vidéo", "var(--video)"], ["music", "Son", "var(--audio)"]]) {
-    const d = el("div", "lab", `<span class="tn"><i style="background:${col}"></i>${name}</span>`);
+    // Sur téléphone, la colonne est étroite : nom court pour les superpositions.
+    const shown = k === "overlay" && document.body.classList.contains("mobile") ? "Superpos." : name;
+    const d = el("div", "lab", `<span class="tn"><i style="background:${col}"></i><b>${shown}</b></span>`);
+    d.title = name;
     d.style.height = L[k].h + "px";
     const tk = { main: "video", music: "music" }[k];
     if (tk) {

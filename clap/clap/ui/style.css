@@ -391,6 +391,11 @@ body.mobile .timeline { grid-template-columns: 78px minmax(0, 1fr); }
 body.mobile .tl-labels div { padding: 0 6px; font-size: 11px; }
 body.mobile .tl-labels .tv input { width: 38px; }
 body.mobile .tl-labels .pct { display: none; }
+/* En-têtes de pistes : le bouton 🔊 reste petit (sinon l'en-tête déborde sur la piste suivante). */
+body.mobile .tl-labels .lab { overflow: hidden; gap: 1px; }
+body.mobile .tl-labels .tmute { min-height: 0; height: 18px; line-height: 16px; padding: 0 2px; }
+body.mobile .tl-labels .tv input { height: 16px; margin: 0; }
+.tl-labels .tn b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 body.mobile .ruler, body.mobile .clip.sel, body.mobile #ovLayer .ov, body.mobile .playhead { touch-action: none; }
 body.mobile .clip .h { width: 22px; display: none; }
 body.mobile .clip.sel .h { display: block; background: rgba(245,184,61,.55); }
