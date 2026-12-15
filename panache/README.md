@@ -14,7 +14,9 @@ défis pour la vraie vie. Le bouton **Urgence** sort une carte avec la phrase à
 **Séduire.** Un **coach séduction** respectueux : lire les signes d'intérêt (et de désintérêt), aborder
 **une femme à qui on plaît** ou **une inconnue dans la rue**, faire un compliment, flirter un peu,
 proposer un rendez-vous, recevoir un non, demander avant un geste. Avec un **Coup de pouce** (une carte
-pour le moment présent), des fiches, un parcours de 9 leçons et des mises en situation. Aucune technique de
+pour le moment présent), des fiches, un parcours de 9 leçons et des mises en situation. Un espace
+**Applis de rencontre** aide à écrire son profil, **relit tes messages avant l'envoi** et apprend à repérer
+les arnaques. Aucune technique de
 manipulation : la règle d'or est qu'elle doit toujours pouvoir dire non et partir facilement.
 
 Rien ne quitte le téléphone : pas de compte, pas d'internet. Seule autorisation, facultative : le micro,
@@ -89,12 +91,41 @@ proposition précise à un ami…). Les mises en situation classent chaque répo
 |---|---|---|---|
 | <img src="docs/coaching-seduction.png" width="200"> | <img src="docs/lecon-seduction-exemple.png" width="200"> | <img src="docs/lecon-seduction-question.png" width="200"> | <img src="docs/situation-seduction.png" width="200"> |
 
+### Applis de rencontre
+
+Depuis l'espace séduction, la carte violette « Applis de rencontre ». L'écrit est souvent un avantage pour
+une personne autiste : on y prend le temps de répondre. L'espace contient :
+
+- **Relire mon message** : tu écris ou colles ton brouillon, tu choisis le moment (premier message, en
+  conversation, relance, proposer de se voir), et Panache te dit ce qui risque de coincer : trop général
+  (« salut ça va ? »), pas de question, trop long, compliment physique, majuscules, « !!! », reproche sur
+  un silence, contenu sexuel, argent, rendez-vous chez soi… Pour une proposition de rendez-vous, il vérifie
+  qu'il y a un moment précis, une activité simple et une porte de sortie. Verdict : *prêt à envoyer*,
+  *à retoucher un peu* ou *à ne pas envoyer tel quel*. Tout se passe dans le téléphone.
+- **Écrire mon profil** : quatre questions (ce que tu aimes faire, un trait de caractère, ce que tu
+  cherches, une question pour qu'elle t'écrive), avec des exemples à toucher. Le texte se construit en
+  direct, prêt à copier.
+- **9 fiches** : bien démarrer, les photos, ton texte de profil (et parler ou non de ton autisme), le
+  premier message, faire vivre la conversation (« répondre, partager, relancer »), passer au rendez-vous,
+  silences et ghosting, arnaques et faux profils (sextorsion : 3018, Pharos, Info Escroqueries), garder le moral.
+- **8 mises en situation** : un nouveau match, une réponse courte, un silence de quatre jours, proposer de
+  se voir, « tu es toujours aussi direct ? », une demande d'argent, une demande de photos intimes, un refus
+  après le rendez-vous.
+
+| Applis de rencontre | Relire : à revoir | Relire : prêt | Proposer de se voir |
+|---|---|---|---|
+| <img src="docs/applis.png" width="200"> | <img src="docs/relire-message-a-revoir.png" width="200"> | <img src="docs/relire-message-pret.png" width="200"> | <img src="docs/relire-proposer-rdv.png" width="200"> |
+
+| Écrire mon profil | Les fiches | Le premier message | Arnaques | Mise en situation |
+|---|---|---|---|---|
+| <img src="docs/ecrire-mon-profil.png" width="160"> | <img src="docs/applis-fiches.png" width="160"> | <img src="docs/fiche-premier-message.png" width="160"> | <img src="docs/fiche-arnaques.png" width="160"> | <img src="docs/situation-appli.png" width="160"> |
+
 ---
 
 ## Sur quoi s'appuie Panache
 
 Les conseils s'appuient sur des études scientifiques quand il en existe. L'écran **« Sur quoi s'appuie
-Panache »** (accueil, en bas, et dans les réglages) présente 16 sources. Pour chacune : ce qu'elle montre,
+Panache »** (accueil, en bas, et dans les réglages) présente 24 sources. Pour chacune : ce qu'elle montre,
 ce qu'elle a changé dans l'appli et ses **limites**. Les fiches concernées ont un encadré « D'après la
 recherche » qui renvoie vers leurs études. Ce qui en est venu :
 
@@ -107,6 +138,11 @@ recherche » qui renvoie vers leurs études. Ce qui en est venu :
   manipulation (Weiss et Fardella 2018, Pearson et al. 2022, Cazalis et al. 2022).
 - **Séduction** : étapes avant de proposer un rendez-vous (PEERS), refus indirects (Kitzinger et Frith
   1999), phrases d'approche simples plutôt que « drôles » (Kleinke et al. 1986).
+- **Applis de rencontre** : peu de matchs est la norme pour un homme (Tyson et al. 2016) ; les messages
+  longs n'apportent presque pas plus de réponses (Bruch et Newman 2018) ; ne pas trop retarder le
+  rendez-vous (Ramirez et al. 2015) ; profils honnêtes (Toma et al. 2008) ; étapes des arnaques
+  sentimentales (Whitty 2013) ; le ghosting est répandu (Freedman et al. 2019) ; usage intensif et
+  mal-être (Holtzhausen et al. 2020) ; adultes autistes et sites de rencontre (Roth et Gillis 2015).
 - **Respirer** : un écran guidé, 4 s pour inspirer et 6 s pour expirer, depuis l'Urgence et le Coup de pouce
   (revue de Zaccaro et al. 2018).
 - **Carnet** : la question « ce que j'en retiens » (méta-analyse de Frattaroli 2006, effet modeste).
@@ -328,6 +364,8 @@ Seule autorisation, demandée au premier appui sur « Enregistrer » dans le coa
   avis personnalisé (France Victimes 116 006, point-justice, avocat).
 - La séduction est décrite du point de vue de quelqu'un qui s'intéresse à une femme, selon les usages
   courants en France ; chaque personne est différente, d'où l'importance de demander.
+- « Relire mon message » applique des règles simples (mots, longueur, ponctuation) : il ne comprend pas
+  le contexte, et peut se tromper dans les deux sens.
 - Les cartes ne s'adaptent pas à la personne en face : c'est à toi de choisir ce qui convient.
 - Le carnet est rangé dans l'appli : le désinstaller l'efface. L'envoyer de temps en temps (à toi-même
   par mail par exemple) en garde une copie.
@@ -350,6 +388,7 @@ panache/app/src/main/java/com/discolow/bouclier/
   data/FlirtCards.kt   séduction : situations et cartes du Coup de pouce
   data/Seduction.kt    séduction : fiches « Comprendre » et « Les approches »
   data/SeductionCoaching.kt  séduction : leçons et mises en situation
+  data/DatingApps.kt   applis de rencontre : fiches, mises en situation, relecture des messages, profil
   data/Sources.kt      études scientifiques citées (ce qu'elles montrent, leurs limites)
   data/Journal.kt      carnet (JSON, texte à envoyer)
   data/Store.kt        préférences (favoris, carnet, accords, thème)

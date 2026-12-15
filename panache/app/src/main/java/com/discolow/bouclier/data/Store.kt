@@ -75,6 +75,11 @@ class Store(ctx: Context) {
     fun repartieBest(level: Int): Int = p.getInt("repartieBest_$level", -1)
     fun setRepartieBest(level: Int, v: Int) = p.edit().putInt("repartieBest_$level", v).apply()
 
+    // ——— Applis de rencontre ———
+    /** Un texte libre gardé dans le téléphone (brouillons du profil, du message à relire…). */
+    fun note(key: String): String = p.getString("note_$key", "") ?: ""
+    fun setNote(key: String, v: String) = p.edit().putString("note_$key", v).apply()
+
     // ——— Carnet ———
     var entries: List<Entry>
         get() = Entry.parse(p.getString("journal", "[]") ?: "[]")

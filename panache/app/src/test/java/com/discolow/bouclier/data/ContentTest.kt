@@ -30,7 +30,7 @@ class ContentTest {
 
     @Test
     fun fichesUniquesEtRemplies() {
-        for (list in listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all)) {
+        for (list in listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all, Dating.all)) {
             assertEquals(list.size, list.map { it.id }.toSet().size)
             for (a in list) assertTrue(a.id, a.blocks.size >= 2)
         }
@@ -38,7 +38,7 @@ class ContentTest {
 
     @Test
     fun chaqueScenarioAUneSeuleBonneReponse() {
-        for (s in Training.all + FlirtTraining.all) {
+        for (s in Training.all + FlirtTraining.all + DatingTraining.all) {
             assertEquals(s.id, 3, s.answers.size)
             assertEquals(s.id, 1, s.answers.count { it.style == Style.ASSERTIVE })
             assertEquals(s.id, 3, s.answers.map { it.style }.toSet().size)
@@ -57,7 +57,7 @@ class ContentTest {
     @Test
     fun pasDAccoladeOubliee() {
         val texts = Cards.all.flatMap { listOf(it.title, it.say, it.how, it.next, it.why) } +
-            listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all).flatten().flatMap { a ->
+            listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all, Dating.all).flatten().flatMap { a ->
                 listOf(a.title, a.summary) + a.blocks.flatMap { b ->
                     when (b) {
                         is Block.Para -> listOf(b.text); is Block.Head -> listOf(b.text)
@@ -67,7 +67,7 @@ class ContentTest {
                         is Block.Sources -> emptyList()
                     }
                 }
-            } + (Training.all + FlirtTraining.all).flatMap { s -> listOf(s.situation) + s.answers.flatMap { listOf(it.text, it.feedback) } } +
+            } + (Training.all + FlirtTraining.all + DatingTraining.all).flatMap { s -> listOf(s.situation) + s.answers.flatMap { listOf(it.text, it.feedback) } } +
             (Coaching.all + SeductionCoaching.all).flatMap { l -> listOf(l.title, l.goal) + l.steps.flatMap { stepTexts(it) } }
         for (t in texts) assertFalse(t, agree(t, 1).contains('{') || agree(t, 1).contains('}'))
     }
@@ -122,7 +122,7 @@ class ContentTest {
     fun sourcesCiteesExistent() {
         assertEquals(Sources.all.size, Sources.all.map { it.id }.toSet().size)
         for (src in Sources.all) for (t in listOf(src.authors, src.title, src.where, src.finding, src.used, src.limits)) assertTrue(src.id, t.isNotBlank())
-        val articles = listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all).flatten()
+        val articles = listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all, Dating.all).flatten()
         val cited = articles.flatMap { a -> a.blocks.filterIsInstance<Block.Sources>().flatMap { it.ids } }
         for (id in cited) assertTrue(id, Sources.byId(id) != null)
         // Les fiches nouvelles ou modifiées d'après la recherche citent bien leurs sources.

@@ -10,6 +10,8 @@ import android.widget.Toast
 import com.discolow.bouclier.data.Article
 import com.discolow.bouclier.data.Approaches
 import com.discolow.bouclier.data.Block
+import com.discolow.bouclier.data.Dating
+import com.discolow.bouclier.data.DatingTraining
 import com.discolow.bouclier.data.Flirt
 import com.discolow.bouclier.data.FlirtTraining
 import com.discolow.bouclier.data.Lessons
@@ -28,11 +30,12 @@ enum class Kind(val title: String, val intro: String, val glyph: Glyph, val colo
     SOCIAL("Mes droits", "Ce que tu as le droit de faire aux yeux des autres : ce qui est accepté, ce qui dépend du contexte, et ce qui est mal vu.", Glyph.HANDS, Palette.SOCIAL),
     RIGHTS("La loi", "Ce que la loi française te permet pour te défendre, et ce qui se retournerait contre toi.", Glyph.SCALES, Palette.RIGHTS),
     FLIRT("Comprendre la séduction", "Les signes, le flirt, les compliments, le consentement : ce qui se joue quand on se plaît, dit clairement.", Glyph.EYE, Palette.FLIRT),
-    APPROACH("Les approches", "Comment s'y prendre selon la situation : une femme à qui tu plais, une inconnue dans la rue, une soirée, une appli… Étape par étape, avec ce qui est bien vu ou non.", Glyph.HANDS, Palette.APPROACH);
+    APPROACH("Les approches", "Comment s'y prendre selon la situation : une femme à qui tu plais, une inconnue dans la rue, une soirée, une appli… Étape par étape, avec ce qui est bien vu ou non.", Glyph.HANDS, Palette.APPROACH),
+    DATING("Applis de rencontre", "Le profil, les photos, les messages, le rendez-vous, les silences et les arnaques : tout ce qu'il faut savoir pour les applis, dit clairement.", Glyph.PHONE, Palette.DATING);
 
     val articles: List<Article> get() = when (this) {
         LEARN -> Lessons.all; REPLY -> Techniques.all; SOCIAL -> Social.all; RIGHTS -> Rights.all
-        FLIRT -> Flirt.all; APPROACH -> Approaches.all
+        FLIRT -> Flirt.all; APPROACH -> Approaches.all; DATING -> Dating.all
     }
 }
 
@@ -41,11 +44,11 @@ class ArticleListScreen(private val kind: Kind) : Screen() {
         val ui = a.ui
         return ui.page(kind.title, onBack = { a.back() }) {
             addView(ui.muted(kind.intro, 14.5f), ui.lp(top = 4))
-            if (kind == Kind.SOCIAL || kind == Kind.APPROACH) {
+            if (kind == Kind.SOCIAL || kind == Kind.APPROACH || kind == Kind.DATING) {
                 val legend = ui.horizontal()
                 for (lvl in 0..2) legend.addView(verdictPill(a, lvl), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = ui.dp(8) })
                 addView(legend, ui.lp(top = 14))
-                addView(ui.muted(if (kind == Kind.SOCIAL) "Ce sont les règles les plus courantes en France. Elles varient un peu selon les milieux et les personnes." else "La règle d'or, partout : elle doit pouvoir dire non et partir facilement. Au moindre doute, tu la laisses tranquille.", 13f), ui.lp(top = 8))
+                addView(ui.muted(if (kind == Kind.SOCIAL) "Ce sont les règles les plus courantes en France. Elles varient un peu selon les milieux et les personnes." else if (kind == Kind.DATING) "Sur une appli aussi, la règle d'or tient : elle peut ne pas répondre, dire non, ou arrêter quand elle veut. Et toi aussi." else "La règle d'or, partout : elle doit pouvoir dire non et partir facilement. Au moindre doute, tu la laisses tranquille.", 13f), ui.lp(top = 8))
             }
             if (kind == Kind.RIGHTS) ui.notice(this, "Droit français, informations générales : ce n'est pas un avis juridique. Pour ta situation précise : France Victimes (116 006) ou un point-justice (consultations gratuites).")
             kind.articles.forEachIndexed { i, art ->
@@ -141,8 +144,14 @@ class ArticleScreen(private val kind: Kind, private val id: String) : Screen() {
     }
 }
 
-/** Les mises en situation d'un domaine : défense (par défaut) ou séduction. */
-fun scenarios(flirt: Boolean): List<Scenario> = if (flirt) FlirtTraining.all else Training.all
+/** Les mises en situation d'un domaine : défense (par défaut), séduction, ou applis de rencontre. */
+fun scenarios(flirt: Boolean, dating: Boolean = false): List<Scenario> = when {
+    dating -> DatingTraining.all
+    flirt -> FlirtTraining.all
+    else -> Training.all
+}
+
+private fun drillColors(flirt: Boolean, dating: Boolean) = when { dating -> Palette.DATING; flirt -> Palette.LOVE; else -> Palette.TRAIN }
 
 /** Le nom d'un style de réponse, selon le domaine. */
 fun Style.labelFor(flirt: Boolean) = if (!flirt) label else when (this) {
@@ -150,14 +159,16 @@ fun Style.labelFor(flirt: Boolean) = if (!flirt) label else when (this) {
 }
 
 /** S'entraîner : liste des mises en situation. */
-class TrainingScreen(private val flirt: Boolean = false) : Screen() {
+class TrainingScreen(flirt: Boolean = false, private val dating: Boolean = false) : Screen() {
+    private val flirt = flirt || dating
+
     override fun build(a: MainActivity): View {
         val ui = a.ui
-        val list = scenarios(flirt)
-        val colors = if (flirt) Palette.LOVE else Palette.TRAIN
+        val list = scenarios(flirt, dating)
+        val colors = drillColors(flirt, dating)
         val done = a.store.trained.filter { id -> list.any { it.id == id } }
-        return ui.page("Mises en situation", kicker = if (flirt) "Séduction" else "S'entraîner", onBack = { a.back() }) {
-            addView(ui.muted(if (flirt) "Des moments de séduction courants. Pour chacun, choisis ce que tu ferais : ni trop en retrait, ni trop insistant{e}, juste. On t'explique pourquoi." else "Des situations courantes. Pour chacune, choisis la réponse qui te semble la meilleure : on t'explique pourquoi chaque réponse marche ou non.", 14.5f), ui.lp(top = 4))
+        return ui.page("Mises en situation", kicker = if (dating) "Applis de rencontre" else if (flirt) "Séduction" else "S'entraîner", onBack = { a.back() }) {
+            addView(ui.muted(if (dating) "Des moments courants sur une appli : un match, un silence, une proposition, une demande louche… Choisis ce que tu ferais, on t'explique pourquoi." else if (flirt) "Des moments de séduction courants. Pour chacun, choisis ce que tu ferais : ni trop en retrait, ni trop insistant{e}, juste. On t'explique pourquoi." else "Des situations courantes. Pour chacune, choisis la réponse qui te semble la meilleure : on t'explique pourquoi chaque réponse marche ou non.", 14.5f), ui.lp(top = 4))
 
             val prog = ui.card(this)
             val head = ui.horizontal()
@@ -172,7 +183,7 @@ class TrainingScreen(private val flirt: Boolean = false) : Screen() {
                     gravity = Gravity.CENTER
                     background = if (ok) ui.gradient(intArrayOf(0xFF10B981.toInt(), 0xFF059669.toInt()), 14) else ui.gradient(colors, 14).apply { alpha = 150 }
                 }
-                addView(ui.row(badge, sc.place, ui.g(sc.situation).let { if (it.length > 90) it.take(88).trimEnd() + "…" else it }) { a.go(ScenarioScreen(i, flirt)) }, ui.lp(top = if (i == 0) 16 else 10))
+                addView(ui.row(badge, sc.place, ui.g(sc.situation).let { if (it.length > 90) it.take(88).trimEnd() + "…" else it }) { a.go(ScenarioScreen(i, flirt, dating)) }, ui.lp(top = if (i == 0) 16 else 10))
             }
         }
     }
@@ -188,13 +199,14 @@ fun progressBar(a: MainActivity, ratio: Float, colors: IntArray = Palette.TRAIN)
 }
 
 /** Une mise en situation : on choisit une réponse, on voit l'explication. */
-class ScenarioScreen(private val index: Int, private val flirt: Boolean = false) : Screen() {
+class ScenarioScreen(private val index: Int, flirt: Boolean = false, private val dating: Boolean = false) : Screen() {
+    private val flirt = flirt || dating
     private var chosen = -1
 
     override fun build(a: MainActivity): View {
         val ui = a.ui
-        val list = scenarios(flirt)
-        val colors = if (flirt) Palette.LOVE else Palette.TRAIN
+        val list = scenarios(flirt, dating)
+        val colors = drillColors(flirt, dating)
         val sc: Scenario = list[index]
         // Ordre des réponses mélangé, mais stable pour une même situation.
         val answers = sc.answers.shuffled(Random(sc.id.hashCode()))
@@ -239,7 +251,7 @@ class ScenarioScreen(private val index: Int, private val flirt: Boolean = false)
                 val koText = if (flirt) "Pas tout à fait. Lis l'explication de la réponse juste (en vert), puis réessaie." else "Pas tout à fait. Lis l'explication de la réponse affirmée (en vert), puis réessaie."
                 ui.notice(this, if (good) okText else koText, important = !good, top = 18)
                 if (!good) ui.addButton(this, ui.secondaryButton("Réessayer") { chosen = -1; a.render() }, top = 14)
-                if (index + 1 < list.size) ui.addButton(this, ui.primaryButton("Situation suivante", colors) { a.replace(ScenarioScreen(index + 1, flirt)) }, top = 12)
+                if (index + 1 < list.size) ui.addButton(this, ui.primaryButton("Situation suivante", colors) { a.replace(ScenarioScreen(index + 1, flirt, dating)) }, top = 12)
                 else ui.addButton(this, ui.primaryButton("Terminer", colors) { a.back() }, top = 12)
             }
         }

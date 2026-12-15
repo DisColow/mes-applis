@@ -422,6 +422,7 @@ object Approaches {
             bad("Envoyer des messages sexuels ou des photos intimes non demandées", "C'est vécu comme une agression, et c'est puni par la loi.")
             bad("Insulter ou harceler après un refus ou un silence", "Tu peux être signalé et banni, et c'est punissable.")
             warn("Pour un premier rendez-vous, choisissez un lieu public. Elle peut vouloir prévenir une amie : c'est normal, ne le prends pas mal.")
+            tip("Tout un espace est dédié aux applis dans Séduction › Applis de rencontre : 9 fiches, des mises en situation, et un outil pour relire tes messages avant de les envoyer.")
         },
     )
 

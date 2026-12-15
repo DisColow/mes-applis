@@ -22,7 +22,7 @@ fun seductionCard(a: MainActivity): View {
     box.addView(GlyphView(a, Glyph.HEART, 0x33FFFFFF, 0.26f), LinearLayout.LayoutParams(ui.dp(56), ui.dp(56)).apply { rightMargin = ui.dp(14) })
     val t = ui.vertical()
     t.addView(ui.text("Coach séduction", 21f, Color.WHITE, heavy = true))
-    t.addView(ui.text("Lire les signes, aborder, proposer, recevoir un non. Une femme à qui tu plais, une inconnue…", 14f, 0xEEFFFFFF.toInt()), ui.lp(top = 2))
+    t.addView(ui.text("Lire les signes, aborder, proposer, recevoir un non. Une femme à qui tu plais, une inconnue, les applis…", 14f, 0xEEFFFFFF.toInt()), ui.lp(top = 2))
     box.addView(t, ui.lp(0, weight = 1f))
     box.addView(ui.text("›", 30f, Color.WHITE))
     return box
@@ -62,6 +62,10 @@ class SeductionScreen : Screen() {
             help.addView(ht, ui.lp(0, weight = 1f))
             help.addView(ui.text("›", 26f, ui.c.muted).apply { gravity = Gravity.CENTER })
             addView(help, ui.lp(top = 16))
+
+            // ——— Applis de rencontre ———
+            ui.section(this, "Sur les applis")
+            addView(datingCard(a), ui.lp(top = 10))
 
             // ——— Coaching séduction ———
             ui.section(this, "S'entraîner")

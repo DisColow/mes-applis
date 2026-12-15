@@ -306,6 +306,52 @@ class PreviewTest {
         }
     }
 
+    // ——— Applis de rencontre ———
+
+    @Test fun applis() { store(); screen("applis") { a -> a.go(DatingScreen()) } }
+
+    @Test fun applisFiches() { store(); screen("applis-fiches") { a -> a.go(ArticleListScreen(Kind.DATING)) } }
+
+    @Test fun fichePremierMessage() { store(); screen("fiche-premier-message", 7000) { a -> a.go(ArticleScreen(Kind.DATING, "premier")) } }
+
+    @Test fun ficheArnaques() { store(); screen("fiche-arnaques", 7000) { a -> a.go(ArticleScreen(Kind.DATING, "arnaques")) } }
+
+    private fun check(name: String, msg: String, mode: com.discolow.bouclier.data.MessageCheck.Mode) {
+        store().setNote("check", msg)
+        screen(name) { a ->
+            val s = MessageCheckScreen()
+            for ((f, v) in listOf("mode" to mode, "shown" to true)) MessageCheckScreen::class.java.getDeclaredField(f).apply { isAccessible = true }.set(s, v)
+            a.go(s)
+        }
+    }
+
+    @Test fun relireMauvais() = check("relire-message-a-revoir", "Salut ça va ? T'es vraiment canon !!!", com.discolow.bouclier.data.MessageCheck.Mode.FIRST)
+
+    @Test fun relireBon() = check("relire-message-pret", "Bonjour Léa ! Ta photo au sommet de la montagne m'intrigue : c'était où ?", com.discolow.bouclier.data.MessageCheck.Mode.FIRST)
+
+    @Test fun relireRdv() = check("relire-proposer-rdv", "J'aime bien parler avec toi. Ça te dirait un café samedi après-midi ? Si tu préfères attendre, aucun souci.", com.discolow.bouclier.data.MessageCheck.Mode.DATE)
+
+    @Test fun profil() {
+        val s = store()
+        s.setNote("bio_aime", "Je passe mes dimanches à randonner ou à tester des recettes de ramen")
+        s.setNote("bio_trait", "Je suis direct : je préfère les messages clairs aux sous-entendus")
+        s.setNote("bio_cherche", "Je cherche une relation sérieuse")
+        screen("ecrire-mon-profil", 7000) { a -> a.go(BioScreen()) }
+    }
+
+    @Test fun situationAppli() {
+        store()
+        screen("situation-appli") { a ->
+            val s = ScenarioScreen(5, dating = true)
+            a.go(s)
+            val sc = com.discolow.bouclier.data.DatingTraining.all[5]
+            val answers = sc.answers.shuffled(kotlin.random.Random(sc.id.hashCode()))
+            val f = ScenarioScreen::class.java.getDeclaredField("chosen"); f.isAccessible = true
+            f.setInt(s, answers.indexOfFirst { it.style == com.discolow.bouclier.data.Style.ASSERTIVE })
+            a.render()
+        }
+    }
+
     @Test fun reglages() { store(); screen("reglages") { a -> a.go(SettingsScreen()) } }
 
     @Test
