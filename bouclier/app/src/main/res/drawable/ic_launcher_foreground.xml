@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Un bouclier blanc, avec une étincelle corail : tenir sa place. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,30L73,36.5V50C73,62.5 65,70.5 54,75C43,70.5 35,62.5 35,50V36.5Z" />
+    <path android:fillColor="#FF6D4DE8"
+        android:pathData="M54,37L67,41.5V50.5C67,59 61.5,64.5 54,68Z" />
+    <path android:fillColor="#FFFF7A5C"
+        android:pathData="M51.5,43L45,54h4.5L47.5,62L56,49.5h-4.5L53.5,43Z" />
+</vector>

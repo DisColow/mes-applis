@@ -1,0 +1,65 @@
+package com.discolow.bouclier.data
+
+import android.content.Context
+import org.json.JSONArray
+
+/** Tout ce que l'appli garde dans le téléphone (rien ne sort sans que tu l'envoies toi-même). */
+class Store(ctx: Context) {
+    private val p = ctx.applicationContext.getSharedPreferences("bouclier", Context.MODE_PRIVATE)
+
+    var accepted: Boolean
+        get() = p.getBoolean("accepted", false)
+        set(v) = p.edit().putBoolean("accepted", v).apply()
+
+    /** Accords : 0 = « prêt(e) », 1 = « prêt », 2 = « prête ». */
+    var gender: Int
+        get() = p.getInt("gender", 0)
+        set(v) = p.edit().putInt("gender", v).apply()
+
+    /** Thème : 0 = comme le téléphone, 1 = clair, 2 = sombre. */
+    var theme: Int
+        get() = p.getInt("theme", 0)
+        set(v) = p.edit().putInt("theme", v).apply()
+
+    // ——— Cartes ———
+    fun drawCard(situation: String): Card {
+        val ids = Cards.of(situation).map { it.id }
+        val (id, rest) = Deck.draw(ids, p.getString("deck_$situation", "") ?: "", p.getString("last_$situation", null))
+        p.edit().putString("deck_$situation", rest).putString("last_$situation", id).apply()
+        return Cards.byId(id)!!
+    }
+
+    var favorites: Set<String>
+        get() = p.getStringSet("favorites", emptySet())!!.toSet()
+        set(v) = p.edit().putStringSet("favorites", v).apply()
+
+    fun toggleFavorite(id: String): Boolean {
+        val f = favorites.toMutableSet()
+        val on = if (id in f) { f.remove(id); false } else { f.add(id); true }
+        favorites = f
+        return on
+    }
+
+    /** Phrases écrites à la main (« Mes phrases »). */
+    var phrases: List<String>
+        get() = try { JSONArray(p.getString("phrases", "[]")).let { a -> (0 until a.length()).map { a.getString(it) } } } catch (_: Exception) { emptyList() }
+        set(v) = p.edit().putString("phrases", JSONArray(v).toString()).apply()
+
+    // ——— Entraînement ———
+    /** Scénarios réussis (bonne réponse trouvée). */
+    var trained: Set<String>
+        get() = p.getStringSet("trained", emptySet())!!.toSet()
+        set(v) = p.edit().putStringSet("trained", v).apply()
+
+    // ——— Carnet ———
+    var entries: List<Entry>
+        get() = Entry.parse(p.getString("journal", "[]") ?: "[]")
+        set(v) = p.edit().putString("journal", Entry.serialize(v)).apply()
+
+    fun save(e: Entry) { entries = entries.filter { it.id != e.id } + e }
+    fun delete(id: Long) { entries = entries.filter { it.id != id } }
+}
+
+/** Remplace « {e} » selon l'accord choisi : « prêt{e} » → « prêt(e) », « prêt » ou « prête ». */
+fun agree(text: String, gender: Int): String =
+    if (!text.contains('{')) text else text.replace("{e}", when (gender) { 1 -> ""; 2 -> "e"; else -> "(e)" })

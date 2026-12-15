@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Appui long sur l'icône : « Urgence » ouvre directement le choix de la situation. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="urgence"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_urgence"
+        android:shortcutShortLabel="@string/shortcut_urgence"
+        android:shortcutLongLabel="@string/shortcut_urgence_long">
+        <intent
+            android:action="com.discolow.bouclier.URGENCE"
+            android:targetPackage="com.discolow.bouclier"
+            android:targetClass="com.discolow.bouclier.ui.MainActivity" />
+    </shortcut>
+</shortcuts>

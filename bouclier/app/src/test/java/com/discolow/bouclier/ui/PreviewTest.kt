@@ -1,0 +1,162 @@
+package com.discolow.bouclier.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ScrollView
+import com.discolow.bouclier.data.Cards
+import com.discolow.bouclier.data.Entry
+import com.discolow.bouclier.data.Store
+import com.discolow.bouclier.data.Training
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Rend les écrans en images PNG dans build/preview (pour le README). Lancer avec PREVIEW=1. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-xxhdpi")
+class PreviewTest {
+
+    @Before
+    fun only() = assumeTrue(System.getenv("PREVIEW") == "1")
+
+    private fun store(accepted: Boolean = true, theme: Int = 1) = Store(RuntimeEnvironment.getApplication()).apply {
+        this.accepted = accepted
+        this.theme = theme
+        gender = 0
+    }
+
+    private fun activity(): MainActivity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+
+    private fun save(bmp: Bitmap, name: String) {
+        val out = File("build/preview").apply { mkdirs() }
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Rend tout le contenu (même ce qui dépasse de l'écran) d'une page qui défile. */
+    private fun render(a: MainActivity, name: String, maxHeight: Int = 5200) {
+        val content = a.window.decorView.findViewById<ViewGroup>(android.R.id.content)
+        val root = (content.getChildAt(0) as ViewGroup).getChildAt(0)
+        val w = 1200
+        val target: View = if (root is ScrollView) root.getChildAt(0) else root
+        target.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val h = target.measuredHeight.coerceAtMost(maxHeight)
+        target.layout(0, 0, w, target.measuredHeight)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(a.ui.c.bg)
+        target.draw(canvas)
+        save(bmp, name)
+    }
+
+    private fun screen(name: String, maxHeight: Int = 5200, setup: (MainActivity) -> Unit) {
+        val a = activity()
+        setup(a)
+        render(a, name, maxHeight)
+    }
+
+    private fun sampleJournal(s: Store) {
+        val day = 86_400_000L
+        val now = 1_765_800_000_000L
+        s.save(Entry(id = 1, date = now - 6 * day, situation = "moquerie", place = "Open space", who = "Kevin (service compta)",
+            words = "Il a imité ma voix et dit « allô, ici le robot » devant l'équipe.", witnesses = "Sarah, Mehdi", reaction = "Je n'ai rien dit, je suis parti{e}.", feeling = 6))
+        s.save(Entry(id = 2, date = now - 2 * day, situation = "public", place = "Réunion d'équipe", who = "Kevin",
+            words = "« De toute façon il comprend jamais rien » quand j'ai présenté mon tableau.", witnesses = "Toute l'équipe, dont Sarah", reaction = "« Je ne trouve pas ça drôle. »", feeling = 8))
+        s.save(Entry(id = 3, date = now - 3600_000L, situation = "enligne", place = "Groupe WhatsApp de l'équipe", who = "Kevin",
+            words = "Photo de moi avec la légende « le roi des tableurs lol »", proof = "Captures d'écran (3)", feeling = 7))
+    }
+
+    @Test fun bienvenue() { store(accepted = false); screen("bienvenue") { } }
+
+    @Test fun accueil() { store(); screen("accueil") { } }
+
+    @Test fun accueilSombre() { store(theme = 2); screen("accueil-sombre") { } }
+
+    @Test fun urgence() { store(); screen("urgence") { a -> a.go(EmergencyScreen()) } }
+
+    @Test fun carte() {
+        store()
+        screen("carte") { a -> a.go(CardScreen("insulte", Cards.byId("insulte-repeter"))) }
+    }
+
+    @Test fun carteMoquerie() {
+        store(theme = 2).toggleFavorite("moquerie-brouillard")
+        screen("carte-sombre") { a -> a.go(CardScreen("moquerie", Cards.byId("moquerie-brouillard"))) }
+    }
+
+    @Test fun carteDanger() {
+        store()
+        screen("carte-danger") { a -> a.go(CardScreen("menace", Cards.byId("menace-calmer"))) }
+    }
+
+    @Test fun comprendre() { store(); screen("comprendre") { a -> a.go(ArticleListScreen(Kind.LEARN)) } }
+
+    @Test fun ficheTaquinerie() { store(); screen("fiche-taquinerie") { a -> a.go(ArticleScreen(Kind.LEARN, "taquinerie")) } }
+
+    @Test fun ficheDisque() { store(); screen("fiche-disque-raye") { a -> a.go(ArticleScreen(Kind.REPLY, "disque")) } }
+
+    @Test fun repliquer() { store(); screen("repliquer") { a -> a.go(ArticleListScreen(Kind.REPLY)) } }
+
+    @Test fun droits() { store(); screen("droits") { a -> a.go(ArticleListScreen(Kind.RIGHTS)) } }
+
+    @Test fun ficheLegitimeDefense() { store(); screen("fiche-legitime-defense") { a -> a.go(ArticleScreen(Kind.RIGHTS, "violences")) } }
+
+    @Test fun entrainement() {
+        store().trained = setOf(Training.all[0].id, Training.all[1].id, Training.all[3].id)
+        screen("entrainement") { a -> a.go(TrainingScreen()) }
+    }
+
+    @Test fun situation() {
+        store()
+        screen("situation") { a ->
+            val s = ScenarioScreen(0)
+            a.go(s)
+            // Simule le choix de la réponse affirmée.
+            val sc = Training.all[0]
+            val answers = sc.answers.shuffled(kotlin.random.Random(sc.id.hashCode()))
+            val f = ScenarioScreen::class.java.getDeclaredField("chosen"); f.isAccessible = true
+            f.setInt(s, answers.indexOfFirst { it.style == com.discolow.bouclier.data.Style.ASSERTIVE })
+            a.render()
+        }
+    }
+
+    @Test fun carnet() {
+        val s = store(); sampleJournal(s)
+        screen("carnet") { a -> a.go(JournalScreen()) }
+    }
+
+    @Test fun fait() {
+        val s = store(); sampleJournal(s)
+        screen("fait") { a -> a.go(EntryScreen(s.entries.first { it.id == 2L })) }
+    }
+
+    @Test fun phrases() {
+        store().apply {
+            favorites = setOf("insulte-stop", "profite-disque", "moquerie-brouillard")
+            phrases = listOf("Hier, tu as dit que j'étais un robot. Je ne l'accepte pas. Ne recommence pas.", "Je n'ai pas fini.")
+        }
+        screen("mes-phrases") { a -> a.go(PhrasesScreen()) }
+    }
+
+    @Test fun reglages() { store(); screen("reglages") { a -> a.go(SettingsScreen()) } }
+
+    @Test
+    fun logo() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val size = 432
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val d = ctx.getDrawable(com.discolow.bouclier.R.mipmap.ic_launcher)!!
+        d.setBounds(0, 0, size, size)
+        d.draw(Canvas(bmp))
+        save(bmp, "logo")
+    }
+}
