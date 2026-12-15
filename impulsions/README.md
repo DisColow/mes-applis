@@ -26,6 +26,9 @@ sans répondre, on maintient le **bouton pause** du logo (voir plus bas).
 > pendant 1, 2 ou 4 heures. Depuis la 2.0, l'appli a son nouveau logo, et depuis la 2.1 on ferme le plein écran
 > en maintenant le bouton pause du logo. La 2.2 rend l'écran Réparer plus explicite.
 > Depuis la 2.3, le rappel plein écran laisse l'écran se remettre en veille normalement.
+> La 2.4 ajoute les **situations** (soirée, réunion, repas de famille…) : chacune cible ses impulsions, avec un rythme
+> renforcé ou intensif, et s'active à la main ou toute seule à heures fixes. Elles remplacent les « moments à risque » :
+> ceux que tu avais déjà deviennent une situation « Mes moments à risque », sans rien perdre.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -68,7 +71,7 @@ C'était l'idée de départ, et elle a plusieurs défauts qu'Impulsions essaie d
 | Une notif | Une notification se balaie d'un geste, sans la lire. | Le rappel **prend tout l'écran**, avec un petit **carillon**, et ne peut pas être fermé pendant quelques secondes (10 par défaut). |
 | Une notif à intervalle régulier | Le cerveau s'habitue très vite à ce qui est prévisible (encore plus avec un TDAH) : au bout de quelques jours, on balaie la notif sans la lire. | Des rappels à des **moments imprévisibles** (tirés au hasard, en moyenne N par jour), et **jamais deux fois la même formulation** d'affilée. |
 | « Ne fais pas X » | Une interdiction ne dit pas quoi faire. Dans le feu de l'action, le cerveau a besoin d'un **plan de rechange** tout prêt. | Chaque impulsion est associée à un plan « **si** l'envie arrive, **alors** je fais ça » : *Me moquer de quelqu'un → Je fais rire les gens sans me moquer de personne. Si rien ne me vient, je me tais.* |
-| Le même rappel à 9 h comme à 23 h | Les dérapages arrivent surtout dans certaines situations : en groupe, fatigué, après un verre, en fin de journée. | Des **moments à risque** (deux fois plus de rappels), un rappel **juste avant les rendez-vous** de l'agenda, et un carnet qui montre **à quelle heure** et **pourquoi** ça dérape. |
+| Le même rappel à 9 h comme à 23 h | Les dérapages arrivent surtout dans certaines situations : en groupe, fatigué, après un verre, en fin de journée. | Des **situations** (soirée, réunion…) qui ciblent leurs impulsions, avec plus de rappels, un rappel **juste avant les rendez-vous** de l'agenda, et un carnet qui montre **à quelle heure** et **pourquoi** ça dérape. |
 | Une notif ne tombe jamais au bon moment | Entre l'envie et la phrase, il y a une ou deux secondes. Aucune notif ne tombera pile dans cet intervalle. | Les rappels servent à **entraîner le réflexe en amont**. Pour le moment même, il y a la **Pause** (tuile des réglages rapides, widget, raccourci), et l'idée d'un **bracelet** : à chaque vibration, on le touche, et au bout de quelques semaines, toucher le bracelet suffit à déclencher la pause, même sans téléphone. |
 | Ne compter que les échecs | La honte et le découragement font *plus* déraper, pas moins. | On note surtout les fois où on a **tenu bon**. Pas de « série de jours sans dérapage » qu'un seul faux pas remet à zéro. |
 | Et quand ça a dérapé ? | Une notif ne répare rien. | Un écran **Réparer** : de l'aide pour s'excuser vite et bien (court, sincère, sans « mais »), et un rappel pour le faire plus tard. |
@@ -112,7 +115,7 @@ Chaque ligne ouvre son explication dans le guide. Les étapes se cochent toutes 
 
 Onze sujets, sans jargon : pourquoi c'est si dur de se retenir (l'impulsivité expliquée simplement), les impulsions,
 les rappels surprises en plein écran, la Pause, la tuile, le widget, le bracelet, le carnet, réparer,
-les moments à risque et les autorisations. Chaque sujet répond à trois questions, **C'est quoi ?**,
+les situations et les autorisations. Chaque sujet répond à trois questions, **C'est quoi ?**,
 **Pourquoi ça aide ?** et **Comment faire ?** (étapes numérotées), avec quand c'est possible un bouton qui le fait pour toi :
 
 - **Ajouter la tuile pour moi** (Android 13 et plus) et **Poser le widget pour moi** : Android ouvre une petite fenêtre, il suffit de toucher « Ajouter » ;
@@ -134,6 +137,8 @@ avec une pastille bleue derrière son icône.
 <img src="docs/accueil.png" width="230" alt="Accueil">
 <img src="docs/accueil-suite.png" width="230" alt="Accueil, suite : le mode intensif">
 <img src="docs/accueil-mode-intensif.png" width="230" alt="Mode intensif activé">
+<img src="docs/accueil-situations.png" width="230" alt="Accueil : les situations à activer">
+<img src="docs/accueil-situation-en-cours.png" width="230" alt="Accueil : une situation en cours">
 </p>
 
 Chaque bloc porte une petite étiquette de couleur, pour savoir d'un coup d'œil de quoi il parle.
@@ -142,9 +147,13 @@ Chaque bloc porte une petite étiquette de couleur, pour savoir d'un coup d'œil
   (la même que sur le widget), avec ce que tu fais à la place.
 - **L'envie monte ? Pause** : ouvre l'écran de pause (voir plus bas).
 - **J'ai tenu bon** / **J'ai dérapé** : pour noter ce qui vient de se passer, en un geste.
-- **Mode intensif** (violet) : avant un moment difficile (une soirée, un repas de famille, une réunion tendue), un bouton
+- **Situations** (sarcelle) : la liste de tes situations, chacune avec un bouton **Activer** (pour 1 heure, 2 heures,
+  4 heures ou jusqu'à ce que tu l'arrêtes). Pendant une situation, la carte dit laquelle est en cours, jusqu'à quand, et sur
+  quelles impulsions portent les rappels, avec un bouton **Arrêter** (une situation programmée s'arrête jusqu'à sa prochaine plage).
+  Voir plus bas, « Les situations ».
+- **Mode intensif** (violet) : avant un moment difficile imprévu, pour toutes tes impulsions (une soirée, un repas de famille, une réunion tendue), un bouton
   **1 heure**, **2 heures** ou **4 heures** lance deux à trois rappels par heure, **même en dehors de la plage horaire**,
-  et en plein écran si le plein écran est autorisé (même en mode « Aux moments à risque »). La pause en cours éventuelle
+  et en plein écran si le plein écran est autorisé (même en mode « Pendant une situation »). La pause en cours éventuelle
   est levée. Un bouton **Arrêter le mode intensif** le coupe à tout moment ; sinon, les rappels reprennent leur rythme
   habituel à l'heure prévue.
 - **Cette semaine** : combien de fois tu as tenu bon, combien de dérapages, combien réparés.
@@ -164,6 +173,40 @@ il doit être concret et faisable en trois secondes (« je me tais et je souris 
 - Toucher une impulsion pour la modifier, appui long pour la supprimer.
 - L'interrupteur active ou met de côté une impulsion (les rappels ne parlent que des impulsions actives).
 - « Idées » : d'autres impulsions courantes, toutes prêtes à ajouter d'un geste.
+- En bas, **Mes situations** (voir ci-dessous).
+
+### Les situations
+
+<p>
+<img src="docs/situations.png" width="230" alt="Mes situations">
+<img src="docs/situation.png" width="230" alt="Modifier une situation">
+<img src="docs/situation-suite.png" width="230" alt="Modifier une situation : rythme et plages horaires">
+</p>
+
+Tes impulsions dépendent du contexte : te moquer en soirée entre amis, couper la parole en réunion, être cassant à la maison
+quand tu es fatigué. Une **situation** regroupe les impulsions qui reviennent dans un contexte précis.
+
+- **Créer** : dans l'onglet « Impulsions », rubrique « Mes situations », **+ Nouvelle situation** ou une des idées proposées
+  (soirée entre amis, réunion de travail, repas de famille, midi avec les collègues, fin de journée fatigué).
+- **Impulsions ciblées** : on coche celles de la situation. Aucune case cochée = toutes les impulsions actives.
+  Une impulsion **désactivée** peut être cochée : elle n'est alors rappelée que pendant cette situation.
+- **Rythme** : **Renforcé** (deux fois plus de rappels que d'habitude) ou **Intensif** (deux à trois rappels par heure,
+  même en dehors de la plage horaire).
+- **Quand** : toujours **à la main** depuis l'accueil ; et, si on ajoute des **plages horaires** (tous les jours, en semaine,
+  le week-end ou des jours au choix, de telle heure à telle heure, minuit compris), **toute seule** pendant ces plages,
+  même en dehors de la plage horaire habituelle.
+- Pendant une situation :
+  - **huit rappels sur dix** portent sur ses impulsions ; les autres impulsions gardent une petite place, pour ne pas créer
+    d'**angle mort** (elles ne respectent pas l'agenda) ;
+  - les rappels restent **imprévisibles** : la situation change leur fréquence et leur sujet, pas leur régularité ;
+  - la notification et le plein écran affichent **« Situation : … »** ;
+  - le réglage de plein écran « Pendant une situation » ne met en plein écran que ces rappels-là (et ceux du mode intensif).
+- **Une seule situation à la fois** : celle lancée à la main passe avant celle qui est programmée.
+- Si les rappels imprévisibles sont désactivés, les situations programmées ne s'activent plus ; une situation lancée
+  à la main fonctionne quand même, comme le mode intensif.
+- Le **carnet** retient la situation en cours quand on note un moment (voir « Selon la situation » plus bas).
+- Les anciens **moments à risque** (versions 2.3 et avant) deviennent automatiquement une situation « Mes moments à risque »,
+  qui cible toutes les impulsions avec les mêmes plages horaires.
 
 ### Les rappels imprévisibles, en plein écran
 
@@ -172,6 +215,7 @@ il doit être concret et faisable en trois secondes (« je me tais et je souris 
 <img src="docs/plein-ecran-2-reponse.png" width="230" alt="Plein écran : répondre">
 <img src="docs/plein-ecran-3-defi.png" width="230" alt="Plein écran : avec un petit défi">
 <img src="docs/plein-ecran-4-fermeture.png" width="230" alt="Plein écran : maintenir pour fermer">
+<img src="docs/plein-ecran-5-situation.png" width="230" alt="Plein écran pendant une situation">
 </p>
 
 Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouillé : il allume l'écran, qui se remet ensuite en veille comme d'habitude) avec un petit **carillon** de deux notes.
@@ -189,7 +233,7 @@ Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouill�
   - jamais pendant un **appel téléphonique** (c'est alors une simple notification) ;
   - le mode **« Ne pas déranger »** est respecté (notification à la place) ;
   - le **mode silencieux** coupe le son, le **mode vibreur** le remplace par une vibration ;
-  - au choix, plein écran **à chaque rappel**, **un sur deux** (au hasard : encore moins prévisible), **seulement aux moments à risque**,
+  - au choix, plein écran **à chaque rappel**, **un sur deux** (au hasard : encore moins prévisible), **seulement pendant une situation** (ou le mode intensif),
     ou **jamais** (notification classique).
 - Le bouton « Accueil » du téléphone, lui, ne peut pas être bloqué : Android ne le permet à aucune appli
   (heureusement, sinon un téléphone pourrait être pris en otage).
@@ -264,13 +308,15 @@ La Pause s'ouvre depuis l'accueil, et surtout en un geste depuis :
 <p>
 <img src="docs/carnet.png" width="260" alt="Carnet">
 <img src="docs/carnet-suite.png" width="260" alt="Carnet, suite">
+<img src="docs/carnet-situations.png" width="260" alt="Carnet : selon la situation">
 </p>
 
 - La part des moments difficiles où tu as **tenu bon** cette semaine.
 - **Les 7 derniers jours** : tenu bon (vert) et dérapages (orange) jour par jour.
-- **Les heures où ça dérape**, et un bouton pour ajouter d'un geste un **moment à risque** autour de l'heure la plus fréquente.
+- **Les heures où ça dérape**, et un bouton pour créer d'un geste une **situation** autour de l'heure la plus fréquente.
+- **Selon la situation** : pour chaque situation, combien de fois tu as tenu bon et dérapé, puis en dehors des situations.
 - **Ce qui fait déraper** : les déclencheurs les plus fréquents.
-- **Historique** : chaque ligne, avec un lien « Réparer → » pour les dérapages pas encore réparés. Appui long pour effacer une ligne.
+- **Historique** : chaque ligne (avec la situation en cours à ce moment-là), avec un lien « Réparer → » pour les dérapages pas encore réparés. Appui long pour effacer une ligne.
 
 ### Widget « Impulsion du jour »
 
@@ -283,10 +329,10 @@ L'impulsion du jour sur l'écran d'accueil (4 × 2 cases, redimensionnable), ave
 
 <img src="docs/reglages.png" width="260" alt="Réglages">
 
-- **Comment ?** Notification, plein écran, un sur deux, ou plein écran aux moments à risque ; durée pendant laquelle on ne peut pas fermer ; son ;
+- **Comment ?** Notification, plein écran, un sur deux, ou plein écran pendant une situation ; durée pendant laquelle on ne peut pas fermer ; son ;
   et le bouton **Essayer le plein écran**.
 - Rappels imprévisibles : marche/arrêt, **combien** (Discret ≈ 4/jour, Normal ≈ 8, Soutenu ≈ 14, Très soutenu ≈ 22), **quand** (plage horaire, qui peut passer minuit).
-- **Moments à risque** : tous les jours, en semaine ou le week-end, de telle heure à telle heure ; deux fois plus de rappels pendant ces moments.
+- **Situations** : combien tu en as, et un bouton qui mène à « Mes situations ».
 - **Avant mes rendez-vous** (agenda), **Bilan du soir**, **Discret sur l'écran verrouillé** (n'affiche que « Impulsions — petit rappel »).
 - **Faire une pause** : 1 heure, jusqu'à demain, reprendre ; et **envoyer un rappel maintenant** pour essayer.
 - Si le téléphone endort l'appli : bouton pour l'autoriser à fonctionner en arrière-plan.
@@ -347,9 +393,9 @@ Projet Android natif en Kotlin, sans bibliothèque externe (vues Android simples
 impulsions/
 ├── app/impulsions.keystore     clé de signature fixe (alias croix, mot de passe : croix-android)
 ├── app/src/main/java/fr/mesapplis/croix/
-│   ├── Model.kt                impulsion (classe Croix), ligne du carnet, moment à risque
+│   ├── Model.kt                impulsion (classe Croix), ligne du carnet, situation, plage horaire
 │   ├── Content.kt              textes : impulsions proposées, rappels, questions, excuses
-│   ├── Planner.kt              tirage des instants des rappels (processus de Poisson, moments à risque)
+│   ├── Planner.kt              tirage des instants des rappels (processus de Poisson, situations)
 │   ├── Stats.kt                chiffres du carnet
 │   ├── Store.kt                stockage sur le téléphone
 │   ├── Reminders.kt            alarmes, notifications, boutons des notifications
@@ -359,6 +405,7 @@ impulsions/
 │   ├── Interrupt.kt            rappel plein écran, carillon, « garder le doigt pour fermer »
 │   ├── PauseActivity.kt        la Pause
 │   ├── RepairActivity.kt       noter un dérapage, réparer
+│   ├── SituationActivity.kt    créer ou modifier une situation
 │   ├── CroixWidget.kt          widget
 │   ├── PauseTile.kt            tuile des réglages rapides
 │   └── Ui.kt                   couleurs, logo, étiquettes, vague au stylo, graphiques

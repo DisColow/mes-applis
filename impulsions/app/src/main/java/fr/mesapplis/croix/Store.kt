@@ -37,7 +37,11 @@ class Store(ctx: Context) {
         get() = parse(sp.getString("entries", null)) { Entry.fromJson(it) }
         set(v) = sp.edit().putString("entries", JSONArray(v.takeLast(5000).map { it.toJson() }).toString()).apply()
 
-    fun addEntry(e: Entry) { entries = entries + e }
+    /** Ajoute une note au carnet, en retenant la situation en cours à ce moment-là. */
+    fun addEntry(e: Entry) {
+        val sit = e.situationId ?: Planner.activeSituation(e.time, plannerSettings(), java.time.ZoneId.systemDefault())?.id
+        entries = entries + e.copy(situationId = sit)
+    }
 
     fun updateEntry(e: Entry) { entries = entries.map { if (it.id == e.id) e else it } }
 
@@ -66,9 +70,52 @@ class Store(ctx: Context) {
         get() = sp.getInt("intensity", 1).coerceIn(0, Planner.PER_DAY.size - 1)
         set(v) = sp.edit().putInt("intensity", v).apply()
 
-    var risky: List<RiskSlot>
-        get() = sp.getString("risky", "")!!.split("|").mapNotNull { RiskSlot.decode(it) }
-        set(v) = sp.edit().putString("risky", v.joinToString("|") { it.encode() }).apply()
+    // ------------------------------------------------------------ Situations
+
+    /**
+     * Les situations. Les « moments à risque » des versions d'avant (simples plages horaires)
+     * deviennent, une seule fois, une situation qui cible toutes les impulsions.
+     */
+    var situations: List<Situation>
+        get() {
+            if (!sp.contains("situations")) {
+                val old = sp.getString("risky", "")!!.split("|").mapNotNull { RiskSlot.decode(it) }
+                val migrated = if (old.isEmpty()) emptyList() else listOf(Situation(newId(), "Mes moments à risque", slots = old))
+                situations = migrated
+                sp.edit().remove("risky").apply()
+                return migrated
+            }
+            return parse(sp.getString("situations", null)) { Situation.fromJson(it) }
+        }
+        set(v) = sp.edit().putString("situations", JSONArray(v.map { it.toJson() }).toString()).apply()
+
+    fun saveSituation(s: Situation) {
+        val l = situations.toMutableList()
+        val i = l.indexOfFirst { it.id == s.id }
+        if (i >= 0) l[i] = s else l += s
+        situations = l
+    }
+
+    fun deleteSituation(id: Long) {
+        situations = situations.filter { it.id != id }
+        if (manualSituation == id) { manualSituation = 0; manualUntil = 0 }
+    }
+
+    fun situationById(id: Long?) = id?.let { i -> situations.firstOrNull { it.id == i } }
+
+    /** Situation lancée à la main (0 : aucune), jusqu'à manualUntil (Long.MAX_VALUE : jusqu'à ce qu'on l'arrête). */
+    var manualSituation: Long
+        get() = sp.getLong("manualSituation", 0L)
+        set(v) = sp.edit().putLong("manualSituation", v).apply()
+
+    var manualUntil: Long
+        get() = sp.getLong("manualUntil", 0L)
+        set(v) = sp.edit().putLong("manualUntil", v).apply()
+
+    /** Les situations programmées sont mises de côté jusqu'à cet instant. */
+    var scheduledOffUntil: Long
+        get() = sp.getLong("scheduledOffUntil", 0L)
+        set(v) = sp.edit().putLong("scheduledOffUntil", v).apply()
 
     /** Rappel juste avant les rendez-vous de l'agenda. */
     var beforeEvents: Boolean
@@ -149,7 +196,10 @@ class Store(ctx: Context) {
     fun seen(topic: String) = sp.getBoolean("seen_$topic", false)
     fun markSeen(topic: String) = sp.edit().putBoolean("seen_$topic", true).apply()
 
-    fun plannerSettings() = Planner.Settings(startMin, endMin, Planner.PER_DAY[intensity], risky, boostUntil)
+    fun plannerSettings() = Planner.Settings(
+        startMin, endMin, Planner.PER_DAY[intensity], situations, boostUntil,
+        manualSituation, manualUntil, scheduledOffUntil, enabled,
+    )
 
     private fun <T> parse(s: String?, f: (org.json.JSONObject) -> T): List<T> {
         if (s.isNullOrEmpty()) return emptyList()

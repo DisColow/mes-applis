@@ -70,6 +70,38 @@ object Reminders {
         reschedule(ctx, newDraw = true)
     }
 
+    /** La situation en cours (lancée à la main ou programmée), ou null. */
+    fun situation(store: Store, now: Long = now()) = Planner.activeSituation(now, store.plannerSettings(), zone)
+
+    /** Jusqu'à quand dure la situation en cours (Long.MAX_VALUE : jusqu'à ce qu'on l'arrête). */
+    fun situationUntil(store: Store, now: Long = now()) = Planner.activeUntil(now, store.plannerSettings(), zone)
+
+    /** Lance une situation à la main, pour [minutes] (null : jusqu'à ce qu'on l'arrête). Lève une éventuelle pause. */
+    fun startSituation(ctx: Context, id: Long, minutes: Int?) {
+        val store = Store(ctx)
+        store.manualSituation = id
+        store.manualUntil = if (minutes == null) Long.MAX_VALUE else now() + minutes * 60_000L
+        store.pausedUntil = 0
+        reschedule(ctx, newDraw = true)
+    }
+
+    /**
+     * Arrête la situation en cours. Lancée à la main : elle s'arrête. Programmée : elle est mise de côté
+     * jusqu'à la fin de sa plage horaire, et reviendra à la prochaine.
+     */
+    fun stopSituation(ctx: Context) {
+        val store = Store(ctx)
+        val now = now()
+        val s = store.plannerSettings()
+        if (Planner.isManual(now, s)) {
+            store.manualSituation = 0
+            store.manualUntil = 0
+        }
+        val after = store.plannerSettings()
+        Planner.activeUntil(now, after, zone)?.let { store.scheduledOffUntil = it }
+        reschedule(ctx, newDraw = true)
+    }
+
     // ------------------------------------------------------------ Programmation
 
     private fun pending(ctx: Context, action: String, req: Int, extras: Intent.() -> Unit = {}): PendingIntent =
@@ -93,7 +125,7 @@ object Reminders {
 
         // 1. Rappel imprévisible. On garde l'instant déjà tiré (sinon ouvrir l'appli le repousserait sans cesse).
         val remind = pending(ctx, ACTION_REMIND, ID_REMIND)
-        if (store.enabled || isBoosted(store, now)) {
+        if (store.enabled || isBoosted(store, now) || Planner.isManual(now, store.plannerSettings())) {
             val from = maxOf(now, store.pausedUntil)
             var at = store.nextReminder
             if (newDraw || at <= now || at < store.pausedUntil) {
@@ -220,7 +252,7 @@ object Reminders {
 
     /** Construit la notification (séparé de l'envoi pour pouvoir la dessiner dans les captures). */
     fun build(ctx: Context, channel: String, id: Int, title: String, body: String, actions: List<Notification.Action>,
-              tapIntent: PendingIntent? = null): Notification {
+              tapIntent: PendingIntent? = null, situation: String? = null): Notification {
         val store = Store(ctx)
         val b = Notification.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_notif)
@@ -232,6 +264,8 @@ object Reminders {
             .setContentIntent(tapIntent ?: openApp(ctx, id * 10))
             .setCategory(Notification.CATEGORY_REMINDER)
         actions.forEach { b.addAction(it) }
+        // La situation en cours, en petit à côté du nom de l'appli.
+        if (situation != null) b.setSubText(Ui.fr("Situation : $situation"))
         if (store.discreet) {
             b.setVisibility(Notification.VISIBILITY_PRIVATE)
             b.setPublicVersion(Notification.Builder(ctx, channel).setSmallIcon(R.drawable.ic_notif)
@@ -248,7 +282,7 @@ object Reminders {
      */
     private fun deliver(ctx: Context, id: Int, msg: Msg, notif: Notification) {
         val store = Store(ctx)
-        val risky = Planner.isRisky(now(), store.plannerSettings(), zone) || isBoosted(store)
+        val risky = situation(store) != null || isBoosted(store)
         if (Interrupt.wantsFullScreen(store.interruptMode, risky) && Interrupt.blocker(ctx) == null) {
             Interrupt.show(ctx, msg, id, notif)
         } else post(ctx, id, notif)
@@ -262,7 +296,8 @@ object Reminders {
 
     /** Le rappel imprévisible. */
     fun reminderFor(ctx: Context, msg: Msg): Notification =
-        build(ctx, CH_REMIND, ID_REMIND, msg.title, msg.body, outcomeActions(ctx, ID_REMIND, msg.croixId, true))
+        build(ctx, CH_REMIND, ID_REMIND, msg.title, msg.body, outcomeActions(ctx, ID_REMIND, msg.croixId, true),
+            situation = msg.situation)
 
     fun pickMessage(ctx: Context, remember: Boolean): Msg {
         val store = Store(ctx)
@@ -271,6 +306,7 @@ object Reminders {
             store.croix, store.recent,
             heldWeek = Stats.week(store.entries, today, zone).held,
             repairedMonth = Stats.month(store.entries, today, zone).repaired,
+            situation = situation(store),
         )
         if (remember) store.recent = store.recent + msg.key
         return msg
@@ -279,8 +315,7 @@ object Reminders {
     fun fireReminder(ctx: Context, force: Boolean = false) {
         val store = Store(ctx)
         val now = now()
-        val ok = !isPaused(store, now) &&
-            ((store.enabled && Planner.inWindow(now, store.plannerSettings(), zone)) || isBoosted(store, now))
+        val ok = !isPaused(store, now) && Planner.rate(now, store.plannerSettings(), zone) > 0
         if (!ok && !force) return
         val msg = pickMessage(ctx, true)
         deliver(ctx, ID_REMIND, msg, reminderFor(ctx, msg))

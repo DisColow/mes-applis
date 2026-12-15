@@ -13,7 +13,7 @@ import kotlin.random.Random
  * Pas d'intervalle régulier : un rappel toutes les 30 minutes pile devient invisible en quelques jours
  * (le cerveau apprend à l'ignorer, surtout avec un TDAH). On tire donc des instants au hasard
  * (processus de Poisson), en moyenne N par jour, seulement dans la plage horaire choisie,
- * deux fois plus souvent pendant les « moments à risque », et jamais à moins de 15 minutes d'écart.
+ * plus souvent pendant une situation (soirée, réunion…), et jamais à moins de 15 minutes d'écart.
  */
 object Planner {
     /** Nombre moyen de rappels par jour selon l'intensité choisie. */
@@ -27,9 +27,16 @@ object Planner {
         val startMin: Int = 8 * 60,
         val endMin: Int = 22 * 60,
         val perDay: Int = 8,
-        val risky: List<RiskSlot> = emptyList(),
+        val situations: List<Situation> = emptyList(),
         /** Fin du mode intensif lancé à la main (0 : pas de mode intensif). */
         val boostUntil: Long = 0L,
+        /** Situation lancée à la main (0 : aucune), jusqu'à manualUntil. */
+        val manualId: Long = 0L,
+        val manualUntil: Long = 0L,
+        /** Les situations programmées sont mises de côté jusqu'à cet instant (« Arrêter » pendant une plage). */
+        val scheduledOffUntil: Long = 0L,
+        /** Rappels imprévisibles activés. Sinon, seuls le mode intensif et une situation lancée à la main en envoient. */
+        val enabled: Boolean = true,
     )
 
     /**
@@ -59,14 +66,82 @@ object Planner {
 
     fun inWindow(t: Long, s: Settings, zone: ZoneId) = inRange(minuteOfDay(t, zone), s.startMin, s.endMin)
 
-    fun isRisky(t: Long, s: Settings, zone: ZoneId): Boolean {
+    fun inSlot(t: Long, r: RiskSlot, zone: ZoneId): Boolean {
         val z = Instant.ofEpochMilli(t).atZone(zone)
         val m = z.hour * 60 + z.minute
-        return s.risky.any { r ->
-            // Pour une plage qui passe minuit, la partie après minuit appartient au jour d'avant.
-            val day = if (r.startMin > r.endMin && m < r.endMin) z.minusDays(1).dayOfWeek.value else z.dayOfWeek.value
-            r.hasDay(day) && inRange(m, r.startMin, r.endMin)
+        // Pour une plage qui passe minuit, la partie après minuit appartient au jour d'avant.
+        val day = if (r.startMin > r.endMin && m < r.endMin) z.minusDays(1).dayOfWeek.value else z.dayOfWeek.value
+        return r.hasDay(day) && inRange(m, r.startMin, r.endMin)
+    }
+
+    fun isManual(t: Long, s: Settings) =
+        s.manualId != 0L && t < s.manualUntil && s.situations.any { it.id == s.manualId }
+
+    /**
+     * La situation en cours à l'instant t : celle lancée à la main d'abord, sinon la première
+     * dont une plage horaire contient t. Une seule situation à la fois.
+     */
+    fun activeSituation(t: Long, s: Settings, zone: ZoneId): Situation? {
+        if (isManual(t, s)) return s.situations.first { it.id == s.manualId }
+        if (!s.enabled || t < s.scheduledOffUntil) return null
+        return s.situations.firstOrNull { sit -> sit.slots.any { inSlot(t, it, zone) } }
+    }
+
+    /** Une situation est en cours : les rappels sont plus fréquents (et, si on l'a choisi, en plein écran). */
+    fun isRisky(t: Long, s: Settings, zone: ZoneId) = activeSituation(t, s, zone) != null
+
+    /** Fin de la plage horaire qui contient t (pour « Arrêter » une situation programmée, et l'afficher). */
+    fun slotEnd(t: Long, r: RiskSlot, zone: ZoneId): Long {
+        val z = Instant.ofEpochMilli(t).atZone(zone)
+        val m = z.hour * 60 + z.minute
+        val day = z.toLocalDate()
+        val endDay = when {
+            r.startMin == r.endMin -> day.plusDays(1)
+            r.startMin < r.endMin -> day
+            m >= r.startMin -> day.plusDays(1)
+            else -> day
         }
+        return endDay.atStartOfDay(zone).plusMinutes(r.endMin.toLong()).toInstant().toEpochMilli()
+    }
+
+    /** Jusqu'à quand dure la situation en cours (Long.MAX_VALUE : jusqu'à ce qu'on l'arrête), ou null. */
+    fun activeUntil(t: Long, s: Settings, zone: ZoneId): Long? {
+        if (isManual(t, s)) return s.manualUntil
+        val sit = activeSituation(t, s, zone) ?: return null
+        return sit.slots.filter { inSlot(t, it, zone) }.maxOf { slotEnd(t, it, zone) }
+    }
+
+    /** Prochain début d'une plage horaire, strictement après t (dans les 8 jours), ou null. */
+    fun nextSlotStart(t: Long, r: RiskSlot, zone: ZoneId): Long? {
+        val d0 = Instant.ofEpochMilli(t).atZone(zone).toLocalDate()
+        for (k in 0..7) {
+            val d = d0.plusDays(k.toLong())
+            if (!r.hasDay(d.dayOfWeek.value)) continue
+            val c = d.atStartOfDay(zone).plusMinutes(r.startMin.toLong()).toInstant().toEpochMilli()
+            if (c > t) return c
+        }
+        return null
+    }
+
+    /** Rythme de rappels voulu à l'instant t, par milliseconde. */
+    fun rate(t: Long, s: Settings, zone: ZoneId): Double {
+        val perMs = s.perDay.coerceAtLeast(1) / (windowMinutes(s) * 60_000.0)
+        val boostMs = BOOST_PER_HOUR / 3_600_000.0
+        var r = if (s.enabled && inWindow(t, s, zone)) perMs else 0.0
+        activeSituation(t, s, zone)?.let { r = maxOf(r, if (it.intense) boostMs else perMs * RISK_FACTOR) }
+        if (isBoosted(t, s)) r = maxOf(r, boostMs)
+        return r
+    }
+
+    /** Prochain instant, après t, où le rythme peut changer de zéro à quelque chose. */
+    private fun nextChange(t: Long, s: Settings, zone: ZoneId): Long {
+        val c = mutableListOf<Long>()
+        if (s.enabled) {
+            c += nextWindowStart(t, s, zone)
+            s.situations.forEach { sit -> sit.slots.forEach { r -> nextSlotStart(t, r, zone)?.let { c += it } } }
+            if (s.scheduledOffUntil > t) c += s.scheduledOffUntil
+        }
+        return c.minOrNull() ?: Long.MAX_VALUE
     }
 
     /** Prochain début de la plage horaire, à partir de t (strictement après si on y est pile). */
@@ -91,23 +166,24 @@ object Planner {
     /**
      * Instant du prochain rappel, après now et au moins MIN_GAP après le dernier.
      * Méthode : on tire des instants au rythme maximal, et on garde chacun avec une probabilité
-     * proportionnelle au rythme voulu à cet instant (normal ou « à risque »).
+     * proportionnelle au rythme voulu à cet instant (normal, situation ou mode intensif).
+     * Une situation ne rend donc pas les rappels prévisibles : elle change seulement leur fréquence.
      */
     fun next(now: Long, last: Long, s: Settings, zone: ZoneId, rnd: Random = Random.Default): Long {
         val perMs = s.perDay.coerceAtLeast(1) / (windowMinutes(s) * 60_000.0)
         val boostMs = BOOST_PER_HOUR / 3_600_000.0
-        val maxRate = maxOf(perMs * RISK_FACTOR, if (s.boostUntil > now) boostMs else 0.0)
+        val anyIntense = s.boostUntil > now || s.situations.any { it.intense }
+        val maxRate = maxOf(perMs * RISK_FACTOR, if (anyIntense) boostMs else 0.0)
         var t = maxOf(now, last + MIN_GAP)
-        repeat(100_000) {
-            if (!inWindow(t, s, zone) && !isBoosted(t, s)) t = nextWindowStart(t, s, zone)
-            t += (-ln(1.0 - rnd.nextDouble()) / maxRate).toLong().coerceAtLeast(1L)
-            val rate = when {
-                isBoosted(t, s) -> maxOf(boostMs, if (inWindow(t, s, zone)) perMs * RISK_FACTOR else 0.0)
-                !inWindow(t, s, zone) -> 0.0
-                isRisky(t, s, zone) -> perMs * RISK_FACTOR
-                else -> perMs
+        repeat(200_000) {
+            if (rate(t, s, zone) == 0.0) {
+                val n = nextChange(t, s, zone)
+                if (n == Long.MAX_VALUE) return nextWindowStart(now, s, zone)
+                t = n
             }
-            if (rate > 0 && rnd.nextDouble() < rate / maxRate) return t
+            t += (-ln(1.0 - rnd.nextDouble()) / maxRate).toLong().coerceAtLeast(1L)
+            val r = rate(t, s, zone)
+            if (r > 0 && rnd.nextDouble() < r / maxRate) return t
         }
         return nextWindowStart(now, s, zone)
     }
@@ -115,12 +191,19 @@ object Planner {
     fun hhmm(min: Int) = "%02d:%02d".format(min / 60, min % 60)
 
     fun daysLabel(days: Int): String {
-        val names = listOf("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
+        val names = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
         return when (days) {
             RiskSlot.EVERY_DAY -> "Tous les jours"
             RiskSlot.WEEKDAYS -> "En semaine"
             0b1100000 -> "Le week-end"
-            else -> names.filterIndexed { i, _ -> days and (1 shl i) != 0 }.joinToString(", ").ifEmpty { "Aucun jour" }
+            else -> {
+                val l = names.filterIndexed { i, _ -> days and (1 shl i) != 0 }.map { "le $it" }
+                when (l.size) {
+                    0 -> "Aucun jour"
+                    1 -> l[0].replaceFirstChar { it.uppercase() }
+                    else -> (l.dropLast(1).joinToString(", ") + " et " + l.last()).replaceFirstChar { it.uppercase() }
+                }
+            }
         }
     }
 }

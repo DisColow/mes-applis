@@ -38,6 +38,9 @@ class Ui(val ctx: Context) {
         const val SKY_DARK = 0xFF9DB8FF.toInt()
         const val BOOST_LIGHT = 0xFF6D42E0.toInt()
         const val BOOST_DARK = 0xFFC4B2FF.toInt()
+        /** Sarcelle du logo : les situations. */
+        const val SITU_LIGHT = 0xFF0F7C80.toInt()
+        const val SITU_DARK = 0xFF72DAD3.toInt()
 
         /** Typographie française : espace insécable avant « ? ! : ; » et dans les guillemets,
          *  pour qu'un « ? » ou un « » » ne se retrouve jamais seul en début de ligne. */
@@ -126,6 +129,7 @@ class Ui(val ctx: Context) {
     val fightC get() = if (night) FIGHT_DARK else FIGHT_LIGHT
     val boostC get() = if (night) BOOST_DARK else BOOST_LIGHT
     val infoC get() = if (night) SKY_DARK else INK
+    val situC get() = if (night) SITU_DARK else SITU_LIGHT
 
     /** Petite étiquette : une pastille de couleur et un mot en majuscules (« ● MON IMPULSION »). */
     fun label(s: String, accent: Int) = LinearLayout(ctx).apply {

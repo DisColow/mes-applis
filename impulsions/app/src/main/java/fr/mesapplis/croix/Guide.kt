@@ -25,7 +25,7 @@ object Guide {
     const val BRACELET = "bracelet"
     const val CARNET = "carnet"
     const val REPARER = "reparer"
-    const val RISQUE = "risque"
+    const val SITUATIONS = "situations"
     const val AUTORISATIONS = "autorisations"
 
     val TOPICS: List<Topic> = listOf(
@@ -89,7 +89,7 @@ object Guide {
                 "Pendant un appel, en mode « Ne pas déranger » ou en silencieux, les rappels se font discrets tout seuls.",
             ),
             tip = "Pour que le plein écran marche aussi quand tu es en train d'utiliser ton téléphone, il faut une autorisation : voir « Les autorisations ».",
-            related = listOf(AUTORISATIONS, BRACELET, RISQUE),
+            related = listOf(AUTORISATIONS, BRACELET, SITUATIONS),
         ),
         Topic(
             PAUSE, "La Pause",
@@ -171,12 +171,12 @@ object Guide {
             steps = listOf(
                 "Pour noter un moment, touche « J'ai tenu bon » ou « J'ai dérapé ». Ces boutons se trouvent sur l'accueil, dans les rappels et à la fin de la Pause.",
                 "Une fois par semaine, regarde l'onglet « Carnet ».",
-                "La rubrique « Les heures où ça dérape » montre à quelle heure tu dérapes. Si une heure revient souvent, un bouton te propose d'en faire un moment à risque.",
+                "La rubrique « Les heures où ça dérape » montre à quelle heure tu dérapes. Si une heure revient souvent, un bouton te propose d'en faire une situation.",
                 "La rubrique « Ce qui fait déraper » montre ce qui te fait déraper le plus souvent : la fatigue, le groupe, l'alcool…",
                 "Personne n'est parfait : si tu oublies de noter, ce n'est pas grave.",
             ),
             tip = "Il n'y a volontairement pas de « série de jours sans dérapage » : un seul faux pas la remettrait à zéro, et le découragement fait déraper davantage.",
-            related = listOf(RISQUE, REPARER),
+            related = listOf(SITUATIONS, REPARER),
         ),
         Topic(
             REPARER, "Réparer après un dérapage",
@@ -198,19 +198,24 @@ object Guide {
             related = listOf(CARNET),
         ),
         Topic(
-            RISQUE, "Les moments à risque",
-            "Plus de rappels quand tu en as le plus besoin.",
-            what = "Ce sont les moments de la semaine où tu sais que tu dérapes plus souvent : le repas avec les collègues, " +
-                "les soirées entre amis, la fin de journée quand la fatigue est là…",
-            why = "Pendant ces moments, Impulsions envoie deux fois plus de rappels : ce que tu dois faire à la place est tout frais dans ta tête au moment " +
-                "où tu en as le plus besoin. Tu peux aussi choisir que seuls ces rappels-là prennent tout l'écran.",
+            SITUATIONS, "Les situations",
+            "Cibler les bonnes impulsions au bon moment : soirée, réunion, repas de famille…",
+            what = "Tes impulsions dépendent souvent du contexte : te moquer en soirée entre amis, couper la parole en réunion, " +
+                "être cassant à la maison quand tu es fatigué. Une situation regroupe les impulsions qui reviennent dans un contexte précis. " +
+                "Pendant une situation, la plupart des rappels portent sur ses impulsions, et ils sont plus nombreux.",
+            why = "Un rappel qui tombe juste aide plus que dix rappels généraux : ce que tu feras à la place est tout frais dans ta tête " +
+                "au moment où tu en as besoin. Les rappels restent imprévisibles, même pendant une situation, sinon le cerveau s'y habituerait. " +
+                "Et tes autres impulsions gardent une petite place (deux rappels sur dix), parce qu'elles ne respectent pas ton agenda.",
             steps = listOf(
-                "Dans l'onglet « Réglages », rubrique « Moments à risque », touche « + Ajouter un moment ».",
-                "Choisis les jours (tous les jours, en semaine ou le week-end).",
-                "Choisis l'heure de début, puis l'heure de fin.",
-                "Pour un moment difficile qui n'est pas prévu à l'avance, touche plutôt « Mode intensif » sur l'accueil : pendant 1, 2 ou 4 heures, tu reçois deux à trois rappels par heure, même en dehors de ta plage horaire.",
-                "Si tu ne sais pas lesquels choisir, attends une ou deux semaines : le carnet montrera les heures où tu dérapes le plus et te proposera de les ajouter.",
+                "Dans l'onglet « Impulsions », rubrique « Mes situations », touche « + Nouvelle situation » ou une des idées proposées.",
+                "Donne-lui un nom, puis coche les impulsions qui reviennent dans cette situation. Une impulsion désactivée peut quand même être cochée : elle sera rappelée seulement pendant cette situation.",
+                "Choisis le rythme : « Renforcé » (deux fois plus de rappels) ou « Intensif » (deux à trois rappels par heure, même en dehors de ta plage horaire).",
+                "Si elle revient à heures fixes (le midi au travail, le vendredi soir…), ajoute une plage horaire : elle s'activera toute seule.",
+                "Sinon, active-la à la main depuis l'accueil, au moment où tu entres dans la situation, pour 1, 2 ou 4 heures, ou jusqu'à ce que tu l'arrêtes.",
+                "Une seule situation est active à la fois : celle lancée à la main passe avant celle qui est programmée.",
+                "Le carnet retient la situation en cours quand tu notes un moment, et la rubrique « Selon la situation » montre où tu tiens bon et où ça dérape.",
             ),
+            tip = "Commence par une ou deux situations, pas plus. Pour un moment difficile imprévu qui concerne toutes tes impulsions, le bouton « Mode intensif » de l'accueil suffit.",
             related = listOf(RAPPELS, CARNET),
         ),
         Topic(

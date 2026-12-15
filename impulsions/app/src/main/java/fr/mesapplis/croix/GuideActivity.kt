@@ -236,7 +236,7 @@ class GuideActivity : Activity() {
             })
             Guide.CROIX -> add(ui.button("Voir mes impulsions", Ui.INK) { openTab(1) })
             Guide.CARNET -> add(ui.button("Ouvrir le carnet", Ui.INK) { openTab(2) })
-            Guide.RISQUE -> add(ui.button("Ouvrir les réglages", Ui.INK) { openTab(3) })
+            Guide.SITUATIONS -> add(ui.button("Voir mes situations", Ui.INK) { openTab(1) })
         }
     }
 

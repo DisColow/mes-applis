@@ -57,10 +57,10 @@ class LogicTest {
         assertTrue("les écarts varient", gaps.toSet().size > 40)
     }
 
-    @Test fun momentsARisquePlusFrequents() {
+    @Test fun situationProgrammeePlusFrequente() {
         // Lundi au vendredi, 12 h – 14 h.
-        val risky = listOf(RiskSlot(RiskSlot.WEEKDAYS, 12 * 60, 14 * 60))
-        val s = Planner.Settings(8 * 60, 22 * 60, 8, risky)
+        val sit = Situation(1, "Midi", slots = listOf(RiskSlot(RiskSlot.WEEKDAYS, 12 * 60, 14 * 60)))
+        val s = Planner.Settings(8 * 60, 22 * 60, 8, listOf(sit))
         val rnd = Random(11)
         var now = at(2026, 12, 7, 8); var last = 0L
         var inRisk = 0; var outRisk = 0
@@ -107,9 +107,92 @@ class LogicTest {
     @Test fun libellesDesJours() {
         assertEquals("En semaine", Planner.daysLabel(RiskSlot.WEEKDAYS))
         assertEquals("Tous les jours", Planner.daysLabel(RiskSlot.EVERY_DAY))
-        assertEquals("lun, mer", Planner.daysLabel(0b101))
+        assertEquals("Le lundi et le mercredi", Planner.daysLabel(0b101))
+        assertEquals("Le vendredi", Planner.daysLabel(0b10000))
+        assertEquals("Le lundi, le mardi et le jeudi", Planner.daysLabel(0b1011))
         assertEquals(RiskSlot(5, 60, 120), RiskSlot.decode(RiskSlot(5, 60, 120).encode()))
         assertNull(RiskSlot.decode("n'importe quoi"))
+    }
+
+    // ------------------------------------------------------------ Situations
+
+    private val soiree = Situation(10, "Soirée", listOf(1L), intense = true,
+        slots = listOf(RiskSlot(0b1100000, 20 * 60, 2 * 60)))  // samedi et dimanche, 20 h – 2 h
+    private val reunion = Situation(11, "Réunion", listOf(2L))
+
+    @Test fun situationActiveSelonLaPlage() {
+        val s = Planner.Settings(8 * 60, 22 * 60, 8, listOf(soiree, reunion))
+        assertNull(Planner.activeSituation(at(2026, 12, 12, 19), s, zone))            // samedi 19 h
+        assertEquals(soiree, Planner.activeSituation(at(2026, 12, 12, 23), s, zone))  // samedi 23 h
+        assertEquals(soiree, Planner.activeSituation(at(2026, 12, 13, 1), s, zone))   // dimanche 1 h : la nuit de samedi
+        assertEquals(soiree, Planner.activeSituation(at(2026, 12, 14, 1), s, zone))   // la nuit de dimanche
+        assertNull(Planner.activeSituation(at(2026, 12, 15, 1), s, zone))             // mardi 1 h
+        assertEquals(at(2026, 12, 13, 2), Planner.activeUntil(at(2026, 12, 12, 23), s, zone))
+        // Rappels désactivés : les situations programmées ne s'activent plus.
+        assertNull(Planner.activeSituation(at(2026, 12, 12, 23), s.copy(enabled = false), zone))
+    }
+
+    @Test fun situationALaMainPasseAvant() {
+        val now = at(2026, 12, 12, 23)
+        val s = Planner.Settings(8 * 60, 22 * 60, 8, listOf(soiree, reunion), manualId = 11, manualUntil = now + 3_600_000L)
+        assertEquals(reunion, Planner.activeSituation(now, s, zone))
+        assertEquals(now + 3_600_000L, Planner.activeUntil(now, s, zone))
+        // Après la durée choisie, la situation programmée reprend.
+        assertEquals(soiree, Planner.activeSituation(now + 3_700_000L, s, zone))
+        // Même rappels désactivés, une situation lancée à la main fonctionne.
+        assertEquals(reunion, Planner.activeSituation(now, s.copy(enabled = false), zone))
+        // Une situation supprimée ne reste pas active.
+        assertNull(Planner.activeSituation(at(2026, 12, 9, 12), s.copy(situations = listOf(soiree)), zone))
+    }
+
+    @Test fun situationArreteeJusquALaFinDeSaPlage() {
+        val s = Planner.Settings(8 * 60, 22 * 60, 8, listOf(soiree), scheduledOffUntil = at(2026, 12, 13, 2))
+        assertNull(Planner.activeSituation(at(2026, 12, 12, 23), s, zone))
+        assertEquals(soiree, Planner.activeSituation(at(2026, 12, 13, 21), s, zone))  // elle revient le lendemain
+    }
+
+    @Test fun situationIntensiveMemeHorsPlage() {
+        // Plage 8 h – 22 h ; soirée intensive le week-end de 20 h à 2 h : des rappels jusqu'à 2 h, environ 2 à 3 par heure.
+        val s = Planner.Settings(8 * 60, 22 * 60, 8, listOf(soiree))
+        val rnd = Random(9)
+        var now = at(2026, 12, 12, 22); var last = 0L
+        val end = at(2026, 12, 13, 2)
+        var n = 0
+        while (true) {
+            val t = Planner.next(now, last, s, zone, rnd)
+            if (t >= end) break
+            assertTrue("au moins 15 min", t - last >= Planner.MIN_GAP)
+            n++; last = t; now = t
+        }
+        assertTrue("$n rappels en 4 h", n in 6..14)
+        // Lundi 2 h : plus de situation ni de plage, le prochain rappel attend 8 h.
+        val t = Planner.next(at(2026, 12, 14, 2, 30), 0, s, zone, Random(1))
+        assertTrue(Planner.inWindow(t, s, zone))
+    }
+
+    @Test fun situationRenforceeHorsPlage() {
+        // Une situation renforcée programmée hors de la plage horaire donne quand même des rappels.
+        val nuit = Situation(12, "Nuit", slots = listOf(RiskSlot(RiskSlot.EVERY_DAY, 23 * 60, 23 * 60 + 59)))
+        val s = Planner.Settings(8 * 60, 22 * 60, 14, listOf(nuit))
+        val rnd = Random(4)
+        var inNight = 0
+        var now = at(2026, 12, 7, 8); var last = 0L
+        val end = now + 30 * 86_400_000L
+        while (true) {
+            val t = Planner.next(now, last, s, zone, rnd)
+            if (t >= end) break
+            assertTrue(Planner.inWindow(t, s, zone) || Planner.isRisky(t, s, zone))
+            if (Planner.isRisky(t, s, zone)) inNight++
+            last = t; now = t
+        }
+        assertTrue("rappels pendant la situation : $inNight", inNight > 15)
+    }
+
+    @Test fun situationsEnJson() {
+        assertEquals(soiree, Situation.fromJson(soiree.toJson()))
+        assertEquals(reunion, Situation.fromJson(reunion.toJson()))
+        val en = Entry(7, 123, Kind.HELD, situationId = 10)
+        assertEquals(en, Entry.fromJson(en.toJson()))
     }
 
     @Test fun choixDuPleinEcran() {
@@ -146,6 +229,32 @@ class LogicTest {
         assertTrue(keys.any { it.startsWith("c") })
         assertTrue(keys.any { it.startsWith("g") })
         assertTrue(keys.any { it.startsWith("p") })
+    }
+
+    @Test fun pendantUneSituationLesRappelsCiblentSesImpulsions() {
+        val rnd = Random(13)
+        val sit = Situation(5, "Réunion", listOf(2L, 3L))
+        val counts = mutableMapOf<Long?, Int>()
+        repeat(2000) {
+            val m = Content.pick(croix, emptyList(), rnd = rnd, situation = sit)
+            assertEquals("Réunion", m.situation)
+            counts[m.croixId] = (counts[m.croixId] ?: 0) + 1
+        }
+        val inSit = (counts[2L] ?: 0) + (counts[3L] ?: 0)
+        // Huit sur dix pour la situation (plus une part des rappels « toutes impulsions » qui tombent sur l'impulsion 2).
+        assertTrue("part de la situation : $inSit", inSit in 1700..1960)
+        assertTrue("les autres impulsions restent possibles : ${counts[1L]}", (counts[1L] ?: 0) in 100..300)
+        // L'impulsion désactivée est rappelée pendant la situation qui la cible.
+        assertTrue("impulsion désactivée ciblée", (counts[3L] ?: 0) > 400)
+        // Sans situation, jamais.
+        repeat(300) { assertTrue(Content.pick(croix, emptyList(), rnd = rnd).croixId != 3L) }
+    }
+
+    @Test fun resumeDUneSituation() {
+        val sit = Situation(5, "Soirée", listOf(1L, 2L), intense = true, slots = listOf(RiskSlot(0b1100000, 20 * 60, 23 * 60 + 59)))
+        assertEquals("Rappels surtout sur : me moquer de quelqu'un et couper la parole. Mode intensif : deux à trois rappels par heure. " +
+            "Elle s'active toute seule : le week-end, de 20:00 à 23:59.", Content.situationSummary(sit, croix))
+        assertEquals("toutes tes impulsions actives", Content.situationTargets(Situation(6, "x"), croix))
     }
 
     @Test fun sansCroixNiProgresOnAQuandMemeUnRappel() {

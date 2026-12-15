@@ -40,7 +40,7 @@ object Interrupt {
     const val MODE_ALWAYS = 1
     const val MODE_HALF = 2
     const val MODE_RISKY = 3
-    val MODE_LABELS = arrayOf("Notification", "Plein écran", "Un sur deux", "Aux moments à risque")
+    val MODE_LABELS = arrayOf("Notification", "Plein écran", "Un sur deux", "Pendant une situation")
     val LOCK_CHOICES = intArrayOf(5, 10, 20, 30)
 
     /** Pourquoi un rappel n'a pas pris tout l'écran (null = plein écran). */
@@ -74,6 +74,7 @@ object Interrupt {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
         .putExtra("title", msg.title).putExtra("body", msg.body)
         .putExtra("croix", msg.croixId ?: -1L).putExtra("notif", notifId)
+        .putExtra("situation", msg.situation)
 
     /**
      * Affiche le rappel en plein écran. Deux chemins :
@@ -248,6 +249,14 @@ class InterruptActivity : Activity() {
 
         col.addView(View(this), ui.lp(h = 0, weight = 1f))
         col.addView(ui.logo(), LinearLayout.LayoutParams(ui.px(72f), ui.px(72f)))
+        // La situation en cours, dans une petite pastille sous le logo.
+        intent.getStringExtra("situation")?.let { name ->
+            col.addView(ui.text("Situation : $name", 14f, Color.WHITE, bold = true).apply {
+                gravity = Gravity.CENTER
+                background = ui.rounded(0x26FFFFFF, 100f, 0x40FFFFFF)
+                setPadding(ui.px(14f), ui.px(6f), ui.px(14f), ui.px(6f))
+            }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = ui.px(14f) })
+        }
         val title = intent.getStringExtra("title") ?: "Petit rappel"
         val body = intent.getStringExtra("body") ?: ""
         val c = store.croixById(intent.getLongExtra("croix", -1L).takeIf { it >= 0 })

@@ -46,6 +46,8 @@ class MainActivity : Activity() {
     private lateinit var tabs: LinearLayout
     private var tab = 0
     private var intro = 0
+    /** Le titre « Mes situations » de l'onglet Impulsions (pour y aller directement). */
+    private var situationsAnchor: View? = null
 
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private fun now() = Reminders.now()
@@ -382,7 +384,8 @@ class MainActivity : Activity() {
         }, ui.lp(w = 0, weight = 1f).apply { leftMargin = ui.px(10f) })
         page.addView(row, ui.lp(top = 10f))
 
-        // Le mode intensif, à lancer à la main avant un moment difficile.
+        // Les situations (soirée, réunion…), puis le mode intensif pour un moment difficile imprévu.
+        page.addView(situationCard(), ui.lp(top = 12f))
         page.addView(boostCard(), ui.lp(top = 12f))
 
         // Chiffres.
@@ -426,6 +429,98 @@ class MainActivity : Activity() {
         page.addView(ui.button("Comment marche Impulsions ? Le guide", Ui.INK, filled = false, sp = 15f) { guide() }, ui.lp(top = 12f))
     }
 
+    private fun hhmmAt(t: Long) = DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(t).atZone(zone))
+
+    /** « jusqu'à 23:00 », « jusqu'à demain 02:00 », « jusqu'à ce que tu l'arrêtes ». */
+    private fun untilLabel(t: Long): String {
+        if (t == Long.MAX_VALUE) return "jusqu'à ce que tu l'arrêtes"
+        val d = Instant.ofEpochMilli(t).atZone(zone).toLocalDate()
+        return when (d) {
+            today() -> "jusqu'à ${hhmmAt(t)}"
+            today().plusDays(1) -> "jusqu'à demain, ${hhmmAt(t)}"
+            else -> "jusqu'au ${DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH).format(d)}, ${hhmmAt(t)}"
+        }
+    }
+
+    private fun openSituation(id: Long? = null, name: String? = null) =
+        startActivity(Intent(this, SituationActivity::class.java).apply {
+            if (id != null) putExtra("id", id)
+            if (name != null) putExtra("name", name)
+        })
+
+    /** Choix de la durée, puis lancement de la situation. */
+    private fun activateSituation(s: Situation) {
+        val labels = arrayOf("1 heure", "2 heures", "4 heures", "Jusqu'à ce que je l'arrête")
+        val mins = arrayOf<Int?>(60, 120, 240, null)
+        AlertDialog.Builder(this).setTitle("Activer « ${s.name} » pendant…").setItems(labels) { _, i ->
+            Reminders.startSituation(this, s.id, mins[i])
+            Toast.makeText(this, "La situation « ${s.name} » est activée.", Toast.LENGTH_SHORT).show()
+            render()
+        }.setNegativeButton("Annuler", null).show()
+    }
+
+    /** Sur l'accueil : la situation en cours, ou la liste des situations à activer. */
+    private fun situationCard(): View {
+        val card = ui.card()
+        card.addView(ui.label("Situations", ui.situC))
+        val list = store.situations
+        val now = now()
+        val cur = Reminders.situation(store, now)
+        if (cur != null) {
+            val until = Reminders.situationUntil(store, now) ?: Long.MAX_VALUE
+            val manual = Planner.isManual(now, store.plannerSettings())
+            card.addView(ui.text("En cours : ${cur.name}", 18f, bold = true), ui.lp(top = 6f))
+            card.addView(ui.text((if (manual) "Activée à la main, " else "Programmée, ") + untilLabel(until) + ".", 14f, ui.situC, bold = true),
+                ui.lp(top = 2f))
+            card.addView(ui.text("Tes rappels portent surtout sur : ${Content.situationTargets(cur, store.croix)}. " +
+                (if (cur.intense) "Tu en reçois deux à trois par heure, même en dehors de ta plage horaire."
+                else "Tu en reçois deux fois plus que d'habitude.") +
+                " Tes autres impulsions peuvent encore apparaître, plus rarement.", 14f, ui.muted), ui.lp(top = 6f))
+            card.addView(ui.button(if (manual) "Arrêter la situation" else "Arrêter jusqu'à la prochaine fois", ui.situC, filled = false, sp = 15f) {
+                Reminders.stopSituation(this)
+                Toast.makeText(this, "La situation « ${cur.name} » est arrêtée.", Toast.LENGTH_SHORT).show()
+                render()
+            }, ui.lp(top = 10f))
+            return card
+        }
+        if (list.isEmpty()) {
+            card.addView(ui.text("Une soirée entre amis, une réunion, un repas de famille ? Crée une situation : tu choisis les impulsions " +
+                "à surveiller à ce moment-là, et si les rappels doivent être plus nombreux. Tu l'actives à la main, ou elle s'active toute seule aux heures choisies.",
+                14f, ui.muted), ui.lp(top = 6f))
+            card.addView(ui.button("Créer une situation", ui.situC, filled = false, sp = 15f) { openSituation() }, ui.lp(top = 10f))
+            return card
+        }
+        card.addView(ui.text("Aucune situation n'est en cours. Touche « Activer » quand tu entres dans l'une d'elles.", 14f, ui.muted),
+            ui.lp(top = 6f))
+        list.forEach { s ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, ui.px(10f), 0, 0)
+            }
+            val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            t.addView(ui.text(s.name, 16f, bold = true))
+            t.addView(ui.text(
+                (if (s.intense) "Intensive" else "Renforcée") + " · " +
+                    (if (s.slots.isEmpty()) "à la main" else Content.slotLabel(s.slots[0]).replaceFirstChar { it.lowercase() } +
+                        (if (s.slots.size > 1) "…" else "")),
+                13f, ui.muted))
+            row.addView(t, ui.lp(w = 0, weight = 1f))
+            row.addView(ui.text("Activer", 14f, Color.WHITE, bold = true).apply {
+                gravity = Gravity.CENTER
+                background = ui.ripple(ui.situC, 100f)
+                setPadding(ui.px(16f), ui.px(8f), ui.px(16f), ui.px(8f))
+                contentDescription = "Activer ${s.name}"
+                setOnClickListener { activateSituation(s) }
+            })
+            card.addView(row)
+        }
+        card.addView(helpLink(Guide.SITUATIONS, "Modifier mes situations").apply {
+            setOnClickListener { tab = 1; render(); scroll.post { situationsAnchor?.let { scroll.scrollTo(0, it.top) } } }
+        }, ui.lp(top = 8f))
+        return card
+    }
+
     private fun boostCard(): View {
         val card = ui.card()
         card.addView(ui.label("Mode intensif", ui.boostC))
@@ -462,20 +557,24 @@ class MainActivity : Activity() {
         card.addView(ui.label("Mes rappels", ui.infoC))
         val s = store.plannerSettings()
         val now = now()
+        val sit = Reminders.situation(store, now)
         val (title, body) = when {
-            !store.enabled -> "Rappels désactivés" to "Active-les dans les réglages."
+            Reminders.isPaused(store, now) -> "Rappels en pause" to
+                "Ils reprendront à ${DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(store.pausedUntil).atZone(zone))}."
             Reminders.isBoosted(store, now) -> "Mode intensif en cours" to
                 "Jusqu'à ${DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(store.boostUntil).atZone(zone))}, " +
                 "tu reçois deux à trois rappels par heure. Ensuite, les rappels reprennent leur rythme habituel."
-            Reminders.isPaused(store, now) -> "Rappels en pause" to
-                "Ils reprendront à ${DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(store.pausedUntil).atZone(zone))}."
+            sit != null -> "Situation en cours : ${sit.name}" to
+                (if (sit.intense) "Tu reçois deux à trois rappels par heure" else "Tu reçois deux fois plus de rappels que d'habitude") +
+                ", ${untilLabel(Reminders.situationUntil(store, now) ?: Long.MAX_VALUE)}. Ils portent surtout sur les impulsions de cette situation."
+            !store.enabled -> "Rappels désactivés" to "Active-les dans les réglages. Le mode intensif et les situations lancées à la main fonctionnent quand même."
             else -> "Rappels actifs" to
                 "Tu reçois environ ${s.perDay} rappels par jour entre ${Planner.hhmm(s.startMin)} et ${Planner.hhmm(s.endMin)}, " +
-                "à des moments imprévisibles" + (if (s.risky.isNotEmpty()) ", et davantage aux moments à risque. " else ". ") +
+                "à des moments imprévisibles" + (if (s.situations.any { it.slots.isNotEmpty() }) ", et davantage pendant tes situations programmées. " else ". ") +
                 when (store.interruptMode) {
                     Interrupt.MODE_ALWAYS -> "Ils s'affichent en plein écran."
                     Interrupt.MODE_HALF -> "Un sur deux s'affiche en plein écran."
-                    Interrupt.MODE_RISKY -> "Pendant les moments à risque, ils s'affichent en plein écran."
+                    Interrupt.MODE_RISKY -> "Pendant une situation ou le mode intensif, ils s'affichent en plein écran."
                     else -> "Ils arrivent sous forme de notification."
                 }
         }
@@ -551,6 +650,67 @@ class MainActivity : Activity() {
                 }
             }))
         }
+        situationsSection()
+    }
+
+    /** « Mes situations », dans l'onglet Impulsions : chaque situation cible certaines impulsions. */
+    private fun situationsSection() {
+        val head = ui.sectionTitle("Mes situations")
+        situationsAnchor = head
+        page.addView(head)
+        page.addView(ui.text("Une situation regroupe les impulsions qui reviennent dans un contexte précis : une soirée, une réunion, " +
+            "un repas de famille. Pendant une situation, la plupart des rappels portent sur ses impulsions, et ils sont plus nombreux.",
+            14f, ui.muted), ui.lp(bottom = 4f))
+        val now = now()
+        val cur = Reminders.situation(store, now)
+        store.situations.forEach { s ->
+            val card = ui.card().apply {
+                setOnClickListener { openSituation(s.id) }
+                setOnLongClickListener { deleteSituation(s); true }
+            }
+            val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            top.addView(ui.text(s.name, 17f, bold = true), ui.lp(w = 0, weight = 1f))
+            if (cur?.id == s.id) top.addView(ui.text("EN COURS", 11f, Color.WHITE, bold = true).apply {
+                letterSpacing = 0.08f
+                background = ui.rounded(ui.situC, 100f)
+                setPadding(ui.px(10f), ui.px(4f), ui.px(10f), ui.px(4f))
+            })
+            card.addView(top)
+            card.addView(ui.label("Impulsions ciblées", ui.impulseC), ui.lp(top = 8f))
+            card.addView(ui.text(Content.situationTargets(s, store.croix).replaceFirstChar { it.uppercase() } + ".", 14f), ui.lp(top = 3f))
+            card.addView(ui.label("Rythme", ui.boostC), ui.lp(top = 8f))
+            card.addView(ui.text(if (s.intense) "Intensif : deux à trois rappels par heure." else "Deux fois plus de rappels que d'habitude.", 14f),
+                ui.lp(top = 3f))
+            card.addView(ui.label("Quand", ui.situC), ui.lp(top = 8f))
+            card.addView(ui.text(if (s.slots.isEmpty()) "À la main, depuis l'accueil."
+                else "À la main, ou toute seule : " + s.slots.joinToString(" ; ") { Content.slotLabel(it).replaceFirstChar { c -> c.lowercase() } } + ".",
+                14f), ui.lp(top = 3f))
+            page.addView(card, ui.lp(top = 10f))
+        }
+        page.addView(ui.button("+ Nouvelle situation", ui.situC, filled = false) { openSituation() }, ui.lp(top = 12f))
+        if (store.situations.isNotEmpty()) page.addView(ui.text("Touche une situation pour la modifier. Pour la supprimer, garde le doigt appuyé dessus.",
+            13f, ui.muted).apply { gravity = Gravity.CENTER }, ui.lp(top = 8f))
+        val ideas = Content.SITUATION_IDEAS.filter { n -> store.situations.none { it.name.equals(n, true) } }
+        if (ideas.isNotEmpty()) {
+            page.addView(ui.text("Idées de situations", 14f, ui.muted, bold = true), ui.lp(top = 14f, bottom = 6f))
+            page.addView(ui.flow(ideas.map { n ->
+                ui.text("+ $n", 14f, ui.situC).apply {
+                    background = ui.rounded(if (ui.night) 0x2672DAD3 else 0x1A0F7C80, 100f)
+                    setPadding(ui.px(14f), ui.px(8f), ui.px(14f), ui.px(8f))
+                    setOnClickListener { openSituation(name = n) }
+                }
+            }))
+        }
+        page.addView(helpLink(Guide.SITUATIONS, "Comment marchent les situations ?"), ui.lp(top = 8f))
+    }
+
+    private fun deleteSituation(s: Situation) {
+        AlertDialog.Builder(this)
+            .setTitle("Supprimer cette situation ?")
+            .setMessage(s.name + "\n\nTes impulsions et le carnet ne changent pas.")
+            .setPositiveButton("Supprimer") { _, _ -> store.deleteSituation(s.id); Reminders.reschedule(this, newDraw = true); render() }
+            .setNegativeButton("Annuler", null)
+            .show()
     }
 
     private fun field(hint: String, value: String) = EditText(this).apply {
@@ -627,15 +787,37 @@ class MainActivity : Activity() {
             hc.addView(ui.text("C'est vers ${peak} h que tu dérapes le plus souvent.", 15f), ui.lp(top = 8f))
             val start = Math.floorMod(peak - 1, 24) * 60
             val end = Math.floorMod(peak + 2, 24) * 60
-            if (store.risky.none { it.startMin == start && it.endMin == end }) {
-                hc.addView(ui.button("Plus de rappels de ${Planner.hhmm(start)} à ${Planner.hhmm(end)}", Ui.INK, filled = false, sp = 14f) {
-                    store.risky = store.risky + RiskSlot(RiskSlot.EVERY_DAY, start, end)
+            if (store.situations.none { s -> s.slots.any { it.startMin == start && it.endMin == end } }) {
+                hc.addView(ui.button("Créer une situation de ${Planner.hhmm(start)} à ${Planner.hhmm(end)}", ui.situC, filled = false, sp = 14f) {
+                    val name = "Autour de $peak h"
+                    store.saveSituation(Situation(store.newId(), name, slots = listOf(RiskSlot(RiskSlot.EVERY_DAY, start, end))))
                     Reminders.reschedule(this, newDraw = true)
-                    Toast.makeText(this, "Le moment à risque a été ajouté.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "La situation « $name » a été créée. Tu peux la modifier dans l'onglet « Impulsions ».", Toast.LENGTH_LONG).show()
                     render()
                 }, ui.lp(top = 8f))
             }
             page.addView(hc)
+        }
+
+        // Selon la situation : où ça tient, où ça dérape.
+        val bySit = e.filter { it.situationId != null }.groupBy { it.situationId }
+            .mapNotNull { (id, l) -> store.situationById(id)?.let { it to l } }
+        if (bySit.isNotEmpty()) {
+            page.addView(ui.sectionTitle("Selon la situation"))
+            val sc = ui.card()
+            bySit.sortedByDescending { it.second.size }.forEachIndexed { i, (s, l) ->
+                val held = l.count { it.kind == Kind.HELD }
+                val slips = l.size - held
+                sc.addView(ui.text(s.name, 15f, bold = true), ui.lp(top = if (i == 0) 0f else 10f))
+                sc.addView(ui.text(Content.daySummary(held, slips).replaceFirstChar { it.uppercase() } + ".", 14f, ui.muted), ui.lp(top = 2f))
+            }
+            val outside = e.filter { it.situationId == null }
+            if (outside.isNotEmpty()) {
+                val h = outside.count { it.kind == Kind.HELD }
+                sc.addView(ui.text("En dehors des situations", 15f, bold = true), ui.lp(top = 10f))
+                sc.addView(ui.text(Content.daySummary(h, outside.size - h).replaceFirstChar { it.uppercase() } + ".", 14f, ui.muted), ui.lp(top = 2f))
+            }
+            page.addView(sc)
         }
 
         val trig = Stats.topTriggers(e).take(5)
@@ -691,7 +873,7 @@ class MainActivity : Activity() {
         val label = when { en.kind == Kind.HELD -> "Tenu bon"; en.repaired -> "Dérapage, réparé"; else -> "Dérapage" }
         val c = store.croixById(en.croixId)
         t.addView(ui.text(label + (c?.let { " · ${it.avoid}" } ?: ""), 15f, bold = true))
-        t.addView(ui.text(whenLabel(en.time), 13f, ui.muted))
+        t.addView(ui.text(whenLabel(en.time) + (store.situationById(en.situationId)?.let { " · ${it.name}" } ?: ""), 13f, ui.muted))
         if (en.triggers.isNotEmpty()) t.addView(ui.text(en.triggers.joinToString(" · "), 13f, Ui.SLIP), ui.lp(top = 2f))
         if (en.note.isNotBlank()) t.addView(ui.text("« ${en.note} »", 14f), ui.lp(top = 2f))
         row.addView(t, ui.lp(w = 0, weight = 1f))
@@ -768,7 +950,7 @@ class MainActivity : Activity() {
             Interrupt.MODE_NOTIF -> "Chaque rappel arrive sous forme de notification, que tu peux balayer."
             Interrupt.MODE_ALWAYS -> "Chaque rappel prend tout l'écran."
             Interrupt.MODE_HALF -> "Un rappel sur deux, tiré au hasard, prend tout l'écran : c'est encore moins prévisible."
-            else -> "Les rappels prennent tout l'écran pendant les moments à risque, et arrivent en notification le reste du temps."
+            else -> "Les rappels prennent tout l'écran pendant une situation ou le mode intensif, et arrivent en notification le reste du temps."
         } + if (store.interruptMode != Interrupt.MODE_NOTIF)
             " Pendant un appel ou en mode « Ne pas déranger », le rappel arrive en simple notification." else "",
             13f, ui.muted), ui.lp(top = 8f))
@@ -805,23 +987,20 @@ class MainActivity : Activity() {
         how.addView(helpLink(Guide.AUTORISATIONS, "Les autorisations, expliquées"), ui.lp(top = 6f))
         page.addView(how)
 
-        // Moments à risque.
-        page.addView(ui.sectionTitle("Moments à risque"))
+        // Situations (elles remplacent les « moments à risque »).
+        page.addView(ui.sectionTitle("Situations"))
         val risk = ui.card()
-        risk.addView(ui.text("Pendant ces moments, tu reçois deux fois plus de rappels. Par exemple : les repas avec les collègues, les soirées, ou les fins de journée fatigantes.",
-            14f, ui.muted))
-        store.risky.forEachIndexed { idx, r ->
-            risk.addView(ui.text("${Planner.daysLabel(r.days)}, de ${Planner.hhmm(r.startMin)} à ${Planner.hhmm(r.endMin)}   ✕", 16f).apply {
-                setPadding(0, ui.px(10f), 0, ui.px(4f))
-                setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity).setTitle("Retirer ce moment ?")
-                        .setPositiveButton("Retirer") { _, _ -> store.risky = store.risky.filterIndexed { i, _ -> i != idx }; changed() }
-                        .setNegativeButton("Annuler", null).show()
-                }
-            })
-        }
-        risk.addView(ui.button("+ Ajouter un moment", Ui.INK, filled = false, sp = 14f) { addRisk() }, ui.lp(top = 10f))
-        risk.addView(helpLink(Guide.RISQUE), ui.lp(top = 4f))
+        val n = store.situations.size
+        risk.addView(ui.text(when (n) {
+            0 -> "Tu n'as pas encore de situation."
+            1 -> "Tu as une situation : ${store.situations[0].name}."
+            else -> "Tu as $n situations."
+        }, 16f, bold = true))
+        risk.addView(ui.text("Une situation (soirée, réunion…) cible certaines impulsions, avec plus de rappels. Tu l'actives à la main depuis l'accueil, " +
+            "ou elle s'active toute seule aux heures choisies. Elles se gèrent dans l'onglet « Impulsions ».", 14f, ui.muted), ui.lp(top = 4f))
+        risk.addView(ui.button("Gérer mes situations", ui.situC, filled = false, sp = 14f) {
+            tab = 1; render(); scroll.post { situationsAnchor?.let { scroll.scrollTo(0, it.top) } }
+        }, ui.lp(top = 10f))
         page.addView(risk)
 
         // Agenda, bilan, discrétion.
@@ -890,21 +1069,5 @@ class MainActivity : Activity() {
         about.addView(ui.text("Impulsions ${runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""}",
             12f, ui.muted), ui.lp(top = 8f))
         page.addView(about)
-    }
-
-    private fun addRisk() {
-        val presets = arrayOf("Tous les jours", "En semaine", "Le week-end")
-        val masks = intArrayOf(RiskSlot.EVERY_DAY, RiskSlot.WEEKDAYS, 0b1100000)
-        AlertDialog.Builder(this).setTitle("Quels jours ?").setItems(presets) { _, which ->
-            Toast.makeText(this, "Choisis l'heure de début.", Toast.LENGTH_SHORT).show()
-            pickTime(12 * 60) { start ->
-                Toast.makeText(this, "Choisis l'heure de fin.", Toast.LENGTH_SHORT).show()
-                pickTime(minOf(start + 120, 23 * 60 + 59)) { end ->
-                    store.risky = store.risky + RiskSlot(masks[which], start, end)
-                    Reminders.reschedule(this, newDraw = true)
-                    render()
-                }
-            }
-        }.show()
     }
 }

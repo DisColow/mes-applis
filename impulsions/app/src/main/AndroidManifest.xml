@@ -57,6 +57,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".SituationActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".RepairActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

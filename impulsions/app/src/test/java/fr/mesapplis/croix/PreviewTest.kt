@@ -78,7 +78,21 @@ class PreviewTest {
             held(0, 9, 40, moquer), held(0, 12, 50, blessant), held(0, 13, 15, moquer),
             slip(0, 15, 30, blessant, listOf("Fatigue", "Énervement"), "Remarque sèche à Sam en réunion"),
         )
-        s.risky = listOf(RiskSlot(RiskSlot.WEEKDAYS, 12 * 60, 14 * 60), RiskSlot(0b1100000, 20 * 60, 23 * 60 + 59))
+        s.situations = listOf(
+            Situation(201, "Soirée entre amis", listOf(moquer, blessant), intense = true,
+                slots = listOf(RiskSlot(0b0110000, 20 * 60, 23 * 60 + 59))),
+            Situation(202, "Réunion de travail", listOf(4L, enerve)),
+            Situation(203, "Midi avec les collègues", slots = listOf(RiskSlot(RiskSlot.WEEKDAYS, 12 * 60, 14 * 60))),
+        )
+        // Quelques notes prises pendant une situation, pour la rubrique « Selon la situation ».
+        s.entries = s.entries.map { e ->
+            val h = java.time.Instant.ofEpochMilli(e.time).atZone(zone)
+            when {
+                h.hour >= 20 && h.dayOfWeek.value in 5..6 -> e.copy(situationId = 201)
+                h.hour in 12..13 && h.dayOfWeek.value <= 5 -> e.copy(situationId = 203)
+                else -> e
+            }
+        }
         s.beforeEvents = true
     }
 
@@ -150,6 +164,57 @@ class PreviewTest {
         main("accueil-mode-intensif", 0, scrollDp = 560)
     }
     @Test fun carnetSuite() = main("carnet-suite", 2, scrollDp = 560)
+    @Test fun carnetSituations() = main("carnet-situations", 2, scrollDp = 690)
+    @Test fun situations() = main("situations", 1, scrollDp = 760)
+    @Test fun accueilSituations() = main("accueil-situations", 0, scrollDp = 430)
+    @Test fun accueilSituationEnCours() {
+        Reminders.startSituation(ctx, 202, 120)
+        main("accueil-situation-en-cours", 0, scrollDp = 430)
+    }
+    @Test fun situationEdition() {
+        shoot("situation", SituationActivity::class.java, Intent(ctx, SituationActivity::class.java).putExtra("id", 201L))
+    }
+    @Test fun situationEditionSuite() {
+        shoot("situation-suite", SituationActivity::class.java, Intent(ctx, SituationActivity::class.java).putExtra("id", 201L)) { a ->
+            val r = a.window.decorView
+            val dm = a.resources.displayMetrics
+            r.measure(View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY))
+            r.layout(0, 0, dm.widthPixels, dm.heightPixels)
+            (find(r) { it is android.widget.ScrollView } as android.widget.ScrollView).scrollTo(0, (560 * dm.density).toInt())
+        }
+    }
+
+    @Test fun anciensMomentsARisqueDeviennentUneSituation() {
+        val sp = ctx.getSharedPreferences("croix", android.content.Context.MODE_PRIVATE)
+        sp.edit().remove("situations").putString("risky", "31;720;840|96;1200;1439").apply()
+        val l = Store(ctx).situations
+        org.junit.Assert.assertEquals(1, l.size)
+        org.junit.Assert.assertEquals(listOf(RiskSlot(31, 720, 840), RiskSlot(96, 1200, 1439)), l[0].slots)
+        org.junit.Assert.assertTrue(l[0].croixIds.isEmpty())
+        org.junit.Assert.assertFalse(sp.contains("risky"))
+        org.junit.Assert.assertEquals(l, Store(ctx).situations)  // une seule fois
+    }
+
+    @Test fun noteDuCarnetRetientLaSituation() {
+        val s = Store(ctx)
+        Reminders.startSituation(ctx, 202, 60)
+        s.addEntry(Entry(9999, Reminders.now(), Kind.HELD))
+        org.junit.Assert.assertEquals(202L, s.entries.last().situationId)
+        Reminders.stopSituation(ctx)
+        s.addEntry(Entry(10000, Reminders.now(), Kind.HELD))
+        org.junit.Assert.assertNull(s.entries.last().situationId)
+    }
+
+    @Test fun arreterUneSituationProgrammee() {
+        Reminders.testNow = { at(0, 21, 0) }  // samedi 21 h : « Soirée entre amis » (vendredi et samedi soir)
+        val s = Store(ctx)
+        org.junit.Assert.assertEquals(201L, Reminders.situation(s)?.id)
+        Reminders.stopSituation(ctx)
+        org.junit.Assert.assertNull(Reminders.situation(s))
+        Reminders.testNow = { at(-6, 21, 0) }  // vendredi suivant
+        org.junit.Assert.assertEquals(201L, Reminders.situation(s)?.id)
+    }
     @Test fun reglages() = main("reglages", 3)
 
     private fun intro(name: String, step: Int) {
@@ -222,10 +287,10 @@ class PreviewTest {
         }
     }
 
-    private fun interrupt(name: String, remaining: Int, body: String? = null) {
+    private fun interrupt(name: String, remaining: Int, body: String? = null, situation: String? = null) {
         InterruptActivity.testRemaining = remaining
         val c = Store(ctx).croix[0]
-        val i = Interrupt.intent(ctx, Msg("c-0", Content.watchTitle(c), body ?: "À la place, ${Content.lowerFirst(c.instead)}", c.id), 0)
+        val i = Interrupt.intent(ctx, Msg("c-0", Content.watchTitle(c), body ?: "À la place, ${Content.lowerFirst(c.instead)}", c.id, situation), 0)
         shoot(name, InterruptActivity::class.java, i)
     }
 
@@ -243,6 +308,7 @@ class PreviewTest {
 
     @Test fun pleinEcranBloque() = interrupt("plein-ecran-1-decompte", 7)
     @Test fun pleinEcranLibre() = interrupt("plein-ecran-2-reponse", 0)
+    @Test fun pleinEcranSituation() = interrupt("plein-ecran-5-situation", 4, situation = "Soirée entre amis")
     @Test fun pleinEcranFermeture() {
         InterruptActivity.testHold = 0.6f
         try { interrupt("plein-ecran-4-fermeture", 0) } finally { InterruptActivity.testHold = null }
@@ -271,7 +337,8 @@ class PreviewTest {
             head.addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.logo)
             }, LinearLayout.LayoutParams(ui.px(22f), ui.px(22f)))
-            head.addView(ui.text("Impulsions  •  maintenant", 12f, 0xFF5F6368.toInt()).apply { setPadding(ui.px(8f), 0, 0, 0) })
+            val sub = n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.let { "  •  $it" } ?: ""
+            head.addView(ui.text("Impulsions$sub  •  maintenant", 12f, 0xFF5F6368.toInt()).apply { setPadding(ui.px(8f), 0, 0, 0) })
             card.addView(head)
             val title = n.extras.getCharSequence(Notification.EXTRA_TITLE) ?: ""
             val body = n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT) ?: ""
@@ -299,7 +366,7 @@ class PreviewTest {
         val store = Store(ctx)
         val c = store.croix
         shade("notification-rappels", listOf(
-            Reminders.reminderFor(ctx, Msg("c-1", Content.watchTitle(c[0]), "Si l'envie arrive, voici ton plan : ${Content.lowerFirst(c[0].instead)}", c[0].id)),
+            Reminders.reminderFor(ctx, Msg("c-1", Content.watchTitle(c[0]), "Si l'envie arrive, voici ton plan : ${Content.lowerFirst(c[0].instead)}", c[0].id, "Soirée entre amis")),
             Reminders.reminderFor(ctx, Msg("g4", Content.watchTitle(c[1]), "Dans ta prochaine conversation, pose deux questions avant de donner ton avis.", c[1].id)),
             Reminders.reminderFor(ctx, Msg("p0", Content.watchTitle(c[2]), "Cette semaine, tu as tenu bon ${Content.times(12)}. Chaque fois renforce le réflexe.", c[2].id)),
         ))

@@ -3,7 +3,7 @@ package fr.mesapplis.croix
 import kotlin.random.Random
 
 /** Un rappel prêt à être envoyé. key sert à ne pas répéter les mêmes trop souvent. */
-data class Msg(val key: String, val title: String, val body: String, val croixId: Long? = null)
+data class Msg(val key: String, val title: String, val body: String, val croixId: Long? = null, val situation: String? = null)
 
 /** Tous les textes de l'appli : impulsions proposées, rappels, déclencheurs, excuses. */
 object Content {
@@ -124,9 +124,21 @@ object Content {
         return if (t[1].isUpperCase()) t else t[0].lowercase() + t.substring(1)
     }
 
+    /** Pendant une situation, part des rappels qui portent sur ses impulsions (les autres restent possibles). */
+    const val FOCUS_SHARE = 0.8
+
+    /** Les impulsions ciblées par une situation (une impulsion désactivée reste rappelée pendant ses situations). */
+    fun focused(croix: List<Croix>, s: Situation?): List<Croix> = when {
+        s == null -> emptyList()
+        s.croixIds.isEmpty() -> croix.filter { it.active }
+        else -> croix.filter { it.id in s.croixIds }
+    }
+
     /**
      * Choisit le prochain rappel : surtout tes impulsions, souvent une question ou un défi,
      * parfois tes progrès. Évite ceux envoyés récemment.
+     * Pendant une situation, huit rappels sur dix portent sur ses impulsions ; les autres impulsions
+     * gardent une petite place, pour ne pas créer d'angle mort.
      */
     fun pick(
         croix: List<Croix>,
@@ -134,8 +146,15 @@ object Content {
         heldWeek: Int = 0,
         repairedMonth: Int = 0,
         rnd: Random = Random.Default,
+        situation: Situation? = null,
     ): Msg {
-        val active = croix.filter { it.active }
+        val all = croix.filter { it.active }
+        val focus = focused(croix, situation)
+        val active = when {
+            focus.isEmpty() -> all
+            all.isEmpty() || rnd.nextDouble() < FOCUS_SHARE -> focus
+            else -> all
+        }
         val spec = active.flatMap { specific(it) }
         val gen = GENERIC.mapIndexed { i, (t, b) -> Msg("g$i", t, b) }
         val prog = progress(heldWeek, repairedMonth)
@@ -150,12 +169,34 @@ object Content {
         }
         // Si toute cette catégorie vient d'être envoyée, on pioche ailleurs plutôt que de répéter.
         val choice = fresh(pool).ifEmpty { fresh(spec + gen) }.ifEmpty { spec + gen }
-        val msg = choice.random(rnd)
+        val msg = choice.random(rnd).copy(situation = situation?.name)
         // Chaque rappel nomme l'impulsion à surveiller : les défis et les questions générales
         // sont rattachés à une des impulsions actives, qui devient le titre.
         if (msg.croixId != null || active.isEmpty()) return msg
         val c = active.random(rnd)
         return msg.copy(title = watchTitle(c), croixId = c.id)
+    }
+
+    /** Idées de situations, proposées dans l'onglet « Impulsions ». */
+    val SITUATION_IDEAS = listOf("Soirée entre amis", "Réunion de travail", "Repas de famille", "Midi avec les collègues", "Fin de journée fatigué")
+
+    /** « me moquer de quelqu'un et couper la parole », ou « toutes tes impulsions actives ». */
+    fun situationTargets(s: Situation, croix: List<Croix>): String {
+        if (s.croixIds.isEmpty()) return "toutes tes impulsions actives"
+        val names = croix.filter { it.id in s.croixIds }.map { lowerFirst(it.avoid) }
+        if (names.isEmpty()) return "toutes tes impulsions actives"
+        return if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + " et " + names.last()
+    }
+
+    /** « Le week-end, de 20:00 à 23:59 » */
+    fun slotLabel(r: RiskSlot) = "${Planner.daysLabel(r.days)}, de ${Planner.hhmm(r.startMin)} à ${Planner.hhmm(r.endMin)}"
+
+    /** Résumé d'une situation, en phrases complètes. */
+    fun situationSummary(s: Situation, croix: List<Croix>): String = buildString {
+        append("Rappels surtout sur : ${situationTargets(s, croix)}. ")
+        append(if (s.intense) "Mode intensif : deux à trois rappels par heure. " else "Deux fois plus de rappels que d'habitude. ")
+        append(if (s.slots.isEmpty()) "Elle s'active seulement à la main."
+        else "Elle s'active toute seule : " + s.slots.joinToString(" ; ") { slotLabel(it).replaceFirstChar { c -> c.lowercase() } } + ".")
     }
 
     /** L'impulsion du jour (celle du widget) : change chaque jour, tourne parmi les impulsions actives. */
