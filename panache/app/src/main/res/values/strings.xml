@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Panache</string>
+    <string name="shortcut_urgence">Urgence</string>
+    <string name="shortcut_urgence_long">Urgence : une carte pour répondre</string>
+</resources>
