@@ -167,4 +167,20 @@ class RealScreensTest {
         assertEquals(listOf(false, true, true), r.map { it.alreadySent })
         assertEquals(listOf(true, false, false), r.map { it.needsVisit(open = true, send = true) })
     }
+
+    @Test
+    fun nouvelAmiSansPointDAmitie() {
+        // Ligne de l'ami 5 (cadeau reçu, pas de flèche) : ses 5 cœurs remplacés par des cœurs vides,
+        // comme pour un ami ajouté à l'instant. La ligne doit rester repérée, et à visiter.
+        val hearts = (0 until 5).map { 87 + it * 42 to 846 }
+        val f = RealScreens.frameWithPatches("shot_list", "list_heart_vide.png", hearts)
+        fun boxes(role: Role) = RealScreens.builtins.filter { it.def.role == role }.flatMap { b ->
+            Matcher.findAll(f, b.pattern, threshold, b.def.colorTol).map { FriendRows.Box(it.x, it.y, b.pattern.w, b.pattern.h) }
+        }
+        val r = FriendRows.analyze(boxes(Role.LIST_ROW), boxes(Role.LIST_GIFT), boxes(Role.LIST_SENT), f.h)
+        assertEquals(5, r.size)
+        assertEquals(listOf(true, true, true, false, false), r.map { it.hasGift })
+        assertEquals(listOf(false, false, false, true, true), r.map { it.alreadySent })
+        assertTrue(r[1].needsVisit(open = true, send = true))
+    }
 }

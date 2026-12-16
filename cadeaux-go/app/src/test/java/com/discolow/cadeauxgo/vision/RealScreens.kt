@@ -39,6 +39,19 @@ object RealScreens {
     }
 
     /**
+     * Capture où une zone est recouverte par une image (fichier de motif intégré), collée à plusieurs
+     * positions (x, y en pixels de la capture d'origine).
+     */
+    fun frameWithPatches(name: String, patchFile: String, positions: List<Pair<Int, Int>>): Frame {
+        val (px, w, h) = pixels(capture(name))
+        val (pp, pw, ph) = pixels(File("src/main/assets/builtin/$patchFile"))
+        for ((x0, y0) in positions) for (y in 0 until ph) for (x in 0 until pw) {
+            if (y0 + y in 0 until h && x0 + x in 0 until w) px[(y0 + y) * w + x0 + x] = pp[y * pw + x]
+        }
+        return Resize.frame(px, w, h, WORK)
+    }
+
+    /**
      * Même capture vue à travers un filtre d'écran rouge semi-transparent (mesuré sur une vraie vidéo :
      * couleur' = 0,69 × couleur + (51, 9, 3)).
      */

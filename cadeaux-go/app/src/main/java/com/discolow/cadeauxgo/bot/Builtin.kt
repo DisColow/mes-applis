@@ -34,6 +34,8 @@ object Builtin {
         BuiltinDef("list_recherche.png", Role.LIST, 590, area = zone(0.3f, 0.05f, 0.95f, 0.4f)),
         // Point de clic : le texte de la ligne (comme dans la vidéo), à hauteur de la photo de l'ami.
         BuiltinDef("list_heart.png", Role.LIST_ROW, 1280, tapX = 662, tapY = -112, area = zone(0f, 0.08f, 0.3f, 1f)),
+        // Cœur vide : un nouvel ami (0 point d'amitié) n'a aucun cœur plein. Même point de clic.
+        BuiltinDef("list_heart_vide.png", Role.LIST_ROW, 1280, tapX = 662, tapY = -112, area = zone(0f, 0.08f, 0.3f, 1f)),
         BuiltinDef("list_gift.png", Role.LIST_GIFT, 1280, area = zone(0.15f, 0.08f, 0.6f, 1f)),
         BuiltinDef("list_sent.png", Role.LIST_SENT, 1280, area = zone(0.05f, 0.08f, 0.4f, 1f)),
         BuiltinDef("open_ouvrir.png", Role.OPEN_CONFIRM, 590, area = zone(0f, 0.6f, 1f, 1f)),
