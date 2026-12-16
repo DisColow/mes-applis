@@ -55,6 +55,28 @@ object Lessons {
             p("Beaucoup de personnes autistes ne réagissent pas sur le moment parce qu'il leur faut du temps pour comprendre ce qui s'est passé. C'est normal. Tu peux revenir dessus plus tard (voir la fiche « Revenir sur une situation » dans Répliquer).")
         },
 
+        article("spirale", "Comment une moquerie s'emballe", "Pourquoi une petite blague peut tourner à l'humiliation en quelques minutes, et où on peut l'arrêter.") {
+            p("Une moquerie qui s'emballe suit presque toujours le même chemin. Le connaître permet de voir où tu en es, et de savoir quoi faire à chaque marche. L'outil « Arrêter l'escalade » (dans l'Urgence) te guide en direct.")
+            h("Les trois carburants")
+            bullets(
+                "Ta réaction : gêne, rire forcé, colère. Le moqueur voit que ça marche.",
+                "Le public : chaque rire autour de lui l'encourage à continuer.",
+                "La surenchère : si tu réponds plus fort, il répond encore plus fort pour ne pas « perdre ».",
+            )
+            h("Les marches de l'escalier")
+            bullets(
+                "Une première pique : la réponse courte et blasée suffit souvent.",
+                "Il en remet une couche : tu nommes et tu poses la limite, puis tu répètes.",
+                "Les autres rient : tu changes de public, en t'adressant au groupe ou à une personne précise.",
+                "Ça a empiré entre vous : le premier qui baisse le ton reprend la main.",
+                "Tu vas exploser : tu pars, avec une phrase.",
+                "Ça devient menaçant : ta sécurité d'abord.",
+            )
+            tip("Plus tu interviens tôt, plus c'est facile. Mais il n'est jamais trop tard : à chaque marche, il existe une façon de faire redescendre.")
+            p("Avoir le dernier mot n'est pas ce qui protège ton honneur. Ce que les témoins retiennent, c'est qui est resté calme et qui a dépassé les bornes.")
+            sources("roles-groupe", "escalade")
+        },
+
         article("precedent", "Pourquoi la première fois compte", "Comment une petite attaque laissée sans réponse peut devenir une habitude.") {
             p("Entre les gens se créent des règles qui ne sont écrites nulle part. Si quelqu'un se moque de toi et qu'il ne se passe rien, une règle invisible naît : « avec cette personne, on peut ». Les autres la voient aussi. C'est ce qu'on appelle un précédent.")
             h("Comment ça grossit (l'escalade)")

@@ -90,6 +90,21 @@ object Training {
             Answer("« Tu le fais exprès pour m'humilier. »", Style.AGGRESSIVE, "Il a montré sa bonne foi en s'excusant. Répondre comme à une attaque risquerait d'abîmer l'amitié."),
             Answer("« Non non, ce n'est pas grave, continue. »", Style.PASSIVE, "Revenir sur ta limite brouille le message : il ne saura plus ce que tu acceptes."),
         )),
+        Scenario("e-couche", "Au travail", "Un collègue t'imite en exagérant ta voix. Tu as répondu « C'est censé être drôle ? ». Il recommence, encore plus fort.", listOf(
+            Answer("Tu ris avec les autres pour que ça s'arrête.", Style.PASSIVE, "Rire lui dit que tu acceptes : il a toutes les raisons de recommencer."),
+            Answer("Tu le regardes, voix posée : « Tu l'as déjà fait. Ça suffit. » Puis silence.", Style.ASSERTIVE, "Tu passes du jeu au sérieux, calmement. S'il continue, tu répètes la même phrase."),
+            Answer("Tu l'imites à ton tour en te moquant de son accent.", Style.AGGRESSIVE, "Tu entres dans la surenchère : la moquerie double, et les témoins ne savent plus qui a commencé."),
+        )),
+        Scenario("e-rieurs", "En groupe", "Un ami de ton frère se moque de ta passion pendant un repas. Toute la table rit.", listOf(
+            Answer("« Vous êtes tous des abrutis. »", Style.AGGRESSIVE, "Attaquer tout le groupe les unit contre toi, et c'est toi qu'on accusera d'attaquer."),
+            Answer("Tu te tournes vers la table : « Vous trouvez ça drôle ? Bon. Au fait, [prénom], ton voyage s'est bien passé ? »", Style.ASSERTIVE, "Tu montres que tu n'acceptes pas, puis tu changes de public et de sujet : le moqueur perd son audience."),
+            Answer("Tu baisses les yeux et tu attends que ça passe.", Style.PASSIVE, "Le groupe peut croire que tu acceptes, et la moquerie peut revenir au prochain repas."),
+        )),
+        Scenario("e-empire", "Entre amis", "Tu as répondu à une pique d'un ami par une remarque vexante. Il réplique plus fort, le ton monte, tout le monde vous regarde.", listOf(
+            Answer("Tu baisses la voix : « Bon, j'ai été trop loin aussi. On en reste là. » Et tu changes de place.", Style.ASSERTIVE, "Tu sors de la spirale le premier : c'est toi qui reprends la main, et ton honneur est sauf."),
+            Answer("Tu cherches la phrase la plus blessante possible pour avoir le dernier mot.", Style.AGGRESSIVE, "Le dernier mot ne fait que relancer l'escalade, et peut abîmer l'amitié pour de bon."),
+            Answer("Tu t'excuses de tout, même de sa pique de départ.", Style.PASSIVE, "Reconnaître ta part est bien, mais tu n'as pas à prendre tout sur toi : sa pique n'était pas acceptable non plus."),
+        )),
         Scenario("a-soiree", "En soirée", "Il est 23 h, il y a beaucoup de bruit et tu es épuisé{e}. La soirée va durer encore longtemps.", listOf(
             Answer("Tu pars discrètement sans dire au revoir.", Style.PASSIVE, "Partir est ton droit, mais sans rien dire, l'hôte peut croire que tu es fâché{e} ou que tu t'es ennuyé{e}."),
             Answer("Tu vas voir l'hôte : « Merci pour la soirée, je vais y aller. Bonne fin de soirée ! »", Style.ASSERTIVE, "Court, poli, annoncé : c'est la bonne manière. Personne ne peut te le reprocher."),

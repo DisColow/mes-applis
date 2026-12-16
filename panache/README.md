@@ -9,7 +9,8 @@ pour les personnes autistes (TSA) sans déficience intellectuelle, et utile à t
 sous-entendus, « tests »), apprend à répondre aux insultes, aux moqueries et au harcèlement avec calme et
 fermeté, dit **ce qu'on a le droit de faire aux yeux des autres** (ce qui est accepté, ce qui dépend, ce qui
 est mal vu) et ce que dit la loi. Un **coaching guidé** fait pratiquer pas à pas, à voix haute, avec des
-défis pour la vraie vie. Le bouton **Urgence** sort une carte avec la phrase à dire tout de suite.
+défis pour la vraie vie. Le bouton **Urgence** sort une carte avec la phrase à dire tout de suite, et
+l'outil **Arrêter l'escalade** guide, étape par étape, quand une moquerie a commencé et s'emballe.
 
 **Au quotidien.** La rubrique **Mes attitudes** dit quelles attitudes tu peux adopter sans que ça te pose
 de problème (partir tôt, refuser la bise, déjeuner seul, ne pas boire, ne pas regarder dans les yeux,
@@ -169,7 +170,7 @@ une personne autiste : on y prend le temps de répondre. L'espace contient :
 ## Sur quoi s'appuie Panache
 
 Les conseils s'appuient sur des études scientifiques quand il en existe. L'écran **« Sur quoi s'appuie
-Panache »** (accueil, en bas, et dans les réglages) présente 26 sources. Pour chacune : ce qu'elle montre,
+Panache »** (accueil, en bas, et dans les réglages) présente 29 sources. Pour chacune : ce qu'elle montre,
 ce qu'elle a changé dans l'appli et ses **limites**. Les fiches concernées ont un encadré « D'après la
 recherche » qui renvoie vers leurs études. Ce qui en est venu :
 
@@ -190,6 +191,9 @@ recherche » qui renvoie vers leurs études. Ce qui en est venu :
 - **Mes attitudes** : dire qu'on est autiste améliore souvent la première impression (Sasson et Morrison
   2019) ; les mouvements qui apaisent (stimming) sont utiles et mieux acceptés quand on les explique
   (Kapp et al. 2019).
+- **Arrêter l'escalade** : la moquerie est un phénomène de groupe, entretenu par ceux qui rient et freiné
+  par ceux qui défendent (Salmivalli et al. 1996, 2011) ; une escalade s'arrête quand l'un cesse de
+  surenchérir (Pruitt et Kim 2004).
 - **Respirer** : un écran guidé, 4 s pour inspirer et 6 s pour expirer, depuis l'Urgence et le Coup de pouce
   (revue de Zaccaro et al. 2018).
 - **Carnet** : la question « ce que j'en retiens » (méta-analyse de Frattaroli 2006, effet modeste).
@@ -205,6 +209,33 @@ recherche » qui renvoie vers leurs études. Ce qui en est venu :
 ---
 
 ## Se défendre
+
+### Arrêter l'escalade : quand la moquerie a commencé
+
+Juste sous le bouton Urgence (et en haut de l'Urgence, et sous les cartes « On se moque de moi »,
+« On m'humilie devant d'autres », « On m'insulte » et « Un inconnu m'agresse »). Un **escalier de six
+marches** : tu touches celle où vous en êtes, et si ça continue malgré ta réponse, le bouton
+**« Ça continue »** te fait monter d'une marche.
+
+1. **Une première pique** : répondre tôt et petit (« Et alors ? », « Si tu le dis. »).
+2. **Il en remet une couche** : nommer et poser la limite (« Tu l'as déjà dit. Ça suffit. »), puis la
+   répéter mot pour mot.
+3. **Les autres s'y mettent, ou rient** : changer de public (s'adresser au groupe, ramener le sujet,
+   parler à la personne qui ne rit pas).
+4. **J'ai répondu, et ça a empiré** : sortir de la surenchère, baisser le ton le premier
+   (« Bon. On arrête là, tous les deux. »).
+5. **Je sens que je vais exploser** : partir avec une phrase, respirer, revenir plus tard.
+6. **Ça devient menaçant ou physique** : ta sécurité d'abord, avec les numéros d'urgence.
+
+Chaque marche donne le but, les phrases à dire (à garder dans « Mes phrases » par appui long), comment les
+dire, ce qu'il ne faut **surtout pas** faire, et pourquoi ça marche. « Ça s'est calmé » propose de noter
+les faits dans le carnet. Une fiche **« Comment une moquerie s'emballe »** (dans Comprendre) explique les
+trois carburants de l'escalade : ta réaction, le public et la surenchère. Trois mises en situation
+s'entraînent à stopper une escalade.
+
+| L'escalier | Marche 2 | Marche 3 | Marche 4 | Ça s'est calmé |
+|---|---|---|---|---|
+| <img src="docs/escalade.png" width="160"> | <img src="docs/escalade-2-continue.png" width="160"> | <img src="docs/escalade-3-groupe.png" width="160"> | <img src="docs/escalade-4-empire.png" width="160"> | <img src="docs/escalade-calmee.png" width="160"> |
 
 ### Urgence : une carte pour répondre tout de suite
 
@@ -320,7 +351,7 @@ faut-il s'excuser.
 |---|---|
 | <img src="docs/fiche-famille.png" width="260"> | <img src="docs/fiche-rue.png" width="260"> |
 
-### Comprendre (15 fiches)
+### Comprendre (16 fiches)
 
 Ce qui se passe entre les gens, expliqué littéralement, avec des signes concrets pour reconnaître chaque
 situation : taquinerie ou moquerie, sarcasme et ironie, les « tests », pourquoi la première fois compte
@@ -351,7 +382,7 @@ plainte pas à pas, autisme / handicap et discrimination, numéros utiles. Chaqu
 |---|---|
 | <img src="docs/droits.png" width="260"> | <img src="docs/fiche-legitime-defense.png" width="260"> |
 
-### Mises en situation (22 quiz)
+### Mises en situation (25 quiz)
 
 Pour chaque situation (travail, famille, amis, en ligne, rue…), trois réponses : une trop passive, une
 trop agressive et une affirmée. On choisit, puis chaque réponse est expliquée. Certaines situations
@@ -435,6 +466,7 @@ panache/app/src/main/java/com/discolow/bouclier/
   data/FlirtCards.kt   séduction : situations et cartes du Coup de pouce
   data/Seduction.kt    séduction : fiches « Comprendre » et « Les approches »
   data/SeductionCoaching.kt  séduction : leçons et mises en situation
+  data/Escalation.kt   « Arrêter l'escalade » : les six marches
   data/Attitudes.kt    « Mes attitudes » : le quotidien, avec la bonne manière pour chaque attitude
   data/DatingApps.kt   applis de rencontre : fiches, mises en situation, relecture des messages, profil
   data/Sources.kt      études scientifiques citées (ce qu'elles montrent, leurs limites)

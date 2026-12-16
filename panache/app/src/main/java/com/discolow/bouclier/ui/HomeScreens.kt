@@ -54,6 +54,7 @@ class HomeScreen : Screen() {
 
             // ——— Bouton Urgence ———
             addView(urgentButton(a), ui.lp(top = 16))
+            addView(escalationRow(a, "Une moquerie a commencé et s'emballe ? Les étapes pour la faire redescendre"), ui.lp(top = 12))
 
             // ——— S'entraîner : le coaching guidé en vedette ———
             ui.section(this, "S'entraîner")

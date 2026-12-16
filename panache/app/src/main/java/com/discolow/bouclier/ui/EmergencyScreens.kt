@@ -23,6 +23,7 @@ class EmergencyScreen : Screen() {
         return ui.page("Que se passe-t-il ?", kicker = "Urgence", onBack = { a.back() }) {
             addView(ui.muted("Respire. Touche ce qui ressemble le plus à la situation : une carte sort tout de suite.", 14.5f), ui.lp(top = 4))
             addView(ui.row(IconView(a, Glyph.HANDS, Palette.TRAIN), "Respirer d'abord", "Une minute guidée pour calmer le corps") { a.go(BreathScreen()) }, ui.lp(top = 14))
+            addView(escalationRow(a), ui.lp(top = 10))
 
             ui.section(this, "Si tu te sens en danger", top = 20)
             for (s in Cards.defense.filter { it.danger }) addView(situationRow(a, s), ui.lp(top = 10))
@@ -97,6 +98,9 @@ class CardScreen(private val situationId: String, private var card: Card? = null
                     a.go(ArticleScreen(Kind.FLIRT, art.id))
                 })
             } else {
+                if (situationId in listOf("moquerie", "public", "insulte", "rue")) {
+                    ui.addButton(this, ui.primaryButton("Ça continue ? Arrêter l'escalade", ESCALATION_COLORS) { a.go(EscalationScreen()) })
+                }
                 ui.addButton(this, ui.secondaryButton("Qu'est-ce que j'ai le droit de faire ?", Palette.SOCIAL[0]) {
                     a.go(ArticleScreen(Kind.SOCIAL, Social.forSituation(situationId)))
                 })

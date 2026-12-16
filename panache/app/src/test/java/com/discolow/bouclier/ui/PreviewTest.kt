@@ -306,6 +306,31 @@ class PreviewTest {
         }
     }
 
+    // ——— Arrêter l'escalade ———
+
+    @Test fun escalade() { store(); screen("escalade") { a -> a.go(EscalationScreen()) } }
+
+    @Test fun escaladePique() { store(); screen("escalade-1-pique", 7000) { a -> a.go(EscalationStepScreen("pique")) } }
+
+    @Test fun escaladeContinue() { store(); screen("escalade-2-continue", 7000) { a -> a.go(EscalationStepScreen("continue")) } }
+
+    @Test fun escaladeGroupe() { store(); screen("escalade-3-groupe", 7000) { a -> a.go(EscalationStepScreen("groupe")) } }
+
+    @Test fun escaladeEmpire() { store(); screen("escalade-4-empire", 7000) { a -> a.go(EscalationStepScreen("empire")) } }
+
+    @Test fun escaladeDanger() { store(); screen("escalade-6-danger", 7000) { a -> a.go(EscalationStepScreen("danger")) } }
+
+    @Test fun escaladeCalme() {
+        store()
+        screen("escalade-calmee", 7000) { a ->
+            val s = EscalationStepScreen("continue")
+            EscalationStepScreen::class.java.getDeclaredField("calmed").apply { isAccessible = true }.setBoolean(s, true)
+            a.go(s)
+        }
+    }
+
+    @Test fun ficheSpirale() { store(); screen("fiche-moquerie-qui-s-emballe", 7000) { a -> a.go(ArticleScreen(Kind.LEARN, "spirale")) } }
+
     // ——— Mes attitudes ———
 
     @Test fun attitudes() { store(); screen("mes-attitudes") { a -> a.go(ArticleListScreen(Kind.ATTITUDE)) } }

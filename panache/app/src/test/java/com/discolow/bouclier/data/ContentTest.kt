@@ -156,4 +156,23 @@ class ContentTest {
         for (a in Attitudes.all) assertTrue(a.id, a.blocks.any { it is Block.Verdict })
         for (id in listOf("maniere", "etre-soi", "corps", "groupe", "travail", "proches", "dehors", "franchise", "emotions")) assertTrue(id, Attitudes.byId(id) != null)
     }
+
+    @Test
+    fun escaladeComplete() {
+        val steps = Escalation.steps
+        assertTrue(steps.size >= 5)
+        assertEquals(steps.size, steps.map { it.id }.toSet().size)
+        // Chaque marche mène à la suivante, la dernière est la sécurité.
+        for (i in 0 until steps.size - 1) assertEquals(steps[i].id, steps[i + 1].id, steps[i].next)
+        assertTrue(steps.last().danger && steps.last().next == null)
+        for (st in steps) {
+            assertTrue(st.id, st.say.isNotEmpty() && st.how.isNotEmpty() && st.avoid.isNotEmpty() && st.why.isNotBlank())
+            for (id in st.sources) assertTrue(id, Sources.byId(id) != null)
+            for (t in listOf(st.where, st.hint, st.title, st.goal, st.why) + st.say + st.how + st.avoid) {
+                assertFalse(t, agree(t, 1).contains('{') || agree(t, 1).contains('}'))
+            }
+        }
+        assertTrue(Lessons.all.any { it.id == "spirale" })
+        assertTrue(Training.all.count { it.id.startsWith("e-") } >= 3)
+    }
 }
