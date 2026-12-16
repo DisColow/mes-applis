@@ -60,6 +60,11 @@ class HomeScreen : Screen() {
             addView(coachCard(a, Track.DEFENSE), ui.lp(top = 10))
             addView(ui.row(IconView(a, Glyph.BUBBLE, Palette.REPLY), "Atelier repartie", "Apprendre à répondre du tac au tac : recettes, jokers, réflexes") { a.go(RepartieScreen()) }, ui.lp(top = 12))
 
+            // ——— Au quotidien ———
+            ui.section(this, "Au quotidien")
+            addView(attitudeCard(a), ui.lp(top = 10))
+            addView(ui.row(IconView(a, Glyph.EYE, Palette.ATTITUDE), "Ai-je le droit de… ?", "Cherche une attitude : partir, refuser, la bise, rester seul{e}…") { a.go(AttitudeSearchScreen()) }, ui.lp(top = 12))
+
             // ——— Séduction ———
             ui.section(this, "Séduction")
             addView(seductionCard(a), ui.lp(top = 10))
@@ -183,6 +188,7 @@ class WelcomeScreen : Screen() {
             point(a, body, Glyph.EYE, Palette.LEARN, "Comprendre", "Les choses implicites expliquées clairement : moqueries, sarcasme, sous-entendus, « tests »…")
             point(a, body, Glyph.TARGET, Palette.TRAIN, "Coaching guidé", "Des leçons pas à pas : tu prépares ta phrase, tu la dis à voix haute, et tu repars avec un défi.")
             point(a, body, Glyph.HANDS, Palette.SOCIAL, "Mes droits", "Ce qui est accepté, ce qui dépend, et ce qui est mal vu quand tu te défends. Et ce que dit la loi.")
+            point(a, body, Glyph.HANDS, Palette.ATTITUDE, "Mes attitudes", "Au quotidien : ce que tu as le droit de faire sans que ça pose de problème (partir tôt, refuser la bise, rester seul{e}…), et la bonne manière de le faire.")
             point(a, body, Glyph.HEART, Palette.LOVE, "Séduction", "Lire les signes, aborder, proposer un rendez-vous, recevoir un non : avec des cartes, des fiches et un coaching.")
             point(a, body, Glyph.BOOK, Palette.JOURNAL, "Carnet", "Pour noter les faits et garder des preuves. Tout reste dans ton téléphone.")
 

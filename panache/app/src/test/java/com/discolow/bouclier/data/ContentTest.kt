@@ -30,7 +30,7 @@ class ContentTest {
 
     @Test
     fun fichesUniquesEtRemplies() {
-        for (list in listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all, Dating.all)) {
+        for (list in listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all, Dating.all, Attitudes.all)) {
             assertEquals(list.size, list.map { it.id }.toSet().size)
             for (a in list) assertTrue(a.id, a.blocks.size >= 2)
         }
@@ -57,13 +57,13 @@ class ContentTest {
     @Test
     fun pasDAccoladeOubliee() {
         val texts = Cards.all.flatMap { listOf(it.title, it.say, it.how, it.next, it.why) } +
-            listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all, Dating.all).flatten().flatMap { a ->
+            listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all, Dating.all, Attitudes.all).flatten().flatMap { a ->
                 listOf(a.title, a.summary) + a.blocks.flatMap { b ->
                     when (b) {
                         is Block.Para -> listOf(b.text); is Block.Head -> listOf(b.text)
                         is Block.Bullets -> b.items; is Block.Avoid -> b.items
                         is Block.Say -> b.lines; is Block.Note -> listOf(b.text)
-                        is Block.Verdict -> listOf(b.action, b.why)
+                        is Block.Verdict -> listOf(b.action, b.why, b.how)
                         is Block.Sources -> emptyList()
                     }
                 }
@@ -122,7 +122,7 @@ class ContentTest {
     fun sourcesCiteesExistent() {
         assertEquals(Sources.all.size, Sources.all.map { it.id }.toSet().size)
         for (src in Sources.all) for (t in listOf(src.authors, src.title, src.where, src.finding, src.used, src.limits)) assertTrue(src.id, t.isNotBlank())
-        val articles = listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all, Dating.all).flatten()
+        val articles = listOf(Lessons.all, Techniques.all, Rights.all, Social.all, Flirt.all, Approaches.all, Dating.all, Attitudes.all).flatten()
         val cited = articles.flatMap { a -> a.blocks.filterIsInstance<Block.Sources>().flatMap { it.ids } }
         for (id in cited) assertTrue(id, Sources.byId(id) != null)
         // Les fiches nouvelles ou modifiées d'après la recherche citent bien leurs sources.
@@ -144,5 +144,16 @@ class ContentTest {
         // Les mises en situation ne se mélangent pas avec celles de la défense.
         assertTrue((Training.all.map { it.id } intersect FlirtTraining.all.map { it.id }.toSet()).isEmpty())
         assertTrue(SeductionCoaching.all.size >= 8)
+    }
+
+    @Test
+    fun attitudesAvecLaBonneManiere() {
+        assertTrue(Attitudes.all.size >= 8)
+        val verdicts = Attitudes.all.flatMap { a -> a.blocks.filterIsInstance<Block.Verdict>() }
+        assertTrue(verdicts.size >= 60)
+        // Presque chaque attitude dit comment s'y prendre.
+        assertTrue(verdicts.count { it.how.isNotBlank() } >= verdicts.size * 0.9)
+        for (a in Attitudes.all) assertTrue(a.id, a.blocks.any { it is Block.Verdict })
+        for (id in listOf("maniere", "etre-soi", "corps", "groupe", "travail", "proches", "dehors", "franchise", "emotions")) assertTrue(id, Attitudes.byId(id) != null)
     }
 }

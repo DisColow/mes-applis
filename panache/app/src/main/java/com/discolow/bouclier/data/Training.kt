@@ -90,6 +90,36 @@ object Training {
             Answer("« Tu le fais exprès pour m'humilier. »", Style.AGGRESSIVE, "Il a montré sa bonne foi en s'excusant. Répondre comme à une attaque risquerait d'abîmer l'amitié."),
             Answer("« Non non, ce n'est pas grave, continue. »", Style.PASSIVE, "Revenir sur ta limite brouille le message : il ne saura plus ce que tu acceptes."),
         )),
+        Scenario("a-soiree", "En soirée", "Il est 23 h, il y a beaucoup de bruit et tu es épuisé{e}. La soirée va durer encore longtemps.", listOf(
+            Answer("Tu pars discrètement sans dire au revoir.", Style.PASSIVE, "Partir est ton droit, mais sans rien dire, l'hôte peut croire que tu es fâché{e} ou que tu t'es ennuyé{e}."),
+            Answer("Tu vas voir l'hôte : « Merci pour la soirée, je vais y aller. Bonne fin de soirée ! »", Style.ASSERTIVE, "Court, poli, annoncé : c'est la bonne manière. Personne ne peut te le reprocher."),
+            Answer("Tu annonces à voix haute qu'il y a trop de bruit et que cette soirée est insupportable.", Style.AGGRESSIVE, "Critiquer la soirée vexe l'hôte et les invités. Une raison courte et neutre suffit, ou aucune."),
+        )),
+        Scenario("a-bise", "En arrivant", "Une collègue que tu connais peu s'approche pour te faire la bise. Tu n'aimes pas ce contact.", listOf(
+            Answer("Tu te laisses faire en serrant les dents.", Style.PASSIVE, "Tu as le droit de refuser un contact. Le subir à chaque fois devient pesant."),
+            Answer("Tu recules vivement : « Ne me touche pas ! »", Style.AGGRESSIVE, "Le refus est légitime, mais le ton brusque peut la blesser et surprendre tout le monde."),
+            Answer("Tu recules un peu en souriant : « Je ne fais pas la bise, mais bonjour ! »", Style.ASSERTIVE, "Tu poses ta limite avec chaleur : elle comprend que ce n'est pas contre elle."),
+        )),
+        Scenario("a-alcool", "Au restaurant", "Un ami insiste : « Allez, prends au moins un verre de vin, c'est la fête ! » Tu ne veux pas boire.", listOf(
+            Answer("« Non merci, je prends un jus. Mais je trinque avec vous ! »", Style.ASSERTIVE, "Un refus clair, sans justification, avec un geste vers le groupe. C'est parfait."),
+            Answer("Tu acceptes le verre pour ne pas faire d'histoire.", Style.PASSIVE, "Tu n'as pas à boire pour faire partie du groupe. Ne pas boire est de plus en plus courant."),
+            Answer("« Tu crois que j'ai besoin d'alcool pour m'amuser, moi ? »", Style.AGGRESSIVE, "Il voulait t'inclure, maladroitement. Répondre comme à une attaque crée un froid."),
+        )),
+        Scenario("a-cadeau", "En famille", "Ta tante t'offre un pull qui ne te plaît pas du tout. Elle te demande : « Alors, il te plaît ? »", listOf(
+            Answer("« Non, il est moche, et je ne porte jamais de laine. »", Style.AGGRESSIVE, "C'est vrai, mais ça la blesse : elle a voulu te faire plaisir."),
+            Answer("« Merci d'avoir pensé à moi, c'est gentil ! »", Style.ASSERTIVE, "Tu ne mens pas : tu remercies pour l'intention, qui est vraie. Si elle insiste, tu peux dire que la laine te gratte."),
+            Answer("« Il est magnifique, je vais le porter tout le temps ! »", Style.PASSIVE, "Ce mensonge t'engage : elle s'attendra à te le voir porter. Remercier pour l'intention suffit."),
+        )),
+        Scenario("a-midi", "Au travail", "Comme chaque midi, des collègues t'invitent à déjeuner avec eux. Aujourd'hui, tu as besoin de calme.", listOf(
+            Answer("« Aujourd'hui je fais une pause au calme, mais je viens avec vous demain ! »", Style.ASSERTIVE, "Tu prends soin de toi, et tu montres que ce n'est pas un rejet. C'est la bonne manière."),
+            Answer("Tu y vas quand même et tu ne dis pas un mot de tout le repas.", Style.PASSIVE, "Te forcer t'épuise, et ton silence peut être mal compris. Tu avais le droit de dire non."),
+            Answer("« Non, j'en ai marre de vos discussions à midi. »", Style.AGGRESSIVE, "C'est blessant pour eux, et ça risque de les éloigner pour de bon. Parle de ton besoin, pas de leurs défauts."),
+        )),
+        Scenario("a-regard", "En réunion", "Ton chef te dit : « Tu pourrais me regarder quand je te parle ? »", listOf(
+            Answer("« Je vous écoute mieux sans regarder dans les yeux, mais je vous écoute vraiment. »", Style.ASSERTIVE, "Tu expliques calmement : il comprend que ce n'est pas du désintérêt. Tu peux aussi regarder son front ou sa bouche."),
+            Answer("« C'est mon problème, pas le vôtre. »", Style.AGGRESSIVE, "Répondre sèchement à un chef te met en tort. Une explication courte règle le malentendu."),
+            Answer("Tu t'excuses et tu le fixes dans les yeux, très mal à l'aise, sans plus rien entendre.", Style.PASSIVE, "Te forcer t'empêche d'écouter. Mieux vaut expliquer en une phrase."),
+        )),
     )
 }
 

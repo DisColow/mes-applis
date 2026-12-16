@@ -164,6 +164,18 @@ object Sources {
             "Beaucoup d'adultes autistes utilisent les sites de rencontre et y trouvent des avantages (l'écrit, le temps pour répondre). Leur première inquiétude est la sécurité. Dire ou non son autisme dans le profil est une vraie question pour eux.",
             "Tout l'espace « Applis de rencontre » : profiter de l'écrit, se protéger des arnaques, et choisir librement de parler ou non de son autisme.",
             "Questionnaire en ligne, participants volontaires (souvent plus à l'aise avec Internet que la moyenne)."),
+        Source("divulgation", "Sasson et Morrison", 2019,
+            "First impressions of adults with autism improve with diagnostic disclosure and increased autism knowledge of peers",
+            "Autism, 23(1)",
+            "Des inconnus regardent de courtes vidéos d'adultes autistes. Leur première impression est meilleure quand on leur dit que la personne est autiste, et meilleure encore quand ils connaissent l'autisme.",
+            "Les fiches « Être toi-même » et « Ton texte de profil » : dire ou non ton autisme reste ton choix, mais le dire aide souvent les autres à mieux te comprendre.",
+            "Expérience en laboratoire, sur des vidéos courtes : ce n'est pas une vraie relation. Même avec l'information, les impressions restaient un peu moins bonnes que pour les non-autistes."),
+        Source("stimming", "Kapp et al.", 2019,
+            "« People should be allowed to do what they like »: autistic adults' views and experiences of stimming",
+            "Autism, 23(7)",
+            "Pour les adultes autistes interrogés, les mouvements répétitifs (« stimming ») servent à se calmer, à se concentrer et à exprimer des émotions fortes. Ils sont mal acceptés socialement, mais deviennent acceptés quand les autres comprennent à quoi ils servent.",
+            "La fiche « Ton corps et la distance » : tu as le droit de bouger pour te réguler, avec une phrase pour l'expliquer et des gestes plus discrets dans certains lieux.",
+            "Entretiens avec 32 adultes en Angleterre : c'est leur expérience, pas une mesure des effets."),
     )
 
     fun byId(id: String) = all.firstOrNull { it.id == id }

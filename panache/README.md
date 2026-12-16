@@ -11,6 +11,11 @@ fermeté, dit **ce qu'on a le droit de faire aux yeux des autres** (ce qui est a
 est mal vu) et ce que dit la loi. Un **coaching guidé** fait pratiquer pas à pas, à voix haute, avec des
 défis pour la vraie vie. Le bouton **Urgence** sort une carte avec la phrase à dire tout de suite.
 
+**Au quotidien.** La rubrique **Mes attitudes** dit quelles attitudes tu peux adopter sans que ça te pose
+de problème (partir tôt, refuser la bise, déjeuner seul, ne pas boire, ne pas regarder dans les yeux,
+dire que tu es autiste…), et surtout **la bonne manière** de le faire. Une recherche **« Ai-je le droit
+de… ? »** retrouve une attitude en un mot.
+
 **Séduire.** Un **coach séduction** respectueux : lire les signes d'intérêt (et de désintérêt), aborder
 **une femme à qui on plaît** ou **une inconnue dans la rue**, faire un compliment, flirter un peu,
 proposer un rendez-vous, recevoir un non, demander avant un geste. Avec un **Coup de pouce** (une carte
@@ -36,6 +41,45 @@ Bouclier : Panache s'installe par-dessus et garde le carnet, les phrases et la p
 | Accueil | Accueil (sombre) | Bienvenue |
 |---|---|---|
 | <img src="docs/accueil.png" width="260"> | <img src="docs/accueil-sombre.png" width="260"> | <img src="docs/bienvenue.png" width="260"> |
+
+## Mes attitudes (au quotidien)
+
+Depuis la carte turquoise « Mes attitudes » de l'accueil. « Avoir le droit », ici, veut dire : **ce qui ne
+te posera pas de problème avec les gens**, pas ce que dit la loi. Chaque attitude a un verdict (*accepté*,
+*ça dépend*, *mal vu*) et un encadré **« La bonne manière »** (ou **« À la place »** pour ce qui est mal vu)
+avec la façon de faire ou la phrase à dire.
+
+10 fiches, plus de 80 attitudes :
+
+- **La manière compte plus que l'attitude** : quatre règles (annoncer plutôt que disparaître, court et
+  poli, pas de longue justification, ton neutre ou doux).
+- **Être toi-même** : calme, peu souriant, direct, passionné, sans regarder dans les yeux, avec des
+  routines ; dire ou non que tu es autiste.
+- **Dans une conversation** : finir, changer de sujet, interrompre, corriger, questions personnelles.
+- **Ton corps et la distance** : refuser la bise ou un câlin, la distance, les mouvements qui apaisent
+  (stimming), la tenue.
+- **En groupe et en soirée** : refuser, partir tôt, faire une pause, ne pas boire, casque anti-bruit,
+  l'heure d'arrivée.
+- **Au travail ou en études** : déjeuner seul, consignes écrites, aménagements, refuser une tâche, les pots.
+- **Avec ta famille et tes amis** : besoin d'être seul, téléphone, services, visites, cadeaux.
+- **Dans la rue, les magasins, les transports** : vendeurs, réclamer, demander moins de bruit, files d'attente.
+- **Dire la vérité sans blesser** : donner son avis, ne pas mentir sans blesser, remarques à éviter.
+- **Montrer ce que tu ressens** : saturer, pleurer, dire sa joie avec des mots, partir avant une crise.
+
+**Ai-je le droit de… ?** : tu tapes un mot (« partir », « bise », « alcool »…) et l'appli cherche dans
+toutes les attitudes jugées dans Panache : au quotidien, quand tu te défends, en séduction et sur les applis.
+Six **mises en situation** ont aussi été ajoutées (partir d'une soirée, la bise, l'alcool, un cadeau, le
+déjeuner entre collègues, le regard en réunion).
+
+| Mes attitudes | La manière compte | En groupe et en soirée | Ton corps et la distance |
+|---|---|---|---|
+| <img src="docs/mes-attitudes.png" width="200"> | <img src="docs/attitude-la-maniere.png" width="200"> | <img src="docs/attitude-en-groupe.png" width="200"> | <img src="docs/attitude-corps-distance.png" width="200"> |
+
+| Ai-je le droit de… ? | Recherche « partir » | Mise en situation |
+|---|---|---|
+| <img src="docs/ai-je-le-droit.png" width="200"> | <img src="docs/ai-je-le-droit-partir.png" width="200"> | <img src="docs/situation-attitude.png" width="200"> |
+
+---
 
 ## Séduction
 
@@ -125,7 +169,7 @@ une personne autiste : on y prend le temps de répondre. L'espace contient :
 ## Sur quoi s'appuie Panache
 
 Les conseils s'appuient sur des études scientifiques quand il en existe. L'écran **« Sur quoi s'appuie
-Panache »** (accueil, en bas, et dans les réglages) présente 24 sources. Pour chacune : ce qu'elle montre,
+Panache »** (accueil, en bas, et dans les réglages) présente 26 sources. Pour chacune : ce qu'elle montre,
 ce qu'elle a changé dans l'appli et ses **limites**. Les fiches concernées ont un encadré « D'après la
 recherche » qui renvoie vers leurs études. Ce qui en est venu :
 
@@ -143,6 +187,9 @@ recherche » qui renvoie vers leurs études. Ce qui en est venu :
   rendez-vous (Ramirez et al. 2015) ; profils honnêtes (Toma et al. 2008) ; étapes des arnaques
   sentimentales (Whitty 2013) ; le ghosting est répandu (Freedman et al. 2019) ; usage intensif et
   mal-être (Holtzhausen et al. 2020) ; adultes autistes et sites de rencontre (Roth et Gillis 2015).
+- **Mes attitudes** : dire qu'on est autiste améliore souvent la première impression (Sasson et Morrison
+  2019) ; les mouvements qui apaisent (stimming) sont utiles et mieux acceptés quand on les explique
+  (Kapp et al. 2019).
 - **Respirer** : un écran guidé, 4 s pour inspirer et 6 s pour expirer, depuis l'Urgence et le Coup de pouce
   (revue de Zaccaro et al. 2018).
 - **Carnet** : la question « ce que j'en retiens » (méta-analyse de Frattaroli 2006, effet modeste).
@@ -304,7 +351,7 @@ plainte pas à pas, autisme / handicap et discrimination, numéros utiles. Chaqu
 |---|---|
 | <img src="docs/droits.png" width="260"> | <img src="docs/fiche-legitime-defense.png" width="260"> |
 
-### Mises en situation (16 quiz)
+### Mises en situation (22 quiz)
 
 Pour chaque situation (travail, famille, amis, en ligne, rue…), trois réponses : une trop passive, une
 trop agressive et une affirmée. On choisit, puis chaque réponse est expliquée. Certaines situations
@@ -388,6 +435,7 @@ panache/app/src/main/java/com/discolow/bouclier/
   data/FlirtCards.kt   séduction : situations et cartes du Coup de pouce
   data/Seduction.kt    séduction : fiches « Comprendre » et « Les approches »
   data/SeductionCoaching.kt  séduction : leçons et mises en situation
+  data/Attitudes.kt    « Mes attitudes » : le quotidien, avec la bonne manière pour chaque attitude
   data/DatingApps.kt   applis de rencontre : fiches, mises en situation, relecture des messages, profil
   data/Sources.kt      études scientifiques citées (ce qu'elles montrent, leurs limites)
   data/Journal.kt      carnet (JSON, texte à envoyer)

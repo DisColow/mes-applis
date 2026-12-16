@@ -11,8 +11,11 @@ sealed class Block {
     class Avoid(val items: List<String>) : Block()
     /** Encadré : [important] = danger / loi, sinon conseil. */
     class Note(val text: String, val important: Boolean = false) : Block()
-    /** Une action et ce qu'en pensent les gens : [level] 0 = accepté, 1 = ça dépend, 2 = mal vu. */
-    class Verdict(val level: Int, val action: String, val why: String) : Block()
+    /**
+     * Une action et ce qu'en pensent les gens : [level] 0 = accepté, 1 = ça dépend, 2 = mal vu.
+     * [how] : la bonne manière de s'y prendre (facultatif).
+     */
+    class Verdict(val level: Int, val action: String, val why: String, val how: String = "") : Block()
     /** Les études sur lesquelles s'appuie la fiche (identifiants de [Sources]). */
     class Sources(val ids: List<String>) : Block()
 }
@@ -29,9 +32,9 @@ class ArticleBuilder {
     fun avoid(vararg items: String) { blocks.add(Block.Avoid(items.toList())) }
     fun tip(t: String) { blocks.add(Block.Note(t, false)) }
     fun warn(t: String) { blocks.add(Block.Note(t, true)) }
-    fun ok(action: String, why: String) { blocks.add(Block.Verdict(0, action, why)) }
-    fun depends(action: String, why: String) { blocks.add(Block.Verdict(1, action, why)) }
-    fun bad(action: String, why: String) { blocks.add(Block.Verdict(2, action, why)) }
+    fun ok(action: String, why: String, how: String = "") { blocks.add(Block.Verdict(0, action, why, how)) }
+    fun depends(action: String, why: String, how: String = "") { blocks.add(Block.Verdict(1, action, why, how)) }
+    fun bad(action: String, why: String, how: String = "") { blocks.add(Block.Verdict(2, action, why, how)) }
     fun sources(vararg ids: String) { blocks.add(Block.Sources(ids.toList())) }
 }
 

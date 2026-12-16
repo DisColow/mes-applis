@@ -306,6 +306,42 @@ class PreviewTest {
         }
     }
 
+    // ——— Mes attitudes ———
+
+    @Test fun attitudes() { store(); screen("mes-attitudes") { a -> a.go(ArticleListScreen(Kind.ATTITUDE)) } }
+
+    @Test fun ficheManiere() { store(); screen("attitude-la-maniere", 7000) { a -> a.go(ArticleScreen(Kind.ATTITUDE, "maniere")) } }
+
+    @Test fun ficheGroupe() { store(); screen("attitude-en-groupe", 9000) { a -> a.go(ArticleScreen(Kind.ATTITUDE, "groupe")) } }
+
+    @Test fun ficheCorps() { store(); screen("attitude-corps-distance", 9000) { a -> a.go(ArticleScreen(Kind.ATTITUDE, "corps")) } }
+
+    @Test fun rechercheVide() { store(); screen("ai-je-le-droit") { a -> a.go(AttitudeSearchScreen()) } }
+
+    @Test fun recherche() {
+        store()
+        screen("ai-je-le-droit-partir", 7000) { a ->
+            val s = AttitudeSearchScreen()
+            AttitudeSearchScreen::class.java.getDeclaredField("query").apply { isAccessible = true }.set(s, "partir")
+            a.go(s)
+        }
+    }
+
+    @Test fun situationAttitude() {
+        store()
+        screen("situation-attitude") { a ->
+            val list = com.discolow.bouclier.data.Training.all
+            val i = list.indexOfFirst { it.id == "a-bise" }
+            val s = ScenarioScreen(i)
+            a.go(s)
+            val sc = list[i]
+            val answers = sc.answers.shuffled(kotlin.random.Random(sc.id.hashCode()))
+            val f = ScenarioScreen::class.java.getDeclaredField("chosen"); f.isAccessible = true
+            f.setInt(s, answers.indexOfFirst { it.style == com.discolow.bouclier.data.Style.ASSERTIVE })
+            a.render()
+        }
+    }
+
     // ——— Applis de rencontre ———
 
     @Test fun applis() { store(); screen("applis") { a -> a.go(DatingScreen()) } }

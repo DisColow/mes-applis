@@ -44,6 +44,7 @@ class Palette(val dark: Boolean) {
         val LOVE = intArrayOf(0xFFF43F5E.toInt(), 0xFFC026D3.toInt())
         val FLIRT = intArrayOf(0xFFFB7185.toInt(), 0xFFF59E0B.toInt())
         val APPROACH = intArrayOf(0xFFA855F7.toInt(), 0xFFEC4899.toInt())
+        val ATTITUDE = intArrayOf(0xFF14B8A6.toInt(), 0xFF8B5CF6.toInt())
         val DATING = intArrayOf(0xFF6366F1.toInt(), 0xFFEC4899.toInt())
         val TRAIN = intArrayOf(0xFF10B981.toInt(), 0xFF0EA5E9.toInt())
         val JOURNAL = intArrayOf(0xFF64748B.toInt(), 0xFF6366F1.toInt())

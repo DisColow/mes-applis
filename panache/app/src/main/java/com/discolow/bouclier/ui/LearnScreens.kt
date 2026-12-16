@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import com.discolow.bouclier.data.Article
 import com.discolow.bouclier.data.Approaches
+import com.discolow.bouclier.data.Attitudes
 import com.discolow.bouclier.data.Block
 import com.discolow.bouclier.data.Dating
 import com.discolow.bouclier.data.DatingTraining
@@ -31,11 +32,12 @@ enum class Kind(val title: String, val intro: String, val glyph: Glyph, val colo
     RIGHTS("La loi", "Ce que la loi française te permet pour te défendre, et ce qui se retournerait contre toi.", Glyph.SCALES, Palette.RIGHTS),
     FLIRT("Comprendre la séduction", "Les signes, le flirt, les compliments, le consentement : ce qui se joue quand on se plaît, dit clairement.", Glyph.EYE, Palette.FLIRT),
     APPROACH("Les approches", "Comment s'y prendre selon la situation : une femme à qui tu plais, une inconnue dans la rue, une soirée, une appli… Étape par étape, avec ce qui est bien vu ou non.", Glyph.HANDS, Palette.APPROACH),
+    ATTITUDE("Mes attitudes", "Au quotidien : les attitudes que tu peux adopter sans que ça te pose de problème, et surtout la bonne manière de le faire. Pas la loi : ce que les gens acceptent.", Glyph.HANDS, Palette.ATTITUDE),
     DATING("Applis de rencontre", "Le profil, les photos, les messages, le rendez-vous, les silences et les arnaques : tout ce qu'il faut savoir pour les applis, dit clairement.", Glyph.PHONE, Palette.DATING);
 
     val articles: List<Article> get() = when (this) {
         LEARN -> Lessons.all; REPLY -> Techniques.all; SOCIAL -> Social.all; RIGHTS -> Rights.all
-        FLIRT -> Flirt.all; APPROACH -> Approaches.all; DATING -> Dating.all
+        FLIRT -> Flirt.all; APPROACH -> Approaches.all; DATING -> Dating.all; ATTITUDE -> Attitudes.all
     }
 }
 
@@ -44,11 +46,11 @@ class ArticleListScreen(private val kind: Kind) : Screen() {
         val ui = a.ui
         return ui.page(kind.title, onBack = { a.back() }) {
             addView(ui.muted(kind.intro, 14.5f), ui.lp(top = 4))
-            if (kind == Kind.SOCIAL || kind == Kind.APPROACH || kind == Kind.DATING) {
+            if (kind == Kind.SOCIAL || kind == Kind.APPROACH || kind == Kind.DATING || kind == Kind.ATTITUDE) {
                 val legend = ui.horizontal()
                 for (lvl in 0..2) legend.addView(verdictPill(a, lvl), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = ui.dp(8) })
                 addView(legend, ui.lp(top = 14))
-                addView(ui.muted(if (kind == Kind.SOCIAL) "Ce sont les règles les plus courantes en France. Elles varient un peu selon les milieux et les personnes." else if (kind == Kind.DATING) "Sur une appli aussi, la règle d'or tient : elle peut ne pas répondre, dire non, ou arrêter quand elle veut. Et toi aussi." else "La règle d'or, partout : elle doit pouvoir dire non et partir facilement. Au moindre doute, tu la laisses tranquille.", 13f), ui.lp(top = 8))
+                addView(ui.muted(if (kind == Kind.ATTITUDE) "Chaque attitude est accompagnée de la bonne manière de l'adopter. Ce sont les usages les plus courants en France ; ils varient un peu selon les milieux." else if (kind == Kind.SOCIAL) "Ce sont les règles les plus courantes en France. Elles varient un peu selon les milieux et les personnes." else if (kind == Kind.DATING) "Sur une appli aussi, la règle d'or tient : elle peut ne pas répondre, dire non, ou arrêter quand elle veut. Et toi aussi." else "La règle d'or, partout : elle doit pouvoir dire non et partir facilement. Au moindre doute, tu la laisses tranquille.", 13f), ui.lp(top = 8))
             }
             if (kind == Kind.RIGHTS) ui.notice(this, "Droit français, informations générales : ce n'est pas un avis juridique. Pour ta situation précise : France Victimes (116 006) ou un point-justice (consultations gratuites).")
             kind.articles.forEachIndexed { i, art ->
@@ -109,6 +111,19 @@ class ArticleScreen(private val kind: Kind, private val id: String) : Screen() {
         box.addView(verdictPill(a, b.level), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         box.addView(ui.text(b.action, 16f, bold = true), ui.lp(top = 8))
         box.addView(ui.text(b.why, 14.5f, ui.c.muted), ui.lp(top = 3))
+        if (b.how.isNotBlank()) {
+            val how = ui.horizontal {
+                gravity = Gravity.TOP
+                background = ui.rounded(ui.c.soft, 14)
+                setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
+            }
+            how.addView(View(a).apply { background = ui.gradient(kind.colors, 3) }, LinearLayout.LayoutParams(ui.dp(4), ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = ui.dp(10) })
+            val col = ui.vertical()
+            col.addView(ui.overline(if (b.level == 2) "À la place" else "La bonne manière", kind.colors[0]))
+            col.addView(ui.text(b.how, 14.5f, bold = true), ui.lp(top = 3))
+            how.addView(col, ui.lp(0, weight = 1f))
+            box.addView(how, ui.lp(top = 10))
+        }
         return box
     }
 
