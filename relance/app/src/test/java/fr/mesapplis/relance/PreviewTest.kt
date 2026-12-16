@@ -171,7 +171,7 @@ class PreviewTest {
             v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(c.height, View.MeasureSpec.AT_MOST))
             v.layout(0, 0, v.measuredWidth, v.measuredHeight)
-            c.drawColor(0x99000000.toInt())
+            c.drawRect(0f, 0f, c.width.toFloat(), c.height.toFloat(), android.graphics.Paint().apply { color = 0x8C000000.toInt() })
             c.save()
             c.translate((c.width - v.measuredWidth) / 2f, c.height * 0.30f)
             v.draw(c)
@@ -179,6 +179,8 @@ class PreviewTest {
         }) { a ->
             FollowUp.ask(a, "Préparer le devis Martin", "Travail", force = true)
             dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            // Laisse jouer l'arrivée de la fenêtre et la coche.
+            repeat(3) { org.robolectric.shadows.ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS) }
             (findEdit(dialog!!.window!!.decorView))?.apply { setText("Relancer Martin pour la signature"); clearFocus() }
         }
         MainActivity.testTab = MainActivity.TAB_SETTINGS

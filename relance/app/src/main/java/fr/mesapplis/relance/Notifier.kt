@@ -15,8 +15,6 @@ object Notifier {
     const val CH_EVENTS = "events"
     const val CH_TASKS = "tasks_v2"
     const val CH_INFO = "info"
-    const val CH_NEXT = "next"
-    const val KEY_NEXT = "next"
     private const val GROUP_TASKS = "fr.mesapplis.relance.TASKS"
     private const val GROUP_EVENTS = "fr.mesapplis.relance.EVENTS"
     private const val ID_EVENTS_SUMMARY = 5
@@ -37,12 +35,7 @@ object Notifier {
         })
         nm.createNotificationChannel(NotificationChannel(CH_INFO, "Informations",
             NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(NotificationChannel(CH_NEXT, "Et ensuite ?",
-            NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Après « C'est fait », propose d'écrire la prochaine étape"
-            setSound(null, null)
-            enableVibration(false)
-        })
+        nm.deleteNotificationChannel("next")
         Rituals.createChannel(ctx)
     }
 
@@ -51,7 +44,6 @@ object Notifier {
     fun eventNotifId(key: String) = 1000 + (key.hashCode() and 0x3fffffff)
     fun taskNotifId(taskId: String) = 1000 + ("t:$taskId".hashCode() and 0x3fffffff)
     fun plannedNotifId(taskId: String) = 1000 + ("p:$taskId".hashCode() and 0x3fffffff)
-    fun nextNotifId(source: String) = 1000 + ("n:$source".hashCode() and 0x3fffffff)
 
     private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
         ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -64,6 +56,18 @@ object Notifier {
         val pi = PendingIntent.getBroadcast(ctx, requestCode, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Action.Builder(null, label, pi).build()
+    }
+
+    /**
+     * « C'est fait » : si « Et ensuite ? » est activé, ouvre la pop-up (qui enregistre la réponse),
+     * sinon la réponse est enregistrée sans rien ouvrir.
+     */
+    private fun doneAction(ctx: Context, intent: Intent, notifId: Int): Notification.Action {
+        if (!FollowUp.wanted(ctx)) return action(ctx, "C'est fait", intent, notifId)
+        val pi = PendingIntent.getActivity(ctx, ("next" + intent.action + notifId).hashCode(),
+            FollowUp.activityIntent(ctx, intent, notifId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return Notification.Action.Builder(null, "C'est fait", pi).build()
     }
 
     // ---------- Après un événement ----------
@@ -147,7 +151,7 @@ object Notifier {
             .setCategory(Notification.CATEGORY_REMINDER)
             .setWhen(q.end).setShowWhen(true)
             .setOnlyAlertOnce(true)
-            .addAction(action(ctx, "C'est fait", ActionReceiver.eventIntent(ActionReceiver.EVENT_DONE, q), id))
+            .addAction(doneAction(ctx, ActionReceiver.eventIntent(ActionReceiver.EVENT_DONE, q), id))
             .addAction(action(ctx, notDoneLabel, ActionReceiver.eventIntent(ActionReceiver.EVENT_NOT_DONE, q), id))
             .addAction(more(ctx, q, id))
         if (grouped) b.setGroup(GROUP_EVENTS).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
@@ -285,7 +289,7 @@ object Notifier {
             .setStyle(Notification.BigTextStyle().bigText(big))
             .setCategory(Notification.CATEGORY_REMINDER)
             .setContentIntent(openApp(ctx))
-            .addAction(action(ctx, "C'est fait", ActionReceiver.taskIntent(ActionReceiver.TASK_DONE, t), id))
+            .addAction(doneAction(ctx, ActionReceiver.taskIntent(ActionReceiver.TASK_DONE, t), id))
         if (zombie) b
             .addAction(action(ctx, "Planifier", ActionReceiver.taskIntent(ActionReceiver.TASK_PLAN, t), id))
             .addAction(action(ctx, "Abandonner", ActionReceiver.taskIntent(ActionReceiver.TASK_ABANDON, t), id))
@@ -311,42 +315,6 @@ object Notifier {
             .setTimeoutAfter(6 * 3600_000L)
             .setAutoCancel(true)
             .addAction(action(ctx, "Annuler le créneau", undo, id))
-            .build())
-    }
-
-    // ---------- Et ensuite ? ----------
-
-    /**
-     * Juste après « C'est fait » depuis une notification : un champ pour taper la prochaine étape,
-     * directement dans la notification. Silencieuse, elle disparaît d'elle-même au bout de 30 min.
-     */
-    fun followUp(ctx: Context, sourceId: String, sourceTitle: String, listId: String) {
-        val id = nextNotifId(sourceId)
-        fun reply(label: String, today: Boolean): Notification.Action {
-            val intent = Intent(ActionReceiver.NEXT_ADD).setClass(ctx, ActionReceiver::class.java)
-                .putExtra(ActionReceiver.EXTRA_NOTIF_ID, id)
-                .putExtra("source", sourceTitle).putExtra("listId", listId).putExtra("today", today)
-            // Une réponse tapée dans la notification exige un PendingIntent modifiable.
-            val pi = PendingIntent.getBroadcast(ctx, ("next$today$id").hashCode(), intent,
-                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val input = android.app.RemoteInput.Builder(KEY_NEXT)
-                .setLabel(if (today) "Prochaine étape (pour aujourd'hui)" else "Prochaine étape (sans date)")
-                .build()
-            return Notification.Action.Builder(null, label, pi).addRemoteInput(input).build()
-        }
-        val text = "Une prochaine étape ? Écris-la ici, elle devient une tâche."
-        nm(ctx).notify(id, Notification.Builder(ctx, CH_NEXT)
-            .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle("✅ « $sourceTitle » : et ensuite ?")
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
-            .setContentIntent(openApp(ctx))
-            .setTimeoutAfter(30 * 60_000L)
-            .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
-            .addAction(reply("Pour aujourd'hui", today = true))
-            .addAction(reply("Sans date", today = false))
-            .addAction(action(ctx, "Rien", Intent(ActionReceiver.NEXT_NONE), id))
             .build())
     }
 

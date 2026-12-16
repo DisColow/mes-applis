@@ -44,8 +44,6 @@ class ActionReceiver : BroadcastReceiver() {
         const val EVENT_SKIPPED = "fr.mesapplis.relance.EVENT_SKIPPED"
         const val EVENT_IGNORE = "fr.mesapplis.relance.EVENT_IGNORE"
         const val TASK_CREATE = "fr.mesapplis.relance.TASK_CREATE"
-        const val NEXT_ADD = "fr.mesapplis.relance.NEXT_ADD"
-        const val NEXT_NONE = "fr.mesapplis.relance.NEXT_NONE"
 
         fun eventIntent(action: String, q: Question) = Intent(action)
             .putExtra("key", q.key).putExtra("title", q.title).putExtra("description", q.description)
@@ -84,13 +82,6 @@ class ActionReceiver : BroadcastReceiver() {
                 handle(app, intent)
                 Notifier.tidyGroups(app, removedId = notifId)
                 if (intent.action == EVENT_SNOOZE) Scheduler.schedule(app)
-                // Fait depuis la notification : on propose la suite au même endroit.
-                if (FollowUp.wanted(app)) when (intent.action) {
-                    TASK_DONE -> Notifier.followUp(app, "t:" + intent.getStringExtra("taskId"),
-                        intent.getStringExtra("title").orEmpty(), intent.getStringExtra("listId").orEmpty())
-                    EVENT_DONE -> Notifier.followUp(app, "e:" + intent.getStringExtra("key"),
-                        intent.getStringExtra("title").orEmpty(), "@default")
-                }
             } finally {
                 pending.finish()
             }
@@ -136,15 +127,6 @@ class ActionReceiver : BroadcastReceiver() {
                     Notifier.info(ctx, "Impossible de caler « $title »", e.message ?: "Erreur inconnue")
                 }
             }
-            NEXT_ADD -> {
-                val text = android.app.RemoteInput.getResultsFromIntent(intent)
-                    ?.getCharSequence(Notifier.KEY_NEXT)?.toString().orEmpty()
-                FollowUp.create(ctx, text, intent.getStringExtra("source").orEmpty(),
-                    intent.getStringExtra("listId").orEmpty(), intent.getBooleanExtra("today", true))
-                if (text.isNotBlank()) Notifier.info(ctx, "Suite ajoutée", "« ${text.trim()} » est dans tes tâches" +
-                    (if (intent.getBooleanExtra("today", true)) " pour aujourd'hui." else "."))
-            }
-            NEXT_NONE -> Unit
             TASK_UNPLAN -> {
                 Planner.unplan(ctx, intent.getStringExtra("taskId").orEmpty(), intent.getStringExtra("key").orEmpty())
                 runCatching { Scheduler.schedule(ctx) }

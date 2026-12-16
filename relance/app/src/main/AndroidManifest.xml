@@ -78,6 +78,16 @@
             android:taskAffinity=""
             android:theme="@style/ChoiceTheme" />
 
+        <!-- « Et ensuite ? » après « C'est fait » dans une notification. -->
+        <activity
+            android:name=".NextActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="stateVisible|adjustResize"
+            android:theme="@style/ChoiceTheme" />
+
         <service
             android:name=".MorningService"
             android:exported="false"

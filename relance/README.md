@@ -54,14 +54,16 @@ Les boutons « Revoir les événements » et « Me relancer maintenant » de l'a
 
 <img src="docs/suite.png" width="260" align="right" alt="Et ensuite ? : écrire la prochaine étape après une tâche terminée">
 
-Quand tu réponds **C'est fait** (à une tâche ou à un événement), Relance demande **« Et ensuite ? »** :
-tu tapes la prochaine étape (« Relancer Martin pour la signature »), et elle devient une tâche Google Tasks.
+Quand tu réponds **C'est fait** (à une tâche ou à un événement), une **pop-up** aux couleurs de l'appli
+s'ouvre : « Bravo, c'est fait ! — Et ensuite ? ». Tu tapes la prochaine étape (« Relancer Martin pour la
+signature ») et tu choisis **Pour aujourd'hui** ou **Sans date** : elle devient une tâche Google Tasks.
+*Non, rien d'autre* (ou toucher à côté) ferme la pop-up.
 
-- **Depuis une notification** : une notification silencieuse apparaît à la place, avec un champ pour écrire
-  directement dedans, sans ouvrir l'appli : **Pour aujourd'hui**, **Sans date** ou **Rien**. Elle s'efface
-  toute seule au bout de 30 min.
-- **Depuis l'appli** (case d'une tâche, *À faire le point*, bilan du soir, revue du dimanche, escalade) :
-  une petite fenêtre avec les mêmes choix.
+Elle s'ouvre partout où l'on peut dire « C'est fait » :
+- depuis le bouton **C'est fait** d'une **notification** (la pop-up s'ouvre par-dessus l'écran en cours ;
+  écran verrouillé, Android demande d'abord de déverrouiller). La réponse est enregistrée dès le bouton
+  touché, même si tu fermes la pop-up sans rien écrire ;
+- dans l'appli (case d'une tâche, *À faire le point*), le bilan du soir, la revue du dimanche et l'escalade.
 
 La suite d'une tâche va **dans la même liste** ; celle d'un événement va dans ta liste Google Tasks par défaut.
 Ses notes rappellent d'où elle vient (« Suite de « … » »). Sans réseau, elle est créée dès que la connexion
