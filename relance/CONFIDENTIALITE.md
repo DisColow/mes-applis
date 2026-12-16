@@ -13,7 +13,7 @@ Relance est une appli Android personnelle, sans serveur, sans publicité et sans
   Rien d'autre n'est modifié.
 - **Google Tasks** (autorisation `https://www.googleapis.com/auth/tasks`) : Relance lit les tâches non
   terminées pour envoyer des rappels, et, à la demande de l'utilisateur, termine une tâche, change son
-  échéance, crée une tâche (après un événement « pas fait ») ou abandonne une tâche (elle est alors
+  échéance, crée une tâche (après un événement « pas fait », ou la suite tapée après « C'est fait ») ou abandonne une tâche (elle est alors
   terminée, avec la mention « Abandonnée » dans ses notes). Elle lit aussi les tâches terminées du jour
   pour le bilan du soir.
 - **Réglages, historique des réponses et priorités du jour** : enregistrés uniquement sur le téléphone.

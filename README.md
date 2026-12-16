@@ -6,7 +6,7 @@ Les applis de ce dépôt, une par dossier (et une branche par appli).
 
 | Appli | Plateforme | Description | Télécharger |
 |---|---|---|---|
-| **Relance** | Android | Après chaque événement de l'agenda, demande si c'est fait (et coche l'événement) ; relance sur les tâches Google Tasks, uniquement en journée quand l'agenda est libre ; cale des créneaux dans l'agenda pour les tâches qui traînent ; point du matin, bilan du soir, revue du dimanche. | [Relance.apk](https://github.com/DisColow/mes-applis/releases?q=relance&expanded=true) |
+| **Relance** | Android | Après chaque événement de l'agenda, demande si c'est fait (et coche l'événement), puis « Et ensuite ? » pour créer la suite ; relance sur les tâches Google Tasks, uniquement en journée quand l'agenda est libre ; cale des créneaux dans l'agenda pour les tâches qui traînent ; point du matin, bilan du soir, revue du dimanche. | [Relance.apk](https://github.com/DisColow/mes-applis/releases?q=relance&expanded=true) |
 | **VoxTune** | Android | Auto-tune en temps réel : on chante dans le micro et on entend sa voix corrigée dans le casque, avec un mode Studio pour enregistrer puis réécouter corrigé. | [VoxTune.apk](https://github.com/DisColow/mes-applis/releases?q=voxtune&expanded=true) |
 | **MicBoard** | Windows | Envoie des sons (jeux, fichiers audio) dans le micro, mélangés à la voix, pour Discord, les jeux ou OBS. | [MicBoard.exe](https://github.com/DisColow/mes-applis/releases?q=micboard&expanded=true) |
 

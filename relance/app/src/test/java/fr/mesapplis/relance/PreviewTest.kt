@@ -82,7 +82,8 @@ class PreviewTest {
         File(out, "$name.png").outputStream().use { small.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun <A : Activity> shoot(name: String, cls: Class<A>, prepare: (A) -> Unit = {}) {
+    private fun <A : Activity> shoot(name: String, cls: Class<A>, overlay: ((Canvas) -> Unit)? = null,
+                                     prepare: (A) -> Unit = {}) {
         val ctl = Robolectric.buildActivity(cls)
         ctl.setup()
         val act = ctl.get()
@@ -100,8 +101,15 @@ class PreviewTest {
         layout()
         val bmp = Bitmap.createBitmap(dm.widthPixels, dm.heightPixels, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bmp))
+        overlay?.invoke(Canvas(bmp))
         save(bmp, name)
         ctl.pause().stop().destroy()
+    }
+
+    private fun findEdit(v: View): android.widget.EditText? {
+        if (v is android.widget.EditText) return v
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findEdit(v.getChildAt(i))?.let { return it }
+        return null
     }
 
     private fun scrollOf(v: View): ScrollView? {
@@ -154,11 +162,30 @@ class PreviewTest {
             val s = scrollOf(a.window.decorView)!!
             s.scrollTo(0, s.getChildAt(0).height)
         }
+        // « Et ensuite ? » après avoir coché une tâche (la fenêtre est dessinée par-dessus l'écran).
+        var dialog: android.app.Dialog? = null
+        shoot("suite", MainActivity::class.java, overlay = { c ->
+            val dlg = dialog!!
+            val v = dlg.window!!.decorView
+            val w = (c.width * 0.9f).toInt()
+            v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(c.height, View.MeasureSpec.AT_MOST))
+            v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+            c.drawColor(0x99000000.toInt())
+            c.save()
+            c.translate((c.width - v.measuredWidth) / 2f, c.height * 0.30f)
+            v.draw(c)
+            c.restore()
+        }) { a ->
+            FollowUp.ask(a, "Préparer le devis Martin", "Travail", force = true)
+            dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            (findEdit(dialog!!.window!!.decorView))?.apply { setText("Relancer Martin pour la signature"); clearFocus() }
+        }
         MainActivity.testTab = MainActivity.TAB_SETTINGS
         shoot("reglages", MainActivity::class.java)
         shoot("reglages-rituels", MainActivity::class.java) { a ->
             val s = scrollOf(a.window.decorView)!!
-            s.scrollTo(0, (s.getChildAt(0).height * 0.52).toInt())
+            s.scrollTo(0, (s.getChildAt(0).height * 0.495).toInt())
         }
 
         // Rituels

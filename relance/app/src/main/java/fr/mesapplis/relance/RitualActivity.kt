@@ -190,6 +190,7 @@ abstract class RitualActivity : Activity() {
     /** Fait, Demain, Dans 1 semaine, Abandonner… comme depuis une notification. */
     protected fun taskAction(t: GTask, action: String) {
         if (testing) return
+        if (action == ActionReceiver.TASK_DONE) FollowUp.ask(this, t.title, t.listId)
         val app = applicationContext
         io.execute {
             ActionReceiver().handle(app, ActionReceiver.taskIntent(action, t))
@@ -376,6 +377,7 @@ class EveningActivity : RitualActivity() {
                     Notifier.cancel(app, Notifier.eventNotifId(q.key))
                     Notifier.tidyGroups(app, removedId = Notifier.eventNotifId(q.key))
                 }
+                if (action == ActionReceiver.EVENT_DONE) FollowUp.ask(this, q.title, "@default")
             }
             row.getChildAt(3).visibility = View.GONE
             status.text = text; status.setTextColor(color); status.visibility = View.VISIBLE

@@ -57,6 +57,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("createTaskWhenNotDone", true)
         set(v) = sp.edit().putBoolean("createTaskWhenNotDone", v).apply()
 
+    /** Après « C'est fait », propose « Et ensuite ? » pour créer la tâche suivante. */
+    var askFollowUp: Boolean
+        get() = sp.getBoolean("askFollowUp", true)
+        set(v) = sp.edit().putBoolean("askFollowUp", v).apply()
+
     var reminderTimes: String
         get() = sp.getString("reminderTimes", "9h, 18h")!!
         set(v) = sp.edit().putString("reminderTimes", v).apply()

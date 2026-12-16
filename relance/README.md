@@ -50,6 +50,24 @@ enchaînées, les deux questions arrivent à la fin de la seconde ; une relance 
 un rendez-vous arrive quand il se termine ; ce qui tombe le soir arrive le lendemain matin.
 Les boutons « Revoir les événements » et « Me relancer maintenant » de l'appli, eux, agissent tout de suite.
 
+## Et ensuite ?
+
+<img src="docs/suite.png" width="260" align="right" alt="Et ensuite ? : écrire la prochaine étape après une tâche terminée">
+
+Quand tu réponds **C'est fait** (à une tâche ou à un événement), Relance demande **« Et ensuite ? »** :
+tu tapes la prochaine étape (« Relancer Martin pour la signature »), et elle devient une tâche Google Tasks.
+
+- **Depuis une notification** : une notification silencieuse apparaît à la place, avec un champ pour écrire
+  directement dedans, sans ouvrir l'appli : **Pour aujourd'hui**, **Sans date** ou **Rien**. Elle s'efface
+  toute seule au bout de 30 min.
+- **Depuis l'appli** (case d'une tâche, *À faire le point*, bilan du soir, revue du dimanche, escalade) :
+  une petite fenêtre avec les mêmes choix.
+
+La suite d'une tâche va **dans la même liste** ; celle d'un événement va dans ta liste Google Tasks par défaut.
+Ses notes rappellent d'où elle vient (« Suite de « … » »). Sans réseau, elle est créée dès que la connexion
+revient. Se coupe dans *Réglages → Après les événements → C'est fait → « Et ensuite ? »*.
+<br clear="right">
+
 ## Caler un créneau
 
 Une tâche qui traîne, c'est souvent une tâche qui n'a pas de moment pour elle. Le bouton **Planifier**
@@ -146,7 +164,7 @@ Deux onglets, aux couleurs de l'aube comme le point du matin.
   les réveils précis, la batterie et l'ouverture automatique du point du matin, avec une barre de progression
   et un bouton pour chaque étape.
 - **À faire le point** : les événements terminés sans réponse, avec *C'est fait*, *Pas fait → tâche* et
-  *Autre…* (*N'a pas eu lieu*, *Ne plus me demander*).
+  *Autre…* (*N'a pas eu lieu*, *Ne plus me demander*). Après *C'est fait*, « Et ensuite ? » propose la suite.
 - **Point du matin**, **Bilan du soir**, **Revue du dimanche** : des bandeaux pour les ouvrir quand c'est l'heure.
 - **Ton agenda** : la journée en frise ; ce qui est passé s'estompe, ce qui est en cours ressort.
 - **Mes tâches** : filtres (Tout, En retard, Aujourd'hui, À venir, Sans date) ; une case ronde à toucher
@@ -159,7 +177,7 @@ Deux onglets, aux couleurs de l'aube comme le point du matin.
 **Réglages**, regroupés par thème, avec des interrupteurs, une horloge pour choisir les heures et des
 boutons − / + pour les nombres : Google Tasks (compte, listes à rappeler), relances des tâches (heures,
 insistance, tâches sans date, horizon « à venir », durée d'un créneau), après les événements (question,
-création de tâche, agendas surveillés, événements pour lesquels je ne demande plus), quand me déranger
+création de tâche, « Et ensuite ? », agendas surveillés, événements pour lesquels je ne demande plus), quand me déranger
 (début et fin de journée, attendre un agenda libre), point du matin (dont la lecture à voix haute), rituels
 (bilan du soir, revue du dimanche, escalade), et fiabilité (réveils précis, batterie, dernière vérification et prochain réveil).
 

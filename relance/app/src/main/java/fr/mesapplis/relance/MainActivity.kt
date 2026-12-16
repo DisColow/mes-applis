@@ -352,6 +352,7 @@ class MainActivity : Activity() {
                     ActionReceiver().handle(this, ActionReceiver.eventIntent(action, q))
                     Notifier.cancel(this, Notifier.eventNotifId(q.key))
                     Notifier.tidyGroups(this, removedId = Notifier.eventNotifId(q.key))
+                    if (action == ActionReceiver.EVENT_DONE) FollowUp.ask(this, q.title, "@default") { refreshSoon() }
                 }
                 render()
             }
@@ -606,6 +607,7 @@ class MainActivity : Activity() {
             ui.collapse(row) {
                 tasks = tasks.filter { it.id != t.id }
                 taskAction(t) { api -> api.complete(t.listId, t.id); Sync.taskCompleted(this, t.id) }
+                if (!testing) FollowUp.ask(this, t.title, t.listId) { refreshSoon() }
             }
         }
         fun postpone(days: Long) = ui.collapse(row) {
@@ -753,6 +755,9 @@ class MainActivity : Activity() {
                 prefs.askEvents) { prefs.askEvents = it })
             c.addView(ui.switchRow("Pas fait → créer une tâche", "Dans Google Tasks, pour aujourd'hui.",
                 prefs.createTaskWhenNotDone) { prefs.createTaskWhenNotDone = it })
+            c.addView(ui.switchRow("C'est fait → « Et ensuite ? »",
+                "Après une tâche ou un événement terminé, propose d'écrire la prochaine étape, qui devient une tâche.",
+                prefs.askFollowUp) { prefs.askFollowUp = it })
             c.addView(ui.divider())
             c.addView(subTitle("Agendas surveillés"))
             val cals = testCalendars ?: CalendarRepo.calendars(this)
@@ -1004,6 +1009,9 @@ class MainActivity : Activity() {
             }
         }
     }
+
+    /** La suite vient d'être envoyée à Google Tasks : on recharge la liste un peu après. */
+    private fun refreshSoon() = main.postDelayed({ if (!isFinishing) loadTasks() }, 4000)
 
     private fun runRemind() {
         io.execute {
