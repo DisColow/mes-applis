@@ -18,6 +18,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import android.os.Looper
+import com.discolow.bouclier.data.QuizLevel
+import java.time.Duration
 import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
@@ -80,15 +82,65 @@ class QuizTest {
         a.go(ArticleListScreen(Kind.ATTITUDE))
         shadowOf(Looper.getMainLooper()).idle()
         val list = a.top
-        scroll(a.window.decorView)!!.scrollTo(0, 400)
-        val y = scroll(a.window.decorView)!!.scrollY
+        scroll(a.shownView)!!.scrollTo(0, 400)
+        val y = scroll(a.shownView)!!.scrollY
         assertTrue(y > 0)
         a.go(ArticleScreen(Kind.ATTITUDE, "groupe"))
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(0, scroll(a.window.decorView)!!.scrollY)
+        assertEquals(0, scroll(a.shownView)!!.scrollY)
         assertEquals(y, list.scrollY)
         a.back()
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(y, scroll(a.window.decorView)!!.scrollY)
+        assertEquals(y, scroll(a.shownView)!!.scrollY)
+    }
+
+    @Test
+    fun niveauxDuChrono() {
+        for (q in QuizBank.all) {
+            val t = QuizLevel.entries.map { it.seconds(q) }
+            // Plus le niveau est difficile, moins on a de temps ; jamais moins de 3 s.
+            assertTrue(q.id, t.zipWithNext().all { (x, y) -> x > y } && t.last() >= 3)
+        }
+        assertEquals(20, QuizLevel.points(1f))
+        assertEquals(10, QuizLevel.points(0f))
+    }
+
+    @Test
+    fun leTempsSEcoule() {
+        val s = Store(RuntimeEnvironment.getApplication()).apply { accepted = true; quizMissed = emptySet() }
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().visible().get()
+        val quiz = QuizScreen(QuizTheme.LOI, level = QuizLevel.EXPERT)
+        a.go(quiz)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(quiz.deadline > 0)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(60))
+        // Sans réponse : la question est comptée comme ratée et la réponse s'affiche.
+        assertEquals(1, s.quizMissed.size)
+        assertTrue(text(a.shownView).contains("Temps écoulé"))
+        assertEquals(0, quiz.points)
+    }
+
+    @Test
+    fun animationsEntreLesEcrans() {
+        val s = Store(RuntimeEnvironment.getApplication()).apply { accepted = true }
+        for (m in 0..2) {
+            s.motion = m
+            val a = Robolectric.buildActivity(MainActivity::class.java).setup().visible().get()
+            a.go(QuizHomeScreen())
+            a.back()
+            a.go(SettingsScreen())
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            // À la fin de l'animation, il ne reste que l'écran affiché, net et à sa place.
+            val stage = a.shownView!!.parent as ViewGroup
+            assertEquals(1, stage.childCount)
+            assertEquals(1f, a.shownView!!.alpha)
+            assertEquals(0f, a.shownView!!.translationX)
+        }
+    }
+
+    private fun text(v: View?): String = when (v) {
+        is android.widget.TextView -> v.text.toString()
+        is ViewGroup -> (0 until v.childCount).joinToString(" ") { text(v.getChildAt(it)) }
+        else -> ""
     }
 }

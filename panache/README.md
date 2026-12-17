@@ -15,6 +15,8 @@ l'outil **Arrêter l'escalade** guide, étape par étape, quand une moquerie a c
 **Se tester.** Des **quiz** de 10 questions sur tous les contenus (plus de 360 questions, dont une centaine
 de situations écrites exprès : travail, famille, rue, transports, magasins, voisins, médecin, groupes de
 messages, soirées, applis…). Les questions ratées reviennent jusqu'à ce qu'elles soient réussies.
+Un **mode chronométré** à quatre niveaux (Tranquille, Normal, Rapide, Expert) entraîne à répondre vite,
+comme dans la vraie vie.
 
 **Au quotidien.** La rubrique **Mes attitudes** dit quelles attitudes tu peux adopter sans que ça te pose
 de problème (partir tôt, refuser la bise, déjeuner seul, ne pas boire, ne pas regarder dans les yeux,
@@ -65,6 +67,42 @@ rencontre et l'outil « Arrêter l'escalade ». Sept thèmes : **Se défendre**,
 | Les thèmes | Une question | Bonne réponse | Une erreur | Accepté ou mal vu ? | Le résultat |
 |---|---|---|---|---|---|
 | <img src="docs/quiz.png" width="140"> | <img src="docs/quiz-question.png" width="140"> | <img src="docs/quiz-bonne-reponse.png" width="140"> | <img src="docs/quiz-erreur.png" width="140"> | <img src="docs/quiz-accepte-ou-mal-vu.png" width="140"> | <img src="docs/quiz-resultat.png" width="140"> |
+
+### Le quiz chronométré
+
+En haut de l'écran des quiz, la ligne **Chronomètre** : « Sans chrono » (comme avant) ou un niveau.
+Le choix est gardé pour les fois suivantes.
+
+| Niveau | Temps par question | Pour qui |
+|---|---|---|
+| **Tranquille** | 12 s + 1 s par 14 caractères à lire | le temps de tout lire et de réfléchir |
+| **Normal** | 8 s + 1 s par 20 caractères | lire une fois, puis choisir sans hésiter |
+| **Rapide** | 5 s + 1 s par 30 caractères | lire vite, faire confiance à son instinct |
+| **Expert** | 3 s + 1 s par 45 caractères | presque un réflexe, comme dans la vraie vie |
+
+- Le temps **dépend de la longueur** de la question et des réponses : une longue situation laisse plus de temps.
+- Une barre se vide et les secondes s'affichent. Le chrono **s'arrête pendant l'explication** : on lit à son rythme.
+- Bonne réponse : **10 points**, plus **jusqu'à 10 points de bonus** selon la vitesse (200 au maximum par série).
+- Temps écoulé : la bonne réponse s'affiche, et la question revient dans les séries suivantes, comme une erreur.
+- Un **record par thème et par niveau**. À la fin, l'appli propose le niveau au-dessus si tout était juste et
+  à temps, ou celui en dessous après 3 questions sans réponse à temps.
+
+| Choisir le niveau | Une question chronométrée | Temps écoulé | Le résultat |
+|---|---|---|---|
+| <img src="docs/quiz-chrono.png" width="180"> | <img src="docs/quiz-chrono-question.png" width="180"> | <img src="docs/quiz-chrono-temps-ecoule.png" width="180"> | <img src="docs/quiz-chrono-resultat.png" width="180"> |
+
+## Animations entre les écrans
+
+Depuis la 2.6, changer d'écran est animé : le nouvel écran **glisse depuis la droite** quand on avance, et
+l'écran quitté **repart vers la droite** quand on revient (le précédent réapparaît depuis la gauche). Passer
+à la question suivante d'un quiz se fait en **fondu**. L'animation dure environ un quart de seconde, et
+les touchers sont ignorés pendant ce temps pour éviter d'appuyer par erreur sur l'écran qui s'en va.
+
+Dans **Réglages → Animations** : « Glissement » (par défaut), « Fondu » (plus doux, sans mouvement) ou
+« Aucune ». Si les animations sont coupées dans les options d'accessibilité du téléphone, Panache n'en
+fait pas non plus.
+
+<img src="docs/reglages.png" width="220">
 
 ---
 
@@ -470,6 +508,7 @@ Seule autorisation, demandée au premier appui sur « Enregistrer » dans le coa
 - « Relire mon message » applique des règles simples (mots, longueur, ponctuation) : il ne comprend pas
   le contexte, et peut se tromper dans les deux sens.
 - Quand on revient en arrière, chaque écran retrouve l'endroit où on l'avait laissé (depuis la 2.5).
+- Le chronomètre du quiz continue si on quitte l'appli au milieu d'une question.
 - Les cartes ne s'adaptent pas à la personne en face : c'est à toi de choisir ce qui convient.
 - Le carnet est rangé dans l'appli : le désinstaller l'efface. L'envoyer de temps en temps (à toi-même
   par mail par exemple) en garde une copie.

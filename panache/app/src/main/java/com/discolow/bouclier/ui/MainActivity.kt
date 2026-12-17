@@ -32,6 +32,17 @@ private fun findScroll(v: View?): ScrollView? = when (v) {
     else -> null
 }
 
+/** Le sens d'un changement d'écran, pour l'animation. */
+enum class Transition { NONE, FORWARD, BACK, FADE }
+
+/** La racine : elle empile les écrans pendant qu'ils s'animent, et bloque le toucher pendant ce temps. */
+private class Stage(context: android.content.Context) : FrameLayout(context) {
+    var busy = false
+    override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean = busy || super.onInterceptTouchEvent(ev)
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(ev: android.view.MotionEvent): Boolean = busy || super.onTouchEvent(ev)
+}
+
 /** Seule activité : une pile d'écrans, affichés l'un après l'autre. */
 class MainActivity : Activity() {
 
@@ -40,7 +51,10 @@ class MainActivity : Activity() {
     private val stack = ArrayList<Screen>()
     /** L'écran affiché et sa vue, pour mémoriser où on en était avant de changer d'écran. */
     private var shown: Screen? = null
-    private var shownView: View? = null
+    /** La vue de l'écran affiché. */
+    var shownView: View? = null
+        private set
+    private var stage: Stage? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,25 +82,25 @@ class MainActivity : Activity() {
 
     val top: Screen get() = stack.last()
 
-    fun go(s: Screen) { stack.add(s); render() }
+    fun go(s: Screen) { stack.add(s); render(transition = Transition.FORWARD) }
 
     /** Remplace l'écran du dessus (sans pouvoir y revenir). */
-    fun replace(s: Screen) { stack.removeAt(stack.size - 1).onLeave(this); stack.add(s); render() }
+    fun replace(s: Screen) { stack.removeAt(stack.size - 1).onLeave(this); stack.add(s); render(transition = Transition.FADE) }
 
     fun home() {
         while (stack.size > 1) stack.removeAt(stack.size - 1).onLeave(this)
-        render()
+        render(transition = Transition.BACK)
     }
 
     fun back() {
         if (top.onBack(this)) return
         if (stack.size <= 1) { finish(); return }
         stack.removeAt(stack.size - 1).onLeave(this)
-        render()
+        render(transition = Transition.BACK)
     }
 
     /** Redessine l'écran du dessus. [toTop] : revenir en haut (par exemple pour passer à la question suivante). */
-    fun render(toTop: Boolean = false) {
+    fun render(toTop: Boolean = false, transition: Transition = if (toTop) Transition.FADE else Transition.NONE) {
         // On note où était l'écran qu'on quitte (ou qu'on redessine), pour y revenir au même endroit.
         shown?.let { old -> findScroll(shownView)?.let { old.scrollY = it.scrollY } }
         if (toTop) top.scrollY = 0
@@ -97,14 +111,19 @@ class MainActivity : Activity() {
             setBackgroundColor(ui.c.bg)
             addView(s.build(this@MainActivity), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        if (Build.VERSION.SDK_INT >= 35) {
-            frame.setOnApplyWindowInsetsListener { f, insets ->
-                val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-                f.setPadding(b.left, b.top, b.right, b.bottom)
-                WindowInsets.CONSUMED
+        val root = stage ?: Stage(this).also { st ->
+            stage = st
+            if (Build.VERSION.SDK_INT >= 35) {
+                st.setOnApplyWindowInsetsListener { f, insets ->
+                    val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                    f.setPadding(b.left, b.top, b.right, b.bottom)
+                    WindowInsets.CONSUMED
+                }
             }
+            setContentView(st)
         }
-        setContentView(frame)
+        root.setBackgroundColor(ui.c.bg)
+        show(root, shownView, frame, transition)
         shown = s; shownView = frame
         val y = s.scrollY
         if (y > 0) findScroll(frame)?.let { sv ->
@@ -117,6 +136,43 @@ class MainActivity : Activity() {
             })
         }
         systemBars()
+    }
+
+    /** Remplace [old] par [new] dans [root], avec l'animation choisie dans les réglages. */
+    private fun show(root: Stage, old: View?, new: View, transition: Transition) {
+        // Une animation encore en cours est terminée tout de suite.
+        for (i in root.childCount - 1 downTo 0) root.getChildAt(i).let { if (it !== old) { it.animate().cancel(); root.removeView(it) } }
+        old?.animate()?.cancel()
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        val motion = store.motion
+        if (old == null || transition == Transition.NONE || motion == 2 || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            root.removeAllViews(); root.addView(new, lp); root.busy = false
+            return
+        }
+        val w = resources.displayMetrics.widthPixels.toFloat()
+        val slide = motion == 0
+        val ease = android.view.animation.DecelerateInterpolator(2f)
+        val done = Runnable { root.removeView(old); old.alpha = 1f; old.translationX = 0f; new.alpha = 1f; new.translationX = 0f; root.busy = false }
+        root.busy = true
+        when (transition) {
+            Transition.BACK -> {
+                // L'écran qu'on quitte part vers la droite, celui d'avant revient de la gauche.
+                root.addView(new, 0, lp)
+                new.alpha = 0.6f
+                if (slide) new.translationX = -w * 0.25f
+                new.animate().alpha(1f).translationX(0f).setDuration(DURATION).setInterpolator(ease).start()
+                old.animate().alpha(0f).translationX(if (slide) w * 0.35f else 0f).setDuration(DURATION).setInterpolator(ease).withEndAction(done).start()
+            }
+            else -> {
+                // Le nouvel écran arrive de la droite (ou en fondu), par-dessus l'ancien.
+                root.addView(new, lp)
+                new.alpha = 0f
+                if (slide && transition == Transition.FORWARD) new.translationX = w * 0.3f
+                old.animate().alpha(if (transition == Transition.FADE) 0f else 0.4f).translationX(if (slide && transition == Transition.FORWARD) -w * 0.12f else 0f)
+                    .setDuration(DURATION).setInterpolator(ease).start()
+                new.animate().alpha(1f).translationX(0f).setDuration(DURATION).setInterpolator(ease).withEndAction(done).start()
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -158,6 +214,8 @@ class MainActivity : Activity() {
 
     companion object {
         const val REQUEST_MIC = 7
+        /** Durée d'un changement d'écran, en millisecondes : assez vite pour ne pas faire attendre. */
+        const val DURATION = 260L
         const val ACTION_URGENCE = "com.discolow.bouclier.URGENCE"
     }
 }

@@ -2,6 +2,30 @@ package com.discolow.bouclier.data
 
 import kotlin.random.Random
 
+/**
+ * Les niveaux du quiz chronométré. Le temps de chaque question dépend de sa longueur :
+ * [base] secondes, plus une seconde tous les [charsPerSecond] caractères à lire (question + réponses).
+ */
+enum class QuizLevel(val title: String, val desc: String, val base: Int, val charsPerSecond: Int) {
+    CALM("Tranquille", "Large : le temps de tout lire et de réfléchir.", 12, 14),
+    NORMAL("Normal", "Lire une fois, puis choisir sans trop hésiter.", 8, 20),
+    FAST("Rapide", "Il faut lire vite et faire confiance à son instinct.", 5, 30),
+    EXPERT("Expert", "Presque un réflexe, comme dans la vraie vie.", 3, 45);
+
+    /** Secondes accordées pour [q]. */
+    fun seconds(q: Question): Int {
+        val chars = q.text.length + q.options.sumOf { it.length }
+        return base + chars / charsPerSecond
+    }
+
+    companion object {
+        /** Points d'une bonne réponse : 10, plus jusqu'à 10 de bonus selon la vitesse ([left] = part du temps restant, de 0 à 1). */
+        fun points(left: Float): Int = 10 + Math.round(10 * left.coerceIn(0f, 1f))
+        /** Le meilleur total possible sur [n] questions. */
+        fun maxPoints(n: Int) = 20 * n
+    }
+}
+
 /** Les thèmes des quiz. */
 enum class QuizTheme(val title: String, val subtitle: String) {
     DEFENSE("Se défendre", "Moqueries, insultes, pression, sous-entendus : quoi répondre ?"),

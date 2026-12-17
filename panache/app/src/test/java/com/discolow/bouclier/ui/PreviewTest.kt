@@ -44,8 +44,7 @@ class PreviewTest {
 
     /** Rend tout le contenu (même ce qui dépasse de l'écran) d'une page qui défile. */
     private fun render(a: MainActivity, name: String, maxHeight: Int = 5200) {
-        val content = a.window.decorView.findViewById<ViewGroup>(android.R.id.content)
-        val root = (content.getChildAt(0) as ViewGroup).getChildAt(0)
+        val root = (a.shownView as ViewGroup).getChildAt(0)
         val w = 1200
         val target: View = if (root is ScrollView) root.getChildAt(0) else root
         target.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
@@ -338,6 +337,40 @@ class PreviewTest {
             val ids = com.discolow.bouclier.data.QuizBank.of(com.discolow.bouclier.data.QuizTheme.LOI).take(10).map { it.id }
             f("ids").set(s, ids); f("index").setInt(s, 10); f("score").setInt(s, 7)
             @Suppress("UNCHECKED_CAST") (f("missedNow").get(s) as ArrayList<String>).addAll(listOf("q-loi-delai", "q-loi-legitime", "q-loi-plainte-refus"))
+            a.go(s)
+        }
+    }
+
+    // ——— Quiz chronométré ———
+
+    @Test fun quizChrono() { store().quizLevel = 1; screen("quiz-chrono") { a -> a.go(QuizHomeScreen()) } }
+
+    private fun chronoAt(name: String, id: String, theme: com.discolow.bouclier.data.QuizTheme, timeout: Boolean) {
+        store()
+        screen(name, 7000) { a ->
+            val level = com.discolow.bouclier.data.QuizLevel.NORMAL
+            val s = QuizScreen(theme, level = level)
+            fun f(n: String) = QuizScreen::class.java.getDeclaredField(n).apply { isAccessible = true }
+            f("ids").set(s, listOf(id) + com.discolow.bouclier.data.QuizBank.of(theme).map { it.id }.filter { it != id }.take(9))
+            f("index").setInt(s, 0)
+            val q = com.discolow.bouclier.data.QuizBank.byId(id)!!
+            if (timeout) f("chosen").setInt(s, -2)
+            else s.deadline = android.os.SystemClock.elapsedRealtime() + (level.seconds(q) * 1000L * 0.55).toLong()
+            a.go(s)
+        }
+    }
+
+    @Test fun quizChronoQuestion() = chronoAt("quiz-chrono-question", "q-voisin-bruit", com.discolow.bouclier.data.QuizTheme.DEFENSE, false)
+
+    @Test fun quizChronoTempsEcoule() = chronoAt("quiz-chrono-temps-ecoule", "q-belle-mere", com.discolow.bouclier.data.QuizTheme.DEFENSE, true)
+
+    @Test fun quizChronoResultat() {
+        store()
+        screen("quiz-chrono-resultat", 7000) { a ->
+            val s = QuizScreen(com.discolow.bouclier.data.QuizTheme.ATTITUDES, level = com.discolow.bouclier.data.QuizLevel.FAST)
+            fun f(n: String) = QuizScreen::class.java.getDeclaredField(n).apply { isAccessible = true }
+            val ids = com.discolow.bouclier.data.QuizBank.of(com.discolow.bouclier.data.QuizTheme.ATTITUDES).take(10).map { it.id }
+            f("ids").set(s, ids); f("index").setInt(s, 10); f("score").setInt(s, 9); f("points").setInt(s, 163)
             a.go(s)
         }
     }

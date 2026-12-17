@@ -226,6 +226,9 @@ class SettingsScreen : Screen() {
             val th = ui.card(this, "Thème")
             th.addView(ui.chips(listOf(0 to "Comme le téléphone", 1 to "Clair", 2 to "Sombre"), a.store.theme) { a.store.theme = it; a.restyle(); a.render() })
 
+            val mo = ui.card(this, "Animations", "Le mouvement quand on change d'écran. « Fondu » est plus doux si le mouvement te gêne.")
+            mo.addView(ui.chips(listOf(0 to "Glissement", 1 to "Fondu", 2 to "Aucune"), a.store.motion) { a.store.motion = it; a.render() })
+
             val sc = ui.card(this, "Raccourci Urgence")
             sc.addView(ui.text("Appuie longtemps sur l'icône de Panache : « Urgence » apparaît. Tu peux le faire glisser sur l'écran d'accueil pour avoir le bouton à un geste de toi.", 14.5f))
 

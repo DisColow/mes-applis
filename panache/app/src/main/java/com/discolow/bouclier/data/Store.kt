@@ -21,6 +21,11 @@ class Store(ctx: Context) {
         get() = p.getInt("theme", 0)
         set(v) = p.edit().putInt("theme", v).apply()
 
+    /** Animations entre les écrans : 0 = glissement, 1 = fondu seul (plus doux), 2 = aucune. */
+    var motion: Int
+        get() = p.getInt("motion", 0)
+        set(v) = p.edit().putInt("motion", v).apply()
+
     // ——— Cartes ———
     fun drawCard(situation: String): Card {
         val ids = Cards.of(situation).map { it.id }
@@ -79,6 +84,11 @@ class Store(ctx: Context) {
     /** Meilleur score (sur 10) pour un thème, -1 si jamais joué. */
     fun quizBest(theme: String): Int = p.getInt("quizBest_$theme", -1)
     fun setQuizBest(theme: String, v: Int) = p.edit().putInt("quizBest_$theme", v).apply()
+
+    /** Quiz chronométré : le niveau choisi (-1 = sans chrono). */
+    var quizLevel: Int
+        get() = p.getInt("quizLevel", -1)
+        set(v) = p.edit().putInt("quizLevel", v).apply()
 
     /** Les questions ratées, pour les revoir. */
     var quizMissed: Set<String>
