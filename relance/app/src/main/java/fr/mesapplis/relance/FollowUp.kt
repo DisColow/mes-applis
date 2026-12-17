@@ -138,10 +138,11 @@ object FollowUp {
     }
 
     /** Dans l'appli : la pop-up par-dessus l'écran en cours. */
-    fun ask(act: Activity, sourceTitle: String, listId: String, force: Boolean = false, onCreated: () -> Unit = {}) {
-        if (!force && !wanted(act)) return
-        if (act.isFinishing || act.isDestroyed) return
+    fun ask(act: Activity, sourceTitle: String, listId: String, force: Boolean = false, onClose: () -> Unit = {},
+            onCreated: () -> Unit = {}) {
+        if ((!force && !wanted(act)) || act.isFinishing || act.isDestroyed) { onClose(); return }
         val d = Dialog(act)
+        d.setOnDismissListener { onClose() }
         d.setContentView(view(act, sourceTitle, listId, dryRun = force, close = { d.dismiss() }, created = onCreated))
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))

@@ -63,7 +63,7 @@ Elle s'ouvre partout où l'on peut dire « C'est fait » :
 - depuis le bouton **C'est fait** d'une **notification** (la pop-up s'ouvre par-dessus l'écran en cours ;
   écran verrouillé, Android demande d'abord de déverrouiller). La réponse est enregistrée dès le bouton
   touché, même si tu fermes la pop-up sans rien écrire ;
-- dans l'appli (case d'une tâche, *À faire le point*), le bilan du soir, la revue du dimanche et l'escalade.
+- dans l'appli (case d'une tâche, *À faire le point*), le point du matin, le bilan du soir, la revue du dimanche et l'escalade.
 
 La suite d'une tâche va **dans la même liste** ; celle d'un événement va dans ta liste Google Tasks par défaut.
 Ses notes rappellent d'où elle vient (« Suite de « … » »). Sans réseau, elle est créée dès que la connexion
@@ -189,6 +189,10 @@ Le matin, **la première fois que tu déverrouilles ton téléphone** (entre 5h 
 journée s'affiche **en plein écran** : tes **priorités** choisies la veille au bilan du soir, tes rendez-vous
 du jour, les bilans en attente, et **toutes** tes tâches (en retard, aujourd'hui, cette semaine, plus tard,
 sans date).
+
+**Une tâche déjà faite ?** Touche son rond (ou sa ligne) : elle se coche, se barre, et la pop-up
+« Et ensuite ? » propose la suite. Tu as encore **4 secondes** après la pop-up pour la décocher si tu t'es
+trompé·e ; ensuite elle est terminée dans Google Tasks (tout de suite si tu quittes l'écran).
 
 Le bouton **🔊 Écouter mon point** le lit à voix haute (synthèse vocale du téléphone, en français) : priorités,
 rendez-vous, nombre de tâches en retard et du jour. Pour qu'il se lise tout seul à l'ouverture, active

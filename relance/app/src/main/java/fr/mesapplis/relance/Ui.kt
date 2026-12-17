@@ -386,6 +386,12 @@ class CheckCircle(ctx: Context, var color: Int) : View(ctx) {
         }
     }
 
+    /** Coché d'emblée, sans animation. */
+    fun setChecked() { checked = true; progress = 1f; invalidate() }
+
+    /** Décoche (annulation). */
+    fun uncheck() { checked = false; progress = 0f; invalidate() }
+
     override fun onDraw(cv: Canvas) {
         val d = resources.displayMetrics.density
         val r = min(width, height) / 2f - 2 * d

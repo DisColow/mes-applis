@@ -75,6 +75,7 @@ class PreviewTest {
         BriefActivity.testData = null
         BriefActivity.testRemaining = null
         BriefActivity.testNow = null
+        BriefActivity.testDone = null
     }
 
     private fun save(bmp: Bitmap, name: String) {
@@ -128,6 +129,7 @@ class PreviewTest {
         BriefActivity.testData = data()
         BriefActivity.testNow = LocalTime.of(7, 42)
         BriefActivity.testRemaining = 23
+        BriefActivity.testDone = setOf("a", "d")
         shoot("matin-haut", BriefActivity::class.java)
 
         BriefActivity.testRemaining = 0

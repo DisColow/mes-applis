@@ -52,6 +52,11 @@ class BriefActivity : Activity() {
         var testData: BriefData? = null
         var testRemaining: Int? = null
         var testNow: LocalTime? = null
+        /** Pour les captures : tâches déjà cochées. */
+        var testDone: Set<String>? = null
+
+        /** Délai pendant lequel on peut décocher une tâche avant que ce soit envoyé à Google Tasks. */
+        private const val UNDO_MS = 4000L
 
         private const val NIGHT = 0xFF241B4F.toInt()
         private const val DAWN = 0xFF8E3A7E.toInt()
@@ -80,6 +85,10 @@ class BriefActivity : Activity() {
     private var backCallback: Any? = null
     private var tts: android.speech.tts.TextToSpeech? = null
     private var spoken = false
+    /** Tâches cochées pendant ce point (gardées cochées si la liste se recharge). */
+    private val doneIds = mutableSetOf<String>()
+    /** Coches pas encore envoyées (on peut encore décocher). */
+    private val pendingDone = mutableMapOf<String, Runnable>()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -97,6 +106,7 @@ class BriefActivity : Activity() {
         window.navigationBarColor = SUNRISE
         getSystemService(android.app.NotificationManager::class.java).cancel(Morning.ID_BRIEF)
 
+        testDone?.let { doneIds += it }
         val data = testData ?: loadLocal()
         total = Logic.readingSeconds(data.itemCount)
         remaining = testRemaining ?: savedInstanceState?.getInt("remaining") ?: total
@@ -123,6 +133,7 @@ class BriefActivity : Activity() {
 
     override fun onPause() {
         handler.removeCallbacks(tick)
+        flushDone()
         if (!finished) prefs.briefShownUntil = 0
         super.onPause()
     }
@@ -311,13 +322,15 @@ class BriefActivity : Activity() {
             topMargin = dp(10)
         })
         if (prefs.morningSpeak && !spoken && testData == null) speak(d, priorities, force = false)
+        if (d.tasks.isNotEmpty()) content.addView(label("Déjà faite ? Touche le rond d'une tâche pour la cocher.", 13f,
+            0xD9FFFFFF.toInt(), null).apply { setPadding(dp(4), dp(12), dp(4), 0) })
 
         val zone = ZoneId.systemDefault()
         fun hm(t: Long) = Instant.ofEpochMilli(t).atZone(zone).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) }
 
         if (priorities.isNotEmpty()) card("⭐", "Tes priorités", "Choisies hier soir : on commence par elles", 0xFFE8A33D.toInt()) { box ->
             priorities.forEach { box.addView(row("★", it.title, it.due?.let { d -> "${Logic.relative(d, today)} · ${it.listTitle}" } ?: it.listTitle,
-                0xFFE8A33D.toInt())) }
+                0xFFE8A33D.toInt(), it)) }
         }
         card("📅", "Ton agenda", if (d.events.isEmpty()) "Aucun rendez-vous aujourd'hui" else null, BLUE) { box ->
             d.events.forEach { e ->
@@ -332,20 +345,20 @@ class BriefActivity : Activity() {
             }
         }
         if (late.isNotEmpty()) card("⚠️", "En retard", null, RED) { box ->
-            late.forEach { box.addView(row(Logic.relative(it.due!!, today).replace("il y a ", "-"), it.title, it.listTitle, RED)) }
+            late.forEach { box.addView(row(Logic.relative(it.due!!, today).replace("il y a ", "-"), it.title, it.listTitle, RED, it)) }
         }
         card("📌", "Aujourd'hui", if (todayTasks.isEmpty()) "Rien de prévu : profites-en pour avancer le reste" else null, DAWN) { box ->
-            todayTasks.forEach { box.addView(row("Auj.", it.title, it.listTitle, DAWN)) }
+            todayTasks.forEach { box.addView(row("Auj.", it.title, it.listTitle, DAWN, it)) }
         }
         if (soon.isNotEmpty()) card("🗓️", "Cette semaine", null, GREEN) { box ->
             soon.forEach { box.addView(row(Logic.day(it.due!!).substringBefore(" ", ""), it.title,
-                "${Logic.day(it.due)} · ${it.listTitle}", GREEN)) }
+                "${Logic.day(it.due)} · ${it.listTitle}", GREEN, it)) }
         }
         if (later.isNotEmpty()) card("🔭", "Plus tard", null, MUTED) { box ->
-            later.forEach { box.addView(row(it.due!!.format(DateTimeFormatter.ofPattern("d/MM")), it.title, it.listTitle, MUTED)) }
+            later.forEach { box.addView(row(it.due!!.format(DateTimeFormatter.ofPattern("d/MM")), it.title, it.listTitle, MUTED, it)) }
         }
         if (undated.isNotEmpty()) card("💭", "Sans date", "Pour que ça te revienne", MUTED) { box ->
-            undated.forEach { box.addView(row("•", it.title, it.listTitle, MUTED)) }
+            undated.forEach { box.addView(row("•", it.title, it.listTitle, MUTED, it)) }
         }
         d.tasksNote?.let { content.addView(label(it, 13f, 0xCCFFFFFF.toInt(), null).apply { setPadding(dp(4), dp(10), dp(4), 0) }) }
         content.addView(label("Bonne journée 🌿", 16f, Color.WHITE, "sans-serif-medium").apply {
@@ -376,7 +389,7 @@ class BriefActivity : Activity() {
             LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
     }
 
-    private fun row(left: String, title: String, sub: String?, color: Int): View {
+    private fun row(left: String, title: String, sub: String?, color: Int, task: GTask? = null): View {
         val r = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(9), 0, dp(9))
@@ -385,10 +398,74 @@ class BriefActivity : Activity() {
         r.addView(label(left, 12f, color, "sans-serif-medium").apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(dp(52), LinearLayout.LayoutParams.WRAP_CONTENT))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
-        col.addView(label(title, 16f, INK, null))
-        sub?.let { col.addView(label(it, 12f, MUTED, null)) }
+        val titleView = label(title, 16f, INK, null)
+        col.addView(titleView)
+        val subView = sub?.let { label(it, 12f, MUTED, null) }
+        subView?.let { col.addView(it) }
         r.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        if (task == null) return r
+
+        // Une tâche déjà faite se coche ici (on peut décocher pendant quelques secondes).
+        val check = CheckCircle(this, GREEN)
+        r.addView(check, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(10) })
+        fun look(done: Boolean) {
+            titleView.paintFlags = if (done) titleView.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                else titleView.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+            titleView.setTextColor(if (done) MUTED else INK)
+            subView?.text = if (done) "Faite ✓" else sub
+            subView?.setTextColor(if (done) GREEN else MUTED)
+        }
+        if (task.id in doneIds) { check.setChecked(); look(true) }
+        val toggle = View.OnClickListener {
+            if (!check.checked) {
+                check.check {}
+                look(true)
+                markDone(task)
+            } else if (task.id in pendingDone) {
+                check.uncheck()
+                look(false)
+                undoDone(task)
+            }
+        }
+        r.setOnClickListener(toggle)
+        check.setOnClickListener(toggle)
+        r.background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x14000000), null,
+            GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() })
         return r
+    }
+
+    // ------------------------------------------------------------ Tâches cochées
+
+    private fun markDone(t: GTask) {
+        doneIds += t.id
+        if (testData != null) return
+        val send = Runnable { pendingDone.remove(t.id); sendDone(t) }
+        pendingDone[t.id] = send
+        // Le délai pour décocher démarre une fois la pop-up « Et ensuite ? » fermée.
+        FollowUp.ask(this, t.title, t.listId, onClose = {
+            if (pendingDone[t.id] === send) handler.postDelayed(send, UNDO_MS)
+        })
+    }
+
+    private fun undoDone(t: GTask) {
+        doneIds -= t.id
+        pendingDone.remove(t.id)?.let { handler.removeCallbacks(it) }
+    }
+
+    /** Envoie à Google Tasks (via le travail en arrière-plan, réessayé sans réseau). */
+    private fun sendDone(t: GTask) {
+        val app = applicationContext
+        io.execute {
+            ActionReceiver().handle(app, ActionReceiver.taskIntent(ActionReceiver.TASK_DONE, t))
+            Notifier.cancel(app, Notifier.taskNotifId(t.id))
+            Notifier.tidyGroups(app, removedId = Notifier.taskNotifId(t.id))
+        }
+    }
+
+    /** En quittant l'écran, les coches en attente partent tout de suite. */
+    private fun flushDone() {
+        pendingDone.values.toList().forEach { handler.removeCallbacks(it); it.run() }
     }
 
     private fun label(s: String, size: Float, color: Int, font: String?) = TextView(this).apply {
