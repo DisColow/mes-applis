@@ -12,6 +12,10 @@ est mal vu) et ce que dit la loi. Un **coaching guidé** fait pratiquer pas à p
 défis pour la vraie vie. Le bouton **Urgence** sort une carte avec la phrase à dire tout de suite, et
 l'outil **Arrêter l'escalade** guide, étape par étape, quand une moquerie a commencé et s'emballe.
 
+**Se tester.** Des **quiz** de 10 questions sur tous les contenus (plus de 360 questions, dont une centaine
+de situations écrites exprès : travail, famille, rue, transports, magasins, voisins, médecin, groupes de
+messages, soirées, applis…). Les questions ratées reviennent jusqu'à ce qu'elles soient réussies.
+
 **Au quotidien.** La rubrique **Mes attitudes** dit quelles attitudes tu peux adopter sans que ça te pose
 de problème (partir tôt, refuser la bise, déjeuner seul, ne pas boire, ne pas regarder dans les yeux,
 dire que tu es autiste…), et surtout **la bonne manière** de le faire. Une recherche **« Ai-je le droit
@@ -42,6 +46,27 @@ Bouclier : Panache s'installe par-dessus et garde le carnet, les phrases et la p
 | Accueil | Accueil (sombre) | Bienvenue |
 |---|---|---|
 | <img src="docs/accueil.png" width="260"> | <img src="docs/accueil-sombre.png" width="260"> | <img src="docs/bienvenue.png" width="260"> |
+
+## Quiz : se tester
+
+Depuis l'accueil (« Quiz : teste-toi », dans S'entraîner), et aussi depuis la séduction, les applis de
+rencontre et l'outil « Arrêter l'escalade ». Sept thèmes : **Se défendre**, **Arrêter l'escalade**,
+**Mes attitudes**, **La loi**, **Séduction**, **Applis de rencontre** et **Grand mélange**.
+
+- Plus de 360 questions : une centaine de **situations écrites pour les quiz** (le caissier qui soupire, le
+  médecin qui coupe la parole, le groupe WhatsApp, le voisin dans l'escalier, la belle-mère à table, le
+  supporter au stade, la stagiaire, la demande en cryptomonnaie…), plus les questions des leçons, les mises
+  en situation, les marches de l'escalade, et des « accepté, ça dépend ou mal vu ? » tirés des fiches.
+- Chaque série mélange surtout des situations (environ 3 questions sur 10 seulement en « accepté ou mal vu »).
+- Après chaque réponse : la bonne réponse en vert, l'explication, et un bouton **« Revoir la fiche »**.
+- À la fin : le score, le meilleur score du thème, et la liste « À retenir » des erreurs.
+- Les questions ratées reviennent dans les séries suivantes ; **« Revoir mes erreurs »** les reprend toutes.
+
+| Les thèmes | Une question | Bonne réponse | Une erreur | Accepté ou mal vu ? | Le résultat |
+|---|---|---|---|---|---|
+| <img src="docs/quiz.png" width="140"> | <img src="docs/quiz-question.png" width="140"> | <img src="docs/quiz-bonne-reponse.png" width="140"> | <img src="docs/quiz-erreur.png" width="140"> | <img src="docs/quiz-accepte-ou-mal-vu.png" width="140"> | <img src="docs/quiz-resultat.png" width="140"> |
+
+---
 
 ## Mes attitudes (au quotidien)
 
@@ -444,6 +469,7 @@ Seule autorisation, demandée au premier appui sur « Enregistrer » dans le coa
   courants en France ; chaque personne est différente, d'où l'importance de demander.
 - « Relire mon message » applique des règles simples (mots, longueur, ponctuation) : il ne comprend pas
   le contexte, et peut se tromper dans les deux sens.
+- Quand on revient en arrière, chaque écran retrouve l'endroit où on l'avait laissé (depuis la 2.5).
 - Les cartes ne s'adaptent pas à la personne en face : c'est à toi de choisir ce qui convient.
 - Le carnet est rangé dans l'appli : le désinstaller l'efface. L'envoyer de temps en temps (à toi-même
   par mail par exemple) en garde une copie.
@@ -466,6 +492,7 @@ panache/app/src/main/java/com/discolow/bouclier/
   data/FlirtCards.kt   séduction : situations et cartes du Coup de pouce
   data/Seduction.kt    séduction : fiches « Comprendre » et « Les approches »
   data/SeductionCoaching.kt  séduction : leçons et mises en situation
+  data/Quiz.kt         quiz : thèmes, questions écrites, questions tirées des contenus, tirage
   data/Escalation.kt   « Arrêter l'escalade » : les six marches
   data/Attitudes.kt    « Mes attitudes » : le quotidien, avec la bonne manière pour chaque attitude
   data/DatingApps.kt   applis de rencontre : fiches, mises en situation, relecture des messages, profil

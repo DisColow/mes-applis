@@ -306,6 +306,42 @@ class PreviewTest {
         }
     }
 
+    // ——— Quiz ———
+
+    @Test fun quiz() { store().quizMissed = setOf("q-loi-delai", "q-sed-rue", "q-att-bonjour"); screen("quiz") { a -> a.go(QuizHomeScreen()) } }
+
+    private fun quizAt(name: String, id: String, theme: com.discolow.bouclier.data.QuizTheme, answer: ((com.discolow.bouclier.data.Question) -> Int)?) {
+        store()
+        screen(name, 7000) { a ->
+            val s = QuizScreen(theme)
+            fun f(n: String) = QuizScreen::class.java.getDeclaredField(n).apply { isAccessible = true }
+            f("ids").set(s, listOf(id) + com.discolow.bouclier.data.QuizBank.of(theme).map { it.id }.filter { it != id }.take(9))
+            val q = com.discolow.bouclier.data.QuizBank.byId(id)!!
+            answer?.let { f("chosen").setInt(s, it(q)) }
+            a.go(s)
+        }
+    }
+
+    @Test fun quizQuestion() = quizAt("quiz-question", "q-belle-mere", com.discolow.bouclier.data.QuizTheme.DEFENSE, null)
+
+    @Test fun quizBonneReponse() = quizAt("quiz-bonne-reponse", "q-voisin-bruit", com.discolow.bouclier.data.QuizTheme.DEFENSE) { it.correct }
+
+    @Test fun quizErreur() = quizAt("quiz-erreur", "s-a-alcool", com.discolow.bouclier.data.QuizTheme.ATTITUDES) { q -> q.options.indices.first { it != q.correct } }
+
+    @Test fun quizVerdict() = quizAt("quiz-accepte-ou-mal-vu", com.discolow.bouclier.data.QuizBank.all.first { it.ordered && it.id.startsWith("v-ATTITUDE-groupe") }.id, com.discolow.bouclier.data.QuizTheme.ATTITUDES) { 2 }
+
+    @Test fun quizResultat() {
+        store()
+        screen("quiz-resultat", 7000) { a ->
+            val s = QuizScreen(com.discolow.bouclier.data.QuizTheme.LOI)
+            fun f(n: String) = QuizScreen::class.java.getDeclaredField(n).apply { isAccessible = true }
+            val ids = com.discolow.bouclier.data.QuizBank.of(com.discolow.bouclier.data.QuizTheme.LOI).take(10).map { it.id }
+            f("ids").set(s, ids); f("index").setInt(s, 10); f("score").setInt(s, 7)
+            @Suppress("UNCHECKED_CAST") (f("missedNow").get(s) as ArrayList<String>).addAll(listOf("q-loi-delai", "q-loi-legitime", "q-loi-plainte-refus"))
+            a.go(s)
+        }
+    }
+
     // ——— Arrêter l'escalade ———
 
     @Test fun escalade() { store(); screen("escalade") { a -> a.go(EscalationScreen()) } }

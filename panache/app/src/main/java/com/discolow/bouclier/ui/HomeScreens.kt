@@ -60,6 +60,7 @@ class HomeScreen : Screen() {
             ui.section(this, "S'entraîner")
             addView(coachCard(a, Track.DEFENSE), ui.lp(top = 10))
             addView(ui.row(IconView(a, Glyph.BUBBLE, Palette.REPLY), "Atelier repartie", "Apprendre à répondre du tac au tac : recettes, jokers, réflexes") { a.go(RepartieScreen()) }, ui.lp(top = 12))
+            addView(quizRow(a), ui.lp(top = 10))
 
             // ——— Au quotidien ———
             ui.section(this, "Au quotidien")

@@ -75,6 +75,16 @@ class Store(ctx: Context) {
     fun repartieBest(level: Int): Int = p.getInt("repartieBest_$level", -1)
     fun setRepartieBest(level: Int, v: Int) = p.edit().putInt("repartieBest_$level", v).apply()
 
+    // ——— Quiz ———
+    /** Meilleur score (sur 10) pour un thème, -1 si jamais joué. */
+    fun quizBest(theme: String): Int = p.getInt("quizBest_$theme", -1)
+    fun setQuizBest(theme: String, v: Int) = p.edit().putInt("quizBest_$theme", v).apply()
+
+    /** Les questions ratées, pour les revoir. */
+    var quizMissed: Set<String>
+        get() = p.getStringSet("quizMissed", emptySet())!!.toSet()
+        set(v) = p.edit().putStringSet("quizMissed", v).apply()
+
     // ——— Applis de rencontre ———
     /** Un texte libre gardé dans le téléphone (brouillons du profil, du message à relire…). */
     fun note(key: String): String = p.getString("note_$key", "") ?: ""

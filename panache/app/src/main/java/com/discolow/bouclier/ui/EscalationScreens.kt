@@ -58,6 +58,7 @@ class EscalationScreen : Screen() {
                 })
             }
             ui.notice(this, "Plus tu réagis tôt, plus c'est facile. Mais à chaque marche, il existe une façon de faire redescendre.", top = 20)
+            addView(quizRow(a, com.discolow.bouclier.data.QuizTheme.ESCALADE), ui.lp(top = 16))
             ui.addButton(this, ui.secondaryButton("Comprendre : comment une moquerie s'emballe") { a.go(ArticleScreen(Kind.LEARN, "spirale")) }, top = 16)
             ui.addButton(this, ui.secondaryButton("Respirer d'abord") { a.go(BreathScreen()) }, top = 10)
         }

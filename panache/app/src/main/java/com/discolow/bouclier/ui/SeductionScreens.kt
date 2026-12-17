@@ -72,6 +72,7 @@ class SeductionScreen : Screen() {
             addView(coachCard(a, Track.SEDUCTION), ui.lp(top = 10))
             val trained = FlirtTraining.all.count { it.id in a.store.trained }
             addView(ui.row(IconView(a, Glyph.TARGET, Palette.LOVE), "Mises en situation", "$trained / ${FlirtTraining.all.size} réussies · ni trop en retrait, ni trop insistant{e}") { a.go(TrainingScreen(flirt = true)) }, ui.lp(top = 12))
+            addView(quizRow(a, com.discolow.bouclier.data.QuizTheme.SEDUCTION), ui.lp(top = 10))
 
             // ——— Fiches ———
             ui.section(this, "Apprendre")

@@ -62,6 +62,7 @@ class DatingScreen : Screen() {
             ui.section(this, "S'entraîner")
             val trained = DatingTraining.all.count { it.id in a.store.trained }
             addView(ui.row(IconView(a, Glyph.TARGET, Palette.DATING), "Mises en situation", "$trained / ${DatingTraining.all.size} réussies · un match, un silence, une demande louche…") { a.go(TrainingScreen(dating = true)) }, ui.lp(top = 10))
+            addView(quizRow(a, com.discolow.bouclier.data.QuizTheme.APPLIS), ui.lp(top = 10))
 
             ui.section(this, "Apprendre")
             addView(ui.row(IconView(a, Glyph.PHONE, Palette.DATING), "Les fiches", "${Dating.all.size} fiches : photos, profil, premier message, rendez-vous, ghosting…") { a.go(ArticleListScreen(Kind.DATING)) }, ui.lp(top = 10))

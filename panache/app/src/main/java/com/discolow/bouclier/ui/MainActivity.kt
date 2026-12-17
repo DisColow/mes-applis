@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
+import android.widget.ScrollView
 import android.window.OnBackInvokedDispatcher
 import com.discolow.bouclier.data.Store
 
@@ -20,6 +21,15 @@ abstract class Screen {
     open fun onLeave(a: MainActivity) {}
     /** Retour : true si l'écran l'a géré lui-même. */
     open fun onBack(a: MainActivity): Boolean = false
+    /** Position de défilement, gardée quand on ouvre un autre écran puis qu'on revient. */
+    var scrollY = 0
+}
+
+/** La première vue qui défile dans [v] (la page d'un écran). */
+private fun findScroll(v: View?): ScrollView? = when (v) {
+    is ScrollView -> v
+    is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { findScroll(v.getChildAt(it)) }
+    else -> null
 }
 
 /** Seule activité : une pile d'écrans, affichés l'un après l'autre. */
@@ -28,6 +38,9 @@ class MainActivity : Activity() {
     lateinit var store: Store
     lateinit var ui: Ui
     private val stack = ArrayList<Screen>()
+    /** L'écran affiché et sa vue, pour mémoriser où on en était avant de changer d'écran. */
+    private var shown: Screen? = null
+    private var shownView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,7 +85,11 @@ class MainActivity : Activity() {
         render()
     }
 
-    fun render() {
+    /** Redessine l'écran du dessus. [toTop] : revenir en haut (par exemple pour passer à la question suivante). */
+    fun render(toTop: Boolean = false) {
+        // On note où était l'écran qu'on quitte (ou qu'on redessine), pour y revenir au même endroit.
+        shown?.let { old -> findScroll(shownView)?.let { old.scrollY = it.scrollY } }
+        if (toTop) top.scrollY = 0
         val s = top
         // À partir d'Android 15, l'appli s'affiche sous les barres du système : on laisse leur place
         // (et celle de l'encoche et du clavier), avec la couleur de fond derrière.
@@ -88,6 +105,17 @@ class MainActivity : Activity() {
             }
         }
         setContentView(frame)
+        shown = s; shownView = frame
+        val y = s.scrollY
+        if (y > 0) findScroll(frame)?.let { sv ->
+            sv.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    sv.viewTreeObserver.removeOnPreDrawListener(this)
+                    sv.scrollTo(0, y)
+                    return true
+                }
+            })
+        }
         systemBars()
     }
 
