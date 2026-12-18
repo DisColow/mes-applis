@@ -210,7 +210,7 @@ object Guide {
                 "Dans l'onglet « Impulsions », rubrique « Mes situations », touche « + Nouvelle situation » ou une des idées proposées.",
                 "Donne-lui un nom, puis coche les impulsions qui reviennent dans cette situation. Une impulsion désactivée peut quand même être cochée : elle sera rappelée seulement pendant cette situation.",
                 "Choisis le rythme : « Renforcé » (deux fois plus de rappels) ou « Intensif » (deux à trois rappels par heure, même en dehors de ta plage horaire).",
-                "Si elle revient à heures fixes (le midi au travail, le vendredi soir…), ajoute une plage horaire : elle s'activera toute seule.",
+                "Si elle revient à heures fixes (le midi au travail, le vendredi soir…), ajoute une plage horaire. Au début de la plage, une notification te demande si tu veux l'activer : « Activer » ou « Pas cette fois ». Sans réponse, elle s'active toute seule au bout de 10 minutes (délai réglable dans l'onglet « Réglages », rubrique « Situations »).",
                 "Sinon, active-la à la main depuis l'accueil, au moment où tu entres dans la situation, pour 1, 2 ou 4 heures, ou jusqu'à ce que tu l'arrêtes.",
                 "Une seule situation est active à la fois : celle lancée à la main passe avant celle qui est programmée.",
                 "Le carnet retient la situation en cours quand tu notes un moment, et la rubrique « Selon la situation » montre où tu tiens bon et où ça dérape.",

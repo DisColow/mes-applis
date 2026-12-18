@@ -206,6 +206,29 @@ class PreviewTest {
         org.junit.Assert.assertNull(s.entries.last().situationId)
     }
 
+    @Test fun reglagesSituations() = main("reglages-situations", 3, scrollDp = 1150)
+
+    @Test fun accueilSituationQuestion() {
+        Reminders.testNow = { at(0, 20, 3) }  // samedi 20 h 03 : « Soirée entre amis » vient de commencer
+        main("accueil-situation-question", 0, scrollDp = 430)
+    }
+
+    @Test fun repondreALaQuestion() {
+        val s = Store(ctx)
+        Reminders.testNow = { at(0, 20, 3) }
+        org.junit.Assert.assertNull(Reminders.situation(s))
+        org.junit.Assert.assertEquals(201L, Reminders.pending(s)?.first?.id)
+        Reminders.answerSituation(ctx, 201, at(0, 20, 0), true)
+        org.junit.Assert.assertEquals(201L, Reminders.situation(s)?.id)
+        // La semaine suivante, elle redemande.
+        Reminders.testNow = { at(-6, 20, 3) }
+        org.junit.Assert.assertNull(Reminders.situation(s))
+        Reminders.answerSituation(ctx, 201, at(-6, 20, 0), false)
+        org.junit.Assert.assertNull(Reminders.pending(s))
+        Reminders.testNow = { at(-6, 22, 0) }
+        org.junit.Assert.assertNull(Reminders.situation(s))  // « pas cette fois » : toute la soirée
+    }
+
     @Test fun arreterUneSituationProgrammee() {
         Reminders.testNow = { at(0, 21, 0) }  // samedi 21 h : « Soirée entre amis » (vendredi et samedi soir)
         val s = Store(ctx)
@@ -375,6 +398,7 @@ class PreviewTest {
             Reminders.eveningNotif(ctx),
             Reminders.repairNotif(ctx, store.entries.last().id, "Sam"),
         ))
+        shade("notification-situation", listOf(Reminders.askNotif(ctx, store.situations[0], at(0, 20, 0))))
     }
 
     // ------------------------------------------------------------ Widget, sur un fond d'écran d'accueil fictif

@@ -25,16 +25,19 @@ object Reminders {
     const val ACTION_BEFORE = "fr.mesapplis.croix.BEFORE"
     const val ACTION_EVENING = "fr.mesapplis.croix.EVENING"
     const val ACTION_REPAIR = "fr.mesapplis.croix.REPAIR"
+    const val ACTION_ASK = "fr.mesapplis.croix.ASK"
 
     const val CH_REMIND = "rappels"
     const val CH_BEFORE = "avant"
     const val CH_EVENING = "bilan"
     const val CH_REPAIR = "reparer"
     const val CH_INTERRUPT = "plein-ecran"
+    const val CH_SITUATION = "situation"
 
     const val ID_REMIND = 1
     const val ID_BEFORE = 2
     const val ID_EVENING = 3
+    const val ID_ASK = 4
     private const val ID_REPAIR_BASE = 1000
 
     /** Pour les tests : heure fixe. */
@@ -82,6 +85,27 @@ object Reminders {
         store.manualSituation = id
         store.manualUntil = if (minutes == null) Long.MAX_VALUE else now() + minutes * 60_000L
         store.pausedUntil = 0
+        reschedule(ctx, newDraw = true)
+    }
+
+    /** Une situation programmée attend la réponse (début de sa plage, délai pas encore écoulé). */
+    fun pending(store: Store, now: Long = now()) = Planner.pendingSituation(now, store.plannerSettings(), zone)
+
+    /**
+     * Réponse à la question posée au début d'une plage : « Activer » l'active tout de suite,
+     * « Pas cette fois » la met de côté jusqu'à la fin de cette plage.
+     */
+    fun answerSituation(ctx: Context, id: Long, start: Long, yes: Boolean) {
+        val store = Store(ctx)
+        val sit = store.situationById(id) ?: return
+        if (yes) store.confirmedSituation = Planner.key(sit, start)
+        else {
+            val now = now()
+            val end = sit.slots.filter { Planner.inSlot(now, it, zone) && Planner.slotStart(now, it, zone) == start }
+                .maxOfOrNull { Planner.slotEnd(now, it, zone) }
+            if (end != null) store.scheduledOffUntil = end
+        }
+        ctx.getSystemService(NotificationManager::class.java).cancel(ID_ASK)
         reschedule(ctx, newDraw = true)
     }
 
@@ -138,7 +162,15 @@ object Reminders {
             store.nextReminder = 0
         }
 
-        // 2. Juste avant le prochain rendez-vous de l'agenda.
+        // 2. Début de la prochaine situation programmée : on demande avant de l'activer.
+        val ask = pending(ctx, ACTION_ASK, ID_ASK)
+        val nextSit = if (store.enabled) Planner.nextScheduled(now, store.plannerSettings(), zone) else null
+        if (nextSit != null) setAlarm(ctx, nextSit.second, pending(ctx, ACTION_ASK, ID_ASK) {
+            putExtra("situation", nextSit.first.id)
+            putExtra("start", nextSit.second)
+        }) else cancel(ctx, ask)
+
+        // 3. Juste avant le prochain rendez-vous de l'agenda.
         val before = pending(ctx, ACTION_BEFORE, ID_BEFORE)
         val ev = if (store.enabled && store.beforeEvents && canReadCalendar(ctx))
             nextEvent(ctx, now + store.beforeMinutes * 60_000L, store.lastPrimed) else null
@@ -150,7 +182,7 @@ object Reminders {
             })
         } else cancel(ctx, before)
 
-        // 3. Bilan du soir, à la fin de la plage horaire.
+        // 4. Bilan du soir, à la fin de la plage horaire.
         val evening = pending(ctx, ACTION_EVENING, ID_EVENING)
         if (store.enabled && store.evening) setAlarm(ctx, Planner.nextAt(now, store.endMin, zone), evening)
         else cancel(ctx, evening)
@@ -214,6 +246,8 @@ object Reminders {
                 NotificationManager.IMPORTANCE_HIGH, longArrayOf(0, 60, 120, 60, 120, 60)),
             ch(CH_EVENING, "Bilan du soir", "Une notification par jour, pour noter ta journée.",
                 NotificationManager.IMPORTANCE_DEFAULT, null),
+            ch(CH_SITUATION, "Début d'une situation", "La question posée avant d'activer une situation programmée.",
+                NotificationManager.IMPORTANCE_HIGH, longArrayOf(0, 60, 120, 60)),
             ch(CH_REPAIR, "Penser à réparer", "Les excuses que tu as prévu de présenter.",
                 NotificationManager.IMPORTANCE_DEFAULT, null),
             // Importance haute obligatoire pour ouvrir l'écran. Silencieux : Impulsions joue son propre carillon.
@@ -364,9 +398,39 @@ object Reminders {
         )
     }
 
+    /** La question posée au début d'une situation programmée. */
+    fun askNotif(ctx: Context, sit: Situation, start: Long): Notification {
+        val store = Store(ctx)
+        val delay = store.askDelayMin * 60_000L
+        val at = java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(java.time.Instant.ofEpochMilli(start + delay).atZone(zone))
+        val body = "Rappels surtout sur : ${Content.situationTargets(sit, store.croix)}. " +
+            "Si tu ne réponds pas, elle s'activera à $at."
+        val n = build(ctx, CH_SITUATION, ID_ASK, "Activer « ${sit.name} » ?", body, listOf(
+            action(ctx, "Activer", actionPi(ctx, ActionReceiver.SIT_YES, ID_ASK * 10 + 1) {
+                putExtra("notif", ID_ASK); putExtra("situation", sit.id); putExtra("start", start)
+            }),
+            action(ctx, "Pas cette fois", actionPi(ctx, ActionReceiver.SIT_NO, ID_ASK * 10 + 2) {
+                putExtra("notif", ID_ASK); putExtra("situation", sit.id); putExtra("start", start)
+            }),
+        ))
+        // La question disparaît quand la situation s'active toute seule.
+        return Notification.Builder.recoverBuilder(ctx, n).setTimeoutAfter(delay).build()
+    }
+
     fun handle(ctx: Context, intent: Intent) {
         val store = Store(ctx)
         when (intent.action) {
+            ACTION_ASK -> {
+                val sit = store.situationById(intent.getLongExtra("situation", -1L))
+                val start = intent.getLongExtra("start", 0L)
+                val key = sit?.let { Planner.key(it, start) } ?: ""
+                // Pas de question pendant une pause, une situation lancée à la main, ou une plage mise de côté.
+                if (sit != null && key != store.lastAsked && store.enabled && !isPaused(store) &&
+                    Planner.pendingSituation(now(), store.plannerSettings(), zone)?.first?.id == sit.id) {
+                    post(ctx, ID_ASK, askNotif(ctx, sit, start))
+                }
+                if (key.isNotEmpty()) store.lastAsked = key
+            }
             ACTION_REMIND -> { fireReminder(ctx); store.nextReminder = 0 }
             ACTION_BEFORE -> {
                 val key = intent.getStringExtra("key") ?: ""
@@ -403,6 +467,8 @@ class ActionReceiver : BroadcastReceiver() {
         const val HELD = "fr.mesapplis.croix.HELD"
         const val PAUSE_1H = "fr.mesapplis.croix.PAUSE_1H"
         const val REPAIRED = "fr.mesapplis.croix.REPAIRED"
+        const val SIT_YES = "fr.mesapplis.croix.SIT_YES"
+        const val SIT_NO = "fr.mesapplis.croix.SIT_NO"
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -419,6 +485,13 @@ class ActionReceiver : BroadcastReceiver() {
                 store.pausedUntil = Reminders.now() + 3_600_000L
                 Reminders.reschedule(ctx, newDraw = true)
                 android.widget.Toast.makeText(ctx, "Tu n'auras pas de rappel pendant une heure.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            SIT_YES, SIT_NO -> {
+                val yes = intent.action == SIT_YES
+                val name = store.situationById(intent.getLongExtra("situation", -1L))?.name ?: ""
+                Reminders.answerSituation(ctx, intent.getLongExtra("situation", -1L), intent.getLongExtra("start", 0L), yes)
+                android.widget.Toast.makeText(ctx, if (yes) "La situation « $name » est activée." else "D'accord : « $name » ne s'activera pas cette fois.",
+                    android.widget.Toast.LENGTH_SHORT).show()
             }
             REPAIRED -> {
                 val id = intent.getLongExtra("entry", -1L)

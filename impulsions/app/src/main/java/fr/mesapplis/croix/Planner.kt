@@ -37,6 +37,13 @@ object Planner {
         val scheduledOffUntil: Long = 0L,
         /** Rappels imprévisibles activés. Sinon, seuls le mode intensif et une situation lancée à la main en envoient. */
         val enabled: Boolean = true,
+        /**
+         * Au début d'une plage, Impulsions demande avant d'activer la situation : sans réponse au bout de ce délai,
+         * elle s'active. 0 : elle s'active tout de suite.
+         */
+        val askDelayMs: Long = 0L,
+        /** Plage déjà acceptée par la personne (« id@début »), active sans attendre le délai. */
+        val confirmed: String = "",
     )
 
     /**
@@ -84,8 +91,40 @@ object Planner {
     fun activeSituation(t: Long, s: Settings, zone: ZoneId): Situation? {
         if (isManual(t, s)) return s.situations.first { it.id == s.manualId }
         if (!s.enabled || t < s.scheduledOffUntil) return null
-        return s.situations.firstOrNull { sit -> sit.slots.any { inSlot(t, it, zone) } }
+        return s.situations.firstOrNull { sit ->
+            sit.slots.any { r ->
+                inSlot(t, r, zone) && slotStart(t, r, zone).let { st -> t >= st + s.askDelayMs || s.confirmed == key(sit, st) }
+            }
+        }
     }
+
+    /** Clé d'une plage précise d'une situation (pour retenir la réponse « Activer »). */
+    fun key(sit: Situation, start: Long) = "${sit.id}@$start"
+
+    /** Début de la plage horaire qui contient t. */
+    fun slotStart(t: Long, r: RiskSlot, zone: ZoneId): Long {
+        val z = Instant.ofEpochMilli(t).atZone(zone)
+        val m = z.hour * 60 + z.minute
+        val day = if (m >= r.startMin) z.toLocalDate() else z.toLocalDate().minusDays(1)
+        return day.atStartOfDay(zone).plusMinutes(r.startMin.toLong()).toInstant().toEpochMilli()
+    }
+
+    /** Une situation programmée qui vient de commencer et attend la réponse : (situation, début de sa plage). */
+    fun pendingSituation(t: Long, s: Settings, zone: ZoneId): Pair<Situation, Long>? {
+        if (isManual(t, s) || !s.enabled || t < s.scheduledOffUntil) return null
+        if (activeSituation(t, s, zone) != null) return null
+        for (sit in s.situations) for (r in sit.slots) {
+            if (!inSlot(t, r, zone)) continue
+            val st = slotStart(t, r, zone)
+            if (t < st + s.askDelayMs) return sit to st
+        }
+        return null
+    }
+
+    /** Prochaine plage qui commence strictement après t, toutes situations confondues : (situation, début). */
+    fun nextScheduled(t: Long, s: Settings, zone: ZoneId): Pair<Situation, Long>? =
+        s.situations.flatMap { sit -> sit.slots.mapNotNull { r -> nextSlotStart(t, r, zone)?.let { sit to it } } }
+            .minByOrNull { it.second }
 
     /** Une situation est en cours : les rappels sont plus fréquents (et, si on l'a choisi, en plein écran). */
     fun isRisky(t: Long, s: Settings, zone: ZoneId) = activeSituation(t, s, zone) != null
@@ -138,7 +177,13 @@ object Planner {
         val c = mutableListOf<Long>()
         if (s.enabled) {
             c += nextWindowStart(t, s, zone)
-            s.situations.forEach { sit -> sit.slots.forEach { r -> nextSlotStart(t, r, zone)?.let { c += it } } }
+            s.situations.forEach { sit ->
+                sit.slots.forEach { r ->
+                    nextSlotStart(t, r, zone)?.let { c += it }
+                    // Une plage en attente de réponse s'active à la fin du délai.
+                    if (inSlot(t, r, zone)) (slotStart(t, r, zone) + s.askDelayMs).let { if (it > t) c += it }
+                }
+            }
             if (s.scheduledOffUntil > t) c += s.scheduledOffUntil
         }
         return c.minOrNull() ?: Long.MAX_VALUE

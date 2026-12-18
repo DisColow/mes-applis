@@ -132,6 +132,39 @@ class LogicTest {
         assertNull(Planner.activeSituation(at(2026, 12, 12, 23), s.copy(enabled = false), zone))
     }
 
+    @Test fun situationProgrammeeDemandeAvantDeSActiver() {
+        val delay = 10 * 60_000L
+        val s = Planner.Settings(8 * 60, 22 * 60, 8, listOf(soiree), askDelayMs = delay)
+        val start = at(2026, 12, 12, 20)
+        // Pendant les 10 minutes de la question : pas encore active, en attente.
+        assertNull(Planner.activeSituation(at(2026, 12, 12, 20, 5), s, zone))
+        assertEquals(soiree to start, Planner.pendingSituation(at(2026, 12, 12, 20, 5), s, zone))
+        // Sans réponse, elle s'active au bout du délai.
+        assertEquals(soiree, Planner.activeSituation(at(2026, 12, 12, 20, 10), s, zone))
+        assertNull(Planner.pendingSituation(at(2026, 12, 12, 20, 10), s, zone))
+        // « Activer » : active tout de suite, pour cette plage seulement.
+        val yes = s.copy(confirmed = Planner.key(soiree, start))
+        assertEquals(soiree, Planner.activeSituation(at(2026, 12, 12, 20, 1), yes, zone))
+        assertNull(Planner.activeSituation(at(2026, 12, 13, 20, 1), yes, zone))
+        // « Pas cette fois » : mise de côté jusqu'à la fin de la plage, plus de question.
+        val no = s.copy(scheduledOffUntil = at(2026, 12, 13, 2))
+        assertNull(Planner.pendingSituation(at(2026, 12, 12, 20, 5), no, zone))
+        assertNull(Planner.activeSituation(at(2026, 12, 12, 23), no, zone))
+        // La nuit qui passe minuit : le début de la plage est la veille.
+        assertEquals(start, Planner.slotStart(at(2026, 12, 13, 1), soiree.slots[0], zone))
+        // Prochaine plage à annoncer.
+        assertEquals(soiree to start, Planner.nextScheduled(at(2026, 12, 11, 12), s, zone))
+    }
+
+    @Test fun sansReponseLesRappelsCommencentApresLeDelai() {
+        // Plage 8 h – 12 h ; soirée intensive à 20 h, question de 10 min : aucun rappel avant 20 h 10.
+        val s = Planner.Settings(8 * 60, 12 * 60, 8, listOf(soiree), askDelayMs = 10 * 60_000L)
+        repeat(50) { seed ->
+            val t = Planner.next(at(2026, 12, 12, 13), 0, s, zone, Random(seed))
+            assertTrue("rappel à ${java.time.Instant.ofEpochMilli(t)}", t >= at(2026, 12, 12, 20, 10) && t < at(2026, 12, 13, 2))
+        }
+    }
+
     @Test fun situationALaMainPasseAvant() {
         val now = at(2026, 12, 12, 23)
         val s = Planner.Settings(8 * 60, 22 * 60, 8, listOf(soiree, reunion), manualId = 11, manualUntil = now + 3_600_000L)

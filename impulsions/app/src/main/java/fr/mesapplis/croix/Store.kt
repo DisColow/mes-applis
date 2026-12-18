@@ -112,6 +112,21 @@ class Store(ctx: Context) {
         get() = sp.getLong("manualUntil", 0L)
         set(v) = sp.edit().putLong("manualUntil", v).apply()
 
+    /** Délai, en minutes, entre la question « on active ? » et l'activation automatique d'une situation programmée. */
+    var askDelayMin: Int
+        get() = sp.getInt("askDelayMin", 10)
+        set(v) = sp.edit().putInt("askDelayMin", v).apply()
+
+    /** Dernière plage acceptée (« id@début ») : active sans attendre le délai. */
+    var confirmedSituation: String
+        get() = sp.getString("confirmedSituation", "")!!
+        set(v) = sp.edit().putString("confirmedSituation", v).apply()
+
+    /** Dernière plage pour laquelle la question a été posée (pour ne pas la poser deux fois). */
+    var lastAsked: String
+        get() = sp.getString("lastAsked", "")!!
+        set(v) = sp.edit().putString("lastAsked", v).apply()
+
     /** Les situations programmées sont mises de côté jusqu'à cet instant. */
     var scheduledOffUntil: Long
         get() = sp.getLong("scheduledOffUntil", 0L)
@@ -199,6 +214,7 @@ class Store(ctx: Context) {
     fun plannerSettings() = Planner.Settings(
         startMin, endMin, Planner.PER_DAY[intensity], situations, boostUntil,
         manualSituation, manualUntil, scheduledOffUntil, enabled,
+        askDelayMin * 60_000L, confirmedSituation,
     )
 
     private fun <T> parse(s: String?, f: (org.json.JSONObject) -> T): List<T> {

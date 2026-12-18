@@ -466,6 +466,27 @@ class MainActivity : Activity() {
         val list = store.situations
         val now = now()
         val cur = Reminders.situation(store, now)
+        val waiting = if (cur == null) Reminders.pending(store, now) else null
+        if (waiting != null) {
+            val (sit, start) = waiting
+            card.addView(ui.text("« ${sit.name} » commence. Tu veux l'activer ?", 18f, bold = true), ui.lp(top = 6f))
+            card.addView(ui.text("Si tu ne réponds pas, elle s'activera à ${hhmmAt(start + store.askDelayMin * 60_000L)}.", 14f, ui.situC, bold = true),
+                ui.lp(top = 2f))
+            card.addView(ui.text("Rappels surtout sur : ${Content.situationTargets(sit, store.croix)}.", 14f, ui.muted), ui.lp(top = 6f))
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+            row.addView(ui.button("Activer", ui.situC, sp = 15f) {
+                Reminders.answerSituation(this, sit.id, start, true)
+                Toast.makeText(this, "La situation « ${sit.name} » est activée.", Toast.LENGTH_SHORT).show()
+                render()
+            }, ui.lp(w = 0, weight = 1f))
+            row.addView(ui.button("Pas cette fois", ui.situC, filled = false, sp = 15f) {
+                Reminders.answerSituation(this, sit.id, start, false)
+                Toast.makeText(this, "D'accord : « ${sit.name} » ne s'activera pas cette fois.", Toast.LENGTH_SHORT).show()
+                render()
+            }, ui.lp(w = 0, weight = 1f).apply { leftMargin = ui.px(8f) })
+            card.addView(row, ui.lp(top = 10f))
+            return card
+        }
         if (cur != null) {
             val until = Reminders.situationUntil(store, now) ?: Long.MAX_VALUE
             val manual = Planner.isManual(now, store.plannerSettings())
@@ -485,7 +506,7 @@ class MainActivity : Activity() {
         }
         if (list.isEmpty()) {
             card.addView(ui.text("Une soirée entre amis, une réunion, un repas de famille ? Crée une situation : tu choisis les impulsions " +
-                "à surveiller à ce moment-là, et si les rappels doivent être plus nombreux. Tu l'actives à la main, ou elle s'active toute seule aux heures choisies.",
+                "à surveiller à ce moment-là, et si les rappels doivent être plus nombreux. Tu l'actives à la main, ou elle se lance aux heures choisies, après t'avoir demandé.",
                 14f, ui.muted), ui.lp(top = 6f))
             card.addView(ui.button("Créer une situation", ui.situC, filled = false, sp = 15f) { openSituation() }, ui.lp(top = 10f))
             return card
@@ -997,7 +1018,17 @@ class MainActivity : Activity() {
             else -> "Tu as $n situations."
         }, 16f, bold = true))
         risk.addView(ui.text("Une situation (soirée, réunion…) cible certaines impulsions, avec plus de rappels. Tu l'actives à la main depuis l'accueil, " +
-            "ou elle s'active toute seule aux heures choisies. Elles se gèrent dans l'onglet « Impulsions ».", 14f, ui.muted), ui.lp(top = 4f))
+            "ou elle se lance aux heures choisies, après t'avoir demandé. Elles se gèrent dans l'onglet « Impulsions ».", 14f, ui.muted), ui.lp(top = 4f))
+        risk.addView(ui.text("Avant d'activer une situation programmée", 14f, ui.muted, bold = true), ui.lp(top = 16f, bottom = 2f))
+        risk.addView(ui.text("Au début de sa plage horaire, Impulsions te demande si tu veux l'activer. Sans réponse, elle s'active au bout de :",
+            13f, ui.muted), ui.lp(bottom = 6f))
+        risk.addView(ui.flow(listOf(5, 10, 15, 30).map { m ->
+            ui.text("$m min", 14f, if (m == store.askDelayMin) Color.WHITE else ui.textC).apply {
+                background = if (m == store.askDelayMin) ui.rounded(ui.situC, 100f) else ui.rounded(0, 100f, ui.line)
+                setPadding(ui.px(14f), ui.px(6f), ui.px(14f), ui.px(6f))
+                setOnClickListener { store.askDelayMin = m; changed() }
+            }
+        }))
         risk.addView(ui.button("Gérer mes situations", ui.situC, filled = false, sp = 14f) {
             tab = 1; render(); scroll.post { situationsAnchor?.let { scroll.scrollTo(0, it.top) } }
         }, ui.lp(top = 10f))

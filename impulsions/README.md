@@ -29,6 +29,8 @@ sans répondre, on maintient le **bouton pause** du logo (voir plus bas).
 > La 2.4 ajoute les **situations** (soirée, réunion, repas de famille…) : chacune cible ses impulsions, avec un rythme
 > renforcé ou intensif, et s'active à la main ou toute seule à heures fixes. Elles remplacent les « moments à risque » :
 > ceux que tu avais déjà deviennent une situation « Mes moments à risque », sans rien perdre.
+> Depuis la 2.5, une situation programmée **demande avant de s'activer** : sans réponse au bout de 10 minutes
+> (5, 10, 15 ou 30, au choix), elle s'active comme prévu.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -193,8 +195,20 @@ quand tu es fatigué. Une **situation** regroupe les impulsions qui reviennent d
 - **Rythme** : **Renforcé** (deux fois plus de rappels que d'habitude) ou **Intensif** (deux à trois rappels par heure,
   même en dehors de la plage horaire).
 - **Quand** : toujours **à la main** depuis l'accueil ; et, si on ajoute des **plages horaires** (tous les jours, en semaine,
-  le week-end ou des jours au choix, de telle heure à telle heure, minuit compris), **toute seule** pendant ces plages,
+  le week-end ou des jours au choix, de telle heure à telle heure, minuit compris), **pendant ces plages**,
   même en dehors de la plage horaire habituelle.
+- **Elle demande avant de s'activer** : au début de chaque plage, une notification (et la carte de l'accueil) demande
+  « Activer « Soirée entre amis » ? », avec **Activer** (tout de suite) et **Pas cette fois** (rien jusqu'à la fin de cette
+  plage ; elle redemandera à la prochaine). **Sans réponse**, elle s'active toute seule au bout du délai choisi dans les
+  réglages (5, 10, 15 ou 30 minutes, 10 par défaut), et la question disparaît. Pas de question pendant une pause, ni quand
+  une autre situation a été lancée à la main.
+
+<p>
+<img src="docs/notification-situation.png" width="320" alt="La question au début d'une situation programmée">
+<img src="docs/accueil-situation-question.png" width="230" alt="Accueil : la situation attend ta réponse">
+<img src="docs/reglages-situations.png" width="230" alt="Réglages : délai avant l'activation">
+</p>
+
 - Pendant une situation :
   - **huit rappels sur dix** portent sur ses impulsions ; les autres impulsions gardent une petite place, pour ne pas créer
     d'**angle mort** (elles ne respectent pas l'agenda) ;
@@ -332,7 +346,8 @@ L'impulsion du jour sur l'écran d'accueil (4 × 2 cases, redimensionnable), ave
 - **Comment ?** Notification, plein écran, un sur deux, ou plein écran pendant une situation ; durée pendant laquelle on ne peut pas fermer ; son ;
   et le bouton **Essayer le plein écran**.
 - Rappels imprévisibles : marche/arrêt, **combien** (Discret ≈ 4/jour, Normal ≈ 8, Soutenu ≈ 14, Très soutenu ≈ 22), **quand** (plage horaire, qui peut passer minuit).
-- **Situations** : combien tu en as, et un bouton qui mène à « Mes situations ».
+- **Situations** : combien tu en as, le **délai avant qu'une situation programmée s'active sans réponse** (5, 10, 15 ou 30 min),
+  et un bouton qui mène à « Mes situations ».
 - **Avant mes rendez-vous** (agenda), **Bilan du soir**, **Discret sur l'écran verrouillé** (n'affiche que « Impulsions — petit rappel »).
 - **Faire une pause** : 1 heure, jusqu'à demain, reprendre ; et **envoyer un rappel maintenant** pour essayer.
 - Si le téléphone endort l'appli : bouton pour l'autoriser à fonctionner en arrière-plan.

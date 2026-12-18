@@ -129,7 +129,8 @@ class SituationActivity : Activity() {
         // 3. Quand.
         body.addView(ui.label("Quand s'active-t-elle ?", ui.situC), ui.lp(top = 24f))
         body.addView(ui.text("Tu peux toujours l'activer à la main, depuis l'accueil. Si elle revient à heures fixes (le midi au travail, " +
-            "le vendredi soir…), ajoute une plage horaire : elle s'activera toute seule.", 14f, ui.muted), ui.lp(top = 4f))
+            "le vendredi soir…), ajoute une plage horaire. Au début de la plage, Impulsions te demande si tu veux l'activer ; " +
+            "sans réponse au bout de ${store.askDelayMin} minutes, elle s'active toute seule.", 14f, ui.muted), ui.lp(top = 4f))
         slots.forEachIndexed { i, r ->
             val row = ui.card(14f).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             row.addView(ui.text(Content.slotLabel(r), 15f), ui.lp(w = 0, weight = 1f))
