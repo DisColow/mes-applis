@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Edit
 import com.discolow.jeveux.ui.vm.TodayViewModel
 import com.discolow.jeveux.ui.vm.repoViewModel
@@ -57,6 +58,14 @@ fun HomeScreen(s: Settings) {
         Text(Days.label(today).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, color = Jv.Coral)
         Text(greeting(s), style = MaterialTheme.typography.headlineMedium)
         t?.let { TodayCard(vm, it, s) }
+        // Le soir (ou une fois le défi fait) : le bilan d'une ligne.
+        if (t != null && (LocalTime.now().hour >= 17 || t?.record?.status == com.discolow.jeveux.data.DayStatus.FAIT)) {
+            val note = t?.record?.note
+            JvCard(color = Jv.VioletLight, border = null, onClick = { a.navigate(Routes.BILAN) }, padding = 16.dp) {
+                Text("Qu'as-tu osé aujourd'hui ?", style = MaterialTheme.typography.titleMedium)
+                Text(note ?: "Une ligne, quand tu veux. Touche ici.", style = MaterialTheme.typography.bodyMedium, color = if (note == null) Jv.InkSoft else Jv.Ink)
+            }
+        }
         WeekCard(week, s)
         val firsts by remember { repo.firsts() }.collectAsStateWithLifecycle(emptyList())
         val ilFauts by remember { repo.ilFauts() }.collectAsStateWithLifecycle(emptyList())
@@ -76,6 +85,11 @@ fun HomeScreen(s: Settings) {
                     Icons.Rounded.AutoAwesome, "Premières fois",
                     if (firsts.isEmpty()) "Des idées pour casser la routine" else "${firsts.size} au compteur",
                     Jv.Turquoise, Jv.TurquoiseLight, Routes.FIRSTS,
+                ),
+                TileSpec(
+                    Icons.Rounded.Book, "Journal",
+                    if (s.journalOn) "Peur prévue, peur réelle" else "Facultatif (coupé)",
+                    Jv.Coral, Jv.CoralLight, Routes.JOURNAL,
                 ),
             )
         )

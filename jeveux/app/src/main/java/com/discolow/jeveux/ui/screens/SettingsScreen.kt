@@ -21,6 +21,9 @@ import com.discolow.jeveux.data.Settings
 import com.discolow.jeveux.domain.Days
 import com.discolow.jeveux.domain.Program
 import com.discolow.jeveux.notif.Notifs
+import com.discolow.jeveux.notif.postEvening
+import com.discolow.jeveux.notif.postMorning
+import androidx.compose.ui.unit.dp
 import com.discolow.jeveux.repo
 import com.discolow.jeveux.security.Biometric
 import com.discolow.jeveux.ui.LockState
@@ -65,8 +68,13 @@ fun SettingsScreen(s: Settings) {
             ) { v -> update { it.copy(journalOn = v) } }
         }
         NotificationTimes(s) { f -> update(f) }
-        if ((s.morningOn || s.eveningOn) && !Notifs.canNotify(context)) {
+        if ((s.morningOn || s.eveningOn || s.nudgeOn) && !Notifs.canNotify(context)) {
             Banner("Les notifications sont coupées pour l'appli dans les réglages d'Android : les rappels ne s'afficheront pas.", Jv.SunLight)
+        } else {
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                SoftButton("Essayer le matin", androidx.compose.ui.Modifier.weight(1f)) { scope.launch { postMorning(context) } }
+                SoftButton("Essayer le soir", androidx.compose.ui.Modifier.weight(1f)) { postEvening(context, s) }
+            }
         }
         LockSetting(
             s.lockOn, bioOk,

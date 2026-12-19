@@ -131,4 +131,15 @@ class LaunchTest {
         waitText("première fois notée")
         check(runBlocking { repo.db.firsts().list().single().text } == "Goûté du durian")
     }
+
+    @Test
+    fun eveningBilanAndJournal() {
+        launch()
+        waitText("Défi du jour")
+        val day = Days.today()
+        runBlocking { repo.accept(day, 8); repo.done(day, 3, "Moins pire que prévu") }
+        rule.onNodeWithText("Journal").tap()
+        waitText("sous ta peur prévue")
+        waitText("Moins pire que prévu")
+    }
 }

@@ -64,3 +64,30 @@ class FirstsViewModel(private val repo: Repo) : ViewModel() {
     fun add(text: String, kind: String) = viewModelScope.launch { if (text.isNotBlank()) repo.addFirst(text, kind) }
     fun delete(id: Long) = viewModelScope.launch { repo.deleteFirst(id) }
 }
+
+data class JournalEntry(val record: DayRecord, val challenge: Challenge?)
+
+/** Le journal : peur prévue, peur réelle, ressenti et bilans du soir. */
+class JournalViewModel(private val repo: Repo) : ViewModel() {
+    val entries: StateFlow<List<JournalEntry>> = repo.history()
+        .map { list ->
+            list.filter { it.fearBefore != null || it.fearAfter != null || it.feeling != null || it.note != null }
+                .map { JournalEntry(it, repo.content.challenge(it.challengeId)) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+}
+
+/** Bilan du soir en une ligne. */
+class BilanViewModel(private val repo: Repo) : ViewModel() {
+    val day = Days.today()
+    val today: StateFlow<Today?> = repo.observeDay(day)
+        .map { r -> r?.let { rec -> repo.content.challenge(rec.challengeId)?.let { Today(rec, it) } } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val recent: StateFlow<List<DayRecord>> = repo.history()
+        .map { l -> l.filter { it.note != null && it.day != day }.take(7) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init { viewModelScope.launch { repo.ensureDay(day) } }
+
+    fun save(note: String, then: () -> Unit) = viewModelScope.launch { repo.saveNote(day, note); then() }
+}

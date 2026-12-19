@@ -117,20 +117,31 @@ class MorningWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val repo = applicationContext.repo
         val s = repo.currentSettings()
         if (s.morningOn) {
-            val d = repo.ensureDay()
-            val c = repo.content.challenge(d.challengeId)
-            if (c != null) {
-                Notifs.post(
-                    applicationContext, Notifs.MORNING, 1,
-                    s.tone.pick("Ton défi du jour, si tu veux", "Défi du jour. On y va ?"),
-                    c.text(s.tone), "home",
-                )
-            }
+            postMorning(applicationContext)
             Notifs.enqueueDaily<MorningWorker>(WorkManager.getInstance(applicationContext), Notifs.MORNING, s.morningMinutes, ExistingWorkPolicy.APPEND_OR_REPLACE)
         }
         return Result.success()
     }
 }
+
+/** Envoie la notification du matin (aussi utilisée par « Essayer » dans les réglages). */
+suspend fun postMorning(context: Context) {
+    val repo = context.repo
+    val s = repo.currentSettings()
+    val d = repo.ensureDay()
+    val c = repo.content.challenge(d.challengeId) ?: return
+    Notifs.post(context, Notifs.MORNING, 1, s.tone.pick("Ton défi du jour, si tu veux", "Défi du jour. On y va ?"), c.text(s.tone), "home")
+}
+
+fun postEvening(context: Context, s: Settings) = Notifs.post(
+    context, Notifs.EVENING, 2,
+    "Qu'as-tu osé aujourd'hui ?",
+    s.tone.pick(
+        "Une ligne suffit. Même « rien », c'est une réponse honnête.",
+        "Une ligne. Même un tout petit truc compte. Surtout un petit truc.",
+    ),
+    "bilan",
+)
 
 /** Soir : « Qu'as-tu osé aujourd'hui ? » */
 class EveningWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -138,15 +149,7 @@ class EveningWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val repo = applicationContext.repo
         val s = repo.currentSettings()
         if (s.eveningOn) {
-            Notifs.post(
-                applicationContext, Notifs.EVENING, 2,
-                "Qu'as-tu osé aujourd'hui ?",
-                s.tone.pick(
-                    "Une ligne suffit. Même « rien », c'est une réponse honnête.",
-                    "Une ligne. Même un tout petit truc compte. Surtout un petit truc.",
-                ),
-                "bilan",
-            )
+            postEvening(applicationContext, s)
             Notifs.enqueueDaily<EveningWorker>(WorkManager.getInstance(applicationContext), Notifs.EVENING, s.eveningMinutes, ExistingWorkPolicy.APPEND_OR_REPLACE)
         }
         return Result.success()
