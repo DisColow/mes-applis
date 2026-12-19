@@ -48,11 +48,17 @@ class JeVeuxWidget : GlanceAppWidget() {
             else -> "Défi du jour"
         }
         val text = c?.text(s.tone) ?: "Ouvre l'appli pour commencer."
-        provideContent { Content(context, title, text) }
+        provideContent { WidgetContent(context, title, text) }
     }
 
-    @androidx.compose.runtime.Composable
-    private fun Content(context: Context, title: String, text: String) {
+    companion object {
+        /** Rafraîchit les widgets posés (après un changement du défi du jour). */
+        suspend fun refresh(context: Context) = runCatching { JeVeuxWidget().updateAll(context) }
+    }
+}
+
+@androidx.compose.runtime.Composable
+internal fun WidgetContent(context: Context, title: String, text: String) {
         fun open(route: String) = actionStartActivity(
             Intent(context, MainActivity::class.java)
                 .putExtra(Notifs.EXTRA_ROUTE, route)
@@ -84,12 +90,6 @@ class JeVeuxWidget : GlanceAppWidget() {
                 }
             }
         }
-    }
-
-    companion object {
-        /** Rafraîchit les widgets posés (après un changement du défi du jour). */
-        suspend fun refresh(context: Context) = runCatching { JeVeuxWidget().updateAll(context) }
-    }
 }
 
 class JeVeuxWidgetReceiver : GlanceAppWidgetReceiver() {
