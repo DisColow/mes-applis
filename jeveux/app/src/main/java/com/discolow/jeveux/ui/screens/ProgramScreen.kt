@@ -123,6 +123,6 @@ fun SheetScreen(weekNumber: Int, s: Settings) {
 fun gestureAction(week: Int): Pair<String, String> = when (week) {
     1 -> "Noter un « il faut »" to "capture"
     3, 4 -> "Ouvrir les premières fois" to Routes.FIRSTS
-    7, 8 -> "Voir le défi du jour" to "home"
+    7, 8 -> "Ouvrir mes grandes envies" to Routes.WISHES
     else -> "Voir le défi du jour" to "home"
 }

@@ -19,6 +19,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 // ---------- Tables ----------
 
 /** Un « il faut » capté, puis éventuellement démonté (3 questions et réécriture). */
+@kotlinx.serialization.Serializable
 @Entity(tableName = "il_faut")
 data class IlFaut(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -42,9 +43,11 @@ enum class Source(val label: String) {
     INCONNU("Je ne sais pas"),
 }
 
+@kotlinx.serialization.Serializable
 enum class DayStatus { PROPOSE, ACCEPTE, FAIT, PAS_AUJOURDHUI }
 
 /** Le défi d'un jour donné, et ce qu'on en a fait. Une ligne par jour (jour « epoch »). */
+@kotlinx.serialization.Serializable
 @Entity(tableName = "jour")
 data class DayRecord(
     @PrimaryKey val day: Long,
@@ -63,6 +66,7 @@ data class DayRecord(
 )
 
 /** Une première fois vécue (lieu, activité, plat, trajet ou autre). */
+@kotlinx.serialization.Serializable
 @Entity(tableName = "premiere_fois")
 data class FirstTime(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -72,6 +76,7 @@ data class FirstTime(
 )
 
 /** Une grande envie, posée en privé, découpée en marches. */
+@kotlinx.serialization.Serializable
 @Entity(tableName = "envie")
 data class Wish(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -79,6 +84,7 @@ data class Wish(
     val createdAt: Long = System.currentTimeMillis(),
 )
 
+@kotlinx.serialization.Serializable
 @Entity(tableName = "marche")
 data class Step(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -89,6 +95,7 @@ data class Step(
 )
 
 /** Une carte « J'ai le droit » écrite par l'utilisateur. */
+@kotlinx.serialization.Serializable
 @Entity(tableName = "droit")
 data class CustomRight(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -139,6 +146,23 @@ interface WishDao {
     @Query("SELECT * FROM marche") suspend fun listSteps(): List<Step>
 }
 
+/** Pour la sauvegarde : tout lire, tout remplacer. */
+@Dao
+interface BackupDao {
+    @Query("DELETE FROM il_faut") suspend fun clearIlFaut()
+    @Query("DELETE FROM jour") suspend fun clearDays()
+    @Query("DELETE FROM premiere_fois") suspend fun clearFirsts()
+    @Query("DELETE FROM envie") suspend fun clearWishes()
+    @Query("DELETE FROM marche") suspend fun clearSteps()
+    @Query("DELETE FROM droit") suspend fun clearRights()
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putIlFaut(l: List<IlFaut>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putDays(l: List<DayRecord>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putFirsts(l: List<FirstTime>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putWishes(l: List<Wish>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putSteps(l: List<Step>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putRights(l: List<CustomRight>)
+}
+
 @Dao
 interface RightDao {
     @Query("SELECT * FROM droit ORDER BY id DESC") fun all(): Flow<List<CustomRight>>
@@ -158,6 +182,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun firsts(): FirstTimeDao
     abstract fun wishes(): WishDao
     abstract fun rights(): RightDao
+    abstract fun backup(): BackupDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null

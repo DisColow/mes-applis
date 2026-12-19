@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Stairs
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Edit
 import com.discolow.jeveux.ui.vm.TodayViewModel
 import com.discolow.jeveux.ui.vm.repoViewModel
@@ -76,6 +79,9 @@ fun HomeScreen(s: Settings) {
         }
         WeekCard(week, s)
         val firsts by remember { repo.firsts() }.collectAsStateWithLifecycle(emptyList())
+        val wishVm = repoViewModel { com.discolow.jeveux.ui.vm.WishesViewModel(it) }
+        val wishes by wishVm.wishes.collectAsStateWithLifecycle()
+        val nextStep = wishes.firstNotNullOfOrNull { it.next?.text }
         val ilFauts by remember { repo.ilFauts() }.collectAsStateWithLifecycle(emptyList())
         val toDismantle = ilFauts.count { !it.dismantled }
         Tiles(
@@ -94,6 +100,13 @@ fun HomeScreen(s: Settings) {
                     if (firsts.isEmpty()) "Des idées pour casser la routine" else "${firsts.size} au compteur",
                     Jv.Turquoise, Jv.TurquoiseLight, Routes.FIRSTS,
                 ),
+                TileSpec(
+                    Icons.Rounded.Stairs, "Grandes envies",
+                    nextStep?.let { "Prochaine marche : $it" } ?: "Une envie, découpée en marches",
+                    Jv.Violet, Jv.VioletLight, Routes.WISHES,
+                ),
+                TileSpec(Icons.Rounded.Style, "J'ai le droit", "Une carte pour retourner le cerveau", Jv.Coral, Jv.CoralLight, Routes.RIGHTS),
+                TileSpec(Icons.Rounded.Map, "Carte des libertés", "Ce que tu as osé, sans note", Jv.Turquoise, Jv.TurquoiseLight, Routes.FREEDOM),
                 TileSpec(
                     Icons.Rounded.Book, "Journal",
                     if (s.journalOn) "Peur prévue, peur réelle" else "Facultatif (coupé)",

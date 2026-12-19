@@ -12,12 +12,15 @@ object LockState : DefaultLifecycleObserver {
     var unlocked by mutableStateOf(false)
     private var leftAt = 0L
     private const val GRACE_MS = 30_000L
+    /** Vrai pendant qu'on choisit un fichier de sauvegarde : pas de reverrouillage au retour. */
+    var pickingFile = false
 
     fun install() = ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
     override fun onStop(owner: LifecycleOwner) { leftAt = System.currentTimeMillis() }
 
     override fun onStart(owner: LifecycleOwner) {
-        if (leftAt > 0 && System.currentTimeMillis() - leftAt > GRACE_MS) unlocked = false
+        if (!pickingFile && leftAt > 0 && System.currentTimeMillis() - leftAt > GRACE_MS) unlocked = false
+        pickingFile = false
     }
 }

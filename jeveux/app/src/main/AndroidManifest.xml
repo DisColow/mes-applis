@@ -32,6 +32,18 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".widget.JeVeuxWidgetReceiver"
+            android:exported="true"
+            android:label="Je veux : défi du jour">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+
         <!-- WorkManager démarre à la demande (voir JeVeuxApp). -->
         <provider
             android:name="androidx.startup.InitializationProvider"

@@ -130,6 +130,7 @@ suspend fun postMorning(context: Context) {
     val s = repo.currentSettings()
     val d = repo.ensureDay()
     val c = repo.content.challenge(d.challengeId) ?: return
+    repo.refreshWidget()
     Notifs.post(context, Notifs.MORNING, 1, s.tone.pick("Ton défi du jour, si tu veux", "Défi du jour. On y va ?"), c.text(s.tone), "home")
 }
 

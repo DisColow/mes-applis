@@ -131,4 +131,26 @@ class Repo(context: Context, val db: AppDatabase, val prefs: SettingsRepository,
     }
 
     suspend fun currentSettings() = prefs.settings.first()
+
+    /** Écrit une sauvegarde chiffrée dans le fichier choisi par l'utilisateur. */
+    suspend fun exportBackup(uri: android.net.Uri, password: CharArray) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val bytes = Backup.encrypt(Backup.collect(db, currentSettings()), password)
+        (app.contentResolver.openOutputStream(uri, "wt") ?: error("Fichier inaccessible")).use { it.write(bytes) }
+    }
+
+    /** Lit une sauvegarde et remplace tout. Le verrou et le code de secours actuels sont gardés. */
+    suspend fun importBackup(uri: android.net.Uri, password: CharArray) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val bytes = (app.contentResolver.openInputStream(uri) ?: error("Fichier inaccessible")).use { it.readBytes() }
+        val d = Backup.decrypt(bytes, password)
+        Backup.restore(db, d)
+        val now = currentSettings()
+        prefs.update {
+            d.settings.copy(onboarded = true, lockOn = now.lockOn, lastOpenDay = now.lastOpenDay, lastNudgeDay = now.lastNudgeDay)
+        }
+        refreshWidget()
+        d
+    }
+
+    /** Met à jour le widget d'écran d'accueil (défi du jour). */
+    suspend fun refreshWidget() { com.discolow.jeveux.widget.JeVeuxWidget.refresh(app) }
 }

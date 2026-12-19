@@ -15,6 +15,10 @@ import com.discolow.jeveux.ui.screens.BilanScreen
 import com.discolow.jeveux.ui.screens.DismantleScreen
 import com.discolow.jeveux.ui.screens.JournalScreen
 import com.discolow.jeveux.ui.screens.ProgramScreen
+import com.discolow.jeveux.ui.screens.FreedomScreen
+import com.discolow.jeveux.ui.screens.RightsScreen
+import com.discolow.jeveux.ui.screens.WishScreen
+import com.discolow.jeveux.ui.screens.WishesScreen
 import com.discolow.jeveux.ui.screens.SheetScreen
 import com.discolow.jeveux.ui.screens.FirstsScreen
 import com.discolow.jeveux.ui.screens.HomeScreen
@@ -35,6 +39,10 @@ object Routes {
     const val SHEET = "sheet/{week}"
     fun sheet(week: Int) = "sheet/$week"
     const val WISHES = "wishes"
+    const val WISH = "wish/{id}"
+    fun wish(id: Long) = "wish/$id"
+    const val RIGHTS = "rights"
+    const val FREEDOM = "freedom"
     const val DISMANTLE = "dismantle/{id}"
     fun dismantle(id: Long) = "dismantle/$id"
 }
@@ -56,6 +64,10 @@ fun JvNavHost(nav: NavHostController, s: Settings) {
         composable(Routes.BILAN) { BilanScreen(s) }
         composable(Routes.JOURNAL) { JournalScreen(s) }
         composable(Routes.PROGRAM) { ProgramScreen(s) }
+        composable(Routes.WISHES) { WishesScreen(s) }
+        composable(Routes.WISH, listOf(navArgument("id") { type = NavType.LongType })) { WishScreen(it.arguments?.getLong("id") ?: 0, s) }
+        composable(Routes.RIGHTS) { RightsScreen(s) }
+        composable(Routes.FREEDOM) { FreedomScreen(s) }
         composable(Routes.SHEET, listOf(navArgument("week") { type = NavType.IntType })) {
             SheetScreen(it.arguments?.getInt("week") ?: 1, s)
         }

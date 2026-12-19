@@ -14,12 +14,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Doux : encourage. Coach : bouscule (gentiment). */
+@kotlinx.serialization.Serializable
 enum class Tone(val label: String, val pitch: String) {
     DOUX("Doux", "Des propositions, jamais d'ordres. On y va à ton rythme."),
     COACH("Coach", "On te bouscule un peu. Avec le sourire, mais on bouscule."),
 }
 
 /** Express : 5 minutes par jour. Approfondi : 20 à 30 minutes, avec fiche, journal et démontage. */
+@kotlinx.serialization.Serializable
 enum class Mode(val label: String, val pitch: String) {
     EXPRESS("Express", "5 minutes : le défi du jour et un bilan d'une ligne."),
     APPROFONDI("Approfondi", "20 à 30 minutes : en plus, la fiche de la semaine, le journal et le démontage d'un « il faut »."),
@@ -28,6 +30,7 @@ enum class Mode(val label: String, val pitch: String) {
 /** Choisit la formulation selon le ton. */
 fun Tone.pick(doux: String, coach: String) = if (this == Tone.DOUX) doux else coach
 
+@kotlinx.serialization.Serializable
 data class Settings(
     val onboarded: Boolean = false,
     val tone: Tone = Tone.DOUX,

@@ -40,18 +40,19 @@ class TodayViewModel(private val repo: Repo, val day: Long = Days.today()) : Vie
     val celebrate = _celebrate.asStateFlow()
 
     init {
-        viewModelScope.launch { repo.ensureDay(day) }
+        viewModelScope.launch { repo.ensureDay(day); repo.refreshWidget() }
     }
 
-    fun accept(fearBefore: Int?) = viewModelScope.launch { repo.accept(day, fearBefore) }
-    fun done(fearAfter: Int?, feeling: String?) = viewModelScope.launch {
+    private fun act(block: suspend () -> Unit) = viewModelScope.launch { block(); repo.refreshWidget() }
+    fun accept(fearBefore: Int?) = act { repo.accept(day, fearBefore) }
+    fun done(fearAfter: Int?, feeling: String?) = act {
         repo.done(day, fearAfter, feeling)
         _celebrate.value = true
     }
     fun celebrated() { _celebrate.value = false }
-    fun another() = viewModelScope.launch { repo.swap(day) }
-    fun notToday(postpone: Boolean) = viewModelScope.launch { repo.notToday(day, postpone) }
-    fun reopen() = viewModelScope.launch { repo.reopen(day) }
+    fun another() = act { repo.swap(day) }
+    fun notToday(postpone: Boolean) = act { repo.notToday(day, postpone) }
+    fun reopen() = act { repo.reopen(day) }
     fun saveNote(note: String) = viewModelScope.launch { repo.saveNote(day, note) }
 }
 
@@ -90,4 +91,97 @@ class BilanViewModel(private val repo: Repo) : ViewModel() {
     init { viewModelScope.launch { repo.ensureDay(day) } }
 
     fun save(note: String, then: () -> Unit) = viewModelScope.launch { repo.saveNote(day, note); then() }
+}
+
+data class WishWithSteps(val wish: com.discolow.jeveux.data.Wish, val steps: List<com.discolow.jeveux.data.Step>) {
+    val next get() = steps.firstOrNull { it.doneAt == null }
+    val done get() = steps.count { it.doneAt != null }
+}
+
+/** Grandes envies : chacune découpée en 5 à 10 marches, de la plus facile à la plus dure. */
+class WishesViewModel(private val repo: Repo) : ViewModel() {
+    val wishes: StateFlow<List<WishWithSteps>> = kotlinx.coroutines.flow.combine(repo.wishes(), repo.steps()) { w, s ->
+        w.map { wish -> WishWithSteps(wish, s.filter { it.wishId == wish.id }.sortedBy { it.position }) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun add(title: String, then: (Long) -> Unit = {}) = viewModelScope.launch { if (title.isNotBlank()) then(repo.addWish(title)) }
+    fun rename(w: com.discolow.jeveux.data.Wish, title: String) = viewModelScope.launch { repo.renameWish(w, title) }
+    fun delete(id: Long) = viewModelScope.launch { repo.deleteWish(id) }
+    fun addStep(w: WishWithSteps, text: String) = viewModelScope.launch {
+        if (text.isNotBlank()) repo.saveStep(com.discolow.jeveux.data.Step(wishId = w.wish.id, position = w.steps.size, text = text.trim()))
+    }
+    fun toggle(s: com.discolow.jeveux.data.Step) = viewModelScope.launch { repo.saveStep(s.copy(doneAt = if (s.doneAt == null) System.currentTimeMillis() else null)) }
+    fun deleteStep(s: com.discolow.jeveux.data.Step) = viewModelScope.launch { repo.deleteStep(s.id) }
+    fun move(w: WishWithSteps, s: com.discolow.jeveux.data.Step, delta: Int) = viewModelScope.launch {
+        val l = w.steps.toMutableList()
+        val i = l.indexOf(s)
+        val j = (i + delta).coerceIn(0, l.lastIndex)
+        if (i < 0 || i == j) return@launch
+        l.removeAt(i); l.add(j, s)
+        repo.reorder(l)
+    }
+}
+
+/** Cartes « J'ai le droit » : celles de l'appli et les tiennes, tirées au hasard. */
+class RightsViewModel(private val repo: Repo) : ViewModel() {
+    val custom = repo.customRights().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val _card = MutableStateFlow<String?>(null)
+    val card = _card.asStateFlow()
+    private var last: String? = null
+
+    fun draw() {
+        val pool = repo.content.rights + custom.value.map { it.text }
+        val next = pool.filter { it != last }.randomOrNull() ?: return
+        last = next
+        _card.value = next
+    }
+    fun add(text: String) = viewModelScope.launch {
+        val t = text.trim().let {
+            when {
+                it.startsWith("J'ai le droit", ignoreCase = true) || it.startsWith("J’ai le droit", ignoreCase = true) -> it
+                it.startsWith("de ", true) || it.startsWith("d'", true) || it.startsWith("d’", true) || it.startsWith("à ", true) -> "J'ai le droit $it"
+                (it.firstOrNull()?.lowercaseChar() ?: 'x') in "aeiouyhéèêâîô" -> "J'ai le droit d'$it"
+                else -> "J'ai le droit de $it"
+            }
+        }
+        if (text.isNotBlank()) repo.addRight(if (t.endsWith(".")) t else "$t.")
+    }
+    fun delete(id: Long) = viewModelScope.launch { repo.deleteRight(id) }
+}
+
+/** Ma carte des libertés : ce qui a été osé, sans classement ni note. */
+data class Freedom(
+    val challengesDone: Int = 0,
+    val byCategory: Map<com.discolow.jeveux.data.Category, Int> = emptyMap(),
+    val firsts: Int = 0,
+    val ilFautCaught: Int = 0,
+    val ilFautDismantled: Int = 0,
+    val sources: List<Pair<com.discolow.jeveux.data.Source, Int>> = emptyList(),
+    val stepsDone: Int = 0,
+    val fearPairs: Int = 0,
+    val fearBefore: Double = 0.0,
+    val fearAfter: Double = 0.0,
+)
+
+class FreedomViewModel(private val repo: Repo) : ViewModel() {
+    val freedom: StateFlow<Freedom> = kotlinx.coroutines.flow.combine(
+        repo.history(), repo.firsts(), repo.ilFauts(), repo.steps(),
+    ) { days, firsts, ilFauts, steps ->
+        val done = days.filter { it.status == com.discolow.jeveux.data.DayStatus.FAIT }
+        val pairs = days.mapNotNull { d -> d.fearBefore?.let { b -> d.fearAfter?.let { b to it } } }
+        val dismantled = ilFauts.filter { it.dismantled }
+        Freedom(
+            challengesDone = done.size,
+            byCategory = done.mapNotNull { repo.content.challenge(it.challengeId)?.categorie }.groupingBy { it }.eachCount(),
+            firsts = firsts.size,
+            ilFautCaught = ilFauts.size,
+            ilFautDismantled = dismantled.size,
+            sources = dismantled.mapNotNull { i -> i.source?.let { runCatching { com.discolow.jeveux.data.Source.valueOf(it) }.getOrNull() } }
+                .groupingBy { it }.eachCount().toList().sortedByDescending { it.second },
+            stepsDone = steps.count { it.doneAt != null },
+            fearPairs = pairs.size,
+            fearBefore = pairs.map { it.first }.average().takeIf { !it.isNaN() } ?: 0.0,
+            fearAfter = pairs.map { it.second }.average().takeIf { !it.isNaN() } ?: 0.0,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Freedom())
 }

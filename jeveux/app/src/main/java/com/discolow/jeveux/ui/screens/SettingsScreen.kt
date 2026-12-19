@@ -97,6 +97,8 @@ fun SettingsScreen(s: Settings) {
             if (week in 1..Program.WEEKS) SoftButton("Passer en mode libre") { update { it.copy(programStart = 0) } }
         }
 
+        com.discolow.jeveux.ui.components.BackupSection()
+
         SectionTitle("Confidentialité")
         Hint(
             "Tes données sont dans une base chiffrée (SQLCipher) dont la clé est protégée par le téléphone. " +
