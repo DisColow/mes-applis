@@ -49,7 +49,12 @@ jobs:
       - name: Résumé de la release
         run: |
           {
-            echo "## Contenu de cette version"
+            echo "## Je veux $VERSION"
+            echo
+            # Le résumé de la version, tiré de la section « Versions » du README.
+            awk '/^## Versions/{f=1;next} f&&/^- \*\*/{if(n++)exit} f&&n' README.md
+            echo
+            echo "## Dernier changement"
             echo
             git log -1 --format='**%s**%n%n%b' -- . | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by):'
             echo
