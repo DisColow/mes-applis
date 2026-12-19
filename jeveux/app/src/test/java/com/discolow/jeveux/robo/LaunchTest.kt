@@ -39,6 +39,14 @@ class LaunchTest {
         runBlocking { check(repo.currentSettings().programStart == Days.today()) }
     }
 
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.tap() = performSemanticsAction(SemanticsActions.OnClick)
+
+    /** Attend qu'une condition sur la base soit vraie, en laissant tourner le fil principal. */
+    private fun waitDb(cond: suspend () -> Boolean) = rule.waitUntil(5_000) {
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        runBlocking { cond() }
+    }
+
     private fun waitText(t: String) = try {
         rule.waitUntil(5_000) { rule.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() }
     } catch (e: Throwable) {
@@ -54,7 +62,7 @@ class LaunchTest {
         waitText("vient de passer")
         rule.onNode(hasSetTextAction()).performTextInput("Il faut répondre tout de suite")
         rule.onNode(hasSetTextAction()).performImeAction()
-        rule.waitUntil(5_000) { runBlocking { repo.db.ilFaut().list().isNotEmpty() } }
+        waitDb { repo.db.ilFaut().list().isNotEmpty() }
         waitText("Le démonter")
         rule.onNodeWithText("Le démonter").performSemanticsAction(SemanticsActions.OnClick)
         waitText("Qui a dit ça")
@@ -71,5 +79,56 @@ class LaunchTest {
         waitText("Maintenant")
         val saved = runBlocking { repo.db.ilFaut().list().single() }
         check(saved.source == "REGARD" && saved.rewrite == "Je veux répondre quand je suis dispo.") { saved.toString() }
+    }
+
+    @Test
+    fun dailyChallenge() {
+        launch { it.copy(journalOn = true) }
+        waitText("Défi du jour")
+        val before = runBlocking { repo.db.days().list().single() }
+        check(repo.content.challenge(before.challengeId)!!.niveau == 1) { "semaine 1 : niveau 1" }
+        rule.onNodeWithText("Un autre").tap()
+        try {
+            waitDb { repo.db.days().list().single().challengeId != before.challengeId }
+        } catch (e: Throwable) {
+            throw AssertionError("avant $before, après ${runBlocking { repo.db.days().list() }}", e)
+        }
+        rule.onNodeWithText("Je le fais").tap()
+        waitText("ta peur prévue, de 0 à 10")
+        rule.onNodeWithText("7").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Enregistrer").performSemanticsAction(SemanticsActions.OnClick)
+        waitText("C'est fait !")
+        rule.onNodeWithText("C'est fait !").tap()
+        waitText("la peur réelle, sur le moment")
+        rule.onNodeWithText("2").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Enregistrer").performSemanticsAction(SemanticsActions.OnClick)
+        waitText("surestimé de 5 points")
+        val after = runBlocking { repo.db.days().list().single() }
+        check(after.status == com.discolow.jeveux.data.DayStatus.FAIT && after.fearBefore == 7 && after.fearAfter == 2) { after.toString() }
+    }
+
+    @Test
+    fun notTodayKeepsForTomorrow() {
+        launch()
+        waitText("Défi du jour")
+        rule.onNodeWithText("Pas aujourd'hui").tap()
+        waitText("Le garder pour demain")
+        rule.onNodeWithText("Le garder pour demain").performSemanticsAction(SemanticsActions.OnClick)
+        waitText("Gardé pour demain")
+        val today = runBlocking { repo.db.days().list().single() }
+        val tomorrow = runBlocking { repo.ensureDay(today.day + 1) }
+        check(tomorrow.challengeId == today.challengeId)
+    }
+
+    @Test
+    fun firstTimes() {
+        launch()
+        waitText("Premières fois")
+        rule.onNodeWithText("Premières fois").tap()
+        waitText("Besoin d'idées")
+        rule.onNode(hasSetTextAction()).performTextInput("Goûté du durian")
+        rule.onNodeWithText("Ajouter").tap()
+        waitText("première fois notée")
+        check(runBlocking { repo.db.firsts().list().single().text } == "Goûté du durian")
     }
 }

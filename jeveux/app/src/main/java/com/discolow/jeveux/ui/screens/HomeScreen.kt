@@ -4,10 +4,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Edit
+import com.discolow.jeveux.ui.vm.TodayViewModel
+import com.discolow.jeveux.ui.vm.repoViewModel
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import com.discolow.jeveux.ui.components.Confetti
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -39,14 +46,20 @@ fun HomeScreen(s: Settings) {
     val repo = LocalContext.current.repo
     val today = Days.today()
     val week = Program.week(s.programStart, today)
+    val vm = repoViewModel { TodayViewModel(it) }
+    val t by vm.today.collectAsStateWithLifecycle()
+    val celebrate by vm.celebrate.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize()) {
     JvScaffold(
         "Je veux", back = false,
         actions = { IconButton(onClick = { a.navigate(Routes.SETTINGS) }) { Icon(Icons.Rounded.Settings, "Réglages") } },
     ) {
         Text(Days.label(today).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, color = Jv.Coral)
         Text(greeting(s), style = MaterialTheme.typography.headlineMedium)
+        t?.let { TodayCard(vm, it, s) }
         WeekCard(week, s)
-        val ilFauts by repo.ilFauts().collectAsStateWithLifecycle(emptyList())
+        val firsts by remember { repo.firsts() }.collectAsStateWithLifecycle(emptyList())
+        val ilFauts by remember { repo.ilFauts() }.collectAsStateWithLifecycle(emptyList())
         val toDismantle = ilFauts.count { !it.dismantled }
         Tiles(
             listOf(
@@ -59,8 +72,15 @@ fun HomeScreen(s: Settings) {
                     },
                     Jv.Violet, Jv.VioletLight, Routes.ILFAUTS,
                 ),
+                TileSpec(
+                    Icons.Rounded.AutoAwesome, "Premières fois",
+                    if (firsts.isEmpty()) "Des idées pour casser la routine" else "${firsts.size} au compteur",
+                    Jv.Turquoise, Jv.TurquoiseLight, Routes.FIRSTS,
+                ),
             )
         )
+    }
+    if (celebrate) Confetti(onEnd = vm::celebrated)
     }
 }
 

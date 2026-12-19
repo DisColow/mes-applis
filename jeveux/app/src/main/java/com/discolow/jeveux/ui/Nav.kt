@@ -12,6 +12,7 @@ import com.discolow.jeveux.data.Settings
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.discolow.jeveux.ui.screens.DismantleScreen
+import com.discolow.jeveux.ui.screens.FirstsScreen
 import com.discolow.jeveux.ui.screens.HomeScreen
 import com.discolow.jeveux.ui.screens.IlFautsScreen
 import com.discolow.jeveux.ui.screens.SettingsScreen
@@ -23,6 +24,7 @@ object Routes {
     const val TALK = "talk"
     const val CAPTURE = "capture"
     const val ILFAUTS = "ilfauts"
+    const val FIRSTS = "firsts"
     const val DISMANTLE = "dismantle/{id}"
     fun dismantle(id: Long) = "dismantle/$id"
 }
@@ -40,6 +42,7 @@ fun JvNavHost(nav: NavHostController, s: Settings) {
         composable(Routes.SETTINGS) { SettingsScreen(s) }
         composable(Routes.TALK) { TalkScreen() }
         composable(Routes.ILFAUTS) { IlFautsScreen(s) }
+        composable(Routes.FIRSTS) { FirstsScreen(s) }
         composable(Routes.DISMANTLE, listOf(navArgument("id") { type = NavType.LongType })) {
             DismantleScreen(it.arguments?.getLong("id") ?: 0, s)
         }

@@ -1,1 +1,254 @@
-{"types":[{"id":"lieu","label":"Nouveau lieu"}],"idees":[]}
+{
+ "types": [
+  {
+   "id": "lieu",
+   "label": "Nouveau lieu"
+  },
+  {
+   "id": "activite",
+   "label": "Nouvelle activité"
+  },
+  {
+   "id": "plat",
+   "label": "Nouveau plat"
+  },
+  {
+   "id": "trajet",
+   "label": "Nouveau trajet"
+  },
+  {
+   "id": "autre",
+   "label": "Autre"
+  }
+ ],
+ "idees": [
+  {
+   "type": "lieu",
+   "texte": "Un parc où tu n'es jamais allé·e"
+  },
+  {
+   "type": "lieu",
+   "texte": "Le café d'en face, celui où tu n'entres jamais"
+  },
+  {
+   "type": "lieu",
+   "texte": "Une médiathèque ou une bibliothèque"
+  },
+  {
+   "type": "lieu",
+   "texte": "Un marché d'un autre quartier"
+  },
+  {
+   "type": "lieu",
+   "texte": "Un musée gratuit près de chez toi"
+  },
+  {
+   "type": "lieu",
+   "texte": "Une boutique de seconde main"
+  },
+  {
+   "type": "lieu",
+   "texte": "Une librairie indépendante"
+  },
+  {
+   "type": "lieu",
+   "texte": "Un point de vue en hauteur sur ta ville"
+  },
+  {
+   "type": "lieu",
+   "texte": "Un lieu de culte ou un monument à visiter (même sans y croire)"
+  },
+  {
+   "type": "lieu",
+   "texte": "Une épicerie d'une cuisine du monde"
+  },
+  {
+   "type": "lieu",
+   "texte": "Le bout de la ligne de bus ou de tram"
+  },
+  {
+   "type": "lieu",
+   "texte": "Une salle d'escalade, juste pour regarder ou essayer"
+  },
+  {
+   "type": "lieu",
+   "texte": "Un jardin partagé ou botanique"
+  },
+  {
+   "type": "lieu",
+   "texte": "Une galerie d'art"
+  },
+  {
+   "type": "lieu",
+   "texte": "Une ville voisine que tu traverses sans t'arrêter"
+  },
+  {
+   "type": "activite",
+   "texte": "Un cours d'essai (danse, yoga, boxe, n'importe quoi)"
+  },
+  {
+   "type": "activite",
+   "texte": "Un atelier de cuisine, de poterie ou de couture"
+  },
+  {
+   "type": "activite",
+   "texte": "Un jeu de société inconnu"
+  },
+  {
+   "type": "activite",
+   "texte": "Un karaoké"
+  },
+  {
+   "type": "activite",
+   "texte": "Une séance de cinéma en VO d'un pays inconnu"
+  },
+  {
+   "type": "activite",
+   "texte": "Un escape game"
+  },
+  {
+   "type": "activite",
+   "texte": "Une balade guidée de ta ville"
+  },
+  {
+   "type": "activite",
+   "texte": "Un concert d'un genre que tu n'écoutes jamais"
+  },
+  {
+   "type": "activite",
+   "texte": "Une soirée jeux ou quiz dans un bar"
+  },
+  {
+   "type": "activite",
+   "texte": "Un tuto vidéo pour apprendre un truc manuel"
+  },
+  {
+   "type": "activite",
+   "texte": "Du bénévolat pour une matinée"
+  },
+  {
+   "type": "activite",
+   "texte": "Une piscine ou un lac où tu ne nages jamais"
+  },
+  {
+   "type": "activite",
+   "texte": "Écrire une page, à la main, juste pour toi"
+  },
+  {
+   "type": "activite",
+   "texte": "Un podcast sur un sujet totalement inconnu"
+  },
+  {
+   "type": "activite",
+   "texte": "Un sport collectif en mode découverte"
+  },
+  {
+   "type": "plat",
+   "texte": "Un fruit que tu n'as jamais goûté"
+  },
+  {
+   "type": "plat",
+   "texte": "Un plat d'une cuisine du monde inconnue"
+  },
+  {
+   "type": "plat",
+   "texte": "Une boisson au nom imprononçable"
+  },
+  {
+   "type": "plat",
+   "texte": "Une recette avec un ingrédient jamais utilisé"
+  },
+  {
+   "type": "plat",
+   "texte": "Un dessert d'un autre pays"
+  },
+  {
+   "type": "plat",
+   "texte": "Le plat du jour, sans lire la description"
+  },
+  {
+   "type": "plat",
+   "texte": "Une épice inconnue dans un plat habituel"
+  },
+  {
+   "type": "plat",
+   "texte": "Un petit-déjeuner salé (ou sucré, si tu manges salé)"
+  },
+  {
+   "type": "plat",
+   "texte": "Un légume que tu évites depuis l'enfance"
+  },
+  {
+   "type": "plat",
+   "texte": "Un fromage ou une spécialité d'une autre région"
+  },
+  {
+   "type": "plat",
+   "texte": "Une soupe froide"
+  },
+  {
+   "type": "plat",
+   "texte": "Un pain différent de d'habitude"
+  },
+  {
+   "type": "plat",
+   "texte": "Le plat le plus étrange de la carte"
+  },
+  {
+   "type": "plat",
+   "texte": "Une recette d'un pays tiré au hasard"
+  },
+  {
+   "type": "plat",
+   "texte": "Un thé ou une infusion jamais essayée"
+  },
+  {
+   "type": "trajet",
+   "texte": "Rentrer par une autre rue"
+  },
+  {
+   "type": "trajet",
+   "texte": "Descendre un arrêt plus tôt et finir à pied"
+  },
+  {
+   "type": "trajet",
+   "texte": "Prendre le vélo au lieu de la voiture ou du bus"
+  },
+  {
+   "type": "trajet",
+   "texte": "Faire un détour par un quartier inconnu"
+  },
+  {
+   "type": "trajet",
+   "texte": "Partir 10 minutes plus tôt et flâner"
+  },
+  {
+   "type": "trajet",
+   "texte": "Prendre l'escalier au lieu de l'ascenseur, en observant"
+  },
+  {
+   "type": "trajet",
+   "texte": "Un trajet sans GPS, au feeling"
+  },
+  {
+   "type": "trajet",
+   "texte": "Suivre une rue juste parce qu'elle est jolie"
+  },
+  {
+   "type": "trajet",
+   "texte": "Prendre un bus dont tu ne connais pas le trajet, pour deux arrêts"
+  },
+  {
+   "type": "trajet",
+   "texte": "Faire le trajet habituel dans l'autre sens (en boucle)"
+  },
+  {
+   "type": "trajet",
+   "texte": "Traverser un parc au lieu de le contourner"
+  },
+  {
+   "type": "trajet",
+   "texte": "Marcher sans écouteurs pour une fois"
+  }
+ ]
+}

@@ -1,1 +1,1159 @@
-{"defis":[{"id":"d001","niveau":1,"categorie":"plaisir","doux":"Bois un verre d’eau lentement.","coach":"Un verre d’eau. Lentement."}]}
+{
+ "defis": [
+  {
+   "id": "pf01",
+   "niveau": 1,
+   "categorie": "premiere_fois",
+   "doux": "Prends un chemin différent pour un trajet que tu fais souvent, même juste une rue.",
+   "coach": "Ton trajet habituel ? Interdit aujourd'hui. Change au moins une rue."
+  },
+  {
+   "id": "pf02",
+   "niveau": 1,
+   "categorie": "premiere_fois",
+   "doux": "Goûte un fruit ou un légume que tu n'as jamais mangé (ou pas depuis l'enfance).",
+   "coach": "Un fruit ou un légume inconnu au bataillon. Tu goûtes, tu juges après."
+  },
+  {
+   "id": "pf03",
+   "niveau": 1,
+   "categorie": "premiere_fois",
+   "doux": "Écoute un album entier d'un style musical que tu n'écoutes jamais.",
+   "coach": "Un style de musique que tu snobes : un album entier. Oui, jusqu'au bout."
+  },
+  {
+   "id": "pf04",
+   "niveau": 1,
+   "categorie": "premiere_fois",
+   "doux": "Assieds-toi à une autre place que d'habitude : à table, dans les transports, au travail.",
+   "coach": "Ta place habituelle ? Squatte-en une autre aujourd'hui."
+  },
+  {
+   "id": "pf05",
+   "niveau": 1,
+   "categorie": "premiere_fois",
+   "doux": "Essaie une boisson que tu n'as jamais commandée.",
+   "coach": "Commande une boisson dont tu ne sais même pas prononcer le nom."
+  },
+  {
+   "id": "pf06",
+   "niveau": 1,
+   "categorie": "premiere_fois",
+   "doux": "Lis un article sur un sujet dont tu ne connais absolument rien.",
+   "coach": "Un sujet qui ne t'intéresse pas du tout : un article dessus. Surprise possible."
+  },
+  {
+   "id": "pf07",
+   "niveau": 1,
+   "categorie": "premiere_fois",
+   "doux": "Fais un geste du quotidien de l'autre main, juste quelques minutes.",
+   "coach": "Brosse-toi les dents de l'autre main. Ton cerveau va adorer (ou pas)."
+  },
+  {
+   "id": "pf08",
+   "niveau": 1,
+   "categorie": "premiere_fois",
+   "doux": "Regarde un film ou une série d'un pays dont tu n'as jamais rien vu.",
+   "coach": "Un film d'un pays dont tu ne connais aucun film. Ce soir."
+  },
+  {
+   "id": "pf09",
+   "niveau": 2,
+   "categorie": "premiere_fois",
+   "doux": "Entre dans une boutique devant laquelle tu passes sans jamais t'arrêter.",
+   "coach": "Cette boutique devant laquelle tu passes depuis des mois : entre. Juste pour voir."
+  },
+  {
+   "id": "pf10",
+   "niveau": 2,
+   "categorie": "premiere_fois",
+   "doux": "Cuisine une recette que tu n'as jamais faite, même très simple.",
+   "coach": "Une recette jamais tentée. Si c'est raté, tu auras une anecdote."
+  },
+  {
+   "id": "pf11",
+   "niveau": 2,
+   "categorie": "premiere_fois",
+   "doux": "Va marcher 20 minutes dans un quartier que tu ne connais pas.",
+   "coach": "Un quartier inconnu, 20 minutes de marche, zéro GPS si possible."
+  },
+  {
+   "id": "pf12",
+   "niveau": 2,
+   "categorie": "premiere_fois",
+   "doux": "Goûte un plat d'une cuisine que tu n'as jamais essayée.",
+   "coach": "Une cuisine du monde jamais testée. Choisis au hasard sur la carte."
+  },
+  {
+   "id": "pf13",
+   "niveau": 2,
+   "categorie": "premiere_fois",
+   "doux": "Visite un musée, une expo ou une médiathèque où tu n'as jamais mis les pieds.",
+   "coach": "Un musée, une expo, une médiathèque inconnue. Ce week-end, pas « un jour »."
+  },
+  {
+   "id": "pf14",
+   "niveau": 2,
+   "categorie": "premiere_fois",
+   "doux": "Cherche une séance découverte (sport, art, atelier) et inscris-toi.",
+   "coach": "Trouve une séance découverte, n'importe laquelle, et inscris-toi. Maintenant."
+  },
+  {
+   "id": "pf15",
+   "niveau": 2,
+   "categorie": "premiere_fois",
+   "doux": "Fais un trajet habituel avec un autre moyen de transport.",
+   "coach": "Change de moyen de transport pour un trajet habituel. Aventure garantie (petite)."
+  },
+  {
+   "id": "pf16",
+   "niveau": 2,
+   "categorie": "premiere_fois",
+   "doux": "Achète un ingrédient que tu n'as jamais utilisé et trouve quoi en faire.",
+   "coach": "Un ingrédient mystère au supermarché. Débrouille-toi avec."
+  },
+  {
+   "id": "pf17",
+   "niveau": 3,
+   "categorie": "premiere_fois",
+   "doux": "Va voir un spectacle, un concert ou un match d'un genre que tu ne connais pas.",
+   "coach": "Un spectacle d'un genre que tu n'as jamais vu. Tu réserves, c'est fait."
+  },
+  {
+   "id": "pf18",
+   "niveau": 3,
+   "categorie": "premiere_fois",
+   "doux": "Passe une demi-journée dans une ville ou un village proche que tu ne connais pas.",
+   "coach": "Une ville proche que tu ne connais pas. Une demi-journée. Vas-y."
+  },
+  {
+   "id": "pf19",
+   "niveau": 3,
+   "categorie": "premiere_fois",
+   "doux": "Essaie un sport ou une activité physique que tu n'as jamais pratiqué.",
+   "coach": "Un sport jamais pratiqué. Ridicule ? Parfait, c'est le but."
+  },
+  {
+   "id": "pf20",
+   "niveau": 3,
+   "categorie": "premiere_fois",
+   "doux": "Prends un repas au restaurant ou au café sans compagnie, et sans écran.",
+   "coach": "Restaurant, toi, et personne d'autre. Sans téléphone pour te cacher derrière."
+  },
+  {
+   "id": "pf21",
+   "niveau": 3,
+   "categorie": "premiere_fois",
+   "doux": "Va à un événement local (marché, fête de quartier, conférence) où tu ne connais personne.",
+   "coach": "Un événement où tu ne connais personne. Tu y vas, tu restes au moins 30 minutes."
+  },
+  {
+   "id": "pf22",
+   "niveau": 3,
+   "categorie": "premiere_fois",
+   "doux": "Apprends un truc concret en une soirée (un tour de cartes, un accord, un nœud) et montre-le à quelqu'un.",
+   "coach": "Apprends un truc en une soirée et montre-le à quelqu'un. Le montrer, c'est ça le défi."
+  },
+  {
+   "id": "pf23",
+   "niveau": 3,
+   "categorie": "premiere_fois",
+   "doux": "Réserve une séance d'essai d'une activité régulière qui te tente.",
+   "coach": "Une activité régulière qui te tente : séance d'essai réservée cette semaine."
+  },
+  {
+   "id": "pf24",
+   "niveau": 4,
+   "categorie": "premiere_fois",
+   "doux": "Pars une journée quelque part sans rien prévoir d'autre que le trajet.",
+   "coach": "Une journée sans programme. Un train ou un bus, et tu improvises."
+  },
+  {
+   "id": "pf25",
+   "niveau": 4,
+   "categorie": "premiere_fois",
+   "doux": "Va à un concert ou à un spectacle sans personne pour t'accompagner.",
+   "coach": "Un concert en solo. Personne pour te tenir compagnie, et c'est très bien comme ça."
+  },
+  {
+   "id": "pf26",
+   "niveau": 4,
+   "categorie": "premiere_fois",
+   "doux": "Essaie, dans un cadre encadré, une activité qui t'impressionne un peu (escalade en salle, impro, chant).",
+   "coach": "Une activité qui te fait un peu peur, version encadrée : escalade en salle, impro, chant… Choisis."
+  },
+  {
+   "id": "pf27",
+   "niveau": 4,
+   "categorie": "premiere_fois",
+   "doux": "Dors une nuit ailleurs que chez toi, dans un endroit que tu ne connais pas.",
+   "coach": "Une nuit dans un endroit inconnu. Ton lit survivra à ton absence."
+  },
+  {
+   "id": "pf28",
+   "niveau": 4,
+   "categorie": "premiere_fois",
+   "doux": "Essaie une fois une chose que tu as toujours classée « pas pour moi ».",
+   "coach": "Ce truc « pas pour toi » ? Une fois. Une seule. Après, tu jugeras."
+  },
+  {
+   "id": "pf29",
+   "niveau": 4,
+   "categorie": "premiere_fois",
+   "doux": "Change complètement l'ordre de ta routine du matin, pour une journée.",
+   "coach": "Demain matin, tout dans un autre ordre. Rien ne sera à sa place, toi compris."
+  },
+  {
+   "id": "pf30",
+   "niveau": 5,
+   "categorie": "premiere_fois",
+   "doux": "Pars deux jours en solo dans un endroit que tu ne connais pas.",
+   "coach": "Deux jours en solo, destination inconnue. Ta seule compagnie : toi. Elle est bien."
+  },
+  {
+   "id": "pf31",
+   "niveau": 5,
+   "categorie": "premiere_fois",
+   "doux": "Monte sur une scène ouverte (micro ouvert, karaoké, impro) et fais ton passage.",
+   "coach": "Scène ouverte, karaoké, impro : tu montes. Trois minutes, c'est tout."
+  },
+  {
+   "id": "pf32",
+   "niveau": 5,
+   "categorie": "premiere_fois",
+   "doux": "Inscris-toi à quelque chose dont tu as envie depuis longtemps et qui te fait vraiment peur.",
+   "coach": "Ce truc qui te fait envie ET peur depuis des années : inscription aujourd'hui."
+  },
+  {
+   "id": "pf33",
+   "niveau": 5,
+   "categorie": "premiere_fois",
+   "doux": "Passe une journée entière à accepter toutes les propositions raisonnables qu'on te fait.",
+   "coach": "Journée « oui » : toute proposition raisonnable, tu acceptes. Bilan ce soir."
+  },
+  {
+   "id": "es01",
+   "niveau": 1,
+   "categorie": "envie_spontanee",
+   "doux": "Là, maintenant : qu'est-ce qui te ferait envie en 2 minutes ? Fais-le.",
+   "coach": "Envie de quoi, là, tout de suite ? Tu as 2 minutes. Go."
+  },
+  {
+   "id": "es02",
+   "niveau": 1,
+   "categorie": "envie_spontanee",
+   "doux": "Au prochain repas, mange ce dont tu as envie, pas ce qui « serait bien ».",
+   "coach": "Prochain repas : ce qui te fait envie. Pas ce qui est raisonnable."
+  },
+  {
+   "id": "es03",
+   "niveau": 1,
+   "categorie": "envie_spontanee",
+   "doux": "Mets une chanson que tu adores et écoute-la sans rien faire d'autre.",
+   "coach": "Ta chanson préférée. Fort. Sans rien faire d'autre."
+  },
+  {
+   "id": "es04",
+   "niveau": 1,
+   "categorie": "envie_spontanee",
+   "doux": "Mets le vêtement que tu gardes « pour une occasion ».",
+   "coach": "Le vêtement gardé « pour une occasion » : l'occasion, c'est aujourd'hui."
+  },
+  {
+   "id": "es05",
+   "niveau": 1,
+   "categorie": "envie_spontanee",
+   "doux": "Fais une pause au moment où tu en as envie, pas quand tu l'as « méritée ».",
+   "coach": "Pause. Maintenant. Pas besoin de la mériter."
+  },
+  {
+   "id": "es06",
+   "niveau": 1,
+   "categorie": "envie_spontanee",
+   "doux": "Sors marcher 10 minutes, sans but, juste parce que.",
+   "coach": "10 minutes dehors, sans raison valable. C'est justement l'idée."
+  },
+  {
+   "id": "es07",
+   "niveau": 1,
+   "categorie": "envie_spontanee",
+   "doux": "Offre-toi un petit plaisir à moins de 5 €, sans te justifier.",
+   "coach": "Un petit plaisir à moins de 5 €. Sans te justifier, même dans ta tête."
+  },
+  {
+   "id": "es08",
+   "niveau": 1,
+   "categorie": "envie_spontanee",
+   "doux": "Pour chaque petit choix du jour (boisson, chemin, musique), demande-toi ce que toi, tu préfères.",
+   "coach": "Tous les petits choix du jour : ce que TOI tu préfères. Pas l'option par défaut."
+  },
+  {
+   "id": "es09",
+   "niveau": 2,
+   "categorie": "envie_spontanee",
+   "doux": "Annule un truc facultatif qui ne te dit rien, et fais autre chose à la place.",
+   "coach": "Un truc facultatif qui te gave ? Annulé. Remplace-le par ce que tu veux."
+  },
+  {
+   "id": "es10",
+   "niveau": 2,
+   "categorie": "envie_spontanee",
+   "doux": "Prends une douche interminable ou fais une sieste en pleine journée, si tu en as envie.",
+   "coach": "Sieste en plein jour ou douche interminable. Ton choix, ton droit."
+  },
+  {
+   "id": "es11",
+   "niveau": 2,
+   "categorie": "envie_spontanee",
+   "doux": "Modifie un plan prévu pour suivre une envie du moment.",
+   "coach": "Ton programme de ce soir : modifie-le pour une envie du moment."
+  },
+  {
+   "id": "es12",
+   "niveau": 2,
+   "categorie": "envie_spontanee",
+   "doux": "Une envie que tu repousses depuis des semaines : fais-en une version de 15 minutes.",
+   "coach": "Cette envie que tu repousses : version 15 minutes, aujourd'hui."
+  },
+  {
+   "id": "es13",
+   "niveau": 2,
+   "categorie": "envie_spontanee",
+   "doux": "Prends un repas dans un endroit inhabituel : dehors, par terre, sur le balcon.",
+   "coach": "Repas dans un lieu improbable. Pique-nique dans le salon autorisé."
+  },
+  {
+   "id": "es14",
+   "niveau": 2,
+   "categorie": "envie_spontanee",
+   "doux": "Ressors un objet, un jeu ou une passion oubliée et passe 20 minutes avec.",
+   "coach": "Le truc que tu adorais et qui prend la poussière : 20 minutes avec, aujourd'hui."
+  },
+  {
+   "id": "es15",
+   "niveau": 2,
+   "categorie": "envie_spontanee",
+   "doux": "Décide d'une sortie le jour même, sans l'avoir prévue.",
+   "coach": "Sortie décidée le jour même. Pas de planning, pas de comparatif."
+  },
+  {
+   "id": "es16",
+   "niveau": 2,
+   "categorie": "envie_spontanee",
+   "doux": "Change un coin de chez toi juste parce que l'envie te prend.",
+   "coach": "Bouge un meuble, change une déco, juste parce que. Chez toi, tes règles."
+  },
+  {
+   "id": "es17",
+   "niveau": 3,
+   "categorie": "envie_spontanee",
+   "doux": "Garde une demi-journée libre et fais uniquement ce qui te fait envie sur le moment.",
+   "coach": "Une demi-journée sans programme. Tu suis tes envies, une par une."
+  },
+  {
+   "id": "es18",
+   "niveau": 3,
+   "categorie": "envie_spontanee",
+   "doux": "Dis à quelqu'un « J'aurais envie de… » et termine la phrase.",
+   "coach": "Dis à quelqu'un « J'ai envie de… » et finis la phrase. Sans t'excuser."
+  },
+  {
+   "id": "es19",
+   "niveau": 3,
+   "categorie": "envie_spontanee",
+   "doux": "Fais quelque chose que tu juges « pas de ton âge ».",
+   "coach": "Un truc « pas de ton âge ». Balançoire, déguisement, dessin animé : l'âge, c'est un chiffre."
+  },
+  {
+   "id": "es20",
+   "niveau": 3,
+   "categorie": "envie_spontanee",
+   "doux": "Fais la première étape d'un projet perso dont tu as envie, même sans savoir où il mène.",
+   "coach": "Ce projet perso qui te trotte dans la tête : première étape aujourd'hui."
+  },
+  {
+   "id": "es21",
+   "niveau": 3,
+   "categorie": "envie_spontanee",
+   "doux": "Prends un billet pour quelque chose qui te fait envie, sans attendre une meilleure occasion.",
+   "coach": "Un billet pour un truc qui te tente. Pas « un jour ». Maintenant."
+  },
+  {
+   "id": "es22",
+   "niveau": 3,
+   "categorie": "envie_spontanee",
+   "doux": "Change quelque chose à ton apparence dont tu as envie depuis longtemps.",
+   "coach": "Coupe, couleur, style : la petite envie de changement, tu la réalises."
+  },
+  {
+   "id": "es23",
+   "niveau": 3,
+   "categorie": "envie_spontanee",
+   "doux": "Passe une soirée à faire exactement ce que tu veux, sans chercher à être utile.",
+   "coach": "Soirée 100 % envies, 0 % utile. Et sans culpabilité, c'est dans le contrat."
+  },
+  {
+   "id": "es24",
+   "niveau": 4,
+   "categorie": "envie_spontanee",
+   "doux": "Offre-toi une journée entière sans obligation, posée exprès pour toi.",
+   "coach": "Une journée entière pour toi. Posée exprès. Pas de raison à donner."
+  },
+  {
+   "id": "es25",
+   "niveau": 4,
+   "categorie": "envie_spontanee",
+   "doux": "Lance-toi dans une envie que tu t'interdis parce que « ce n'est pas sérieux ».",
+   "coach": "Ce truc « pas sérieux » que tu t'interdis : fais-le pour de vrai."
+  },
+  {
+   "id": "es26",
+   "niveau": 4,
+   "categorie": "envie_spontanee",
+   "doux": "Propose à quelqu'un une sortie improvisée, pour le jour même.",
+   "coach": "Propose une sortie pour aujourd'hui même. Improvisation totale."
+  },
+  {
+   "id": "es27",
+   "niveau": 4,
+   "categorie": "envie_spontanee",
+   "doux": "Accorde-toi une envie que tu juges « superflue », dans la limite de ton budget.",
+   "coach": "Une envie « superflue », dans ton budget. Le superflu, c'est souvent l'essentiel."
+  },
+  {
+   "id": "es28",
+   "niveau": 4,
+   "categorie": "envie_spontanee",
+   "doux": "Offre-toi ce que tu offrirais à quelqu'un d'autre : un gâteau, une sortie, un cadeau.",
+   "coach": "Le cadeau que tu ferais à quelqu'un d'autre : offre-le-toi."
+  },
+  {
+   "id": "es29",
+   "niveau": 4,
+   "categorie": "envie_spontanee",
+   "doux": "Suis une envie qui pourrait étonner ton entourage.",
+   "coach": "Fais un truc qui va étonner ton entourage. Leur étonnement, c'est leur affaire."
+  },
+  {
+   "id": "es30",
+   "niveau": 5,
+   "categorie": "envie_spontanee",
+   "doux": "Réalise cette semaine une envie que tu repousses depuis des années, même en version réduite.",
+   "coach": "L'envie qui traîne depuis des années : cette semaine, en vrai, même en petit."
+  },
+  {
+   "id": "es31",
+   "niveau": 5,
+   "categorie": "envie_spontanee",
+   "doux": "Pars sur un coup de tête vers une destination choisie le matin même.",
+   "coach": "Destination choisie le matin même. Tu pars. Point."
+  },
+  {
+   "id": "es32",
+   "niveau": 5,
+   "categorie": "envie_spontanee",
+   "doux": "Confie à quelqu'un qui compte une envie importante que tu gardais pour toi.",
+   "coach": "Cette envie importante que tu caches : annonce-la à quelqu'un qui compte."
+  },
+  {
+   "id": "es33",
+   "niveau": 5,
+   "categorie": "envie_spontanee",
+   "doux": "Fais un choix important selon ce que tu veux, pas selon ce qu'on attend de toi.",
+   "coach": "Un choix qui compte : tu le fais selon ton envie, pas selon les attentes."
+  },
+  {
+   "id": "di01",
+   "niveau": 1,
+   "categorie": "droit_imparfait",
+   "doux": "Envoie un message sans le relire trois fois.",
+   "coach": "Envoie un message sans le relire. Les fautes prouvent qu'un humain l'a écrit."
+  },
+  {
+   "id": "di02",
+   "niveau": 1,
+   "categorie": "droit_imparfait",
+   "doux": "Sors avec une tenue pas parfaitement assortie.",
+   "coach": "Chaussettes dépareillées aujourd'hui. Personne ne va appeler la police."
+  },
+  {
+   "id": "di03",
+   "niveau": 1,
+   "categorie": "droit_imparfait",
+   "doux": "Laisse un truc pas rangé jusqu'à demain.",
+   "coach": "Un truc en vrac jusqu'à demain. Exprès. Le monde tiendra."
+  },
+  {
+   "id": "di04",
+   "niveau": 1,
+   "categorie": "droit_imparfait",
+   "doux": "Dis « je ne sais pas » au lieu d'inventer une réponse.",
+   "coach": "« Je ne sais pas. » Quatre mots, zéro honte. Place-les aujourd'hui."
+  },
+  {
+   "id": "di05",
+   "niveau": 1,
+   "categorie": "droit_imparfait",
+   "doux": "Fais un dessin rapide, même moche, et garde-le.",
+   "coach": "Un dessin en 2 minutes, volontairement raté. Bonus si tu le montres."
+  },
+  {
+   "id": "di06",
+   "niveau": 1,
+   "categorie": "droit_imparfait",
+   "doux": "Accepte un compliment par un simple « merci », sans le minimiser.",
+   "coach": "Un compliment ? « Merci. » Point. Pas de « oh, c'est rien »."
+  },
+  {
+   "id": "di07",
+   "niveau": 1,
+   "categorie": "droit_imparfait",
+   "doux": "Arrête une tâche à 80 % au lieu de la peaufiner.",
+   "coach": "Une tâche à 80 % et stop. Les 20 % restants, personne ne les verra."
+  },
+  {
+   "id": "di08",
+   "niveau": 1,
+   "categorie": "droit_imparfait",
+   "doux": "Chante à voix haute chez toi, même faux.",
+   "coach": "Chante faux, fort, chez toi. Les voisins ont entendu pire."
+  },
+  {
+   "id": "di09",
+   "niveau": 2,
+   "categorie": "droit_imparfait",
+   "doux": "Reconnais une petite erreur en une phrase, sans te justifier.",
+   "coach": "Admets une erreur en une phrase. Sans plaidoirie."
+  },
+  {
+   "id": "di10",
+   "niveau": 2,
+   "categorie": "droit_imparfait",
+   "doux": "Pose une question que tu as peur de trouver bête.",
+   "coach": "La question « bête » que tu n'oses pas poser : pose-la. Elle ne l'est probablement pas."
+  },
+  {
+   "id": "di11",
+   "niveau": 2,
+   "categorie": "droit_imparfait",
+   "doux": "Sors sans un de tes rituels « obligatoires » (coiffure, tenue, accessoire).",
+   "coach": "Sors sans un de tes rituels « obligatoires ». Personne ne remarquera rien, promis."
+  },
+  {
+   "id": "di12",
+   "niveau": 2,
+   "categorie": "droit_imparfait",
+   "doux": "Montre à quelqu'un quelque chose que tu as fait sans le perfectionner (photo, texte, plat).",
+   "coach": "Montre un truc imparfait que tu as fait. Une photo floue compte."
+  },
+  {
+   "id": "di13",
+   "niveau": 2,
+   "categorie": "droit_imparfait",
+   "doux": "Fais une tâche lentement, exprès, alors que tu as l'habitude de te presser.",
+   "coach": "Ralentis. Une tâche à vitesse escargot, exprès."
+  },
+  {
+   "id": "di14",
+   "niveau": 2,
+   "categorie": "droit_imparfait",
+   "doux": "Laisse quelqu'un faire une chose à sa façon, même si tu l'aurais faite autrement.",
+   "coach": "Quelqu'un fait un truc « mal » ? Laisse faire. Sa façon marche aussi."
+  },
+  {
+   "id": "di15",
+   "niveau": 2,
+   "categorie": "droit_imparfait",
+   "doux": "Sors faire une course en mode « pas présentable » à ton goût.",
+   "coach": "Sors en mode « pas présentable ». Personne ne te regarde autant que tu le crois."
+  },
+  {
+   "id": "di16",
+   "niveau": 2,
+   "categorie": "droit_imparfait",
+   "doux": "Perds exprès une partie sans enjeu (jeu, pari) et observe ce que ça fait.",
+   "coach": "Perds exprès une partie sans enjeu. Observe : il ne se passe rien."
+  },
+  {
+   "id": "di17",
+   "niveau": 3,
+   "categorie": "droit_imparfait",
+   "doux": "Laisse un message non urgent sans réponse jusqu'à demain.",
+   "coach": "Ce message urgent-pas-urgent : il attend demain. Toi, tu vis."
+  },
+  {
+   "id": "di18",
+   "niveau": 3,
+   "categorie": "droit_imparfait",
+   "doux": "Quand on te demande comment tu vas, réponds honnêtement, même si ce n'est pas « ça va ».",
+   "coach": "« Ça va ? » « Non, je suis à plat. » Essaie la vérité, pour voir."
+  },
+  {
+   "id": "di19",
+   "niveau": 3,
+   "categorie": "droit_imparfait",
+   "doux": "Montre un travail pas fini à quelqu'un et demande son avis.",
+   "coach": "Un travail pas fini, montré tel quel. Demande un avis. Survie garantie."
+  },
+  {
+   "id": "di20",
+   "niveau": 3,
+   "categorie": "droit_imparfait",
+   "doux": "Prends la parole sans avoir préparé ta phrase parfaite.",
+   "coach": "Parle sans répéter ta phrase dans ta tête. Improvise. Ça passe."
+  },
+  {
+   "id": "di21",
+   "niveau": 3,
+   "categorie": "droit_imparfait",
+   "doux": "Laisse tomber une tâche que tu t'imposes et qui ne sert à rien.",
+   "coach": "Une tâche que tu t'imposes pour rien : supprimée. Définitivement, si possible."
+  },
+  {
+   "id": "di22",
+   "niveau": 3,
+   "categorie": "droit_imparfait",
+   "doux": "Fais un truc où tu débutes devant d'autres personnes, en sachant que ce sera maladroit.",
+   "coach": "Un truc où tu débutes, devant témoins. La maladresse fait partie du forfait."
+  },
+  {
+   "id": "di23",
+   "niveau": 3,
+   "categorie": "droit_imparfait",
+   "doux": "Reçois quelqu'un chez toi sans tout ranger avant.",
+   "coach": "Invite quelqu'un sans faire le ménage avant. Ton vrai chez-toi, en vrai."
+  },
+  {
+   "id": "di24",
+   "niveau": 4,
+   "categorie": "droit_imparfait",
+   "doux": "Annonce simplement à quelqu'un qui attend quelque chose de toi : « Ce n'est pas fini, ce sera pour plus tard. »",
+   "coach": "« Pas fini, ce sera plus tard. » Annonce-le simplement. Sans drame."
+  },
+  {
+   "id": "di25",
+   "niveau": 4,
+   "categorie": "droit_imparfait",
+   "doux": "Donne ton avis en gardant tes doutes dedans, sans faire semblant d'être sûr de toi.",
+   "coach": "Donne ton avis avec tes doutes inclus. Pas besoin d'être une encyclopédie."
+  },
+  {
+   "id": "di26",
+   "niveau": 4,
+   "categorie": "droit_imparfait",
+   "doux": "Raconte à quelqu'un une gaffe qui te fait encore rougir.",
+   "coach": "Raconte ta gaffe la plus gênante. Effet secondaire probable : des rires."
+  },
+  {
+   "id": "di27",
+   "niveau": 4,
+   "categorie": "droit_imparfait",
+   "doux": "Quand on te fait une remarque, ne te justifie pas : « D'accord, je note. »",
+   "coach": "Une remarque ? Tu ne te justifies pas. « D'accord. » Et c'est tout."
+  },
+  {
+   "id": "di28",
+   "niveau": 4,
+   "categorie": "droit_imparfait",
+   "doux": "Montre une création personnelle (texte, musique, dessin) à quelqu'un dont l'avis compte.",
+   "coach": "Ta création perso, montrée à quelqu'un dont l'avis compte. Oui, celle-là."
+  },
+  {
+   "id": "di29",
+   "niveau": 4,
+   "categorie": "droit_imparfait",
+   "doux": "Là où on attend du parfait de toi, livre du correct.",
+   "coach": "Là où on attend du parfait : livre du correct. Et regarde si quelqu'un s'en aperçoit."
+  },
+  {
+   "id": "di30",
+   "niveau": 5,
+   "categorie": "droit_imparfait",
+   "doux": "Fais en public un truc où tu débutes complètement (danser, chanter, parler une langue).",
+   "coach": "En public, un truc où tu débutes complètement. Danser, chanter, parler une langue. Avec le sourire."
+  },
+  {
+   "id": "di31",
+   "niveau": 5,
+   "categorie": "droit_imparfait",
+   "doux": "Dis « j'ai besoin d'aide » à un proche, pour quelque chose qui compte.",
+   "coach": "« J'ai besoin d'aide. » À un proche, pour un truc qui compte."
+  },
+  {
+   "id": "di32",
+   "niveau": 5,
+   "categorie": "droit_imparfait",
+   "doux": "Publie quelque part une création imparfaite, là où d'autres peuvent la voir.",
+   "coach": "Publie ta création imparfaite. Pas en privé : là où on peut la voir."
+  },
+  {
+   "id": "di33",
+   "niveau": 5,
+   "categorie": "droit_imparfait",
+   "doux": "Confie à une personne de confiance une faiblesse que tu caches d'habitude.",
+   "coach": "La faiblesse que tu caches : dis-la à quelqu'un de confiance. Ça soulage plus que ça ne coûte."
+  },
+  {
+   "id": "oa01",
+   "niveau": 1,
+   "categorie": "oser_autres",
+   "doux": "Dis bonjour en premier à quelqu'un que tu croises souvent sans lui parler.",
+   "coach": "Voisin, commerçant, personne du bus : bonjour en premier. Sourire en option."
+  },
+  {
+   "id": "oa02",
+   "niveau": 1,
+   "categorie": "oser_autres",
+   "doux": "Remercie quelqu'un pour une chose précise.",
+   "coach": "Un merci précis, pas un merci réflexe. « Merci pour… » et tu complètes."
+  },
+  {
+   "id": "oa03",
+   "niveau": 1,
+   "categorie": "oser_autres",
+   "doux": "Demande un conseil ou une recommandation à un inconnu.",
+   "coach": "Demande une reco à un inconnu (un livre, un plat, un chemin). Même si tu as internet."
+  },
+  {
+   "id": "oa04",
+   "niveau": 1,
+   "categorie": "oser_autres",
+   "doux": "Fais un compliment sincère à quelqu'un.",
+   "coach": "Un compliment sincère, dit à voix haute. En pensée, ça ne compte pas."
+  },
+  {
+   "id": "oa05",
+   "niveau": 1,
+   "categorie": "oser_autres",
+   "doux": "Quand on te demande comment tu vas, donne un vrai détail au lieu de « ça va ».",
+   "coach": "« Ça va ? » Interdit de répondre juste « ça va ». Un vrai détail."
+  },
+  {
+   "id": "oa06",
+   "niveau": 1,
+   "categorie": "oser_autres",
+   "doux": "Quand on te demande ton avis sur un film, un plat ou une sortie, choisis vraiment.",
+   "coach": "« On fait quoi ? » Cette fois, tu choisis. Pas de « comme tu veux »."
+  },
+  {
+   "id": "oa07",
+   "niveau": 1,
+   "categorie": "oser_autres",
+   "doux": "Envoie un message à quelqu'un à qui tu penses, sans raison particulière.",
+   "coach": "Écris à quelqu'un à qui tu penses. Sans prétexte. Le prétexte, c'est toi."
+  },
+  {
+   "id": "oa08",
+   "niveau": 1,
+   "categorie": "oser_autres",
+   "doux": "Demande de l'aide en magasin au lieu de te débrouiller.",
+   "coach": "Un rayon introuvable ? Demande. Tu n'es pas en mode survie."
+  },
+  {
+   "id": "oa09",
+   "niveau": 2,
+   "categorie": "oser_autres",
+   "doux": "Donne ton avis dans une conversation où tu te tais d'habitude.",
+   "coach": "Dans une discussion où tu te tais d'habitude : un avis, une phrase. Lancé."
+  },
+  {
+   "id": "oa10",
+   "niveau": 2,
+   "categorie": "oser_autres",
+   "doux": "Dis non à une petite demande qui ne te convient pas, simplement.",
+   "coach": "Une petite demande qui t'embête ? « Non, pas cette fois. » Sans roman."
+  },
+  {
+   "id": "oa11",
+   "niveau": 2,
+   "categorie": "oser_autres",
+   "doux": "Demande un petit service à quelqu'un.",
+   "coach": "Demande un petit service. Les gens aiment aider, si si."
+  },
+  {
+   "id": "oa12",
+   "niveau": 2,
+   "categorie": "oser_autres",
+   "doux": "Engage une petite conversation dans une file ou une salle d'attente.",
+   "coach": "File d'attente = salon de discussion. Lance un sujet."
+  },
+  {
+   "id": "oa13",
+   "niveau": 2,
+   "categorie": "oser_autres",
+   "doux": "Signale poliment un problème (commande, monnaie, service) au lieu de laisser passer.",
+   "coach": "Un problème au resto ou en magasin ? Tu le signales, poliment. Fin du mode « tant pis »."
+  },
+  {
+   "id": "oa14",
+   "niveau": 2,
+   "categorie": "oser_autres",
+   "doux": "Propose un café, une balade ou un appel à une personne que tu aimerais mieux connaître.",
+   "coach": "Quelqu'un que tu aimerais mieux connaître : propose un café. Le pire ? « Pas cette semaine »."
+  },
+  {
+   "id": "oa15",
+   "niveau": 2,
+   "categorie": "oser_autres",
+   "doux": "Pose une vraie question, bienveillante, à une personne que tu côtoies sans vraiment la connaître.",
+   "coach": "Une vraie question à une personne que tu croises tous les jours. Pas la météo."
+  },
+  {
+   "id": "oa16",
+   "niveau": 2,
+   "categorie": "oser_autres",
+   "doux": "Dis à quelqu'un ce que tu apprécies chez cette personne.",
+   "coach": "Dis à quelqu'un ce que tu apprécies chez cette personne. En face ou par message."
+  },
+  {
+   "id": "oa17",
+   "niveau": 3,
+   "categorie": "oser_autres",
+   "doux": "Exprime un désaccord calmement au lieu d'acquiescer.",
+   "coach": "Pas d'accord ? Dis-le. Calmement : « Je vois ça autrement. »"
+  },
+  {
+   "id": "oa18",
+   "niveau": 3,
+   "categorie": "oser_autres",
+   "doux": "Demande clairement ce dont tu as besoin : de l'aide, du temps, de l'attention.",
+   "coach": "Ton besoin, en une phrase claire. Pas en sous-entendus."
+  },
+  {
+   "id": "oa19",
+   "niveau": 3,
+   "categorie": "oser_autres",
+   "doux": "Refuse une invitation qui ne te tente pas, sans inventer d'excuse.",
+   "coach": "Une invitation qui ne te tente pas : « Non merci. » Sans fausse excuse."
+  },
+  {
+   "id": "oa20",
+   "niveau": 3,
+   "categorie": "oser_autres",
+   "doux": "Prends la parole en premier dans une réunion, un groupe ou un repas.",
+   "coach": "En réunion ou à table : tu parles en premier. Les autres suivront."
+  },
+  {
+   "id": "oa21",
+   "niveau": 3,
+   "categorie": "oser_autres",
+   "doux": "Invite quelqu'un à faire une activité avec toi, avec une date.",
+   "coach": "Invite quelqu'un. Une activité, une date. C'est toi qui lances."
+  },
+  {
+   "id": "oa22",
+   "niveau": 3,
+   "categorie": "oser_autres",
+   "doux": "Demande un retour honnête sur quelque chose que tu as fait, et écoute-le.",
+   "coach": "Demande un avis franc sur ton travail ou ton idée. Et écoute sans te défendre."
+  },
+  {
+   "id": "oa23",
+   "niveau": 3,
+   "categorie": "oser_autres",
+   "doux": "Réclame gentiment une chose qu'on te doit (un livre prêté, un service, une réponse).",
+   "coach": "Ce livre prêté, ce service promis : tu le réclames. Gentiment, mais tu le réclames."
+  },
+  {
+   "id": "oa24",
+   "niveau": 4,
+   "categorie": "oser_autres",
+   "doux": "Dis calmement à quelqu'un qu'une de ses remarques t'a fait de la peine.",
+   "coach": "Une remarque qui t'a fait mal : tu le dis. Calmement, en parlant de toi."
+  },
+  {
+   "id": "oa25",
+   "niveau": 4,
+   "categorie": "oser_autres",
+   "doux": "Négocie quelque chose : un prix, un délai, une répartition des tâches.",
+   "coach": "Négocie. Un prix, un délai, une corvée. Demander, c'est gratuit."
+  },
+  {
+   "id": "oa26",
+   "niveau": 4,
+   "categorie": "oser_autres",
+   "doux": "Lors d'un événement, va vers une personne inconnue et présente-toi.",
+   "coach": "À un événement : tu vas vers un inconnu et tu te présentes. Prénom, phrase, sourire."
+  },
+  {
+   "id": "oa27",
+   "niveau": 4,
+   "categorie": "oser_autres",
+   "doux": "Dis non à une demande importante qui ne te convient pas.",
+   "coach": "Une grosse demande qui ne te va pas : non. Tu as le droit, même là."
+  },
+  {
+   "id": "oa28",
+   "niveau": 4,
+   "categorie": "oser_autres",
+   "doux": "Recontacte une personne perdue de vue que tu aimerais revoir.",
+   "coach": "Cette personne perdue de vue que tu regrettes : message aujourd'hui. « Je pensais à toi. »"
+  },
+  {
+   "id": "oa29",
+   "niveau": 4,
+   "categorie": "oser_autres",
+   "doux": "Fais la demande que tu n'oses jamais faire (une faveur, un geste, une précision).",
+   "coach": "La demande que tu n'oses jamais faire : fais-la. La réponse ne t'appartient pas, la question si."
+  },
+  {
+   "id": "oa30",
+   "niveau": 5,
+   "categorie": "oser_autres",
+   "doux": "Aie cette semaine une conversation que tu repousses depuis longtemps.",
+   "coach": "La conversation que tu repousses depuis des mois : cette semaine. Prépare ta première phrase."
+  },
+  {
+   "id": "oa31",
+   "niveau": 5,
+   "categorie": "oser_autres",
+   "doux": "Prends la parole devant un groupe sur un sujet qui te tient à cœur.",
+   "coach": "Devant un groupe, sur un sujet qui compte pour toi. Tu prends la parole."
+  },
+  {
+   "id": "oa32",
+   "niveau": 5,
+   "categorie": "oser_autres",
+   "doux": "Demande directement quelque chose d'important pour toi à la personne qui peut l'accorder.",
+   "coach": "Un truc important pour toi : tu le demandes directement à la personne qui décide."
+  },
+  {
+   "id": "oa33",
+   "niveau": 5,
+   "categorie": "oser_autres",
+   "doux": "Dis à quelqu'un ce que tu ressens vraiment pour cette personne (admiration, gratitude, affection).",
+   "coach": "Ce que tu ressens pour quelqu'un : tu le dis. Admiration, gratitude, affection, à toi de voir."
+  },
+  {
+   "id": "pl01",
+   "niveau": 1,
+   "categorie": "plaisir",
+   "doux": "Bois ta boisson préférée lentement, sans rien faire d'autre.",
+   "coach": "Ta boisson préférée, savourée. Pas d'écran, pas de multitâche."
+  },
+  {
+   "id": "pl02",
+   "niveau": 1,
+   "categorie": "plaisir",
+   "doux": "Mets-toi au soleil ou à la fenêtre 5 minutes, juste pour la sensation.",
+   "coach": "5 minutes au soleil ou à la fenêtre. Mission : ne rien faire."
+  },
+  {
+   "id": "pl03",
+   "niveau": 1,
+   "categorie": "plaisir",
+   "doux": "Mange un aliment que tu adores en prenant ton temps.",
+   "coach": "Ton aliment préféré, dégusté comme si tu étais critique gastronomique."
+  },
+  {
+   "id": "pl04",
+   "niveau": 1,
+   "categorie": "plaisir",
+   "doux": "Mets une musique qui te met de bonne humeur et bouge un peu.",
+   "coach": "Musique qui donne la pêche et 2 minutes de danse dans la cuisine. Obligatoire. (Enfin, si tu veux.)"
+  },
+  {
+   "id": "pl05",
+   "niveau": 1,
+   "categorie": "plaisir",
+   "doux": "Prends une douche ou un bain sans te presser.",
+   "coach": "Douche sans chrono. Tu sors quand TU le décides."
+  },
+  {
+   "id": "pl06",
+   "niveau": 1,
+   "categorie": "plaisir",
+   "doux": "Regarde quelque chose qui te fait rire.",
+   "coach": "Une vidéo, un sketch, un souvenir : rigole pour de vrai au moins une fois."
+  },
+  {
+   "id": "pl07",
+   "niveau": 1,
+   "categorie": "plaisir",
+   "doux": "Allonge-toi 10 minutes sans rien faire, et sans culpabiliser.",
+   "coach": "10 minutes à l'horizontale. Ne rien faire, c'est déjà faire quelque chose."
+  },
+  {
+   "id": "pl08",
+   "niveau": 1,
+   "categorie": "plaisir",
+   "doux": "Ouvre la fenêtre et observe la rue une minute, comme un spectacle.",
+   "coach": "Fenêtre ouverte, une minute. Regarde la rue comme un documentaire animalier."
+  },
+  {
+   "id": "pl09",
+   "niveau": 2,
+   "categorie": "plaisir",
+   "doux": "Prépare-toi un repas qui te fait plaisir, même s'il n'est pas équilibré.",
+   "coach": "Repas plaisir, zéro calcul. L'équilibre, ce sera demain."
+  },
+  {
+   "id": "pl10",
+   "niveau": 2,
+   "categorie": "plaisir",
+   "doux": "Relis un livre, revois un film ou réécoute un album que tu aimes.",
+   "coach": "Revoir un film que tu connais par cœur : autorisé, et même recommandé."
+  },
+  {
+   "id": "pl11",
+   "niveau": 2,
+   "categorie": "plaisir",
+   "doux": "Offre-toi une heure de ton loisir préféré sans regarder l'heure.",
+   "coach": "Une heure de ton loisir préféré. L'horloge, tu la caches."
+  },
+  {
+   "id": "pl12",
+   "niveau": 2,
+   "categorie": "plaisir",
+   "doux": "Va te balader dans un endroit que tu trouves beau.",
+   "coach": "Va dans ton coin préféré. Juste pour le plaisir des yeux."
+  },
+  {
+   "id": "pl13",
+   "niveau": 2,
+   "categorie": "plaisir",
+   "doux": "Achète des fleurs, une plante ou un petit objet joli pour chez toi.",
+   "coach": "Un truc joli pour chez toi. Inutile ? Exactement."
+  },
+  {
+   "id": "pl14",
+   "niveau": 2,
+   "categorie": "plaisir",
+   "doux": "Prépare ou commande ton plat favori un jour sans occasion.",
+   "coach": "Ton plat préféré un mardi. Ou n'importe quel jour sans occasion."
+  },
+  {
+   "id": "pl15",
+   "niveau": 2,
+   "categorie": "plaisir",
+   "doux": "Prends ta pause du midi en entier, loin de tes tâches.",
+   "coach": "Ta pause du midi, en entier, loin de tes tâches. Elle est à toi."
+  },
+  {
+   "id": "pl16",
+   "niveau": 2,
+   "categorie": "plaisir",
+   "doux": "Joue à un jeu juste pour t'amuser, sans objectif.",
+   "coach": "Un jeu, pour rien. Pas pour gagner, pas pour apprendre. Pour jouer."
+  },
+  {
+   "id": "pl17",
+   "niveau": 3,
+   "categorie": "plaisir",
+   "doux": "Passe une matinée sans réveil et sans programme.",
+   "coach": "Matinée sans réveil. Tu te lèves quand ton corps le décide."
+  },
+  {
+   "id": "pl18",
+   "niveau": 3,
+   "categorie": "plaisir",
+   "doux": "Offre-toi un moment de soin (coiffeur, massage, hammam) sans attendre une occasion.",
+   "coach": "Un soin pour toi : coiffeur, massage, ce qui te fait du bien. Sans occasion."
+  },
+  {
+   "id": "pl19",
+   "niveau": 3,
+   "categorie": "plaisir",
+   "doux": "Crée quelque chose pour le plaisir (peinture, musique, écriture, bricolage), sans viser un résultat.",
+   "coach": "Crée un truc pour le plaisir. Le résultat n'a aucune importance."
+  },
+  {
+   "id": "pl20",
+   "niveau": 3,
+   "categorie": "plaisir",
+   "doux": "Fais une sortie culturelle juste pour toi : cinéma, musée, concert.",
+   "coach": "Une sortie culturelle juste pour toi. Pas pour en parler après."
+  },
+  {
+   "id": "pl21",
+   "niveau": 3,
+   "categorie": "plaisir",
+   "doux": "Consacre une soirée entière à ce que tu aimes le plus.",
+   "coach": "Une soirée entière pour ce que tu aimes le plus. Le reste attendra."
+  },
+  {
+   "id": "pl22",
+   "niveau": 3,
+   "categorie": "plaisir",
+   "doux": "Prends un long petit-déjeuner ou un brunch, sans te presser.",
+   "coach": "Brunch interminable. Le temps est à toi."
+  },
+  {
+   "id": "pl23",
+   "niveau": 3,
+   "categorie": "plaisir",
+   "doux": "Fête une raison minuscule : la fin de la semaine, le beau temps, un truc réussi.",
+   "coach": "Fête une raison minuscule. Il fait beau ? Ça mérite un gâteau."
+  },
+  {
+   "id": "pl24",
+   "niveau": 4,
+   "categorie": "plaisir",
+   "doux": "Bloque dans ton agenda une journée entière consacrée au plaisir.",
+   "coach": "Une journée plaisir, inscrite dans l'agenda. Comme un rendez-vous important."
+  },
+  {
+   "id": "pl25",
+   "niveau": 4,
+   "categorie": "plaisir",
+   "doux": "Reprends une activité qui te faisait du bien et que tu as lâchée « faute de temps ».",
+   "coach": "Cette activité lâchée « faute de temps » : tu la reprends."
+  },
+  {
+   "id": "pl26",
+   "niveau": 4,
+   "categorie": "plaisir",
+   "doux": "Offre-toi une expérience qui te fait envie, dans ton budget, sans remords après.",
+   "coach": "Une expérience qui te fait envie, budget réaliste, et pas de remords après."
+  },
+  {
+   "id": "pl27",
+   "niveau": 4,
+   "categorie": "plaisir",
+   "doux": "Glisse un vrai moment de plaisir au milieu d'une journée chargée.",
+   "coach": "Journée chargée ? Glisse un vrai moment plaisir au milieu. C'est un ordre. Gentil."
+  },
+  {
+   "id": "pl28",
+   "niveau": 4,
+   "categorie": "plaisir",
+   "doux": "Dis non à une obligation facultative pour garder du temps pour toi.",
+   "coach": "Une obligation facultative en moins, du temps pour toi en plus. Fais le calcul."
+  },
+  {
+   "id": "pl29",
+   "niveau": 4,
+   "categorie": "plaisir",
+   "doux": "Organise une escapade d'une journée vers un endroit qui te fait rêver, et pars.",
+   "coach": "Une escapade d'une journée : tu choisis, tu réserves, tu y vas."
+  },
+  {
+   "id": "pl30",
+   "niveau": 5,
+   "categorie": "plaisir",
+   "doux": "Offre-toi un week-end entièrement consacré à ce qui te fait plaisir.",
+   "coach": "Un week-end entier de plaisir assumé. Zéro corvée au programme."
+  },
+  {
+   "id": "pl31",
+   "niveau": 5,
+   "categorie": "plaisir",
+   "doux": "Réserve un plaisir que tu crois « réservé aux autres ».",
+   "coach": "Ce plaisir « pas pour toi » : réserve-le. Il est aussi pour toi."
+  },
+  {
+   "id": "pl32",
+   "niveau": 5,
+   "categorie": "plaisir",
+   "doux": "Organise un moment festif pour toi, sans occasion officielle.",
+   "coach": "Une fête pour toi. Pas d'anniversaire, pas de diplôme : juste parce que."
+  },
+  {
+   "id": "pl33",
+   "niveau": 5,
+   "categorie": "plaisir",
+   "doux": "Fais une chose qui te fait vraiment plaisir et que tu t'es toujours interdite.",
+   "coach": "Le plaisir que tu t'es toujours interdit : cette fois, tu le prends."
+  }
+ ]
+}

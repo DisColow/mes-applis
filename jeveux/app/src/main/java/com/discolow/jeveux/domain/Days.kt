@@ -22,7 +22,7 @@ object Days {
     private val moisCourts = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
 
     /** « 19 déc. » */
-    fun shortLabel(day: Long): String = date(day).let { "${it.dayOfMonth} ${moisCourts[it.monthValue - 1]}" }
+    fun shortLabel(day: Long): String = date(day).let { "${it.dayOfMonth}${if (it.dayOfMonth == 1) "er" else ""} ${moisCourts[it.monthValue - 1]}" }
 
     /** « 08:30 » */
     fun hhmm(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)

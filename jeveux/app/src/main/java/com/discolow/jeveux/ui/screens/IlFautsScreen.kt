@@ -45,7 +45,7 @@ fun IlFautsScreen(s: Settings) {
     val repo = LocalContext.current.repo
     val a = LocalActions.current
     val scope = rememberCoroutineScope()
-    val all by repo.ilFauts().collectAsStateWithLifecycle(emptyList())
+    val all by remember { repo.ilFauts() }.collectAsStateWithLifecycle(emptyList())
     var deleting by remember { mutableStateOf<IlFaut?>(null) }
     val todo = all.filter { !it.dismantled }
     val done = all.filter { it.dismantled }
