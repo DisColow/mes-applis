@@ -9,7 +9,11 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.discolow.jeveux.data.Settings
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.discolow.jeveux.ui.screens.DismantleScreen
 import com.discolow.jeveux.ui.screens.HomeScreen
+import com.discolow.jeveux.ui.screens.IlFautsScreen
 import com.discolow.jeveux.ui.screens.SettingsScreen
 import com.discolow.jeveux.ui.screens.TalkScreen
 
@@ -35,5 +39,9 @@ fun JvNavHost(nav: NavHostController, s: Settings) {
         composable(Routes.HOME) { HomeScreen(s) }
         composable(Routes.SETTINGS) { SettingsScreen(s) }
         composable(Routes.TALK) { TalkScreen() }
+        composable(Routes.ILFAUTS) { IlFautsScreen(s) }
+        composable(Routes.DISMANTLE, listOf(navArgument("id") { type = NavType.LongType })) {
+            DismantleScreen(it.arguments?.getLong("id") ?: 0, s)
+        }
     }
 }

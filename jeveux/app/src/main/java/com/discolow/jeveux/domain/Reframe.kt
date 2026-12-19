@@ -26,9 +26,16 @@ object Reframe {
         for (p in infinitive.sortedByDescending { it.length }) if (low.startsWith(p)) {
             var rest = t.substring(p.length).trim()
             if (rest.startsWith("de ") || rest.startsWith("d'")) rest = rest.removePrefix("de ").removePrefix("d'")
-            return Parsed(negative = "ne " in p || "pas" in p, rest = rest, subj = false)
+            return Parsed(negative = "ne " in p || "pas" in p, rest = firstPerson(rest), subj = false)
         }
-        return Parsed(false, t.replaceFirstChar { it.lowercase() }, subj = false)
+        return Parsed(false, firstPerson(t.replaceFirstChar { it.lowercase() }), subj = false)
+    }
+
+    /** « se reposer » → « me reposer », « s'arrêter » → « m'arrêter » (c'est moi qui parle). */
+    private fun firstPerson(rest: String) = when {
+        rest.startsWith("se ") -> "me " + rest.removePrefix("se ")
+        rest.startsWith("s'") -> "m'" + rest.removePrefix("s'")
+        else -> rest
     }
 
     private fun de(rest: String) = if ((rest.firstOrNull()?.lowercaseChar() ?: 'x') in "aeiouyéèêàâîôûh") "d'$rest" else "de $rest"

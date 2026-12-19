@@ -4,7 +4,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.discolow.jeveux.repo
+import com.discolow.jeveux.ui.components.Tile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +36,7 @@ import java.time.LocalTime
 @Composable
 fun HomeScreen(s: Settings) {
     val a = LocalActions.current
+    val repo = LocalContext.current.repo
     val today = Days.today()
     val week = Program.week(s.programStart, today)
     JvScaffold(
@@ -36,6 +46,35 @@ fun HomeScreen(s: Settings) {
         Text(Days.label(today).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, color = Jv.Coral)
         Text(greeting(s), style = MaterialTheme.typography.headlineMedium)
         WeekCard(week, s)
+        val ilFauts by repo.ilFauts().collectAsStateWithLifecycle(emptyList())
+        val toDismantle = ilFauts.count { !it.dismantled }
+        Tiles(
+            listOf(
+                TileSpec(
+                    Icons.Rounded.Edit, "Mes « il faut »",
+                    when {
+                        ilFauts.isEmpty() -> "Aucun attrapé pour l'instant"
+                        toDismantle > 0 -> "$toDismantle à démonter"
+                        else -> "${ilFauts.size} démontés"
+                    },
+                    Jv.Violet, Jv.VioletLight, Routes.ILFAUTS,
+                ),
+            )
+        )
+    }
+}
+
+data class TileSpec(val icon: ImageVector, val title: String, val subtitle: String, val color: Color, val light: Color, val route: String)
+
+/** Les tuiles de l'accueil, deux par ligne. */
+@Composable
+fun Tiles(tiles: List<TileSpec>) {
+    val a = LocalActions.current
+    for (row in tiles.chunked(2)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (t in row) Tile(t.icon, t.title, t.subtitle, t.color, t.light, Modifier.weight(1f)) { a.navigate(t.route) }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
     }
 }
 
