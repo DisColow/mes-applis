@@ -7,6 +7,16 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import com.discolow.jeveux.ui.components.BigButton
@@ -20,10 +30,31 @@ import com.discolow.jeveux.ui.theme.Jv
 /** « Besoin d'en parler ? » : l'appli n'est pas un soin. Accessible depuis chaque écran (icône en haut à droite). */
 @Composable
 fun TalkScreen() {
+    JvScaffold("Besoin d'en parler ?", fab = false) { TalkContent() }
+}
+
+/**
+ * Version autonome (premier lancement, écran verrouillé) : même contenu, avec un bouton Fermer.
+ * Les numéros ne révèlent rien de ce qui est dans l'appli.
+ */
+@Composable
+fun TalkOverlay(onClose: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    androidx.compose.foundation.layout.Column(
+        androidx.compose.ui.Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        TextButton(onClick = onClose) { Text("← Fermer") }
+        TalkContent()
+    }
+}
+
+@Composable
+fun ColumnScope.TalkContent() {
     val context = LocalContext.current
     fun dial(n: String) = context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$n")))
-
-    JvScaffold("Besoin d'en parler ?", fab = false) {
+    run {
         Text("Cette appli n'est pas un soin.", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Elle aide à bousculer des habitudes, pas à traverser un moment dur. Si ça ne va pas, " +

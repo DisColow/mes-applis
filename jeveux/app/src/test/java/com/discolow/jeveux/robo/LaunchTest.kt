@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -153,5 +154,19 @@ class LaunchTest {
         rule.onNodeWithText("Ouvrir les premières fois").tap()
         waitText("Besoin d'idées")
         check(runBlocking { repo.currentSettings().lastSheetWeek } == 3)
+    }
+
+    @Test
+    fun helpReachableEverywhere() {
+        launch(onboarded = false)
+        waitText("Règle ça comme tu veux")
+        rule.onNodeWithText("Besoin d'en parler ? Cette appli n'est pas un soin.").tap()
+        waitText("Appeler le 3114")
+        rule.onNodeWithText("← Fermer").tap()
+        waitText("Règle ça comme tu veux")
+        rule.onNodeWithText("C'est parti").tap()
+        waitText("Semaine 1")
+        rule.onNodeWithContentDescription("Besoin d'en parler ?").tap()
+        waitText("numéro national de prévention du suicide")
     }
 }

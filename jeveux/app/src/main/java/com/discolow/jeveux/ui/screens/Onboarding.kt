@@ -51,6 +51,8 @@ fun OnboardingScreen() {
     var pinHash by remember { mutableStateOf<String?>(null) }
     val bioOk = remember { Biometric.state(context) == Biometric.State.OK }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var talk by remember { mutableStateOf(false) }
+    if (talk) { TalkOverlay { talk = false }; return }
 
     fun finish() {
         scope.launch {
@@ -90,6 +92,7 @@ fun OnboardingScreen() {
         Spacer(Modifier.height(4.dp))
         BigButton("C'est parti", onClick = ::finish)
         Hint("Le programme de 8 semaines démarre aujourd'hui. Tu peux le mettre en pause ou passer en mode libre quand tu veux.")
+        androidx.compose.material3.TextButton(onClick = { talk = true }) { Text("Besoin d'en parler ? Cette appli n'est pas un soin.", color = Jv.Violet) }
         Spacer(Modifier.height(20.dp))
     }
 }

@@ -54,6 +54,8 @@ fun LockScreen(onUnlock: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var showPad by remember { mutableStateOf(!bioOk) }
+    var talk by remember { mutableStateOf(false) }
+    if (talk) { TalkOverlay { talk = false }; return }
 
     fun askFinger() {
         if (activity != null && bioOk) Biometric.prompt(activity, onSuccess = onUnlock, onFallback = { showPad = true })
@@ -115,6 +117,7 @@ fun LockScreen(onUnlock: () -> Unit) {
             Text("  Utiliser l'empreinte", color = Jv.Violet)
         }
         if (!showPad) TextButton(onClick = { showPad = true }) { Text("Code de secours") }
+        TextButton(onClick = { talk = true }) { Text("Besoin d'en parler ?", color = Jv.Violet) }
     }
 }
 
