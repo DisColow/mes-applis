@@ -1,0 +1,39 @@
+package com.discolow.jeveux.ui
+
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.Composable
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import com.discolow.jeveux.data.Settings
+import com.discolow.jeveux.ui.screens.HomeScreen
+import com.discolow.jeveux.ui.screens.SettingsScreen
+import com.discolow.jeveux.ui.screens.TalkScreen
+
+object Routes {
+    const val HOME = "home"
+    const val SETTINGS = "settings"
+    const val TALK = "talk"
+    const val CAPTURE = "capture"
+    const val ILFAUTS = "ilfauts"
+    const val DISMANTLE = "dismantle/{id}"
+    fun dismantle(id: Long) = "dismantle/$id"
+}
+
+@Composable
+fun JvNavHost(nav: NavHostController, s: Settings) {
+    NavHost(
+        nav, startDestination = Routes.HOME,
+        enterTransition = { slideInHorizontally { it / 4 } + fadeIn() },
+        exitTransition = { fadeOut() },
+        popEnterTransition = { fadeIn() },
+        popExitTransition = { slideOutHorizontally { it / 4 } + fadeOut() },
+    ) {
+        composable(Routes.HOME) { HomeScreen(s) }
+        composable(Routes.SETTINGS) { SettingsScreen(s) }
+        composable(Routes.TALK) { TalkScreen() }
+    }
+}
