@@ -142,4 +142,16 @@ class LaunchTest {
         waitText("sous ta peur prévue")
         waitText("Moins pire que prévu")
     }
+
+    @Test
+    fun programAndWeeklySheet() {
+        launch { it.copy(programStart = Days.today() - 15) }
+        waitText("Nouvelle semaine, nouvelle fiche")
+        rule.onNodeWithText("Semaine 3 · Premières fois").tap()
+        waitText("Le geste")
+        waitText("la mémoire ne garde que ce qui est nouveau")
+        rule.onNodeWithText("Ouvrir les premières fois").tap()
+        waitText("Besoin d'idées")
+        check(runBlocking { repo.currentSettings().lastSheetWeek } == 3)
+    }
 }

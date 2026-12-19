@@ -70,7 +70,7 @@ private fun Main(activity: MainActivity, s: Settings) {
         GlobalActions(
             capture = { capturing = true },
             talk = { nav.go(Routes.TALK) },
-            navigate = { nav.go(it) },
+            navigate = { if (it == Routes.HOME) nav.popBackStack(Routes.HOME, inclusive = false) else nav.go(it) },
             back = { if (!nav.popBackStack()) activity.finish() },
         )
     }

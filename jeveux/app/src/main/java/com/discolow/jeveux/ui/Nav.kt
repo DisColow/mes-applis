@@ -14,6 +14,8 @@ import androidx.navigation.navArgument
 import com.discolow.jeveux.ui.screens.BilanScreen
 import com.discolow.jeveux.ui.screens.DismantleScreen
 import com.discolow.jeveux.ui.screens.JournalScreen
+import com.discolow.jeveux.ui.screens.ProgramScreen
+import com.discolow.jeveux.ui.screens.SheetScreen
 import com.discolow.jeveux.ui.screens.FirstsScreen
 import com.discolow.jeveux.ui.screens.HomeScreen
 import com.discolow.jeveux.ui.screens.IlFautsScreen
@@ -29,6 +31,10 @@ object Routes {
     const val FIRSTS = "firsts"
     const val BILAN = "bilan"
     const val JOURNAL = "journal"
+    const val PROGRAM = "program"
+    const val SHEET = "sheet/{week}"
+    fun sheet(week: Int) = "sheet/$week"
+    const val WISHES = "wishes"
     const val DISMANTLE = "dismantle/{id}"
     fun dismantle(id: Long) = "dismantle/$id"
 }
@@ -49,6 +55,10 @@ fun JvNavHost(nav: NavHostController, s: Settings) {
         composable(Routes.FIRSTS) { FirstsScreen(s) }
         composable(Routes.BILAN) { BilanScreen(s) }
         composable(Routes.JOURNAL) { JournalScreen(s) }
+        composable(Routes.PROGRAM) { ProgramScreen(s) }
+        composable(Routes.SHEET, listOf(navArgument("week") { type = NavType.IntType })) {
+            SheetScreen(it.arguments?.getInt("week") ?: 1, s)
+        }
         composable(Routes.DISMANTLE, listOf(navArgument("id") { type = NavType.LongType })) {
             DismantleScreen(it.arguments?.getLong("id") ?: 0, s)
         }

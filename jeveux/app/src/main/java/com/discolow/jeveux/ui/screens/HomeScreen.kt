@@ -66,6 +66,14 @@ fun HomeScreen(s: Settings) {
                 Text(note ?: "Une ligne, quand tu veux. Touche ici.", style = MaterialTheme.typography.bodyMedium, color = if (note == null) Jv.InkSoft else Jv.Ink)
             }
         }
+        // Chaque semaine s'ouvre sur sa fiche (mise en avant en mode approfondi).
+        if (week in 1..Program.WEEKS && s.lastSheetWeek < week) {
+            JvCard(color = Jv.SunLight, border = null, onClick = { a.navigate(Routes.sheet(week)) }, padding = 16.dp) {
+                Text("Nouvelle semaine, nouvelle fiche", style = MaterialTheme.typography.labelLarge, color = Jv.CoralDark)
+                Text("Semaine $week · ${Program.sheet(week).title}", style = MaterialTheme.typography.titleLarge)
+                Text(if (s.mode == com.discolow.jeveux.data.Mode.APPROFONDI) "3 phrases et un geste. Une minute de lecture." else "3 phrases et un geste, si tu as une minute.", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         WeekCard(week, s)
         val firsts by remember { repo.firsts() }.collectAsStateWithLifecycle(emptyList())
         val ilFauts by remember { repo.ilFauts() }.collectAsStateWithLifecycle(emptyList())
@@ -124,7 +132,8 @@ fun greeting(s: Settings): String {
 @Composable
 fun WeekCard(week: Int, s: Settings) {
     val sheet = Program.sheet(week.coerceAtLeast(1).let { if (week == 0) 9 else it })
-    JvCard(color = Jv.VioletLight, border = null) {
+    val a = LocalActions.current
+    JvCard(color = Jv.VioletLight, border = null, onClick = { a.navigate(Routes.PROGRAM) }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(if (week in 1..Program.WEEKS) "Semaine $week sur ${Program.WEEKS}" else "Mode libre", Jv.Violet, textColor = androidx.compose.ui.graphics.Color.White)
             Chip(s.mode.label, androidx.compose.ui.graphics.Color.White)
