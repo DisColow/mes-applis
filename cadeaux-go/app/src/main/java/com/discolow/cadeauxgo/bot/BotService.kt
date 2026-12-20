@@ -269,6 +269,11 @@ class BotService : AccessibilityService(), BotHost {
 
     // ---------------------------------------------------------------- routine
 
+    /** Lancé depuis l'appli (bouton « Tout faire ») : navigation jusqu'à la liste d'amis, puis cadeaux. */
+    fun startAuto() {
+        main.post { if (bot == null) toggleBot(Bot.Mode.AUTO_GIFTS) }
+    }
+
     private fun toggleBot(mode: Bot.Mode) {
         bot?.let { it.stop(); status("Arrêt…"); return }
         val b = Bot(this, settings, { f -> TemplateStore.load(this, f.srcW, f.srcH, f.w, settings.useBuiltin) }, mode)

@@ -54,7 +54,8 @@ class Bot(
         private set
     var sent = 0
         private set
-    enum class Mode { GIFTS, TRANSFER }
+    /** AUTO_GIFTS : ouvre le jeu, va jusqu'à la liste d'amis (pop-ups comprises), puis les cadeaux. */
+    enum class Mode { GIFTS, TRANSFER, AUTO_GIFTS }
 
     var transferred = 0
         private set
@@ -232,6 +233,7 @@ class Bot(
         tpls = loader(first)
         if (tpls.isEmpty()) return "Aucun motif appris pour cette taille d'écran"
         if (mode == Mode.TRANSFER) return transferLoop()
+        if (mode == Mode.AUTO_GIFTS) navigateToFriends()
         if (of(Role.PROFILE).isEmpty()) return "Apprends d'abord le repère « profil d'un ami »"
         if (!settings.listMode) return swipeMode()
 
@@ -248,6 +250,67 @@ class Bot(
         if (!open && !send) return notes.joinToString("\n").ifEmpty { "Rien à faire (ouverture et envoi désactivés)" }
         notes.add(0, listPass(open, send))
         return notes.joinToString("\n")
+    }
+
+    // ---------------------------------------------------------------- navigation automatique
+
+    /**
+     * Du lancement du jeu à la liste d'amis : attend le chargement, ferme les fenêtres qui s'ouvrent
+     * (croix ronde, sinon bouton retour), touche l'avatar sur la carte, puis l'onglet AMIS de ton profil.
+     */
+    private fun navigateToFriends() {
+        host.status("Ouverture du jeu…")
+        val start = System.currentTimeMillis()
+        var seenMap = false
+        var idle = 0
+        while (true) {
+            checkRunning()
+            val elapsed = System.currentTimeMillis() - start
+            if (elapsed > 150_000) throw Abort("Je n'arrive pas à atteindre la liste d'amis (fenêtre inconnue ?)")
+            val f = stableFrame()
+            scan(f, giftRoles)
+            val own = present(f, Role.NAV_OWN_PROFILE)
+            if (!own && present(f, Role.LIST)) {
+                host.status("Liste d'amis ouverte")
+                return
+            }
+            if (own) {
+                val tab = best(f, listOf(Role.NAV_FRIENDS_TAB))
+                if (tab != null) {
+                    host.status("Onglet AMIS…"); tap(tab, f); settle(f); idle = 0; continue
+                }
+            }
+            if (present(f, Role.PROFILE)) {
+                // Profil d'un ami resté ouvert.
+                val close = best(f, listOf(Role.PROFILE_CLOSE))
+                if (close != null) tap(close, f) else host.back()
+                settle(f); idle = 0; continue
+            }
+            val map = best(f, listOf(Role.NAV_MAP))
+            if (map != null) {
+                seenMap = true
+                host.status("Carte → ton profil…"); tap(map, f); settle(f); idle = 0; continue
+            }
+            if (present(f, Role.TR_PAGE) || present(f, Role.TR_LIST)) {
+                // Le jeu était resté sur tes Pokémon : retour.
+                host.back(); settle(f); idle = 0; continue
+            }
+            // Fenêtre par-dessus le jeu (actualités, offre, événement…) : la croix ronde du bas.
+            val x = best(f, listOf(Role.CLOSE))
+            if (x != null && !nearly(f, Role.LIST)) {
+                host.status("Fermeture d'une fenêtre…"); tap(x, f); settle(f); idle = 0; continue
+            }
+            idle++
+            host.status(if (seenMap) "Fenêtre inconnue…" else "Chargement du jeu…")
+            // Écran inconnu qui ne change plus : fenêtre sans croix reconnue → bouton retour. Jamais pendant
+            // le chargement du début (il quitterait le jeu), ni sur la carte (repérée plus haut).
+            if (idle >= 6 && (seenMap || elapsed > 45_000)) {
+                host.status("Fenêtre inconnue → retour")
+                host.back(); idle = 0; settle(f)
+            } else {
+                sleep(500)
+            }
+        }
     }
 
     // ---------------------------------------------------------------- défilement
@@ -355,6 +418,14 @@ class Bot(
             val f = stableFrame()
             scan(f, giftRoles)
             checkPendingTap(f)
+            // Ton propre profil a aussi les onglets MOI / AMIS / SOCIAL et « ACTIVITÉS TOTALES » :
+            // ni la liste d'amis, ni le profil d'un ami. On passe sur l'onglet AMIS.
+            if (present(f, Role.NAV_OWN_PROFILE)) {
+                val tab = best(f, listOf(Role.NAV_FRIENDS_TAB))
+                if (tab != null) {
+                    tap(tab, f); settle(f); continue
+                }
+            }
             val onProfile = present(f, Role.PROFILE)
             val onList = !onProfile && present(f, Role.LIST)
 

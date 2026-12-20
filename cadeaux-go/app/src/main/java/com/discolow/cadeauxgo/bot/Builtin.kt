@@ -51,6 +51,11 @@ object Builtin {
         BuiltinDef("profile_cadeau_grand.png", Role.SEND_BUTTON, 1280, area = zone(0f, 0.45f, 0.5f, 0.95f)),
         BuiltinDef("gift_bow.png", Role.GIFT_ITEM, 590),
         BuiltinDef("send_envoyer.png", Role.SEND_CONFIRM, 590, area = zone(0f, 0.6f, 1f, 1f)),
+        // Navigation : carte (Poké Ball du menu ; clic sur l'avatar en bas à gauche), ton profil (JOURNAL),
+        // onglet AMIS (même image que le repère de liste, gris ou foncé selon l'onglet choisi).
+        BuiltinDef("nav_pokeball.png", Role.NAV_MAP, 590, tapX = -206, tapY = -6, area = zone(0.3f, 0.8f, 0.7f, 1f)),
+        BuiltinDef("nav_journal.png", Role.NAV_OWN_PROFILE, 590, area = zone(0.3f, 0.6f, 0.95f, 0.95f)),
+        BuiltinDef("list_amis.png", Role.NAV_FRIENDS_TAB, 1280, colorTol = 255, area = zone(0.25f, 0f, 0.75f, 0.15f)),
         // Transfert de Pokémon (vidéo de 590 px de large).
         // Onglet « POKÉMON » ; clic : la barre de recherche, ~127 px plus bas (vidéo de 590 px).
         // Découpés au ras des lettres : la bulle de l'encoche (minuteur…) peut descendre jusqu'au-dessus.

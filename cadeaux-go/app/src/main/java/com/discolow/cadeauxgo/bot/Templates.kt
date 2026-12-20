@@ -90,6 +90,23 @@ enum class Role(val label: String, val help: String, val category: Category) {
         Category.SEND,
     ),
 
+    // ---- Navigation automatique jusqu'à la liste d'amis (bouton « Tout faire » de l'appli)
+    NAV_MAP(
+        "Navigation : carte du jeu",
+        "Le bouton Poké Ball en bas au milieu de la carte. Le point de clic est ton avatar, en bas à gauche.",
+        Category.OTHER,
+    ),
+    NAV_OWN_PROFILE(
+        "Navigation : ton profil",
+        "Le bouton « JOURNAL » de ton propre profil (onglet MOI) : distingue ton profil de la liste d'amis.",
+        Category.OTHER,
+    ),
+    NAV_FRIENDS_TAB(
+        "Navigation : onglet AMIS",
+        "Le mot « AMIS » dans les onglets en haut de ton profil.",
+        Category.OTHER,
+    ),
+
     // ---- Transfert de Pokémon (écran « Pokémon » avec une recherche)
     TR_PAGE(
         "Transfert : page POKÉMON",
@@ -140,6 +157,7 @@ enum class Role(val label: String, val help: String, val category: Category) {
             PROFILE, OPEN_BUTTON, SEND_BUTTON, PROFILE_CLOSE,
             OPEN_CONFIRM, CLOSE, GIFT_ITEM, SEND_CONFIRM,
             LIMIT_OPEN, STOP,
+            NAV_MAP, NAV_OWN_PROFILE, NAV_FRIENDS_TAB,
             TR_PAGE, TR_LIST, TR_CELL, TR_SELECT, TR_BUTTON, TR_CONFIRM, TR_CONFIRM_BUTTON, TR_CANCEL,
         )
     }

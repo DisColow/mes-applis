@@ -173,10 +173,19 @@ class MainActivity : Activity() {
     }
 
     private fun giftsCard(parent: LinearLayout) {
-        val b = ui.card(parent, R.drawable.ic_gift, Brand.LOGO, "Cadeaux", "Bouton ▶ du panneau flottant")
-        b.addView(ui.step(1, "Dans le jeu, ouvre ta liste d'amis tout en haut."))
+        val b = ui.card(parent, R.drawable.ic_gift, Brand.LOGO, "Cadeaux", "Un bouton, et c'est parti")
+        b.addView(ui.primaryButton("Tout faire : ouvrir le jeu et les cadeaux") { autoGifts() })
+        b.addView(
+            ui.muted(
+                "Cadeaux GO ouvre Pokémon GO, attend la carte, ferme les fenêtres qui s'ouvrent, va dans ta liste " +
+                    "d'amis, puis ouvre et envoie les cadeaux. ■ dans le panneau pour arrêter.",
+                12.5f,
+            ),
+            ui.lp(top = 6),
+        )
+        b.addView(ui.text("Ou à la main, depuis le jeu :", 14f, c.muted), ui.lp(top = 10))
+        b.addView(ui.step(1, "Ouvre ta liste d'amis tout en haut."))
         b.addView(ui.step(2, "Appuie sur ▶ : chaque ami qui t'a envoyé un cadeau et/ou à qui tu n'en as pas encore envoyé est visité."))
-        b.addView(ui.step(3, "■ pour arrêter à tout moment."))
         b.addView(ui.divider(), ui.lp(h = 1, top = 8, bottom = 4))
         b.addView(ui.switchRow("Ouvrir les cadeaux reçus", null, settings.doOpen) { settings.doOpen = it })
         b.addView(ui.switchRow("Envoyer des cadeaux", "Toujours le premier cadeau de ta liste", settings.doSend) { settings.doSend = it })
@@ -364,6 +373,23 @@ class MainActivity : Activity() {
 
     private fun showSearch() {
         searchView.text = settings.transferSearch()
+    }
+
+    /** Bouton « Tout faire » : lance le jeu, puis la routine qui navigue jusqu'à la liste d'amis. */
+    private fun autoGifts() {
+        val svc = BotService.instance
+        if (svc == null) {
+            toast("Active d'abord le service (carte « Démarrage »)")
+            return
+        }
+        val i = packageManager.getLaunchIntentForPackage(BotService.POGO)
+        if (i == null) {
+            toast("Pokémon GO n'est pas installé")
+            return
+        }
+        startActivity(i)
+        // Laisse le jeu passer au premier plan avant la première capture.
+        window.decorView.postDelayed({ svc.startAuto() }, 1500)
     }
 
     private fun launchGame() {

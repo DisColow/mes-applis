@@ -44,6 +44,13 @@ en bas à gauche pour les cadeaux, en haut à gauche pour le transfert, là où 
 
 ## ▶ Cadeaux
 
+**Le plus simple** : dans Cadeaux GO, bouton **« Tout faire : ouvrir le jeu et les cadeaux »**. L'appli
+ouvre Pokémon GO, attend la carte, ferme les fenêtres qui s'ouvrent au lancement (croix ronde, sinon
+bouton retour — jamais pendant le chargement ni sur la carte, pour ne pas quitter le jeu), touche ton
+avatar, passe sur l'onglet **AMIS**, puis enchaîne sur les cadeaux.
+
+À la main :
+
 1. Dans le jeu, ouvre ta **liste d'amis**, tout en haut.
 2. Appuie sur **▶**.
 
@@ -137,7 +144,10 @@ d'accessibilité) réduite à 480 px de large par moyenne de surface → recherc
 (corrélation croisée normalisée, d'abord sur une image réduite au ¼ puis affinée, + contrôle de couleur
 pour distinguer un bouton grisé) → geste injecté (`dispatchGesture`).
 
-- **Liste d'amis** : chaque ligne est repérée par son cœur d'amitié ; paquets cadeau et flèches grises sont
+- **Navigation automatique** : carte (bouton Poké Ball du menu) → avatar → ton profil (repère
+  « JOURNAL », qui le distingue de la liste d'amis : les deux ont les onglets MOI / AMIS / SOCIAL) →
+  onglet AMIS (`NavigationTest`).
+- **Liste d'amis** : chaque ligne est repérée par son cœur d'amitié (plein, ou vide pour un nouvel ami) ; paquets cadeau et flèches grises sont
   rattachés à la ligne la plus proche (`FriendRows`). Lignes sous l'en-tête ou sous les boutons flottants
   ignorées ; une ligne qui réclame encore une visite (limite atteinte…) est ignorée jusqu'au défilement.
 - **Grille de Pokémon** : cases repérées par leur « PC » ; case sélectionnée = fond plus sombre que
