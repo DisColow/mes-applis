@@ -47,12 +47,20 @@ object Trips {
     fun apply(ctx: Context, trip: Trip): Trip {
         val store = Store(ctx)
         val s = store.settings
-        val ids = runCatching { CalendarSync.sync(ctx, trip, s.calendarId, store.vehicle(trip.vehicleId)) }.getOrDefault(emptyList())
+        val ids = if (trip.inCalendar) {
+            runCatching { CalendarSync.sync(ctx, trip, s.calendarId, store.vehicle(trip.vehicleId)) }.getOrDefault(emptyList())
+        } else {
+            runCatching { CalendarSync.remove(ctx, trip) }
+            emptyList()
+        }
         val saved = trip.copy(calendarIds = ids)
         store.save(saved)
         Reminders.schedule(ctx, saved)
         return saved
     }
+
+    /** Ajoute ou retire les créneaux d'agenda d'un trajet déjà calculé (sans appel réseau). */
+    fun setInCalendar(ctx: Context, trip: Trip, on: Boolean): Trip = apply(ctx, trip.copy(inCalendar = on))
 
     fun delete(ctx: Context, trip: Trip) {
         Reminders.cancel(ctx, trip)

@@ -156,13 +156,15 @@ data class Trip(
     val calendarIds: List<Long> = emptyList(),
     val sourceEventId: Long = 0,
     val note: String = "",
+    /** Mettre les créneaux du trajet (préparation, marche, route) dans l'agenda. */
+    val inCalendar: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("dest", dest.toJson()).put("origin", origin?.toJson() ?: JSONObject.NULL)
         .put("arriveBy", arriveBy).put("target", target).put("prep", prepMin).put("walk", walkMin)
         .put("vehicle", vehicleId).put("avoidTolls", avoidTolls)
         .put("plan", plan?.toJson() ?: JSONObject.NULL)
-        .put("cal", JSONArray(calendarIds)).put("source", sourceEventId).put("note", note)
+        .put("cal", JSONArray(calendarIds)).put("source", sourceEventId).put("note", note).put("inCal", inCalendar)
 
     companion object {
         fun fromJson(o: JSONObject): Trip {
@@ -174,7 +176,7 @@ data class Trip(
                 o.optLong("vehicle"), o.optBoolean("avoidTolls"),
                 if (o.isNull("plan")) null else Plan.fromJson(o.optJSONObject("plan")),
                 (0 until (cal?.length() ?: 0)).map { cal!!.getLong(it) },
-                o.optLong("source"), o.optString("note"),
+                o.optLong("source"), o.optString("note"), o.optBoolean("inCal", true),
             )
         }
     }

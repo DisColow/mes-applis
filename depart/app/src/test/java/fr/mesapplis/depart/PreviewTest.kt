@@ -59,7 +59,7 @@ class PreviewTest {
         val t2 = Trip(202, Place("Musée Carnavalet, rue des Francs-Bourgeois, Paris", 48.8606, 2.3622), null, true,
             at(today.plusDays(1), 14, 0), 10, 2, 2, false, note = "Visite avec Léa")
         val p2 = Planner.plan(t2, paris.copy(provider = "tomtom", hasTraffic = true, durationS = paris.durationS + 240), ev, 0.10, 5, now)
-        store.trips = listOf(t1.copy(plan = p1), t2.copy(plan = p2))
+        store.trips = listOf(t1.copy(plan = p1, calendarIds = listOf(11, 12, 13)), t2.copy(plan = p2, inCalendar = false))
     }
 
     @Before fun setUp() {
@@ -75,29 +75,44 @@ class PreviewTest {
         NavActivity.testRoute = null
     }
 
-    private fun save(root: View, name: String) {
+    private fun layout(root: View) {
         val dm = root.resources.displayMetrics
         root.measure(View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY))
         root.layout(0, 0, dm.widthPixels, dm.heightPixels)
+    }
+
+    private fun <T : View> find(v: View, cls: Class<T>, test: (T) -> Boolean = { true }): T? {
+        if (cls.isInstance(v) && test(cls.cast(v)!!)) return cls.cast(v)
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i), cls, test)?.let { return it }
+        return null
+    }
+
+    private fun save(root: View, name: String, scrollToEnd: Boolean = false) {
+        val dm = root.resources.displayMetrics
+        layout(root)
+        if (scrollToEnd) {
+            find(root, android.widget.ScrollView::class.java)?.let { it.scrollTo(0, it.getChildAt(0).height) }
+        }
         val bmp = Bitmap.createBitmap(dm.widthPixels, dm.heightPixels, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bmp))
         val small = Bitmap.createScaledBitmap(bmp, bmp.width / 2, bmp.height / 2, true)
         File(out, "$name.png").outputStream().use { small.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun shoot(name: String, intent: android.content.Intent? = null, prepare: (MainActivity) -> Unit = {}) {
-        val ctl = if (intent != null) Robolectric.buildActivity(MainActivity::class.java, intent).setup()
-        else Robolectric.buildActivity(MainActivity::class.java).setup()
+    private fun shoot(name: String, scrollToEnd: Boolean = false, prepare: (MainActivity) -> Unit = {}) {
+        val ctl = Robolectric.buildActivity(MainActivity::class.java).setup()
         val act = ctl.get()
         prepare(act)
-        save(act.window.decorView, name)
+        save(act.window.decorView, name, scrollToEnd)
         ctl.pause().stop().destroy()
     }
 
     @Test fun accueil() = shoot("accueil")
 
     @Test fun trajet() = shoot("trajet") { it.showDetail(201) }
+
+    @Test fun trajetSuite() = shoot("trajet-suite", scrollToEnd = true) { it.showDetail(201) }
 
     @Test fun trajetElectrique() = shoot("trajet-electrique") { it.showDetail(202) }
 
@@ -107,6 +122,35 @@ class PreviewTest {
             date = today, time = LocalTime.of(18, 45), prep = 10, walk = 4)
         a.openEditor(st)
     }
+
+    @Test fun nouveauTrajetSuite() = shoot("nouveau-trajet-suite", scrollToEnd = true) { a ->
+        a.openEditor(MainActivity.EditorState.new(Store(a), now).copy(
+            dest = Place("Gare de Versailles-Chantiers, Versailles", 48.795, 2.135), query = "gare de versailles chantiers",
+            date = today, time = LocalTime.of(18, 45), prep = 10, walk = 4))
+    }
+
+    /** Toucher un bouton du formulaire ne doit pas ramener en haut de la page. */
+    @Test fun defilementGarde() {
+        val ctl = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = ctl.get()
+        a.openEditor(MainActivity.EditorState.new(Store(a), now).copy(prep = 10))
+        val root = a.window.decorView
+        layout(root)
+        val sv = find(root, android.widget.ScrollView::class.java)!!
+        sv.scrollTo(0, 700)
+        org.junit.Assert.assertEquals(700, sv.scrollY)
+        // Bouton « + » du temps de préparation.
+        find(root, android.widget.TextView::class.java) { it.text == "+" }!!.performClick()
+        layout(root)
+        root.viewTreeObserver.dispatchOnPreDraw()
+        val sv2 = find(root, android.widget.ScrollView::class.java)!!
+        org.junit.Assert.assertNotSame(sv, sv2)
+        org.junit.Assert.assertEquals(700, sv2.scrollY)
+        org.junit.Assert.assertNotNull(find(root, android.widget.TextView::class.java) { it.text == "15 min" })
+        ctl.pause().stop().destroy()
+    }
+
+    @Test fun vehicules() = shoot("vehicules") { it.showVehicles() }
 
     @Test fun reglages() = shoot("reglages") { it.showSettings() }
 

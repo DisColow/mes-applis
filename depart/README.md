@@ -6,13 +6,17 @@ d'après le **trafic** prévu. Il te le **rappelle** par notification, bloque le
 annonce le prix des **péages** et la **consommation** (carburant ou électricité), puis te **guide**
 à la voix jusqu'à destination en te prévenant des **priorités à droite**.
 
-| Accueil | Un trajet | Nouveau trajet |
+| Accueil | Un trajet | Coûts et agenda |
 |---|---|---|
-| ![Accueil](docs/accueil.png) | ![Trajet](docs/trajet.png) | ![Nouveau trajet](docs/nouveau-trajet.png) |
+| ![Accueil](docs/accueil.png) | ![Trajet](docs/trajet.png) | ![Coûts et agenda](docs/trajet-suite.png) |
 
-| Guidage | Notifications | Véhicule électrique |
+| Nouveau trajet | Suite du formulaire | Guidage |
 |---|---|---|
-| ![Guidage](docs/guidage.png) | ![Notifications](docs/notifications.png) | ![Trajet en électrique](docs/trajet-electrique.png) |
+| ![Nouveau trajet](docs/nouveau-trajet.png) | ![Suite du formulaire](docs/nouveau-trajet-suite.png) | ![Guidage](docs/guidage.png) |
+
+| Notifications | Véhicule électrique | Véhicules |
+|---|---|---|
+| ![Notifications](docs/notifications.png) | ![Trajet en électrique](docs/trajet-electrique.png) | ![Véhicules](docs/vehicules.png) |
 
 | Réglages | Thème sombre |
 |---|---|
@@ -80,9 +84,12 @@ Pour chaque trajet, des notifications à l'heure exacte (même téléphone en ve
 de départ bouge de 3 minutes ou plus, les rappels **et les créneaux d'agenda** sont décalés, et une
 notification prévient. Les petits écarts ne dérangent pas.
 
-### 4. Créneaux dans l'agenda
+### 4. Créneaux dans l'agenda (au choix, pour chaque trajet)
 
-Dans l'agenda choisi (synchronisé avec Google Agenda), trois événements « occupé » sont ajoutés :
+Option **« Mettre le trajet dans l'agenda »** dans le formulaire du trajet, et interrupteur
+**« Dans l'agenda »** sur sa fiche pour l'ajouter ou le retirer après coup (l'accès à l'agenda est demandé
+la première fois). Dans l'agenda choisi dans les réglages (synchronisé avec Google Agenda), trois
+événements « occupé » sont ajoutés :
 **🚗 Se préparer — destination**, **🚗 Marcher jusqu'à la voiture**, **🚗 Route vers destination**,
 avec la distance, les bouchons, les péages et la consommation dans la description. Modifier ou supprimer
 le trajet met à jour ou retire ces créneaux.
@@ -165,9 +172,11 @@ Sans clé, les itinéraires sont calculés **sans trafic** (serveur public OSRM)
 ## Au quotidien
 
 1. **＋ Nouveau trajet** : cherche la destination, choisis « Arriver à » et l'heure, ajuste la préparation
-   et la marche, le véhicule, puis **Calculer et planifier**.
-2. La fiche du trajet montre la carte, les horaires et les coûts. L'accueil affiche le prochain trajet avec
-   un compte à rebours (« Prépare-toi dans 19 min »).
+   et la marche, le véhicule, les péages et l'agenda, puis **Calculer et planifier** (bouton toujours visible
+   en bas de l'écran ; toucher les boutons du formulaire ne fait plus remonter la page).
+2. La fiche du trajet montre la carte, les horaires, les coûts en tuiles et l'interrupteur d'agenda. L'accueil
+   affiche le prochain départ en grand dans le bandeau, avec un compte à rebours (« 19 min avant de commencer
+   à te préparer »).
 3. Laisse les notifications te dire quand te préparer et partir ; touche **Guider** pour lancer le GPS.
 4. En arrivant, la voiture est mémorisée à destination pour le retour.
 
