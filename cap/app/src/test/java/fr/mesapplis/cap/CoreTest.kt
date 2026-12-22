@@ -105,6 +105,9 @@ class CoreTest {
         println("Trajet ${trip.line.length.toInt()} m, reconnu ${covered.toInt()} m")
         for (a in alerts) println("  ${a.s.toInt()} m ${a.label} ${path.at(a.s)?.way?.name} ${a.pos}")
         assertTrue("reconnu $covered / ${trip.line.length}", covered > trip.line.length * 0.95)
+        // Aucune rue latérale prise pour le trajet : chaque pas part de là où le précédent s'arrête.
+        path.steps.zipWithNext().filter { (p, q) -> p.b != q.a }.forEach { (p, q) -> println("  rupture ${p.s1} ${q.s0} ${p.way.id}>${q.way.id} ${p.b}>${q.a}") }
+        assertTrue(path.steps.zipWithNext().count { (p, q) -> p.b != q.a } <= 2)
         assertTrue(alerts.any { it.kind == Kind.SIGNALS })
         val speeds = alerts.filter { it.kind == Kind.SPEED }.map { it.value }
         assertTrue(speeds.zipWithNext().all { it.first != it.second })

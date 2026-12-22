@@ -14,7 +14,7 @@ object Paths {
     /** Retrouve les voies OSM suivies par l'itinéraire entre deux abscisses. */
     fun matchRoute(g: RoadGraph, line: Line, from: Double, to: Double): RoadPath {
         // Nœuds posés sur le tracé, avec leur(s) abscisse(s).
-        val hits = HashMap<Long, MutableList<Double>>()
+        val hits = HashMap<Long, MutableList<Pair<Double, Double>>>()   // abscisse, distance au tracé
         val first = line.segmentAt(from); val last = line.segmentAt(to)
         for (i in first..last) {
             if (i + 1 >= line.points.size) break
@@ -33,7 +33,9 @@ object Paths {
                 if (pr.distance > 3.5) continue
                 val s = line.cum[i] + pr.t * len
                 val l = hits.getOrPut(id) { ArrayList(1) }
-                if (l.none { abs(it - s) < 8 }) l += s
+                // Près d'un virage, un nœud touche plusieurs segments : on garde le plus proche.
+                val same = l.indexOfFirst { abs(it.first - s) < 8 }
+                if (same < 0) l += s to pr.distance else if (pr.distance < l[same].second) l[same] = s to pr.distance
             }
         }
         val steps = ArrayList<Step>()
@@ -41,8 +43,8 @@ object Paths {
             val sa = hits[w.nodes[i]] ?: continue
             val sb = hits[w.nodes[i + 1]] ?: continue
             val len = dist(g.pos(w.nodes[i]), g.pos(w.nodes[i + 1]))
-            for (x in sa) for (y in sb) {
-                if (abs(abs(y - x) - len) > maxOf(4.0, len * 0.08) || x == y) continue
+            for ((x, _) in sa) for ((y, _) in sb) {
+                if (abs(abs(y - x) - len) > maxOf(1.0, len * 0.05) || x == y) continue
                 if (y > x) steps += Step(w.nodes[i], w.nodes[i + 1], w, true, x, y)
                 else if (w.oneway != 1) steps += Step(w.nodes[i + 1], w.nodes[i], w, false, y, x)
             }
