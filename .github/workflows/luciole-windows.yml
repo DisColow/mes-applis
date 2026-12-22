@@ -105,3 +105,19 @@ jobs:
           target_commitish: ${{ github.sha }}
           body_path: luciole/dist/notes.md
           files: luciole/dist/Luciole.exe
+
+      # Les captures du README suivent l'appli. (Un envoi fait par ce jeton ne relance pas le workflow.)
+      - name: Mettre à jour les captures du README
+        if: github.ref_type == 'branch' && github.ref_name != 'master'
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force docs | Out-Null
+          Copy-Item captures\*.png docs\
+          git add docs
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" `
+              commit -m "Luciole : captures d'écran à jour"
+            git push origin "HEAD:${{ github.ref_name }}"
+          }
+          exit $LASTEXITCODE
