@@ -1,0 +1,118 @@
+name: Cap APK
+
+# À chaque modification de l'appli : tests, compilation, essai de la vraie appli dans un émulateur
+# (captures d'écran), puis release GitHub avec l'APK. L'APK n'est publié que si l'appli ne plante pas.
+# « [sans release] » dans le message de commit : tout sauf la publication.
+on:
+  push:
+    paths: ["cap/**", ".github/workflows/cap-android.yml", "!cap/README.md", "!cap/docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cap-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cap
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Tests et compilation
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      # L'APK doit être signé avec la clé fixe de l'appli (app/cap.keystore),
+      # sinon il ne s'installerait pas par-dessus la version précédente.
+      - name: Vérifier la signature
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Cap.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose --print-certs Cap.apk | tee signature.txt
+          CERT=$(grep -m1 'certificate SHA-256 digest' signature.txt | awk '{print $NF}')
+          EXPECTED=$(keytool -list -v -keystore app/cap.keystore -storepass cap-android -alias cap \
+            | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          test -n "$CERT" && test "$CERT" = "$EXPECTED"
+          echo "$CERT" > certificat.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cap-apk
+          path: |
+            cap/Cap.apk
+            cap/certificat.txt
+
+  essai:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: Cap-apk
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Essai dans l'émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: adb install -r Cap.apk && python3 cap/outils/captures.py captures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Cap-captures
+          path: captures/*.png
+
+  release:
+    needs: [build, essai]
+    if: ${{ !contains(github.event.head_commit.message, '[sans release]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # historique complet, pour retrouver le dernier changement de l'appli
+      - uses: actions/download-artifact@v4
+        with:
+          name: Cap-apk
+      # Contenu de la release : le message du dernier commit qui a modifié l'appli, sans les signatures.
+      - name: Résumé de la release
+        run: |
+          echo "VERSION=$(grep -oP 'versionName = "\K[^"]+' cap/app/build.gradle.kts)" >> "$GITHUB_ENV"
+          {
+            echo "## Contenu de cette version"
+            echo
+            git log -1 --format='**%s**%n%n%b' -- cap ':!cap/docs' ':!cap/README.md' | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by):'
+            echo
+            echo "---"
+            echo "Ouvrez **Cap.apk** sur votre téléphone Android (8 ou plus) pour l'installer."
+            echo
+            echo "APK signé avec la clé de Cap, empreinte SHA-256 du certificat :"
+            echo "\`$(cat certificat.txt)\`"
+            echo "Compilé depuis \`${{ github.ref_name }}\` @ ${{ github.sha }}."
+          } > release-notes.md
+          cat release-notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: cap-v${{ env.VERSION }}-${{ github.run_number }}
+          name: Cap ${{ env.VERSION }} (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          body_path: release-notes.md
+          files: Cap.apk
