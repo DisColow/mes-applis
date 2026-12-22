@@ -1,0 +1,107 @@
+name: Luciole Windows
+
+# Teste, compile et signe Luciole.exe à chaque modification de l'appli (ou à la demande depuis
+# l'onglet Actions), puis le publie dans une release GitHub.
+on:
+  push:
+    paths: ["luciole/**", "!luciole/README.md", "!luciole/docs/**", ".github/workflows/luciole-windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: luciole-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: luciole
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Tests
+        run: dotnet test tests
+
+      - name: Compilation de l'exe
+        run: dotnet build app -c Release -o dist
+
+      # Signature avec la clé fixe versionnée dans luciole/signature (la même à chaque version).
+      # Si un vrai certificat est ajouté dans les secrets du dépôt (WINDOWS_CERT_PFX en base64
+      # + WINDOWS_CERT_PASSWORD), c'est lui qui est utilisé.
+      - name: Signature de l'exe
+        env:
+          CERT: ${{ secrets.WINDOWS_CERT_PFX }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if ($env:CERT) {
+            $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT))
+            $pass = $env:CERT_PASSWORD
+          } else {
+            $pfx = "signature\luciole-signature.pfx"
+            $pass = "luciole-mes-applis"
+          }
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          & $signtool.FullName sign /f $pfx /p $pass /fd SHA256 `
+            /tr http://timestamp.digicert.com /td SHA256 /d Luciole dist\Luciole.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # L'exe final, lancé sur ce Windows : écrans, rampe gamma, filtre, fenêtre, remise en état.
+      - name: Autotest de l'exe
+        run: |
+          $env:LUCIOLE_DATA_DIR = Join-Path $env:RUNNER_TEMP "luciole-autotest"
+          $p = Start-Process dist\Luciole.exe -ArgumentList "--selftest", "selftest.txt" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host "Bloqué"; exit 1 }
+          Get-Content selftest.txt
+          exit $p.ExitCode
+
+      - name: Captures d'écran
+        run: |
+          $p = Start-Process dist\Luciole.exe -ArgumentList "--capture", "captures" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); exit 1 }
+          Get-ChildItem captures
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Luciole
+          path: |
+            luciole/dist/Luciole.exe
+            luciole/captures/*.png
+            luciole/selftest.txt
+
+      - name: Notes de version
+        run: |
+          $version = ([xml](Get-Content app\Luciole.csproj)).Project.PropertyGroup.Version
+          $hash = (Get-FileHash dist\Luciole.exe -Algorithm SHA256).Hash
+          $size = [math]::Round((Get-Item dist\Luciole.exe).Length / 1KB)
+          $msg = ((git log -1 --format=%B) | Where-Object { $_ -notmatch '^(Co-Authored-By|Claude-Session):' }) -join "`n"
+          "VERSION=$version" >> $env:GITHUB_ENV
+          $notes = @(
+            "## Nouveautés", "", $msg.Trim(), "",
+            "## Installation",
+            "Télécharge **Luciole.exe** ($size Ko) et lance-le : rien à installer (Windows 10/11, 64 bits).",
+            "Si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires » puis « Exécuter quand même ».",
+            "",
+            "Version $version (build ${{ github.run_number }}), compilée depuis ``${{ github.ref_name }}`` @ ${{ github.sha }}.",
+            "Empreinte SHA-256 : ``$hash``"
+          )
+          $notes -join "`n" | Out-File -Encoding utf8 dist\notes.md
+
+      - name: Publier une release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: luciole-v${{ env.VERSION }}-${{ github.run_number }}
+          name: Luciole ${{ env.VERSION }} (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          body_path: luciole/dist/notes.md
+          files: luciole/dist/Luciole.exe
