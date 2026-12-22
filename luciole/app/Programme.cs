@@ -20,6 +20,9 @@ namespace Luciole
             var action = args.FirstOrDefault() ?? "";
             if (action == "--capture") { Theme.Echelle = 2; Capturer(args[1]); return 0; }
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Echelle = Math.Max(1, g.DpiX / 96);
+            // Petit écran ou zoom élevé : la fenêtre (940 × 640 plus sa bordure) doit toujours tenir en entier.
+            var place = Screen.PrimaryScreen.WorkingArea;
+            Theme.Echelle = Math.Min(Theme.Echelle, Math.Min(place.Width / 960f, place.Height / 685f));
             if (action == "--debloquer") return Debloquer();
             if (action == "--restaurer") { Moteur.Secours(); return 0; }
             if (action == "--selftest") return Autotest(args[1]);
@@ -116,22 +119,26 @@ namespace Luciole
             {
                 f.Actualiser(new List<Ecran> { new Ecran { Nom = "Mon écran", HdrPossible = true } });
                 f.Show(); Application.DoEvents();
-                Photo(f, Path.Combine(dossier, "fenetre.png"));
+                Photo(f, new Size(Theme.S(940), Theme.S(640)), Path.Combine(dossier, "fenetre.png"));
             }
             using (var b = new Bulle())
             {
                 b.Preparer("Gamma 1.6", "Jeu d'horreur"); b.Show(); Application.DoEvents();
-                Photo(b, Path.Combine(dossier, "message-en-jeu.png"));
+                Photo(b, b.Size, Path.Combine(dossier, "message-en-jeu.png"));
             }
         }
 
-        static void Photo(Form f, string chemin)
+        /// <summary>Dessine le contenu, sans la bordure : Windows rogne les fenêtres plus grandes que l'écran.</summary>
+        static void Photo(Form f, Size taille, string chemin)
         {
-            using (var i = new Bitmap(f.Width, f.Height)) 
+            using (var i = new Bitmap(taille.Width, taille.Height))
             {
-                f.DrawToBitmap(i, new Rectangle(Point.Empty, f.Size));
-                // Mono (essais sous Linux) oublie les contrôles enfants.
-                if (Type.GetType("Mono.Runtime") != null) using (var g = Graphics.FromImage(i)) Enfants(g, f, Point.Empty);
+                using (var g = Graphics.FromImage(i))
+                {
+                    g.Clear(f.BackColor);
+                    if (f.Controls.Count == 0) f.DrawToBitmap(i, new Rectangle(Point.Empty, taille));
+                    Enfants(g, f, Point.Empty);
+                }
                 i.Save(chemin);
             }
         }
