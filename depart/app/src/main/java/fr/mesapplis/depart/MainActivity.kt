@@ -89,9 +89,13 @@ class MainActivity : Activity() {
         store.trip(id)?.let { t -> stack.clear(); scrollMemory.clear(); go { home() }; go { detail(t.id) } }
     }
 
+    private var resumedOnce = false
+
     override fun onResume() {
         super.onResume()
-        refreshScreen()
+        // Au premier affichage, l'écran vient d'être construit (et s'anime) : pas besoin de le refaire.
+        if (resumedOnce) refreshScreen()
+        resumedOnce = true
         handler.postDelayed(ticker, 30_000)
     }
 
@@ -112,7 +116,7 @@ class MainActivity : Activity() {
         if (stack.size > 1) {
             scrollMemory.remove(stack.size)
             stack.removeAt(stack.size - 1)
-            refreshScreen()
+            refreshScreen(tr = Tr.BACK)
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()
@@ -124,14 +128,14 @@ class MainActivity : Activity() {
         currentScroll?.let { scrollMemory[shownDepth] = it.scrollY }
         stack += builder
         scrollMemory.remove(stack.size)
-        refreshScreen(keep = false)
+        refreshScreen(keep = false, tr = Tr.FORWARD)
     }
 
     private fun replace(builder: () -> View) {
         if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
         scrollMemory.remove(stack.size + 1)
         stack += builder
-        refreshScreen(keep = false)
+        refreshScreen(keep = false, tr = Tr.FORWARD)
     }
 
     private fun back() {
@@ -143,12 +147,19 @@ class MainActivity : Activity() {
      * Redessine l'écran du haut de la pile. Avec [keep], le défilement est conservé :
      * toucher un bouton du formulaire ne ramène plus en haut de la page.
      */
-    fun refreshScreen(keep: Boolean = true) {
+    fun refreshScreen(keep: Boolean = true, tr: Tr = Tr.NONE) {
         val b = stack.lastOrNull() ?: return
         if (keep) currentScroll?.let { if (shownDepth > 0) scrollMemory[shownDepth] = it.scrollY }
         currentScroll = null
-        root.removeAllViews()
-        root.addView(b(), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // Un écran encore en train de partir (transition précédente) est retiré tout de suite.
+        while (root.childCount > 1) root.getChildAt(0).let { it.animate().cancel(); root.removeView(it) }
+        val old = root.getChildAt(0)
+        old?.animate()?.cancel()
+        entering = tr != Tr.NONE
+        val screen = b()
+        entering = false
+        root.addView(screen, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        transition(old, screen, tr)
         shownDepth = stack.size
         val y = scrollMemory[shownDepth] ?: 0
         val sv = currentScroll
@@ -161,6 +172,51 @@ class MainActivity : Activity() {
                 }
             })
         }
+    }
+
+    enum class Tr { NONE, FORWARD, BACK }
+
+    /** Vrai pendant la construction d'un écran qui arrive : ses cartes s'animent en cascade. */
+    private var entering = false
+    private var transitionEnd = 0L
+
+    /**
+     * Transition entre deux écrans : en avançant, le nouvel écran glisse depuis la droite pendant
+     * que l'ancien recule et s'efface ; en revenant, l'inverse.
+     */
+    private fun transition(old: View?, screen: View, tr: Tr) {
+        if (old == null) return
+        if (tr == Tr.NONE || !Anim.on() || root.width == 0) { root.removeView(old); return }
+        val w = root.width.toFloat()
+        transitionEnd = System.currentTimeMillis() + Anim.SCREEN
+        if (tr == Tr.FORWARD) {
+            screen.translationX = w * 0.35f
+            screen.alpha = 0f
+            screen.animate().translationX(0f).alpha(1f).setDuration(Anim.SCREEN).setInterpolator(Anim.ease).start()
+            old.animate().translationX(-w * 0.12f).alpha(0f).scaleX(0.97f).scaleY(0.97f)
+                .setDuration(Anim.SCREEN).setInterpolator(Anim.ease)
+                .withEndAction { root.removeView(old) }.start()
+        } else {
+            old.bringToFront()
+            screen.translationX = -w * 0.12f
+            screen.alpha = 0f
+            screen.scaleX = 0.97f; screen.scaleY = 0.97f
+            screen.animate().translationX(0f).alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(Anim.SCREEN).setInterpolator(Anim.ease).start()
+            old.animate().translationX(w * 0.35f).alpha(0f).setDuration(Anim.SCREEN - 40).setInterpolator(Anim.ease)
+                .withEndAction { root.removeView(old) }.start()
+        }
+    }
+
+    /** Pas de toucher pendant une transition (l'écran qui part ne doit plus réagir). */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean =
+        if (System.currentTimeMillis() < transitionEnd) true else super.dispatchTouchEvent(ev)
+
+    /** Valeur qui vient de changer (bouton +/−, choix) : elle fera un petit « pop » au prochain affichage. */
+    private var popKey: String? = null
+
+    private fun popIfChanged(key: String, v: View) {
+        if (popKey == key) { popKey = null; v.post { Anim.pop(v) } }
     }
 
     private fun scroller(content: View): ScrollView = ScrollView(this).apply {
@@ -225,6 +281,7 @@ class MainActivity : Activity() {
         outer.addView(bar)
         val content = ui.vbox().apply { setPadding(ui.px(16), ui.px(4), ui.px(16), ui.px(32)) }
         fill(content)
+        if (entering) Anim.stagger((0 until content.childCount).map { content.getChildAt(it) }, ui.dp, start = 90)
         outer.addView(scroller(content), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         if (bottom != null) {
             outer.addView(FrameLayout(this).apply {
@@ -232,6 +289,10 @@ class MainActivity : Activity() {
                 setPadding(ui.px(16), ui.px(10), ui.px(16), ui.px(14))
                 addView(bottom)
             })
+            if (entering && Anim.on()) {
+                bottom.translationY = ui.px(90f)
+                bottom.animate().translationY(0f).setStartDelay(160).setDuration(420).setInterpolator(Anim.ease).start()
+            }
         }
         return outer
     }
@@ -356,6 +417,10 @@ class MainActivity : Activity() {
         body.addView(carCard())
         // La carte du prochain trajet remonte sur le bandeau.
         content.addView(body, ui.lp(top = if (next != null) -40 else 0))
+        if (entering) {
+            Anim.stagger((1 until hero.childCount).map { hero.getChildAt(it) }, ui.dp, start = 60, step = 55)
+            Anim.stagger((0 until body.childCount).map { body.getChildAt(it) }, ui.dp, start = 200, step = 50)
+        }
         return scroller(content)
     }
 
@@ -712,7 +777,17 @@ class MainActivity : Activity() {
             st.error?.let { c.addView(ui.tv("⚠ $it", 14f, ui.red, true).apply {
                 background = ui.rounded(ui.soft(ui.red), 14); setPadding(ui.px(14), ui.px(10), ui.px(14), ui.px(10))
             }, ui.lp(top = 14)) }
-            st.busy?.let { c.addView(ui.tv("⏳ $it", 14f, ui.muted), ui.lp(top = 14)) }
+            st.busy?.let {
+                c.addView(ui.hbox().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(android.widget.ProgressBar(this@MainActivity).apply {
+                        isIndeterminate = true
+                        indeterminateTintList = android.content.res.ColorStateList.valueOf(ui.accent)
+                    }, LinearLayout.LayoutParams(ui.px(22), ui.px(22)))
+                    addView(ui.tv(it, 14f, ui.muted), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { leftMargin = ui.px(10) })
+                    Anim.fadeIn(this)
+                }, ui.lp(top = 14))
+            }
             c.addView(ui.tv("Itinéraire : ${providerName(s.effectiveProvider)}.", 12f, ui.muted).apply {
                 gravity = Gravity.CENTER
             }, ui.lp(top = 14))
@@ -779,7 +854,9 @@ class MainActivity : Activity() {
     private fun chips(items: List<Pair<String, Boolean>>, onPick: (String) -> Unit): View {
         val row = ui.hbox()
         items.forEachIndexed { i, (label, sel) ->
-            row.addView(ui.chip(label, sel) { onPick(label) }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            val c = ui.chip(label, sel) { popKey = "chip:$label"; onPick(label) }
+            if (sel) popIfChanged("chip:$label", c)
+            row.addView(c, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
                 if (i > 0) leftMargin = ui.px(8)
             })
         }
@@ -794,10 +871,10 @@ class MainActivity : Activity() {
         fun btn(t: String, d: Int) = ui.tv(t, 22f, ui.accentText, true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ui.accentSoft) }
-            ui.clickable(this, 20) { onChange((value + d).coerceIn(0, 240)) }
+            ui.clickable(this, 20) { popKey = "step:$label"; onChange((value + d).coerceIn(0, 240)) }
         }
         addView(btn("−", -step), LinearLayout.LayoutParams(ui.px(40), ui.px(40)))
-        addView(ui.tv("$value min", 16f, ui.fg, true).apply { gravity = Gravity.CENTER },
+        addView(ui.tv("$value min", 16f, ui.fg, true).apply { gravity = Gravity.CENTER; popIfChanged("step:$label", this) },
             LinearLayout.LayoutParams(ui.px(72), WRAP_CONTENT))
         addView(btn("+", step), LinearLayout.LayoutParams(ui.px(40), ui.px(40)))
     }
@@ -847,6 +924,7 @@ class MainActivity : Activity() {
             frame.addView(MapView(this).apply {
                 points = Geo.decodePolyline(p.polyline)
                 tollFlags = p.tollFlags
+                if (entering) animateReveal()
             }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             frame.addView(ui.pill("🚗 ${Planner.distance(p.distanceM)} · ${Planner.duration(p.driveS)}", ui.fg, ui.card).apply {
                 elevation = ui.px(2f)

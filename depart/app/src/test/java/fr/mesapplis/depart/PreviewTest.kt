@@ -63,6 +63,7 @@ class PreviewTest {
     }
 
     @Before fun setUp() {
+        Anim.enabled = false
         TimeZone.setDefault(TimeZone.getTimeZone(zone))
         MainActivity.testNow = { now }
         NavActivity.testNow = { now }
@@ -70,6 +71,7 @@ class PreviewTest {
     }
 
     @After fun tearDown() {
+        org.robolectric.shadows.ShadowChoreographer.reset()
         MainActivity.testNow = null
         NavActivity.testNow = null
         NavActivity.testRoute = null
@@ -147,6 +149,64 @@ class PreviewTest {
         org.junit.Assert.assertNotSame(sv, sv2)
         org.junit.Assert.assertEquals(700, sv2.scrollY)
         org.junit.Assert.assertNotNull(find(root, android.widget.TextView::class.java) { it.text == "15 min" })
+        ctl.pause().stop().destroy()
+    }
+
+    /** Images à intervalle régulier (16 ms), pour suivre une animation pas à pas. */
+    private fun stepFrames() {
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+    }
+
+    /** Transition animée : l'ancien écran reste le temps de partir, puis il est retiré. */
+    @Test fun transitionAnimee() {
+        val ctl = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = ctl.get()
+        layout(a.window.decorView)
+        val root = a.findViewById<android.widget.FrameLayout>(android.R.id.content).getChildAt(0) as android.view.ViewGroup
+        org.junit.Assert.assertEquals(1, root.childCount)
+        Anim.enabled = true
+        stepFrames()
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        a.showSettings()
+        org.junit.Assert.assertEquals(2, root.childCount)
+        repeat(50) { looper.idleFor(java.time.Duration.ofMillis(16)) }
+        org.junit.Assert.assertEquals(1, root.childCount)
+        org.junit.Assert.assertEquals(0f, root.getChildAt(0).translationX, 0.01f)
+        org.junit.Assert.assertEquals(1f, root.getChildAt(0).alpha, 0.01f)
+        @Suppress("DEPRECATION") a.onBackPressed()
+        org.junit.Assert.assertEquals(2, root.childCount)
+        repeat(50) { looper.idleFor(java.time.Duration.ofMillis(16)) }
+        org.junit.Assert.assertEquals(1, root.childCount)
+        org.junit.Assert.assertNotNull(find(root, android.widget.TextView::class.java) { it.text.startsWith("PROCHAIN DÉPART") })
+        Anim.enabled = false
+        ctl.pause().stop().destroy()
+    }
+
+    /** Images successives d'une transition (accueil → trajet → retour), assemblées en GIF pour le README. */
+    @Test fun animationImages() {
+        val ctl = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = ctl.get()
+        val root = a.window.decorView
+        layout(root)
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        val dir = File(out, "anim").apply { deleteRecursively(); mkdirs() }
+        var n = 0
+        fun frames(ms: Int) {
+            repeat(ms / 40) {
+                save(root, "anim/f%03d".format(n++))
+                looper.idleFor(java.time.Duration.ofMillis(40))
+            }
+        }
+        Anim.enabled = true
+        stepFrames()
+        frames(1200)
+        a.showDetail(201)
+        frames(1800)
+        @Suppress("DEPRECATION") a.onBackPressed()
+        frames(1000)
+        Anim.enabled = false
+        org.junit.Assert.assertTrue(dir.list()!!.size > 50)
         ctl.pause().stop().destroy()
     }
 

@@ -27,6 +27,22 @@ class MapView(ctx: Context) : View(ctx) {
     /** Mètres visibles au-dessus de la position en mode guidage. */
     var span = 450.0
     var passed = 0
+    /** Part de l'itinéraire déjà dessinée (animation du tracé à l'ouverture). */
+    var reveal = 1f
+        set(v) { field = v; invalidate() }
+
+    /** Dessine l'itinéraire progressivement, du départ vers l'arrivée. */
+    fun animateReveal(delay: Long = 250) {
+        if (!Anim.on()) return
+        reveal = 0f
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1100
+            startDelay = delay
+            interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+            addUpdateListener { reveal = it.animatedValue as Float }
+            start()
+        }
+    }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -81,6 +97,9 @@ class MapView(ctx: Context) : View(ctx) {
         for (r in roads) drawLine(c, r)
 
         // Itinéraire : contour, puis couleur (bleu, violet sur les péages), gris pour le déjà parcouru.
+        val all = points
+        val shown = if (reveal >= 1f) all.size else (2 + ((all.size - 2) * reveal).toInt()).coerceIn(2, all.size)
+        val points = all.subList(0, shown)
         stroke.color = if (ui.night) 0xFF0B0E12.toInt() else 0xFF0B4F8A.toInt()
         stroke.strokeWidth = ui.px(if (follow) 11f else 7f)
         drawLine(c, points)
@@ -108,15 +127,18 @@ class MapView(ctx: Context) : View(ctx) {
             c.restore()
         }
 
-        // Départ et arrivée.
+        // Départ et arrivée (l'arrivée apparaît en grossissant quand le tracé l'atteint).
         if (!follow) {
             dot(c, points.first(), ui.accent)
         }
-        val end = points.last()
-        fill.color = ui.red
-        c.drawCircle(x(end), y(end), ui.px(8f), fill)
-        fill.color = Color.WHITE
-        c.drawCircle(x(end), y(end), ui.px(3.5f), fill)
+        val end = all.last()
+        val k = if (reveal >= 1f) 1f else ((reveal - 0.85f) / 0.15f).coerceIn(0f, 1f)
+        if (k > 0f) {
+            fill.color = ui.red
+            c.drawCircle(x(end), y(end), ui.px(8f) * k, fill)
+            fill.color = Color.WHITE
+            c.drawCircle(x(end), y(end), ui.px(3.5f) * k, fill)
+        }
 
         if (pos != null) drawArrow(c, x(pos), y(pos), if (follow) heading.toFloat() else heading.toFloat())
         c.restore()

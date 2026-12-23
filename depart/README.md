@@ -24,6 +24,9 @@ annonce le prix des **péages** et la **consommation** (carburant ou électricit
 
 *Captures générées automatiquement par le workflow à partir de trajets fictifs (sur de vrais itinéraires).*
 
+<p align="center"><img src="docs/transitions.gif" width="300" alt="Animations : ouverture d'un trajet puis retour à l'accueil"><br>
+<em>Animations (version 1.2) : passage de l'accueil à un trajet, tracé de l'itinéraire, retour.</em></p>
+
 ---
 
 ## Ce que fait l'appli
@@ -107,6 +110,23 @@ le trajet met à jour ou retire ces créneaux.
 - l'écran reste allumé ; bouton pour couper la voix.
 
 Tu peux aussi préférer **Waze** ou **Google Maps** (réglage « Guidage », ou boutons sur la fiche du trajet).
+
+### Animations
+
+Depuis la version 1.2, l'appli est animée :
+
+- **transitions entre écrans** : l'écran ouvert glisse depuis la droite pendant que le précédent recule
+  et s'efface ; le bouton retour fait l'inverse ;
+- les **cartes arrivent en cascade**, l'une après l'autre, et le bouton du bas remonte en place ;
+- sur la fiche d'un trajet, l'**itinéraire se dessine** du départ vers l'arrivée, puis le point d'arrivée apparaît ;
+- boutons, puces et tuiles **s'enfoncent légèrement** quand on les touche ; la valeur changée par **+ / −**
+  ou la puce choisie fait un petit **« pop »** ; les interrupteurs finissent de glisser avant que l'écran se mette à jour ;
+- pendant le calcul, une **roue de chargement** remplace le sablier ;
+- en guidage, la carte **avance et tourne en douceur** entre deux positions GPS (au lieu de sauter chaque seconde),
+  le bandeau **glisse** quand la manœuvre change et l'alerte de carrefour **tombe puis pulse**.
+
+Les animations suivent le réglage Android *Options pour les développeurs → Échelle d'animation* :
+à 0, elles sont désactivées.
 
 ### 6. Alertes priorité à droite
 
@@ -208,6 +228,7 @@ depart/
 │   ├── CalendarSync.kt   créneaux dans l'agenda
 │   ├── Places.kt         recherche d'adresse, position, événements de l'agenda
 │   ├── MapView.kt        carte dessinée et flèches de manœuvre
+│   ├── Anim.kt           animations (transitions, cascade, appui, pop)
 │   ├── Model.kt, Store.kt, Geo.kt, Ui.kt
 ├── app/src/test/          tests (logique, itinéraires, carrefours, guidage, rappels) et captures
 └── app/depart.keystore    clé de signature fixe (mises à jour par-dessus l'ancienne version)
@@ -221,6 +242,9 @@ cd depart
 ./gradlew assembleRelease            # APK signé : app/build/outputs/apk/release/
 PREVIEW=1 ./gradlew testDebugUnitTest --tests '*PreviewTest*'   # captures dans app/build/preview
 ```
+
+Le test `animationImages` enregistre aussi les images successives d'une transition dans
+`app/build/preview/anim/` ; `docs/transitions.gif` en est l'assemblage (300 px de large, 40 ms par image).
 
 Le workflow `.github/workflows/depart-android.yml` lance les tests, compile l'APK, vérifie sa signature,
 publie une **release** `depart-v<version>-<build>` avec **Depart.apk** et le résumé du dernier commit,

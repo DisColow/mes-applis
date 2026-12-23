@@ -104,6 +104,7 @@ class Ui(val ctx: Context) {
         v.background = ripple(bgd, radius)
         v.isClickable = true
         v.isFocusable = true
+        v.stateListAnimator = Anim.press()
         v.setOnClickListener { onClick() }
     }
 
@@ -123,6 +124,7 @@ class Ui(val ctx: Context) {
         setPadding(px(18), px(14), px(18), px(14))
         isClickable = true
         isFocusable = true
+        stateListAnimator = Anim.press()
         setOnClickListener { onClick() }
     }
 
@@ -135,6 +137,7 @@ class Ui(val ctx: Context) {
         background = ripple(if (selected) rounded(if (night) accentText else accent, 20) else rounded(card, 20, line), 20)
         setPadding(px(15), px(9), px(15), px(9))
         isClickable = true
+        stateListAnimator = Anim.press()
         setOnClickListener { onClick() }
     }
 
@@ -202,7 +205,8 @@ class Ui(val ctx: Context) {
                     intArrayOf(accent, if (night) 0xFF8A9592.toInt() else Color.WHITE))
                 trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
                     intArrayOf(if (night) 0xFF2E7D6A.toInt() else 0xFF9ED9C9.toInt(), if (night) 0xFF39423F.toInt() else 0xFFC9D2CF.toInt()))
-                setOnCheckedChangeListener { _, b -> onChange(b) }
+                // On laisse l'interrupteur glisser avant de redessiner l'écran.
+                setOnCheckedChangeListener { v, b -> if (Anim.on()) v.postDelayed({ onChange(b) }, 220) else onChange(b) }
             }
             addView(sw)
             setPadding(0, px(6), 0, px(6))

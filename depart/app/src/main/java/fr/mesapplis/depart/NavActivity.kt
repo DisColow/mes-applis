@@ -1,5 +1,6 @@
 package fr.mesapplis.depart
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -107,6 +108,7 @@ class NavActivity : Activity(), LocationListener {
 
     override fun onDestroy() {
         super.onDestroy()
+        mover?.cancel()
         runCatching { getSystemService(LocationManager::class.java)?.removeUpdates(this) }
         tts?.shutdown()
         tone?.release()
@@ -335,8 +337,41 @@ class NavActivity : Activity(), LocationListener {
 
     // ---------- Affichage et voix ----------
 
+    private var shownNext: Any? = "-"
+    private var mover: ValueAnimator? = null
+
+    /** Déplace la carte en douceur entre deux positions GPS (au lieu d'un saut chaque seconde). */
+    private fun moveMap(to: LatLng, heading: Double, span: Double) {
+        val from = map.position
+        mover?.cancel()
+        if (from == null || !Anim.on() || Geo.distance(from, to) > 400) {
+            map.position = to; map.heading = heading; map.span = span; map.invalidate(); return
+        }
+        val h0 = map.heading
+        val dh = Geo.turn(h0, heading)
+        val s0 = map.span
+        mover = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener {
+                val f = it.animatedValue as Float
+                map.position = LatLng(from.lat + (to.lat - from.lat) * f, from.lng + (to.lng - from.lng) * f)
+                map.heading = (h0 + dh * f + 360) % 360
+                map.span = s0 + (span - s0) * f
+                map.invalidate()
+            }
+            start()
+        }
+    }
+
     private fun render(st: NavState, speed: Double, gpsBearing: Double?) {
         val next = st.next
+        // Nouvelle manœuvre : le bandeau glisse depuis la droite.
+        val key = if (st.arrived) "arrive" else next
+        if (key !== shownNext) {
+            if (shownNext != "-") { Anim.slideIn(arrow, ui.px(40f)); Anim.slideIn(distText, ui.px(60f)); Anim.slideIn(streetText, ui.px(80f)) }
+            shownNext = key
+        }
         if (st.arrived) {
             arrow.kind = "arrive"
             distText.text = "Arrivée"
@@ -357,6 +392,13 @@ class NavActivity : Activity(), LocationListener {
 
         val hz = st.nextHazard
         if (hz != null && st.toHazard < 300) {
+            if (hazardBox.visibility != View.VISIBLE && Anim.on()) {
+                // L'alerte tombe du bandeau puis pulse pour attirer l'œil.
+                hazardBox.alpha = 0f
+                hazardBox.translationY = -ui.px(24f)
+                hazardBox.animate().alpha(1f).translationY(0f).setDuration(280).setInterpolator(Anim.ease)
+                    .withEndAction { Anim.pulse(hazardBox) }.start()
+            }
             hazardBox.visibility = View.VISIBLE
             hazardText.text = "⚠ ${hz.kind.short} dans ${Planner.distance(st.toHazard)}"
         } else hazardBox.visibility = View.GONE
@@ -365,13 +407,14 @@ class NavActivity : Activity(), LocationListener {
         remainText.text = "${Planner.distance(st.remainingM)} · ${Planner.duration(st.remainingS)}"
         speedText.text = "${(speed * 3.6).roundToInt()}"
 
-        map.position = st.snapped.takeIf { !st.offRoute } ?: st.pos
-        map.heading = gpsBearing?.takeIf { st.offRoute } ?: st.heading
         map.hazards = nav?.hazards() ?: emptyList()
         map.roads = roads
-        map.span = if (speed > 22) 1100.0 else if (speed > 14) 700.0 else 420.0
         map.passed = nav?.let { n -> n.pts.indices.lastOrNull { n.cum[it] <= st.along } ?: 0 } ?: 0
-        map.invalidate()
+        moveMap(
+            st.snapped.takeIf { !st.offRoute } ?: st.pos,
+            gpsBearing?.takeIf { st.offRoute } ?: st.heading,
+            if (speed > 22) 1100.0 else if (speed > 14) 700.0 else 420.0,
+        )
     }
 
     private fun say(text: String, alert: Boolean = false) {
