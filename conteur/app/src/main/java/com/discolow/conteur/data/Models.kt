@@ -40,7 +40,7 @@ data class Page(val id: String, val number: Int? = null, val image: String? = nu
     val exact: Boolean = false)
 
 @Serializable
-enum class Stage { WAITING, READING, CORRECTING, SPEAKERS, DONE, FAILED }
+enum class Stage { WAITING, READING, LOOKING, CORRECTING, SPEAKERS, DONE, FAILED }
 
 /** Une vidéo filmée ou un PDF importé : une partie du livre. */
 @Serializable

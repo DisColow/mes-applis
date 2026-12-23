@@ -16,6 +16,10 @@ class Settings(context: Context) {
     private var _model by mutableStateOf(p.getString("model", "e2b")!!)
     var model: String get() = _model; set(v) { _model = v; p.edit().putString("model", v).apply() }
 
+    private var _aiEyes by mutableStateOf(p.getBoolean("aiEyes", false))
+    /** L'IA lit elle-même les photos des pages. */
+    var aiEyes: Boolean get() = _aiEyes; set(v) { _aiEyes = v; p.edit().putBoolean("aiEyes", v).apply() }
+
     private var _speed by mutableFloatStateOf(p.getFloat("speed", 1f))
     var speed: Float get() = _speed; set(v) { _speed = v; p.edit().putFloat("speed", v).apply() }
 

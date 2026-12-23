@@ -34,10 +34,12 @@ import java.util.Locale
     val c = LocalContext.current
     val progress by ScanService.progress.collectAsState()
     val packs by Packs.version.collectAsState()
+    val ai = remember(packs) { Packs.model(c, App.settings.model) != null }
     val notif = rememberNotificationAsk()
     var editing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    var again by rememberSaveable { mutableStateOf<String?>(null) }
     var tips by rememberSaveable { mutableStateOf(b.sessions.isEmpty()) }
     var film by rememberSaveable { mutableStateOf<String?>(null) }
     var noCamera by remember { mutableStateOf(false) }
@@ -77,16 +79,15 @@ import java.util.Locale
                 }
             }
             val ready = remember(packs) { Packs.ready(c, Packs.VOICES) }
-            val ai = remember(packs) { Packs.model(c, App.settings.model) != null }
             if (!ready || !ai) Panel(Modifier.padding(top = 16.dp)) {
                 Text(if (!ready) "Il manque les voix de Conteur" else "L'IA locale n'est pas installée", style = MaterialTheme.typography.titleMedium)
                 Muted(if (!ready) "Sans elles, c'est la voix du téléphone qui lit, et les personnages se ressemblent. À télécharger une seule fois (145 Mo)."
-                    else "Elle devine les mots illisibles et trouve mieux qui parle. Sans elle, l'appli se débrouille avec des règles et l'auteur de certaines répliques reste inconnu.", Modifier.padding(top = 4.dp, bottom = 8.dp))
+                    else "Elle relit le texte, corrige les mots mal lus et trouve mieux qui parle. Sans elle, l'appli se débrouille avec des règles et l'auteur de certaines répliques reste inconnu.", Modifier.padding(top = 4.dp, bottom = 8.dp))
                 FilledTonalButton({ nav.open("settings") }) { Text("Voir les téléchargements") }
             }
 
             Section("Vidéos et PDF")
-            for (s in b.sessions) SessionRow(b, s, progress?.takeIf { it.session == s.id }, ai && !s.aiDone, { removing = s.id }, { notif(); ScanService.start(c, id, s.id) })
+            for (s in b.sessions) SessionRow(b, s, progress?.takeIf { it.session == s.id }, ai && !s.aiDone, { removing = s.id }, { again = s.id }, { notif(); ScanService.start(c, id, s.id) })
             val missing = b.missing()
             if (missing.isNotEmpty()) Panel(Modifier.padding(bottom = 10.dp)) {
                 Text("Pages sautées : ${ranges(missing)}", style = MaterialTheme.typography.titleMedium)
@@ -111,10 +112,11 @@ import java.util.Locale
     removing?.let { sid -> val pdf = b.sessions.any { it.id == sid && it.pdf }; Confirm(if (pdf) "Retirer ce PDF ?" else "Retirer cette vidéo ?", "Les pages lues dans ${if (pdf) "ce PDF" else "cette vidéo"} seront retirées du livre.", "Retirer", { removing = null }) {
         ScanService.stop(c, sid); Library.deleteSession(id, sid); Library.get(id)?.let { Player.refresh(it) }
     } }
+    again?.let { sid -> Confirm("Relire depuis le début ?", "Le texte sera refait avec les réglages actuels (${if (App.settings.useAi && App.settings.aiEyes && ai) "l'IA lit les photos" else "PaddleOCR"}). Tes corrections sur ces pages seront perdues.", "Relire", { again = null }) { notif(); ScanService.again(c, id, sid) } }
     if (noCamera) AlertDialog({ noCamera = false }, confirmButton = { TextButton({ noCamera = false }) { Text("OK") } }, title = { Text("Pas d'appareil photo") }, text = { Text("Filme avec l'appli de ton choix, puis reviens ici avec « Choisir une vidéo ».") })
 }
 
-@Composable private fun SessionRow(b: Book, s: Session, run: ScanService.Progress?, refine: Boolean, onRemove: () -> Unit, onStart: () -> Unit) {
+@Composable private fun SessionRow(b: Book, s: Session, run: ScanService.Progress?, refine: Boolean, onRemove: () -> Unit, onAgain: () -> Unit, onStart: () -> Unit) {
     val c = LocalContext.current
     Panel(Modifier.padding(bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -130,7 +132,7 @@ import java.util.Locale
             run != null -> { Text(ScanService.label(run.stage, run.pages), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium); Progress({ run.part }, Modifier.padding(top = 8.dp).fillMaxWidth()) }
             s.stage == Stage.WAITING -> Muted("En attente", Modifier.padding(top = 6.dp))
             s.stage == Stage.FAILED -> { Text(s.error ?: "La lecture a échoué.", Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium); if (s.video != null) TextButton(onStart, contentPadding = PaddingValues(0.dp)) { Text("Réessayer") } }
-            else -> { s.error?.let { Muted(it, Modifier.padding(top = 6.dp)) }; if (refine && App.settings.useAi) TextButton(onStart, contentPadding = PaddingValues(0.dp)) { Text("Affiner avec l'IA") } }
+            else -> { s.error?.let { Muted(it, Modifier.padding(top = 6.dp)) }; Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { if (refine && App.settings.useAi) TextButton(onStart, contentPadding = PaddingValues(0.dp)) { Text("Affiner avec l'IA") }; if (s.video != null && s.pages.any { !it.exact }) TextButton(onAgain, contentPadding = PaddingValues(0.dp)) { Text(if (s.pdf) "Relire le PDF" else "Relire la vidéo") } } }
         }
     }
 }

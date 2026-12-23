@@ -17,8 +17,8 @@ android {
         applicationId = "com.discolow.conteur"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.3"
+        versionCode = 8
+        versionName = "2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -49,7 +49,7 @@ android {
     }
 
     buildFeatures { compose = true }
-    androidResources { noCompress += "gz" }
+    androidResources { noCompress += listOf("gz", "onnx") }
     packaging {
         jniLibs {
             useLegacyPackaging = true

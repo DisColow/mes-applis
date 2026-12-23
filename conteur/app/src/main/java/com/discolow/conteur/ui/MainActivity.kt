@@ -70,6 +70,7 @@ class Nav(private val stack: MutableState<List<String>>) {
     when (nav.top.substringBefore(':')) {
         "book" -> BookScreen(id, nav)
         "read" -> ReaderScreen(id, nav)
+        "decode" -> DecodeScreen(id, nav)
         "cast" -> CastScreen(id, nav)
         "settings" -> SettingsScreen(nav)
         else -> LibraryScreen(nav)

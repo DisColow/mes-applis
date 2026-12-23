@@ -94,8 +94,11 @@ class ScanService : Service() {
             var note: String? = null
             if (model != null) {
                 stage(Stage.CORRECTING); report(Stage.CORRECTING, 0f, 0)
-                val ai = try { LocalAi.open(this, model) } catch (e: CancellationException) { throw e } catch (e: Exception) { note = "L'IA locale n'a pas pu démarrer (${e.message?.take(120)}). Les voix ont été attribuées sans elle."; null }
+                val ai = try { LocalAi.open(this, model, App.settings.aiEyes) } catch (e: CancellationException) { throw e } catch (e: Exception) { note = "L'IA locale n'a pas pu démarrer (${e.message?.take(120)}). Les voix ont été attribuées sans elle."; null }
                 if (ai != null) {
+                    val eyes = App.settings.aiEyes && LocalAi.sees
+                    if (App.settings.aiEyes && !eyes) tip = "Ce téléphone n'arrive pas à montrer les photos à l'IA : elle a seulement relu le texte."
+                    val folder = Library.dir(j.book)
                     // Par blocs de pages : si un long PDF est interrompu, ce qui est fait est gardé.
                     fun now() = Library.get(j.book)?.sessions?.firstOrNull { it.id == j.session }
                     val total = now()?.pages?.size ?: return
@@ -106,15 +109,21 @@ class ScanService : Service() {
                         val snap = now()?.pages?.subList(from, to) ?: return
                         if (snap.any { !it.exact }) {
                             stage(Stage.CORRECTING)
+                            val e = if (eyes) 0.6f else 0f
+                            val read = if (!eyes) snap else snap.mapIndexed { i, p -> watch(p, folder, lex) { x -> report(Stage.LOOKING, part((i + x) / snap.size * e), 0) } }
+                            val asks = HashMap<String, MutableList<Exchange>>()
+                            val owner = read.flatMap { p -> p.paras.map { p.image } }
+                            val log = com.discolow.conteur.text.Log { step, ps, prompt, answer -> for (n in ps.mapNotNull { owner[it] }.distinct()) asks.getOrPut(n) { mutableListOf() } += Exchange(step, prompt, answer) }
                             // D'abord les mots reconnus comme douteux, puis une relecture de tout le passage : un mot mal lu peut être un vrai mot.
                             val sure = snap.flatMap { p -> p.paras.map { p.exact || it.manual } }
-                            merge(j, snap, Reading.mapParas(snap) { ps ->
-                                val g = Guesser(lex).solve(ps, ai) { p -> report(Stage.CORRECTING, part(p * 0.15f), 0) }
-                                Proofreader(lex).read(g, ai, { sure[it] }) { p -> report(Stage.CORRECTING, part(0.15f + p * 0.35f), 0) }
+                            merge(j, snap, Reading.mapParas(read) { ps ->
+                                val g = Guesser(lex, log).solve(ps, ai) { p -> report(Stage.CORRECTING, part(e + (1 - e) * p * 0.15f), 0) }
+                                Proofreader(lex, log).read(g, ai, { sure[it] }) { p -> report(Stage.CORRECTING, part(e + (1 - e) * (0.15f + p * 0.35f)), 0) }
                             })
+                            for ((n, x) in asks) Decode.add(folder, n, x)
                         }
                         stage(Stage.SPEAKERS)
-                        apply(j, null, from until to) { cast, paras -> Speakers(cast).run { load(paras); written(); withAi(ai) { p -> report(Stage.SPEAKERS, part(0.5f + p * 0.5f), 0) }; alternate(); result(paras) } }
+                        apply(j, null, from until to) { cast, paras -> Speakers(cast).run { load(paras); written(); withAi(ai) { p -> report(Stage.SPEAKERS, part(if (eyes) 0.8f + p * 0.2f else 0.5f + p * 0.5f), 0) }; alternate(); result(paras) } }
                         Library.session(j.book, j.session) { it.copy(aiPages = to) }
                         from = to
                     }
@@ -130,6 +139,17 @@ class ScanService : Service() {
             Library.session(j.book, j.session) { it.copy(stage = if (it.pages.isEmpty()) Stage.FAILED else Stage.DONE, error = message(e)) }
             notifyEnd(j, if (Library.get(j.book)?.sessions?.any { it.id == j.session && it.pdf } == true) "Un PDF n'a pas pu être lu" else "Une vidéo n'a pas pu être lue", message(e))
         }
+    }
+
+    /** L'IA regarde la photo de la page et recopie ce qu'elle voit. */
+    private suspend fun watch(p: Page, folder: File, lex: Lexicon, progress: (Float) -> Unit): Page {
+        val name = p.image?.takeIf { !p.exact } ?: return p
+        val flat = Decode.flat(folder, name)
+        val g = com.discolow.conteur.ocr.Pictures.load(if (flat.exists()) flat else File(folder, name)) ?: return p
+        val eyes = Eyes(lex)
+        val strips = eyes.read(g, LocalAi.look, if (flat.exists()) com.discolow.conteur.ocr.Flat.TARGET else null, progress)
+        Decode.add(folder, name, strips.map { Exchange(Decode.LOOK, Eyes.PROMPT, it.answer, it.rows.first / g.height.toFloat(), (it.rows.last + 1) / g.height.toFloat()) })
+        return p.copy(paras = eyes.apply(p.paras, strips, Decode.load(folder, name)?.lines.orEmpty().flatten().map { it.t to it.c }))
     }
 
     private fun message(e: Throwable): String = when (e) {
@@ -223,9 +243,20 @@ class ScanService : Service() {
         fun label(s: Stage, pages: Int) = when (s) {
             Stage.WAITING -> "En attente"
             Stage.READING -> "Lecture des pages" + when { pages > 1 -> " · $pages trouvées"; pages == 1 -> " · 1 trouvée"; else -> "" }
-            Stage.CORRECTING -> "L'IA devine les mots illisibles"
+            Stage.LOOKING -> "L'IA lit les photos des pages"
+            Stage.CORRECTING -> "L'IA corrige le texte"
             Stage.SPEAKERS -> "L'IA cherche qui parle"
             Stage.DONE -> "Prêt"; Stage.FAILED -> "Échec"
+        }
+
+        /** Relit une vidéo ou un PDF déjà lu, avec les réglages actuels. */
+        fun again(c: Context, book: String, session: String) {
+            val old = Library.get(book)?.sessions?.firstOrNull { it.id == session } ?: return
+            // On vérifie d'abord que le fichier est encore là : sinon on perdrait les pages pour rien.
+            val ok = runCatching { c.contentResolver.openFileDescriptor(Uri.parse(old.video), "r")!!.close() }.isSuccess
+            if (!ok) { Library.session(book, session) { it.copy(video = null, error = "Le fichier n'est plus sur le téléphone, ou l'appli n'y a plus accès : ajoute-le de nouveau pour le relire.") }; return }
+            Library.dropPages(book, session)
+            start(c, book, session)
         }
 
         fun busy(session: String) = progress.value?.session == session || synchronized(queue) { queue.any { it.session == session } }

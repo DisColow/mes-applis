@@ -1,14 +1,15 @@
 package com.discolow.conteur.text
 
-import com.discolow.conteur.data.Doubt
 import com.discolow.conteur.data.Para
+import com.discolow.conteur.text.Revision.W
+import com.discolow.conteur.text.Revision.split
 
 /**
  * Relecture par l'IA locale. Un mot mal lu peut être un vrai mot (« la barrière est femme » pour « fermée ») : le dictionnaire
  * ne voit rien, seul le sens de la phrase le trahit. L'IA recopie donc le passage en le corrigeant, et on ne garde de sa
  * copie que les mots changés qui ressemblent à ce qui a été lu : elle ne doit pas réécrire l'auteur.
  */
-class Proofreader(private val lex: Lexicon) {
+class Proofreader(private val lex: Lexicon, private val log: Log = Log.NONE) {
 
     /** Relit [paras]. [skip] : paragraphes sûrs (texte d'un PDF, passage corrigé à la main). */
     suspend fun read(paras: List<Para>, ai: Ask, skip: (Int) -> Boolean = { false }, progress: (Float) -> Unit = {}): List<Para> {
@@ -23,24 +24,16 @@ class Proofreader(private val lex: Lexicon) {
             val text = pack.withIndex().joinToString("\n") { (n, i) -> "${n + 1}. ${out[i].text}" }
             // La fin du passage précédent, pour que le premier paragraphe ait lui aussi un contexte.
             val before = paras.getOrNull(pack[0] - 1)?.text?.takeLast(250)?.substringAfter(' ')
-            val answer = ai.ask(SYSTEM, RULES + (if (before != null) "\n\nJUSTE AVANT (ne pas recopier) :\n…$before" else "") + "\n\nPASSAGE :\n$text", size / 2 + 80) ?: continue
+            val prompt = RULES + (if (before != null) "\n\nJUSTE AVANT (ne pas recopier) :\n…$before" else "") + "\n\nPASSAGE :\n$text"
+            val answer = ai.ask(SYSTEM, prompt, size / 2 + 80)
+            log.log("Relecture", pack, prompt, answer)
+            answer ?: continue
             for (part in Regex("(?m)^\\s*(\\d+)[.)]\\s+(.+)$").findAll(answer)) {
                 val i = pack.getOrNull(part.groupValues[1].toInt() - 1) ?: continue
                 if (out[i] === paras[i]) out[i] = accept(paras[i], part.groupValues[2], names)
             }
         }
         progress(1f)
-        return out
-    }
-
-    private class W(val text: String, val at: IntRange, val key: String, val first: Boolean)
-
-    private fun split(s: String): List<W> {
-        val out = mutableListOf<W>()
-        for (m in Regex("[\\p{L}\\d]+(?:['’-][\\p{L}\\d]+)*['’]?").findAll(s)) {
-            val before = s.substring(0, m.range.first).trimEnd()
-            out += W(m.value, m.range, Lexicon.norm(m.value), before.isEmpty() || before.last() in ".!?…—«:»")
-        }
         return out
     }
 
@@ -53,44 +46,14 @@ class Proofreader(private val lex: Lexicon) {
         val text = p.text
         val a = split(text); val b = split(answer)
         if (a.isEmpty() || b.size !in a.size * 3 / 4 - 2..a.size * 5 / 4 + 2) return p
-        val edits = hunks(a, b).filter { (x, y) -> credible(a.slice(x), b.slice(y), names) }
-        // Trop de changements : l'IA réécrit au lieu de corriger.
-        if (edits.sumOf { it.first.count() } > maxOf(2, a.size / 4)) return p
-        var out = p; val doubts = p.doubts.toMutableList()
-        for ((x, y) in edits.sortedByDescending { it.first.first }) {
-            val from = a[x.first].at.first; val to = a[x.last].at.last
-            val raw = text.substring(from, to + 1)
-            var fresh = answer.substring(b[y.first].at.first, b[y.last].at.last + 1).replace('’', '\'')
-            if (raw[0].isUpperCase()) fresh = fresh.replaceFirstChar { it.uppercase() }
-            var start = 0
-            val seg = out.segs.indexOfFirst { s -> (from in start until start + s.text.length).also { if (!it) start += s.text.length } }
-            if (seg < 0 || to >= start + out.segs[seg].text.length) continue
-            out = out.copy(segs = out.segs.mapIndexed { i, s -> if (i == seg) s.copy(text = s.text.replaceRange(from - start, to - start + 1, fresh)) else s })
-            val known = doubts.indexOfFirst { it.word == raw }
-            val d = Doubt(if (known >= 0) doubts[known].raw else raw, fresh, listOf(fresh, raw), solved = true, ai = true)
-            if (known >= 0) doubts[known] = d else doubts += d
-        }
-        return out.copy(doubts = doubts)
-    }
-
-    /** Ce qui diffère entre les deux textes, mot à mot. */
-    private fun hunks(a: List<W>, b: List<W>): List<Pair<IntRange, IntRange>> {
-        val d = Array(a.size + 1) { IntArray(b.size + 1) }
-        for (i in a.indices.reversed()) for (j in b.indices.reversed()) d[i][j] = if (a[i].key == b[j].key) d[i + 1][j + 1] + 1 else maxOf(d[i + 1][j], d[i][j + 1])
-        val out = mutableListOf<Pair<IntRange, IntRange>>()
-        var i = 0; var j = 0
-        while (i < a.size || j < b.size) {
-            val x = i; val y = j
-            while (i < a.size || j < b.size) {
-                if (i < a.size && j < b.size && a[i].key == b[j].key) break
-                if (j >= b.size || i < a.size && d[i + 1][j] >= d[i][j + 1]) i++ else j++
-            }
-            if (i > x && j > y) {
-                // Autant de mots de chaque côté : chacun est jugé séparément.
-                if (i - x == j - y) for (n in 0 until i - x) out += x + n..x + n to y + n..y + n else out += x until i to (y until j)
-            }
-            while (i < a.size && j < b.size && a[i].key == b[j].key) { i++; j++ }
-        }
+        val edits = Revision.hunks(a, b).filter { (x, y) -> credible(a.slice(x), b.slice(y), names) }
+        // Trop de vrais mots changés : l'IA réécrit au lieu de corriger. Les mots qui n'existent pas ne comptent pas,
+        // sinon les passages les plus mal lus seraient les seuls à rester tels quels.
+        val junk = a.count { !lex.known(it.text) && it.key !in names }
+        if (edits.sumOf { it.first.count() } > maxOf(2, a.size / 4) + junk) return p
+        var out = p
+        for ((x, y) in edits.sortedByDescending { it.first.first })
+            Revision.put(out, a[x.first].at.first, a[x.last].at.last, answer.substring(b[y.first].at.first, b[y.last].at.last + 1))?.let { out = it }
         return out
     }
 

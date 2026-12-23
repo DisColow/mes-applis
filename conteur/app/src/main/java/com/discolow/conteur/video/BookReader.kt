@@ -8,7 +8,12 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.YuvImage
 import android.net.Uri
+import com.discolow.conteur.data.Decode
 import com.discolow.conteur.data.Page
+import com.discolow.conteur.ocr.Gray
+import com.discolow.conteur.ocr.PageEye
+import com.discolow.conteur.ocr.Pictures
+import com.discolow.conteur.ocr.Seen
 import com.discolow.conteur.text.*
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
@@ -18,7 +23,10 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.max
 
-/** De la vidéo aux pages : images nettes, OCR, regroupement par page, texte assemblé. */
+/**
+ * De la vidéo aux pages : images nettes, repérage des pages (ML Kit, rapide), lecture de chaque page remise à plat (PaddleOCR),
+ * regroupement par page, texte assemblé.
+ */
 class BookReader(private val context: Context, private val lex: Lexicon) {
 
     companion object {
@@ -34,10 +42,14 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
 
     /** Pour les essais : reçoit ce que l'OCR a lu sur chaque image. */
     var raw: ((Frame, Int, List<OcrLine>) -> Unit)? = null
+    /** Ce qui a vraiment lu les pages. */
+    var engine = Decode.MLKIT; private set
 
     /** [previous] : les pages déjà lues dans le livre. [images] : où ranger la photo de chaque page. */
     fun read(uri: Uri, previous: List<Page>, images: File, prefix: String, progress: (Float, Int) -> Unit, active: () -> Unit): List<Page> {
         val ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val paddle = Pictures.reader(context); val eye = paddle?.let(::PageEye)
+        if (eye != null) engine = Decode.PADDLE
         val tracker = PageTracker(lex)
         val heights = mutableListOf<Float>()
         // Sens du livre par rapport à la vidéo : cherché sur les premières images, puis gardé.
@@ -79,20 +91,33 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
                         if (value(r) > value(reads) + 8) { turn = best; reads = r; lines = scan(f, turn) }
                     }
                 }
-                closer(f, lines, reads)?.let { l -> val near = look(f, turn, l); if (value(near) > 0.8 * value(reads)) { reads = near; lines = l } }
+                if (eye == null) closer(f, lines, reads)?.let { l -> val near = look(f, turn, l); if (value(near) > 0.8 * value(reads)) { reads = near; lines = l } }
                 raw?.invoke(f, turn, lines)
                 val before = tracker.pages.size
-                val better = tracker.add(f.index, reads)
-                for ((page, read) in better) crop(f, (f.rotation + turn) % 360, read.box, File(images, "$prefix-${page.id}.jpg"))
+                val rot = (f.rotation + turn) % 360
+                var seen = emptyList<Seen>()
+                if (eye != null) {
+                    if (reads.isNotEmpty() && lines.size > 8) heights += Layout.median(lines.flatMap { it.words }.map { it.b - it.t })
+                    // Inutile de relire de près une page déjà bien vue.
+                    val fresh = reads.filter { !tracker.enough(f.index, it) }
+                    if (fresh.isNotEmpty()) seen = eye.look(Gray.upright(f.nv21, f.width, f.height, rot), lines, reads, { it in fresh }, active)
+                    reads = seen.map { it.read }
+                }
+                for ((page, read) in tracker.add(f.index, reads)) {
+                    val name = "$prefix-${page.id}.jpg"
+                    crop(f, rot, read.box, File(images, name))
+                    val s = seen.firstOrNull { it.read === read }
+                    if (s != null) runCatching { Decode.flat(images, name).writeBytes(Pictures.jpeg(s.image, 80)) }
+                    Decode.save(images, name, Decode(engine, s?.let { Decode.raw(it.lines) } ?: read.lines.map { l -> l.words.map { com.discolow.conteur.data.RawWord(it.text, it.conf) } }))
+                }
                 progress(done, tracker.pages.size)
                 tracker.pages.size == before
             }
-        } finally { ocr.close() }
-        tiny = heights.size > 1 && Layout.median(heights) < 20f
+        } finally { ocr.close(); paddle?.close() }
+        tiny = heights.size > 1 && Layout.median(heights) < if (eye != null) 15f else 20f
         val pages = Reading.pages(tracker.finish(), lex, previous.takeLast(6), { "$prefix-${it.id}.jpg".takeIf { n -> File(images, n).exists() } }) { "$prefix-$it" }
         // Photos des pages finalement écartées.
-        val keep = pages.mapNotNull { it.image }.toSet()
-        images.listFiles { f -> f.name.startsWith("$prefix-") && f.name.endsWith(".jpg") && f.name !in keep }?.forEach { it.delete() }
+        Decode.sweep(images, prefix, pages.mapNotNull { it.image })
         return pages
     }
 

@@ -76,13 +76,14 @@ private class Item(val page: Page, val index: Int, val first: Boolean)
                     Muted(it.page.number?.let { n -> "Page $n" } ?: "Page sans numéro")
                     HorizontalDivider(Modifier.weight(1f).padding(horizontal = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     if (it.page.image != null) IconButton({ photo = it.page }) { Icon(Icons.Rounded.Image, "Voir la photo de la page", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (it.page.image != null) IconButton({ nav.open("decode:$id|${it.page.id}") }) { Icon(Icons.Rounded.ManageSearch, "Voir le décodage de la page", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 ParaView(b, it.page.paras[it.index], now?.takeIf { _ -> i == nowAt }?.let { c -> c.from until c.to }, { at -> notif(); if (!mine) Player.open(b); Player.playAt(it.page.id, it.index, at) }) { edit = it.page.id to it.index }
             }
         }
     }
-    edit?.let { (p, i) -> EditSheet(b, p, i, { photo = it }) { edit = null } }
-    photo?.let { PhotoDialog(b, it) { photo = null } }
+    edit?.let { (p, i) -> EditSheet(b, p, i, { photo = it }, { edit = null; nav.open("decode:$id|$p") }) { edit = null } }
+    photo?.let { p -> Library.image(b.id, p)?.let { PhotoDialog(it) { photo = null } } }
     if (options) OptionsSheet { options = false }
 }
 
@@ -153,7 +154,7 @@ private class Item(val page: Page, val index: Int, val first: Boolean)
 
 /** Corriger un paragraphe : le texte, les mots douteux, et qui parle. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable private fun EditSheet(b: Book, pageId: String, index: Int, onPhoto: (Page) -> Unit, onClose: () -> Unit) {
+@Composable private fun EditSheet(b: Book, pageId: String, index: Int, onPhoto: (Page) -> Unit, onDecode: () -> Unit, onClose: () -> Unit) {
     val page = b.pages.firstOrNull { it.id == pageId } ?: return
     val p = page.paras.getOrNull(index) ?: return
     fun save(f: (Para) -> Para) = Library.update(b.id) { x -> x.copy(sessions = x.sessions.map { s -> s.copy(pages = s.pages.map { q -> if (q.id == pageId) q.copy(paras = q.paras.mapIndexed { i, y -> if (i == index) f(y) else y }) else q }) }) }
@@ -163,7 +164,10 @@ private class Item(val page: Page, val index: Int, val first: Boolean)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Corriger ce passage", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                if (page.image != null) TextButton({ onPhoto(page) }) { Text("Voir la page") }
+            }
+            if (page.image != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ onPhoto(page) }) { Text("Voir la page") }
+                OutlinedButton(onDecode) { Text("Voir le décodage") }
             }
             p.doubts.forEachIndexed { k, d ->
                 if (!d.solved) Column {
@@ -218,8 +222,8 @@ private fun setSpeaker(p: Para, k: Int, who: String?): Para {
         title = { Text(title) }, text = { OutlinedTextField(t, { t = it }, label = { Text("Nom") }, singleLine = true) })
 }
 
-@Composable private fun PhotoDialog(b: Book, p: Page, onClose: () -> Unit) {
-    val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, p.id) { value = withContext(Dispatchers.IO) { Library.image(b.id, p)?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } } }
+@Composable fun PhotoDialog(file: java.io.File, onClose: () -> Unit) {
+    val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file) { value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path)?.asImageBitmap() } }
     var zoom by remember { mutableFloatStateOf(1f) }; var x by remember { mutableFloatStateOf(0f) }; var y by remember { mutableFloatStateOf(0f) }
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.Black) {

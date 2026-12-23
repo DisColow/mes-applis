@@ -61,6 +61,22 @@ class CapturesTest {
     @Test fun personnages() = shot("personnages", before = ::fill) { Root(listOf("library", "cast:demo")) }
     @Test fun fiche() = shot("fiche", before = ::fill, act = { rule.onNodeWithText("Morvan").performClick() }) { Root(listOf("library", "cast:demo")) }
     @Test fun corriger() = shot("corriger", before = ::fill, act = { rule.onAllNodesWithText("Une promesse", substring = true)[0].performTouchInput { longClick(center) } }) { Root(listOf("library", "read:demo")) }
+    /** Coulisses d'une page : une image fabriquée avec le texte de démonstration, lue pour de bon par PaddleOCR. */
+    private fun behind() {
+        fill(); App.settings.aiEyes = true
+        val b = Library.get("demo")!!; val p = b.sessions[0].pages[0]; val dir = Library.dir("demo")
+        val bmp = Bitmap.createBitmap(1000, 1500, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(bmp); c.drawColor(0xFFE9E4D8.toInt())
+        val paint = android.text.TextPaint().apply { textSize = 34f; color = 0xFF2A2620.toInt(); isAntiAlias = true; typeface = android.graphics.Typeface.SERIF }
+        c.translate(80f, 70f); android.text.StaticLayout.Builder.obtain(p.paras.joinToString("\n") { it.text }, 0, minOf(1100, p.paras.joinToString("\n") { it.text }.length), paint, 840).setLineSpacing(8f, 1f).build().draw(c)
+        val g = com.discolow.conteur.ocr.Pictures.gray(bmp)
+        val ocr = com.discolow.conteur.ocr.Paddle(File("src/main/assets/ocr/lignes.onnx").readBytes(), File("src/main/assets/ocr/lettres.onnx").readBytes())
+        Decode.flat(dir, "p0.jpg").writeBytes(com.discolow.conteur.ocr.Pictures.jpeg(g, 90)); File(dir, "p0.jpg").writeBytes(com.discolow.conteur.ocr.Pictures.jpeg(g, 90))
+        val lines = ocr.read(g); val cut = Eyes.cuts(g)
+        Decode.save(dir, "p0.jpg", Decode(Decode.PADDLE, Decode.raw(lines), cut.take(2).map { r -> Exchange(Decode.LOOK, Eyes.PROMPT, lines.filter { l -> l.words[0].let { (it.t + it.b) / 2 } in r.first.toFloat()..r.last.toFloat() }.joinToString("\n") { it.text }, r.first / g.height.toFloat(), r.last / g.height.toFloat()) }))
+        Library.update("demo") { x -> x.copy(sessions = x.sessions.mapIndexed { i, s -> if (i == 0) s.copy(pages = s.pages.mapIndexed { k, q -> if (k == 0) q.copy(image = "p0.jpg") else q }) else s }) }
+    }
+    @Test fun decodage() = shot("decodage", before = ::behind, act = { Thread.sleep(1500) }) { Root(listOf("library", "decode:demo|p0")) }
+    @Test fun decodageIa() = shot("decodage_ia", before = ::behind, act = { Thread.sleep(1500); rule.waitForIdle(); rule.onNode(hasScrollAction()).performScrollToIndex(3) }) { Root(listOf("library", "decode:demo|p0")) }
     @Test fun options() = shot("options", before = ::fill, act = { rule.onNodeWithContentDescription("Options de lecture").performClick() }) { Root(listOf("library", "read:demo")) }
     @Test fun reglages() = shot("reglages") { Root(listOf("library", "settings")) }
 }

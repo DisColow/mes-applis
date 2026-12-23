@@ -22,6 +22,10 @@ Tout se passe dans le téléphone : ni la vidéo, ni le PDF, ni les pages, ni le
 |---|---|---|
 | ![Options](docs/options.png) | ![Thème sombre](docs/lecteur_sombre.png) | ![Réglages](docs/reglages.png) |
 
+| Décodage d'une page : l'image lue, le texte brut | Ce que l'IA a reçu et répondu |
+|---|---|
+| ![Décodage](docs/decodage.png) | ![Échanges avec l'IA](docs/decodage_ia.png) |
+
 | Ajouter une vidéo ou un PDF |
 |---|
 | ![Livre vide : filmer, choisir une vidéo, importer un PDF](docs/ajouter.png) |
@@ -63,8 +67,25 @@ Aucun compte, aucune clé et aucune autre autorisation ne sont nécessaires.
    Conteur depuis une autre appli.
 3. L'appli travaille en arrière-plan : elle lit les pages, corrige les mots, puis cherche qui parle.
 4. Un autre jour, filme la suite dans le même livre. Les pages se rangent d'après leur numéro, les personnages gardent
-   leur voix, et une page déjà lue n'est pas ajoutée deux fois (pour relire une vidéo
-   avec une version plus récente de l'appli, retire-la d'abord du livre). Les **pages sautées** sont signalées : filme-les à part.
+   leur voix, et une page déjà lue n'est pas ajoutée deux fois. Les **pages sautées** sont signalées : filme-les à part.
+
+### Choisir comment les pages sont lues
+
+Dans **Réglages > Lecture des pages** :
+
+- **PaddleOCR** (par défaut) : rapide, rien à télécharger. Si un modèle d'IA est installé, il relit ensuite le texte.
+- **Tout par l'IA** : Gemma regarde elle-même les photos des pages, par bandes de quelques lignes. Plus sûr près de la
+  reliure et sur les petites lettres, mais nettement plus long. Il faut un modèle d'IA installé.
+
+**Relire la vidéo** (ou **Relire le PDF**), sur l'écran du livre, refait le texte avec le réglage du moment ou une version plus
+récente de l'appli. Le fichier doit encore être sur le téléphone, et les corrections faites à la main sur ces pages sont perdues.
+Une vidéo filmée depuis l'appli est effacée une fois lue : elle ne peut pas être relue.
+
+### Voir ce qui a été transmis
+
+La loupe à côté du numéro de page (ou **appui long** sur un passage, puis **Voir le décodage**) montre, pour cette page :
+l'image exacte donnée à lire, le texte brut avec les mots incertains, chaque demande envoyée à l'IA avec sa réponse, et le texte
+final. C'est là qu'on voit si une erreur vient de l'image, de la lecture ou de l'IA. Rien ne quitte le téléphone.
 
 ### Importer un PDF
 
@@ -98,10 +119,11 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
 1. **PDF** : si le fichier contient du texte correct, il est utilisé directement et les étapes 2 à 4 sont sautées. Sinon, l'image
    de la page passe par l'OCR.
 2. **Images** : l'appli garde les images les plus nettes de la vidéo, au moment où la page ne bouge pas.
-3. **OCR** (ML Kit, dans le téléphone) : chaque page est lue sur plusieurs images, redressée, les deux pages séparées, et
-   les lectures **votent** mot par mot. Un reflet ou un doigt sur une image est rattrapé par une autre.
-   Quand les lettres sont petites, chaque page est découpée, accentuée et agrandie avant d'être relue. Les lignes qui se
-   courbent vers la reliure sont remises à plat.
+3. **OCR** : ML Kit repère les pages dans l'image et leur sens. Chaque page est alors découpée, remise à plat (les lignes se
+   courbent vers la reliure), agrandie si les lettres sont petites, puis lue par **PaddleOCR** (PP-OCRv5, livré dans l'appli).
+   Chaque page est lue sur plusieurs images et les lectures **votent** mot par mot : un reflet ou un doigt est rattrapé.
+   Avec **Tout par l'IA**, Gemma lit en plus la meilleure image de chaque page. Son texte l'emporte, sauf sur les vrais mots que
+   PaddleOCR a lus sans hésiter, et sauf si elle s'écarte trop de ce qui est écrit.
 4. **Mots difficiles** : un dictionnaire corrige les confusions de lettres et les accents perdus, et les noms souvent vus dans le livre
    réparent leurs mauvaises lectures. S'il reste un doute, l'**IA locale** choisit
    d'après la phrase. Ce qui reste incertain est souligné.
@@ -144,6 +166,8 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans
 - `outils/video_essai.py` fabrique une vidéo de livre qu'on feuillette, `outils/video_dure.py` une vidéo difficile (pages bombées, lettres minuscules, flou), `outils/pdf_essai.py` un PDF de texte ou scanné, `outils/hunspell.py` et `outils/dictionnaire.py` les dictionnaires.
 - `RejeuTest` rejoue sur PC ce que le vrai OCR a lu dans ces deux vidéos (`REJEU_VOIR=1` affiche le texte obtenu).
 - `BancTest` compare des lectures d'OCR enregistrées à un texte de référence (variables `BANC`, `BANC_V`, `BANC_M`, `BANC_REF`).
+- `OeilTest` mesure PaddleOCR et la lecture par l'IA sur de vraies images (variables `OEIL`, `OEIL_V`, `OEIL_IA`).
+- `outils/onnx_java.py` prépare `app/libs/onnxruntime-java.jar` et `libonnxruntime4j_jni.so`, pour partager la bibliothèque ONNX Runtime de sherpa-onnx.
 - `PdfTest` vérifie que le texte d'un PDF est retrouvé à l'identique (`PDF_LIVRE=livre.pdf`, avec `livre.txt` à côté, pour un livre entier).
 - `VraieIaTest` essaie l'attribution des répliques et la relecture avec un vrai modèle, lancé sur PC (variables `IA_CMD`, `RELECTURE`).
 - Le workflow `.github/workflows/conteur-android.yml` lance les tests et l'essai dans l'émulateur, puis publie la release.
@@ -151,6 +175,8 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans
 - Clé de signature fixe : `app/conteur.keystore`.
 
 Voix : [Supertonic 3](https://huggingface.co/Supertone) avec [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+OCR : [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv5 (Apache 2.0), modèles ONNX de
+[RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache 2.0), exécutés par [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 PDF : [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) (Apache 2.0). IA : [Gemma 4](https://huggingface.co/litert-community) avec LiteRT-LM. Fréquence des mots :
 [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0). Formes françaises :
 [Grammalecte](https://grammalecte.net/) (MPL 2.0).

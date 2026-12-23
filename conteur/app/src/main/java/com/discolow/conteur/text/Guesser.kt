@@ -2,8 +2,14 @@ package com.discolow.conteur.text
 
 import com.discolow.conteur.data.Para
 
+/** Garde la trace de ce qui est envoyé à l'IA : l'étape, les paragraphes concernés, la demande et la réponse. */
+fun interface Log {
+    fun log(step: String, paras: List<Int>, prompt: String, answer: String?)
+    companion object { val NONE = Log { _, _, _, _ -> } }
+}
+
 /** Demande à l'IA locale les mots que le dictionnaire n'a pas suffi à retrouver. */
-class Guesser(private val lex: Lexicon) {
+class Guesser(private val lex: Lexicon, private val log: Log = Log.NONE) {
 
     suspend fun solve(paras: List<Para>, ai: Ask, progress: (Float) -> Unit = {}): List<Para> {
         val out = paras.toMutableList()
@@ -30,7 +36,10 @@ class Guesser(private val lex: Lexicon) {
                 val near = if (size < 900 && i > 0) paras[i - 1].text.takeLast(200) + "\n" else ""
                 near + t
             }
-            val answer = ai.ask(SYSTEM, "$RULES\n\nTEXTE :\n$text\n\n$FORMAT", 14 * n + 60) ?: continue
+            val prompt = "$RULES\n\nTEXTE :\n$text\n\n$FORMAT"
+            val answer = ai.ask(SYSTEM, prompt, 14 * n + 60)
+            log.log("Mots douteux", pack, prompt, answer)
+            answer ?: continue
             for (line in answer.lines()) {
                 val m = Regex("^[\\s\\[*-]*(\\d+)[\\s\\].*]*[=:]\\s*(.+)$").find(line.trim()) ?: continue
                 val (i, d) = asked.getOrNull(m.groupValues[1].toInt() - 1) ?: continue

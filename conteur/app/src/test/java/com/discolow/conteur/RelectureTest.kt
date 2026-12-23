@@ -27,6 +27,26 @@ class RelectureTest {
         assertEquals(a, one(a, "Le vont souffrait sur la part et les marons dorment encre."))
     }
 
+    @Test fun `un passage très abîmé est corrigé quand même`() {
+        assertEquals("Le capitaine ouvrit la porte et regarda la mer.", one("Le capitame ouvnt la pote et regarca la men.", "Le capitaine ouvrit la porte et regarda la mer."))
+    }
+
+    private fun look(text: List<String>, vararg answers: String) = Eyes(FR).apply(text.map { Para(listOf(Seg(it))) }, answers.map { Eyes.Strip(0..0, it) }).map { it.text }
+
+    @Test fun `ce que l'IA voit sur la photo remplace l'OCR`() {
+        val t = listOf("Le capitaine ouvnt la prte et la mer.", "Bonjour, dit la vieille dame du port.")
+        assertEquals(listOf("Le capitaine ouvrit la porte et regarda la mer.", "— Bonjour, dit la vieille dame du port."), look(t, "Le capitaine ouvrit la porte et", "regarda la mer.\n- Bonjour, dit la vieille dame du port.\n126"))
+        // Un mot coupé en fin de ligne n'est pas une correction.
+        assertEquals(listOf("La lanterne éclairait le port."), look(listOf("La lanterne éclairait le port."), "La lan-\nterne éclairait le port."))
+    }
+
+    @Test fun `ce que l'IA invente est refusé`() {
+        val t = listOf("La lanterne éclairait le port et les bateaux dormaient.", "Personne ne répondit.")
+        assertEquals(t, look(t, "Je ne vois pas de texte dans cette image, désolé."))
+        assertEquals(t, look(t, "La lanterne éclairait le château et les bateaux dormaient."))
+        assertEquals(t, look(t))
+    }
+
     @Test fun `la ponctuation et les voix restent en place`() {
         val p = Para(listOf(Seg("— La barrière est femme, ", true, "erick", Seg.WRITTEN), Seg("dit à le vieil homme à la barbe.")))
         val r = runBlocking { Proofreader(FR).read(listOf(p), { _, _, _ -> "1. — La barrière est fermée ! dit à le vieil homme à la barbe" }) }.single()

@@ -17,19 +17,25 @@ import com.discolow.conteur.ai.*
     val c = LocalContext.current
     val set = App.settings
     val ram = remember { ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem / 1e9 }
+    val packs by Packs.version.collectAsState()
+    val have = remember(packs) { Packs.model(c, set.model) != null }
     Scaffold(topBar = { Bar("Réglages", nav) }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
             Section("Voix")
             PackPanel(Packs.VOICES)
             Toggle("Voix soignées", "Plus naturelles, un peu plus longues à préparer. Allégées d'elles-mêmes si le téléphone ne suit pas.", set.fine) { set.fine = it }
             Section("IA locale")
-            Muted("Un modèle d'IA qui tourne dans ton téléphone, sans internet. Il devine les mots illisibles et cherche qui prononce chaque réplique. Un seul des deux suffit.", Modifier.padding(bottom = 10.dp))
+            Muted("Un modèle d'IA qui tourne dans ton téléphone, sans internet. Il corrige les mots mal lus et cherche qui prononce chaque réplique. Un seul des deux suffit.", Modifier.padding(bottom = 10.dp))
             Toggle("Utiliser l'IA locale", "Pendant la lecture d'une vidéo ou d'un PDF, si un modèle est installé.", set.useAi) { set.useAi = it }
+            Text("Lecture des pages", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium)
+            Chips(listOf(false to "PaddleOCR", true to "Tout par l'IA"), set.aiEyes) { set.aiEyes = it }
+            Muted(if (!set.aiEyes) "Un lecteur de texte rapide lit les pages, puis l'IA relit le résultat." else if (!set.useAi || !have) "L'IA regardera elle-même les photos des pages. Il lui faut un modèle installé et l'IA activée : d'ici là, c'est PaddleOCR qui lit."
+                else "L'IA regarde elle-même les photos des pages, bande par bande. Mieux près de la reliure, mais bien plus long. PaddleOCR garde la mise en page et l'empêche d'inventer.", Modifier.padding(bottom = 10.dp))
             if (ram < 5) Text("Ce téléphone a peu de mémoire : l'IA risque de ne pas démarrer. L'appli marche quand même sans elle.", Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             for (m in Packs.MODELS) { Spacer(Modifier.height(10.dp)); PackPanel(m, set.model == m.id) { set.model = m.id } }
             Section("Vie privée")
             Muted("Les vidéos, les PDF, les photos des pages et les textes restent dans ton téléphone. Internet ne sert qu'à télécharger les voix et l'IA.")
-            Muted("Voix : Supertonic 3 (Supertone). IA : Gemma 4 (Google). Dictionnaire : Grammalecte (MPL 2.0), listes de mots libres et FrequencyWords (CC BY-SA 4.0).", Modifier.padding(top = 16.dp))
+            Muted("Voix : Supertonic 3 (Supertone). Lecture : PP-OCRv5 (PaddleOCR, Apache 2.0) et ML Kit. IA : Gemma 4 (Google). Dictionnaire : Grammalecte (MPL 2.0), listes de mots libres et FrequencyWords (CC BY-SA 4.0).", Modifier.padding(top = 16.dp))
         }
     }
 }

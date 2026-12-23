@@ -53,7 +53,15 @@ object Library {
     fun deleteSession(book: String, session: String) {
         val images = get(book)?.sessions?.firstOrNull { it.id == session }?.pages.orEmpty().mapNotNull { it.image }
         update(book) { b -> b.copy(sessions = b.sessions.filter { it.id != session }) }
-        disk.launch { images.forEach { File(dir(book), it).delete() } }
+        disk.launch { images.forEach { Decode.delete(dir(book), it) } }
+    }
+
+    /** Oublie les pages lues dans une vidéo, pour la relire. */
+    fun dropPages(book: String, session: String) {
+        val images = get(book)?.sessions?.firstOrNull { it.id == session }?.pages.orEmpty().mapNotNull { it.image }
+        session(book, session) { it.copy(pages = emptyList(), aiDone = false, aiPages = 0, stage = Stage.WAITING, error = null) }
+        // Tout de suite : la relecture écrira des fichiers du même nom.
+        images.forEach { Decode.delete(dir(book), it) }
     }
 
     private fun save(b: Book) = disk.launch {
