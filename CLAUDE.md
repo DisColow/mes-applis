@@ -24,3 +24,4 @@ Ces consignes sont écrites par le propriétaire du dépôt. Les règles détail
   courte description et lien vers les releases.
 - **Clé de signature fixe**, versionnée dans le dossier de l'appli, pour que les mises à jour
   s'installent par-dessus l'ancienne version.
+- **Design des applis :** les applis doivent être jolies (ce qui inclut les popups) et il doit y avoir des animations de transition entre les pages ainsi lors des interactions lorsque celle n'allourdi pas l'App. 
