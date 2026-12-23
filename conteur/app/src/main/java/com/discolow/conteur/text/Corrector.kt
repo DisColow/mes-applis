@@ -18,16 +18,28 @@ class Corrector(private val lex: Lexicon) {
         for (t in tokens) if (t.start || groups.isEmpty()) groups += mutableListOf(t) else groups.last() += t
         return groups.mapIndexed { i, g ->
             val doubts = mutableListOf<Doubt>()
-            val words = g.mapIndexed { k, t -> fix(t, k == 0 || g[k - 1].text.last() in ".!?…—«:", doubts) }
+            val words = g.mapIndexed { k, t -> fix(t, k == 0 || g[k - 1].text.last() in ".!?…—«:", doubts, k > 0 && g[k - 1].text.first().isUpperCase()) }
             Para(listOf(Seg(typography(words.joinToString(" "), lex.lang))), g.any { it.title },
                 cont = i == 0 && !g.first().start && !g.any { it.title }, doubts = doubts)
         }.filter { it.text.isNotBlank() }
     }
 
-    private fun fix(t: Token, sentenceStart: Boolean, doubts: MutableList<Doubt>): String {
+    private fun fix(t: Token, sentenceStart: Boolean, doubts: MutableList<Doubt>, named: Boolean): String {
         if (t.exact) return t.text
         val range = Lexicon.coreRange(t.text) ?: return t.text
         val core = t.text.substring(range)
+        if (lex.lang == "fr") {
+            // Une majuscule qui n'en est pas une : « diX-huit », « et Sourire », « regardant SA montre ».
+            val low = core.lowercase()
+            if (core != low && !sentenceStart && !t.title && lex.known(low) && lex.freq(low.substringAfter('\'')) >= 3) {
+                val inner = core.drop(1).any { it.isUpperCase() } && core.any { it.isLowerCase() }
+                val twin = core[0] in "SCVOXZWU" && core.length > 1 && core.drop(1).none { it.isUpperCase() } && lex.seen(core) < 2 && !named
+                if (inner && (core[0].isLowerCase() || core[0] in "SCVOXZWU") || twin || core.length in 2..3 && core.all { it.isUpperCase() } && lex.freq(low) >= 6 && !named) return t.text.replaceRange(range, low)
+            }
+            // « Iui » : un l pris pour un I.
+            if (core[0] == 'I' && core.length > 2 && !lex.known(core) && lex.known("l" + core.drop(1)) && core.drop(1).none { it.isUpperCase() }) return t.text.replaceRange(range, "l" + core.drop(1))
+            GLUED.find(core)?.let { m -> if (lex.known(m.groupValues[1])) return t.text.replaceRange(range, "Il n'" + m.groupValues[1]) }
+        }
         if (!t.doubtful && lex.known(core)) return t.text
         // Une majuscule isolée (« 500 F ») : rien à deviner.
         if (core.length == 1 && core[0].isUpperCase()) return t.text
@@ -107,12 +119,13 @@ class Corrector(private val lex: Lexicon) {
     }
 
     companion object {
+        private val GLUED = Regex("^[IlL1]ln'(.+)$")
         private val ELIDED = setOf("l", "d", "j", "n", "s", "m", "t", "c", "qu")
         private const val LETTERS = "abcdefghijklmnopqrstuvwxyzàâçèéêëîïôùûü"
         private val PAIRS: List<Pair<String, String>> = buildList {
             for ((a, b) in listOf("rn" to "m", "nn" to "m", "ni" to "m", "in" to "m", "ii" to "u", "ii" to "n", "il" to "u", "ll" to "u", "li" to "h", "cl" to "d", "vv" to "w",
                 "l" to "i", "l" to "t", "i" to "t", "f" to "t", "u" to "n", "c" to "e", "c" to "o", "e" to "o", "a" to "o", "h" to "b", "q" to "g", "y" to "v", "r" to "t",
-                "é" to "e", "è" to "e", "ê" to "e", "é" to "è", "é" to "ê", "à" to "a", "â" to "a", "à" to "â", "î" to "i", "ï" to "i", "î" to "ï", "ô" to "o", "û" to "u", "ù" to "u", "ç" to "c",
+                "é" to "e", "è" to "e", "ê" to "e", "é" to "è", "é" to "ê", "à" to "a", "â" to "a", "à" to "â", "î" to "i", "ï" to "i", "î" to "ï", "ë" to "ê", "ë" to "é", "ë" to "è", "ä" to "à", "ä" to "â", "á" to "à", "c" to "é", "ô" to "o", "û" to "u", "ù" to "u", "ç" to "c",
                 "0" to "o", "1" to "l", "1" to "i", "5" to "s", "8" to "b", "6" to "é", "9" to "g", "!" to "l", "!" to "i", "|" to "l", "|" to "i", "ß" to "b", "$" to "s")) {
                 add(a to b); add(b to a)
             }
@@ -134,6 +147,16 @@ class Corrector(private val lex: Lexicon) {
             else t.replace(Regex("\\s+([!?;:»])"), "$1").replace(Regex("«\\s+"), "«")
             // Beaucoup de lectures oublient l'accent des majuscules : « A vous de jouer ».
             if (lang == "fr") t = t.replace(Regex("(?<=^|[«—.!?…]\\s)A(?=\\s\\p{Ll})"), "À")
+            if (lang == "fr") t = t.replace(Regex("(?<![\\p{L}\\d])[1I|]\\s?'\\s?(?=[aeiouyhàâéèêîôœ])"), "l'")
+                // « Il » lu « 11 », « Je » lu « le » après un tiret.
+                .replace(Regex("(?<=^|—\\s|[.!?…]\\s)[-—]?\\s?(?:11|ll|1l|l1)(?=\\s(?:ne|n'|y|a|est|se|s'|le|la|lui|faut|fut|\\p{Ll}+(?:ait|it|ut|a))(?!\\p{L}))")) { m -> (if (m.value[0] in "-—") "— " else "") + "Il" }
+                .replace(Regex("(?<=(?:^|[.!?…]\\s)—\\s)le(?=\\s\\p{Ll})"), "Je")
+                // « à » a perdu son accent, ou a été lu « & ».
+                .replace(Regex("(?<=\\p{Ll},? )&(?= \\p{L})"), "à")
+                .replace(Regex("(?<!(?:^|[ '])(?:y|il|elle|on|qui|ça|n'|l') )(?<![\\p{L}'-])a(?= (?:droite|gauche|côté|nouveau|travers|peine|propos|destination|cet|cette|quel|quelle|moitié|partir|cause|\\p{Ll}{2,}(?:[^aeiou ]er|ir|ire|dre|ttre))(?!\\p{L}))"), "à")
+                .replace(Regex("(?<=\\p{L})([,;:])(?=\\p{L})"), "$1 ").replace(Regex("(?<=\\d),(?=\\p{L})"), ", ")
+                // Un petit mot lu deux fois, à la jointure de deux morceaux de ligne.
+                .replace(Regex("(?<!\\p{L})(le|la|les|de|du|des|un|une|et|au|dans|sur|que|qui|en|son|sa|ses)\\s\\1(?!\\p{L})"), "$1")
             return t.trim()
         }
 

@@ -26,7 +26,7 @@ class BancTest {
     private fun tokens(s: String) = Regex("[\\p{L}\\d'-]+|[—«»!?.,;:…]").findAll(s.replace('’', '\'')).map { it.value.lowercase() }.toList()
 
     private fun score(pages: List<Page>, name: String): String {
-        val want = java.io.File("src/androidTest/assets/$name.txt").readText().trim().split("\n\n")
+        val want = (if (name.startsWith("/")) java.io.File(name) else java.io.File("src/androidTest/assets/$name.txt")).readText().trim().split("\n\n")
         val got = pages.flatMap { it.paras }.fold(mutableListOf<String>()) { a, p -> if (p.cont && a.isNotEmpty()) a[a.lastIndex] = a.last() + " " + p.text else a += p.text; a }
         if (System.getenv("REJEU_VOIR") != null) got.forEach { println("| $it") }
         val isWord = { s: String -> s.any { it.isLetterOrDigit() } }

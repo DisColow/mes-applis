@@ -79,7 +79,7 @@ object Layout {
                 else -> listOf(Side.LEFT to left, Side.RIGHT to right).filterNot { (_, s) -> cut(s, origin, width) }
             }
         }
-        return sides.mapNotNull { (side, ls) -> page(side, ls, h, origin, whole, exact) }
+        return sides.mapNotNull { (side, ls) -> page(side, if (exact) ls else flatten(ls, h, origin), h, origin, whole, exact) }
     }
 
     /** Largeur occupée par le texte (sans les extrêmes). */
@@ -132,6 +132,50 @@ object Layout {
             i = j
         }
         return best
+    }
+
+    /**
+     * Près de la reliure, la page se bombe et les lignes plongent ou remontent : la fin d'une ligne arrive à la hauteur du
+     * début d'une autre. La pente entre mots voisins, mesurée partout dans la page, permet de remettre les lignes à plat.
+     */
+    private fun flatten(ls: List<L>, h: Float, origin: MutableMap<OcrWord, OcrWord>): List<L> {
+        val words = ls.flatMap { it.words }
+        val lo = words.minOf { it.l }; val hi = words.maxOf { it.r }
+        if (ls.size < 6 || hi - lo < 10 * h) return ls
+        val bins = 12; val step = (hi - lo) / bins
+        // Pentes locales (x, y, pente), entre un mot et ses suivants sur la même ligne.
+        val slopes = Array(bins) { mutableListOf<FloatArray>() }
+        for (l in ls) for (i in l.words.indices) for (j in i + 1..minOf(i + 3, l.words.lastIndex)) {
+            val a = l.words[i]; val b = l.words[j]
+            val dx = (b.l + b.r - a.l - a.r) / 2
+            if (dx < 1.2f * h || dx > 9 * h) continue
+            val x = (b.l + b.r + a.l + a.r) / 4
+            val s = (b.t + b.b - a.t - a.b) / 2 / dx
+            if (abs(s) < 0.6f) slopes[((x - lo) / step).toInt().coerceIn(0, bins - 1)] += floatArrayOf((a.t + a.b + b.t + b.b) / 4, s, dx)
+        }
+        val top = words.minOf { it.t }; val mid = (top + words.maxOf { it.b }) / 2; val span = maxOf(1f, words.maxOf { it.b } - top)
+        // Par tranche verticale, la pente en haut et en bas de page : la perspective les rend différentes.
+        val fit = slopes.map { v ->
+            if (v.size < 5) return@map null
+            val all = median(v.map { it[1] })
+            fun part(up: Boolean) = v.filter { (it[0] < mid) == up }.let { p -> if (p.size < 5) all else median(p.map { it[1] }) }
+            part(true) to part(false)
+        }
+        val known = fit.indices.filter { fit[it] != null }
+        if (known.isEmpty()) return ls
+        val full = fit.indices.map { i -> fit[i] ?: fit[known.minBy { abs(it - i) }]!! }
+        fun drop(x: Float, y: Float): Float {
+            val k = ((y - top) / span).coerceIn(0f, 1f); val w = ((k - 0.25f) * 2).coerceIn(-0.5f, 1.5f)
+            var d = 0f
+            // À partir du milieu de la page, vers la gauche ou vers la droite.
+            val m = (lo + hi) / 2; val from = minOf(m, x); val to = maxOf(m, x)
+            for (i in 0 until bins) {
+                val a = maxOf(from, if (i == 0) -1e9f else lo + i * step); val b = minOf(to, if (i == bins - 1) 1e9f else lo + (i + 1) * step)
+                if (b > a) d += (b - a) * (full[i].first * (1 - w) + full[i].second * w)
+            }
+            return if (x < m) -d else d
+        }
+        return ls.map { l -> L(l.words.map { w -> val d = drop((w.l + w.r) / 2, (w.t + w.b) / 2); w.copy(t = w.t - d, b = w.b - d).also { n -> origin[n] = origin.getValue(w) } }) }
     }
 
     private fun page(given: Side, ls: List<L>, h: Float, origin: Map<OcrWord, OcrWord>, whole: Boolean, exact: Boolean): PageRead? {

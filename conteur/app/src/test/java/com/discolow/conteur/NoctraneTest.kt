@@ -36,6 +36,11 @@ class NoctraneTest {
             assertEquals(listOf("D:$s"), cut(s))
     }
 
+    @Test fun `une réplique dont le tiret est perdu`() {
+        assertEquals(listOf("D:C'est vrai qu'elles sont mignonnes,", "N:remarqua Lucas."), cut("C'est vrai qu'elles sont mignonnes, remarqua Lucas."))
+        assertEquals(listOf("N:Lucas se tourna vers son père, puis il regarda la mer."), cut("Lucas se tourna vers son père, puis il regarda la mer."))
+    }
+
     @Test fun `un panneau est lu par le narrateur`() {
         val s = "Au-dessus de l'entrée se trouvait une plaque métallique blanche avec écrit en bleu : « Garage réservé aux passagers d'Arcosia"
         for (t in listOf(s, "$s »")) assertTrue("${cut(t)}", cut(t).all { it.startsWith("N:") })
@@ -51,6 +56,15 @@ class MotsAbimesTest {
         assertEquals("Il doit être jaloux après son père.", fix("Il doit etre jaloux apres son pere."))
         assertEquals("Au-dessus de l'entrée, l'insistance du même.", fix("Au-dessus de Tentrée, I'insistance du mếme."))
         assertEquals("Bien vu, dit-il.", fix("Bien vu, dit-it."))
+    }
+
+    @Test fun `fautes vues dans un vrai livre filmé`() {
+        assertEquals("Il n'est que 8h33, précisa-t-il.", fix("Iln'est que 8h33,précisa-t-il."))
+        assertEquals("— Je commence à croire au destin.", fix("- le commence à croire au destin."))
+        assertEquals("On a encore pas mal à faire, à droite et à gauche.", fix("On a encore pas mal a faire, a droite et a gauche."))
+        assertEquals("Entre dix-huit et vingt ans, il regardait sa montre et lui aussi.", fix("Entre diX-huit et vingt ans, il regardait SA montre et Iui aussi."))
+        assertEquals("— Il faudrait y aller, l'autre était blonde.", fix("-11 faudrait y aller, 1' autre était blonde."))
+        assertEquals("Il y a du monde, il a l'air content, elle a peur.", fix("Il y a du monde, il a l'air content, elle a peur."))
     }
 
     @Test fun `un nom vu souvent corrige ses mauvaises lectures`() {

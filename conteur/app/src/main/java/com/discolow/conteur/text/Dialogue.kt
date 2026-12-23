@@ -33,6 +33,7 @@ class Dialogue {
             } else speech(rest, out)
             return out
         }
+        if (!open && text.none { it in "«»“”\"" } && SAID.containsMatchIn(text)) { speech(text, out); return out }
         quotes(text, out)
         return out
     }
@@ -103,7 +104,7 @@ class Dialogue {
             from = end
         }
         // Après un tiret, rien ne ferme la réplique : c'est la phrase elle-même qui montre que le récit a repris.
-        val told = if (!DASH.containsMatchIn(s)) pieces else pieces.flatMapIndexed { i, p ->
+        val told = if (s.any { it in "«»“”" } && !DASH.containsMatchIn(s)) pieces else pieces.flatMapIndexed { i, p ->
             val cut = if (p.dialogue) resume(p.text, i > 0) else -1
             if (cut < 0) listOf(p) else listOf(Piece(p.text.substring(0, cut), true, t), Piece(p.text.substring(cut), false, t))
         }
@@ -170,6 +171,8 @@ class Dialogue {
         /** « … avec écrit en bleu : « Garage réservé » » : un texte qu'on lit, pas quelqu'un qui parle. */
         private val SIGN = Regex("(?<!\\p{L})(?:écrit|écrite|écrits|inscrit|inscrite|inscription|gravé|gravée|marqué|marquée|imprimé|imprimée|affichait|indiquait|lisait|pancarte|panneau|écriteau|enseigne|étiquette|intitulée?|written|sign|label)(?!\\p{L})[^.!?]*:$")
 
+        /** « C'est vrai, remarqua Taylor. » : sans tiret (l'OCR l'a perdu), l'incise dit quand même que quelqu'un parle. */
+        private val SAID = Regex("[,!?…]\\s(?:$PRE$VERB(?:-t)?-(?:il|elle|ils|elles)(?!\\p{L})|$PRE$VERB$AFTER_VERB $NAME)")
         private val SENTENCE = Regex("[.!?…]\\s+(?=$UP)")
         private const val PAST = "(?!\\p{L}*(?:er|ir|dr|vr|rr|ur|or)a\\b)\\p{L}{2,}(?<!cel|déj|voil|cec|viv)a|\\p{L}+(?:èrent|irent|urent|inrent)|(?:re|de|par|inter|sur|pré)?vint|(?:re|main|ob|sou)?tint" +
             "|f[ui]t|eut|put|dut|voulut|sut|crut|parut|apparut|disparut|courut|reçut|aperçut|connut|reconnut|se tut|mourut" +
