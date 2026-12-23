@@ -4,12 +4,14 @@ import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Log
 import com.discolow.conteur.App
 import com.discolow.conteur.ai.Packs
 import com.discolow.conteur.data.Gender
 import com.discolow.conteur.data.Voice
 import com.discolow.conteur.text.Casting
 import com.k2fsa.sherpa.onnx.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -39,18 +41,41 @@ class Pcm(val samples: ShortArray, val rate: Int) {
     }
 }
 
-/** Fait parler les voix hors ligne de Conteur ou, à défaut, celles du téléphone. */
+/** Fait parler les voix hors ligne de Conteur, naturelles ou légères, ou, à défaut, celles du téléphone. */
 class Speech(private val context: Context) {
     private val lock = Mutex()
     private var own: OfflineTts? = null
+    private var natural: NaturalVoice? = null
     private var system: TextToSpeech? = null
-    /** Temps de calcul par seconde de son, mesuré : sert à alléger si le téléphone ne suit pas. */
-    private var load = 0f
-
-    val ownVoices get() = Packs.ready(context, Packs.VOICES)
+    /** Temps de calcul par seconde de son, mesuré : sert à alléger, ou à prendre de l'avance, si le téléphone ne suit pas. */
+    @Volatile var load = 0f; private set
+    private var engine = ""
 
     suspend fun say(text: String, voice: Voice, lang: String, speed: Float): Pcm = lock.withLock {
-        if (ownVoices) runInterruptible(Dispatchers.Default) { synthesize(text, voice, lang, speed) } else phone(text, voice, lang, speed)
+        val best = Packs.ready(context, Packs.NATURAL); val light = Packs.ready(context, Packs.VOICES)
+        val now = if (best && (App.settings.natural || !light)) "naturelles" else if (light) "légères" else "téléphone"
+        if (now != engine) { engine = now; load = 0f; if (now != "naturelles") { natural?.close(); natural = null } else { own?.release(); own = null } }
+        when (now) {
+            "naturelles" -> try { runInterruptible(Dispatchers.Default) { speak(text, voice, speed) } }
+                catch (e: CancellationException) { throw e }
+                // Une phrase qui échoue est dite par une autre voix plutôt que de couper la lecture.
+                catch (e: Exception) { Log.w("Conteur", "voix naturelle", e); if (light) runInterruptible(Dispatchers.Default) { synthesize(text, voice, lang, speed) } else phone(text, voice, lang, speed) }
+            "légères" -> runInterruptible(Dispatchers.Default) { synthesize(text, voice, lang, speed) }
+            else -> phone(text, voice, lang, speed)
+        }
+    }
+
+    private fun speak(text: String, voice: Voice, speed: Float): Pcm {
+        val v = natural ?: NaturalVoice(Packs.dir(context, Packs.NATURAL), context.assets.open("voix-naturelles.bin").use { it.readBytes() }).also { natural = it }
+        val t0 = System.nanoTime()
+        val s = v.say(text, voice.id.coerceIn(0, 29), (speed * voice.speed / voice.pitch).coerceIn(0.5f, 1.8f)) { if (Thread.interrupted()) throw InterruptedException() }
+        spent(t0, s.size / NaturalVoice.RATE.toFloat())
+        return Pcm(trim(s, NaturalVoice.RATE), NaturalVoice.RATE).resample(voice.pitch, RATE)
+    }
+
+    private fun spent(t0: Long, seconds: Float) {
+        val cost = (System.nanoTime() - t0) / 1e9f / maxOf(0.3f, seconds)
+        load = if (load == 0f) cost else load * 0.7f + cost * 0.3f
     }
 
     private fun synthesize(text: String, voice: Voice, lang: String, speed: Float): Pcm {
@@ -65,8 +90,7 @@ class Speech(private val context: Context) {
         val audio = tts.generateWithConfig(text, GenerationConfig(sid = voice.id.coerceIn(0, 29), speed = (speed * voice.speed / voice.pitch).coerceIn(0.5f, 2.5f), numSteps = steps, silenceScale = 0.2f, extra = mapOf("lang" to lang)))
         if (audio.samples.isEmpty()) throw IllegalStateException("la voix n'a rien produit")
         val pcm = Pcm(trim(audio.samples, audio.sampleRate), audio.sampleRate)
-        val cost = (System.nanoTime() - t0) / 1e9f / maxOf(0.3f, audio.samples.size / audio.sampleRate.toFloat())
-        load = if (load == 0f) cost else load * 0.7f + cost * 0.3f
+        spent(t0, audio.samples.size / audio.sampleRate.toFloat())
         return pcm.resample(voice.pitch, RATE)
     }
 
@@ -110,7 +134,7 @@ class Speech(private val context: Context) {
         return t
     }
 
-    suspend fun release() = lock.withLock { own?.release(); own = null; system?.shutdown(); system = null }
+    suspend fun release() = lock.withLock { own?.release(); own = null; natural?.close(); natural = null; system?.shutdown(); system = null }
 
     companion object {
         const val RATE = 44_100

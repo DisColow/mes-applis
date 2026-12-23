@@ -1,0 +1,161 @@
+package com.discolow.conteur.tts
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import java.io.Closeable
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.sign
+import kotlin.math.sqrt
+import kotlin.math.tanh
+import kotlin.random.Random
+
+/**
+ * Les voix naturelles : ZONOS3-Mini (Zyphra), converti par outils/voix_ia.py. Un modèle de langue écrit le son trame par
+ * trame (15 par seconde, 10 codes chacune), puis un décodeur en fait de l'audio.
+ * [dir] : les fichiers téléchargés. [voices] : les empreintes des voix, 192 nombres chacune (voir outils/voix_timbres.py).
+ */
+class NaturalVoice(dir: File, voices: ByteArray, threads: Int = 2) : Closeable {
+    private val env = OrtEnvironment.getEnvironment()
+    private val words = VoiceWords(File(dir, "tokenizer.json").readText())
+    private val bank = voices.toFloats()
+    private val opt = OrtSession.SessionOptions().apply { setIntraOpNumThreads(threads) }
+    // Le décodeur travaille par à-coups : il rend sa mémoire entre deux phrases.
+    private val optSound = OrtSession.SessionOptions().apply { setIntraOpNumThreads(maxOf(threads, 4)); setCPUArenaAllocator(false) }
+    private val step = env.createSession(File(dir, "pas.onnx").path, opt)
+    private val head = env.createSession(File(dir, "tete.onnx").path, opt)
+    private val sound = env.createSession(File(dir, "son.onnx").path, optSound)
+
+    /** Dit [text] avec la voix [id]. [alive] est appelé à chaque pas : il peut lever une exception pour abandonner. */
+    fun say(text: String, id: Int, speed: Float, seed: Int = text.hashCode(), alive: () -> Unit = {}): FloatArray {
+        val voice = bank.copyOfRange(id * SIZE, id * SIZE + SIZE)
+        // Durée attendue. On la dit au modèle : sans cela il brode après les répliques courtes, ou les avale.
+        val length = (0.25f + text.length / 15f) / speed
+        for (attempt in 0..5) {
+            val codes = frames(text, voice, Random(seed + attempt * 7919), 
+                // Demandé trop lentement, un mot seul ne s'arrête jamais : jamais le débit le plus lent, et un peu plus vite à chaque essai.
+                maxOf(7f, text.length / length) * (1 + attempt * 0.12f), (7.5f * length).toInt(), (15 * (1.6f * length + 0.8f)).toInt(), alive) ?: continue
+            alive()
+            return decode(codes)
+        }
+        throw IllegalStateException("la voix naturelle s'est emballée")
+    }
+
+    /** Les trames de codes, ou rien si le modèle ne s'arrête pas. Le code n d'une trame décrit le son n trames plus tôt. */
+    private fun frames(text: String, voice: FloatArray, dice: Random, rate: Float, least: Int, most: Int, alive: () -> Unit): Array<IntArray>? {
+        val out = ArrayList<IntArray>()
+        State(voice).use { s ->
+            s.next(1, 0, null)
+            // Volume régulier, bande passante entière, débit, puis le texte entre ses deux bornes.
+            for (t in intArrayOf(8204, 8218, 8220 + RATES.count { it <= rate }, 2) + words.encode(text) + 3) { alive(); s.next(0, t, null) }
+            for (i in 0..2) { val f = IntArray(BOOKS) { if (it <= i) SILENCE[it] else BOS }; out += f; s.next(2, 0, f) }
+            var end = Int.MAX_VALUE
+            for (n in 0 until most) {
+                alive()
+                val scores = s.scores()
+                val f = IntArray(BOOKS) { q -> pick(scores, q, out, n >= least, dice) }
+                for (q in f.indices) if (f[q] == EOS) end = minOf(end, out.size - q)
+                out += f
+                if (out.size > BOOKS + 1 && EOS in out[out.size - BOOKS - 1]) {
+                    val size = minOf(out.size - BOOKS + 1, end)
+                    return Array(size) { i -> IntArray(BOOKS) { q -> out[i + q][q] } }
+                }
+                s.next(2, 0, f)
+            }
+        }
+        return null
+    }
+
+    private val order = LongArray(EOS + 1)
+    private val chance = FloatArray(TOP)
+
+    /** Tire le code [q] de la trame parmi les plus probables. */
+    private fun pick(scores: FloatArray, q: Int, past: List<IntArray>, mayEnd: Boolean, dice: Random): Int {
+        val o = q * CODES
+        // Les codes déjà entendus depuis peu deviennent moins probables : pas de son qui bégaie.
+        if (q < 6) {
+            val from = maxOf(3, past.size - 96)
+            val seen = HashSet<Int>()
+            for (i in from until past.size) { val c = past[i][q]; if (c < EOS && seen.add(c)) scores[o + c] = scores[o + c].let { if (it > 0) it / 2.4f else it * 2.4f } }
+        }
+        val n = if (mayEnd) EOS + 1 else EOS
+        // Tri par score décroissant : le score dans les bits de poids fort, le code dans les autres.
+        for (i in 0 until n) order[i] = ((100f - scores[o + i]) * 1e6f).toLong() shl 16 or i.toLong()
+        java.util.Arrays.sort(order, 0, n)
+        val best = scores[o + (order[0] and 0xffff).toInt()]
+        var sum = 0f
+        for (i in 0 until TOP) { chance[i] = exp((scores[o + (order[i] and 0xffff).toInt()] - best) / 0.75f); sum += chance[i] }
+        var kept = 0f; var k = 0
+        while (k < TOP) { kept += chance[k++]; if (kept >= 0.69f * sum) break }
+        var x = dice.nextFloat() * kept
+        for (i in 0 until k) { x -= chance[i]; if (x < 0) return (order[i] and 0xffff).toInt() }
+        return (order[0] and 0xffff).toInt()
+    }
+
+    /** L'état du modèle : ce qui sort d'un pas rentre dans le suivant, sans copie. */
+    private inner class State(voice: FloatArray) : Closeable {
+        private val voiceT = OnnxTensor.createTensor(env, FloatBuffer.wrap(voice), longArrayOf(1, SIZE.toLong()))
+        private val first = listOf(
+            zeros(9, 1536, 3), zeros(9, 4, 128, 128),
+            // Les deux mémoires qui s'allongent partent vides.
+            zeros(2, 4, 0, 32), zeros(2, 4, 0, 32))
+        private var last: OrtSession.Result? = null
+        private var at = 0L
+
+        private fun zeros(vararg d: Long) = d.fold(1L) { a, b -> a * b }.toInt().let { OnnxTensor.createTensor(env, ByteBuffer.allocateDirect(it * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(), d) }
+        private fun ints(x: LongArray) = OnnxTensor.createTensor(env, LongBuffer.wrap(x), longArrayOf(x.size.toLong()))
+
+        fun next(kind: Int, token: Int, frame: IntArray?) {
+            val old = last
+            val inputs = arrayOf(ints(longArrayOf(kind.toLong())), ints(longArrayOf(token.toLong())), ints(LongArray(BOOKS) { (frame?.get(it) ?: BOS).toLong() }), ints(longArrayOf(at++)))
+            try {
+                val state = if (old == null) first else (1..4).map { old[it] as OnnxTensor }
+                last = step.run(mapOf("sorte" to inputs[0], "jeton" to inputs[1], "trame" to inputs[2], "position" to inputs[3], "voix" to voiceT,
+                    "conv" to state[0], "memoire" to state[1], "cles" to state[2], "valeurs" to state[3]))
+                old?.close()
+            } finally { inputs.forEach { it.close() } }
+        }
+
+        fun scores(): FloatArray = head.run(mapOf("etat" to last!![0] as OnnxTensor)).use { r -> FloatArray(BOOKS * CODES).also { (r[0] as OnnxTensor).floatBuffer.get(it) } }
+
+        override fun close() { last?.close(); first.forEach { it.close() }; voiceT.close() }
+    }
+
+    private fun decode(codes: Array<IntArray>): FloatArray {
+        val x = LongBuffer.allocate(codes.size * BOOKS)
+        for (f in codes) for (c in f) x.put(minOf(c, EOS - 1).toLong())
+        x.rewind()
+        val y = OnnxTensor.createTensor(env, x, longArrayOf(codes.size.toLong(), BOOKS.toLong())).use { t -> sound.run(mapOf("codes" to t)).use { r -> (r[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also { b.get(it) } } } }
+        // Toutes les voix au même volume, et les crêtes arrondies au lieu d'être coupées.
+        var power = 0.0; var n = 0
+        for (v in y) if (abs(v) > 0.01f) { power += v * v; n++ }
+        val gain = if (n == 0) 1f else (LOUD / sqrt(power / n).toFloat()).coerceIn(0.4f, 2.5f)
+        for (i in y.indices) { val v = y[i] * gain; val a = abs(v); y[i] = if (a <= KNEE) v else sign(v) * (KNEE + (1 - KNEE) * tanh((a - KNEE) / (1 - KNEE))) }
+        return y
+    }
+
+    override fun close() { step.close(); head.close(); sound.close(); opt.close(); optSound.close() }
+
+    companion object {
+        const val RATE = 44_160
+        private const val SIZE = 192
+        private const val BOOKS = 10
+        private const val CODES = 4098
+        private const val EOS = 4096
+        private const val BOS = 4097
+        private const val TOP = 80
+        private const val KNEE = 0.891f
+        private const val LOUD = 0.11f
+        private val SILENCE = intArrayOf(1918, 746, 3544, 234, 1267, 2914, 3944, 2849, 326, 1337)
+        /** Bornes des débits que le modèle connaît, en lettres par seconde. */
+        private val RATES = floatArrayOf(6.546f, 8.182f, 9.273f, 10.31f, 11.054f, 11.667f, 12.193f, 12.656f, 13.083f, 13.476f, 13.846f, 14.196f, 14.53f, 14.887f, 15.193f, 15.517f, 15.865f, 16.208f, 16.579f, 16.972f, 17.411f, 17.898f, 18.434f, 19.069f, 19.818f, 20.816f, 22.286f, 24.722f, 29.25f)
+
+        private fun ByteArray.toFloats() = FloatArray(size / 4).also { ByteBuffer.wrap(this).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(it) }
+    }
+}

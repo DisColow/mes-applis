@@ -54,9 +54,9 @@ class Voice:
         return np.stack([out[q:q + n, q] for q in range(10)], 1)
 
     def say(self, text, voice, speed=1.):
-        length = (.35 + len(text) / 16) / speed
-        for seed in range(4):
-            f = self.frames(text, voice, seed, len(text) / length, int(7.5 * length), int(15 * (1.6 * length + .8)))
+        length = (.25 + len(text) / 15) / speed
+        for seed in range(6):
+            f = self.frames(text, voice, seed, max(7, len(text) / length) * (1 + seed * .12), int(7.5 * length), int(15 * (1.6 * length + .8)))
             if f is not None: return self.sound.run(None, dict(codes=f))[0]
         raise RuntimeError('le modèle s’emballe')
 

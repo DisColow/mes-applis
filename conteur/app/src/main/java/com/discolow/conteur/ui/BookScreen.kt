@@ -78,10 +78,10 @@ import java.util.Locale
                     OutlinedButton({ nav.open("cast:$id") }, Modifier.weight(1f)) { Text("Personnages (${b.characters.size})") }
                 }
             }
-            val ready = remember(packs) { Packs.ready(c, Packs.VOICES) }
+            val ready = remember(packs) { Packs.ready(c, Packs.VOICES) || Packs.ready(c, Packs.NATURAL) }
             if (!ready || !ai) Panel(Modifier.padding(top = 16.dp)) {
                 Text(if (!ready) "Il manque les voix de Conteur" else "L'IA locale n'est pas installée", style = MaterialTheme.typography.titleMedium)
-                Muted(if (!ready) "Sans elles, c'est la voix du téléphone qui lit, et les personnages se ressemblent. À télécharger une seule fois (145 Mo)."
+                Muted(if (!ready) "Sans elles, c'est la voix du téléphone qui lit, et les personnages se ressemblent. À télécharger une seule fois : les naturelles (820 Mo) ou les légères (145 Mo)."
                     else "Elle relit le texte, corrige les mots mal lus et trouve mieux qui parle. Sans elle, l'appli se débrouille avec des règles et l'auteur de certaines répliques reste inconnu.", Modifier.padding(top = 4.dp, bottom = 8.dp))
                 FilledTonalButton({ nav.open("settings") }) { Text("Voir les téléchargements") }
             }

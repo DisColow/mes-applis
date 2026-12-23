@@ -40,7 +40,7 @@ Les livres et les personnages de ces captures sont des exemples.
 
 1. Ouvre **Conteur.apk** sur le téléphone et installe-le (accepte les « sources inconnues » si Android le demande).
 2. Ouvre **Réglages** (la roue, en haut de la bibliothèque) et télécharge :
-   - **Les voix de Conteur** (145 Mo). Sans elles, c'est la voix du téléphone qui lit, et les personnages se ressemblent ;
+   - les **voix naturelles** (820 Mo, conseillées, 6 Go de mémoire ou plus) ou les **voix légères** (145 Mo). Sans elles, c'est la voix du téléphone qui lit, et les personnages se ressemblent ;
    - un modèle d'**IA locale**, facultatif : **Gemma 4 E2B** (2,5 Go, conseillé, 6 Go de mémoire ou plus) ou **E4B**
      (3,5 Go, plus fin mais plus lent, pour les téléphones de 12 Go). Un seul suffit.
 
@@ -133,7 +133,10 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
 5. **Qui parle** : d'abord ce que dit le texte (« murmura Yann »), et l'incise revient au narrateur, comme le récit
    qui la suit ; puis l'IA locale pour le reste. Elle décrit aussi
    chaque personnage (genre, âge, caractère) pour lui attribuer une voix qui lui va, différente des autres.
-6. **Voix** (Supertonic 3, dans le téléphone) : 30 timbres, dont la hauteur et le débit changent selon le personnage.
+6. **Voix**, dans le téléphone : 30 timbres, dont la hauteur et le débit changent selon le personnage. Au choix, les **voix
+   naturelles** (une IA, ZONOS3-Mini, qui invente l'intonation à partir de la phrase) ou les **voix légères** (Supertonic 3).
+   Avant de parler, l'appli écrit le texte comme il se dit : « 4x4 » devient « quatre-quatre », « 130 km/h », « 12,50 € » ou
+   « le 14/07/1789 » sont lus en toutes lettres.
 
 ## Limites connues
 
@@ -146,6 +149,8 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
 - L'IA se trompe parfois de personnage. Sans IA, l'auteur de certaines répliques reste inconnu : elles sont lues par le
   narrateur, d'un ton un peu plus haut.
 - Les voix de synthèse peuvent mal prononcer un nom propre ou un mot rare.
+- Les voix naturelles demandent plus de calcul et de batterie. Si le téléphone ne va pas assez vite, l'appli attend d'avoir
+  un peu d'avance avant de parler, au lieu de couper entre les phrases. Les voix légères restent là pour ces cas.
 - L'IA locale demande un téléphone récent, chauffe et vide la batterie : branche-le pour une longue vidéo.
 - Les livres ne sont pas sauvegardés ailleurs : désinstaller l'appli les efface.
 
@@ -169,12 +174,17 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans
 - `OeilTest` mesure PaddleOCR et la lecture par l'IA sur de vraies images (variables `OEIL`, `OEIL_V`, `OEIL_IA`).
 - `outils/onnx_java.py` prépare `app/libs/onnxruntime-java.jar` et `libonnxruntime4j_jni.so`, pour partager la bibliothèque ONNX Runtime de sherpa-onnx.
 - `PdfTest` vérifie que le texte d'un PDF est retrouvé à l'identique (`PDF_LIVRE=livre.pdf`, avec `livre.txt` à côté, pour un livre entier).
+- `VoixNaturelleTest` fait parler les voix naturelles sur PC (variable `VOIX` : dossier des fichiers de la release `conteur-voix-1`).
+  Ces fichiers sont fabriqués, essayés sur un processeur ARM et publiés par `.github/workflows/conteur-voix.yml`.
 - `VraieIaTest` essaie l'attribution des répliques et la relecture avec un vrai modèle, lancé sur PC (variables `IA_CMD`, `RELECTURE`).
 - Le workflow `.github/workflows/conteur-android.yml` lance les tests et l'essai dans l'émulateur, puis publie la release.
 - `NOUVEAUTES.md` est le texte de la release : à mettre à jour avec la version.
 - Clé de signature fixe : `app/conteur.keystore`.
 
-Voix : [Supertonic 3](https://huggingface.co/Supertone) avec [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+Voix naturelles : [ZONOS3-Mini](https://huggingface.co/Zyphra/ZONOS3-Mini) et [ZAC-1](https://huggingface.co/Zyphra/ZAC-1) de Zyphra (Apache 2.0),
+convertis par `outils/voix_ia.py`. Leurs timbres viennent des livres audio de [CML-TTS](https://huggingface.co/kyutai/tts-voices) (CC BY 4.0, extraits
+nettoyés par Kyutai), mélangés deux à deux par `outils/voix_timbres.py` : ce ne sont les voix de personne.
+Voix légères : [Supertonic 3](https://huggingface.co/Supertone) avec [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 OCR : [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv5 (Apache 2.0), modèles ONNX de
 [RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache 2.0), exécutés par [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 PDF : [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) (Apache 2.0). IA : [Gemma 4](https://huggingface.co/litert-community) avec LiteRT-LM. Fréquence des mots :

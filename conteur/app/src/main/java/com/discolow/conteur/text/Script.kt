@@ -8,6 +8,8 @@ data class Chunk(val page: String, val para: Int, val from: Int, val to: Int, va
 
 /** Transforme un livre en suite de phrases à dire. */
 object Script {
+    /** Nombre de phrases préparées d'avance. */
+    const val AHEAD = 20
 
     fun chunks(book: Book): List<Chunk> {
         val out = mutableListOf<Chunk>()
@@ -68,7 +70,7 @@ object Script {
 
     /** Mêmes phrases aux mêmes places, et aucun changement dans celles qui sont déjà préparées ? */
     fun sameAround(old: List<Chunk>, new: List<Chunk>, was: Int, now: Int): Boolean =
-        was == now && old.size == new.size && (was until minOf(was + 9, old.size)).all { old[it] == new[it] }
+        was == now && old.size == new.size && (was until minOf(was + AHEAD + 3, old.size)).all { old[it] == new[it] }
 
     fun voice(book: Book, c: Chunk): Voice {
         val narrator = book.narrator ?: Casting.NARRATOR

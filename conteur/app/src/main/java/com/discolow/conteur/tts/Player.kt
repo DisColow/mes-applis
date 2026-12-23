@@ -15,6 +15,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicLong
 
 /** Lit un livre à voix haute : prépare les phrases d'avance pendant que les précédentes sont dites. */
 object Player {
@@ -123,7 +124,9 @@ object Player {
             before?.join()
             val list = chunks
             val book = Library.get(state_.value.book) ?: return@launch
-            val queue = Channel<Ready>(6)
+            val queue = Channel<Ready>(Script.AHEAD)
+            // Son prêt et pas encore dit, en millisecondes.
+            val lead = AtomicLong()
             val maker = launch {
                 for (i in from until list.size) {
                     // Les voix ont pu être affinées depuis le début de l'écoute.
@@ -134,16 +137,21 @@ object Player {
                         val v = if (App.settings.oneVoice) b.narrator ?: Casting.NARRATOR else Script.voice(b, c)
                         Ready(i, c, speech.say(text, v, b.lang, App.settings.speed))
                     } catch (e: CancellationException) { throw e } catch (e: Throwable) { Ready(i, c, null, e.message ?: "$e") }
+                    lead.addAndGet(((r.pcm?.seconds ?: 0f) * 1000).toLong())
                     queue.send(r)
                     if (r.error != null) break
                 }
                 queue.close()
             }
+            // Voix plus lentes que la lecture : mieux vaut une longue pause de temps en temps qu'une à chaque phrase.
+            suspend fun gather() { while (maker.isActive && speech.load > 0.9f && lead.get() < 20_000) delay(100) }
             val track = track()
             try {
                 track.play()
+                gather()
                 for (r in queue) {
                     val c = r.chunk
+                    lead.addAndGet(-((r.pcm?.seconds ?: 0f) * 1000).toLong())
                     if (r.error != null) { withContext(NonCancellable) { fail(r.error) }; break }
                     state_.update { it.copy(index = r.index, chunk = c, waiting = false) }
                     remember(c)
@@ -154,7 +162,7 @@ object Player {
                     val pageEnds = list.getOrNull(r.index + 1)?.page != c.page
                     if (s > 0 && System.currentTimeMillis() > s || s < 0 && pageEnds) { state_.update { it.copy(sleepAt = 0) }; stopHere(r.index + 1, list); break }
                     if (r.index == list.lastIndex) { stopHere(0, list); break }
-                    if (queue.isEmpty) state_.update { it.copy(waiting = true) }
+                    if (queue.isEmpty) { state_.update { it.copy(waiting = true) }; gather() }
                 }
             } finally {
                 maker.cancel()

@@ -151,6 +151,26 @@ class EssaiCompletTest {
         Thread.sleep(1500); assertEquals(at, Player.state.value.index); assertTrue(!Player.state.value.playing)
     }
 
+    /** Les voix naturelles, téléchargées depuis la release : elles parlent, et la lecture du livre passe par elles. */
+    @Test fun bb_voix_naturelles() {
+        if (!Packs.ready(c, Packs.NATURAL)) { Packs.download(c, Packs.NATURAL); wait("téléchargement des voix naturelles", 600) { Packs.error.value?.let { throw AssertionError(it.second) }; Packs.ready(c, Packs.NATURAL) } }
+        App.settings.natural = true
+        NaturalVoice(Packs.dir(c, Packs.NATURAL), c.assets.open("voix-naturelles.bin").use { it.readBytes() }).use { v ->
+            for ((t, i) in listOf("Non." to 0, "Il gara son quatre-quatre devant le phare." to 8)) {
+                val t0 = System.nanoTime(); val y = v.say(t, i, 1f); val s = y.size / NaturalVoice.RATE.toFloat()
+                say("voix naturelle $i : %.1f s de son en %.1f s".format(s, (System.nanoTime() - t0) / 1e9))
+                assertTrue("durée $s", s in 0.3f..5f && y.any { kotlin.math.abs(it) > 0.1f })
+            }
+        }
+        show("settings"); shot("reglages_voix")
+        show("read")
+        ins.runOnMainSync { Player.open(Library.get(id)!!); Player.play() }
+        val from = Player.state.value.index
+        wait("lecture naturelle", 300) { Player.state.value.let { it.error?.let { e -> throw AssertionError(e) }; it.index >= from + 2 } }
+        ins.runOnMainSync { Player.close() }
+        App.settings.natural = false
+    }
+
     /** Un PDF de texte (lu tel quel), un PDF scanné en double page (OCR) et un PDF protégé. */
     @Test fun c1_pdf() {
         val on = App.settings.useAi; App.settings.useAi = false
