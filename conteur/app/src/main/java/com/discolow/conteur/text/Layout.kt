@@ -40,8 +40,9 @@ object Layout {
     /**
      * [whole] : page entière (PDF), rien n'est écarté parce que coupé par le bord de l'image.
      * [exact] : texte sûr, dont il n'y a pas de tiret oublié à remettre.
+     * [side] : une seule page, déjà découpée et remise à plat.
      */
-    fun pages(raw: List<OcrLine>, width: Int, height: Int, whole: Boolean = false, exact: Boolean = false): List<PageRead> {
+    fun pages(raw: List<OcrLine>, width: Int, height: Int, whole: Boolean = false, exact: Boolean = false, side: Side? = null): List<PageRead> {
         val lines = raw.filter { it.words.isNotEmpty() }
         if (lines.isEmpty()) return emptyList()
         val angle = median(lines.filter { it.words.size >= 3 }.ifEmpty { lines }.map { it.angle })
@@ -66,8 +67,8 @@ object Layout {
         val kept = upright.filter { it.h > 0.45f * h && it.h < 5f * h }.flatMap { split(it, h) }
         if (kept.isEmpty()) return emptyList()
 
-        val gutter = gutter(kept, h)
-        val sides = if (gutter == null) listOf(Side.SINGLE to kept) else {
+        val gutter = if (side != null) null else gutter(kept, h)
+        val sides = if (gutter == null) listOf((side ?: Side.SINGLE) to kept) else {
             val left = kept.filter { (it.l + it.r) / 2 < gutter }
             val right = kept.filter { (it.l + it.r) / 2 >= gutter }
             val wl = spread(left); val wr = spread(right)
@@ -79,7 +80,7 @@ object Layout {
                 else -> listOf(Side.LEFT to left, Side.RIGHT to right).filterNot { (_, s) -> cut(s, origin, width) }
             }
         }
-        return sides.mapNotNull { (side, ls) -> page(side, if (exact) ls else flatten(ls, h, origin), h, origin, whole, exact) }
+        return sides.mapNotNull { (at, ls) -> page(at, if (exact || side != null) ls else flatten(ls, h, origin), h, origin, whole, exact) }
     }
 
     /** Largeur occupée par le texte (sans les extrêmes). */

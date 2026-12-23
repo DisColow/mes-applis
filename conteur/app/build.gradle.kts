@@ -80,8 +80,11 @@ kotlin {
 }
 
 dependencies {
-    // Lecture des pages (OCR), modèle embarqué : tout se passe sur le téléphone.
+    // Repérage des pages dans l'image : tout se passe sur le téléphone.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Lecture des pages : PP-OCRv5, exécuté par ONNX Runtime (bibliothèque livrée avec sherpa-onnx, voir outils/onnx_java.py).
+    implementation(files("libs/onnxruntime-java.jar"))
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.28.0")
     // Texte contenu dans les PDF.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // IA locale : LiteRT-LM (Google), modèles Gemma 4.

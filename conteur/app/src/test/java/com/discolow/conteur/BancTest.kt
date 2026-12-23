@@ -22,10 +22,18 @@ class BancTest {
         end(); return out
     }
 
+    /** La première image d'un fichier : lignes repérées, largeur, hauteur. */
+    fun shot(name: String): Triple<List<OcrLine>, Int, Int> {
+        var w = 0; var h = 0; val lines = mutableListOf<OcrLine>()
+        for (l in java.io.File(name).readLines()) if (l.startsWith("I ")) { if (w > 0) break; l.split(' ').let { w = it[2].toInt(); h = it[3].toInt() } }
+            else if (l.startsWith("L ")) lines += OcrLine(l.drop(2).split('\t').map { x -> x.split(' ').let { p -> val n = p.size; OcrWord(p.dropLast(5).joinToString(" "), p[n - 5].toFloat(), p[n - 4].toFloat(), p[n - 3].toFloat(), p[n - 2].toFloat(), p[n - 1].toFloat()) } })
+        return Triple(lines, w, h)
+    }
+
     /** Mots et signes de ponctuation, tirets de dialogue compris. */
     private fun tokens(s: String) = Regex("[\\p{L}\\d'-]+|[—«»!?.,;:…]").findAll(s.replace('’', '\'')).map { it.value.lowercase() }.toList()
 
-    private fun score(pages: List<Page>, name: String): String {
+    fun score(pages: List<Page>, name: String): String {
         val want = (if (name.startsWith("/")) java.io.File(name) else java.io.File("src/androidTest/assets/$name.txt")).readText().trim().split("\n\n")
         val got = pages.flatMap { it.paras }.fold(mutableListOf<String>()) { a, p -> if (p.cont && a.isNotEmpty()) a[a.lastIndex] = a.last() + " " + p.text else a += p.text; a }
         if (System.getenv("REJEU_VOIR") != null) got.forEach { println("| $it") }
