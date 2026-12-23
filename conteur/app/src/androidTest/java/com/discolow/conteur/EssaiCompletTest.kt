@@ -83,6 +83,20 @@ class EssaiCompletTest {
         return s
     }
 
+    /** Range ce que lit l'OCR, image par image : ces fichiers servent ensuite aux tests sur PC (src/test/resources/ocr). */
+    @Test fun a0_lecture_brute() {
+        val dir = File(c.getExternalFilesDir(null), "captures").apply { mkdirs() }
+        for (v in listOf("livre", "verne")) File(dir, "$v.ocr").printWriter().use { out ->
+            val r = com.discolow.conteur.video.BookReader(c, App.lexicon(c, "fr"))
+            r.raw = { f, turn, lines ->
+                val flip = (f.rotation + turn) % 180 != 0
+                out.println("I ${f.index} ${if (flip) f.height else f.width} ${if (flip) f.width else f.height}")
+                for (l in lines) out.println("L " + l.words.joinToString("\t") { "${it.text} ${it.conf} ${it.l.toInt()} ${it.t.toInt()} ${it.r.toInt()} ${it.b.toInt()}" })
+            }
+            r.read(Uri.fromFile(asset("$v.mp4")), emptyList(), c.cacheDir, "brut", { _, _ -> }, {})
+        }
+    }
+
     @Test fun a_deux_videos_dans_un_livre() {
         Library.books.value.forEach { Library.delete(it.id) }
         App.settings.useAi = false
