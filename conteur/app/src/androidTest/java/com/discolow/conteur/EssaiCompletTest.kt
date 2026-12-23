@@ -182,6 +182,9 @@ class EssaiCompletTest {
         val r = Library.get(id)!!.sessions.first { it.id == s.id }
         say("IA : ${r.error} en ${(System.currentTimeMillis() - t0) / 1000} s")
         for (p in r.pages) for (x in p.paras) for (g in x.segs) if (g.dialogue) say("${g.who} (${g.by}) : ${g.text}")
+        say("mots changés par l'IA : " + r.pages.flatMap { it.paras }.flatMap { it.doubts }.filter { it.ai && it.word != it.raw }.joinToString { "${it.raw} -> ${it.word}" })
+        val e = errors(words(text("livre.txt")), words(r.pages.joinToString(" ") { p -> p.paras.joinToString(" ") { it.text } }))
+        say("après relecture : $e mots faux"); assertTrue("$e mots faux après relecture", e <= 7)
         say("personnages : " + Library.get(id)!!.characters.joinToString { "${it.name} ${it.gender} ${it.age} ${it.trait} ${it.voice}" })
         assertTrue(r.error, r.aiDone)
     }
