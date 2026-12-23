@@ -66,8 +66,8 @@ class Dialogue {
             i = c + 1
             // « Qui donc ? » souffla Mme Kerbrat.
             closing(text.substring(i), out)
-            val lead = LEAD.find(before.trim())
-            if (lead != null && out.last { it.dialogue }.hint == null) out.last { it.dialogue }.hint = subject(lead.value)
+            val lead = LEAD.findAll(before.trim()).map { named(it.value) }.firstOrNull { it.isNotEmpty() }
+            if (lead != null && out.last { it.dialogue }.hint == null) out.last { it.dialogue }.hint = subject(lead)
         }
     }
 
@@ -152,6 +152,10 @@ class Dialogue {
         /** « Marie se retourna : « … » » */
         private val LEAD = Regex("(?:$NAME|\\b(?:Il|Elle|He|She)\\b)(?=[^.!?]*[:,]$)")
 
+        /** « Et Passepartout » → « Passepartout » ; « Mais » → rien : une majuscule en début de phrase ne fait pas un nom. */
+        private fun named(s: String) = if (s in PRONOUNS) s else s.split(' ').dropWhile { it.lowercase() in NOT_ACTOR }.joinToString(" ")
+        private val PRONOUNS = setOf("Il", "Elle", "He", "She")
+
         fun subject(raw: String): Hint {
             val s = raw.trim().trimEnd('.', ',')
             // « répondirent MM. Stuart, Fallentin et Ralph » : tout un groupe, pas quelqu'un.
@@ -184,6 +188,10 @@ class Dialogue {
         /** Ceux qui agissent dans le récit : « Morvan se leva », « Élise colla son nez ». */
         fun actors(narration: String): List<String> = ACTOR.findAll(narration).map { it.groupValues[1] }.filter { a -> a.split(' ', '-').first().lowercase() !in NOT_ACTOR }.toList()
         private val ACTOR = Regex("($NAME)(?:,[^,.]{3,60},)? (?:ne |n')?(?:se |s'|lui |leur |le |la |l'|les |en |y )?\\p{Ll}{1,}(?:a|it|ut|int|ait)(?![\\p{L}])")
-        private val NOT_ACTOR = setOf("il", "elle", "on", "ce", "cela", "ça", "qui", "tout", "rien", "le", "la", "un", "une", "personne", "chacun", "quand", "puis", "alors", "mais", "et", "dehors", "je", "j'ai", "c'était", "là", "qu'il", "son", "sa", "mon", "ma", "the", "he", "she", "it")
+        private val NOT_ACTOR = setOf("il", "elle", "on", "ce", "cela", "ça", "qui", "tout", "rien", "le", "la", "un", "une", "personne", "chacun", "quand", "puis", "alors", "mais", "et", "dehors", "je", "j'ai", "c'était", "là", "qu'il", "son", "sa", "mon", "ma", "the", "he", "she", "it",
+            "certains", "certaines", "plusieurs", "quelques", "aucun", "aucune", "tous", "toute", "toutes", "les", "des", "du", "de", "ses", "mes", "ces", "cet", "cette", "leur", "leurs", "notre", "votre", "au", "aux", "à",
+            "ils", "elles", "nous", "vous", "tu", "en", "y", "si", "or", "car", "ni", "ou", "où", "donc", "dans", "sur", "sous", "pour", "par", "avec", "sans", "après", "avant", "pendant", "lorsque", "comme", "comment", "pourquoi",
+            "aussi", "ainsi", "enfin", "cependant", "toutefois", "pourtant", "aussitôt", "soudain", "ensuite", "encore", "déjà", "jamais", "plus", "non", "oui", "ici", "voici", "voilà", "seul", "seule", "deux", "trois", "autre", "autres", "celui", "celle", "ceux", "celles",
+            "and", "but", "then", "his", "her", "they", "we", "you", "this", "that", "these", "those", "so", "when", "as", "in", "at", "for", "with", "after", "before", "my", "no", "yes", "there", "here", "what", "why", "how")
     }
 }

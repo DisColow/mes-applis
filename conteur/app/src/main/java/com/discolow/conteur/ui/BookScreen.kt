@@ -41,8 +41,9 @@ import java.util.Locale
     var tips by rememberSaveable { mutableStateOf(b.sessions.isEmpty()) }
     var film by rememberSaveable { mutableStateOf<String?>(null) }
     var noCamera by remember { mutableStateOf(false) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) addVideos(c, id, it) }
-    val shoot = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { ok -> film?.let { if (ok) addVideos(c, id, listOf(Uri.parse(it))) else c.contentResolver.runCatching { delete(Uri.parse(it), null, null) } } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) addFiles(c, id, it) }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) addFiles(c, id, it) }
+    val shoot = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { ok -> film?.let { if (ok) addFiles(c, id, listOf(Uri.parse(it))) else c.contentResolver.runCatching { delete(Uri.parse(it), null, null) } } }
     fun shoot() {
         notif()
         val f = File(File(c.cacheDir, "films").apply { mkdirs() }, "film-${System.currentTimeMillis()}.mp4")
@@ -84,7 +85,7 @@ import java.util.Locale
                 FilledTonalButton({ nav.open("settings") }) { Text("Voir les téléchargements") }
             }
 
-            Section("Vidéos")
+            Section("Vidéos et PDF")
             for (s in b.sessions) SessionRow(b, s, progress?.takeIf { it.session == s.id }, ai && !s.aiDone, { removing = s.id }, { notif(); ScanService.start(c, id, s.id) })
             val missing = b.missing()
             if (missing.isNotEmpty()) Panel(Modifier.padding(bottom = 10.dp)) {
@@ -94,6 +95,7 @@ import java.util.Locale
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ shoot() }) { Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp)); Text(if (b.sessions.isEmpty()) "Filmer" else "Filmer la suite") }
                 FilledTonalButton({ notif(); pick.launch(arrayOf("video/*")) }) { Icon(Icons.Rounded.VideoLibrary, null); Spacer(Modifier.width(8.dp)); Text("Choisir une vidéo") }
+                FilledTonalButton({ notif(); import.launch(arrayOf("application/pdf")) }) { Icon(Icons.Rounded.PictureAsPdf, null); Spacer(Modifier.width(8.dp)); Text("Importer un PDF") }
             }
             TextButton({ tips = !tips }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (tips) "Masquer les conseils" else "Comment bien filmer ?") }
             if (tips) Panel {
@@ -103,10 +105,10 @@ import java.util.Locale
         }
     }
     if (editing) BookDialog(b, { editing = false }) { t, a, l -> Library.update(id) { it.copy(title = t, author = a, lang = l) } }
-    if (deleting) Confirm("Supprimer ce livre ?", "Ses pages, ses personnages et tes corrections seront effacés. Tes vidéos restent dans la galerie.", "Supprimer", { deleting = false }) {
+    if (deleting) Confirm("Supprimer ce livre ?", "Ses pages, ses personnages et tes corrections seront effacés. Tes vidéos et tes PDF restent sur le téléphone.", "Supprimer", { deleting = false }) {
         b.sessions.forEach { ScanService.stop(c, it.id) }; if (Player.state.value.book == id) Player.close(); nav.back(); App.settings.forget(id); Library.delete(id)
     }
-    removing?.let { sid -> Confirm("Retirer cette vidéo ?", "Les pages lues dans cette vidéo seront retirées du livre.", "Retirer", { removing = null }) {
+    removing?.let { sid -> val pdf = b.sessions.any { it.id == sid && it.pdf }; Confirm(if (pdf) "Retirer ce PDF ?" else "Retirer cette vidéo ?", "Les pages lues dans ${if (pdf) "ce PDF" else "cette vidéo"} seront retirées du livre.", "Retirer", { removing = null }) {
         ScanService.stop(c, sid); Library.deleteSession(id, sid); Library.get(id)?.let { Player.refresh(it) }
     } }
     if (noCamera) AlertDialog({ noCamera = false }, confirmButton = { TextButton({ noCamera = false }) { Text("OK") } }, title = { Text("Pas d'appareil photo") }, text = { Text("Filme avec l'appli de ton choix, puis reviens ici avec « Choisir une vidéo ».") })
@@ -118,11 +120,11 @@ import java.util.Locale
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 val nums = s.pages.mapNotNull { it.number }
-                Text(when { nums.size > 1 -> "Pages ${nums.min()} à ${nums.max()}"; nums.size == 1 -> "Page ${nums[0]}"; s.pages.isNotEmpty() -> plural(s.pages.size, "page"); else -> s.videoName ?: "Nouvelle vidéo" }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Muted("Filmé le " + SimpleDateFormat("d MMMM", Locale.FRANCE).format(Date(s.created)) + s.pages.sumOf { p -> p.paras.sumOf { it.doubts.count { d -> !d.solved } } }.let { if (it > 0 && run == null) " · " + plural(it, "mot à vérifier", "mots à vérifier") else "" })
+                Text(when { nums.size > 1 -> "Pages ${nums.min()} à ${nums.max()}"; nums.size == 1 -> "Page ${nums[0]}"; s.pages.isNotEmpty() -> plural(s.pages.size, "page"); else -> s.videoName ?: if (s.pdf) "Nouveau PDF" else "Nouvelle vidéo" }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Muted((if (!s.pdf) "Filmé le " else if (s.pages.isNotEmpty() && s.videoName != null) "${s.videoName} · importé le " else "Importé le ") + SimpleDateFormat("d MMMM", Locale.FRANCE).format(Date(s.created)) + s.pages.sumOf { p -> p.paras.sumOf { it.doubts.count { d -> !d.solved } } }.let { if (it > 0 && run == null) " · " + plural(it, "mot à vérifier", "mots à vérifier") else "" })
             }
             if (run != null) IconButton({ ScanService.stop(c, s.id) }) { Icon(Icons.Rounded.Close, "Arrêter") }
-            else IconButton(onRemove) { Icon(Icons.Rounded.Delete, "Retirer cette vidéo", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            else IconButton(onRemove) { Icon(Icons.Rounded.Delete, if (s.pdf) "Retirer ce PDF" else "Retirer cette vidéo", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         when {
             run != null -> { Text(ScanService.label(run.stage, run.pages), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium); Progress({ run.part }, Modifier.padding(top = 8.dp).fillMaxWidth()) }

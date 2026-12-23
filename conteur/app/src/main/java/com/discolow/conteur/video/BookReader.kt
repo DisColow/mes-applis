@@ -21,6 +21,14 @@ import kotlin.math.max
 /** De la vidéo aux pages : images nettes, OCR, regroupement par page, texte assemblé. */
 class BookReader(private val context: Context, private val lex: Lexicon) {
 
+    companion object {
+        /** Ce que l'OCR a lu, ligne par ligne. */
+        fun lines(text: com.google.mlkit.vision.text.Text): List<OcrLine> = text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
+            val words = l.elements.mapNotNull { e -> e.boundingBox?.let { b -> OcrWord(e.text, e.confidence, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat()) } }
+            if (words.isEmpty()) null else OcrLine(words)
+        }
+    }
+
     /** Pour les essais : reçoit ce que l'OCR a lu sur chaque image. */
     var raw: ((Frame, Int, List<OcrLine>) -> Unit)? = null
 
@@ -34,10 +42,7 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
         fun scan(f: Frame, extra: Int): List<OcrLine> {
             val rot = (f.rotation + extra) % 360
             val text = Tasks.await(ocr.process(InputImage.fromByteArray(f.nv21, f.width, f.height, rot, InputImage.IMAGE_FORMAT_NV21)))
-            return text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
-                val words = l.elements.mapNotNull { e -> e.boundingBox?.let { b -> OcrWord(e.text, e.confidence, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat()) } }
-                if (words.isEmpty()) null else OcrLine(words)
-            }
+            return lines(text)
         }
         fun look(f: Frame, extra: Int, lines: List<OcrLine> = scan(f, extra)): List<PageRead> {
             val flip = (f.rotation + extra) % 180 != 0

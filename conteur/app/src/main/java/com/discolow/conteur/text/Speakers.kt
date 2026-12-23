@@ -76,14 +76,15 @@ class Speakers(private val cast: Cast) {
             t.who = cast.getOrAdd(t.hint.label?.takeIf { it.length < 30 && Regex("^(?:le|la|l'|un|une|the|a)\\b").containsMatchIn(it).not() } ?: name, t.hint.gender).id
             t.by = Seg.WRITTEN
         }
+        val called = HashMap<String, String>()
         // « le capitaine » désigne « le capitaine Morvan » si le livre l'a présenté ainsi.
         for (t in turns) {
             val label = t.hint.label ?: continue
             if (t.who != null || t.hint.name != null) continue
             val noun = label.trim().substringAfterLast(' ').substringAfter('\'')
             if (noun.length < 4) continue
-            val m = Regex("(?i:\\b" + Regex.escape(noun) + ") (" + Dialogue.NAME + ")").find(everything) ?: continue
-            cast.find(m.groupValues[1])?.let { t.who = it.id; t.by = Seg.WRITTEN }
+            val name = called.getOrPut(noun.lowercase()) { Regex("(?i:\\b" + Regex.escape(noun) + ") (" + Dialogue.NAME + ")").find(everything)?.groupValues?.get(1) ?: "" }
+            if (name.isNotEmpty()) cast.find(name)?.let { t.who = it.id; t.by = Seg.WRITTEN }
         }
         // « Élise… demanda-t-elle » : le pronom suit souvent le nom ; une seule personne possible = genre appris.
     }

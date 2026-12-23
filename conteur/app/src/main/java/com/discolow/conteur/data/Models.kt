@@ -38,7 +38,7 @@ data class Page(val id: String, val number: Int? = null, val image: String? = nu
 @Serializable
 enum class Stage { WAITING, READING, CORRECTING, SPEAKERS, DONE, FAILED }
 
-/** Une vidéo filmée : une partie du livre. */
+/** Une vidéo filmée ou un PDF importé : une partie du livre. */
 @Serializable
 data class Session(
     val id: String,
@@ -49,6 +49,10 @@ data class Session(
     val error: String? = null,
     /** true si l'IA locale est passée sur ces pages. */
     val aiDone: Boolean = false,
+    /** Pages déjà vues par l'IA : une longue lecture interrompue reprend là. */
+    val aiPages: Int = 0,
+    /** [video] est un PDF. */
+    val pdf: Boolean = false,
     val pages: List<Page> = emptyList(),
 )
 
@@ -88,15 +92,15 @@ data class Book(
     val pages get() = sessions.flatMap { it.pages }
     fun character(id: String?) = characters.firstOrNull { it.id == id }
 
-    /** Les numéros de page qui manquent entre deux pages lues, pour savoir quoi refilmer. */
+    /** Les numéros de page qui manquent entre deux pages lues, pour savoir quoi refilmer. Celles d'un PDF ne manquent pas : elles sont blanches. */
     fun missing(): List<IntRange> {
         val out = mutableListOf<IntRange>()
         var last: Int? = null; var blind = 0
-        for (p in pages) {
+        for (s in sessions) for ((i, p) in s.pages.withIndex()) {
             val n = p.number
             if (n == null) { blind++; continue }
             val l = last
-            if (l != null && n - l - 1 > blind && n - l < 200) out += (l + 1 + blind)..(n - 1)
+            if (l != null && !(s.pdf && i > 0) && n - l - 1 > blind && n - l < 200) out += (l + 1 + blind)..(n - 1)
             last = n; blind = 0
         }
         return out

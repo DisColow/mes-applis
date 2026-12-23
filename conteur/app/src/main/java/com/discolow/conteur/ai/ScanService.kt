@@ -15,6 +15,7 @@ import android.util.Log
 import com.discolow.conteur.App
 import com.discolow.conteur.R
 import com.discolow.conteur.data.*
+import com.discolow.conteur.pdf.PdfReader
 import com.discolow.conteur.text.*
 import com.discolow.conteur.ui.MainActivity
 import com.discolow.conteur.video.BookReader
@@ -23,7 +24,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 
-/** Traite les vidéos l'une après l'autre : lecture des pages, mots difficiles, puis voix des personnages. */
+/** Traite les vidéos et les PDF l'un après l'autre : lecture des pages, mots difficiles, puis voix des personnages. */
 class ScanService : Service() {
     class Job(val book: String, val session: String)
     class Progress(val session: String, val stage: Stage, val part: Float, val pages: Int)
@@ -32,6 +33,7 @@ class ScanService : Service() {
     private var worker: kotlinx.coroutines.Job? = null
     private var lock: PowerManager.WakeLock? = null
     private var lastNote = 0L
+    private var pdf = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -64,6 +66,7 @@ class ScanService : Service() {
 
     private suspend fun run(j: Job) {
         val ctx = currentCoroutineContext()
+        pdf = Library.get(j.book)?.sessions?.any { it.id == j.session && it.pdf } == true
         fun stage(s: Stage) = Library.session(j.book, j.session) { it.copy(stage = s, error = null) }
         fun report(s: Stage, part: Float, pages: Int) {
             progress.value = Progress(j.session, s, part, pages)
@@ -76,10 +79,12 @@ class ScanService : Service() {
             val lex = App.lexicon(this, book.lang)
             if (session.pages.isEmpty()) {
                 stage(Stage.READING); report(Stage.READING, 0f, 0)
-                val uri = Uri.parse(session.video ?: throw VideoReader.Unreadable("vidéo introuvable"))
+                val uri = Uri.parse(session.video ?: throw VideoReader.Unreadable("fichier introuvable"))
                 val others = book.sessions.filter { it.id != j.session }.flatMap { it.pages }
-                val pages = BookReader(this, lex).read(uri, others, Library.dir(j.book), j.session, { p, n -> report(Stage.READING, p, n) }, { ctx.ensureActive() })
-                if (pages.isEmpty()) throw VideoReader.Unreadable(if (others.isEmpty()) "aucune page lisible. Filme plus près, bien éclairé, en t'arrêtant une à deux secondes par page" else "aucune nouvelle page : elles étaient déjà dans le livre, ou illisibles")
+                val progress = { p: Float, n: Int -> report(Stage.READING, p, n) }; val active = { ctx.ensureActive() }
+                val pages = if (session.pdf) PdfReader(this, lex).read(uri, others, Library.dir(j.book), j.session, progress, active)
+                    else BookReader(this, lex).read(uri, others, Library.dir(j.book), j.session, progress, active)
+                if (pages.isEmpty()) throw if (session.pdf) VideoReader.Unreadable(if (others.isEmpty()) "aucun texte trouvé dans ce PDF" else "aucune nouvelle page : elles étaient déjà dans le livre, ou illisibles") else VideoReader.Unreadable(if (others.isEmpty()) "aucune page lisible. Filme plus près, bien éclairé, en t'arrêtant une à deux secondes par page" else "aucune nouvelle page : elles étaient déjà dans le livre, ou illisibles")
                 // Première distribution des voix avec les seules règles : on peut écouter tout de suite.
                 apply(j, pages) { cast, paras -> Speakers(cast).run { load(paras); written(); alternate(); result(paras) } }
                 clean(session)
@@ -90,15 +95,26 @@ class ScanService : Service() {
                 stage(Stage.CORRECTING); report(Stage.CORRECTING, 0f, 0)
                 val ai = try { LocalAi.open(this, model) } catch (e: CancellationException) { throw e } catch (e: Exception) { note = "L'IA locale n'a pas pu démarrer (${e.message?.take(120)}). Les voix ont été attribuées sans elle."; null }
                 if (ai != null) {
-                    var snap = Library.get(j.book)?.sessions?.firstOrNull { it.id == j.session }?.pages ?: return
-                    val solved = Reading.mapParas(snap) { Guesser(lex).solve(it, ai) { p -> report(Stage.CORRECTING, p, 0) } }
-                    merge(j, snap, solved)
-                    stage(Stage.SPEAKERS)
-                    snap = Library.get(j.book)?.sessions?.firstOrNull { it.id == j.session }?.pages ?: return
-                    apply(j, null) { cast, paras -> Speakers(cast).run { load(paras); written(); withAi(ai) { p -> report(Stage.SPEAKERS, p, 0) }; alternate(); result(paras) } }
+                    // Par blocs de pages : si un long PDF est interrompu, ce qui est fait est gardé.
+                    fun now() = Library.get(j.book)?.sessions?.firstOrNull { it.id == j.session }
+                    val total = now()?.pages?.size ?: return
+                    var from = now()?.aiPages?.takeIf { it < total } ?: 0
+                    while (from < total) {
+                        val to = if (total - from < BLOCK * 3 / 2) total else from + BLOCK
+                        fun part(p: Float) = (from + p * (to - from)) / total
+                        val snap = now()?.pages?.subList(from, to) ?: return
+                        if (snap.any { p -> p.paras.any { it.doubts.any { d -> !d.solved } } }) {
+                            stage(Stage.CORRECTING)
+                            merge(j, snap, Reading.mapParas(snap) { Guesser(lex).solve(it, ai) { p -> report(Stage.CORRECTING, part(p * 0.3f), 0) } })
+                        }
+                        stage(Stage.SPEAKERS)
+                        apply(j, null, from until to) { cast, paras -> Speakers(cast).run { load(paras); written(); withAi(ai) { p -> report(Stage.SPEAKERS, part(0.3f + p * 0.7f), 0) }; alternate(); result(paras) } }
+                        Library.session(j.book, j.session) { it.copy(aiPages = to) }
+                        from = to
+                    }
                 }
             }
-            val end = Library.update(j.book) { b -> b.copy(sessions = sort(b.sessions.map { if (it.id == j.session) it.copy(stage = Stage.DONE, error = note, aiDone = model != null && note == null) else it })) }
+            val end = Library.update(j.book) { b -> b.copy(sessions = sort(b.sessions.map { if (it.id == j.session) it.copy(stage = Stage.DONE, error = note, aiDone = model != null && note == null, aiPages = 0) else it })) }
             done(j, end)
         } catch (e: CancellationException) {
             Library.session(j.book, j.session) { it.copy(stage = if (it.pages.isEmpty()) Stage.FAILED else Stage.DONE, error = if (it.pages.isEmpty()) "Lecture arrêtée." else it.error) }
@@ -106,22 +122,22 @@ class ScanService : Service() {
         } catch (e: Throwable) {
             Log.e("ConteurScan", "échec", e)
             Library.session(j.book, j.session) { it.copy(stage = if (it.pages.isEmpty()) Stage.FAILED else Stage.DONE, error = message(e)) }
-            notifyEnd(j, "Une vidéo n'a pas pu être lue", message(e))
+            notifyEnd(j, if (Library.get(j.book)?.sessions?.any { it.id == j.session && it.pdf } == true) "Un PDF n'a pas pu être lu" else "Une vidéo n'a pas pu être lue", message(e))
         }
     }
 
     private fun message(e: Throwable): String = when (e) {
         is VideoReader.Unreadable -> e.message!!.replaceFirstChar { it.uppercase() } + "."
-        is SecurityException -> "Le téléphone ne donne plus accès à cette vidéo : ajoute-la de nouveau."
-        is java.io.FileNotFoundException -> "La vidéo n'est plus sur le téléphone."
+        is SecurityException -> "Le téléphone ne donne plus accès à ce fichier : ajoute-le de nouveau."
+        is java.io.FileNotFoundException -> "Le fichier n'est plus sur le téléphone."
         else -> "Erreur : ${e.message ?: e.javaClass.simpleName}"
     }
 
     /** Range les pages (ou reprend celles du livre), attribue les répliques et donne leur voix aux nouveaux personnages. */
-    private suspend fun apply(j: Job, fresh: List<Page>?, work: suspend (Cast, List<Para>) -> List<Para>) {
+    private suspend fun apply(j: Job, fresh: List<Page>?, range: IntRange? = null, work: suspend (Cast, List<Para>) -> List<Para>) {
         if (fresh != null) Library.update(j.book) { b -> b.copy(sessions = sort(b.sessions.map { if (it.id == j.session) it.copy(pages = fresh) else it })) }
         val b0 = Library.get(j.book) ?: return
-        val snap = b0.sessions.firstOrNull { it.id == j.session }?.pages ?: return
+        val snap = b0.sessions.firstOrNull { it.id == j.session }?.pages?.let { if (range == null) it else it.subList(range.first, range.last + 1) } ?: return
         val cast = Cast(b0.characters)
         val all = work(cast, snap.flatMap { it.paras })
         val out = Reading.mapParas(snap) { all }
@@ -178,7 +194,7 @@ class ScanService : Service() {
         Notification.Builder(this, App.CH_DONE).setSmallIcon(R.drawable.ic_notif).setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(open(j.book)).build())
 
     private fun note(text: String, part: Float, wait: Boolean = false): Notification = Notification.Builder(this, App.CH_SCAN)
-        .setSmallIcon(R.drawable.ic_notif).setContentTitle("Conteur lit ta vidéo").setContentText(text)
+        .setSmallIcon(R.drawable.ic_notif).setContentTitle(if (pdf) "Conteur lit ton PDF" else "Conteur lit ta vidéo").setContentText(text)
         .setProgress(1000, (part * 1000).toInt(), wait).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(null))
         .addAction(Notification.Action.Builder(null, "Arrêter", PendingIntent.getService(this, 2, Intent(this, ScanService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)).build()).build()
 
@@ -191,6 +207,8 @@ class ScanService : Service() {
     companion object {
         private const val STOP = "stop"
         private const val ID = 31
+        /** Pages confiées à l'IA avant d'enregistrer. */
+        private const val BLOCK = 30
         private val queue = ArrayDeque<Job>()
         @Volatile private var current: kotlinx.coroutines.Job? = null
         val progress = MutableStateFlow<Progress?>(null)
@@ -205,9 +223,9 @@ class ScanService : Service() {
 
         fun busy(session: String) = progress.value?.session == session || synchronized(queue) { queue.any { it.session == session } }
 
-        /** Ajoute une vidéo à un livre et lance sa lecture. */
+        /** Ajoute une vidéo ou un PDF à un livre et lance sa lecture. */
         fun add(c: Context, book: String, uri: Uri, name: String?) {
-            val s = Session(Library.newId(), System.currentTimeMillis(), uri.toString(), name)
+            val s = Session(Library.newId(), System.currentTimeMillis(), uri.toString(), name, pdf = name?.endsWith(".pdf", true) == true || c.contentResolver.getType(uri) == "application/pdf")
             Library.update(book) { it.copy(sessions = it.sessions + s) }
             start(c, book, s.id, uri)
         }
@@ -215,8 +233,8 @@ class ScanService : Service() {
         fun start(c: Context, book: String, session: String, uri: Uri? = null) {
             Library.session(book, session) { if (it.pages.isEmpty()) it.copy(stage = Stage.WAITING, error = null) else it }
             val i = Intent(c, ScanService::class.java).putExtra("book", book).putExtra("session", session)
-            // Une vidéo reçue par « Partager » n'est accessible que si on transmet l'autorisation au service.
-            if (uri != null && uri.scheme == "content") { i.clipData = ClipData.newRawUri("video", uri); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            // Un fichier reçu par « Partager » n'est accessible que si on transmet l'autorisation au service.
+            if (uri != null && uri.scheme == "content") { i.clipData = ClipData.newRawUri("livre", uri); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             try { c.startForegroundService(i) } catch (e: SecurityException) { c.startForegroundService(Intent(c, ScanService::class.java).putExtra("book", book).putExtra("session", session)) }
         }
 

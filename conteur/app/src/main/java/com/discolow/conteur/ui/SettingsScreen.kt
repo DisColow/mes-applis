@@ -24,11 +24,11 @@ import com.discolow.conteur.ai.*
             Toggle("Voix soignées", "Plus naturelles, un peu plus longues à préparer. Allégées d'elles-mêmes si le téléphone ne suit pas.", set.fine) { set.fine = it }
             Section("IA locale")
             Muted("Un modèle d'IA qui tourne dans ton téléphone, sans internet. Il devine les mots illisibles et cherche qui prononce chaque réplique. Un seul des deux suffit.", Modifier.padding(bottom = 10.dp))
-            Toggle("Utiliser l'IA locale", "Pendant la lecture d'une vidéo, si un modèle est installé.", set.useAi) { set.useAi = it }
+            Toggle("Utiliser l'IA locale", "Pendant la lecture d'une vidéo ou d'un PDF, si un modèle est installé.", set.useAi) { set.useAi = it }
             if (ram < 5) Text("Ce téléphone a peu de mémoire : l'IA risque de ne pas démarrer. L'appli marche quand même sans elle.", Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             for (m in Packs.MODELS) { Spacer(Modifier.height(10.dp)); PackPanel(m, set.model == m.id) { set.model = m.id } }
             Section("Vie privée")
-            Muted("Les vidéos, les photos des pages et les textes restent dans ton téléphone. Internet ne sert qu'à télécharger les voix et l'IA.")
+            Muted("Les vidéos, les PDF, les photos des pages et les textes restent dans ton téléphone. Internet ne sert qu'à télécharger les voix et l'IA.")
             Muted("Voix : Supertonic 3 (Supertone). IA : Gemma 4 (Google). Dictionnaire : Grammalecte (MPL 2.0), listes de mots libres et FrequencyWords (CC BY-SA 4.0).", Modifier.padding(top = 16.dp))
         }
     }

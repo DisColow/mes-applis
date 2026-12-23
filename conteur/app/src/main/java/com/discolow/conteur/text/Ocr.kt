@@ -19,11 +19,12 @@ enum class Side { LEFT, RIGHT, SINGLE }
 /** Une ligne remise à sa place dans la page. */
 data class PageLine(val words: List<OcrWord>, val start: Boolean, val title: Boolean = false)
 
-/** Ce qui a été lu d'une page sur une image. [box] : la zone de la page dans l'image d'origine (gauche, haut, droite, bas). */
-data class PageRead(val side: Side, val lines: List<PageLine>, val number: Int?, val box: FloatArray) {
+/** Ce qui a été lu d'une page sur une image. [box] : la zone de la page dans l'image d'origine (gauche, haut, droite, bas).
+ * [exact] : texte sûr, tiré d'un PDF et non de l'OCR. */
+data class PageRead(val side: Side, val lines: List<PageLine>, val number: Int?, val box: FloatArray, val exact: Boolean = false) {
     val words get() = lines.flatMap { it.words }
     val text get() = lines.joinToString("\n") { l -> l.words.joinToString(" ") { it.text } }
 }
 
 /** Un mot retenu après comparaison de toutes les images d'une page. */
-data class Token(val text: String, val start: Boolean, val title: Boolean, val doubtful: Boolean, val lineEnd: Boolean = false)
+data class Token(val text: String, val start: Boolean, val title: Boolean, val doubtful: Boolean, val lineEnd: Boolean = false, val exact: Boolean = false)

@@ -15,7 +15,7 @@ class App : Application() {
         settings = Settings(this)
         Library.init(this)
         getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
-            NotificationChannel(CH_SCAN, "Lecture des vidéos", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CH_SCAN, "Lecture des vidéos et des PDF", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CH_DONE, "Pages prêtes", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CH_DOWNLOAD, "Téléchargements", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CH_PLAY, "Lecture à voix haute", NotificationManager.IMPORTANCE_LOW)))

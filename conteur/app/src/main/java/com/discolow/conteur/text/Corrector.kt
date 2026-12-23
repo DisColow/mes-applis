@@ -25,6 +25,7 @@ class Corrector(private val lex: Lexicon) {
     }
 
     private fun fix(t: Token, sentenceStart: Boolean, doubts: MutableList<Doubt>): String {
+        if (t.exact) return t.text
         val range = Lexicon.coreRange(t.text) ?: return t.text
         val core = t.text.substring(range)
         if (!t.doubtful && lex.known(core)) return t.text

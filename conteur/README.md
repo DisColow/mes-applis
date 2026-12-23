@@ -1,16 +1,16 @@
 # Conteur
 
-**Conteur lit tes livres papier à voix haute.** Tu filmes le livre en tournant les pages, tu donnes la vidéo à l'appli,
-et elle retrouve le texte, comprend qui parle et te le lit, avec un narrateur et une voix différente pour chaque personnage.
+**Conteur lit tes livres à voix haute.** Tu filmes un livre papier en tournant les pages, ou tu importes un PDF,
+et l'appli retrouve le texte, comprend qui parle et te le lit, avec un narrateur et une voix différente pour chaque personnage.
 
-Tout se passe dans le téléphone : ni la vidéo, ni les pages, ni le texte ne sont envoyés sur internet.
+Tout se passe dans le téléphone : ni la vidéo, ni le PDF, ni les pages, ni le texte ne sont envoyés sur internet.
 
 📥 **[Télécharger Conteur.apk](https://github.com/DisColow/mes-applis/releases?q=conteur&expanded=true)**
 (la release la plus récente est en haut, le fichier est dans « Assets »). Android 10 ou plus, 64 bits.
 
 ## Captures
 
-| Bibliothèque | Un livre et ses vidéos | Écoute |
+| Bibliothèque | Un livre, ses vidéos et ses PDF | Écoute |
 |---|---|---|
 | ![Bibliothèque](docs/bibliotheque.png) | ![Livre](docs/livre.png) | ![Écoute](docs/lecteur.png) |
 
@@ -21,6 +21,10 @@ Tout se passe dans le téléphone : ni la vidéo, ni les pages, ni le texte ne s
 | Options de lecture | Thème sombre | Réglages |
 |---|---|---|
 | ![Options](docs/options.png) | ![Thème sombre](docs/lecteur_sombre.png) | ![Réglages](docs/reglages.png) |
+
+| Ajouter une vidéo ou un PDF |
+|---|
+| ![Livre vide : filmer, choisir une vidéo, importer un PDF](docs/ajouter.png) |
 
 | Notification pendant la lecture d'une vidéo | Notification pendant l'écoute |
 |---|---|
@@ -59,6 +63,19 @@ Aucun compte, aucune clé et aucune autre autorisation ne sont nécessaires.
 4. Un autre jour, filme la suite dans le même livre. Les pages se rangent d'après leur numéro, les personnages gardent
    leur voix, et une page déjà lue n'est pas ajoutée deux fois. Les **pages sautées** sont signalées : filme-les à part.
 
+### Importer un PDF
+
+- Dans un livre, touche **Importer un PDF** (ou partage le fichier vers Conteur : le titre est déjà rempli). Tu peux
+  mélanger PDF et vidéos dans un même livre, par exemple pour finir un livre commencé sur papier.
+- **PDF de texte** : le texte est repris tel quel, sans OCR, donc sans mot mal lu. Un roman entier est lu rapidement.
+- **PDF scanné** (des images) : chaque page passe par l'OCR, comme une vidéo. C'est plus long. Les doubles pages sont séparées.
+- Les titres courants et les numéros répétés ne sont pas lus à voix haute. Les pages gardent leur numéro imprimé ; s'il n'y
+  en a pas, c'est leur place dans le PDF.
+- Un PDF protégé par un mot de passe est refusé : enregistre-le d'abord sans protection.
+
+Sur un livre entier, l'IA locale peut mettre longtemps à chercher qui parle. Tu peux écouter sans attendre : les voix sont
+d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu l'arrêtes, elle reprendra où elle en était.
+
 ### Écouter
 
 - Le texte défile et la phrase lue est surlignée. Touche une phrase pour reprendre à cet endroit.
@@ -74,14 +91,16 @@ Aucun compte, aucune clé et aucune autre autorisation ne sont nécessaires.
 
 ## Comment ça marche
 
-1. **Images** : l'appli garde les images les plus nettes de la vidéo, au moment où la page ne bouge pas.
-2. **OCR** (ML Kit, dans le téléphone) : chaque page est lue sur plusieurs images, redressée, les deux pages séparées, et
+1. **PDF** : si le fichier contient du texte correct, il est utilisé directement et les étapes 2 à 4 sont sautées. Sinon, l'image
+   de la page passe par l'OCR.
+2. **Images** : l'appli garde les images les plus nettes de la vidéo, au moment où la page ne bouge pas.
+3. **OCR** (ML Kit, dans le téléphone) : chaque page est lue sur plusieurs images, redressée, les deux pages séparées, et
    les lectures **votent** mot par mot. Un reflet ou un doigt sur une image est rattrapé par une autre.
-3. **Mots difficiles** : un dictionnaire corrige les confusions de lettres. S'il reste un doute, l'**IA locale** choisit
+4. **Mots difficiles** : un dictionnaire corrige les confusions de lettres. S'il reste un doute, l'**IA locale** choisit
    d'après la phrase. Ce qui reste incertain est souligné.
-4. **Qui parle** : d'abord ce que dit le texte (« murmura Yann »), puis l'IA locale pour le reste. Elle décrit aussi
+5. **Qui parle** : d'abord ce que dit le texte (« murmura Yann »), puis l'IA locale pour le reste. Elle décrit aussi
    chaque personnage (genre, âge, caractère) pour lui attribuer une voix qui lui va, différente des autres.
-5. **Voix** (Supertonic 3, dans le téléphone) : 30 timbres, dont la hauteur et le débit changent selon le personnage.
+6. **Voix** (Supertonic 3, dans le téléphone) : 30 timbres, dont la hauteur et le débit changent selon le personnage.
 
 ## Limites connues
 
@@ -89,6 +108,7 @@ Aucun compte, aucune clé et aucune autre autorisation ne sont nécessaires.
   des pages manquantes.
 - Prévu pour les romans : les tableaux, BD, notes de bas de page et mises en page à plusieurs colonnes sont mal lus.
   L'écriture manuscrite n'est pas prise en charge.
+- Dans un PDF, la table des matières, les notes de bas de page et les pages de garde sont lues comme le reste.
 - Livres en français ou en anglais seulement.
 - L'IA se trompe parfois de personnage. Sans IA, l'auteur de certaines répliques reste inconnu : elles sont lues par le
   narrateur, d'un ton un peu plus haut.
@@ -107,17 +127,18 @@ cd conteur
 PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans app/build/captures
 ```
 
-- **Essai complet** dans un émulateur (deux vidéos d'essai → pages → voix → écoute) :
+- **Essai complet** dans un émulateur (deux vidéos et trois PDF d'essai → pages → voix → écoute) :
   `./gradlew -PessaiEmulateur assembleRelease assembleReleaseAndroidTest`, puis `bash conteur/outils/essai_emulateur.sh`
   depuis la racine du dépôt.
-- `outils/video_essai.py` fabrique une vidéo de livre qu'on feuillette, `outils/hunspell.py` et `outils/dictionnaire.py` les dictionnaires.
+- `outils/video_essai.py` fabrique une vidéo de livre qu'on feuillette, `outils/pdf_essai.py` un PDF de texte ou scanné, `outils/hunspell.py` et `outils/dictionnaire.py` les dictionnaires.
 - `RejeuTest` rejoue sur PC ce que le vrai OCR a lu dans ces deux vidéos (`REJEU_VOIR=1` affiche le texte obtenu).
+- `PdfTest` vérifie que le texte d'un PDF est retrouvé à l'identique (`PDF_LIVRE=livre.pdf`, avec `livre.txt` à côté, pour un livre entier).
 - `VraieIaTest` compare l'attribution des répliques avec un vrai modèle, lancé sur PC (variable `IA_CMD`).
 - Le workflow `.github/workflows/conteur-android.yml` lance les tests et l'essai dans l'émulateur, puis publie la release.
 - `NOUVEAUTES.md` est le texte de la release : à mettre à jour avec la version.
 - Clé de signature fixe : `app/conteur.keystore`.
 
 Voix : [Supertonic 3](https://huggingface.co/Supertone) avec [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
-IA : [Gemma 4](https://huggingface.co/litert-community) avec LiteRT-LM. Fréquence des mots :
+PDF : [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) (Apache 2.0). IA : [Gemma 4](https://huggingface.co/litert-community) avec LiteRT-LM. Fréquence des mots :
 [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0). Formes françaises :
 [Grammalecte](https://grammalecte.net/) (MPL 2.0).

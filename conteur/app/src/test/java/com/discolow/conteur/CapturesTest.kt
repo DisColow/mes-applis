@@ -32,7 +32,7 @@ class CapturesTest {
         val out = Reading.mapParas(pages) { p -> runBlocking { sp.load(p); sp.written(); sp.withAi({ _, _, _ -> truth.withIndex().joinToString("\n") { "${it.index + 1} = ${it.value}" } + "\nÉlise | femme | enfant | curieuse\nMme Kerbrat | femme | adulte | douce\nMorvan | homme | âgé | taciturne\nJonas | homme | jeune | effrayé" }); sp.alternate(); sp.result(p) } }
         return Casting.assign(Book("demo", "Les Brumes de Port-Maudit", "Exemple de démonstration", "fr", 5, sessions = listOf(
             Session("s1", 1_766_000_000_000, "x", "VID_2041.mp4", Stage.DONE, aiDone = true, pages = out),
-            Session("s2", 1_766_300_000_000, "x", "VID_2077.mp4", Stage.FAILED, "Aucune page lisible. Filme plus près, bien éclairé, en t'arrêtant une à deux secondes par page.")), characters = cast.list))
+            Session("s2", 1_766_300_000_000, "x", "Port-Maudit.pdf", Stage.DONE, aiDone = true, pdf = true, pages = List(24) { Page("pdf$it", 15 + it) })), characters = cast.list))
     }
 
     private fun shot(name: String, dark: Boolean = false, before: () -> Unit = {}, act: () -> Unit = {}, ui: @Composable () -> Unit) {
@@ -55,6 +55,7 @@ class CapturesTest {
     @Test fun vide() = shot("vide") { Root() }
     @Test fun bibliotheque() = shot("bibliotheque", before = ::fill) { Root() }
     @Test fun livre() = shot("livre", before = ::fill) { Root(listOf("library", "book:demo")) }
+    @Test fun ajouter() = shot("ajouter", before = ::fill) { Root(listOf("library", "book:b2")) }
     @Test fun lecture() = shot("lecture", before = ::fill) { Root(listOf("library", "read:demo")) }
     @Test fun lectureNuit() = shot("lecture_nuit", true, before = ::fill) { Root(listOf("library", "read:demo")) }
     @Test fun personnages() = shot("personnages", before = ::fill) { Root(listOf("library", "cast:demo")) }

@@ -46,6 +46,12 @@ class DialogueTest {
         assertEquals("Morvan", cast.byId(sp.turns[2].who)?.name)
     }
 
+    @Test fun `une majuscule en début de phrase ne fait pas un personnage`() {
+        val p = listOf("Et Passepartout ajouta : « Bien. »", "Mais, d'une voix ferme : « Non ! »").map { Para(listOf(Seg(it))) }
+        val cast = Cast(emptyList()); Speakers(cast).run { load(p); written(); alternate() }
+        assertEquals(listOf("Passepartout"), cast.list.map { it.name })
+    }
+
     @Test fun `monsieur Stuart est un homme`() {
         val p = listOf("— C'est de la folie, s'écria Andrew Stuart.", "— À vous de jouer, monsieur Stuart, dit Fogg.").map { Para(listOf(Seg(it))) }
         val cast = Cast(emptyList()); val sp = Speakers(cast); sp.load(p); sp.written(); sp.result(p)

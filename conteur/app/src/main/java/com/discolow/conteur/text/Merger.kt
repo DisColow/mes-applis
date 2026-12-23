@@ -14,7 +14,8 @@ object Merger {
     /** Qualité d'une lecture : beaucoup de mots qui existent, peu de charabia. */
     fun score(p: PageRead, lex: Lexicon): Float = p.words.sumOf { w -> if (lex.known(w.text)) 1.0 + w.conf * 0.3 else -0.6 }.toFloat()
 
-    fun merge(reads: List<PageRead>, lex: Lexicon): List<Token> {
+    /** [compounds] : les mots composés vus en entier ailleurs dans le livre (« saville-row »). */
+    fun merge(reads: List<PageRead>, lex: Lexicon, compounds: Set<String> = emptySet()): List<Token> {
         val sorted = reads.sortedByDescending { score(it, lex) }.take(5).map { flat(it, lex) }
         if (sorted.isEmpty()) return emptyList()
         val base = sorted.first()
@@ -52,7 +53,8 @@ object Merger {
             val doubtful = !w.known || w.conf in 0.01f..0.35f && win.value.size * 2 <= votes[i].size
             out += Token(w.text, base[i].start && !opened, base[i].title, doubtful, base[i].end)
         }
-        return hyphens(out, lex)
+        val exact = reads.any { it.exact }
+        return hyphens(out, lex, exact, compounds).let { t -> if (exact) t.map { it.copy(doubtful = false, exact = true) } else t }
     }
 
     private fun flat(p: PageRead, lex: Lexicon) = p.lines.flatMap { l ->
@@ -102,25 +104,34 @@ object Merger {
         return whole.takeIf { !lex.known(a) || !lex.known(end) || end.length < 4 && lex.freq(end) < 1 }
     }
 
+    /** « capi- » + « taine » → « capitaine », mais « guet- » + « apens » → « guet-apens ». */
+    fun glue(a: String, b: String, lex: Lexicon, compounds: Set<String> = emptySet()): String {
+        val joined = a.dropLast(1) + b
+        val kept = a.dropLast(1) + "-" + b
+        return when {
+            // « soir—vingt- » + « cinq » : le tiret long sépare deux mots.
+            '—' in a -> a.substringBeforeLast('—') + "—" + glue(a.substringAfterLast('—'), b, lex, compounds)
+            Lexicon.norm(Lexicon.core(kept)) in compounds -> kept
+            lex.known(joined) -> joined
+            lex.has(Lexicon.core(kept)) || lex.known(kept) -> kept
+            b.first().isUpperCase() && b.drop(1).any { it.isLowerCase() } -> kept
+            else -> joined
+        }
+    }
+
     /** Recolle les mots coupés en fin de ligne. */
-    fun hyphens(t: List<Token>, lex: Lexicon): List<Token> {
+    fun hyphens(t: List<Token>, lex: Lexicon, exact: Boolean = false, compounds: Set<String> = emptySet()): List<Token> {
         val out = mutableListOf<Token>()
         var i = 0
         while (i < t.size) {
             val a = t[i]; val b = t.getOrNull(i + 1)
             if (a.lineEnd && b != null && !b.start && a.text.length > 1 && a.text.last() in "-¬­" && a.text[a.text.length - 2].isLetter()) {
-                val joined = a.text.dropLast(1) + b.text
-                val kept = a.text.dropLast(1) + "-" + b.text
-                val text = when {
-                    lex.known(joined) -> joined
-                    lex.has(Lexicon.core(kept)) || lex.known(kept) -> kept
-                    else -> joined
-                }
+                val text = glue(a.text, b.text, lex, compounds)
                 out += Token(text, a.start, a.title, !lex.known(text), b.lineEnd)
                 i += 2
             } else {
                 // L'OCR oublie souvent le trait d'union en fin de ligne : « prév » + « oyait ».
-                val whole = if (a.lineEnd && b != null && !b.start) torn(a.text, b.text, lex) else null
+                val whole = if (!exact && a.lineEnd && b != null && !b.start) torn(a.text, b.text, lex) else null
                 if (whole != null) { out += Token(whole, a.start, a.title, false, b!!.lineEnd); i += 2 } else { out += a; i++ }
             }
         }

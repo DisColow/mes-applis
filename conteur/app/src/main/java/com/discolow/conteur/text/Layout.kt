@@ -37,7 +37,11 @@ object Layout {
         return if (votes[best] > 0 && votes[best] > votes.sum() * 0.6f) best * 90 else null
     }
 
-    fun pages(raw: List<OcrLine>, width: Int, height: Int): List<PageRead> {
+    /**
+     * [whole] : page entière (PDF), rien n'est écarté parce que coupé par le bord de l'image.
+     * [exact] : texte sûr, dont il n'y a pas de tiret oublié à remettre.
+     */
+    fun pages(raw: List<OcrLine>, width: Int, height: Int, whole: Boolean = false, exact: Boolean = false): List<PageRead> {
         val lines = raw.filter { it.words.isNotEmpty() }
         if (lines.isEmpty()) return emptyList()
         val angle = median(lines.filter { it.words.size >= 3 }.ifEmpty { lines }.map { it.angle })
@@ -69,12 +73,13 @@ object Layout {
             val wl = spread(left); val wr = spread(right)
             // Une page dont on ne voit qu'une bande est ignorée : elle sera lue quand elle sera entière.
             when {
+                whole -> listOf(Side.LEFT to left, Side.RIGHT to right)
                 wl < 0.4f * wr -> listOf(Side.RIGHT to right)
                 wr < 0.4f * wl -> listOf(Side.LEFT to left)
                 else -> listOf(Side.LEFT to left, Side.RIGHT to right).filterNot { (_, s) -> cut(s, origin, width) }
             }
         }
-        return sides.mapNotNull { (side, ls) -> page(side, ls, h, origin) }
+        return sides.mapNotNull { (side, ls) -> page(side, ls, h, origin, whole, exact) }
     }
 
     /** Largeur occupée par le texte (sans les extrêmes). */
@@ -129,7 +134,7 @@ object Layout {
         return best
     }
 
-    private fun page(given: Side, ls: List<L>, h: Float, origin: Map<OcrWord, OcrWord>): PageRead? {
+    private fun page(given: Side, ls: List<L>, h: Float, origin: Map<OcrWord, OcrWord>, whole: Boolean, exact: Boolean): PageRead? {
         // Morceaux d'une même ligne : recollés s'ils sont à la même hauteur.
         val rows = mutableListOf<L>()
         for (l in ls.sortedBy { it.cy }) {
@@ -155,8 +160,8 @@ object Layout {
         }
         for (pick in listOf(rows.lastIndex, 0)) {
             val row = rows.getOrNull(pick) ?: continue
-            if (rows.size < 3) break
             val (n, alone) = pageNumber(row.text) ?: continue
+            if (rows.size < 3) { if (whole && alone) { if (number == null) number = n; rows.removeAt(pick) }; continue }
             val gap = if (pick == 0) rows[1].cy - row.cy else row.cy - rows[pick - 1].cy
             if (alone || (row.words.size <= 9 && (gap > 1.25f * pitch || caps(row.text)))) {
                 if (number == null) number = n
@@ -168,33 +173,40 @@ object Layout {
         val left = rows.map { it.l }
         val right = quantile(rows.map { it.r }, 0.75f)
         val width = right - quantile(left, 0.25f)
+        // Dans un PDF, la marge est droite : c'est la position la plus à gauche partagée par deux lignes au moins.
+        val straight = if (exact) left.filter { x -> left.count { abs(it - x) < 0.3f * h } > 1 }.minOrNull() else null
         var titled = false
         val out = rows.mapIndexed { i, row ->
             val text = row.text
-            val near = left.subList(maxOf(0, i - 6), minOf(left.size, i + 7))
-            val margin = quantile(near, 0.2f)
+            val margin = straight ?: quantile(left.subList(maxOf(0, i - 6), minOf(left.size, i + 7)), 0.2f)
             val indent = row.l - margin
             val prev = rows.getOrNull(i - 1)
             val gapUp = if (prev == null) Float.MAX_VALUE else row.cy - prev.cy
             val gapDown = rows.getOrNull(i + 1)?.let { it.cy - row.cy } ?: Float.MAX_VALUE
-            val short = (row.r - row.l) < 0.75f * width
-            val centered = indent > 1.5f * h && abs((row.l - margin) - (right - row.r)) < 0.18f * width
-            val title = !dash(text) && !text.startsWith('«') && row.words.size <= 10 && short && (
-                CHAPTER.containsMatchIn(text) ||
+            // Un titre en capitales peut occuper toute la ligne.
+            val wide = caps(text) && (row.h > 1.1f * h || gapUp > 1.5f * pitch || titled)
+            val short = wide || (row.r - row.l) < 0.75f * width
+            val centered = (wide || indent > 1.5f * h) && abs((row.l - margin) - (right - row.r)) < 0.18f * width
+            val more = titled && prev != null && caps(prev.text) && caps(text) && gapUp < 1.35f * pitch
+            val title = !dash(text) && !text.startsWith('«') && row.words.size <= 10 && (more || short && (
+                CHAPTER.containsMatchIn(text) && text.first().isUpperCase() ||
                 (centered || row.h > 1.35f * h) && !text.trimEnd().endsWith(",") &&
-                    (row.h > 1.25f * h || caps(text) || centered && titled || gapUp > 1.5f * pitch && gapDown > 1.4f * pitch))
+                    (row.h > 1.25f * h || caps(text) || centered && titled || gapUp > 1.5f * pitch && gapDown > 1.4f * pitch)))
+            // Un titre trop long pour une seule ligne.
+            val follows = title && titled && prev != null && gapUp < 1.35f * pitch && abs(prev.h - row.h) < 0.15f * h && caps(prev.text) == caps(text) && !CHAPTER.containsMatchIn(prev.text) && !Lexicon.EMPTY.known(prev.text)
             titled = title
             val prevEnds = prev != null && ENDS.containsMatchIn(prev.text) && prev.r < right - 0.12f * width
-            val start = title || dash(text) || gapUp > 1.6f * pitch || indent > 0.9f * h && prev != null && prev.l - row.l < -0.6f * h ||
-                indent > 0.9f * h && prev != null && ENDS.containsMatchIn(prev.text) || prevEnds
+            val start = title && !follows || !title && (dash(text) || gapUp > 1.6f * pitch || indent > 0.9f * h && prev != null && prev.l - row.l < -0.6f * h ||
+                indent > 0.9f * h && prev != null && ENDS.containsMatchIn(prev.text) || prevEnds)
             // Un paragraphe ne commence pas par une minuscule.
             val lower = text.firstOrNull { it.isLetterOrDigit() }?.isLowerCase() == true && text.first().let { it.isLetter() || it in "—–-_" }
             PageLine(row.words, start && (title || !lower) && (i > 0 || title || dash(text) || indent > 0.9f * h), title)
         }
         // Une ligne qui suit un titre commence un paragraphe.
-        val fixed = dashes(rows, out.mapIndexed { i, l -> if (i > 0 && out[i - 1].title && !l.start) l.copy(start = true) else l }, h)
+        val body = out.mapIndexed { i, l -> if (i > 0 && out[i - 1].title && !l.start && !l.title) l.copy(start = true) else l }
+        val fixed = if (exact) body else dashes(rows, body, h)
         val o = ls.flatMap { it.words }.map { origin.getValue(it) }
-        return PageRead(side, fixed, number, floatArrayOf(o.minOf { it.l }, o.minOf { it.t }, o.maxOf { it.r }, o.maxOf { it.b }))
+        return PageRead(side, fixed, number, floatArrayOf(o.minOf { it.l }, o.minOf { it.t }, o.maxOf { it.r }, o.maxOf { it.b }), exact)
     }
 
     /**
@@ -237,6 +249,8 @@ object Layout {
         // Un « l » ou un « O » lus à la place de 1 ou 0.
         val digits = t.replace('l', '1').replace('I', '1').replace('O', '0').replace('o', '0')
         if (t.any { it.isDigit() } && Regex("\\d{1,4}").matches(digits)) return digits.toInt() to true
+        // « 12 / 350 », « Page 12 sur 350 ».
+        Regex("^(?:page\\s+)?(\\d{1,4})\\s*(?:/|sur|of)\\s*\\d{1,4}$", RegexOption.IGNORE_CASE).find(t)?.let { return it.groupValues[1].toInt() to true }
         Regex("^(\\d{1,4})\\s+\\D+$").find(t)?.let { return it.groupValues[1].toInt() to false }
         Regex("^\\D+\\s(\\d{1,4})$").find(t)?.let { return it.groupValues[1].toInt() to false }
         return null

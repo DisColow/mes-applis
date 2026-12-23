@@ -17,8 +17,8 @@ android {
         applicationId = "com.discolow.conteur"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -82,6 +82,8 @@ kotlin {
 dependencies {
     // Lecture des pages (OCR), modèle embarqué : tout se passe sur le téléphone.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Texte contenu dans les PDF.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // IA locale : LiteRT-LM (Google), modèles Gemma 4.
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     // Voix hors ligne : sherpa-onnx et le modèle Supertonic 3.

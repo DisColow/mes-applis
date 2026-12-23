@@ -39,7 +39,7 @@ fun readPart(b: Book): Float {
         if (books.isEmpty()) Column(Modifier.padding(pad).fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
             Text("Quel livre veux-tu écouter ?", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(20.dp))
-            for ((n, t) in listOf("Filme" to "Pose le livre ouvert, filme d'en haut et tourne les pages en marquant un temps sur chacune.", "Laisse lire" to "L'appli retrouve chaque page, corrige les mots difficiles et cherche qui parle.", "Écoute" to "Un narrateur, et une voix différente pour chaque personnage. Tu ajoutes la suite quand tu veux.")) {
+            for ((n, t) in listOf("Filme" to "Pose le livre ouvert, filme d'en haut et tourne les pages en marquant un temps sur chacune. Tu as un PDF ? Importe-le.", "Laisse lire" to "L'appli retrouve chaque page, corrige les mots difficiles et cherche qui parle.", "Écoute" to "Un narrateur, et une voix différente pour chaque personnage. Tu ajoutes la suite quand tu veux.")) {
                 Text(n, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Muted(t, Modifier.padding(bottom = 14.dp))
             }
@@ -75,8 +75,8 @@ fun readPart(b: Book): Float {
     }
 }
 
-@Composable fun BookDialog(b: Book?, onDismiss: () -> Unit, onOk: (String, String, String) -> Unit) {
-    var title by rememberSaveable { mutableStateOf(b?.title ?: "") }
+@Composable fun BookDialog(b: Book?, onDismiss: () -> Unit, suggested: String = "", onOk: (String, String, String) -> Unit) {
+    var title by rememberSaveable { mutableStateOf(b?.title ?: suggested) }
     var author by rememberSaveable { mutableStateOf(b?.author ?: "") }
     var lang by rememberSaveable { mutableStateOf(b?.lang ?: "fr") }
     AlertDialog(onDismiss, title = { Text(if (b == null) "Nouveau livre" else "Modifier le livre") },
@@ -92,16 +92,18 @@ fun readPart(b: Book): Float {
         })
 }
 
-/** Une vidéo vient d'être partagée : à quel livre appartient-elle ? */
-@Composable fun SharedVideos(nav: Nav) {
+/** Une vidéo ou un PDF vient d'être partagé : à quel livre l'ajouter ? */
+@Composable fun SharedFiles(nav: Nav) {
     val uris by shared.collectAsState()
     if (uris.isEmpty()) return
     val books by Library.books.collectAsState()
     val c = LocalContext.current
     val notif = rememberNotificationAsk()
     var creating by remember { mutableStateOf(books.isEmpty()) }
-    fun put(id: String) { notif(); addVideos(c, id, uris); shared.value = emptyList(); nav.home("book:$id") }
-    if (creating) BookDialog(null, { shared.value = emptyList() }) { t, a, l -> val b = Book(Library.newId(), t, a, l, System.currentTimeMillis()); Library.add(b); put(b.id) }
+    fun put(id: String) { notif(); addFiles(c, id, uris); shared.value = emptyList(); nav.home("book:$id") }
+    // « Le_tour-du-monde.pdf » : un titre tout prêt.
+    val name = remember(uris) { fileName(c, uris[0])?.takeIf { it.endsWith(".pdf", true) }?.dropLast(4)?.replace('_', ' ')?.trim() ?: "" }
+    if (creating) BookDialog(null, { shared.value = emptyList() }, name) { t, a, l -> val b = Book(Library.newId(), t, a, l, System.currentTimeMillis()); Library.add(b); put(b.id) }
     else AlertDialog({ shared.value = emptyList() }, title = { Text("Ajouter à quel livre ?") }, confirmButton = { TextButton({ creating = true }) { Text("Nouveau livre") } },
         dismissButton = { TextButton({ shared.value = emptyList() }) { Text("Annuler") } },
         text = { LazyColumn { items(books) { b -> Text(b.title, Modifier.fillMaxWidth().clickable { put(b.id) }.padding(vertical = 14.dp), style = MaterialTheme.typography.bodyLarge) } } })

@@ -20,7 +20,7 @@ import com.discolow.conteur.data.Library
 import com.discolow.conteur.tts.Player
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Vidéos reçues d'une autre appli par « Partager », en attente du choix d'un livre. */
+/** Vidéos ou PDF reçus d'une autre appli par « Partager », en attente du choix d'un livre. */
 val shared = MutableStateFlow<List<Uri>>(emptyList())
 private val goTo = MutableStateFlow<String?>(null)
 
@@ -74,17 +74,18 @@ class Nav(private val stack: MutableState<List<String>>) {
         "settings" -> SettingsScreen(nav)
         else -> LibraryScreen(nav)
     }
-    SharedVideos(nav)
+    SharedFiles(nav)
 }
 
-/** Ajoute des vidéos à un livre, en gardant le droit de les lire plus tard. */
-fun addVideos(c: android.content.Context, book: String, uris: List<Uri>) {
+/** Ajoute des vidéos ou des PDF à un livre, en gardant le droit de les lire plus tard. */
+fun addFiles(c: android.content.Context, book: String, uris: List<Uri>) {
     for (u in uris) {
         runCatching { c.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        val name = runCatching { c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
-        ScanService.add(c, book, u, name)
+        ScanService.add(c, book, u, fileName(c, u))
     }
 }
+
+fun fileName(c: android.content.Context, u: Uri) = runCatching { c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
 
 /** Demande une fois le droit d'afficher des notifications (progression, pages prêtes, commandes de lecture). */
 @Composable fun rememberNotificationAsk(): () -> Unit {

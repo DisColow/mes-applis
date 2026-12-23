@@ -23,7 +23,7 @@ import org.junit.runners.MethodSorters
 import java.io.File
 
 /**
- * L'appli de bout en bout, sur un vrai Android : deux vidéos d'essai (voir outils/video_essai.py), l'OCR, le regroupement
+ * L'appli de bout en bout, sur un vrai Android : deux vidéos et des PDF d'essai (voir outils/video_essai.py et outils/pdf_essai.py), l'OCR, le regroupement
  * dans un même livre, les vraies voix et la lecture. Range aussi des captures d'écran pour le README.
  */
 @RunWith(AndroidJUnit4::class)
@@ -62,9 +62,9 @@ class EssaiCompletTest {
 
     @Before fun notifications() { sh("pm grant ${c.packageName} android.permission.POST_NOTIFICATIONS") }
 
-    private fun failed(sid: String) = Library.get(id)!!.sessions.first { it.id == sid }.stage == Stage.FAILED
+    private fun failed(sid: String, id: String = this.id) = Library.get(id)!!.sessions.first { it.id == sid }.stage == Stage.FAILED
 
-    private fun scan(video: String, reference: String): Session {
+    private fun scan(video: String, reference: String, id: String = this.id): Session {
         val t0 = System.currentTimeMillis()
         ScanService.add(c, id, Uri.fromFile(asset(video)), video)
         val sid = Library.get(id)!!.sessions.last().id
@@ -137,6 +137,27 @@ class EssaiCompletTest {
         ins.runOnMainSync { Player.pause() }
         val at = Player.state.value.index
         Thread.sleep(1500); assertEquals(at, Player.state.value.index); assertTrue(!Player.state.value.playing)
+    }
+
+    /** Un PDF de texte (lu tel quel), un PDF scanné en double page (OCR) et un PDF protégé. */
+    @Test fun c1_pdf() {
+        val on = App.settings.useAi; App.settings.useAi = false
+        try {
+            Library.add(Book("pdf", "Le Tour du monde", "Jules Verne", "fr", 1))
+            val t = scan("verne.pdf", "verne.txt", "pdf")
+            assertTrue(t.pdf); assertEquals((16..15 + t.pages.size).toList(), t.pages.map { it.number })
+            assertEquals("texte exact", text("verne.txt").trim().split("\n\n").flatMap(::words), words(t.pages.joinToString(" ") { p -> p.paras.joinToString(" ") { it.text } }))
+            assertTrue(t.pages.all { p -> p.paras.all { it.doubts.isEmpty() } } && t.pages.all { Library.image("pdf", it) != null })
+            show("book", "pdf"); shot("livre_pdf")
+            Library.add(Book("scan", "Les Brumes, scannées", "", "fr", 0))
+            val s = scan("scan.pdf", "livre.txt", "scan")
+            assertEquals(listOf(12, 13), s.pages.map { it.number })
+            assertTrue(s.pages.all { Library.image("scan", it) != null })
+            for (p in t.pages.take(1).map { "pdf" to it } + s.pages.map { "scan" to it }) Library.image(p.first, p.second)!!.copyTo(File(c.getExternalFilesDir(null), "captures/page_${p.first}_${p.second.number}.jpg"), true)
+            ScanService.add(c, "scan", Uri.fromFile(asset("protege.pdf")), "protege.pdf")
+            wait("PDF protégé", 60) { Library.get("scan")!!.sessions.last().stage == Stage.FAILED }
+            say("protégé : " + Library.get("scan")!!.sessions.last().error); assertTrue("mot de passe" in Library.get("scan")!!.sessions.last().error!!)
+        } finally { listOf("pdf", "scan").forEach { Library.delete(it) }; App.settings.useAi = on }
     }
 
     @Test fun c_ia_locale() {
