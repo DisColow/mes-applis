@@ -282,6 +282,6 @@ Réponds exactement ainsi, une ligne par réplique, sans rien d'autre :
 2 = Nom
 Puis une ligne par personnage qui parle :
 PERSO Nom | homme ou femme | enfant, jeune, adulte ou âgé | caractère en deux mots"""
-        private val NOBODY = Regex("^[(\\[*]*(\\?|inconnue?|narrat|aucun|personne|unknown|nom$)", RegexOption.IGNORE_CASE)
+        private val NOBODY = Regex("^[(\\[*]*(\\?|inconnue?|narrat|aucun|personne|unknown|nom$|non nommé|pas nommé|panneau|affiche|pancarte|texte|voix off|réplique|dialogue)", RegexOption.IGNORE_CASE)
     }
 }

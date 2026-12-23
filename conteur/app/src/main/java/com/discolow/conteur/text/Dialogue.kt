@@ -60,6 +60,7 @@ class Dialogue {
             // Un mot entre guillemets au milieu d'une phrase n'est pas une réplique : « le fameux « progrès » ».
             val word = c >= 0 && inner.trim().split(' ').size <= 4 && inner.trim().lastOrNull()?.let { it in ".!?…," } != true && before.trim().lastOrNull()?.let { it.isLetter() } == true
             if (word) { narr(text.substring(i, c + 1), out); i = c + 1; continue }
+            if (SIGN.containsMatchIn(before.trim())) { narr(text.substring(i, if (c < 0) text.length else c + 1), out); if (c < 0) break; i = c + 1; continue }
             if (before.isNotEmpty()) narr(before, out)
             if (c < 0) { speech(text.substring(o), out); open = true; break }
             speech(text.substring(o, c + 1), out)
@@ -123,7 +124,7 @@ class Dialogue {
     private fun hint(m: MatchResult): Hint {
         val pro = (m.groups["pro"] ?: m.groups["pro2"])?.value?.lowercase()
         if (pro != null) return when (pro) { "il", "he" -> Hint(gender = Gender.M); "elle", "she" -> Hint(gender = Gender.F); "je", "i" -> Hint(label = "je"); else -> Hint() }
-        return subject((m.groups["suj"] ?: m.groups["suj2"] ?: m.groups["suj3"])?.value ?: "")
+        return subject((m.groups["suj"] ?: m.groups["suj2"] ?: m.groups["suj3"] ?: m.groups["suj4"])?.value ?: "")
     }
 
     companion object {
@@ -132,18 +133,26 @@ class Dialogue {
         const val NAME = "(?:$TITLES\\s)?$UP[\\p{L}'’-]+(?:\\s(?:de |du |d'|des |le |la |von |of )?$UP[\\p{L}'’-]+){0,3}"
 
         /** Verbes qui introduisent la parole : ceux en -er par leur radical, les autres en toutes formes. */
-        private const val STEMS = "demand|murmur|souffl|cri|s'écri|écri|ajout|répliqu|grogn|grommel|soupir|chuchot|hurl|balbuti|déclar|expliqu|continu|insist|protest|s'exclam|exclam|s'étonn|étonn|s'inquiét|inquiét|interrog|object|observ|remarqu|approuv|avou|assur|affirm|comment|confi|coup|marmonn|articul|ordonn|plaisant|précis|propos|rican|ripost|sanglot|tonn|tranch|vocifér|bougonn|ronchonn|rétorqu|s'esclaff|suppli|implor|bégay|chuint|siffl|questionn|constat|déplor|s'énerv|s'emport|s'impatient|s'indign|enchaîn|chanton|susurr|bafouill|glapi|clam|proclam|raill|moqu|nota|not|pens|song|lâch|jet|râl|pest|gliss|risqu|tent|hasard|conseill|recommand|invit|encourag|consol|rassur|salu|appel|parl|répét|révél|suggér|gueul|aboy|couin|minaud"
+        private const val STEMS = "demand|murmur|souffl|cri|s'écri|écri|ajout|répliqu|grogn|grommel|soupir|chuchot|hurl|balbuti|déclar|expliqu|continu|insist|protest|s'exclam|exclam|s'étonn|étonn|s'inquiét|inquiét|interrog|object|observ|remarqu|approuv|avou|assur|affirm|comment|confi|coup|marmonn|articul|ordonn|plaisant|précis|propos|rican|ripost|sanglot|tonn|tranch|vocifér|bougonn|ronchonn|rétorqu|s'esclaff|suppli|implor|bégay|chuint|siffl|questionn|constat|déplor|s'énerv|s'emport|s'impatient|s'indign|enchaîn|chanton|susurr|bafouill|glapi|clam|proclam|raill|moqu|nota|not|pens|song|lâch|jet|râl|pest|gliss|risqu|tent|hasard|conseill|recommand|invit|encourag|consol|rassur|salu|appel|parl|répét|révél|suggér|gueul|aboy|couin|minaud|confirm|inform|s'amus|s'excus|ironis|grimaç|s'enthousiasm|s'offusqu|s'alarm|s'agaç|réclam|exig|jubil|tempêt|taquin|hoquet|chantonn|soulign|indiqu|complét|corrig|relanç|temporis|nuanç|argument|se justifi|résum|signal|marmott|s'étrangl|se vant|se plaign|devin|annonç|lanç|commenç|pouff|s'égosill|gloss|gouaill"
         private const val FORMS = "dit|disait|dis|dirent|avait dit|a dit|fit|faisait|répond|répondit|répondait|répondis|répondirent|reprit|reprend|reprenait|lança|lance|lançait|poursuivit|poursuit|poursuivait|s'enquit|s'enquiert|enquit|conclut|concluait|admit|admet|acquiesça|acquiesce|annonça|annonce|commença|interrompit|interrompt|intervint|intervient|gronda|gronde|gémit|gémissait|jura|jure|maugréa|maugrée|promit|promet|rappela|rappelle|rugit|bredouilla|bredouille|renchérit|convint|convient|prévint|prévient|avertit|menaça|menace|reconnut|reconnaît|concéda|concède|souffre|sourit|rit|voulut savoir|appela|appelle|jeta|jette|s'exclama|coupa court"
         private const val EN = "said|says|asked|asks|replied|answered|whispered|murmured|cried|shouted|exclaimed|muttered|added|continued|growled|sighed|yelled|screamed|snapped|repeated|insisted|agreed|remarked|observed|called|began|went on|laughed|groaned|grunted|demanded|declared|admitted|explained"
         private const val VERB = "(?:(?:$STEMS)(?:a|e|ait|ent|èrent|aient|ai)|$FORMS)"
         private const val PRE = "(?:me |m'|te |t'|lui |leur |se |nous |vous |y )?"
-        private const val AFTER_VERB = "(?: alors| enfin| soudain| aussitôt| doucement| simplement| calmement| encore| ensuite| à son tour| tristement| lentement| finalement| à voix basse| une voix de| en \\p{L}+ant)?"
+        private const val AFTER_VERB = "(?: alors| enfin| soudain| aussitôt|(?: très| trop| fort| presque| plus)? \\p{Ll}{3,}ment| encore| ensuite| à son tour| à voix basse| une voix de| en \\p{L}+ant)?"
         private const val SUBJECT = "$NAME|(?:l'|le |la |les |un |une |mon |ma |son |sa |ce |cette |the |a |my |his |her )[\\p{L}'’-]+(?: [\\p{Ll}\\p{Lu}][\\p{L}'’-]+){0,2}"
 
         val INCISE = Regex(
             "(?:[,!?…;.—»”\"]\\s*|^\\s*)(?:$PRE$VERB(?:-t)?-(?<pro>il|elle|ils|elles|on|je)\\b" +
-                "|$PRE$VERB$AFTER_VERB (?<suj>$SUBJECT)" +
-                "|(?<pro2>he|she|I|they) (?:$EN)\\b|(?:$EN) (?<suj2>$NAME|the [\\p{L}]+(?: [\\p{L}]+)?)|(?<suj3>$NAME) (?:$EN)\\b)")
+                // « Appelle la police » est un ordre, pas une incise.
+                "|(?!(?:r?appelle|jette|lance|note|indique|corrige|résume|signale|complète|devine) (?:le|la|les|un|une|mon|ma|son|sa|ce|cette|l')\\b)$PRE$VERB$AFTER_VERB (?<suj>$SUBJECT)" +
+                "|(?<pro2>he|she|I|they) (?:$EN)\\b|(?:$EN) (?<suj2>$NAME|the [\\p{L}]+(?: [\\p{L}]+)?)|(?<suj3>$NAME) (?:$EN)\\b" +
+                // Sujet mal lu ou perdu (« affirma a tournant ») : au passé simple, un verbe de parole ouvre quand même l'incise.
+                "|$PRE(?:(?:$STEMS)a|répondit|reprit|poursuivit|conclut|intervint|interrompit|renchérit|bredouilla|gémit|lança|gronda|annonça|commença)(?=[\\s,.]|$)" +
+                // Verbe perdu : « , a Taylor en ricanant ».
+                "|(?:\\p{Ll}{1,3} )?(?<suj4>$NAME) en \\p{Ll}+ant\\b)")
+
+        /** « … avec écrit en bleu : « Garage réservé » » : un texte qu'on lit, pas quelqu'un qui parle. */
+        private val SIGN = Regex("(?<!\\p{L})(?:écrit|écrite|écrits|inscrit|inscrite|inscription|gravé|gravée|marqué|marquée|imprimé|imprimée|affichait|indiquait|lisait|pancarte|panneau|écriteau|enseigne|étiquette|intitulée?|written|sign|label)(?!\\p{L})[^.!?]*:$")
 
         private val STAGE = Regex("^(?:en |tout en |d'un |d'une |d'un|avec |sans |le |la |les |l'|son |sa |ses |puis |comme |qui |une |un |à |au |tandis |alors |l'air |visiblement|soudain|presque|toujours|très )")
         private val TITLE_BEFORE = Regex("\\b(?:M|MM|Mr|Mrs|Dr|St)$")

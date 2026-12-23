@@ -45,7 +45,9 @@ object Merger {
             }
             if (i == base.size) break
             val group = votes[i].groupBy { it.text }
-            val win = group.maxBy { (_, ws) -> ws.sumOf { it.weight.toDouble() } }
+            // L'OCR perd des accents, il n'en invente presque jamais : une lecture accentuée compte double.
+            fun accent(t: String) = group.size > 1 && group.keys.any { o -> o != t && Cast.plain(o) == Cast.plain(t) && o.count { it.code > 127 } < t.count { it.code > 127 } }
+            val win = group.maxBy { (t, ws) -> ws.sumOf { it.weight.toDouble() } * if (accent(t)) 2.2 else 1.0 }
             val w = win.value.first()
             // Un tiret ajouté juste avant le début d'un paragraphe : c'est lui qui commence le paragraphe.
             val opened = out.lastOrNull()?.let { it.text == "—" && it.start } == true

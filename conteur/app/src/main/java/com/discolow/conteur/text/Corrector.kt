@@ -52,8 +52,11 @@ class Corrector(private val lex: Lexicon) {
         if (apo in 1..5) return candidates(core.substring(apo + 1)).map { Cand(core.substring(0, apo + 1).lowercase() + it.word, it.cost) }
         if (w.length > 30) return emptyList()
         val found = HashMap<String, Float>()
-        fun offer(s: String, cost: Float) {
+        val bare = Cast.plain(w)
+        fun offer(s: String, given: Float) {
             if (s == w || s.length < 2 && s !in "aàyô") return
+            // Un accent perdu est l'erreur la plus courante sur un texte trop petit.
+            val cost = if (Cast.plain(s) == bare) minOf(given, if (given > 0.5f) 0.4f else 0.25f) else given
             if (lex.has(s)) {
                 val c = cost - 0.05f * lex.freq(s) - if (lex.seen(s) > 0) 0.1f else 0f
                 if (c < (found[s] ?: Float.MAX_VALUE)) found[s] = c
@@ -70,6 +73,13 @@ class Corrector(private val lex: Lexicon) {
             }
         }
         val out = found.map { Cand(it.key, it.value) }.toMutableList()
+        // Apostrophe perdue : « cest », « lentrée », et « l' » lu comme un T ou un I : « Tentrée ».
+        if (lex.lang == "fr") for (i in 1..minOf(3, w.length - 2)) {
+            val a = w.substring(0, i); val b = w.substring(i)
+            if (b[0] !in "aeiouyhàâéèêîôœ" || lex.freq(b) < 2) continue
+            if (a in ELIDED) out += Cand("$a'$b", 0.55f - 0.05f * lex.freq(b))
+            else if (a in "ti1|f") out += Cand("l'$b", 0.65f - 0.05f * lex.freq(b))
+        }
         // Deux mots collés.
         for (i in 1 until w.length) {
             val a = w.substring(0, i); val b = w.substring(i)
@@ -90,6 +100,7 @@ class Corrector(private val lex: Lexicon) {
     }
 
     companion object {
+        private val ELIDED = setOf("l", "d", "j", "n", "s", "m", "t", "c", "qu")
         private const val LETTERS = "abcdefghijklmnopqrstuvwxyzàâçèéêëîïôùûü"
         private val PAIRS: List<Pair<String, String>> = buildList {
             for ((a, b) in listOf("rn" to "m", "nn" to "m", "ni" to "m", "in" to "m", "ii" to "u", "ii" to "n", "il" to "u", "ll" to "u", "li" to "h", "cl" to "d", "vv" to "w",
