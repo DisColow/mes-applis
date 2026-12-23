@@ -8,6 +8,7 @@ object Merger {
 
     private class W(val text: String, val conf: Float, val start: Boolean, val title: Boolean, val end: Boolean, val known: Boolean) {
         val key = Lexicon.norm(Lexicon.core(text))
+        val bare = Cast.plain(key)
         val weight get() = (0.4f + if (conf > 0) conf else 0.6f) * if (known) 1.6f else 0.6f
     }
 
@@ -82,6 +83,8 @@ object Merger {
 
     private fun cost(a: W, b: W): Int {
         if (a.key == b.key) return 0
+        // « a » et « à » sont le même mot, lu avec ou sans son accent.
+        if (a.bare == b.bare) return 1
         val m = maxOf(a.key.length, b.key.length)
         if (m == 0) return 0
         val d = Lexicon.distance(a.key, b.key, m)

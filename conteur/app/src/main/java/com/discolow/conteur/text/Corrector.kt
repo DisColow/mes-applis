@@ -47,7 +47,8 @@ class Corrector(private val lex: Lexicon) {
         // « l'entrée » lu « Tentrée » ou « Ientrée ».
         if (lex.lang == "fr" && !sentenceStart && core.length > 4 && core[0] in "TIL" && core[1] in "aeiouyhàâéèêîôœ" && lex.seen(core) <= 1 && lex.freq(core.drop(1)) >= 4)
             return t.text.replaceRange(range, "l'" + core.drop(1))
-        if (core.first().isUpperCase()) lex.nameLike(core)?.let { n ->
+        if (lex.lang == "fr" && core.length > 3 && core[0] in "CJ" && lex.seen(core) <= 1 && lex.freq(core.drop(1)) >= 6) return t.text.replaceRange(range, core.take(1) + "'" + core.drop(1))
+        if (core.first().isUpperCase()) (lex.nameLike(core) ?: confuse(Lexicon.norm(core)).filter { lex.seen(it) >= 3 * maxOf(1, lex.seen(core)) }.maxByOrNull { lex.seen(it) })?.let { n ->
             doubts += Doubt(core, recase(core, n), listOf(recase(core, n), core))
             return t.text.replaceRange(range, recase(core, n))
         }
@@ -123,7 +124,7 @@ class Corrector(private val lex: Lexicon) {
         private val ELIDED = setOf("l", "d", "j", "n", "s", "m", "t", "c", "qu")
         private const val LETTERS = "abcdefghijklmnopqrstuvwxyzàâçèéêëîïôùûü"
         private val PAIRS: List<Pair<String, String>> = buildList {
-            for ((a, b) in listOf("rn" to "m", "nn" to "m", "ni" to "m", "in" to "m", "ii" to "u", "ii" to "n", "il" to "u", "ll" to "u", "li" to "h", "cl" to "d", "vv" to "w",
+            for ((a, b) in listOf("rn" to "m", "ri" to "n", "nn" to "m", "ni" to "m", "in" to "m", "ii" to "u", "ii" to "n", "il" to "u", "ll" to "u", "li" to "h", "cl" to "d", "vv" to "w",
                 "l" to "i", "l" to "t", "i" to "t", "f" to "t", "u" to "n", "c" to "e", "c" to "o", "e" to "o", "a" to "o", "h" to "b", "q" to "g", "y" to "v", "r" to "t",
                 "é" to "e", "è" to "e", "ê" to "e", "é" to "è", "é" to "ê", "à" to "a", "â" to "a", "à" to "â", "î" to "i", "ï" to "i", "î" to "ï", "ë" to "ê", "ë" to "é", "ë" to "è", "ä" to "à", "ä" to "â", "á" to "à", "c" to "é", "ô" to "o", "û" to "u", "ù" to "u", "ç" to "c",
                 "0" to "o", "1" to "l", "1" to "i", "5" to "s", "8" to "b", "6" to "é", "9" to "g", "!" to "l", "!" to "i", "|" to "l", "|" to "i", "ß" to "b", "$" to "s")) {

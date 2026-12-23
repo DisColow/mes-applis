@@ -58,6 +58,12 @@ class MotsAbimesTest {
         assertEquals("Bien vu, dit-il.", fix("Bien vu, dit-it."))
     }
 
+    @Test fun `un à sans accent sur une image ne se dédouble pas`() {
+        fun read(s: String) = PageRead(Side.LEFT, listOf(PageLine(s.split(" ").mapIndexed { i, w -> OcrWord(w, 0.8f, i * 50f, 0f, i * 50f + 40f, 20f) }, true, false)), null, floatArrayOf(0f, 0f, 1f, 1f))
+        val t = Merger.merge(listOf(read("Il commence vraiment a croire au destin"), read("Il commence vraiment à croire au destin"), read("Il commence vraiment à croire au destin")), fr)
+        assertEquals("Il commence vraiment à croire au destin", t.joinToString(" ") { it.text })
+    }
+
     @Test fun `fautes vues dans un vrai livre filmé`() {
         assertEquals("Il n'est que 8h33, précisa-t-il.", fix("Iln'est que 8h33,précisa-t-il."))
         assertEquals("— Je commence à croire au destin.", fix("- le commence à croire au destin."))
@@ -68,7 +74,7 @@ class MotsAbimesTest {
     }
 
     @Test fun `un nom vu souvent corrige ses mauvaises lectures`() {
-        repeat(6) { fr.learn("Phileas") }; repeat(5) { fr.learn("Marvin") }; fr.learn("Philcas"); fr.learn("Erick")
-        assertEquals("Il vit Phileas, puis Marvin et Erick.", fix("Il vit Philcas, puis Marvln et Erick."))
+        repeat(6) { fr.learn("Phileas") }; repeat(5) { fr.learn("Marvin") }; fr.learn("Philcas"); repeat(4) { fr.learn("Erick") }
+        assertEquals("Il vit Phileas, puis Marvin et Erick. C'est vrai.", fix("Il vit Philcas, puis Marvln et Enck. Cest vrai."))
     }
 }
