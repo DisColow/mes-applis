@@ -28,25 +28,31 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
         // Sens du livre par rapport à la vidéo : cherché sur les premières images, puis gardé.
         var turn = 0; var sure = false; var probes = 0
         var done = 0f
-        fun look(f: Frame, extra: Int): List<PageRead> {
+        fun scan(f: Frame, extra: Int): List<OcrLine> {
             val rot = (f.rotation + extra) % 360
             val text = Tasks.await(ocr.process(InputImage.fromByteArray(f.nv21, f.width, f.height, rot, InputImage.IMAGE_FORMAT_NV21)))
-            val lines = text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
+            return text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
                 val words = l.elements.mapNotNull { e -> e.boundingBox?.let { b -> OcrWord(e.text, e.confidence, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat()) } }
                 if (words.isEmpty()) null else OcrLine(words, l.angle)
             }
-            val flip = rot % 180 != 0
+        }
+        fun look(f: Frame, extra: Int, lines: List<OcrLine> = scan(f, extra)): List<PageRead> {
+            val flip = (f.rotation + extra) % 180 != 0
             return Layout.pages(lines, if (flip) f.height else f.width, if (flip) f.width else f.height)
         }
         fun value(p: List<PageRead>) = p.sumOf { Merger.score(it, lex).toDouble() }
         try {
             VideoReader(context, uri).read({ done = it; progress(it, tracker.pages.size) }, active) { f ->
-                var reads = look(f, turn)
+                val lines = scan(f, turn)
+                val lean = if (sure) 0 else Layout.heading(lines)
+                var reads: List<PageRead>
+                if (lean != null && lean != 0) { turn = (turn + 360 - lean) % 360; reads = look(f, turn) } else reads = look(f, turn, lines)
                 if (!sure) {
                     if (value(reads) > 25) sure = true
                     else if (probes++ < 12) {
+                        // Presque rien de lisible : on essaie les autres sens.
                         val (best, r) = listOf(90, 270, 180).map { t -> ((turn + t) % 360).let { it to look(f, it) } }.maxBy { value(it.second) }
-                        if (value(r) > value(reads) + 8) { turn = best; reads = r; sure = value(r) > 25 }
+                        if (value(r) > value(reads) + 8) { turn = best; reads = r }
                     }
                 }
                 val before = tracker.pages.size

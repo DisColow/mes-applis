@@ -21,6 +21,22 @@ object Layout {
         val text get() = words.joinToString(" ") { it.text }
     }
 
+    /**
+     * De combien le texte est tourné dans l'image : 0, 90, 180 ou 270 degrés, dans le sens des aiguilles d'une montre.
+     * L'OCR lit aussi le texte couché ou à l'envers : c'est la place des mots d'une même ligne qui dit dans quel sens on lit.
+     */
+    fun heading(lines: List<OcrLine>): Int? {
+        val votes = FloatArray(4)
+        for (line in lines) {
+            if (line.words.size < 2) continue
+            val a = line.words.first(); val b = line.words.last()
+            val dx = (b.l + b.r - a.l - a.r) / 2; val dy = (b.t + b.b - a.t - a.b) / 2
+            votes[if (abs(dx) >= abs(dy)) (if (dx >= 0) 0 else 2) else (if (dy > 0) 1 else 3)] += maxOf(abs(dx), abs(dy))
+        }
+        val best = votes.indices.maxBy { votes[it] }
+        return if (votes[best] > 0 && votes[best] > votes.sum() * 0.6f) best * 90 else null
+    }
+
     fun pages(raw: List<OcrLine>, width: Int, height: Int): List<PageRead> {
         val lines = raw.filter { it.words.isNotEmpty() }
         if (lines.isEmpty()) return emptyList()

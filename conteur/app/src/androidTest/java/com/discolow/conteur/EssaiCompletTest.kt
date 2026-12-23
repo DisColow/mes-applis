@@ -41,6 +41,10 @@ class EssaiCompletTest {
     }
     private fun shot(name: String) {
         Thread.sleep(1500)
+        // L'émulateur, trop lent, se plaint parfois de son propre écran d'accueil.
+        ins.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("Wait")?.firstOrNull()?.let { n ->
+            generateSequence(n) { it.parent }.firstOrNull { it.isClickable }?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK); Thread.sleep(1000)
+        }
         val b = ins.uiAutomation.takeScreenshot() ?: return
         File(c.getExternalFilesDir(null), "captures").apply { mkdirs() }.resolve("$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
