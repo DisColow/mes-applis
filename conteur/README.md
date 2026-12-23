@@ -113,6 +113,7 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans
 - `outils/video_essai.py` fabrique une vidéo de livre qu'on feuillette, `outils/dictionnaire.py` les dictionnaires.
 - `VraieIaTest` compare l'attribution des répliques avec un vrai modèle, lancé sur PC (variable `IA_CMD`).
 - Le workflow `.github/workflows/conteur-android.yml` lance les tests et l'essai dans l'émulateur, puis publie la release.
+- `NOUVEAUTES.md` est le texte de la release : à mettre à jour avec la version.
 - Clé de signature fixe : `app/conteur.keystore`.
 
 Voix : [Supertonic 3](https://huggingface.co/Supertone) avec [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
