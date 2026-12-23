@@ -135,7 +135,7 @@ object Player {
                     val text = Spoken.of(c.text, b.lang)
                     val r = if (text.isEmpty()) Ready(i, c, null) else try {
                         val v = if (App.settings.oneVoice) b.narrator ?: Casting.NARRATOR else Script.voice(b, c)
-                        Ready(i, c, speech.say(text, v, b.lang, App.settings.speed))
+                        Ready(i, c, speech.say(text, v, b.lang, App.settings.speed, c.tone.takeIf { App.settings.act }))
                     } catch (e: CancellationException) { throw e } catch (e: Throwable) { Ready(i, c, null, e.message ?: "$e") }
                     lead.addAndGet(((r.pcm?.seconds ?: 0f) * 1000).toLong())
                     queue.send(r)

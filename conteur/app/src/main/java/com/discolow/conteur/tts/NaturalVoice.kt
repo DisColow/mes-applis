@@ -3,6 +3,7 @@ package com.discolow.conteur.tts
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import com.discolow.conteur.text.Tone
 import java.io.Closeable
 import java.io.File
 import java.nio.ByteBuffer
@@ -20,11 +21,13 @@ import kotlin.random.Random
  * Les voix naturelles : ZONOS3-Mini (Zyphra), converti par outils/voix_ia.py. Un modèle de langue écrit le son trame par
  * trame (15 par seconde, 10 codes chacune), puis un décodeur en fait de l'audio.
  * [dir] : les fichiers téléchargés. [voices] : les empreintes des voix, 192 nombres chacune (voir outils/voix_timbres.py).
+ * [tones] : ce qu'il faut leur ajouter pour chaque ton (voir outils/voix_tons.py).
  */
-class NaturalVoice(dir: File, voices: ByteArray, threads: Int = 2) : Closeable {
+class NaturalVoice(dir: File, voices: ByteArray, tones: ByteArray, threads: Int = 2) : Closeable {
     private val env = OrtEnvironment.getEnvironment()
     private val words = VoiceWords(File(dir, "tokenizer.json").readText())
     private val bank = voices.toFloats()
+    private val moods = tones.toFloats()
     private val opt = OrtSession.SessionOptions().apply { setIntraOpNumThreads(threads) }
     // Le décodeur travaille par à-coups : il rend sa mémoire entre deux phrases.
     private val optSound = OrtSession.SessionOptions().apply { setIntraOpNumThreads(maxOf(threads, 4)); setCPUArenaAllocator(false) }
@@ -33,18 +36,41 @@ class NaturalVoice(dir: File, voices: ByteArray, threads: Int = 2) : Closeable {
     private val sound = env.createSession(File(dir, "son.onnx").path, optSound)
 
     /** Dit [text] avec la voix [id]. [alive] est appelé à chaque pas : il peut lever une exception pour abandonner. */
-    fun say(text: String, id: Int, speed: Float, seed: Int = text.hashCode(), alive: () -> Unit = {}): FloatArray {
+    fun say(text: String, id: Int, speed: Float, tone: Tone? = null, seed: Int = text.hashCode(), alive: () -> Unit = {}): FloatArray {
         val voice = bank.copyOfRange(id * SIZE, id * SIZE + SIZE)
-        // Durée attendue. On la dit au modèle : sans cela il brode après les répliques courtes, ou les avale.
-        val length = (0.25f + text.length / 15f) / speed
-        for (attempt in 0..5) {
-            val codes = frames(text, voice, Random(seed + attempt * 7919), 
-                // Demandé trop lentement, un mot seul ne s'arrête jamais : jamais le débit le plus lent, et un peu plus vite à chaque essai.
-                maxOf(7f, text.length / length) * (1 + attempt * 0.12f), (7.5f * length).toInt(), (15 * (1.6f * length + 0.8f)).toInt(), alive) ?: continue
-            alive()
-            return decode(codes)
+        if (tone != null) {
+            fun size() = sqrt(voice.sumOf { (it * it).toDouble() }).toFloat()
+            val was = size()
+            for (i in 0 until SIZE) voice[i] += moods[tone.ordinal * SIZE + i]
+            val k = was / size()
+            for (i in 0 until SIZE) voice[i] *= k
         }
-        throw IllegalStateException("la voix naturelle s'est emballée")
+        val t = if (text.last().isLetterOrDigit()) "$text." else text
+        // Le modèle compte le débit en octets : une lettre accentuée en vaut deux.
+        val size = t.toByteArray().size
+        var best: FloatArray? = null; var least = Float.MAX_VALUE; var room = 1f
+        for (attempt in 0..5) {
+            // Durée annoncée au modèle. Trop large, il brode après les répliques courtes ; trop juste, il coupe la fin.
+            val length = (0.5f + size / 16f) * room / speed
+            val codes = frames(t, voice, Random(seed + attempt * 7919), maxOf(7f, size / length), (7f * length).toInt(), (15 * (1.6f * length + 0.8f)).toInt(), alive)
+            if (codes == null) { room *= 0.88f; continue }
+            alive()
+            val y = decode(codes, tone?.volume ?: 1f); val end = ending(y)
+            if (end < least) { best = y; least = end }
+            // La phrase s'éteint : elle est finie. Sinon elle est coupée, et on la redit plus lentement.
+            if (end < 0.18f) break
+            room *= 1.08f
+        }
+        return best ?: throw IllegalStateException("la voix naturelle s'est emballée")
+    }
+
+    /** Force du son dans les derniers 40 ms, par rapport aux passages forts : proche de 0 si la phrase est finie. */
+    private fun ending(y: FloatArray): Float {
+        val n = RATE / 50
+        val e = FloatArray(y.size / n) { k -> var s = 0f; for (i in k * n until (k + 1) * n) s += y[i] * y[i]; sqrt(s / n) }
+        if (e.size < 5) return Float.MAX_VALUE / 2
+        val loud = e.sortedArray()[(e.size * 9) / 10]
+        return if (loud <= 0f) Float.MAX_VALUE / 2 else maxOf(e[e.size - 1], e[e.size - 2]) / loud
     }
 
     /** Les trames de codes, ou rien si le modèle ne s'arrête pas. Le code n d'une trame décrit le son n trames plus tôt. */
@@ -127,7 +153,7 @@ class NaturalVoice(dir: File, voices: ByteArray, threads: Int = 2) : Closeable {
         override fun close() { last?.close(); first.forEach { it.close() }; voiceT.close() }
     }
 
-    private fun decode(codes: Array<IntArray>): FloatArray {
+    private fun decode(codes: Array<IntArray>, volume: Float): FloatArray {
         val x = LongBuffer.allocate(codes.size * BOOKS)
         for (f in codes) for (c in f) x.put(minOf(c, EOS - 1).toLong())
         x.rewind()
@@ -135,7 +161,7 @@ class NaturalVoice(dir: File, voices: ByteArray, threads: Int = 2) : Closeable {
         // Toutes les voix au même volume, et les crêtes arrondies au lieu d'être coupées.
         var power = 0.0; var n = 0
         for (v in y) if (abs(v) > 0.01f) { power += v * v; n++ }
-        val gain = if (n == 0) 1f else (LOUD / sqrt(power / n).toFloat()).coerceIn(0.4f, 2.5f)
+        val gain = if (n == 0) 1f else volume * (LOUD / sqrt(power / n).toFloat()).coerceIn(0.4f, 2.5f)
         for (i in y.indices) { val v = y[i] * gain; val a = abs(v); y[i] = if (a <= KNEE) v else sign(v) * (KNEE + (1 - KNEE) * tanh((a - KNEE) / (1 - KNEE))) }
         return y
     }

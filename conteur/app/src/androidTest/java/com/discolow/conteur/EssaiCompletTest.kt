@@ -155,9 +155,9 @@ class EssaiCompletTest {
     @Test fun bb_voix_naturelles() {
         if (!Packs.ready(c, Packs.NATURAL)) { Packs.download(c, Packs.NATURAL); wait("téléchargement des voix naturelles", 600) { Packs.error.value?.let { throw AssertionError(it.second) }; Packs.ready(c, Packs.NATURAL) } }
         App.settings.natural = true
-        NaturalVoice(Packs.dir(c, Packs.NATURAL), c.assets.open("voix-naturelles.bin").use { it.readBytes() }).use { v ->
+        NaturalVoice(Packs.dir(c, Packs.NATURAL), c.assets.open("voix-naturelles.bin").use { it.readBytes() }, c.assets.open("tons-naturels.bin").use { it.readBytes() }).use { v ->
             for ((t, i) in listOf("Non." to 0, "Il gara son quatre-quatre devant le phare." to 8)) {
-                val t0 = System.nanoTime(); val y = v.say(t, i, 1f); val s = y.size / NaturalVoice.RATE.toFloat()
+                val t0 = System.nanoTime(); val y = v.say(t, i, 1f, if (i == 0) Tone.SHOUT else null); val s = y.size / NaturalVoice.RATE.toFloat()
                 say("voix naturelle $i : %.1f s de son en %.1f s".format(s, (System.nanoTime() - t0) / 1e9))
                 assertTrue("durée $s", s in 0.3f..5f && y.any { kotlin.math.abs(it) > 0.1f })
             }

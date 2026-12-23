@@ -103,6 +103,8 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
 ### Écouter
 
 - Le texte défile et la phrase lue est surlignée. Touche une phrase pour reprendre à cet endroit.
+- Les répliques sont **jouées comme le dit le texte** : « soupira Taylor », « chuchota-t-elle », « cria Marc », « dit-il en riant »,
+  « d'une voix tremblante »… Pour garder un ton égal : Réglages > Voix > **Jouer les répliques**.
 - Vitesse, taille du texte, **minuterie de sommeil**, et **Une seule voix** si tu préfères un narrateur unique.
 - L'écoute continue écran éteint, avec les commandes dans la notification et sur le casque. L'appli retient où tu en es.
 
@@ -137,6 +139,10 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
    naturelles** (une IA, ZONOS3-Mini, qui invente l'intonation à partir de la phrase) ou les **voix légères** (Supertonic 3).
    Avant de parler, l'appli écrit le texte comme il se dit : « 4x4 » devient « quatre-quatre », « 130 km/h », « 12,50 € » ou
    « le 14/07/1789 » sont lus en toutes lettres.
+   Le modèle s'arrête parfois avant la fin d'une réplique : l'appli vérifie que le son s'éteint, et redit la phrase sinon.
+7. **Ton** : l'appli le cherche dans l'incise (« soupira », « en riant ») ou dans la phrase qui annonce la réplique. Il y en a
+   huit : soupir, murmure, chuchotement, cri, colère, tristesse, joie, peur. Les voix naturelles changent alors vraiment de
+   jeu ; les autres voix changent seulement de débit, de hauteur et de volume.
 
 ## Limites connues
 
@@ -148,6 +154,7 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
 - Livres en français ou en anglais seulement.
 - L'IA se trompe parfois de personnage. Sans IA, l'auteur de certaines répliques reste inconnu : elles sont lues par le
   narrateur, d'un ton un peu plus haut.
+- Le ton n'est joué que si le texte l'indique, et c'est une approximation : pas de vrais soupirs, rires ou sanglots.
 - Les voix de synthèse peuvent mal prononcer un nom propre ou un mot rare.
 - Les voix naturelles demandent plus de calcul et de batterie. Si le téléphone ne va pas assez vite, l'appli attend d'avoir
   un peu d'avance avant de parler, au lieu de couper entre les phrases. Les voix légères restent là pour ces cas.
@@ -184,6 +191,8 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans
 Voix naturelles : [ZONOS3-Mini](https://huggingface.co/Zyphra/ZONOS3-Mini) et [ZAC-1](https://huggingface.co/Zyphra/ZAC-1) de Zyphra (Apache 2.0),
 convertis par `outils/voix_ia.py`. Leurs timbres viennent des livres audio de [CML-TTS](https://huggingface.co/kyutai/tts-voices) (CC BY 4.0, extraits
 nettoyés par Kyutai), mélangés deux à deux par `outils/voix_timbres.py` : ce ne sont les voix de personne.
+Leurs tons (`outils/voix_tons.py`) viennent de l'écart moyen entre voix neutres et voix jouées par 48 acteurs de
+[CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (licence ODbL).
 Voix légères : [Supertonic 3](https://huggingface.co/Supertone) avec [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 OCR : [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv5 (Apache 2.0), modèles ONNX de
 [RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache 2.0), exécutés par [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).

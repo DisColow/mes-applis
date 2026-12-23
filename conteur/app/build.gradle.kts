@@ -17,8 +17,8 @@ android {
         applicationId = "com.discolow.conteur"
         minSdk = 29
         targetSdk = 35
-        versionCode = 9
-        versionName = "2.1"
+        versionCode = 10
+        versionName = "2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

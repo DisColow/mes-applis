@@ -10,6 +10,7 @@ import com.discolow.conteur.ai.Packs
 import com.discolow.conteur.data.Gender
 import com.discolow.conteur.data.Voice
 import com.discolow.conteur.text.Casting
+import com.discolow.conteur.text.Tone
 import com.k2fsa.sherpa.onnx.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -51,27 +52,31 @@ class Speech(private val context: Context) {
     @Volatile var load = 0f; private set
     private var engine = ""
 
-    suspend fun say(text: String, voice: Voice, lang: String, speed: Float): Pcm = lock.withLock {
+    suspend fun say(text: String, voice: Voice, lang: String, speed: Float, tone: Tone? = null): Pcm = lock.withLock {
+        // Les autres voix ne savent pas jouer : on change au moins leur débit, leur hauteur et leur volume.
+        val plain = if (tone == null) voice else voice.copy(pitch = voice.pitch * tone.pitch, speed = voice.speed * tone.speed)
         val best = Packs.ready(context, Packs.NATURAL); val light = Packs.ready(context, Packs.VOICES)
         val now = if (best && (App.settings.natural || !light)) "naturelles" else if (light) "légères" else "téléphone"
         if (now != engine) { engine = now; load = 0f; if (now != "naturelles") { natural?.close(); natural = null } else { own?.release(); own = null } }
         when (now) {
-            "naturelles" -> try { runInterruptible(Dispatchers.Default) { speak(text, voice, speed) } }
+            "naturelles" -> try { runInterruptible(Dispatchers.Default) { speak(text, voice, speed, tone) } }
                 catch (e: CancellationException) { throw e }
                 // Une phrase qui échoue est dite par une autre voix plutôt que de couper la lecture.
-                catch (e: Exception) { Log.w("Conteur", "voix naturelle", e); if (light) runInterruptible(Dispatchers.Default) { synthesize(text, voice, lang, speed) } else phone(text, voice, lang, speed) }
-            "légères" -> runInterruptible(Dispatchers.Default) { synthesize(text, voice, lang, speed) }
-            else -> phone(text, voice, lang, speed)
+                catch (e: Exception) { Log.w("Conteur", "voix naturelle", e); if (light) runInterruptible(Dispatchers.Default) { synthesize(text, plain, lang, speed).at(tone) } else phone(text, plain, lang, speed).at(tone) }
+            "légères" -> runInterruptible(Dispatchers.Default) { synthesize(text, plain, lang, speed).at(tone) }
+            else -> phone(text, plain, lang, speed).at(tone)
         }
     }
 
-    private fun speak(text: String, voice: Voice, speed: Float): Pcm {
-        val v = natural ?: NaturalVoice(Packs.dir(context, Packs.NATURAL), context.assets.open("voix-naturelles.bin").use { it.readBytes() }).also { natural = it }
+    private fun speak(text: String, voice: Voice, speed: Float, tone: Tone?): Pcm {
+        val v = natural ?: NaturalVoice(Packs.dir(context, Packs.NATURAL), context.assets.open("voix-naturelles.bin").use { it.readBytes() }, context.assets.open("tons-naturels.bin").use { it.readBytes() }).also { natural = it }
         val t0 = System.nanoTime()
-        val s = v.say(text, voice.id.coerceIn(0, 29), (speed * voice.speed / voice.pitch).coerceIn(0.5f, 1.8f)) { if (Thread.interrupted()) throw InterruptedException() }
+        val s = v.say(text, voice.id.coerceIn(0, 29), (speed * voice.speed * (tone?.speed ?: 1f) / voice.pitch).coerceIn(0.5f, 1.8f), tone) { if (Thread.interrupted()) throw InterruptedException() }
         spent(t0, s.size / NaturalVoice.RATE.toFloat())
         return Pcm(trim(s, NaturalVoice.RATE), NaturalVoice.RATE).resample(voice.pitch, RATE)
     }
+
+    private fun Pcm.at(tone: Tone?) = if (tone == null) this else Pcm(ShortArray(samples.size) { (samples[it] * tone.volume).toInt().coerceIn(-32767, 32767).toShort() }, rate)
 
     private fun spent(t0: Long, seconds: Float) {
         val cost = (System.nanoTime() - t0) / 1e9f / maxOf(0.3f, seconds)

@@ -145,6 +145,29 @@ class DialogueTest {
             assertEquals(b, Spoken.of(a, "fr"))
     }
 
+    @Test fun `ton des répliques`() {
+        for ((s, t) in listOf(", soupira Taylor." to Tone.SIGH, ", dit-elle en soupirant." to Tone.SIGH, ", murmura-t-il à son oreille." to Tone.SOFT, " cria Marc, hors de lui." to Tone.SHOUT, ", s’écria-t-elle." to Tone.SHOUT,
+            ", dit-il à voix basse." to Tone.SOFT, ", gronda le vieux." to Tone.ANGRY, ", répondit-elle sèchement." to Tone.ANGRY, ", balbutia l'enfant." to Tone.AFRAID, ", sanglota Marie." to Tone.SAD, ", dit Paul en riant." to Tone.HAPPY,
+            ", se lamenta-t-elle." to Tone.SAD, ", reprit Mr. Fogg sans élever la voix davantage." to null, ", dit-il sans crier." to null, " Il souffla la bougie." to null, ", dit Marc. Au loin, un chien hurla." to null, ", demanda-t-il." to null, ", he sighed." to Tone.SIGH, ", she whispered." to Tone.WHISPER, ", chuchota-t-il." to Tone.WHISPER))
+            assertEquals(s, t, Tone.of(s, true))
+        assertEquals(Tone.SIGH, Tone.of("Il entra. Taylor soupira :", false)); assertEquals(null, Tone.of("Taylor soupira.", false))
+        val segs = listOf(Seg("Non", true, "t"), Seg(", soupira Taylor. "), Seg("Je ne viens pas.", true, "t"), Seg(" Marc cria : "), Seg("Alors reste !", true, "m"))
+        assertEquals(listOf(Tone.SIGH, null, Tone.SIGH, null, Tone.SHOUT), Tone.of(segs))
+    }
+
+    /** Du paragraphe lu dans le livre jusqu'aux phrases à dire. */
+    @Test fun `le ton arrive jusqu'à la voix`() {
+        fun tones(vararg t: String): List<Pair<String, Tone?>> {
+            val d = Dialogue(); val p = t.map { Para(d.split(it).map { x -> Seg(x.text, x.dialogue) }) }
+            return Script.chunks(Book("b", "b", sessions = listOf(Session("s", 0, pages = listOf(Page("p", 1, paras = p)))))).filter { it.dialogue }.map { it.text to it.tone }
+        }
+        assertEquals(listOf(Tone.SIGH, Tone.SIGH), tones("— Je suis fatigué, soupira Taylor. Laisse-moi.").map { it.second })
+        assertEquals(listOf(Tone.SHOUT, Tone.SHOUT), tones("— Fermez ! cria-t-il. Fermez vite, elle me suit !").map { it.second })
+        assertEquals(listOf(Tone.WHISPER), tones("« Qui donc ? » chuchota Mme Kerbrat.").map { it.second })
+        assertEquals(listOf(Tone.SOFT, null), tones("Elle dit tout bas :", "— Viens.", "— Pourquoi ?").map { it.second })
+        assertEquals(listOf(null, null), tones("— Il rentrera, répondit Mme Kerbrat en essuyant un verre. Il rentre toujours.").map { it.second })
+    }
+
     @Test fun `phrases à dire`() {
         val p = paras(); val b = Book("b", "b", sessions = listOf(Session("s", 0, pages = listOf(Page("p", 1, paras = p)))))
         val c = Script.chunks(b)

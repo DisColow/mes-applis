@@ -54,11 +54,26 @@ class Voice:
         return np.stack([out[q:q + n, q] for q in range(10)], 1)
 
     def say(self, text, voice, speed=1.):
-        length = (.25 + len(text) / 15) / speed
+        """Le modèle s'arrête à la durée annoncée, fini ou non : on refait, plus large, une phrase dont la fin est coupée."""
+        if text[-1].isalnum(): text += '.'
+        size, best, room = len(text.encode()), None, 1.
         for seed in range(6):
-            f = self.frames(text, voice, seed, max(7, len(text) / length) * (1 + seed * .12), int(7.5 * length), int(15 * (1.6 * length + .8)))
-            if f is not None: return self.sound.run(None, dict(codes=f))[0]
-        raise RuntimeError('le modèle s’emballe')
+            length = (.5 + size / 16) * room / speed
+            f = self.frames(text, voice, seed, max(7, size / length), int(7 * length), int(15 * (1.6 * length + .8)))
+            if f is None: room *= .88; continue
+            y = self.sound.run(None, dict(codes=f))[0]; end = ending(y)
+            if best is None or end < best[0]: best = end, y
+            if end < .18: break
+            room *= 1.08
+        if best is None: raise RuntimeError('le modèle s’emballe')
+        self.tries = seed + 1, best[0]
+        return best[1]
+
+
+def ending(y):
+    """Force du son dans les derniers 40 ms, par rapport aux passages forts : proche de 0 si la phrase est finie."""
+    e = np.sqrt((y[:len(y) // 883 * 883].reshape(-1, 883) ** 2).mean(1))
+    return e[-2:].max() / np.sort(e)[int(len(e) * .9)]
 
 
 if __name__ == '__main__':

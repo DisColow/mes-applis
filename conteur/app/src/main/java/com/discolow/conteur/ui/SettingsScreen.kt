@@ -28,6 +28,7 @@ import com.discolow.conteur.ai.*
             Spacer(Modifier.height(10.dp))
             PackPanel(Packs.VOICES, !set.natural || !best) { set.natural = false }
             if (light && !(best && set.natural)) Toggle("Voix soignées", "Plus naturelles, un peu plus longues à préparer. Allégées d'elles-mêmes si le téléphone ne suit pas.", set.fine) { set.fine = it }
+            Toggle("Jouer les répliques", "Le ton suit le texte : « soupira Taylor », « cria-t-il », « à voix basse »… Bien plus marqué avec les voix naturelles.", set.act) { set.act = it }
             Section("IA locale")
             Muted("Un modèle d'IA qui tourne dans ton téléphone, sans internet. Il corrige les mots mal lus et cherche qui prononce chaque réplique. Un seul des deux suffit.", Modifier.padding(bottom = 10.dp))
             Toggle("Utiliser l'IA locale", "Pendant la lecture d'une vidéo ou d'un PDF, si un modèle est installé.", set.useAi) { set.useAi = it }
@@ -39,7 +40,7 @@ import com.discolow.conteur.ai.*
             for (m in Packs.MODELS) { Spacer(Modifier.height(10.dp)); PackPanel(m, set.model == m.id) { set.model = m.id } }
             Section("Vie privée")
             Muted("Les vidéos, les PDF, les photos des pages et les textes restent dans ton téléphone. Internet ne sert qu'à télécharger les voix et l'IA.")
-            Muted("Voix naturelles : ZONOS3-Mini et ZAC-1 (Zyphra, Apache 2.0), timbres tirés de CML-TTS (CC BY 4.0) et mélangés : ce ne sont les voix de personne. Voix légères : Supertonic 3 (Supertone). Lecture : PP-OCRv5 (PaddleOCR, Apache 2.0) et ML Kit. IA : Gemma 4 (Google). Dictionnaire : Grammalecte (MPL 2.0), listes de mots libres et FrequencyWords (CC BY-SA 4.0).", Modifier.padding(top = 16.dp))
+            Muted("Voix naturelles : ZONOS3-Mini et ZAC-1 (Zyphra, Apache 2.0), timbres tirés de CML-TTS (CC BY 4.0) et mélangés : ce ne sont les voix de personne. Tons tirés de CREMA-D (ODbL). Voix légères : Supertonic 3 (Supertone). Lecture : PP-OCRv5 (PaddleOCR, Apache 2.0) et ML Kit. IA : Gemma 4 (Google). Dictionnaire : Grammalecte (MPL 2.0), listes de mots libres et FrequencyWords (CC BY-SA 4.0).", Modifier.padding(top = 16.dp))
         }
     }
 }

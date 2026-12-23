@@ -31,6 +31,10 @@ class Settings(context: Context) {
     /** Les voix naturelles plutôt que les légères, si elles sont téléchargées. */
     var natural: Boolean get() = _natural; set(v) { _natural = v; p.edit().putBoolean("natural", v).apply() }
 
+    private var _act by mutableStateOf(p.getBoolean("act", true))
+    /** Jouer le ton que donne le texte (« soupira Taylor »). */
+    var act: Boolean get() = _act; set(v) { _act = v; p.edit().putBoolean("act", v).apply() }
+
     private var _oneVoice by mutableStateOf(p.getBoolean("oneVoice", false))
     /** Tout lire avec la voix du narrateur. */
     var oneVoice: Boolean get() = _oneVoice; set(v) { _oneVoice = v; p.edit().putBoolean("oneVoice", v).apply() }

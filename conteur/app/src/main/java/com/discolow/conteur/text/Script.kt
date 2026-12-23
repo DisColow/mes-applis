@@ -4,7 +4,7 @@ import com.discolow.conteur.data.Book
 import com.discolow.conteur.data.Voice
 
 /** Une phrase à lire : où elle est dans le livre, qui la dit, et le silence qui la suit. */
-data class Chunk(val page: String, val para: Int, val from: Int, val to: Int, val text: String, val who: String?, val dialogue: Boolean, val pause: Int)
+data class Chunk(val page: String, val para: Int, val from: Int, val to: Int, val text: String, val who: String?, val dialogue: Boolean, val pause: Int, val tone: Tone? = null)
 
 /** Transforme un livre en suite de phrases à dire. */
 object Script {
@@ -17,13 +17,14 @@ object Script {
         for ((pi, page) in pages.withIndex()) for ((i, p) in page.paras.withIndex()) {
             var pos = 0
             val first = out.size
+            val tones = Tone.of(p.segs, page.paras.getOrNull(i - 1)?.takeIf { !it.title && it.segs.lastOrNull()?.dialogue == false }?.segs?.last()?.text)
             for ((k, s) in p.segs.withIndex()) {
                 val parts = sentences(s.text)
                 for ((a, b) in parts) {
                     val text = s.text.substring(a, b)
                     if (text.none { it.isLetterOrDigit() }) continue
                     val pause = when { text.trimEnd().lastOrNull() in listOf('.', '!', '?', '…', '»') -> 220; else -> 60 }
-                    out += Chunk(page.id, i, pos + a, pos + b, text.trim(), s.who, s.dialogue, pause)
+                    out += Chunk(page.id, i, pos + a, pos + b, text.trim(), s.who, s.dialogue, pause, tones[k])
                 }
                 pos += s.text.length
                 // Entre une réplique et son incise : presque pas de silence.

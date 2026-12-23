@@ -1,9 +1,9 @@
-**Des voix naturelles, et les chiffres enfin lus comme il faut.**
+**Les répliques sont lues jusqu'au bout, et jouées.**
 
-- **Voix naturelles** (Réglages > Voix) : 30 nouvelles voix d'IA, à l'intonation plus vivante. À télécharger une fois (820 Mo), pour un téléphone récent (6 Go de mémoire ou plus). Les anciennes voix restent disponibles sous le nom « Voix légères ».
-- **« 4x4 »** se lit « quatre-quatre ». Pareil pour les unités (130 km/h, 21 m²), les prix, les dates, les fractions, les numéros de téléphone et les noms comme A6 ou PS5, avec toutes les voix.
-- **Plus d'avance** : l'appli prépare 20 phrases au lieu de 6. Si le téléphone ne suit pas, elle attend un peu au lieu de couper entre les phrases.
+- **Fins de phrases** : les voix naturelles coupaient parfois la fin d'une réplique, surtout les plus courtes. L'appli leur laisse plus de temps, vérifie que chaque phrase est vraiment finie, et la redit sinon.
+- **Le ton suit le texte** : « soupira Taylor », « chuchota-t-elle », « cria Marc », « dit-il en riant », « d'une voix tremblante »… La réplique est soupirée, murmurée, chuchotée, criée, fâchée, triste, joyeuse ou apeurée. Ça marche mieux avec les voix naturelles ; les autres voix changent seulement de débit, de hauteur et de volume.
+- Pour lire tout sur le même ton : Réglages > Voix > « Jouer les répliques ».
 
-Les voix naturelles s'installent à part : ouvre les réglages après la mise à jour. Tes livres et tes personnages ne changent pas.
+Tes livres et tes personnages ne changent pas, et il n'y a rien de nouveau à télécharger.
 
 Conteur lit tes livres à voix haute, avec un narrateur et une voix par personnage. Tout se passe dans le téléphone.
