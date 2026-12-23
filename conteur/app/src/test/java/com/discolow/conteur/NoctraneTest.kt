@@ -70,6 +70,8 @@ class MotsAbimesTest {
         assertEquals("On a encore pas mal à faire, à droite et à gauche.", fix("On a encore pas mal a faire, a droite et a gauche."))
         assertEquals("Entre dix-huit et vingt ans, il regardait sa montre et lui aussi.", fix("Entre diX-huit et vingt ans, il regardait SA montre et Iui aussi."))
         assertEquals("— Il faudrait y aller, l'autre était blonde.", fix("-11 faudrait y aller, 1' autre était blonde."))
+        assertEquals("— À quel nom sont ces bagages ?", fix("— 1 quel nom sont ces bagages ?"))
+        assertEquals("Les entrées de sous-sol succédaient aux autres.", fix("Les entrées de sous-sol Succédaient aux autres."))
         assertEquals("Il y a du monde, il a l'air content, elle a peur.", fix("Il y a du monde, il a l'air content, elle a peur."))
     }
 

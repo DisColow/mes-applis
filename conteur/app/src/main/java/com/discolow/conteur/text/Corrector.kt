@@ -31,7 +31,7 @@ class Corrector(private val lex: Lexicon) {
         if (lex.lang == "fr") {
             // Une majuscule qui n'en est pas une : « diX-huit », « et Sourire », « regardant SA montre ».
             val low = core.lowercase()
-            if (core != low && !sentenceStart && !t.title && lex.known(low) && lex.freq(low.substringAfter('\'')) >= 3) {
+            if (core != low && !sentenceStart && !t.title && lex.known(low) && (lex.freq(low.substringAfter('\'')) >= 3 || low.length > 6)) {
                 val inner = core.drop(1).any { it.isUpperCase() } && core.any { it.isLowerCase() }
                 val twin = core[0] in "SCVOXZWU" && core.length > 1 && core.drop(1).none { it.isUpperCase() } && lex.seen(core) < 2 && !named
                 if (inner && (core[0].isLowerCase() || core[0] in "SCVOXZWU") || twin || core.length in 2..3 && core.all { it.isUpperCase() } && lex.freq(low) >= 6 && !named) return t.text.replaceRange(range, low)
@@ -156,6 +156,8 @@ class Corrector(private val lex: Lexicon) {
                 .replace(Regex("(?<=\\p{Ll},? )&(?= \\p{L})"), "à")
                 .replace(Regex("(?<!(?:^|[ '])(?:y|il|elle|on|qui|ça|n'|l') )(?<![\\p{L}'-])a(?= (?:droite|gauche|côté|nouveau|travers|peine|propos|destination|cet|cette|quel|quelle|moitié|partir|cause|\\p{Ll}{2,}(?:[^aeiou ]er|ir|ire|dre|ttre))(?!\\p{L}))"), "à")
                 .replace(Regex("(?<=\\p{L})([,;:])(?=\\p{L})"), "$1 ").replace(Regex("(?<=\\d),(?=\\p{L})"), ", ")
+                // « À » lu « 1 » ou « A » au début d'une réplique : « — 1 quel nom ».
+                .replace(Regex("(?<=^—\\s)[1I](?=\\s(?:quel|quelle|quels|quelles|la|ce|cet|cette|propos|mon|ton|son|demain|vous|toi|moi|partir|bientôt|plus|tout)(?!\\p{L}))"), "À")
                 // Un petit mot lu deux fois, à la jointure de deux morceaux de ligne.
                 .replace(Regex("(?<!\\p{L})(le|la|les|de|du|des|un|une|et|au|dans|sur|que|qui|en|son|sa|ses)\\s\\1(?!\\p{L})"), "$1")
             return t.trim()
