@@ -48,22 +48,34 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
             val flip = (f.rotation + extra) % 180 != 0
             return Layout.pages(lines, if (flip) f.height else f.width, if (flip) f.width else f.height)
         }
+        /** Relit chaque page agrandie quand les lettres sont petites : c'est là que l'OCR perd des accents, des mots, voire des pages. */
+        fun closer(f: Frame, lines: List<OcrLine>, pages: List<PageRead>): List<OcrLine>? {
+            val h = Layout.median(lines.flatMap { it.words }.map { it.b - it.t })
+            if (pages.isEmpty() || h < 6f || h > Zoom.ENOUGH) return null
+            val rot = (f.rotation + turn) % 360; val flip = rot % 180 != 0
+            return Zoom.boxes(pages.map { it.box }, if (flip) f.height else f.width, if (flip) f.width else f.height).flatMap { box ->
+                active()
+                val z = Zoom.of(f, rot, box, h) ?: return@flatMap emptyList()
+                z.place(lines(Tasks.await(ocr.process(InputImage.fromByteArray(z.nv21, z.width, z.height, 0, InputImage.IMAGE_FORMAT_NV21)))))
+            }
+        }
         fun value(p: List<PageRead>) = p.sumOf { Merger.score(it, lex).toDouble() }
         try {
             VideoReader(context, uri).read({ done = it; progress(it, tracker.pages.size) }, active) { f ->
-                val lines = scan(f, turn)
-                raw?.invoke(f, turn, lines)
+                var lines = scan(f, turn)
                 val lean = if (sure) 0 else Layout.heading(lines)
                 var reads: List<PageRead>
-                if (lean != null && lean != 0) { turn = (turn + 360 - lean) % 360; reads = look(f, turn) } else reads = look(f, turn, lines)
+                if (lean != null && lean != 0) { turn = (turn + 360 - lean) % 360; lines = scan(f, turn); reads = look(f, turn, lines) } else reads = look(f, turn, lines)
                 if (!sure) {
                     if (value(reads) > 25) sure = true
                     else if (probes++ < 12) {
                         // Presque rien de lisible : on essaie les autres sens.
                         val (best, r) = listOf(90, 270, 180).map { t -> ((turn + t) % 360).let { it to look(f, it) } }.maxBy { value(it.second) }
-                        if (value(r) > value(reads) + 8) { turn = best; reads = r }
+                        if (value(r) > value(reads) + 8) { turn = best; reads = r; lines = scan(f, turn) }
                     }
                 }
+                closer(f, lines, reads)?.let { l -> val near = look(f, turn, l); if (value(near) > 0.8 * value(reads)) { reads = near; lines = l } }
+                raw?.invoke(f, turn, lines)
                 val before = tracker.pages.size
                 val better = tracker.add(f.index, reads)
                 for ((page, read) in better) crop(f, (f.rotation + turn) % 360, read.box, File(images, "$prefix-${page.id}.jpg"))

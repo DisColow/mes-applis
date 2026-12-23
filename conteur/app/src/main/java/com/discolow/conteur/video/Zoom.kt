@@ -18,7 +18,9 @@ class Zoom(val nv21: ByteArray, val width: Int, val height: Int, private val sca
 
     companion object {
         /** Hauteur de mot, en pixels, à laquelle l'OCR lit le mieux. */
-        const val TARGET = 46f
+        const val TARGET = 34f
+        /** Au-delà, l'image entière se lit aussi bien, sans risquer de couper une ligne. */
+        const val ENOUGH = 34f
 
         /**
          * [box] : la page dans l'image remise dans le bon sens ([rot] degrés), marge comprise. [text] : hauteur des mots.
