@@ -106,7 +106,7 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
    réparent leurs mauvaises lectures. S'il reste un doute, l'**IA locale** choisit
    d'après la phrase. Ce qui reste incertain est souligné.
    L'IA **relit ensuite chaque passage en entier**, avec son contexte, pour repérer les vrais mots qui n'ont aucun sens dans
-   la phrase (« la barrière est femme » pour « fermée »). Une correction n'est gardée que si elle ressemble à ce qui a été
+   la phrase (« affin Paul » pour « affirma Paul »). Une correction n'est gardée que si elle ressemble à ce qui a été
    lu : l'IA ne réécrit pas l'auteur. Le texte repris tel quel d'un PDF et les passages corrigés à la main ne sont pas relus.
 5. **Qui parle** : d'abord ce que dit le texte (« murmura Yann »), et l'incise revient au narrateur, comme le récit
    qui la suit ; puis l'IA locale pour le reste. Elle décrit aussi

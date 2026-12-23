@@ -1,6 +1,6 @@
 **L'IA locale relit maintenant tout le texte, avec son contexte.**
 
-- Elle repère les mots qui existent mais n'ont aucun sens dans la phrase, comme « la barrière est femme » pour « fermée ». Avant, seuls les mots inconnus du dictionnaire lui étaient soumis.
+- Elle repère les mots qui existent mais n'ont aucun sens dans la phrase, comme « affin Paul » pour « affirma Paul ». Avant, seuls les mots inconnus du dictionnaire lui étaient soumis.
 - Elle ne réécrit pas l'auteur : une correction n'est gardée que si elle ressemble au mot lu. Noms propres, ponctuation et passages corrigés à la main ne bougent pas.
 - Appui long sur un passage : l'appli montre les mots changés par l'IA et permet de remettre ce qui était lu.
 - Cette relecture demande un modèle d'IA (Réglages) et allonge le traitement. Tu peux écouter sans attendre.
