@@ -69,15 +69,17 @@ class ExperienceOcrTest {
                     }
                     put("base") { BookReader.lines(Tasks.await(ocr.process(InputImage.fromByteArray(fr.nv21, fr.width, fr.height, 0, InputImage.IMAGE_FORMAT_NV21)))) }
                     val b = bitmap(fr.nv21, fr.width, fr.height)
-                    if (big) put("x05") { tiles(b, 1, 1, 0.5f) } else { put("x15") { tiles(b, 1, 1, 1.5f) }; put("x2") { tiles(b, 1, 1, 2f) } }
-                    put("moities") { tiles(b, 2, 1, 1f) }
-                    if (!big) put("moities2") { tiles(b, 2, 1, 2f) }
-                    put("quarts") { tiles(b, 2, 2, 1f) }
-                    if (!big) put("quarts2") { tiles(b, 2, 2, 2f) }
-                    val s = bitmap(sharpen(fr.nv21, fr.width, fr.height, if (big) 4 else 2, 1.2f), fr.width, fr.height)
-                    put("net") { tiles(s, 1, 1, 1f) }
-                    put("netmoities" + if (big) "" else "2") { tiles(s, 2, 1, if (big) 1f else 2f) }
-                    b.recycle(); s.recycle()
+                    var first = emptyList<OcrLine>()
+                    first = BookReader.lines(Tasks.await(ocr.process(InputImage.fromByteArray(fr.nv21, fr.width, fr.height, 0, InputImage.IMAGE_FORMAT_NV21))))
+                    val pages = Layout.pages(first, fr.width, fr.height).map { it.box }
+                    val h = Layout.median(first.flatMap { it.words }.map { it.b - it.t })
+                    for (t in listOf(34f, 46f, 60f)) for (k in listOf(0f, 1.2f, 2.5f)) {
+                        if (t != 46f && k != 1.2f) continue
+                        put("z${t.toInt()}k${(k * 10).toInt()}") {
+                            Zoom.boxes(pages, fr.width, fr.height).mapNotNull { Zoom.of(fr, 0, it, h, t, k) }.flatMap { z -> z.place(BookReader.lines(Tasks.await(ocr.process(InputImage.fromByteArray(z.nv21, z.width, z.height, 0, InputImage.IMAGE_FORMAT_NV21))))) }
+                        }
+                    }
+                    b.recycle()
                 }
                 false
             }
