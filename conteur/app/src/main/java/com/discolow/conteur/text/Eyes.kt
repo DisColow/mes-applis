@@ -52,7 +52,8 @@ class Eyes(private val lex: Lexicon) {
             }
             val old = a.slice(x); val i = old[0].para
             if (old.any { it.para != i } || paras[i].manual) continue
-            if (old.all { it.w.key in sure && lex.known(it.w.text) }) continue
+            // « œ » fait toujours hésiter l'OCR, même quand il a raison.
+            if (old.all { (it.w.key in sure || 'œ' in it.w.text.lowercase()) && lex.known(it.w.text) }) continue
             if (!credible(old.map { it.w }, new)) continue
             Revision.put(out[i], old.first().w.at.first, old.last().w.at.last, fresh)?.let { out[i] = it }
         }
