@@ -179,7 +179,7 @@ object Layout {
             val gapDown = rows.getOrNull(i + 1)?.let { it.cy - row.cy } ?: Float.MAX_VALUE
             val short = (row.r - row.l) < 0.75f * width
             val centered = indent > 1.5f * h && abs((row.l - margin) - (right - row.r)) < 0.18f * width
-            val title = !dash(text) && row.words.size <= 10 && short && (
+            val title = !dash(text) && !text.startsWith('«') && row.words.size <= 10 && short && (
                 CHAPTER.containsMatchIn(text) ||
                 (centered || row.h > 1.35f * h) && !text.trimEnd().endsWith(",") &&
                     (row.h > 1.25f * h || caps(text) || centered && titled || gapUp > 1.5f * pitch && gapDown > 1.4f * pitch))

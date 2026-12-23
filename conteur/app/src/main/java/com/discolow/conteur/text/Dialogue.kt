@@ -25,9 +25,10 @@ class Dialogue {
             for (m in NEXT_TURN.findAll(text)) { speech(text.substring(from, m.range.last + 1), out); from = m.range.last + 1 }
             var rest = text.substring(from)
             val close = rest.indexOf('»')
-            if (open && close >= 0 && '«' !in rest.substring(0, close)) {
+            if (close >= 0 && '«' !in rest.substring(0, close)) {
                 speech(rest.substring(0, close + 1), out); open = false
                 rest = rest.substring(close + 1)
+                closing(rest, out)
                 if (rest.isNotBlank()) quotes(rest, out)
             } else speech(rest, out)
             return out
@@ -64,13 +65,16 @@ class Dialogue {
             speech(text.substring(o, c + 1), out)
             i = c + 1
             // « Qui donc ? » souffla Mme Kerbrat.
-            val after = text.substring(i)
-            INCISE.find(after)?.takeIf { after.substring(0, it.range.first).all { ch -> ch in " ,." } }?.let { m ->
-                out.lastOrNull { it.dialogue }?.hint = hint(m)
-            }
+            closing(text.substring(i), out)
             val lead = LEAD.find(before.trim())
             if (lead != null && out.last { it.dialogue }.hint == null) out.last { it.dialogue }.hint = subject(lead.value)
         }
+    }
+
+    /** L'incise qui suit un guillemet fermant désigne celui qui vient de parler. */
+    private fun closing(after: String, out: List<Piece>) {
+        val m = INCISE.find(after) ?: return
+        if (after.substring(0, m.range.first).all { it in " ,." }) out.lastOrNull { it.dialogue }?.hint = hint(m)
     }
 
     private fun narr(s: String, out: MutableList<Piece>) {

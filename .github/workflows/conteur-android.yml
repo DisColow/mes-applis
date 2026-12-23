@@ -5,11 +5,6 @@ on:
   push:
     paths: ["conteur/**", ".github/workflows/conteur-android.yml"]
   workflow_dispatch:
-    inputs:
-      ia:
-        description: "Essayer aussi l'IA locale dans l'émulateur (télécharge 2,5 Go, long)"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -37,10 +32,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: Conteur-apk, path: conteur/Conteur.apk }
 
+  # « [ia] » dans le message du commit : essaie aussi l'IA locale (télécharge 2,5 Go, long, ne bloque pas la release).
   # Une vraie vidéo de livre, du film à la voix, avec l'appli réduite par R8 comme dans la release.
   essai:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        ia: ${{ fromJSON(contains(github.event.head_commit.message, '[ia]') && '["non","oui"]' || '["non"]') }}
+    continue-on-error: ${{ matrix.ia == 'oui' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -60,13 +61,13 @@ jobs:
           target: google_apis
           profile: pixel_6
           cores: 4
-          ram-size: ${{ inputs.ia && '9000M' || '4096M' }}
-          disk-size: 9G
+          ram-size: ${{ matrix.ia == 'oui' && '9000M' || '4096M' }}
+          disk-size: 12G
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash conteur/outils/essai_emulateur.sh ${{ inputs.ia && 'oui' || 'non' }}
+          script: bash conteur/outils/essai_emulateur.sh ${{ matrix.ia }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: essai, path: essai }
+        with: { name: "essai${{ matrix.ia == 'oui' && '-ia' || '' }}", path: essai }
 
   release:
     needs: [apk, essai]

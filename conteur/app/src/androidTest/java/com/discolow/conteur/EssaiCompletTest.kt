@@ -146,7 +146,7 @@ class EssaiCompletTest {
         val s = Library.get(id)!!.sessions.first { it.pages.first().number == 12 }
         val t0 = System.currentTimeMillis()
         ScanService.start(c, id, s.id)
-        wait("IA", 1500) { Library.get(id)!!.sessions.first { it.id == s.id }.let { it.aiDone || it.error != null && it.stage == Stage.DONE } }
+        wait("IA", 2400) { Library.get(id)!!.sessions.first { it.id == s.id }.let { it.aiDone || it.error != null && it.stage == Stage.DONE } }
         val r = Library.get(id)!!.sessions.first { it.id == s.id }
         say("IA : ${r.error} en ${(System.currentTimeMillis() - t0) / 1000} s")
         for (p in r.pages) for (x in p.paras) for (g in x.segs) if (g.dialogue) say("${g.who} (${g.by}) : ${g.text}")

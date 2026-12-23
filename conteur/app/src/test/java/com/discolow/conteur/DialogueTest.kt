@@ -33,6 +33,12 @@ class DialogueTest {
         assertEquals(setOf("Fogg"), Dialogue.addressed("« Eh bien, oui, monsieur Fogg, oui, je parie ! »"))
     }
 
+    @Test fun `incise après le guillemet fermant`() {
+        val p = listOf("« J'accepte, dit Paul.", "— Soit ! » dit Mr. Fogg. Puis, se tournant vers ses collègues :").map { Para(listOf(Seg(it))) }
+        val cast = Cast(emptyList()); val sp = Speakers(cast); sp.load(p); sp.written()
+        assertEquals(listOf("Paul", "Mr. Fogg"), sp.turns.map { cast.byId(it.who)?.name })
+    }
+
     @Test fun `monsieur Stuart est un homme`() {
         val p = listOf("— C'est de la folie, s'écria Andrew Stuart.", "— À vous de jouer, monsieur Stuart, dit Fogg.").map { Para(listOf(Seg(it))) }
         val cast = Cast(emptyList()); val sp = Speakers(cast); sp.load(p); sp.written(); sp.result(p)
