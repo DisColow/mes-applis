@@ -42,7 +42,10 @@ object Merger {
                 // Une ligne cachée par un doigt sur la meilleure image, mais visible sur les autres.
                 val best = cand.maxBy { g -> g.sumOf { if (it.known) 1.0 else -1.0 } }
                 val readable = best.count { it.known } >= 0.7f * best.size
-                if (readable && (cand.size * 2 > others || best.size >= 4 && cand.size >= 2)) best.forEach { out += Token(it.text, it.start, it.title, !it.known, it.end) }
+                // Un petit tiret de dialogue se perd souvent, mais l'OCR n'en invente pas : une seule image suffit (0,5 : tiret supposé par la mise en page).
+                val dash = best.size == 1 && best[0].text == "—" && cand.any { g -> g.any { it.conf != 0.5f } } && base.getOrNull(i)?.let { it.start && it.text.first().isUpperCase() } == true
+                if (dash && out.lastOrNull()?.text != "—") out += Token("—", true, false, false)
+                else if (readable && (cand.size * 2 > others || best.size >= 4 && cand.size >= 2)) best.forEach { out += Token(it.text, it.start, it.title, !it.known, it.end) }
             }
             if (i == base.size) break
             val group = votes[i].groupBy { it.text }

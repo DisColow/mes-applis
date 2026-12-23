@@ -64,6 +64,12 @@ class MotsAbimesTest {
         assertEquals("Il commence vraiment à croire au destin", t.joinToString(" ") { it.text })
     }
 
+    @Test fun `un tiret vu sur une seule image suffit`() {
+        fun read(s: String) = PageRead(Side.LEFT, listOf(PageLine(s.split(" ").mapIndexed { i, w -> OcrWord(w, 0.8f, i * 50f, 0f, i * 50f + 40f, 20f) }, true, false)), null, floatArrayOf(0f, 0f, 1f, 1f))
+        val t = Merger.merge(listOf(read("Regarde devant nous"), read("- Regarde devant nous"), read("Regarde devant nous"), read("Regarde devant nous")), fr)
+        assertEquals("— Regarde devant nous", Corrector(fr).paragraphs(t).single().text)
+    }
+
     @Test fun `fautes vues dans un vrai livre filmé`() {
         assertEquals("Il n'est que 8h33, précisa-t-il.", fix("Iln'est que 8h33,précisa-t-il."))
         assertEquals("— Je commence à croire au destin.", fix("- le commence à croire au destin."))

@@ -152,6 +152,7 @@ class Corrector(private val lex: Lexicon) {
                 // « Il » lu « 11 », « Je » lu « le » après un tiret.
                 .replace(Regex("(?<=^|—\\s|[.!?…]\\s)[-—]?\\s?(?:11|ll|1l|l1)(?=\\s(?:ne|n'|y|a|est|se|s'|le|la|lui|faut|fut|\\p{Ll}+(?:ait|it|ut|a))(?!\\p{L}))")) { m -> (if (m.value[0] in "-—") "— " else "") + "Il" }
                 .replace(Regex("(?<=(?:^|[.!?…]\\s)—\\s)le(?=\\s\\p{Ll})"), "Je")
+                .replace(Regex("'\\s?'(?=\\p{L})"), "'")
                 // « à » a perdu son accent, ou a été lu « & ».
                 .replace(Regex("(?<=\\p{Ll},? )&(?= \\p{L})"), "à")
                 .replace(Regex("(?<!(?:^|[ '])(?:y|il|elle|on|qui|ça|n'|l') )(?<![\\p{L}'-])a(?= (?:droite|gauche|côté|nouveau|travers|peine|propos|destination|cet|cette|quel|quelle|moitié|partir|cause|\\p{Ll}{2,}(?:[^aeiou ]er|ir|ire|dre|ttre))(?!\\p{L}))"), "à")
