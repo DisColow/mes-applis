@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
-      - run: pip install -q numpy onnx safetensors onnxruntime==1.28.0 "tokenizers<0.23"
+      - run: pip install -q numpy onnx==1.24.0 onnxruntime==1.28.0 "tokenizers<0.23"
       - name: Modèles d'origine (versions figées)
         run: |
           Z=https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c
@@ -36,18 +36,15 @@ jobs:
         run: |
           lscpu | grep -i "model name\|flags" | cut -c1-300
           python conteur/outils/voix_essai.py voix conteur/app/src/main/assets/voix-naturelles.bin "Il fallut près de trois heures pour redescendre jusqu'au village, où l'on n'attendait plus personne." essai.wav
-          python - <<'P'
-          import sys, json, collections, numpy as np, onnxruntime as ort
-          for threads in (1, 2, 4):
-              o = ort.SessionOptions(); o.intra_op_num_threads = threads; o.enable_profiling = True
-              s = ort.InferenceSession('voix/pas.onnx', o)
-              st = dict(conv=np.zeros((9, 1536, 3), 'f'), memoire=np.zeros((9, 4, 128, 128), 'f'), cles=np.zeros((2, 4, 0, 32), 'f'), valeurs=np.zeros((2, 4, 0, 32), 'f'))
-              for i in range(40):
-                  h, *n = s.run(None, dict(sorte=np.array([0]), jeton=np.array([100 + i]), voix=np.ones((1, 192), 'f'), trame=np.full(10, 5), position=np.array([i]), **st)); st = dict(zip(st, n))
-              d = collections.Counter()
-              for e in json.load(open(s.end_profiling())):
-                  if e.get('cat') == 'Node' and e['name'].endswith('kernel_time'): d[e['args']['op_name']] += e['dur'] / 40000
-              print(threads, 'fil(s), ms par pas', round(sum(d.values()), 1), [(k, round(v, 1)) for k, v in d.most_common(9)])
-          P
       - uses: actions/upload-artifact@v4
         with: { name: essai, path: essai.wav }
+      # Une version publiée ne change plus : pour refaire les fichiers, augmenter VERSION (et l'adresse dans Packs.kt).
+      - name: Publication
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then echo "déjà publiée"; exit 0; fi
+          cp conteur/outils/voix_licence.txt voix/LICENCE.txt
+          gh release create "$VERSION" voix/* --target "$GITHUB_SHA" --latest=false --title "Conteur : voix naturelles (fichiers de l'appli)" --notes "Fichiers téléchargés par Conteur (Réglages > Voix > Voix naturelles). **Rien à installer ici** : prends plutôt la dernière version de l'appli.
+
+          - \`pas\`, \`tete\` et \`son\` : [ZONOS3-Mini](https://huggingface.co/Zyphra/ZONOS3-Mini) et le décodeur de [ZAC-1](https://huggingface.co/Zyphra/ZAC-1), de Zyphra, licence Apache 2.0, convertis en ONNX et réduits à 4 et 8 bits par \`conteur/outils/voix_ia.py\`.
+          - \`tokenizer.json\` : le vocabulaire de ZONOS3-Mini, tel quel."
