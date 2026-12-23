@@ -30,7 +30,7 @@ class App : Application() {
         /** Le dictionnaire de la langue (chargé une fois, environ une seconde). */
         @Synchronized fun lexicon(context: Context, lang: String): Lexicon {
             val l = if (lang == "en") "en" else "fr"
-            return lexicons.getOrPut(l) { Lexicon.load(context.assets.open("$l.dic.gz"), l) }
+            return lexicons.getOrPut(l) { Lexicon.load(context.assets.open("$l.dicz"), l) }
         }
     }
 }

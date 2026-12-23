@@ -70,5 +70,5 @@ class FauxLivre(text: String, private val perLine: Int = 46, private val perPage
 }
 
 fun resource(name: String) = FauxLivre::class.java.getResource("/$name")!!.readText()
-val FR by lazy { Lexicon.load(java.io.File("src/main/assets/fr.dic.gz").inputStream(), "fr") }
-val EN by lazy { Lexicon.load(java.io.File("src/main/assets/en.dic.gz").inputStream(), "en") }
+val FR by lazy { Lexicon.load(java.io.File("src/main/assets/fr.dicz").inputStream(), "fr") }
+val EN by lazy { Lexicon.load(java.io.File("src/main/assets/en.dicz").inputStream(), "en") }

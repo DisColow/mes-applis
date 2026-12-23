@@ -1,4 +1,4 @@
-"""Fabrique app/src/main/assets/{fr,en}.dic.gz : « mot<TAB>fréquence de 0 à 9 », trié.
+"""Fabrique app/src/main/assets/{fr,en}.dicz : « mot<TAB>fréquence de 0 à 9 », trié.
 Sources : an-array-of-french-words / an-array-of-english-words (npm, licence MIT) et FrequencyWords
 (hermitdave, contenu CC-BY-SA 4.0). Usage : dictionnaire.py liste.json frequences.txt sortie.gz"""
 import gzip, json, math, re, sys

@@ -58,11 +58,13 @@ class EssaiCompletTest {
 
     @Before fun notifications() { sh("pm grant ${c.packageName} android.permission.POST_NOTIFICATIONS") }
 
+    private fun failed(sid: String) = Library.get(id)!!.sessions.first { it.id == sid }.stage == Stage.FAILED
+
     private fun scan(video: String, reference: String): Session {
         val t0 = System.currentTimeMillis()
         ScanService.add(c, id, Uri.fromFile(asset(video)), video)
         val sid = Library.get(id)!!.sessions.last().id
-        if (video == "verne.mp4") { wait("début", 60) { ScanService.progress.value?.let { it.part > 0.25f } == true }; shot("lecture_video"); sh("cmd statusbar expand-notifications"); shot("notification_video"); sh("cmd statusbar collapse") }
+        if (video == "verne.mp4") { wait("début", 60) { failed(sid) || ScanService.progress.value?.let { it.part > 0.25f } == true }; shot("lecture_video"); sh("cmd statusbar expand-notifications"); shot("notification_video"); sh("cmd statusbar collapse") }
         wait(video, 400) { Library.get(id)!!.sessions.first { it.id == sid }.stage in listOf(Stage.DONE, Stage.FAILED) }
         val s = Library.get(id)!!.sessions.first { it.id == sid }
         say("$video : ${s.stage} ${s.error} en ${(System.currentTimeMillis() - t0) / 1000} s, pages ${s.pages.map { it.number }}")
@@ -99,6 +101,7 @@ class EssaiCompletTest {
     @Test fun b_voix_et_lecture() {
         if (!Packs.ready(c, Packs.VOICES)) { Packs.download(c, Packs.VOICES); wait("téléchargement des voix", 300) { Packs.error.value?.let { throw AssertionError(it.second) }; Packs.ready(c, Packs.VOICES) } }
         val speech = Speech(c)
+        speech.also { say("pages lues : ${Library.get(id)?.pages?.size}") }
         for (v in listOf(Voice(8), Voice(1, 1.14f, 1.05f), Voice(29, 0.95f, 0.9f))) {
             val t0 = System.nanoTime()
             val pcm = runBlocking { speech.say("Le vieux capitaine posa sa lanterne sur la table.", v, "fr", 1f) }
@@ -106,6 +109,7 @@ class EssaiCompletTest {
             assertTrue(pcm.seconds in 1.5f..8f && pcm.samples.any { kotlin.math.abs(it.toInt()) > 3000 })
         }
         runBlocking { speech.release() }
+        assertTrue("aucune page à lire", Library.get(id)!!.pages.isNotEmpty())
         show("read")
         ins.runOnMainSync { Player.open(Library.get(id)!!); Player.play() }
         wait("lecture", 180) { Player.state.value.let { it.error?.let { e -> throw AssertionError(e) }; it.index >= 6 } }
