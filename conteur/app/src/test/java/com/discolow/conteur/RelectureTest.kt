@@ -14,6 +14,7 @@ class RelectureTest {
     @Test fun `un vrai mot absurde est corrigé`() {
         assertEquals("La barrière est fermée, dit Paul.", one("La barrière est femme, dit Paul.", "La barrière est fermée, dit Paul."))
         assertEquals("Ce sont les filles que l'on a vues hier.", one("Ce sont les files que l'on a yues hier.", "Ce sont les filles que l'on a vues hier."))
+        assertEquals("— Bien, affirma Paul.", one("— Bien, affin Paul.", "— Bien, affirma Paul."))
         assertEquals("Il glissa le ticket dans la machine.", one("Il glissa le ticket danek machine.", "Il glissa le ticket dans la machine."))
         assertEquals("Il descendit dans le garage.", one("Il descendit dans à garage.", "Il descendit dans le garage."))
     }

@@ -108,12 +108,14 @@ class Proofreader(private val lex: Lexicon) {
         if (old.length <= 2 && new.length <= 3) return a.size == 1 && b.size == 1
         // Même mot, autre terminaison (« compta » → « comptait ») : c'est souvent le choix de l'auteur, pas une erreur de lecture.
         // Seule une lettre oubliée passe : « suivi » → « suivit ».
-        if (real && old.commonPrefixWith(new).length >= maxOf(3, minOf(old.length, new.length) - 2)) return new.length == old.length + 1 && Lexicon.distance(old, new) == 1
+        val stem = old.commonPrefixWith(new).length
+        if (real && stem >= maxOf(3, minOf(old.length, new.length) - 2) && ENDING.matches(old.drop(stem)) && ENDING.matches(new.drop(stem))) return new.length == old.length + 1 && Lexicon.distance(old, new) == 1
         return Lexicon.distance(Cast.plain(old), Cast.plain(new)) <= long * (if (real) 0.45f else 0.55f)
     }
 
     companion object {
         private const val SIZE = 900
+        private val ENDING = Regex("[aeiousntrzxéèêâîû]*")
         const val SYSTEM = "Tu es correcteur. Tu relis un roman numérisé par un scanner qui lit parfois un mot de travers. Tu réponds uniquement dans le format demandé."
         private const val RULES = "Recopie ce passage en corrigeant seulement les mots mal lus par le scanner : ceux qui n'ont pas de sens dans la phrase. Le vrai mot ressemble au mot lu par ses lettres. Ne change rien d'autre : ni le style, ni la ponctuation, ni les noms propres. Garde la langue du passage et les numéros de paragraphe.\n" +
             "Le scanner confond des lettres et peut donner un vrai mot qui n'a rien à faire là. Demande-toi pour chaque phrase si elle veut dire quelque chose.\nExemples :\n" +
