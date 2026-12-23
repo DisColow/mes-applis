@@ -1,0 +1,8 @@
+ZONOS3-Mini et ZAC-1, Copyright Zyphra
+https://huggingface.co/Zyphra/ZONOS3-Mini   https://huggingface.co/Zyphra/ZAC-1
+
+Sous licence Apache, version 2.0 (la « Licence ») : https://www.apache.org/licenses/LICENSE-2.0
+Ces fichiers sont distribués « EN L'ÉTAT », sans garantie ni condition d'aucune sorte, expresse ou implicite.
+
+Fichiers modifiés pour Conteur : poids convertis au format ONNX et réduits à 4 et 8 bits (voir voix_ia.py). L'encodeur
+de voix de référence n'y est pas. tokenizer.json est inchangé.

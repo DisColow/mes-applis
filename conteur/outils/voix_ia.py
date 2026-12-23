@@ -3,12 +3,14 @@
 Les graphes sont construits directement depuis les poids, avec des opérations présentes dans ONNX Runtime 1.28 (celui
 de l'appli) : experts en 4 bits, le reste en 8 bits.
 
-    pip install onnx numpy safetensors
+    pip install onnx numpy
     python3 voix_ia.py modele.safetensors zac.safetensors dossier_de_sortie
 
 pas.onnx   un pas du modèle de langue : un jeton de texte, une voix ou une trame de 10 codes ; l'état sort et rentre
 tete.onnx  les probabilités de la trame suivante
 son.onnx   des trames de codes vers le son (44 160 Hz)
+
+Chaque graphe a ses poids à côté, dans le .bin du même nom.
 """
 import json, os, struct, sys
 import numpy as np, onnx
@@ -94,11 +96,19 @@ class Graph:
         return self('ReduceSum', self('Mul', apply(self('Mul', silu(self, gate), up), w2), share), [0], keepdims=0)
 
     def save(self, path, inputs, outputs):
+        """Le graphe dans .onnx, les gros poids dans .bin : le téléphone les lit sur place, sans les copier en mémoire."""
+        data = os.path.splitext(path)[0] + '.bin'
+        with open(data, 'wb') as f:
+            for t in self.inits:
+                if len(t.raw_data) < 4096: continue
+                f.write(b'\0' * (-f.tell() % 4096)); at, size = f.tell(), len(t.raw_data)
+                f.write(t.raw_data); t.ClearField('raw_data'); t.data_location = TP.EXTERNAL
+                for k, v in (('location', os.path.basename(data)), ('offset', at), ('length', size)): t.external_data.add(key=k, value=str(v))
         g = H.make_graph(self.nodes, self.name, inputs, outputs, self.inits)
         m = H.make_model(g, opset_imports=[H.make_opsetid('', 21), H.make_opsetid('com.microsoft', 1)], ir_version=10)
-        m.metadata_props.add(key='source', value='Zyphra/ZONOS3-Mini, Apache-2.0, converti et quantifié pour Conteur')
+        m.metadata_props.add(key='source', value='Zyphra ZONOS3-Mini et ZAC-1, Apache-2.0, convertis et quantifiés pour Conteur')
         onnx.save(m, path)
-        print(path, round(os.path.getsize(path) / 1e6), 'Mo', flush=True)
+        print(path, os.path.getsize(path), 'octets, poids', round(os.path.getsize(data) / 1e6), 'Mo', flush=True)
 
 
 def quantize(b, bits):
