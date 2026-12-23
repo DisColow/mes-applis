@@ -48,7 +48,14 @@ class PdfTest {
         println("${out.sumOf { p -> p.segs.count { it.dialogue } }} morceaux de réplique, ${out.sumOf { p -> p.segs.count { it.dialogue && it.who == null } }} sans auteur, personnages : " + cast.list.joinToString { it.name })
         val book = Book("x", "x", sessions = listOf(Session("s", 1, pages = Reading.mapParas(pages) { out })), characters = cast.list)
         timed("distribution") { Casting.assign(book) }
+        println("${timed("phrases") { Script.chunks(book) }.size} phrases")
         assertEquals(emptyList<IntRange>(), book.missing())
+    }
+
+    @Test fun `une voix changée plus loin ne coupe pas la phrase en cours`() {
+        val a = List(40) { Chunk("p", it, 0, 5, "Mot $it.", null, true, 0) }
+        val far = a.toMutableList().also { it[30] = it[30].copy(who = "fix") }
+        assertTrue(Script.sameAround(a, far, 3, 3)); assertFalse(Script.sameAround(a, far, 28, 28)); assertFalse(Script.sameAround(a, far.drop(1), 3, 3))
     }
 
     @Test fun `numéros imprimés absents, décalés ou mal lus`() {

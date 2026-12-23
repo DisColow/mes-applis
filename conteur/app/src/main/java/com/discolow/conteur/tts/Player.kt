@@ -34,7 +34,7 @@ object Player {
     private lateinit var context: Context
     private lateinit var speech: Speech
     private var job: Job? = null
-    private var chunks: List<Chunk> = emptyList()
+    @Volatile private var chunks: List<Chunk> = emptyList()
     private var focus: AudioFocusRequest? = null
     /** Pause imposée par un appel ou une autre appli : on reprendra tout seul. */
     private var resumeLater = false
@@ -60,8 +60,11 @@ object Player {
         val c = s.chunk
         val fresh = Script.chunks(book)
         if (fresh == chunks) return
+        val old = chunks
         chunks = fresh
         val i = if (c == null) 0 else find(c.page, c.para, c.from)
+        // L'IA a changé des voix plus loin dans le livre : on ne coupe pas la phrase en cours.
+        if (Script.sameAround(old, fresh, s.index, i)) return
         state_.update { it.copy(index = i, count = fresh.size, chunk = fresh.getOrNull(i)) }
         if (s.playing) launch(i)
     }
@@ -109,7 +112,7 @@ object Player {
 
     private fun remember(c: Chunk) { state_.value.book?.let { App.settings.position(it, c.page, c.para, c.from) } }
 
-    private class Ready(val index: Int, val pcm: Pcm?, val error: String? = null)
+    private class Ready(val index: Int, val chunk: Chunk, val pcm: Pcm?, val error: String? = null)
 
     private fun launch(from: Int) {
         val before = job
@@ -123,13 +126,14 @@ object Player {
             val queue = Channel<Ready>(6)
             val maker = launch {
                 for (i in from until list.size) {
-                    val c = list[i]
+                    // Les voix ont pu être affinées depuis le début de l'écoute.
+                    val c = chunks.takeIf { it.size == list.size }?.get(i) ?: list[i]
                     val b = Library.get(book.id) ?: book
                     val text = Spoken.of(c.text, b.lang)
-                    val r = if (text.isEmpty()) Ready(i, null) else try {
+                    val r = if (text.isEmpty()) Ready(i, c, null) else try {
                         val v = if (App.settings.oneVoice) b.narrator ?: Casting.NARRATOR else Script.voice(b, c)
-                        Ready(i, speech.say(text, v, b.lang, App.settings.speed))
-                    } catch (e: CancellationException) { throw e } catch (e: Throwable) { Ready(i, null, e.message ?: "$e") }
+                        Ready(i, c, speech.say(text, v, b.lang, App.settings.speed))
+                    } catch (e: CancellationException) { throw e } catch (e: Throwable) { Ready(i, c, null, e.message ?: "$e") }
                     queue.send(r)
                     if (r.error != null) break
                 }
@@ -139,7 +143,7 @@ object Player {
             try {
                 track.play()
                 for (r in queue) {
-                    val c = list[r.index]
+                    val c = r.chunk
                     if (r.error != null) { withContext(NonCancellable) { fail(r.error) }; break }
                     state_.update { it.copy(index = r.index, chunk = c, waiting = false) }
                     remember(c)

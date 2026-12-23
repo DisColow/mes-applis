@@ -35,12 +35,15 @@ object Script {
         return out
     }
 
+    private val END = Regex("[.!?…]+[»”\"]?\\s+(?=[\\p{Lu}«“—0-9])")
+    private val SHORT = Regex("(?:^|\\s)(?:M|MM|Mr|Mrs|Dr|St|\\p{Lu})$")
+
     /** Coupe en phrases, sans en faire de trop courtes (mal dites) ni de trop longues (longues à préparer). */
     fun sentences(s: String, min: Int = 28, max: Int = 240): List<Pair<Int, Int>> {
         val cuts = mutableListOf<Int>()
-        for (m in Regex("[.!?…]+[»”\"]?\\s+(?=[\\p{Lu}«“—0-9])").findAll(s)) {
+        for (m in END.findAll(s)) {
             val before = s.substring(maxOf(0, m.range.first - 4), m.range.first)
-            if (s[m.range.first] == '.' && Regex("(?:^|\\s)(?:M|MM|Mr|Mrs|Dr|St|\\p{Lu})$").containsMatchIn(before)) continue
+            if (s[m.range.first] == '.' && SHORT.containsMatchIn(before)) continue
             cuts += m.range.last + 1
         }
         cuts += s.length
@@ -62,6 +65,10 @@ object Script {
         val cut = near(";:") ?: near(",") ?: (a + 30 until b - 30).filter { s[it] == ' ' }.minByOrNull { kotlin.math.abs(it - mid) } ?: return listOf(a to b)
         return long(s, a, cut + 1, max) + long(s, cut + 1, b, max)
     }
+
+    /** Mêmes phrases aux mêmes places, et aucun changement dans celles qui sont déjà préparées ? */
+    fun sameAround(old: List<Chunk>, new: List<Chunk>, was: Int, now: Int): Boolean =
+        was == now && old.size == new.size && (was until minOf(was + 9, old.size)).all { old[it] == new[it] }
 
     fun voice(book: Book, c: Chunk): Voice {
         val narrator = book.narrator ?: Casting.NARRATOR
