@@ -66,7 +66,19 @@ object Merger {
     /** Uniformise les signes que l'OCR écrit de plusieurs façons. */
     fun clean(s: String) = s.replace("<<", "«").replace(">>", "»").replace("‹‹", "«").replace("››", "»").replace("...", "…").replace(Regex("»>+"), "»").replace(Regex("<+«"), "«")
         .replace('’', '\'').replace('`', '\'').replace('‘', '\'').replace('–', '—').replace(",,", "«")
+        .let(::marks).replace(Regex("^([^\\p{L}\\d]*)[I1|]'(?=[aeiouyhàâéèêîôœ])"), "$1l'").replace(Regex("(?<=\\p{L})-i[ti](?=[^\\p{L}]*$)"), "-il")
         .replace(Regex("^(-|_|—)(?=\\p{L})"), "— ").let { if (it == "-" || it == "_") "—" else it }.trim()
+
+    /** L'OCR invente parfois des lettres à deux accents (« tếte ») : on ne garde que ceux du français. */
+    private fun marks(s: String): String {
+        if (s.none { it.code > 0xFF && it.isLetter() && it !in "œŒ" }) return s
+        val out = StringBuilder(); var marked = false
+        for (c in java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)) when {
+            c.category != CharCategory.NON_SPACING_MARK -> { out.append(if (c == 'ı') 'i' else c); marked = false }
+            !marked && c in "\u0300\u0301\u0302\u0308\u0327" -> { out.append(c); marked = true }
+        }
+        return java.text.Normalizer.normalize(out, java.text.Normalizer.Form.NFC)
+    }
 
     private fun cost(a: W, b: W): Int {
         if (a.key == b.key) return 0

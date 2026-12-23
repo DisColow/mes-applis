@@ -12,6 +12,17 @@ class Lexicon(private val freq: Map<String, Byte>, val lang: String) {
 
     fun learn(word: String) { val k = norm(word); if (k.length > 1) learned.merge(k, 1, Int::plus) }
     fun seen(word: String) = learned[norm(word)] ?: 0
+    /** Le nom déjà croisé souvent dont [word] est une lecture abîmée : « Philcas » → « phileas ». */
+    fun nameLike(word: String): String? {
+        val k = norm(word)
+        if (k.length < 4 || seen(k) > 2) return null
+        val far = if (k.length >= 7) 2 else 1
+        val near = learned.entries.filter { (n, c) -> n != k && c >= 3 * maxOf(1, seen(k)) && abs(n.length - k.length) <= far && n.length >= 4 }
+            .map { it to distance(k, it.key, far) }.filter { it.second <= far }
+        val d = near.minOfOrNull { it.second } ?: return null
+        // Deux noms aussi proches l'un que l'autre : on ne choisit pas.
+        return near.filter { it.second == d }.singleOrNull()?.first?.key
+    }
     fun clearLearned() = learned.clear()
 
     fun has(word: String) = freq.containsKey(norm(word))

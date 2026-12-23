@@ -34,3 +34,19 @@ class NoctraneTest {
         assertTrue(cut("Il se tourna vers le panneau. Marvin dit : « On y va. »").any { it.startsWith("D:") })
     }
 }
+
+class MotsAbimesTest {
+    private val fr = Lexicon.load(java.io.File("src/main/assets/fr.dicz").inputStream(), "fr")
+    private fun fix(s: String) = Corrector(fr).paragraphs(s.split(" ").mapIndexed { i, w -> Merger.clean(w).let { Token(it, i == 0, false, !fr.known(it)) } }).single().text
+
+    @Test fun `accents et apostrophes perdus`() {
+        assertEquals("Il doit être jaloux après son père.", fix("Il doit etre jaloux apres son pere."))
+        assertEquals("Au-dessus de l'entrée, l'insistance du même.", fix("Au-dessus de Tentrée, I'insistance du mếme."))
+        assertEquals("Bien vu, dit-il.", fix("Bien vu, dit-it."))
+    }
+
+    @Test fun `un nom vu souvent corrige ses mauvaises lectures`() {
+        repeat(6) { fr.learn("Phileas") }; repeat(5) { fr.learn("Marvin") }; fr.learn("Philcas"); fr.learn("Erick")
+        assertEquals("Il vit Phileas, puis Marvin et Erick.", fix("Il vit Philcas, puis Marvln et Erick."))
+    }
+}

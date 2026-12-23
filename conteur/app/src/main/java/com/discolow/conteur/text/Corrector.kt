@@ -32,6 +32,13 @@ class Corrector(private val lex: Lexicon) {
         // Une majuscule isolée (« 500 F ») : rien à deviner.
         if (core.length == 1 && core[0].isUpperCase()) return t.text
         if (lex.known(core)) { doubts += Doubt(core, core, listOf(core) + candidates(core).map { it.word }.take(3)); return t.text }
+        // « l'entrée » lu « Tentrée » ou « Ientrée ».
+        if (lex.lang == "fr" && !sentenceStart && core.length > 4 && core[0] in "TIL" && core[1] in "aeiouyhàâéèêîôœ" && lex.seen(core) <= 1 && lex.freq(core.drop(1)) >= 4)
+            return t.text.replaceRange(range, "l'" + core.drop(1))
+        if (core.first().isUpperCase()) lex.nameLike(core)?.let { n ->
+            doubts += Doubt(core, recase(core, n), listOf(recase(core, n), core))
+            return t.text.replaceRange(range, recase(core, n))
+        }
         // Un nom propre : majuscule au milieu d'une phrase, ou déjà croisé ailleurs dans le livre.
         val capital = core.first().isUpperCase() && core.drop(1).none { it.isUpperCase() || it.isDigit() }
         if (capital && core.length > 2 && (!sentenceStart || lex.seen(core) >= 2)) return t.text
