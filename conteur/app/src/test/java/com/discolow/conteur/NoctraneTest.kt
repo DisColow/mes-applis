@@ -23,6 +23,14 @@ class NoctraneTest {
         assertEquals("Mr. Fogg", p.first().hint?.name)
     }
 
+    @Test fun `le récit qui reprend après une réplique est au narrateur`() {
+        assertEquals(listOf("D:— Euh oui, bien sûr,", "N:répondit Paul. Lucas ouvrit aussitôt le coffre."), cut("— Euh oui, bien sûr, répondit Paul. Lucas ouvrit aussitôt le coffre."))
+        assertEquals(listOf("D:— Tu verras, j'en suis certain.", "N:Lucas eut un petit rire."), cut("— Tu verras, j'en suis certain. Lucas eut un petit rire."))
+        assertEquals(listOf("D:— Bonjour,", "N:dirent à leur tour Paul et Lucas. La jeune femme les invita à monter."), cut("— Bonjour, dirent à leur tour Paul et Lucas. La jeune femme les invita à monter."))
+        for (s in listOf("— Je suis en retard. Le train était en panne.", "— Paul viendra demain. Il apportera le vin.", "— Tu as vu ? Lucas mangea tout mon gâteau.", "— Bonjour. Il y a du monde. Elle est belle."))
+            assertEquals(listOf("D:$s"), cut(s))
+    }
+
     @Test fun `ce qui n'est pas une incise reste au personnage`() {
         for (s in listOf("— Il ferma la porte, puis il demanda pardon à tout le monde.", "— Quand il est arrivé, tout le monde dormait.", "— Marvin, appelle la police !"))
             assertEquals(listOf("D:$s"), cut(s))
