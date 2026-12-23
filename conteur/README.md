@@ -51,6 +51,8 @@ Aucun compte, aucune clé et aucune autre autorisation ne sont nécessaires.
 
 - Pose le livre à plat, dans une lumière vive et sans reflet.
 - Tiens le téléphone au-dessus, **en largeur**, pour que les deux pages remplissent l'image.
+- Garde l'**objectif normal (1x)**, pas le grand angle, et filme en **4K** si possible : c'est la taille des lettres dans
+  l'image qui compte le plus. L'appli te prévient quand elles sont trop petites.
 - Reste **une à deux secondes sur chaque double page**, doigts hors du texte, puis tourne.
 - Garde les **numéros de page** visibles : ils servent à ranger les pages et à repérer les oublis.
 
@@ -61,7 +63,8 @@ Aucun compte, aucune clé et aucune autre autorisation ne sont nécessaires.
    Conteur depuis une autre appli.
 3. L'appli travaille en arrière-plan : elle lit les pages, corrige les mots, puis cherche qui parle.
 4. Un autre jour, filme la suite dans le même livre. Les pages se rangent d'après leur numéro, les personnages gardent
-   leur voix, et une page déjà lue n'est pas ajoutée deux fois. Les **pages sautées** sont signalées : filme-les à part.
+   leur voix, et une page déjà lue n'est pas ajoutée deux fois (pour relire une vidéo
+   avec une version plus récente de l'appli, retire-la d'abord du livre). Les **pages sautées** sont signalées : filme-les à part.
 
 ### Importer un PDF
 
@@ -96,9 +99,13 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
 2. **Images** : l'appli garde les images les plus nettes de la vidéo, au moment où la page ne bouge pas.
 3. **OCR** (ML Kit, dans le téléphone) : chaque page est lue sur plusieurs images, redressée, les deux pages séparées, et
    les lectures **votent** mot par mot. Un reflet ou un doigt sur une image est rattrapé par une autre.
-4. **Mots difficiles** : un dictionnaire corrige les confusions de lettres. S'il reste un doute, l'**IA locale** choisit
+   Quand les lettres sont petites, chaque page est découpée, accentuée et agrandie avant d'être relue. Les lignes qui se
+   courbent vers la reliure sont remises à plat.
+4. **Mots difficiles** : un dictionnaire corrige les confusions de lettres et les accents perdus, et les noms souvent vus dans le livre
+   réparent leurs mauvaises lectures. S'il reste un doute, l'**IA locale** choisit
    d'après la phrase. Ce qui reste incertain est souligné.
-5. **Qui parle** : d'abord ce que dit le texte (« murmura Yann »), puis l'IA locale pour le reste. Elle décrit aussi
+5. **Qui parle** : d'abord ce que dit le texte (« murmura Yann »), et l'incise revient au narrateur, comme le récit
+   qui la suit ; puis l'IA locale pour le reste. Elle décrit aussi
    chaque personnage (genre, âge, caractère) pour lui attribuer une voix qui lui va, différente des autres.
 6. **Voix** (Supertonic 3, dans le téléphone) : 30 timbres, dont la hauteur et le débit changent selon le personnage.
 
@@ -127,11 +134,12 @@ cd conteur
 PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans app/build/captures
 ```
 
-- **Essai complet** dans un émulateur (deux vidéos et trois PDF d'essai → pages → voix → écoute) :
+- **Essai complet** dans un émulateur (trois vidéos et trois PDF d'essai → pages → voix → écoute) :
   `./gradlew -PessaiEmulateur assembleRelease assembleReleaseAndroidTest`, puis `bash conteur/outils/essai_emulateur.sh`
   depuis la racine du dépôt.
-- `outils/video_essai.py` fabrique une vidéo de livre qu'on feuillette, `outils/pdf_essai.py` un PDF de texte ou scanné, `outils/hunspell.py` et `outils/dictionnaire.py` les dictionnaires.
+- `outils/video_essai.py` fabrique une vidéo de livre qu'on feuillette, `outils/video_dure.py` une vidéo difficile (pages bombées, lettres minuscules, flou), `outils/pdf_essai.py` un PDF de texte ou scanné, `outils/hunspell.py` et `outils/dictionnaire.py` les dictionnaires.
 - `RejeuTest` rejoue sur PC ce que le vrai OCR a lu dans ces deux vidéos (`REJEU_VOIR=1` affiche le texte obtenu).
+- `BancTest` compare des lectures d'OCR enregistrées à un texte de référence (variables `BANC`, `BANC_V`, `BANC_M`, `BANC_REF`).
 - `PdfTest` vérifie que le texte d'un PDF est retrouvé à l'identique (`PDF_LIVRE=livre.pdf`, avec `livre.txt` à côté, pour un livre entier).
 - `VraieIaTest` compare l'attribution des répliques avec un vrai modèle, lancé sur PC (variable `IA_CMD`).
 - Le workflow `.github/workflows/conteur-android.yml` lance les tests et l'essai dans l'émulateur, puis publie la release.

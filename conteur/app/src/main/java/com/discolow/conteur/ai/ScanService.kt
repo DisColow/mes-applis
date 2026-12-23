@@ -77,13 +77,14 @@ class ScanService : Service() {
             val book = Library.get(j.book) ?: return
             val session = book.sessions.firstOrNull { it.id == j.session } ?: return
             val lex = App.lexicon(this, book.lang)
+            var tip: String? = null
             if (session.pages.isEmpty()) {
                 stage(Stage.READING); report(Stage.READING, 0f, 0)
                 val uri = Uri.parse(session.video ?: throw VideoReader.Unreadable("fichier introuvable"))
                 val others = book.sessions.filter { it.id != j.session }.flatMap { it.pages }
                 val progress = { p: Float, n: Int -> report(Stage.READING, p, n) }; val active = { ctx.ensureActive() }
                 val pages = if (session.pdf) PdfReader(this, lex).read(uri, others, Library.dir(j.book), j.session, progress, active)
-                    else BookReader(this, lex).read(uri, others, Library.dir(j.book), j.session, progress, active)
+                    else BookReader(this, lex).run { read(uri, others, Library.dir(j.book), j.session, progress, active).also { if (tiny) tip = SMALL } }
                 if (pages.isEmpty()) throw if (session.pdf) VideoReader.Unreadable(if (others.isEmpty()) "aucun texte trouvé dans ce PDF" else "aucune nouvelle page : elles étaient déjà dans le livre, ou illisibles") else VideoReader.Unreadable(if (others.isEmpty()) "aucune page lisible. Filme plus près, bien éclairé, en t'arrêtant une à deux secondes par page" else "aucune nouvelle page : elles étaient déjà dans le livre, ou illisibles")
                 // Première distribution des voix avec les seules règles : on peut écouter tout de suite.
                 apply(j, pages) { cast, paras -> Speakers(cast).run { load(paras); written(); alternate(); result(paras) } }
@@ -114,7 +115,7 @@ class ScanService : Service() {
                     }
                 }
             }
-            val end = Library.update(j.book) { b -> b.copy(sessions = sort(b.sessions.map { if (it.id == j.session) it.copy(stage = Stage.DONE, error = note, aiDone = model != null && note == null, aiPages = 0) else it })) }
+            val end = Library.update(j.book) { b -> b.copy(sessions = sort(b.sessions.map { if (it.id == j.session) it.copy(stage = Stage.DONE, error = note ?: tip, aiDone = model != null && note == null, aiPages = 0) else it })) }
             done(j, end)
         } catch (e: CancellationException) {
             Library.session(j.book, j.session) { it.copy(stage = if (it.pages.isEmpty()) Stage.FAILED else Stage.DONE, error = if (it.pages.isEmpty()) "Lecture arrêtée." else it.error) }
@@ -205,6 +206,7 @@ class ScanService : Service() {
     override fun onDestroy() { scope.cancel(); runCatching { lock?.release() }; progress.value = null; super.onDestroy() }
 
     companion object {
+        private const val SMALL = "Lettres très petites dans cette vidéo : des mots peuvent être mal lus. Filme avec l'objectif normal (1x, pas le grand angle), en 4K si possible, le livre remplissant l'image."
         private const val STOP = "stop"
         private const val ID = 31
         /** Pages confiées à l'IA avant d'enregistrer. */

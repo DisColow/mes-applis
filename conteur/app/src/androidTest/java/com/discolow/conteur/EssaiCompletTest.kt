@@ -64,7 +64,7 @@ class EssaiCompletTest {
 
     private fun failed(sid: String, id: String = this.id) = Library.get(id)!!.sessions.first { it.id == sid }.stage == Stage.FAILED
 
-    private fun scan(video: String, reference: String, id: String = this.id): Session {
+    private fun scan(video: String, reference: String, id: String = this.id, max: Double = 0.04): Session {
         val t0 = System.currentTimeMillis()
         ScanService.add(c, id, Uri.fromFile(asset(video)), video)
         val sid = Library.get(id)!!.sessions.last().id
@@ -77,7 +77,7 @@ class EssaiCompletTest {
         val want = words(text(reference)); val got = words(s.pages.joinToString(" ") { p -> p.paras.joinToString(" ") { it.text } })
         val e = errors(want, got)
         say("$video : $e mots faux sur ${want.size}")
-        assertTrue("$e mots faux sur ${want.size}", e <= want.size * 0.04)
+        assertTrue("$e mots faux sur ${want.size}", e <= want.size * max)
         val paras = s.pages.flatMap { it.paras }.count { !it.cont }
         say("$video : $paras paragraphes pour ${text(reference).trim().split("\n\n").size}")
         return s
@@ -114,6 +114,16 @@ class EssaiCompletTest {
         say("personnages : " + book.characters.joinToString { "${it.name} ${it.gender} ${it.voice}" })
         assertTrue(book.characters.any { "Kerbrat" in it.name } && book.characters.any { "Fogg" in it.name })
         shot("livre")
+    }
+
+    /** Lettres minuscules, pages bombées, image molle : le cas d'un livre filmé de trop loin. */
+    @Test fun a2_petites_lettres() {
+        Library.delete("petit"); App.settings.useAi = false
+        Library.add(Book("petit", "Petites lettres", "Livre d'essai", "fr", System.currentTimeMillis()))
+        val s = scan("dure.mp4", "verne.txt", "petit", 0.12)
+        assertEquals(listOf(16, 17, 18, 19), s.pages.map { it.number })
+        assertTrue("conseil affiché : ${s.error}", s.error != null)
+        Library.delete("petit")
     }
 
     @Test fun b_voix_et_lecture() {

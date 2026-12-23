@@ -29,6 +29,9 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
         }
     }
 
+    /** Les lettres de la vidéo sont si petites que des mots seront forcément mal lus. */
+    var tiny = false; private set
+
     /** Pour les essais : reçoit ce que l'OCR a lu sur chaque image. */
     var raw: ((Frame, Int, List<OcrLine>) -> Unit)? = null
 
@@ -36,6 +39,7 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
     fun read(uri: Uri, previous: List<Page>, images: File, prefix: String, progress: (Float, Int) -> Unit, active: () -> Unit): List<Page> {
         val ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val tracker = PageTracker(lex)
+        val heights = mutableListOf<Float>()
         // Sens du livre par rapport à la vidéo : cherché sur les premières images, puis gardé.
         var turn = 0; var sure = false; var probes = 0
         var done = 0f
@@ -51,6 +55,7 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
         /** Relit chaque page agrandie quand les lettres sont petites : c'est là que l'OCR perd des accents, des mots, voire des pages. */
         fun closer(f: Frame, lines: List<OcrLine>, pages: List<PageRead>): List<OcrLine>? {
             val h = Layout.median(lines.flatMap { it.words }.map { it.b - it.t })
+            if (pages.isNotEmpty() && lines.size > 8) heights += h
             if (pages.isEmpty() || h < 6f || h > Zoom.ENOUGH) return null
             val rot = (f.rotation + turn) % 360; val flip = rot % 180 != 0
             return Zoom.boxes(pages.map { it.box }, if (flip) f.height else f.width, if (flip) f.width else f.height).flatMap { box ->
@@ -83,6 +88,7 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
                 tracker.pages.size == before
             }
         } finally { ocr.close() }
+        tiny = heights.size > 1 && Layout.median(heights) < 20f
         val pages = Reading.pages(tracker.finish(), lex, previous.takeLast(6), { "$prefix-${it.id}.jpg".takeIf { n -> File(images, n).exists() } }) { "$prefix-$it" }
         // Photos des pages finalement écartées.
         val keep = pages.mapNotNull { it.image }.toSet()

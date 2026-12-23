@@ -1,12 +1,11 @@
-**Nouveau : importe un PDF, l'appli te le lit comme un livre filmé.**
+**Les vidéos sont bien mieux lues, et le narrateur reprend sa place.**
 
-- Bouton « Importer un PDF » dans chaque livre, ou « Partager » vers Conteur depuis une autre appli.
-- PDF de texte : repris tel quel, sans mot mal lu. PDF scanné : chaque page passe par l'OCR, doubles pages comprises.
-- Titres courants et numéros de page ne sont pas lus à voix haute. PDF et vidéos se mélangent dans un même livre.
-- Long livre : l'IA locale enregistre son travail au fur et à mesure et reprend où elle s'était arrêtée.
-- L'écoute n'est plus coupée quand l'IA affine les voix plus loin dans le livre.
-- Moins de faux personnages (« Et », « Mais »…), titres sur plusieurs lignes mieux reconnus.
+- Petites lettres : chaque page est découpée, accentuée et agrandie avant d'être lue.
+- Les lignes courbées près de la reliure sont remises à plat : leurs mots ne se mélangent plus.
+- Accents perdus (« etre », « pere »), apostrophes et noms propres mal lus sont corrigés.
+- « Bien vu, affirma Erick en tournant le volant » : l'incise est lue par le narrateur, même mal lue par l'OCR. Le récit qui suit une réplique aussi, comme le texte d'un panneau.
+- L'appli prévient quand les lettres sont trop petites. Pour de bons résultats : objectif normal (1x), 4K, le livre remplissant l'image.
 
-Corrigé en 1.1.1 : le titre courant d'un PDF scanné est retiré même s'il est mal lu ou de travers.
+Pour relire une ancienne vidéo avec cette version, retire-la du livre puis ajoute-la de nouveau.
 
 Conteur lit tes livres à voix haute, avec un narrateur et une voix par personnage. Tout se passe dans le téléphone.

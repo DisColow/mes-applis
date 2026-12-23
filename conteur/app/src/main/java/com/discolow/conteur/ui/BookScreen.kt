@@ -99,7 +99,7 @@ import java.util.Locale
             }
             TextButton({ tips = !tips }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (tips) "Masquer les conseils" else "Comment bien filmer ?") }
             if (tips) Panel {
-                for (t in listOf("Pose le livre à plat, dans une lumière vive et sans reflet.", "Tiens le téléphone au-dessus, en largeur, pour que les deux pages remplissent l'image.", "Reste une à deux secondes sur chaque double page, doigts hors du texte, puis tourne.", "Garde les numéros de page visibles : ils servent à ranger les pages et à repérer les oublis.", "Tu peux t'arrêter quand tu veux et filmer la suite un autre jour."))
+                for (t in listOf("Pose le livre à plat, dans une lumière vive et sans reflet.", "Tiens le téléphone au-dessus, en largeur, pour que les deux pages remplissent l'image.", "Garde l'objectif normal (1x), pas le grand angle, et filme en 4K si ton téléphone le propose : des lettres trop petites sont mal lues.", "Reste une à deux secondes sur chaque double page, doigts hors du texte, puis tourne.", "Garde les numéros de page visibles : ils servent à ranger les pages et à repérer les oublis.", "Tu peux t'arrêter quand tu veux et filmer la suite un autre jour."))
                     Row(Modifier.padding(vertical = 4.dp)) { Text("•", Modifier.width(16.dp), color = MaterialTheme.colorScheme.primary); Text(t, style = MaterialTheme.typography.bodyMedium) }
             }
         }
