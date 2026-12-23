@@ -91,6 +91,7 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
   page**, ou dire **qui parle**.
 - Dans **Personnages**, écoute et change la voix de chacun, renomme-le, ou réunis deux fiches qui désignent la même
   personne. Tes corrections ne sont jamais écrasées par l'IA.
+- Un mot changé par l'IA est indiqué quand tu ouvres le passage (appui long), avec un bouton pour **remettre ce qui était lu**.
 
 ## Comment ça marche
 
@@ -104,6 +105,9 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
 4. **Mots difficiles** : un dictionnaire corrige les confusions de lettres et les accents perdus, et les noms souvent vus dans le livre
    réparent leurs mauvaises lectures. S'il reste un doute, l'**IA locale** choisit
    d'après la phrase. Ce qui reste incertain est souligné.
+   L'IA **relit ensuite chaque passage en entier**, avec son contexte, pour repérer les vrais mots qui n'ont aucun sens dans
+   la phrase (« la barrière est femme » pour « fermée »). Une correction n'est gardée que si elle ressemble à ce qui a été
+   lu : l'IA ne réécrit pas l'auteur. Le texte repris tel quel d'un PDF et les passages corrigés à la main ne sont pas relus.
 5. **Qui parle** : d'abord ce que dit le texte (« murmura Yann »), et l'incise revient au narrateur, comme le récit
    qui la suit ; puis l'IA locale pour le reste. Elle décrit aussi
    chaque personnage (genre, âge, caractère) pour lui attribuer une voix qui lui va, différente des autres.
@@ -141,7 +145,7 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans
 - `RejeuTest` rejoue sur PC ce que le vrai OCR a lu dans ces deux vidéos (`REJEU_VOIR=1` affiche le texte obtenu).
 - `BancTest` compare des lectures d'OCR enregistrées à un texte de référence (variables `BANC`, `BANC_V`, `BANC_M`, `BANC_REF`).
 - `PdfTest` vérifie que le texte d'un PDF est retrouvé à l'identique (`PDF_LIVRE=livre.pdf`, avec `livre.txt` à côté, pour un livre entier).
-- `VraieIaTest` compare l'attribution des répliques avec un vrai modèle, lancé sur PC (variable `IA_CMD`).
+- `VraieIaTest` essaie l'attribution des répliques et la relecture avec un vrai modèle, lancé sur PC (variables `IA_CMD`, `RELECTURE`).
 - Le workflow `.github/workflows/conteur-android.yml` lance les tests et l'essai dans l'émulateur, puis publie la release.
 - `NOUVEAUTES.md` est le texte de la release : à mettre à jour avec la version.
 - Clé de signature fixe : `app/conteur.keystore`.

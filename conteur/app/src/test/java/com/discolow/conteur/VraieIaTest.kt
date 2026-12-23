@@ -49,6 +49,24 @@ class VraieIaTest {
         println("--- avec IA"); show(sp.result(p), cast); cast.list.forEach { println("$it") }
     }
 
+    /** RELECTURE : fichiers « lu=vrai » séparés par des virgules, un paragraphe par ligne. Compte les mots faux avant et après la relecture. */
+    @Test fun relecture() = runBlocking {
+        assumeTrue(cmd != null && System.getenv("RELECTURE") != null)
+        fun words(l: List<String>) = l.flatMap { t -> Regex("[\\p{L}\\d'-]+").findAll(t.replace('’', '\'')).map { it.value.lowercase() } }
+        fun wrong(a: List<String>, b: List<String>): Int {
+            var p = IntArray(b.size + 1) { it }
+            for (i in 1..a.size) { val q = IntArray(b.size + 1); q[0] = i; for (j in 1..b.size) q[j] = minOf(p[j] + 1, q[j - 1] + 1, p[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1); p = q }
+            return p[b.size]
+        }
+        for (pair in System.getenv("RELECTURE")!!.split(',')) {
+            val (read, truth) = pair.split('=').map { f -> File(f).readLines().filter { it.isNotBlank() } }
+            val p = read.map { Para(listOf(Seg(it))) }
+            val r = Proofreader(FR).read(p, ask)
+            println("RELECTURE ${File(pair.substringBefore('=')).name} : ${wrong(words(truth), words(read))} -> ${wrong(words(truth), words(r.map { it.text }))} faux sur ${words(truth).size}")
+            r.forEach { x -> x.doubts.forEach { println("   ${it.raw} => ${it.word}      ${x.text.substringBefore(it.word).takeLast(30)}[]") } }
+        }
+    }
+
     @Test fun mots() = runBlocking {
         assumeTrue(cmd != null)
         val s = "La pluie tornbait sur Port-Maudit depuis trois jours. Au bout du qnai, derrière les vitres embnées de l'aubcrge, une seule larnpe brûlait encore. Élise colla son ncz contre le carreau et compta les batcanx. Le verre se brlsa sur les dallcs. Dans le coin le plus sornbre de la sallc, le vicux capitaine leva la têtc. Il avait la voix donce mais ses rnains trcmblaicnt."

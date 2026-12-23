@@ -28,12 +28,16 @@ data class Para(
     /** Suite d'un paragraphe commencé à la page précédente. */
     val cont: Boolean = false,
     val doubts: List<Doubt> = emptyList(),
+    /** Texte corrigé à la main : l'IA n'y touche plus. */
+    val manual: Boolean = false,
 ) {
     val text get() = segs.joinToString("") { it.text }
 }
 
 @Serializable
-data class Page(val id: String, val number: Int? = null, val image: String? = null, val paras: List<Para> = emptyList())
+data class Page(val id: String, val number: Int? = null, val image: String? = null, val paras: List<Para> = emptyList(),
+    /** Texte repris tel quel d'un PDF : rien à relire. */
+    val exact: Boolean = false)
 
 @Serializable
 enum class Stage { WAITING, READING, CORRECTING, SPEAKERS, DONE, FAILED }

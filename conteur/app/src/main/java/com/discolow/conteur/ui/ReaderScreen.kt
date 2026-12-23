@@ -171,6 +171,9 @@ private class Item(val page: Page, val index: Int, val first: Boolean)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (w in (listOf(d.word) + d.choices + d.raw).distinct()) SuggestionChip({ save { q -> Corrector.replace(q, d.word, w).let { r -> r.copy(doubts = r.doubts.mapIndexed { i, y -> if (i == k) y.copy(word = w, solved = true) else y }) } } }, { Text(w) })
                     }
+                } else if (d.ai && d.word != d.raw && Regex("(?<![\\p{L}\\d])" + Regex.escape(d.word) + "(?![\\p{L}\\d])").containsMatchIn(p.text)) Column {
+                    Muted("Corrigé par l'IA : « ${d.word} », lu « ${d.raw} »")
+                    SuggestionChip({ save { q -> Corrector.replace(q, d.word, d.raw).let { r -> r.copy(manual = true, doubts = r.doubts.filterIndexed { i, _ -> i != k }) } } }, { Text("Remettre « ${d.raw} »") })
                 }
             }
             p.segs.forEachIndexed { k, s ->
@@ -178,7 +181,7 @@ private class Item(val page: Page, val index: Int, val first: Boolean)
                 OutlinedTextField(texts.getOrElse(k) { "" }, { t -> texts = texts.toMutableList().also { it[k] = t } }, Modifier.fillMaxWidth())
                 TextButton({ save { q -> q.copy(segs = q.segs.mapIndexed { i, y -> if (i == k) (if (y.dialogue) y.copy(dialogue = false, who = null, by = Seg.UNKNOWN) else y.copy(dialogue = true, by = Seg.MANUAL)) else y }) } }, contentPadding = PaddingValues(0.dp)) { Text(if (s.dialogue) "Ce n'est pas une réplique" else "C'est une réplique") }
             }
-            Button({ save { q -> q.copy(segs = q.segs.mapIndexed { i, y -> y.copy(text = texts.getOrElse(i) { y.text }) }.filter { it.text.isNotEmpty() }.ifEmpty { listOf(Seg("")) }, doubts = q.doubts.map { d -> if (texts.joinToString("").contains(d.word)) d else d.copy(solved = true) }) }; onClose() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enregistrer le texte") }
+            Button({ save { q -> q.copy(manual = true, segs = q.segs.mapIndexed { i, y -> y.copy(text = texts.getOrElse(i) { y.text }) }.filter { it.text.isNotEmpty() }.ifEmpty { listOf(Seg("")) }, doubts = q.doubts.map { d -> if (texts.joinToString("").contains(d.word)) d else d.copy(solved = true) }) }; onClose() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enregistrer le texte") }
         }
     }
     naming?.let { k -> NameDialog("Nouveau personnage", "", { naming = null }) { name ->

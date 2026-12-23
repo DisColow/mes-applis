@@ -19,7 +19,7 @@ object Reading {
             val body = tokens.dropWhileHeader(headers)
             val bag = PageTracker.bag(body.map { it.text })
             val again = old.any { (p, b) -> PageTracker.similarity(b, bag) > 0.6f && minOf(b.size, bag.size) >= 5 && (p.number == null || page.number == null || p.number == page.number) }
-            if (again || body.isEmpty()) null else Page(id(i), page.number, image(page), corrector.paragraphs(body))
+            if (again || body.isEmpty()) null else Page(id(i), page.number, image(page), corrector.paragraphs(body), exact = body.all { it.exact })
         }
     }
 

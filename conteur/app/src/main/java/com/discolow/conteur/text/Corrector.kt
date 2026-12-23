@@ -38,6 +38,8 @@ class Corrector(private val lex: Lexicon) {
             }
             // « Iui » : un l pris pour un I.
             if (core[0] == 'I' && core.length > 2 && !lex.known(core) && lex.known("l" + core.drop(1)) && core.drop(1).none { it.isUpperCase() }) return t.text.replaceRange(range, "l" + core.drop(1))
+            // « l'centrée » : une lettre de trop après l'apostrophe.
+            Regex("^([lLdDqQnNsSjJmM]u?')[^aeiouyhàâéèêîôœ](?=[aeiouyàâéèêîôœ])(.+)$", RegexOption.IGNORE_CASE).find(core)?.let { m -> if (!lex.has(core) && lex.freq(m.groupValues[2]) >= 4) return t.text.replaceRange(range, m.groupValues[1] + m.groupValues[2]) }
             GLUED.find(core)?.let { m -> if (lex.known(m.groupValues[1])) return t.text.replaceRange(range, "Il n'" + m.groupValues[1]) }
         }
         if (!t.doubtful && lex.known(core)) return t.text

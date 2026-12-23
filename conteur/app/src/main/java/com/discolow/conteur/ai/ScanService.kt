@@ -104,12 +104,17 @@ class ScanService : Service() {
                         val to = if (total - from < BLOCK * 3 / 2) total else from + BLOCK
                         fun part(p: Float) = (from + p * (to - from)) / total
                         val snap = now()?.pages?.subList(from, to) ?: return
-                        if (snap.any { p -> p.paras.any { it.doubts.any { d -> !d.solved } } }) {
+                        if (snap.any { !it.exact }) {
                             stage(Stage.CORRECTING)
-                            merge(j, snap, Reading.mapParas(snap) { Guesser(lex).solve(it, ai) { p -> report(Stage.CORRECTING, part(p * 0.3f), 0) } })
+                            // D'abord les mots reconnus comme douteux, puis une relecture de tout le passage : un mot mal lu peut être un vrai mot.
+                            val sure = snap.flatMap { p -> p.paras.map { p.exact || it.manual } }
+                            merge(j, snap, Reading.mapParas(snap) { ps ->
+                                val g = Guesser(lex).solve(ps, ai) { p -> report(Stage.CORRECTING, part(p * 0.15f), 0) }
+                                Proofreader(lex).read(g, ai, { sure[it] }) { p -> report(Stage.CORRECTING, part(0.15f + p * 0.35f), 0) }
+                            })
                         }
                         stage(Stage.SPEAKERS)
-                        apply(j, null, from until to) { cast, paras -> Speakers(cast).run { load(paras); written(); withAi(ai) { p -> report(Stage.SPEAKERS, part(0.3f + p * 0.7f), 0) }; alternate(); result(paras) } }
+                        apply(j, null, from until to) { cast, paras -> Speakers(cast).run { load(paras); written(); withAi(ai) { p -> report(Stage.SPEAKERS, part(0.5f + p * 0.5f), 0) }; alternate(); result(paras) } }
                         Library.session(j.book, j.session) { it.copy(aiPages = to) }
                         from = to
                     }
