@@ -52,6 +52,15 @@ class PdfTest {
         assertEquals(emptyList<IntRange>(), book.missing())
     }
 
+    @Test fun `titre courant d'un scan, mal lu et de travers`() {
+        fun line(s: String, x: Float, y: Float) = OcrLine(s.split(' ').mapIndexed { i, w -> OcrWord(w, 0.8f, x + i * 90, y, x + i * 90 + 80, y + 20) })
+        val heads = listOf("LE TOUR DU MONDE", "LE TOUR OU MONDE", "LE TOUB DU MONDE")
+        val sheets = heads.mapIndexed { i, t -> PdfText.Sheet(listOf(line(t, 200f, 50f + 6 * i)) + (1..8).map { line("Phrase numéro ${"abcdefgh"[it - 1]} de la page ${"xyz"[i]}.", 100f, 100f + 35 * it) } + line("${30 + i}", 300f, 500f), 700, 1000) }
+        val leaves = Sheets.leaves(sheets, FR) { false }
+        assertEquals(listOf(30, 31, 32), leaves.map { it.page.number })
+        assertTrue(leaves.none { "MONDE" in it.page.best.read.text })
+    }
+
     @Test fun `une voix changée plus loin ne coupe pas la phrase en cours`() {
         val a = List(40) { Chunk("p", it, 0, 5, "Mot $it.", null, true, 0) }
         val far = a.toMutableList().also { it[30] = it[30].copy(who = "fix") }

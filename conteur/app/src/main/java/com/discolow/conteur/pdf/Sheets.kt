@@ -56,9 +56,14 @@ object Sheets {
             (rows.take(2) + rows.drop(2).takeLast(2)).map { Row(it, mid(it[0]) / s.height) }
         }
         // Répété à la même hauteur sur au moins trois pages proches : ce n'est pas le texte du livre.
-        val seen = HashMap<String, MutableList<Pair<Int, Float>>>()
-        edges.forEachIndexed { i, rows -> for (r in rows) if (r.key.length >= 3) seen.getOrPut(r.key) { mutableListOf() } += i to r.y }
-        fun header(i: Int, r: Row) = r.key.length >= 3 && seen[r.key]!!.filter { abs(it.first - i) <= 12 && abs(it.second - r.y) < 0.012f }.distinctBy { it.first }.size >= 3
+        // L'OCR ne lit pas toujours ce titre de la même façon, et un scan de travers le déplace un peu.
+        fun same(a: Row, b: Row) = abs(a.y - b.y) < 0.02f && (a.key == b.key || a.key.length > 6 && Lexicon.distance(a.key, b.key, a.key.length / 6) <= a.key.length / 6)
+        fun header(i: Int, r: Row): Boolean {
+            if (r.key.length < 3) return false
+            // Le même titre en haut des deux moitiés d'une double page.
+            if (edges[i].any { it !== r && it.key.length > 6 && same(r, it) }) return true
+            return (maxOf(0, i - 12)..minOf(edges.lastIndex, i + 12)).count { j -> j == i || edges[j].any { same(r, it) } } >= 3
+        }
         return sheets.mapIndexed { i, s ->
             val gone = edges[i].filter { header(i, it) }
             val nums = gone.flatMap { r -> r.text.split(' ').mapNotNull { w -> w.trim { !it.isLetterOrDigit() }.takeIf { it.length in 1..4 && it.all(Char::isDigit) }?.toInt() } }
