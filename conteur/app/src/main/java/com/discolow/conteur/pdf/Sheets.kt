@@ -46,7 +46,10 @@ object Sheets {
     private fun withoutHeaders(sheets: List<Sheet>): List<Pair<Sheet, List<Int>>> {
         class Row(val lines: List<OcrLine>, val y: Float) {
             val text = lines.sortedBy { it.words.first().l }.joinToString(" ") { it.text }
-            val key = text.filter { it.isLetter() }.lowercase()
+            val key = letters(text)
+            /** Les titres des deux moitiés d'une double page peuvent être sur la même rangée : chacun compte aussi seul. */
+            val keys = (listOf(key) + lines.map { letters(it.text) }.filter { it.length > 6 }).distinct()
+            private fun letters(s: String) = s.filter { it.isLetter() }.lowercase()
         }
         val edges = sheets.map { s ->
             val h = Layout.median(s.lines.flatMap { it.words }.map { it.b - it.t })
@@ -57,7 +60,8 @@ object Sheets {
         }
         // Répété à la même hauteur sur au moins trois pages proches : ce n'est pas le texte du livre.
         // L'OCR ne lit pas toujours ce titre de la même façon, et un scan de travers le déplace un peu.
-        fun same(a: Row, b: Row) = abs(a.y - b.y) < 0.02f && (a.key == b.key || a.key.length > 6 && Lexicon.distance(a.key, b.key, a.key.length / 6) <= a.key.length / 6)
+        fun same(a: String, b: String) = a == b || a.length > 6 && Lexicon.distance(a, b, a.length / 6) <= a.length / 6
+        fun same(a: Row, b: Row) = abs(a.y - b.y) < 0.02f && a.keys.any { x -> b.keys.any { same(x, it) } }
         fun header(i: Int, r: Row): Boolean {
             if (r.key.length < 3) return false
             // Le même titre en haut des deux moitiés d'une double page.

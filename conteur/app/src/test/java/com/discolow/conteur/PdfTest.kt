@@ -78,4 +78,14 @@ class PdfTest {
         assertEquals(emptyList<IntRange>(), Book("b", "b", sessions = listOf(s)).missing())
         assertEquals(listOf(9..11), Book("b", "b", sessions = listOf(s, Session("c", 2, pages = listOf(Page("12", 12))))).missing())
     }
+
+    /** Doubles pages scannées : les deux titres courants sont sur la même rangée, sauf sur la dernière feuille, à moitié vide. */
+    @Test fun `titre courant d'une dernière feuille à moitié vide`() {
+        fun line(t: String, x: Float, y: Float): OcrLine { var l = x; return OcrLine(t.split(' ').map { w -> OcrWord(w, 0.99f, l, y, l + 11f * w.length, y + 20f).also { l += 11f * w.length + 9f } }) }
+        val text = listOf("Le navire quittait lentement le port", "et la foule agitait des mouchoirs", "pendant que le vent se levait enfin", "sur la mer grise et sans fin ce soir")
+        fun half(x: Float, n: Int) = listOf(line("LE TOUR DU MONDE", x + 90f, 40f)) + (0 until 12).map { line(text[(it + n) % 4], x, 110f + 34f * it) }
+        val sheets = (0 until 4).map { i -> com.discolow.conteur.pdf.PdfText.Sheet(half(60f, i) + if (i < 3) half(660f, i + 1) else emptyList(), 1200, 700) }
+        val leaves = com.discolow.conteur.pdf.Sheets.leaves(sheets, FR) { false }
+        assertEquals(7, leaves.size); org.junit.Assert.assertTrue(leaves.none { "MONDE" in it.page.best.read.text })
+    }
 }
