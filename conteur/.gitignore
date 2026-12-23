@@ -8,3 +8,4 @@ local.properties
 captures/
 *.apk
 *.litertlm
+__pycache__/
