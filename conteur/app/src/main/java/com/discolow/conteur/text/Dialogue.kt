@@ -171,8 +171,9 @@ class Dialogue {
         /** Ceux à qui on parle dans la réplique (« Taisez-vous, Morvan ! ») : ce ne sont pas eux qui parlent. */
         fun addressed(quote: String): Set<String> {
             val q = quote.trim().trimStart('—', '«', '“', '"', ' ')
-            return (Regex(",\\s($NAME)\\s?(?=[,.!?…»]|$)").findAll(q) + Regex("^(?:\\p{L}+\\s){0,1}?($NAME)\\s?[,!]").findAll(q)).map { it.groupValues[1] }.filterNot { NOT_NAME.containsMatchIn(it) }.toSet()
+            return (Regex(",\\s(?:$TITLE\\s)?($NAME)\\s?(?=[,.!?…»]|$)").findAll(q) + Regex("^(?:\\p{L}+\\s){0,1}?($NAME)\\s?[,!]").findAll(q)).map { it.groupValues[1] }.filterNot { NOT_NAME.containsMatchIn(it) }.toSet()
         }
+        const val TITLE = "(?:[Mm]onsieur|[Mm]adame|[Mm]ademoiselle|M\\.|Mr\\.?|Mrs\\.?|Ms\\.?|Mme|Mlle|Miss|[Cc]apitaine|[Dd]octeur)"
         /** « Taisez-vous, », « Dis-moi, » : un verbe, pas un nom. */
         private val NOT_NAME = Regex("-(?:vous|toi|moi|le|la|les|lui|nous|ce|tu|il|elle|on|je|y|en)$")
 

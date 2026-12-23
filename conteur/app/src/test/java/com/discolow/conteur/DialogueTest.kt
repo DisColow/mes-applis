@@ -30,6 +30,13 @@ class DialogueTest {
     @Test fun interpelle() {
         assertEquals(setOf("Morvan"), Dialogue.addressed("— Taisez-vous, Morvan ! Vous allez effrayer la petite."))
         assertEquals(emptySet<String>(), Dialogue.addressed("— Fermez vite, elle me suit !"))
+        assertEquals(setOf("Fogg"), Dialogue.addressed("« Eh bien, oui, monsieur Fogg, oui, je parie ! »"))
+    }
+
+    @Test fun `monsieur Stuart est un homme`() {
+        val p = listOf("— C'est de la folie, s'écria Andrew Stuart.", "— À vous de jouer, monsieur Stuart, dit Fogg.").map { Para(listOf(Seg(it))) }
+        val cast = Cast(emptyList()); val sp = Speakers(cast); sp.load(p); sp.written(); sp.result(p)
+        assertEquals(com.discolow.conteur.data.Gender.M, cast.find("Andrew Stuart")!!.gender)
     }
 
     private fun paras() = resource("livre.txt").trim().split("\n\n").mapIndexed { i, s -> Para(listOf(Seg(s)), title = i < 2) }

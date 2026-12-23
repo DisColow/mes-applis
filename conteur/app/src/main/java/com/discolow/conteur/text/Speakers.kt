@@ -249,8 +249,19 @@ class Speakers(private val cast: Cast) {
         return out.toList()
     }
 
+    /** « À vous de jouer, monsieur Stuart » : Stuart est un homme. */
+    private fun titled() {
+        for (c in cast.list.toList()) if (c.gender == Gender.UNKNOWN && !c.manual) {
+            val last = c.name.substringAfterLast(' ')
+            val found = Regex("(" + Dialogue.TITLE + ")\\s(?:\\p{Lu}[\\p{L}'-]+\\s)?" + Regex.escape(last) + "(?!\\p{L})").findAll(everything)
+                .map { Dialogue.genderOf(it.groupValues[1] + " ") }.filter { it != Gender.UNKNOWN }.toSet()
+            found.singleOrNull()?.let { cast.set(c.copy(gender = it)) }
+        }
+    }
+
     /** Les paragraphes avec leurs voix. */
     fun result(paras: List<Para>): List<Para> {
+        titled()
         for (t in turns) for (code in t.segs) {
             val i = code / 1000; val k = code % 1000
             segs[i][k] = segs[i][k].copy(who = t.who, by = t.by)
