@@ -5,3 +5,5 @@
 -keep class androidx.tracing.** { *; }
 -keep class androidx.concurrent.** { *; }
 -keep class com.google.common.util.concurrent.** { *; }
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.** { *; }
