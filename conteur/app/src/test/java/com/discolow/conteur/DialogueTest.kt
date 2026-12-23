@@ -39,6 +39,13 @@ class DialogueTest {
         assertEquals(listOf("Paul", "Mr. Fogg"), sp.turns.map { cast.byId(it.who)?.name })
     }
 
+    @Test fun `deux tirets de suite sont deux personnes, même si l'IA se trompe`() = runBlocking {
+        val p = listOf("— Non, dit Morvan.", "— Taisez-vous, Morvan ! dit Mme Kerbrat.", "— La petite a plus de courage que nous.").map { Para(listOf(Seg(it))) }
+        val cast = Cast(emptyList()); val sp = Speakers(cast); sp.load(p); sp.written()
+        sp.withAi({ _, _, _ -> "1 = Morvan\n2 = Mme Kerbrat\n3 = Mme Kerbrat" }); sp.alternate()
+        assertEquals("Morvan", cast.byId(sp.turns[2].who)?.name)
+    }
+
     @Test fun `monsieur Stuart est un homme`() {
         val p = listOf("— C'est de la folie, s'écria Andrew Stuart.", "— À vous de jouer, monsieur Stuart, dit Fogg.").map { Para(listOf(Seg(it))) }
         val cast = Cast(emptyList()); val sp = Speakers(cast); sp.load(p); sp.written(); sp.result(p)

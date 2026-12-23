@@ -161,6 +161,9 @@ class Speakers(private val cast: Cast) {
             if (called.any { a -> Cast.key(a) == Cast.key(name) || c != null && cast.find(a)?.id == c.id }) return@forEachIndexed
             val g = c?.gender?.takeIf { it != Gender.UNKNOWN } ?: genders[Cast.key(name)] ?: Gender.UNKNOWN
             if (t.hint.gender != Gender.UNKNOWN && g != Gender.UNKNOWN && g != t.hint.gender && t.hint.label == null) return@forEachIndexed
+            // Deux tirets qui se suivent sont deux personnes : dans le doute, l'alternance décidera.
+            val before = turns.getOrNull(here[k].index - 1)
+            if (c != null && before != null && before.who == c.id && before.para == t.para - 1 && Layout.dash(t.text)) { t.who = null; t.by = Seg.UNKNOWN; return@forEachIndexed }
             t.who = cast.getOrAdd(name, if (t.hint.label == null) t.hint.gender else Gender.UNKNOWN).id
             t.by = Seg.AI
         }
