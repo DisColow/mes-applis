@@ -131,6 +131,20 @@ class DialogueTest {
         assertEquals("In nineteen eighty-four, mister Smith", Spoken.of("In 1984, Mr. Smith", "en"))
     }
 
+    @Test fun `prononciation des chiffres et des signes`() {
+        for ((a, b) in listOf(
+            "Il gara son 4x4." to "Il gara son quatre-quatre.", "un vieux 4×4 rouge" to "un vieux quatre-quatre rouge", "deux 4 X 4" to "deux quatre-quatre",
+            "une planche de 3 x 5 m" to "une planche de trois par cinq mètres", "un mur de 2,5x4 m" to "un mur de deux virgule cinq par quatre mètres", "10x plus" to "dix fois plus",
+            "à 130 km/h" to "à cent trente kilomètres-heure", "1 km plus loin" to "un kilomètre plus loin", "1,80 m de haut" to "un mètre quatre-vingts de haut", "21 m² au sol" to "vingt et un mètres carrés au sol",
+            "2 kg de pain, 1 min" to "deux kilos de pain, une minute", "il fait -5 °C" to "il fait moins cinq degrés Celsius", "à 180° !" to "à cent quatre-vingts degrés !",
+            "12,50 € pièce" to "douze euros cinquante pièce", "1 €" to "un euro", "3 000 000 €" to "trois millions d'euros", "20 $" to "vingt dollars", "1 £" to "une livre",
+            "le 14/07/1789" to "le quatorze juillet mille sept cent quatre-vingt-neuf", "le 01/03/2024" to "le premier mars deux mille vingt-quatre", "1/2 heure" to "une demi heure", "3/4 du chemin" to "trois quarts du chemin", "18/20" to "dix-huit sur vingt",
+            "au 06 12 34 56 78." to "au zéro six, douze, trente-quatre, cinquante-six, soixante-dix-huit.", "la guerre de 1914-1918" to "la guerre de mille neuf cent quatorze mille neuf cent dix-huit",
+            "l'A6, une 2CV et une PS5" to "l'A six, une deux chevaux et une PS cinq", "2 + 2 = 4" to "deux plus deux égale quatre", "la SNCF et le GARAGE" to "la SNCF et le Garage",
+            "les 3 lits" to "les trois lits", "il a 3 s'il veut" to "il a trois s'il veut", "20 % des 1ers" to "vingt pour cent des premiers", "chapitre 4" to "chapitre quatre"))
+            assertEquals(b, Spoken.of(a, "fr"))
+    }
+
     @Test fun `phrases à dire`() {
         val p = paras(); val b = Book("b", "b", sessions = listOf(Session("s", 0, pages = listOf(Page("p", 1, paras = p)))))
         val c = Script.chunks(b)
