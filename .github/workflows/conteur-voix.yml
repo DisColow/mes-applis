@@ -1,0 +1,53 @@
+name: Conteur, voix naturelles
+
+# Convertit le modèle de voix (ZONOS3-Mini, Apache 2.0) pour l'appli, l'essaie sur un processeur ARM comme celui des
+# téléphones, et le publie dans une release à part, que l'appli télécharge.
+on:
+  push:
+    paths: [".github/workflows/conteur-voix.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  VERSION: conteur-voix-1
+
+jobs:
+  voix:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy onnx safetensors onnxruntime==1.28.0 "tokenizers<0.23"
+      - name: Modèles d'origine (versions figées)
+        run: |
+          Z=https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c
+          curl -sfL --retry 5 --retry-all-errors --retry-delay 60 -o mini.safetensors $Z/model.safetensors &
+          curl -sfL --retry 5 --retry-all-errors --retry-delay 60 -o zac.safetensors https://huggingface.co/Zyphra/ZAC-1/resolve/3acf2d66a636d03881d23115ddf05c20b02ae2d8/model.safetensors &
+          wait
+          mkdir voix && curl -sfL --retry 5 --retry-all-errors --retry-delay 60 -o voix/tokenizer.json $Z/tokenizer.json
+          ls -la *.safetensors voix
+      - name: Conversion
+        run: python conteur/outils/voix_ia.py mini.safetensors zac.safetensors voix
+      - name: Essai
+        run: |
+          lscpu | grep -i "model name\|flags" | cut -c1-300
+          python conteur/outils/voix_essai.py voix conteur/app/src/main/assets/voix-naturelles.bin "Il fallut près de trois heures pour redescendre jusqu'au village, où l'on n'attendait plus personne." essai.wav
+          python - <<'P'
+          import sys, json, collections, numpy as np, onnxruntime as ort
+          for threads in (1, 2, 4):
+              o = ort.SessionOptions(); o.intra_op_num_threads = threads; o.enable_profiling = True
+              s = ort.InferenceSession('voix/pas.onnx', o)
+              st = dict(conv=np.zeros((9, 1536, 3), 'f'), memoire=np.zeros((9, 4, 128, 128), 'f'), cles=np.zeros((2, 4, 0, 32), 'f'), valeurs=np.zeros((2, 4, 0, 32), 'f'))
+              for i in range(40):
+                  h, *n = s.run(None, dict(sorte=np.array([0]), jeton=np.array([100 + i]), voix=np.ones((1, 192), 'f'), trame=np.full(10, 5), position=np.array([i]), **st)); st = dict(zip(st, n))
+              d = collections.Counter()
+              for e in json.load(open(s.end_profiling())):
+                  if e.get('cat') == 'Node' and e['name'].endswith('kernel_time'): d[e['args']['op_name']] += e['dur'] / 40000
+              print(threads, 'fil(s), ms par pas', round(sum(d.values()), 1), [(k, round(v, 1)) for k, v in d.most_common(9)])
+          P
+      - uses: actions/upload-artifact@v4
+        with: { name: essai, path: essai.wav }
