@@ -1,0 +1,116 @@
+package com.discolow.conteur
+
+import com.discolow.conteur.data.*
+import com.discolow.conteur.text.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class DialogueTest {
+    private fun cut(s: String) = Dialogue().split(s).map { (if (it.dialogue) "D:" else "N:") + it.text.trim() }
+
+    @Test fun incises() {
+        assertEquals(listOf("D:— Il rentrera,", "N:répondit Mme Kerbrat en essuyant un verre.", "D:Il rentre toujours."), cut("— Il rentrera, répondit Mme Kerbrat en essuyant un verre. Il rentre toujours."))
+        assertEquals(listOf("D:— Fermez !", "N:cria-t-il.", "D:Fermez vite, elle me suit !"), cut("— Fermez ! cria-t-il. Fermez vite, elle me suit !"))
+        assertEquals(listOf("D:— Bonjour,", "N:dit-il en souriant,", "D:comment allez-vous ?"), cut("— Bonjour, dit-il en souriant, comment allez-vous ?"))
+        assertEquals(listOf("D:« Qui donc ? »", "N:souffla Mme Kerbrat."), cut("« Qui donc ? » souffla Mme Kerbrat."))
+        assertEquals(listOf("N:Il parlait du « progrès » avec dédain."), cut("Il parlait du « progrès » avec dédain."))
+        assertEquals(listOf("D:— Salut.", "D:— Bonsoir."), cut("— Salut. — Bonsoir."))
+        assertEquals(listOf("D:“Come in,”", "N:said Mary.", "D:“Quickly!”"), cut("“Come in,” said Mary. “Quickly!”"))
+        assertEquals(listOf("D:— C'est loin ?", "N:demanda M. Dupont."), cut("— C'est loin ? demanda M. Dupont."))
+    }
+
+    @Test fun `dialogue sur plusieurs paragraphes`() {
+        val d = Dialogue()
+        assertTrue(d.split("« Je me souviens de tout.").single().dialogue)
+        assertEquals(listOf(true, false), d.split("La mer était noire. » Il se tut.").map { it.dialogue })
+        assertFalse(d.split("Le vent tomba.").single().dialogue)
+    }
+
+    @Test fun interpelle() {
+        assertEquals(setOf("Morvan"), Dialogue.addressed("— Taisez-vous, Morvan ! Vous allez effrayer la petite."))
+        assertEquals(emptySet<String>(), Dialogue.addressed("— Fermez vite, elle me suit !"))
+    }
+
+    private fun paras() = resource("livre.txt").trim().split("\n\n").mapIndexed { i, s -> Para(listOf(Seg(s)), title = i < 2) }
+    private val truth = listOf("elise", "kerbrat", "morvan", "kerbrat", "morvan", "elise", "morvan", "jonas", "kerbrat", "jonas", "morvan", "elise", "morvan")
+
+    private fun check(cast: Cast, sp: Speakers): Int {
+        assertEquals(truth.size, sp.turns.size)
+        val got = sp.turns.map { cast.byId(it.who)?.name ?: "?" }
+        println(got.zip(sp.turns.map { it.by }))
+        println(cast.list.joinToString("\n") { "${it.name} (${it.aliases}) ${it.gender} ${it.age} ${it.trait}" })
+        return truth.zip(got).count { (t, g) -> t in Cast.plain(g) }
+    }
+
+    @Test fun `sans IA, les règles trouvent l'essentiel et ne se trompent pas`() {
+        val cast = Cast(emptyList()); val sp = Speakers(cast); val p = paras()
+        sp.load(p); sp.written(); sp.alternate()
+        val ok = check(cast, sp)
+        val wrong = sp.turns.withIndex().count { (i, t) -> t.who != null && truth[i] !in Cast.plain(cast.byId(t.who)!!.name) }
+        assertTrue("$ok justes, $wrong faux", ok >= 8 && wrong <= 1)
+        assertEquals(p.map { it.text }, sp.result(p).map { it.text })
+    }
+
+    @Test fun `réponse de l'IA, avec garde-fous`() = runBlocking {
+        val cast = Cast(emptyList()); val sp = Speakers(cast); val p = paras()
+        sp.load(p); sp.written()
+        // L'IA attribue « Taisez-vous, Morvan ! » à Morvan : refusé.
+        sp.withAi({ _, prompt, _ -> assertTrue("[2 = Mme Kerbrat]" in prompt)
+            (1..13).joinToString("\n") { "$it = " + if (it == 4) "Morvan" else truth[it - 1].replaceFirstChar { c -> c.uppercase() } } + "\nPERSO Élise | femme | enfant | curieuse\nPERSO Morvan | homme | âgé | taciturne" })
+        sp.alternate()
+        val ok = check(cast, sp)
+        assertTrue("$ok", ok >= 12)
+        assertEquals(Age.CHILD, cast.find("Élise")!!.age)
+        assertEquals(1, cast.list.count { "Morvan" in it.name })
+    }
+
+    @Test fun `le choix fait à la main est gardé`() {
+        val cast = Cast(listOf(Character("x", "Yves")))
+        val sp = Speakers(cast)
+        val p = listOf(Para(listOf(Seg("— Bonjour.", true, "x", Seg.MANUAL))), Para(listOf(Seg("— Salut, dit Anna."))))
+        sp.load(p); sp.written(); sp.alternate()
+        assertEquals("x", sp.result(p)[0].segs[0].who)
+    }
+
+    @Test fun `réplique à cheval sur deux pages`() {
+        val cast = Cast(emptyList()); val sp = Speakers(cast)
+        val p = listOf(Para(listOf(Seg("— Je partirai demain, dit Marie. Et toi, tu"))), Para(listOf(Seg("resteras ici.")), cont = true))
+        sp.load(p); sp.written()
+        val r = sp.result(p)
+        assertEquals("marie", r[1].segs.single().who); assertEquals(p.map { it.text }, r.map { it.text })
+    }
+
+    @Test fun distribution() {
+        val cs = listOf(Character("m", "Morvan", gender = Gender.M, age = Age.OLD), Character("e", "Élise", gender = Gender.F, age = Age.CHILD), Character("k", "Mme Kerbrat", gender = Gender.F), Character("j", "Jonas", gender = Gender.M, age = Age.YOUNG)) +
+            (1..40).map { Character("x$it", "X$it", gender = if (it % 2 == 0) Gender.F else Gender.M) }
+        val b = Casting.assign(Book("b", "b", characters = cs))
+        val v = b.characters.map { it.voice!! }
+        assertEquals("voix toutes différentes", v.size, v.distinct().size)
+        for (c in b.characters.take(4)) { println("${c.name} ${Casting.info(c.voice!!).label} ${c.voice}"); assertEquals(c.gender == Gender.F, Casting.info(c.voice!!).gender == Gender.F) }
+        assertEquals(b, Casting.assign(b))
+    }
+
+    @Test fun prononciation() {
+        fun fr(s: String) = Spoken.of(s, "fr")
+        assertEquals("Il est né en mille huit cent quarante-sept.", fr("Il est né en 1847."))
+        assertEquals("monsieur Dupont habite au numéro douze.", fr("M. Dupont habite au n° 12."))
+        assertEquals("Louis quatorze et le dix-neuvième siècle.", fr("Louis XIV et le XIXe siècle."))
+        assertEquals("Chapitre quatre", fr("CHAPITRE IV"))
+        assertEquals("à huit heures trente", fr("à 8 h 30"))
+        assertEquals("trois mille cinq cents hommes", fr("3 500 hommes"))
+        assertEquals("Bonjour,", fr("« Bonjour, »"))
+        assertEquals("soixante et onze, quatre-vingt-un, quatre-vingts, deux cents", listOf(71, 81, 80, 200).joinToString { Spoken.frNumber(it) })
+        assertEquals("", fr("* * *"))
+        assertEquals("In nineteen eighty-four, mister Smith", Spoken.of("In 1984, Mr. Smith", "en"))
+    }
+
+    @Test fun `phrases à dire`() {
+        val p = paras(); val b = Book("b", "b", sessions = listOf(Session("s", 0, pages = listOf(Page("p", 1, paras = p)))))
+        val c = Script.chunks(b)
+        assertTrue(c.all { it.text.isNotBlank() && it.to - it.from <= 260 })
+        for (x in c) assertEquals(x.text, p[x.para].text.substring(x.from, x.to).trim())
+        assertEquals(p.sumOf { it.text.count { ch -> ch.isLetter() } }, c.sumOf { it.text.count { ch -> ch.isLetter() } })
+        assertEquals(listOf("M. Dupont entra dans la grande salle vide.", "Il pleuvait depuis trois longues journées."), Script.sentences("M. Dupont entra dans la grande salle vide. Il pleuvait depuis trois longues journées.").map { (a, z) -> "M. Dupont entra dans la grande salle vide. Il pleuvait depuis trois longues journées.".substring(a, z).trim() })
+    }
+}

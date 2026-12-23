@@ -1,0 +1,184 @@
+package com.discolow.conteur.text
+
+import com.discolow.conteur.data.Gender
+import com.discolow.conteur.data.Seg
+
+/** Ce que le texte lui-même dit de celui qui parle : « dit Marie » (nom), « répondit-elle » (pronom), « grogna le vieil homme » (description). */
+data class Hint(val name: String? = null, val gender: Gender = Gender.UNKNOWN, val label: String? = null)
+
+/** Un bout de paragraphe pendant l'analyse. [turn] : numéro de la réplique (les morceaux coupés par une incise ont le même). */
+class Piece(val text: String, val dialogue: Boolean, val turn: Int, var hint: Hint? = null)
+
+/** Sépare ce que disent les personnages de ce que dit le narrateur. */
+class Dialogue {
+    private var turn = 0
+    /** Guillemet ouvert et pas encore refermé : le dialogue continue au paragraphe suivant. */
+    private var open = false
+
+    fun split(text: String, title: Boolean = false): List<Piece> {
+        if (title) { open = false; return listOf(Piece(text, false, 0)) }
+        val out = mutableListOf<Piece>()
+        val starts = DASH.find(text)?.range?.let { it.first == 0 } == true
+        if (starts) {
+            // « — Bonjour. — Salut. » : deux répliques dans le même paragraphe.
+            var from = 0
+            for (m in NEXT_TURN.findAll(text)) { speech(text.substring(from, m.range.last + 1), out); from = m.range.last + 1 }
+            var rest = text.substring(from)
+            val close = rest.indexOf('»')
+            if (open && close >= 0 && '«' !in rest.substring(0, close)) {
+                speech(rest.substring(0, close + 1), out); open = false
+                rest = rest.substring(close + 1)
+                if (rest.isNotBlank()) quotes(rest, out)
+            } else speech(rest, out)
+            return out
+        }
+        quotes(text, out)
+        return out
+    }
+
+    private fun quotes(text: String, out: MutableList<Piece>) {
+        var i = 0
+        if (open) {
+            val c = text.indexOfFirst { it == '»' || it == '”' }
+            val o = text.indexOfFirst { it == '«' || it == '“' }
+            when {
+                // Pas de guillemet fermant : la citation continue, sauf si elle dure sans doute par erreur de lecture.
+                c < 0 && o < 0 -> { open = false; out += Piece(text, false, 0); return }
+                c >= 0 && (o < 0 || c < o) -> { speech(text.substring(0, c + 1), out); open = false; i = c + 1 }
+                else -> open = false
+            }
+        }
+        val straight = text.count { it == '"' } % 2 == 0
+        while (i < text.length) {
+            val o = (i until text.length).firstOrNull { text[it] == '«' || text[it] == '“' || text[it] == '"' && straight }
+            if (o == null) { narr(text.substring(i), out); break }
+            val closing = when (text[o]) { '«' -> '»'; '“' -> '”'; else -> '"' }
+            val c = text.indexOf(closing, o + 1)
+            val inner = if (c < 0) text.substring(o + 1) else text.substring(o + 1, c)
+            val before = text.substring(i, o)
+            // Un mot entre guillemets au milieu d'une phrase n'est pas une réplique : « le fameux « progrès » ».
+            val word = c >= 0 && inner.trim().split(' ').size <= 4 && inner.trim().lastOrNull()?.let { it in ".!?…," } != true && before.trim().lastOrNull()?.let { it.isLetter() } == true
+            if (word) { narr(text.substring(i, c + 1), out); i = c + 1; continue }
+            if (before.isNotEmpty()) narr(before, out)
+            if (c < 0) { speech(text.substring(o), out); open = true; break }
+            speech(text.substring(o, c + 1), out)
+            i = c + 1
+            // « Qui donc ? » souffla Mme Kerbrat.
+            val after = text.substring(i)
+            INCISE.find(after)?.takeIf { after.substring(0, it.range.first).all { ch -> ch in " ,." } }?.let { m ->
+                out.lastOrNull { it.dialogue }?.hint = hint(m)
+            }
+            val lead = LEAD.find(before.trim())
+            if (lead != null && out.last { it.dialogue }.hint == null) out.last { it.dialogue }.hint = subject(lead.value)
+        }
+    }
+
+    private fun narr(s: String, out: MutableList<Piece>) {
+        val last = out.lastOrNull()
+        if (s.isBlank() && last != null || last != null && !last.dialogue && last.turn == 0) out[out.lastIndex] = Piece(last!!.text + s, last.dialogue, last.turn, last.hint)
+        else out += Piece(s, false, 0)
+    }
+
+    /** Une réplique, dont on détache les incises (« , dit-il en souriant, »). */
+    private fun speech(s: String, out: MutableList<Piece>) {
+        val t = ++turn
+        var from = 0
+        var h: Hint? = null
+        val pieces = mutableListOf<Piece>()
+        while (from < s.length) {
+            val m = INCISE.find(s, from)
+            if (m == null || m.range.first == 0) { pieces += Piece(s.substring(from), true, t); break }
+            // L'incise commence après la ponctuation : « Fermez ! cria-t-il ».
+            var a = m.range.first
+            while (a < s.length && s[a] in " ,!?….;—") a++
+            if (h == null) h = hint(m)
+            val end = inciseEnd(s, m.range.last + 1)
+            pieces += Piece(s.substring(from, a), true, t)
+            pieces += Piece(s.substring(a, end), false, t)
+            from = end
+        }
+        for (p in pieces) if (p.text.isNotEmpty()) { if (p.dialogue) p.hint = h; out += p }
+    }
+
+    /** Où s'arrête l'incise : au point, ou à la virgule qui rend la parole au personnage. */
+    private fun inciseEnd(s: String, from: Int): Int {
+        var i = from
+        while (i < s.length) {
+            when (s[i]) {
+                '.', '!', '?', '…' -> { if (!(s[i] == '.' && TITLE_BEFORE.containsMatchIn(s.substring(maxOf(0, i - 4), i)))) return skip(s, i + 1) }
+                ':', '—', '»', '”' -> return if (s[i] == ':') skip(s, i + 1) else i
+                ',' -> { val rest = s.substring(i + 1).trimStart(); if (!STAGE.containsMatchIn(rest)) return skip(s, i + 1) }
+            }
+            i++
+        }
+        return s.length
+    }
+
+    private fun skip(s: String, i: Int): Int { var k = i; while (k < s.length && s[k] == ' ') k++; return k }
+
+    private fun hint(m: MatchResult): Hint {
+        val pro = (m.groups["pro"] ?: m.groups["pro2"])?.value?.lowercase()
+        if (pro != null) return when (pro) { "il", "he" -> Hint(gender = Gender.M); "elle", "she" -> Hint(gender = Gender.F); "je", "i" -> Hint(label = "je"); else -> Hint() }
+        return subject((m.groups["suj"] ?: m.groups["suj2"] ?: m.groups["suj3"])?.value ?: "")
+    }
+
+    companion object {
+        private const val UP = "[A-ZÀÂÇÉÈÊËÎÏÔÛŒ]"
+        private const val TITLES = "(?:M\\.|MM\\.|Mr\\.?|Mrs\\.?|Ms\\.?|Miss|Mme|Mlle|Mgr|Dr\\.?|Me|Monsieur|Madame|Mademoiselle|Docteur|Maître|Lord|Lady|Sir|Sire|Père|Mère|Oncle|Tante|Uncle|Aunt|Captain)"
+        const val NAME = "(?:$TITLES\\s)?$UP[\\p{L}'’-]+(?:\\s(?:de |du |d'|des |le |la |von |of )?$UP[\\p{L}'’-]+){0,3}"
+
+        /** Verbes qui introduisent la parole : ceux en -er par leur radical, les autres en toutes formes. */
+        private const val STEMS = "demand|murmur|souffl|cri|s'écri|écri|ajout|répliqu|grogn|grommel|soupir|chuchot|hurl|balbuti|déclar|expliqu|continu|insist|protest|s'exclam|exclam|s'étonn|étonn|s'inquiét|inquiét|interrog|object|observ|remarqu|approuv|avou|assur|affirm|comment|confi|coup|marmonn|articul|ordonn|plaisant|précis|propos|rican|ripost|sanglot|tonn|tranch|vocifér|bougonn|ronchonn|rétorqu|s'esclaff|suppli|implor|bégay|chuint|siffl|questionn|constat|déplor|s'énerv|s'emport|s'impatient|s'indign|enchaîn|chanton|susurr|bafouill|glapi|clam|proclam|raill|moqu|nota|not|pens|song|lâch|jet|râl|pest|gliss|risqu|tent|hasard|conseill|recommand|invit|encourag|consol|rassur|salu|appel|parl|répét|révél|suggér|gueul|aboy|couin|minaud"
+        private const val FORMS = "dit|disait|dis|dirent|avait dit|a dit|fit|faisait|répond|répondit|répondait|répondis|répondirent|reprit|reprend|reprenait|lança|lance|lançait|poursuivit|poursuit|poursuivait|s'enquit|s'enquiert|enquit|conclut|concluait|admit|admet|acquiesça|acquiesce|annonça|annonce|commença|interrompit|interrompt|intervint|intervient|gronda|gronde|gémit|gémissait|jura|jure|maugréa|maugrée|promit|promet|rappela|rappelle|rugit|bredouilla|bredouille|renchérit|convint|convient|prévint|prévient|avertit|menaça|menace|reconnut|reconnaît|concéda|concède|souffre|sourit|rit|voulut savoir|appela|appelle|jeta|jette|s'exclama|coupa court"
+        private const val EN = "said|says|asked|asks|replied|answered|whispered|murmured|cried|shouted|exclaimed|muttered|added|continued|growled|sighed|yelled|screamed|snapped|repeated|insisted|agreed|remarked|observed|called|began|went on|laughed|groaned|grunted|demanded|declared|admitted|explained"
+        private const val VERB = "(?:(?:$STEMS)(?:a|e|ait|ent|èrent|aient|ai)|$FORMS)"
+        private const val PRE = "(?:me |m'|te |t'|lui |leur |se |nous |vous |y )?"
+        private const val AFTER_VERB = "(?: alors| enfin| soudain| aussitôt| doucement| simplement| calmement| encore| ensuite| à son tour| tristement| lentement| finalement| à voix basse| une voix de| en \\p{L}+ant)?"
+        private const val SUBJECT = "$NAME|(?:l'|le |la |les |un |une |mon |ma |son |sa |ce |cette |the |a |my |his |her )[\\p{L}'’-]+(?: [\\p{Ll}\\p{Lu}][\\p{L}'’-]+){0,2}"
+
+        val INCISE = Regex(
+            "(?:[,!?…;.—»”\"]\\s*|^\\s*)(?:$PRE$VERB(?:-t)?-(?<pro>il|elle|ils|elles|on|je)\\b" +
+                "|$PRE$VERB$AFTER_VERB (?<suj>$SUBJECT)" +
+                "|(?<pro2>he|she|I|they) (?:$EN)\\b|(?:$EN) (?<suj2>$NAME|the [\\p{L}]+(?: [\\p{L}]+)?)|(?<suj3>$NAME) (?:$EN)\\b)")
+
+        private val STAGE = Regex("^(?:en |tout en |d'un |d'une |d'un|avec |sans |le |la |les |l'|son |sa |ses |puis |comme |qui |une |un |à |au |tandis |alors |l'air |visiblement|soudain|presque|toujours|très )")
+        private val TITLE_BEFORE = Regex("\\b(?:M|MM|Mr|Mrs|Dr|St)$")
+        private val DASH = Regex("^\\s*[—–-]\\s*")
+        private val NEXT_TURN = Regex("[.!?…»]\\s(?=[—–]\\s?(?:$UP|«|…))")
+        /** « Marie se retourna : « … » » */
+        private val LEAD = Regex("(?:$NAME|\\b(?:Il|Elle|He|She)\\b)(?=[^.!?]*[:,]$)")
+
+        fun subject(raw: String): Hint {
+            val s = raw.trim().trimEnd('.', ',')
+            // « répondirent MM. Stuart, Fallentin et Ralph » : tout un groupe, pas quelqu'un.
+            if (s.startsWith("MM.")) return Hint(label = s)
+            when (s.lowercase()) { "" -> return Hint(); "il", "he" -> return Hint(gender = Gender.M); "elle", "she" -> return Hint(gender = Gender.F) }
+            val name = Regex(NAME).find(s)?.value
+            val g = genderOf(s)
+            // « l'aubergiste », « le vieil homme » : pas un nom, mais ça aide.
+            return if (name != null && s.startsWith(name)) Hint(name, g) else if (name != null) Hint(name, g, s) else Hint(null, g, s)
+        }
+
+        fun genderOf(s: String): Gender {
+            val l = s.lowercase()
+            return when {
+                Regex("^(mme|mlle|madame|mademoiselle|mrs|ms|miss|lady|la |une |ma |sa |cette |tante|mère|aunt|her )").containsMatchIn(l) -> Gender.F
+                Regex("^(m\\.|mr|monsieur|lord|sir|le |un |mon |son |ce |père|oncle|uncle|his )").containsMatchIn(l) -> Gender.M
+                else -> Gender.UNKNOWN
+            }
+        }
+
+        /** Ceux à qui on parle dans la réplique (« Taisez-vous, Morvan ! ») : ce ne sont pas eux qui parlent. */
+        fun addressed(quote: String): Set<String> {
+            val q = quote.trim().trimStart('—', '«', '“', '"', ' ')
+            return (Regex(",\\s($NAME)\\s?(?=[,.!?…»]|$)").findAll(q) + Regex("^(?:\\p{L}+\\s){0,1}?($NAME)\\s?[,!]").findAll(q)).map { it.groupValues[1] }.filterNot { NOT_NAME.containsMatchIn(it) }.toSet()
+        }
+        /** « Taisez-vous, », « Dis-moi, » : un verbe, pas un nom. */
+        private val NOT_NAME = Regex("-(?:vous|toi|moi|le|la|les|lui|nous|ce|tu|il|elle|on|je|y|en)$")
+
+        /** Ceux qui agissent dans le récit : « Morvan se leva », « Élise colla son nez ». */
+        fun actors(narration: String): List<String> = ACTOR.findAll(narration).map { it.groupValues[1] }.filter { a -> a.split(' ', '-').first().lowercase() !in NOT_ACTOR }.toList()
+        private val ACTOR = Regex("($NAME)(?:,[^,.]{3,60},)? (?:ne |n')?(?:se |s'|lui |leur |le |la |l'|les |en |y )?\\p{Ll}{1,}(?:a|it|ut|int|ait)(?![\\p{L}])")
+        private val NOT_ACTOR = setOf("il", "elle", "on", "ce", "cela", "ça", "qui", "tout", "rien", "le", "la", "un", "une", "personne", "chacun", "quand", "puis", "alors", "mais", "et", "dehors", "je", "j'ai", "c'était", "là", "qu'il", "son", "sa", "mon", "ma", "the", "he", "she", "it")
+    }
+}

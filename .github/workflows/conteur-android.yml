@@ -1,0 +1,100 @@
+name: Conteur APK
+
+# Teste l'appli (y compris de bout en bout dans un émulateur), compile l'APK et le publie dans une release GitHub.
+on:
+  push:
+    paths: ["conteur/**", ".github/workflows/conteur-android.yml"]
+  workflow_dispatch:
+    inputs:
+      ia:
+        description: "Essayer aussi l'IA locale dans l'émulateur (télécharge 2,5 Go, long)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: conteur-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: conteur
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      # Mise en page, vote entre images, correction, dialogues, prononciation.
+      - name: Tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Compilation de l'APK
+        run: ./gradlew --no-daemon assembleRelease
+      - run: cp app/build/outputs/apk/release/app-release.apk Conteur.apk && ls -la Conteur.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Conteur-apk, path: conteur/Conteur.apk }
+
+  # Une vraie vidéo de livre, du film à la voix, avec l'appli réduite par R8 comme dans la release.
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - name: Accélération matérielle pour l'émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Compilation
+        working-directory: conteur
+        run: ./gradlew --no-daemon -PessaiEmulateur assembleRelease assembleReleaseAndroidTest
+      - name: Essai dans l'émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: ${{ inputs.ia && '9000M' || '4096M' }}
+          disk-size: 9G
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash conteur/outils/essai_emulateur.sh ${{ inputs.ia && 'oui' || 'non' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: essai, path: essai }
+
+  release:
+    needs: [apk, essai]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v5
+        with: { name: Conteur-apk }
+      # Contenu de la release : le message du dernier commit qui a modifié l'appli, sans les signatures.
+      - name: Résumé de la release
+        run: |
+          echo "VERSION=$(grep -oP 'versionName = "\K[^"]+' conteur/app/build.gradle.kts)" >> "$GITHUB_ENV"
+          {
+            echo "## Contenu de cette version"
+            echo
+            git log -1 --format='**%s**%n%n%b' -- conteur | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by):'
+            echo
+            echo "---"
+            echo "Ouvrez **Conteur.apk** sur votre téléphone Android (10 ou plus, 64 bits) pour l'installer."
+            echo "Compilé depuis \`${{ github.ref_name }}\` @ ${{ github.sha }}."
+          } > release-notes.md
+          cat release-notes.md
+      - name: Publier une release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: conteur-v${{ env.VERSION }}-${{ github.run_number }}
+          name: Conteur ${{ env.VERSION }} (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          body_path: release-notes.md
+          files: Conteur.apk

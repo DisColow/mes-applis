@@ -1,0 +1,136 @@
+package com.discolow.conteur.text
+
+import com.discolow.conteur.data.Doubt
+import com.discolow.conteur.data.Para
+import com.discolow.conteur.data.Seg
+
+/**
+ * Corrige les mots mal lus. Les confusions classiques de l'OCR (« rn » pour « m », « l » pour « i »…) sont réglées
+ * avec le dictionnaire quand il n'y a qu'une solution évidente ; les autres mots restent « à deviner » par l'IA locale.
+ */
+class Corrector(private val lex: Lexicon) {
+
+    private class Cand(val word: String, val cost: Float)
+
+    /** Transforme les mots d'une page en paragraphes, avec la liste des mots douteux. */
+    fun paragraphs(tokens: List<Token>): List<Para> {
+        val groups = mutableListOf<MutableList<Token>>()
+        for (t in tokens) if (t.start || groups.isEmpty()) groups += mutableListOf(t) else groups.last() += t
+        return groups.mapIndexed { i, g ->
+            val doubts = mutableListOf<Doubt>()
+            val words = g.mapIndexed { k, t -> fix(t, k == 0 || g[k - 1].text.last() in ".!?…—«:", doubts) }
+            Para(listOf(Seg(typography(words.joinToString(" "), lex.lang))), g.any { it.title },
+                cont = i == 0 && !g.first().start && !g.any { it.title }, doubts = doubts)
+        }.filter { it.text.isNotBlank() }
+    }
+
+    private fun fix(t: Token, sentenceStart: Boolean, doubts: MutableList<Doubt>): String {
+        val range = Lexicon.coreRange(t.text) ?: return t.text
+        val core = t.text.substring(range)
+        if (!t.doubtful && lex.known(core)) return t.text
+        if (lex.known(core)) { doubts += Doubt(core, core, listOf(core) + candidates(core).map { it.word }.take(3)); return t.text }
+        // Un nom propre : majuscule au milieu d'une phrase, ou déjà croisé ailleurs dans le livre.
+        val capital = core.first().isUpperCase() && core.drop(1).none { it.isUpperCase() || it.isDigit() }
+        if (capital && core.length > 2 && (!sentenceStart || lex.seen(core) >= 2)) return t.text
+        if (lex.seen(core) >= 4) return t.text
+
+        val cs = candidates(core)
+        val best = cs.firstOrNull()
+        val clear = best != null && best.cost < 0.75f && (cs.size == 1 || cs[1].cost - best.cost > 0.22f)
+        val word = if (best != null && (clear || best.cost < 1f)) recase(core, best.word) else core
+        if (!clear) doubts += Doubt(core, word, cs.take(4).map { recase(core, it.word) })
+        return t.text.replaceRange(range, word)
+    }
+
+    /** Les mots du dictionnaire les plus proches de ce qui a été lu, du plus au moins probable. */
+    private fun candidates(core: String): List<Cand> {
+        val w = Lexicon.norm(core)
+        val apo = w.indexOf('\'')
+        if (apo in 1..5) return candidates(core.substring(apo + 1)).map { Cand(core.substring(0, apo + 1).lowercase() + it.word, it.cost) }
+        if (w.length > 30) return emptyList()
+        val found = HashMap<String, Float>()
+        fun offer(s: String, cost: Float) {
+            if (s == w || s.length < 2 && s !in "aàyô") return
+            if (lex.has(s)) {
+                val c = cost - 0.05f * lex.freq(s) - if (lex.seen(s) > 0) 0.1f else 0f
+                if (c < (found[s] ?: Float.MAX_VALUE)) found[s] = c
+            }
+        }
+        val once = confuse(w)
+        for (s in once) offer(s, 0.45f)
+        if (w.length <= 16) for (s in once.take(60)) for (s2 in confuse(s)) offer(s2, 0.85f)
+        for (i in 0..w.length) {
+            if (i < w.length) offer(w.removeRange(i, i + 1), 1f)
+            for (c in LETTERS) {
+                offer(w.substring(0, i) + c + w.substring(i), 1f)
+                if (i < w.length) offer(w.substring(0, i) + c + w.substring(i + 1), 1.05f)
+            }
+        }
+        val out = found.map { Cand(it.key, it.value) }.toMutableList()
+        // Deux mots collés.
+        for (i in 1 until w.length) {
+            val a = w.substring(0, i); val b = w.substring(i)
+            if (ok(a) && ok(b)) out += Cand("$a $b", 0.95f - 0.05f * minOf(lex.freq(a), lex.freq(b)))
+        }
+        return out.sortedBy { it.cost }.take(6)
+    }
+
+    private fun ok(s: String) = if (s.length == 1) s in "aày" else lex.freq(s) >= 4
+
+    private fun confuse(w: String): Set<String> {
+        val out = LinkedHashSet<String>()
+        for ((a, b) in PAIRS) {
+            var i = w.indexOf(a)
+            while (i >= 0) { out += w.substring(0, i) + b + w.substring(i + a.length); i = w.indexOf(a, i + 1) }
+        }
+        return out
+    }
+
+    companion object {
+        private const val LETTERS = "abcdefghijklmnopqrstuvwxyzàâçèéêëîïôùûü"
+        private val PAIRS: List<Pair<String, String>> = buildList {
+            for ((a, b) in listOf("rn" to "m", "nn" to "m", "ni" to "m", "in" to "m", "ii" to "u", "ii" to "n", "il" to "u", "ll" to "u", "li" to "h", "cl" to "d", "vv" to "w",
+                "l" to "i", "l" to "t", "i" to "t", "f" to "t", "u" to "n", "c" to "e", "c" to "o", "e" to "o", "a" to "o", "h" to "b", "q" to "g", "y" to "v", "r" to "t",
+                "é" to "e", "è" to "e", "ê" to "e", "é" to "è", "é" to "ê", "à" to "a", "â" to "a", "à" to "â", "î" to "i", "ï" to "i", "î" to "ï", "ô" to "o", "û" to "u", "ù" to "u", "ç" to "c",
+                "0" to "o", "1" to "l", "1" to "i", "5" to "s", "8" to "b", "6" to "é", "9" to "g", "!" to "l", "!" to "i", "|" to "l", "|" to "i", "ß" to "b", "$" to "s")) {
+                add(a to b); add(b to a)
+            }
+        }
+
+        fun recase(model: String, w: String) = when {
+            model.length > 1 && model.all { !it.isLetter() || it.isUpperCase() } -> w.uppercase()
+            model.firstOrNull { it.isLetter() }?.isUpperCase() == true -> w.replaceFirstChar { it.uppercase() }
+            else -> w
+        }
+
+        /** Espaces et signes comme dans un livre imprimé. */
+        fun typography(s: String, lang: String): String {
+            var t = s.replace(Regex("\\s+"), " ").replace(Regex("^[-–_]\\s?(?=\\p{Lu})"), "— ").replace(Regex("^—\\s*"), "— ")
+                .replace("…", "...").replace(Regex("\\.{2,}"), "…").replace(Regex("\\s+([,.…)\\]])"), "$1").replace(Regex("([(\\[])\\s+"), "$1")
+                .replace(Regex("(?<=\\p{L})\\s?'\\s?(?=\\p{L})"), "'")
+            t = if (lang == "fr") t.replace(Regex("\\s*([!?;:»]+)(?=\\s|$|[,.…)])")) { m -> m.value.trim().map { " $it" }.joinToString("").replace("! ?", "!?").replace("? !", "?!").replace("! !", "!!").replace("? ?", "??") }
+                .replace(Regex("«\\s*"), "« ")
+            else t.replace(Regex("\\s+([!?;:»])"), "$1").replace(Regex("«\\s+"), "«")
+            return t.trim()
+        }
+
+        /** Remplace [old] par [new] (mot entier) dans un paragraphe, sans toucher au découpage des voix. */
+        fun replace(p: Para, old: String, new: String): Para {
+            if (old == new) return p
+            val re = Regex("(?<![\\p{L}\\d])" + Regex.escape(old) + "(?![\\p{L}\\d])")
+            var done = false
+            return p.copy(segs = p.segs.map { s ->
+                if (done || !re.containsMatchIn(s.text)) s else { done = true; s.copy(text = re.replaceFirst(s.text, Regex.escapeReplacement(new))) }
+            })
+        }
+
+        /** Un mot proposé par l'IA est-il crédible, vu ce qui a été lu ? */
+        fun plausible(raw: String, answer: String, choices: List<String>, lex: Lexicon): Boolean {
+            if (answer.isBlank() || answer.count { it == ' ' } > 1) return false
+            if (choices.any { it.equals(answer, true) }) return true
+            if (!answer.split(' ').all { lex.known(it) }) return false
+            val a = Lexicon.norm(raw); val b = Lexicon.norm(answer)
+            return Lexicon.distance(a, b) <= maxOf(1, maxOf(a.length, b.length) * 2 / 5)
+        }
+    }
+}

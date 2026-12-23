@@ -1,0 +1,193 @@
+package com.discolow.conteur.text
+
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Reconstruit les pages d'un livre ouvert à partir des lignes trouvées par l'OCR : redresse, sépare la page de gauche
+ * de celle de droite, remet les lignes dans l'ordre, retrouve les paragraphes, et met de côté le numéro de page.
+ */
+object Layout {
+
+    private class L(var words: List<OcrWord>) {
+        val l get() = words.first().l
+        val r get() = words.maxOf { it.r }
+        val t = words.minOf { it.t }
+        val b = words.maxOf { it.b }
+        val cy get() = (t + b) / 2
+        /** Hauteur médiane des mots : plus stable que celle de la ligne si elle est courbée. */
+        val h = median(words.map { it.b - it.t })
+        val text get() = words.joinToString(" ") { it.text }
+    }
+
+    fun pages(raw: List<OcrLine>, width: Int, height: Int): List<PageRead> {
+        val lines = raw.filter { it.words.isNotEmpty() }
+        if (lines.isEmpty()) return emptyList()
+        val angle = median(lines.filter { it.words.size >= 3 }.ifEmpty { lines }.map { it.angle })
+        val rad = Math.toRadians(-angle.toDouble())
+        val cx = width / 2f; val cy = height / 2f
+        val co = cos(rad).toFloat(); val si = sin(rad).toFloat()
+        fun turn(w: OcrWord): OcrWord {
+            if (abs(angle) < 0.3f) return w
+            val x = (w.l + w.r) / 2 - cx; val y = (w.t + w.b) / 2 - cy
+            val nx = x * co - y * si + cx; val ny = x * si + y * co + cy
+            // La boîte d'un mot penché est plus haute que le mot : on corrige avec l'angle.
+            val bw = w.r - w.l; val bh = w.b - w.t
+            val c = abs(co); val s = abs(si); val det = c * c - s * s
+            var ww = if (abs(det) > 0.2f) (bw * c - bh * s) / det else bw
+            var hh = if (abs(det) > 0.2f) (bh * c - bw * s) / det else bh
+            if (ww <= 0 || hh <= 0) { ww = bw; hh = bh }
+            return w.copy(l = nx - ww / 2, r = nx + ww / 2, t = ny - hh / 2, b = ny + hh / 2)
+        }
+        val origin = HashMap<OcrWord, OcrWord>()
+        val upright = lines.map { line -> L(line.words.map { w -> turn(w).also { origin[it] = w } }.sortedBy { it.l }) }
+        val h = median(upright.map { it.h })
+        val kept = upright.filter { it.h > 0.45f * h && it.h < 5f * h }.flatMap { split(it, h) }
+        if (kept.isEmpty()) return emptyList()
+
+        val gutter = gutter(kept, h)
+        val sides = if (gutter == null) listOf(Side.SINGLE to kept) else {
+            val left = kept.filter { (it.l + it.r) / 2 < gutter }
+            val right = kept.filter { (it.l + it.r) / 2 >= gutter }
+            val wl = spread(left); val wr = spread(right)
+            // Une page dont on ne voit qu'une bande est ignorée : elle sera lue quand elle sera entière.
+            when {
+                wl < 0.4f * wr -> listOf(Side.RIGHT to right)
+                wr < 0.4f * wl -> listOf(Side.LEFT to left)
+                else -> listOf(Side.LEFT to left, Side.RIGHT to right).filterNot { (_, s) -> cut(s, origin, width) }
+            }
+        }
+        return sides.mapNotNull { (side, ls) -> page(side, ls, h, origin) }
+    }
+
+    /** Largeur occupée par le texte (sans les extrêmes). */
+    private fun spread(ls: List<L>): Float {
+        if (ls.isEmpty()) return 0f
+        return quantile(ls.map { it.r }, 0.85f) - quantile(ls.map { it.l }, 0.15f)
+    }
+
+    /** La plupart des lignes sortent de l'image : page coupée. */
+    private fun cut(ls: List<L>, origin: Map<OcrWord, OcrWord>, width: Int): Boolean {
+        val m = width * 0.004f
+        return ls.size >= 4 && ls.count { l -> l.words.any { w -> origin.getValue(w).let { it.l <= m || it.r >= width - m } } } > ls.size / 2
+    }
+
+    /** Coupe une ligne que l'OCR a prolongée d'une page à l'autre, là où l'espace est anormalement grand. */
+    private fun split(line: L, h: Float): List<L> {
+        val out = mutableListOf<L>()
+        var from = 0
+        for (i in 1 until line.words.size) {
+            if (line.words[i].l - line.words[i - 1].r > 2.2f * h) { out += L(line.words.subList(from, i)); from = i }
+        }
+        out += L(line.words.subList(from, line.words.size))
+        return out
+    }
+
+    /** La position de la reliure entre deux pages, ou null si une seule page est visible. */
+    private fun gutter(ls: List<L>, h: Float): Float? {
+        val lo = ls.minOf { it.l }; val hi = ls.maxOf { it.r }
+        if (hi - lo < 20 * h || ls.size < 8) return null
+        var best: Float? = null; var bestScore = 0f
+        val step = h / 3
+        // Pour chaque position : combien de lignes la traversent, et la largeur du vide autour.
+        val n = ((hi - lo) / step).toInt() + 1
+        val cross = IntArray(n)
+        for (l in ls) for (i in maxOf(0, ((l.l - lo) / step).toInt() + 1)..minOf(n - 1, ((l.r - lo) / step).toInt())) cross[i]++
+        val tolerated = ls.size / 16
+        var i = 0
+        while (i < n) {
+            if (cross[i] > tolerated) { i++; continue }
+            var j = i
+            while (j < n && cross[j] <= tolerated) j++
+            val x = lo + (i + j) / 2f * step
+            val rel = (x - lo) / (hi - lo)
+            if (rel in 0.08f..0.92f && i > 0 && j < n) {
+                val left = ls.count { it.r <= x + h }; val right = ls.count { it.l >= x - h }
+                val gap = (j - i) * step
+                val score = gap * (1f - abs(rel - 0.5f))
+                if (left >= 3 && right >= 3 && gap >= 0.9f * h && score > bestScore) { best = x; bestScore = score }
+            }
+            i = j
+        }
+        return best
+    }
+
+    private fun page(side: Side, ls: List<L>, h: Float, origin: Map<OcrWord, OcrWord>): PageRead? {
+        // Morceaux d'une même ligne : recollés s'ils sont à la même hauteur.
+        val rows = mutableListOf<L>()
+        for (l in ls.sortedBy { it.cy }) {
+            val same = rows.lastOrNull { r -> abs(r.cy - l.cy) < 0.5f * h && (l.l >= r.r - 0.5f * h || l.r <= r.l + 0.5f * h) }
+            if (same != null) { rows.remove(same); rows += L((same.words + l.words).sortedBy { it.l }) } else rows += l
+        }
+        rows.sortBy { it.cy }
+        if (rows.isEmpty()) return null
+        val pitch = median(rows.zipWithNext { a, b -> b.cy - a.cy }).takeIf { rows.size > 2 } ?: (1.5f * h)
+
+        // Numéro de page et titre courant, en haut ou en bas.
+        var number: Int? = null
+        for (pick in listOf(rows.lastIndex, 0)) {
+            val row = rows.getOrNull(pick) ?: continue
+            if (rows.size < 3) break
+            val (n, alone) = pageNumber(row.text) ?: continue
+            val gap = if (pick == 0) rows[1].cy - row.cy else row.cy - rows[pick - 1].cy
+            if (alone || (row.words.size <= 9 && (gap > 1.25f * pitch || caps(row.text)))) {
+                if (number == null) number = n
+                rows.removeAt(pick)
+            }
+        }
+        if (rows.isEmpty()) return null
+
+        val left = rows.map { it.l }
+        val right = quantile(rows.map { it.r }, 0.75f)
+        val width = right - quantile(left, 0.25f)
+        var titled = false
+        val out = rows.mapIndexed { i, row ->
+            val text = row.text
+            val near = left.subList(maxOf(0, i - 6), minOf(left.size, i + 7))
+            val margin = quantile(near, 0.2f)
+            val indent = row.l - margin
+            val prev = rows.getOrNull(i - 1)
+            val gapUp = if (prev == null) Float.MAX_VALUE else row.cy - prev.cy
+            val gapDown = rows.getOrNull(i + 1)?.let { it.cy - row.cy } ?: Float.MAX_VALUE
+            val short = (row.r - row.l) < 0.75f * width
+            val centered = indent > 1.5f * h && abs((row.l - margin) - (right - row.r)) < 0.18f * width
+            val title = !dash(text) && row.words.size <= 10 && short && (
+                CHAPTER.containsMatchIn(text) ||
+                (centered || row.h > 1.35f * h) && !text.trimEnd().endsWith(",") &&
+                    (row.h > 1.25f * h || caps(text) || centered && titled || gapUp > 1.5f * pitch && gapDown > 1.4f * pitch))
+            titled = title
+            val prevEnds = prev != null && ENDS.containsMatchIn(prev.text) && prev.r < right - 0.12f * width
+            val start = title || dash(text) || gapUp > 1.6f * pitch || indent > 0.9f * h && prev != null && prev.l - row.l < -0.6f * h ||
+                indent > 0.9f * h && prev != null && ENDS.containsMatchIn(prev.text) || prevEnds
+            PageLine(row.words, start && (i > 0 || title || dash(text) || indent > 0.9f * h), title)
+        }
+        // Une ligne qui suit un titre commence un paragraphe.
+        val fixed = out.mapIndexed { i, l -> if (i > 0 && out[i - 1].title && !l.start) l.copy(start = true) else l }
+        val o = ls.flatMap { it.words }.map { origin.getValue(it) }
+        return PageRead(side, fixed, number, floatArrayOf(o.minOf { it.l }, o.minOf { it.t }, o.maxOf { it.r }, o.maxOf { it.b }))
+    }
+
+    private val CHAPTER = Regex("^(chapitre|chapter|prologue|[ée]pilogue|partie|livre)\\b.{0,24}$", RegexOption.IGNORE_CASE)
+    private val ENDS = Regex("[.!?…»:”\"]\\s*$")
+    fun dash(s: String) = s.trimStart().let { it.startsWith("—") || it.startsWith("–") || it.startsWith("- ") || it.startsWith("-") && it.length > 1 && it[1].isUpperCase() }
+    private fun caps(s: String) = s.count { it.isUpperCase() } > 0.7f * s.count { it.isLetter() } && s.count { it.isLetter() } > 3
+
+    /** Le numéro contenu dans une ligne d'en-tête ou de pied, et s'il y est seul. */
+    fun pageNumber(s: String): Pair<Int, Boolean>? {
+        val t = s.trim().trim('-', '—', '–', '.', '•', '*', ' ', '|', '[', ']')
+        // Un « l » ou un « O » lus à la place de 1 ou 0.
+        val digits = t.replace('l', '1').replace('I', '1').replace('O', '0').replace('o', '0')
+        if (t.any { it.isDigit() } && Regex("\\d{1,4}").matches(digits)) return digits.toInt() to true
+        Regex("^(\\d{1,4})\\s+\\D+$").find(t)?.let { return it.groupValues[1].toInt() to false }
+        Regex("^\\D+\\s(\\d{1,4})$").find(t)?.let { return it.groupValues[1].toInt() to false }
+        return null
+    }
+
+    fun median(v: List<Float>) = quantile(v, 0.5f)
+    fun quantile(v: List<Float>, q: Float): Float {
+        if (v.isEmpty()) return 0f
+        val s = v.sorted()
+        return s[((s.size - 1) * q).toInt()]
+    }
+}

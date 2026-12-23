@@ -1,0 +1,18 @@
+"""Fabrique app/src/main/assets/{fr,en}.dic.gz : « mot<TAB>fréquence de 0 à 9 », trié.
+Sources : an-array-of-french-words / an-array-of-english-words (npm, licence MIT) et FrequencyWords
+(hermitdave, contenu CC-BY-SA 4.0). Usage : dictionnaire.py liste.json frequences.txt sortie.gz"""
+import gzip, json, math, re, sys
+mots = {w.lower().replace("œ", "oe").replace("æ", "ae") for w in json.load(open(sys.argv[1]))}
+freq = {}
+for l in open(sys.argv[2], encoding="utf-8"):
+    w, n = l.rsplit(" ", 1)
+    freq[w.replace("œ", "oe")] = int(n)
+haut = max(freq.values())
+def note(w):
+    return max(1, round(9 + math.log10(freq[w] / haut) * 1.4)) if w in freq else 0
+# Un mot très fréquent absent de la liste (prénom, mot courant) est gardé ; les fautes rares des sous-titres, non.
+extra = {w for w, n in freq.items() if n > 2000 and re.fullmatch(r"[a-zà-öø-ÿ]{2,}(-[a-zà-öø-ÿ]+)*", w)}
+with gzip.GzipFile(sys.argv[3], "wb", 9, mtime=0) as f:
+    for w in sorted(mots | extra | {"à", "y", "a", "ô"} | ({"i"} if "/en" in sys.argv[2] else set())):
+        f.write(f"{w}\t{note(w)}\n".encode() if note(w) else f"{w}\n".encode())
+print(len(mots | extra), "mots")

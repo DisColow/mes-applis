@@ -1,0 +1,120 @@
+# Conteur
+
+**Conteur lit tes livres papier à voix haute.** Tu filmes le livre en tournant les pages, tu donnes la vidéo à l'appli,
+et elle retrouve le texte, comprend qui parle et te le lit, avec un narrateur et une voix différente pour chaque personnage.
+
+Tout se passe dans le téléphone : ni la vidéo, ni les pages, ni le texte ne sont envoyés sur internet.
+
+📥 **[Télécharger Conteur.apk](https://github.com/DisColow/mes-applis/releases?q=conteur&expanded=true)**
+(la release la plus récente est en haut, le fichier est dans « Assets »). Android 10 ou plus, 64 bits.
+
+## Captures
+
+| Bibliothèque | Un livre et ses vidéos | Écoute |
+|---|---|---|
+| ![Bibliothèque](docs/bibliotheque.png) | ![Livre](docs/livre.png) | ![Écoute](docs/lecteur.png) |
+
+| Personnages | Choix de la voix | Correction d'un passage |
+|---|---|---|
+| ![Personnages](docs/personnages.png) | ![Fiche d'un personnage](docs/personnage.png) | ![Correction](docs/corriger.png) |
+
+| Options de lecture | Thème sombre | Réglages |
+|---|---|---|
+| ![Options](docs/options.png) | ![Thème sombre](docs/lecteur_sombre.png) | ![Réglages](docs/reglages.png) |
+
+| Notification pendant la lecture d'une vidéo | Notification pendant l'écoute |
+|---|---|
+| ![Notification de lecture de vidéo](docs/notification_video.png) | ![Notification d'écoute](docs/notification_lecture.png) |
+
+Les livres et les personnages de ces captures sont des exemples.
+
+## Installation
+
+1. Ouvre **Conteur.apk** sur le téléphone et installe-le (accepte les « sources inconnues » si Android le demande).
+2. Ouvre **Réglages** (la roue, en haut de la bibliothèque) et télécharge :
+   - **Les voix de Conteur** (145 Mo). Sans elles, c'est la voix du téléphone qui lit, et les personnages se ressemblent ;
+   - un modèle d'**IA locale**, facultatif : **Gemma 4 E2B** (2,5 Go, conseillé, 6 Go de mémoire ou plus) ou **E4B**
+     (3,5 Go, plus fin mais plus lent, pour les téléphones de 12 Go). Un seul suffit.
+
+   Prends le Wi-Fi. Le téléchargement continue écran éteint, se met en pause et reprend où il en était. Ensuite, l'appli marche hors ligne.
+3. Accepte les **notifications** quand l'appli le demande : elles montrent l'avancement et les commandes d'écoute.
+
+Aucun compte, aucune clé et aucune autre autorisation ne sont nécessaires.
+
+## Utilisation
+
+### Filmer
+
+- Pose le livre à plat, dans une lumière vive et sans reflet.
+- Tiens le téléphone au-dessus, **en largeur**, pour que les deux pages remplissent l'image.
+- Reste **une à deux secondes sur chaque double page**, doigts hors du texte, puis tourne.
+- Garde les **numéros de page** visibles : ils servent à ranger les pages et à repérer les oublis.
+
+### Un livre, plusieurs vidéos
+
+1. Touche **Nouveau livre**, donne son titre et sa langue (français ou anglais).
+2. Dans le livre, touche **Filmer la suite**, ou choisis une vidéo de la galerie. Tu peux aussi partager une vidéo vers
+   Conteur depuis une autre appli.
+3. L'appli travaille en arrière-plan : elle lit les pages, corrige les mots, puis cherche qui parle.
+4. Un autre jour, filme la suite dans le même livre. Les pages se rangent d'après leur numéro, les personnages gardent
+   leur voix, et une page déjà lue n'est pas ajoutée deux fois. Les **pages sautées** sont signalées : filme-les à part.
+
+### Écouter
+
+- Le texte défile et la phrase lue est surlignée. Touche une phrase pour reprendre à cet endroit.
+- Vitesse, taille du texte, **minuterie de sommeil**, et **Une seule voix** si tu préfères un narrateur unique.
+- L'écoute continue écran éteint, avec les commandes dans la notification et sur le casque. L'appli retient où tu en es.
+
+### Corriger
+
+- Les mots dont l'appli doute sont soulignés. **Appui long** sur un passage pour corriger le texte, voir la **photo de la
+  page**, ou dire **qui parle**.
+- Dans **Personnages**, écoute et change la voix de chacun, renomme-le, ou réunis deux fiches qui désignent la même
+  personne. Tes corrections ne sont jamais écrasées par l'IA.
+
+## Comment ça marche
+
+1. **Images** : l'appli garde les images les plus nettes de la vidéo, au moment où la page ne bouge pas.
+2. **OCR** (ML Kit, dans le téléphone) : chaque page est lue sur plusieurs images, redressée, les deux pages séparées, et
+   les lectures **votent** mot par mot. Un reflet ou un doigt sur une image est rattrapé par une autre.
+3. **Mots difficiles** : un dictionnaire corrige les confusions de lettres. S'il reste un doute, l'**IA locale** choisit
+   d'après la phrase. Ce qui reste incertain est souligné.
+4. **Qui parle** : d'abord ce que dit le texte (« murmura Yann »), puis l'IA locale pour le reste. Elle décrit aussi
+   chaque personnage (genre, âge, caractère) pour lui attribuer une voix qui lui va, différente des autres.
+5. **Voix** (Supertonic 3, dans le téléphone) : 30 timbres, dont la hauteur et le débit changent selon le personnage.
+
+## Limites connues
+
+- Le résultat dépend de la vidéo : flou, reflets, police très petite ou pages tournées trop vite donnent des mots faux ou
+  des pages manquantes.
+- Prévu pour les romans : les tableaux, BD, notes de bas de page et mises en page à plusieurs colonnes sont mal lus.
+  L'écriture manuscrite n'est pas prise en charge.
+- Livres en français ou en anglais seulement.
+- L'IA se trompe parfois de personnage. Sans IA, l'auteur de certaines répliques reste inconnu : elles sont lues par le
+  narrateur, d'un ton un peu plus haut.
+- Les voix de synthèse peuvent mal prononcer un nom propre ou un mot rare.
+- L'IA locale demande un téléphone récent, chauffe et vide la batterie : branche-le pour une longue vidéo.
+- Les livres ne sont pas sauvegardés ailleurs : désinstaller l'appli les efface.
+
+## Développement
+
+Kotlin, Jetpack Compose. JDK 17 et SDK Android 36.
+
+```bash
+cd conteur
+./gradlew testDebugUnitTest                 # mise en page, vote, correction, dialogues, prononciation
+./gradlew assembleRelease                   # app/build/outputs/apk/release/
+PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans app/build/captures
+```
+
+- **Essai complet** dans un émulateur (deux vidéos d'essai → pages → voix → écoute) :
+  `./gradlew -PessaiEmulateur assembleRelease assembleReleaseAndroidTest`, puis `bash conteur/outils/essai_emulateur.sh`
+  depuis la racine du dépôt.
+- `outils/video_essai.py` fabrique une vidéo de livre qu'on feuillette, `outils/dictionnaire.py` les dictionnaires.
+- `VraieIaTest` compare l'attribution des répliques avec un vrai modèle, lancé sur PC (variable `IA_CMD`).
+- Le workflow `.github/workflows/conteur-android.yml` lance les tests et l'essai dans l'émulateur, puis publie la release.
+- Clé de signature fixe : `app/conteur.keystore`.
+
+Voix : [Supertonic 3](https://huggingface.co/Supertone) avec [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+IA : [Gemma 4](https://huggingface.co/litert-community) avec LiteRT-LM. Fréquence des mots :
+[FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0).

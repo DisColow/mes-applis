@@ -1,0 +1,37 @@
+package com.discolow.conteur.data
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** Réglages, observables par l'interface. */
+class Settings(context: Context) {
+    private val p = context.getSharedPreferences("conteur", Context.MODE_PRIVATE)
+
+    private var _useAi by mutableStateOf(p.getBoolean("useAi", true))
+    var useAi: Boolean get() = _useAi; set(v) { _useAi = v; p.edit().putBoolean("useAi", v).apply() }
+
+    private var _model by mutableStateOf(p.getString("model", "e2b")!!)
+    var model: String get() = _model; set(v) { _model = v; p.edit().putString("model", v).apply() }
+
+    private var _speed by mutableFloatStateOf(p.getFloat("speed", 1f))
+    var speed: Float get() = _speed; set(v) { _speed = v; p.edit().putFloat("speed", v).apply() }
+
+    private var _fine by mutableStateOf(p.getBoolean("fine", true))
+    /** Voix plus soignée, plus longue à préparer. */
+    var fine: Boolean get() = _fine; set(v) { _fine = v; p.edit().putBoolean("fine", v).apply() }
+
+    private var _oneVoice by mutableStateOf(p.getBoolean("oneVoice", false))
+    /** Tout lire avec la voix du narrateur. */
+    var oneVoice: Boolean get() = _oneVoice; set(v) { _oneVoice = v; p.edit().putBoolean("oneVoice", v).apply() }
+
+    private var _textSize by mutableFloatStateOf(p.getFloat("textSize", 19f))
+    var textSize: Float get() = _textSize; set(v) { _textSize = v; p.edit().putFloat("textSize", v).apply() }
+
+    /** Où on en est dans chaque livre : page, paragraphe et position dans le paragraphe. */
+    fun position(book: String): Triple<String, Int, Int>? = p.getString("pos_$book", null)?.split('|')?.takeIf { it.size == 3 }?.let { Triple(it[0], it[1].toInt(), it[2].toInt()) }
+    fun position(book: String, page: String, para: Int, at: Int) = p.edit().putString("pos_$book", "$page|$para|$at").apply()
+    fun forget(book: String) = p.edit().remove("pos_$book").apply()
+}

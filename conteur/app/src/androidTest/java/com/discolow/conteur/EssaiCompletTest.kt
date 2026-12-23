@@ -1,0 +1,139 @@
+package com.discolow.conteur
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.discolow.conteur.ai.Packs
+import com.discolow.conteur.ai.ScanService
+import com.discolow.conteur.data.*
+import com.discolow.conteur.text.*
+import com.discolow.conteur.tts.*
+import com.discolow.conteur.ui.MainActivity
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import java.io.File
+
+/**
+ * L'appli de bout en bout, sur un vrai Android : deux vidéos d'essai (voir outils/video_essai.py), l'OCR, le regroupement
+ * dans un même livre, les vraies voix et la lecture. Range aussi des captures d'écran pour le README.
+ */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class EssaiCompletTest {
+    private val ins = InstrumentationRegistry.getInstrumentation()
+    private val c get() = ins.targetContext
+    private val id = "essai"
+
+    private fun say(s: String) { Log.i("ESSAI", s) }
+    private fun sh(cmd: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand(cmd)).use { it.readBytes().toString(Charsets.UTF_8) }
+    private fun wait(what: String, seconds: Int, ok: () -> Boolean) {
+        val end = System.currentTimeMillis() + seconds * 1000L
+        while (!ok()) { assertTrue("trop long : $what", System.currentTimeMillis() < end); Thread.sleep(250) }
+    }
+    private fun shot(name: String) {
+        Thread.sleep(1500)
+        val b = ins.uiAutomation.takeScreenshot() ?: return
+        File(c.getExternalFilesDir(null), "captures").apply { mkdirs() }.resolve("$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    private fun show(where: String, book: String = id) { c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(where, book)); Thread.sleep(1500) }
+    private fun asset(n: String) = File(c.cacheDir, n).also { f -> ins.context.assets.open(n).use { i -> f.outputStream().use { i.copyTo(it) } } }
+    private fun text(n: String) = ins.context.assets.open(n).reader().readText()
+    private fun words(s: String) = s.replace("—", " ").replace('’', '\'').split(Regex("\\s+")).map { Lexicon.norm(Lexicon.core(it)) }.filter { it.isNotEmpty() }
+
+    /** Nombre de mots faux, manquants ou en trop. */
+    private fun errors(want: List<String>, got: List<String>): Int {
+        var p = IntArray(got.size + 1) { it }; var q = IntArray(got.size + 1)
+        for (i in 1..want.size) { q[0] = i; for (j in 1..got.size) q[j] = minOf(p[j] + 1, q[j - 1] + 1, p[j - 1] + if (want[i - 1] == got[j - 1]) 0 else 1); val x = p; p = q; q = x }
+        return p[got.size]
+    }
+
+    @Before fun notifications() { sh("pm grant ${c.packageName} android.permission.POST_NOTIFICATIONS") }
+
+    private fun scan(video: String, reference: String): Session {
+        val t0 = System.currentTimeMillis()
+        ScanService.add(c, id, Uri.fromFile(asset(video)), video)
+        val sid = Library.get(id)!!.sessions.last().id
+        if (video == "verne.mp4") { wait("début", 60) { ScanService.progress.value?.let { it.part > 0.25f } == true }; shot("lecture_video"); sh("cmd statusbar expand-notifications"); shot("notification_video"); sh("cmd statusbar collapse") }
+        wait(video, 400) { Library.get(id)!!.sessions.first { it.id == sid }.stage in listOf(Stage.DONE, Stage.FAILED) }
+        val s = Library.get(id)!!.sessions.first { it.id == sid }
+        say("$video : ${s.stage} ${s.error} en ${(System.currentTimeMillis() - t0) / 1000} s, pages ${s.pages.map { it.number }}")
+        for (p in s.pages) for (x in p.paras) say((if (x.title) "# " else if (x.cont) "… " else "") + x.segs.joinToString("|") { (if (it.dialogue) "[${it.who}/${it.by}]" else "") + it.text } + if (x.doubts.isEmpty()) "" else "   DOUTES ${x.doubts}")
+        assertEquals(s.error, Stage.DONE, s.stage)
+        val want = words(text(reference)); val got = words(s.pages.joinToString(" ") { p -> p.paras.joinToString(" ") { it.text } })
+        val e = errors(want, got)
+        say("$video : $e mots faux sur ${want.size}")
+        assertTrue("$e mots faux sur ${want.size}", e <= want.size * 0.04)
+        val paras = s.pages.flatMap { it.paras }.count { !it.cont }
+        say("$video : $paras paragraphes pour ${text(reference).trim().split("\n\n").size}")
+        return s
+    }
+
+    @Test fun a_deux_videos_dans_un_livre() {
+        Library.books.value.forEach { Library.delete(it.id) }
+        App.settings.useAi = false
+        Library.add(Book(id, "Les Brumes de Port-Maudit", "Livre d'essai", "fr", System.currentTimeMillis()))
+        show("book")
+        // La suite d'abord, le début ensuite : l'appli doit remettre les pages dans l'ordre.
+        val b = scan("verne.mp4", "verne.txt")
+        val a = scan("livre.mp4", "livre.txt")
+        assertEquals(listOf(12, 13, 14), a.pages.map { it.number })
+        assertEquals((16..16 + b.pages.size - 1).toList(), b.pages.map { it.number })
+        val book = Library.get(id)!!
+        assertEquals(book.pages.mapNotNull { it.number }.sorted(), book.pages.mapNotNull { it.number })
+        assertEquals(listOf(15..15), book.missing())
+        assertTrue(book.pages.all { Library.image(id, it) != null })
+        say("personnages : " + book.characters.joinToString { "${it.name} ${it.gender} ${it.voice}" })
+        assertTrue(book.characters.any { "Kerbrat" in it.name } && book.characters.any { "Fogg" in it.name })
+        shot("livre")
+    }
+
+    @Test fun b_voix_et_lecture() {
+        if (!Packs.ready(c, Packs.VOICES)) { Packs.download(c, Packs.VOICES); wait("téléchargement des voix", 300) { Packs.error.value?.let { throw AssertionError(it.second) }; Packs.ready(c, Packs.VOICES) } }
+        val speech = Speech(c)
+        for (v in listOf(Voice(8), Voice(1, 1.14f, 1.05f), Voice(29, 0.95f, 0.9f))) {
+            val t0 = System.nanoTime()
+            val pcm = runBlocking { speech.say("Le vieux capitaine posa sa lanterne sur la table.", v, "fr", 1f) }
+            say("voix ${v.id} : %.1f s de son en %.1f s".format(pcm.seconds, (System.nanoTime() - t0) / 1e9))
+            assertTrue(pcm.seconds in 1.5f..8f && pcm.samples.any { kotlin.math.abs(it.toInt()) > 3000 })
+        }
+        runBlocking { speech.release() }
+        show("read")
+        ins.runOnMainSync { Player.open(Library.get(id)!!); Player.play() }
+        wait("lecture", 180) { Player.state.value.let { it.error?.let { e -> throw AssertionError(e) }; it.index >= 6 } }
+        say("lecture : phrase ${Player.state.value.index}, « ${Player.state.value.chunk?.text} »")
+        shot("ecoute")
+        sh("cmd statusbar expand-notifications"); shot("notification_lecture"); sh("cmd statusbar collapse")
+        ins.runOnMainSync { Player.pause() }
+        val at = Player.state.value.index
+        Thread.sleep(1500); assertEquals(at, Player.state.value.index); assertTrue(!Player.state.value.playing)
+    }
+
+    @Test fun c_ia_locale() {
+        if (InstrumentationRegistry.getArguments().getString("ia") != "oui") return
+        App.settings.useAi = true; App.settings.model = "e2b"
+        if (!Packs.ready(c, Packs.E2B)) { Packs.download(c, Packs.E2B); wait("téléchargement de l'IA", 900) { Packs.error.value?.let { throw AssertionError(it.second) }; Packs.ready(c, Packs.E2B) } }
+        val s = Library.get(id)!!.sessions.first { it.pages.first().number == 12 }
+        val t0 = System.currentTimeMillis()
+        ScanService.start(c, id, s.id)
+        wait("IA", 1500) { Library.get(id)!!.sessions.first { it.id == s.id }.let { it.aiDone || it.error != null && it.stage == Stage.DONE } }
+        val r = Library.get(id)!!.sessions.first { it.id == s.id }
+        say("IA : ${r.error} en ${(System.currentTimeMillis() - t0) / 1000} s")
+        for (p in r.pages) for (x in p.paras) for (g in x.segs) if (g.dialogue) say("${g.who} (${g.by}) : ${g.text}")
+        say("personnages : " + Library.get(id)!!.characters.joinToString { "${it.name} ${it.gender} ${it.age} ${it.trait} ${it.voice}" })
+        assertTrue(r.error, r.aiDone)
+    }
+
+    @Test fun d_captures() {
+        show("read"); shot("lecture")
+        c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)); shot("bibliotheque")
+    }
+}

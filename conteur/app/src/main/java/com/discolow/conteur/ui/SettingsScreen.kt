@@ -1,0 +1,74 @@
+package com.discolow.conteur.ui
+
+import android.app.ActivityManager
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.discolow.conteur.App
+import com.discolow.conteur.ai.*
+
+@Composable fun SettingsScreen(nav: Nav) {
+    val c = LocalContext.current
+    val set = App.settings
+    val ram = remember { ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem / 1e9 }
+    Scaffold(topBar = { Bar("Réglages", nav) }) { pad ->
+        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+            Section("Voix")
+            PackPanel(Packs.VOICES)
+            Toggle("Voix soignées", "Plus naturelles, un peu plus longues à préparer. Allégées d'elles-mêmes si le téléphone ne suit pas.", set.fine) { set.fine = it }
+            Section("IA locale")
+            Muted("Un modèle d'IA qui tourne dans ton téléphone, sans internet. Il devine les mots illisibles et cherche qui prononce chaque réplique. Un seul des deux suffit.", Modifier.padding(bottom = 10.dp))
+            Toggle("Utiliser l'IA locale", "Pendant la lecture d'une vidéo, si un modèle est installé.", set.useAi) { set.useAi = it }
+            if (ram < 5) Text("Ce téléphone a peu de mémoire : l'IA risque de ne pas démarrer. L'appli marche quand même sans elle.", Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            for (m in Packs.MODELS) { Spacer(Modifier.height(10.dp)); PackPanel(m, set.model == m.id) { set.model = m.id } }
+            Section("Vie privée")
+            Muted("Les vidéos, les photos des pages et les textes restent dans ton téléphone. Internet ne sert qu'à télécharger les voix et l'IA.")
+            Muted("Voix : Supertonic 3 (Supertone). IA : Gemma 4 (Google). Dictionnaire : listes de mots libres et FrequencyWords (CC BY-SA 4.0).", Modifier.padding(top = 16.dp))
+        }
+    }
+}
+
+@Composable private fun Toggle(title: String, sub: String, on: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title, style = MaterialTheme.typography.titleMedium); Muted(sub) }
+    Switch(on, set)
+}
+
+@Composable private fun PackPanel(p: Pack, chosen: Boolean? = null, onChoose: () -> Unit = {}) {
+    val c = LocalContext.current
+    val v by Packs.version.collectAsState()
+    val run by Packs.progress.collectAsState()
+    val err by Packs.error.collectAsState()
+    val ready = remember(v, run) { Packs.ready(c, p) }
+    val done = remember(v, run) { Packs.done(c, p) }
+    val notif = rememberNotificationAsk()
+    var del by remember { mutableStateOf(false) }
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Muted(if (ready) "Installé" else DownloadService.mo(p.size))
+        }
+        Muted(p.about, Modifier.padding(top = 4.dp, bottom = 8.dp))
+        val now = run?.takeIf { it.pack == p.id }
+        when {
+            now != null -> {
+                Progress({ now.done / now.total.toFloat() }, Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) { Muted(now.note ?: "${DownloadService.mo(now.done)} sur ${DownloadService.mo(now.total)}", Modifier.weight(1f)); TextButton({ Packs.pause(c) }) { Text("Pause") } }
+            }
+            ready -> Row {
+                if (chosen != null) FilterChip(chosen, onChoose, { Text(if (chosen) "Utilisé" else "Utiliser celui-ci") })
+                Spacer(Modifier.weight(1f)); TextButton({ del = true }) { Text("Supprimer") }
+            }
+            else -> {
+                err?.takeIf { it.first == p.id }?.let { Text("Échec : ${it.second}.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                FilledTonalButton({ notif(); onChoose(); Packs.download(c, p) }) { Text(if (done > 0) "Reprendre le téléchargement" else "Télécharger") }
+            }
+        }
+    }
+    if (del) Confirm("Supprimer « ${p.name} » ?", "Tu libères ${DownloadService.mo(p.size)}. Il faudra le télécharger de nouveau pour s'en resservir.", "Supprimer", { del = false }) { Packs.delete(c, p) }
+}

@@ -1,0 +1,113 @@
+package com.discolow.conteur.text
+
+/**
+ * Une même page est lue sur plusieurs images de la vidéo, et l'OCR ne fait pas les mêmes erreurs à chaque fois
+ * (reflet, flou, doigt…). On aligne ces lectures mot à mot et on garde, pour chaque mot, celle qui l'emporte.
+ */
+object Merger {
+
+    private class W(val text: String, val conf: Float, val start: Boolean, val title: Boolean, val end: Boolean, val known: Boolean) {
+        val key = Lexicon.norm(Lexicon.core(text))
+        val weight get() = (0.4f + if (conf > 0) conf else 0.6f) * if (known) 1.6f else 0.6f
+    }
+
+    /** Qualité d'une lecture : beaucoup de mots qui existent, peu de charabia. */
+    fun score(p: PageRead, lex: Lexicon): Float = p.words.sumOf { w -> if (lex.known(w.text)) 1.0 + w.conf * 0.3 else -0.6 }.toFloat()
+
+    fun merge(reads: List<PageRead>, lex: Lexicon): List<Token> {
+        val sorted = reads.sortedByDescending { score(it, lex) }.take(5).map { flat(it, lex) }
+        if (sorted.isEmpty()) return emptyList()
+        val base = sorted.first()
+        val votes = Array(base.size) { mutableListOf(base[it]) }
+        // Mots absents de la meilleure lecture, à insérer avant la position donnée.
+        val inserts = HashMap<Int, MutableList<List<W>>>()
+        for (other in sorted.drop(1)) {
+            var gap = mutableListOf<W>()
+            var at = 0
+            for ((i, j) in align(base, other)) {
+                if (i >= 0) {
+                    if (gap.isNotEmpty()) { inserts.getOrPut(at) { mutableListOf() } += gap; gap = mutableListOf() }
+                    at = i + 1
+                    if (j >= 0) votes[i] += other[j]
+                } else gap += other[j]
+            }
+            if (gap.isNotEmpty()) inserts.getOrPut(at) { mutableListOf() } += gap
+        }
+        val others = sorted.size - 1
+        val out = mutableListOf<Token>()
+        for (i in 0..base.size) {
+            inserts[i]?.let { cand ->
+                // Une ligne cachée par un doigt sur la meilleure image, mais visible sur les autres.
+                val best = cand.maxBy { g -> g.sumOf { if (it.known) 1.0 else -1.0 } }
+                val readable = best.count { it.known } >= 0.7f * best.size
+                if (readable && (cand.size * 2 > others || best.size >= 4 && cand.size >= 2)) best.forEach { out += Token(it.text, it.start, it.title, !it.known, it.end) }
+            }
+            if (i == base.size) break
+            val group = votes[i].groupBy { it.text }
+            val win = group.maxBy { (_, ws) -> ws.sumOf { it.weight.toDouble() } }
+            val w = win.value.first()
+            val doubtful = !w.known || w.conf in 0.01f..0.35f && win.value.size * 2 <= votes[i].size
+            out += Token(w.text, base[i].start, base[i].title, doubtful, base[i].end)
+        }
+        return hyphens(out, lex)
+    }
+
+    private fun flat(p: PageRead, lex: Lexicon) = p.lines.flatMap { l ->
+        l.words.mapIndexed { i, w -> W(clean(w.text), w.conf, l.start && i == 0, l.title, i == l.words.lastIndex, lex.known(w.text)) }
+    }.filter { it.text.isNotEmpty() }
+
+    /** Uniformise les signes que l'OCR écrit de plusieurs façons. */
+    fun clean(s: String) = s.replace("<<", "«").replace(">>", "»").replace("‹‹", "«").replace("››", "»").replace("...", "…")
+        .replace('’', '\'').replace('`', '\'').replace('‘', '\'').replace('–', '—').replace(",,", "«")
+        .replace(Regex("^(-|_|—)(?=\\p{Lu})"), "— ").let { if (it == "-" || it == "_") "—" else it }.trim()
+
+    private fun cost(a: W, b: W): Int {
+        if (a.key == b.key) return 0
+        val m = maxOf(a.key.length, b.key.length)
+        if (m == 0) return 0
+        val d = Lexicon.distance(a.key, b.key, m)
+        return if (d * 3 <= m) 3 else if (d * 2 <= m) 7 else 14
+    }
+
+    /** Alignement global de deux suites de mots : paires d'indices, -1 pour « rien en face ». */
+    private fun align(a: List<W>, b: List<W>): List<Pair<Int, Int>> {
+        val gap = 6
+        val n = a.size; val m = b.size
+        val d = Array(n + 1) { IntArray(m + 1) }
+        for (i in 0..n) d[i][0] = i * gap
+        for (j in 0..m) d[0][j] = j * gap
+        val c = Array(n) { i -> IntArray(m) { j -> cost(a[i], b[j]) } }
+        for (i in 1..n) for (j in 1..m) d[i][j] = minOf(d[i - 1][j - 1] + c[i - 1][j - 1], d[i - 1][j] + gap, d[i][j - 1] + gap)
+        val out = ArrayList<Pair<Int, Int>>()
+        var i = n; var j = m
+        while (i > 0 || j > 0) {
+            when {
+                i > 0 && j > 0 && d[i][j] == d[i - 1][j - 1] + c[i - 1][j - 1] -> out += --i to --j
+                i > 0 && d[i][j] == d[i - 1][j] + gap -> out += --i to -1
+                else -> out += -1 to --j
+            }
+        }
+        return out.asReversed()
+    }
+
+    /** Recolle les mots coupés en fin de ligne. */
+    fun hyphens(t: List<Token>, lex: Lexicon): List<Token> {
+        val out = mutableListOf<Token>()
+        var i = 0
+        while (i < t.size) {
+            val a = t[i]; val b = t.getOrNull(i + 1)
+            if (a.lineEnd && b != null && !b.start && a.text.length > 1 && a.text.last() in "-¬­" && a.text[a.text.length - 2].isLetter()) {
+                val joined = a.text.dropLast(1) + b.text
+                val kept = a.text.dropLast(1) + "-" + b.text
+                val text = when {
+                    lex.known(joined) -> joined
+                    lex.has(Lexicon.core(kept)) || lex.known(kept) -> kept
+                    else -> joined
+                }
+                out += Token(text, a.start, a.title, !lex.known(text), b.lineEnd)
+                i += 2
+            } else { out += a; i++ }
+        }
+        return out
+    }
+}
