@@ -110,7 +110,8 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans
 - **Essai complet** dans un émulateur (deux vidéos d'essai → pages → voix → écoute) :
   `./gradlew -PessaiEmulateur assembleRelease assembleReleaseAndroidTest`, puis `bash conteur/outils/essai_emulateur.sh`
   depuis la racine du dépôt.
-- `outils/video_essai.py` fabrique une vidéo de livre qu'on feuillette, `outils/dictionnaire.py` les dictionnaires.
+- `outils/video_essai.py` fabrique une vidéo de livre qu'on feuillette, `outils/hunspell.py` et `outils/dictionnaire.py` les dictionnaires.
+- `RejeuTest` rejoue sur PC ce que le vrai OCR a lu dans ces deux vidéos (`REJEU_VOIR=1` affiche le texte obtenu).
 - `VraieIaTest` compare l'attribution des répliques avec un vrai modèle, lancé sur PC (variable `IA_CMD`).
 - Le workflow `.github/workflows/conteur-android.yml` lance les tests et l'essai dans l'émulateur, puis publie la release.
 - `NOUVEAUTES.md` est le texte de la release : à mettre à jour avec la version.
@@ -118,4 +119,5 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans
 
 Voix : [Supertonic 3](https://huggingface.co/Supertone) avec [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 IA : [Gemma 4](https://huggingface.co/litert-community) avec LiteRT-LM. Fréquence des mots :
-[FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0).
+[FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0). Formes françaises :
+[Grammalecte](https://grammalecte.net/) (MPL 2.0).

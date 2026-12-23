@@ -1,8 +1,13 @@
 """Fabrique app/src/main/assets/{fr,en}.dicz : « mot<TAB>fréquence de 0 à 9 », trié.
 Sources : an-array-of-french-words / an-array-of-english-words (npm, licence MIT) et FrequencyWords
-(hermitdave, contenu CC-BY-SA 4.0). Usage : dictionnaire.py liste.json frequences.txt sortie.gz"""
+(hermitdave, contenu CC-BY-SA 4.0), et pour le français dictionary-fr (npm, Grammalecte, MPL 2.0) déplié par hunspell.py :
+la première liste ignore les verbes toujours pronominaux (s'écrier, s'évanouir…).
+Usage : dictionnaire.py liste.json frequences.txt sortie.dicz [hunspell.json]"""
 import gzip, json, math, re, sys
 mots = {w.lower().replace("œ", "oe").replace("æ", "ae") for w in json.load(open(sys.argv[1]))}
+if len(sys.argv) > 4:
+    # Pas les formes très courtes : ce sont surtout des abréviations, qui cacheraient des mots mal lus.
+    mots |= {w.replace("œ", "oe").replace("æ", "ae") for w in json.load(open(sys.argv[4])) if len(w) > 3}
 freq = {}
 for l in open(sys.argv[2], encoding="utf-8"):
     w, n = l.rsplit(" ", 1)

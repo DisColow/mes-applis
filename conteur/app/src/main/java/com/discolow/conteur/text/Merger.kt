@@ -46,8 +46,11 @@ object Merger {
             val group = votes[i].groupBy { it.text }
             val win = group.maxBy { (_, ws) -> ws.sumOf { it.weight.toDouble() } }
             val w = win.value.first()
+            // Un tiret ajouté juste avant le début d'un paragraphe : c'est lui qui commence le paragraphe.
+            val opened = out.lastOrNull()?.let { it.text == "—" && it.start } == true
+            if (opened && w.text == "—") continue
             val doubtful = !w.known || w.conf in 0.01f..0.35f && win.value.size * 2 <= votes[i].size
-            out += Token(w.text, base[i].start, base[i].title, doubtful, base[i].end)
+            out += Token(w.text, base[i].start && !opened, base[i].title, doubtful, base[i].end)
         }
         return hyphens(out, lex)
     }
@@ -57,9 +60,9 @@ object Merger {
     }.filter { it.text.isNotEmpty() }
 
     /** Uniformise les signes que l'OCR écrit de plusieurs façons. */
-    fun clean(s: String) = s.replace("<<", "«").replace(">>", "»").replace("‹‹", "«").replace("››", "»").replace("...", "…")
+    fun clean(s: String) = s.replace("<<", "«").replace(">>", "»").replace("‹‹", "«").replace("››", "»").replace("...", "…").replace(Regex("»>+"), "»").replace(Regex("<+«"), "«")
         .replace('’', '\'').replace('`', '\'').replace('‘', '\'').replace('–', '—').replace(",,", "«")
-        .replace(Regex("^(-|_|—)(?=\\p{Lu})"), "— ").let { if (it == "-" || it == "_") "—" else it }.trim()
+        .replace(Regex("^(-|_|—)(?=\\p{L})"), "— ").let { if (it == "-" || it == "_") "—" else it }.trim()
 
     private fun cost(a: W, b: W): Int {
         if (a.key == b.key) return 0
@@ -90,6 +93,15 @@ object Merger {
         return out.asReversed()
     }
 
+    /** Le mot coupé en deux dont le trait d'union a disparu, ou null si ce sont bien deux mots. */
+    fun torn(a: String, b: String, lex: Lexicon): String? {
+        if (a.length < 2 || !a.last().isLetter() || b.firstOrNull()?.isLowerCase() != true) return null
+        val whole = a + b
+        if (!lex.known(whole)) return null
+        val end = Lexicon.core(b)
+        return whole.takeIf { !lex.known(a) || !lex.known(end) || end.length < 4 && lex.freq(end) < 1 }
+    }
+
     /** Recolle les mots coupés en fin de ligne. */
     fun hyphens(t: List<Token>, lex: Lexicon): List<Token> {
         val out = mutableListOf<Token>()
@@ -106,7 +118,11 @@ object Merger {
                 }
                 out += Token(text, a.start, a.title, !lex.known(text), b.lineEnd)
                 i += 2
-            } else { out += a; i++ }
+            } else {
+                // L'OCR oublie souvent le trait d'union en fin de ligne : « prév » + « oyait ».
+                val whole = if (a.lineEnd && b != null && !b.start) torn(a.text, b.text, lex) else null
+                if (whole != null) { out += Token(whole, a.start, a.title, false, b!!.lineEnd); i += 2 } else { out += a; i++ }
+            }
         }
         return out
     }

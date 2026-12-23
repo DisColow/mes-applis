@@ -29,7 +29,7 @@ import com.discolow.conteur.ai.*
             for (m in Packs.MODELS) { Spacer(Modifier.height(10.dp)); PackPanel(m, set.model == m.id) { set.model = m.id } }
             Section("Vie privée")
             Muted("Les vidéos, les photos des pages et les textes restent dans ton téléphone. Internet ne sert qu'à télécharger les voix et l'IA.")
-            Muted("Voix : Supertonic 3 (Supertone). IA : Gemma 4 (Google). Dictionnaire : listes de mots libres et FrequencyWords (CC BY-SA 4.0).", Modifier.padding(top = 16.dp))
+            Muted("Voix : Supertonic 3 (Supertone). IA : Gemma 4 (Google). Dictionnaire : Grammalecte (MPL 2.0), listes de mots libres et FrequencyWords (CC BY-SA 4.0).", Modifier.padding(top = 16.dp))
         }
     }
 }

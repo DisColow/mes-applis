@@ -129,7 +129,7 @@ object Layout {
         return best
     }
 
-    private fun page(side: Side, ls: List<L>, h: Float, origin: Map<OcrWord, OcrWord>): PageRead? {
+    private fun page(given: Side, ls: List<L>, h: Float, origin: Map<OcrWord, OcrWord>): PageRead? {
         // Morceaux d'une même ligne : recollés s'ils sont à la même hauteur.
         val rows = mutableListOf<L>()
         for (l in ls.sortedBy { it.cy }) {
@@ -142,6 +142,17 @@ object Layout {
 
         // Numéro de page et titre courant, en haut ou en bas.
         var number: Int? = null
+        var side = given
+        // Page d'en face vide : seuls les deux numéros se suivent en bas. On garde celui de la page écrite.
+        if (rows.size > 3) for (pick in listOf(rows.lastIndex, 0)) {
+            val w = rows[pick].words.takeIf { it.size == 2 } ?: continue
+            val (a, z) = w.map { pageNumber(it.text)?.takeIf { n -> n.second }?.first ?: -9 }
+            if (a < 0 || z != a + 1) continue
+            val middle = median(rows.filterIndexed { i, _ -> i != pick }.map { (it.l + it.r) / 2 })
+            val first = abs(w[0].l - middle) <= abs(w[1].l - middle)
+            number = if (first) a else z; side = if (first) Side.LEFT else Side.RIGHT
+            rows.removeAt(pick); break
+        }
         for (pick in listOf(rows.lastIndex, 0)) {
             val row = rows.getOrNull(pick) ?: continue
             if (rows.size < 3) break
@@ -176,17 +187,48 @@ object Layout {
             val prevEnds = prev != null && ENDS.containsMatchIn(prev.text) && prev.r < right - 0.12f * width
             val start = title || dash(text) || gapUp > 1.6f * pitch || indent > 0.9f * h && prev != null && prev.l - row.l < -0.6f * h ||
                 indent > 0.9f * h && prev != null && ENDS.containsMatchIn(prev.text) || prevEnds
-            PageLine(row.words, start && (i > 0 || title || dash(text) || indent > 0.9f * h), title)
+            // Un paragraphe ne commence pas par une minuscule.
+            val lower = text.firstOrNull { it.isLetterOrDigit() }?.isLowerCase() == true && text.first().let { it.isLetter() || it in "—–-_" }
+            PageLine(row.words, start && (title || !lower) && (i > 0 || title || dash(text) || indent > 0.9f * h), title)
         }
         // Une ligne qui suit un titre commence un paragraphe.
-        val fixed = out.mapIndexed { i, l -> if (i > 0 && out[i - 1].title && !l.start) l.copy(start = true) else l }
+        val fixed = dashes(rows, out.mapIndexed { i, l -> if (i > 0 && out[i - 1].title && !l.start) l.copy(start = true) else l }, h)
         val o = ls.flatMap { it.words }.map { origin.getValue(it) }
         return PageRead(side, fixed, number, floatArrayOf(o.minOf { it.l }, o.minOf { it.t }, o.maxOf { it.r }, o.maxOf { it.b }))
     }
 
+    /**
+     * L'OCR oublie la plupart des tirets de dialogue, mais leur place reste vide : la ligne commence plus à droite que les
+     * autres débuts de paragraphe. On remet ces tirets.
+     */
+    private fun dashes(rows: List<L>, lines: List<PageLine>, h: Float): List<PageLine> {
+        if (rows.size < 4) return lines
+        // La marge n'est jamais tout à fait verticale (perspective) : on mesure sa pente.
+        val slopes = rows.indices.flatMap { i -> (i + 1..minOf(i + 4, rows.lastIndex)).map { j -> rows[i] to rows[j] } }
+            .filter { (a, c) -> abs(a.l - c.l) < 0.5f * h && c.cy - a.cy > 0.5f * h }.map { (a, c) -> (c.l - a.l) / (c.cy - a.cy) }
+        val slope = median(slopes)
+        // La boîte d'une lettre seule (« À ») est souvent mal placée : on se fie au mot suivant.
+        fun pos(i: Int) = rows[i].words.let { w -> if (w.size > 1 && w[0].text.length == 1 && w[0].text[0].isLetter()) minOf(w[0].l, w[1].l - h) else w[0].l } - slope * rows[i].cy
+        val inner = lines.indices.filter { !lines[it].start && !lines[it].title }.map { pos(it) }
+        val margin = if (inner.size >= 3) median(inner) else null
+        val starts = lines.indices.filter { lines[it].start && !lines[it].title && (margin == null || pos(it) > margin + 0.5f * h) }
+        if (starts.isEmpty()) return lines
+        val base = starts.minOf { pos(it) }.let { m -> if (margin != null && m > margin + 2.2f * h) margin + 1.2f * h else m }
+        return lines.mapIndexed { i, l ->
+            val w = l.words.first()
+            val gap = listOf(w.copy(text = "—", conf = 0.5f, l = w.l - 1.3f * h, r = w.l - 0.3f * h))
+            if (margin != null && !l.start && !l.title && w.text.first().isLowerCase() && pos(i) - margin in 0.9f * h..2.2f * h) l.copy(words = gap + l.words)
+            else if (i in starts && w.text.first().let { it.isUpperCase() || it.isDigit() } && pos(i) - base in 0.75f * h..2.2f * h)
+                l.copy(words = gap + l.words)
+            else l
+        }
+    }
+
     private val CHAPTER = Regex("^(chapitre|chapter|prologue|[ée]pilogue|partie|livre)\\b.{0,24}$", RegexOption.IGNORE_CASE)
     private val ENDS = Regex("[.!?…»:”\"]\\s*$")
-    fun dash(s: String) = s.trimStart().let { it.startsWith("—") || it.startsWith("–") || it.startsWith("- ") || it.startsWith("-") && it.length > 1 && it[1].isUpperCase() }
+    /** Un tiret de dialogue : suivi d'une majuscule (sinon, c'est une incise coupée en fin de ligne). */
+    fun dash(s: String) = DASH.containsMatchIn(s)
+    private val DASH = Regex("^\\s*[—–_-]\\s*(?:[\\p{Lu}\\d«….(\"“]|$)")
     private fun caps(s: String) = s.count { it.isUpperCase() } > 0.7f * s.count { it.isLetter() } && s.count { it.isLetter() } > 3
 
     /** Le numéro contenu dans une ligne d'en-tête ou de pied, et s'il y est seul. */

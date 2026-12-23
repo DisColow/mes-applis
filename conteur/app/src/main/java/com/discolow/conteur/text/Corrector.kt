@@ -28,6 +28,8 @@ class Corrector(private val lex: Lexicon) {
         val range = Lexicon.coreRange(t.text) ?: return t.text
         val core = t.text.substring(range)
         if (!t.doubtful && lex.known(core)) return t.text
+        // Une majuscule isolée (« 500 F ») : rien à deviner.
+        if (core.length == 1 && core[0].isUpperCase()) return t.text
         if (lex.known(core)) { doubts += Doubt(core, core, listOf(core) + candidates(core).map { it.word }.take(3)); return t.text }
         // Un nom propre : majuscule au milieu d'une phrase, ou déjà croisé ailleurs dans le livre.
         val capital = core.first().isUpperCase() && core.drop(1).none { it.isUpperCase() || it.isDigit() }
@@ -105,12 +107,14 @@ class Corrector(private val lex: Lexicon) {
 
         /** Espaces et signes comme dans un livre imprimé. */
         fun typography(s: String, lang: String): String {
-            var t = s.replace(Regex("\\s+"), " ").replace(Regex("^[-–_]\\s?(?=\\p{Lu})"), "— ").replace(Regex("^—\\s*"), "— ")
+            var t = s.replace(Regex("\\s+"), " ").replace(Regex("^[-–_]\\s?(?=\\p{Lu})"), "— ").replace(Regex("^(?:—\\s*)+"), "— ")
                 .replace("…", "...").replace(Regex("\\.{2,}"), "…").replace(Regex("\\s+([,.…)\\]])"), "$1").replace(Regex("([(\\[])\\s+"), "$1")
                 .replace(Regex("(?<=\\p{L})\\s?'\\s?(?=\\p{L})"), "'")
             t = if (lang == "fr") t.replace(Regex("\\s*([!?;:»]+)(?=\\s|$|[,.…)])")) { m -> m.value.trim().map { " $it" }.joinToString("").replace("! ?", "!?").replace("? !", "?!").replace("! !", "!!").replace("? ?", "??") }
                 .replace(Regex("«\\s*"), "« ")
             else t.replace(Regex("\\s+([!?;:»])"), "$1").replace(Regex("«\\s+"), "«")
+            // Beaucoup de lectures oublient l'accent des majuscules : « A vous de jouer ».
+            if (lang == "fr") t = t.replace(Regex("(?<=^|[«—.!?…]\\s)A(?=\\s\\p{Ll})"), "À")
             return t.trim()
         }
 
