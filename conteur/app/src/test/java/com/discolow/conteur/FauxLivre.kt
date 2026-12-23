@@ -59,7 +59,7 @@ class FauxLivre(text: String, private val perLine: Int = 46, private val perPage
             val bw = ww * c + h * kotlin.math.abs(si); val bh = h * c + ww * kotlin.math.abs(si)
             cx += ww + cw
             OcrWord(garble(w, r, noise), 0.8f, nx - bw / 2, ny - bh / 2, nx + bw / 2, ny + bh / 2)
-        }, angle)
+        })
     }
 
     private fun garble(w: String, r: Random, noise: Float): String {

@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.YuvImage
 import android.net.Uri
+import android.util.Log
 import com.discolow.conteur.data.Page
 import com.discolow.conteur.text.*
 import com.google.android.gms.tasks.Tasks
@@ -31,9 +32,10 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
         fun scan(f: Frame, extra: Int): List<OcrLine> {
             val rot = (f.rotation + extra) % 360
             val text = Tasks.await(ocr.process(InputImage.fromByteArray(f.nv21, f.width, f.height, rot, InputImage.IMAGE_FORMAT_NV21)))
+            if (f.index == 0) Log.i("ConteurPage", "angles donnés par l'OCR : ${text.textBlocks.flatMap { it.lines }.take(12).map { it.angle }}")
             return text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
                 val words = l.elements.mapNotNull { e -> e.boundingBox?.let { b -> OcrWord(e.text, e.confidence, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat()) } }
-                if (words.isEmpty()) null else OcrLine(words, l.angle)
+                if (words.isEmpty()) null else OcrLine(words)
             }
         }
         fun look(f: Frame, extra: Int, lines: List<OcrLine> = scan(f, extra)): List<PageRead> {
@@ -44,6 +46,7 @@ class BookReader(private val context: Context, private val lex: Lexicon) {
         try {
             VideoReader(context, uri).read({ done = it; progress(it, tracker.pages.size) }, active) { f ->
                 val lines = scan(f, turn)
+                if (f.index == 0) Log.i("ConteurPage", "image ${f.width}x${f.height} tournée de ${f.rotation}, ${lines.size} lignes, sens ${Layout.heading(lines)}, pente ${lines.filter { it.words.size > 2 }.map { it.angle }.sorted().let { it.getOrNull(it.size / 2) }}")
                 val lean = if (sure) 0 else Layout.heading(lines)
                 var reads: List<PageRead>
                 if (lean != null && lean != 0) { turn = (turn + 360 - lean) % 360; reads = look(f, turn) } else reads = look(f, turn, lines)

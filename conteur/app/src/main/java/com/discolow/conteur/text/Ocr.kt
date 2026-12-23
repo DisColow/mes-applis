@@ -3,8 +3,14 @@ package com.discolow.conteur.text
 /** Un mot lu dans l'image, avec sa position et la confiance de l'OCR (0 = inconnue). */
 data class OcrWord(val text: String, val conf: Float, val l: Float, val t: Float, val r: Float, val b: Float)
 
-/** Une ligne lue. [angle] : inclinaison en degrés (sens des aiguilles d'une montre). */
-data class OcrLine(val words: List<OcrWord>, val angle: Float) {
+/** Une ligne lue, ses mots dans l'ordre de lecture. */
+data class OcrLine(val words: List<OcrWord>) {
+    /** Inclinaison en degrés (sens des aiguilles d'une montre), mesurée du premier au dernier mot : l'angle donné par l'OCR n'est pas fiable. */
+    val angle: Float get() {
+        if (words.size < 2) return 0f
+        val a = words.first(); val b = words.last()
+        return Math.toDegrees(kotlin.math.atan2((b.t + b.b - a.t - a.b).toDouble(), (b.l + b.r - a.l - a.r).toDouble())).toFloat()
+    }
     val text get() = words.joinToString(" ") { it.text }
 }
 

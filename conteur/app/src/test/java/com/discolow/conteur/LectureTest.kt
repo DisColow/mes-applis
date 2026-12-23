@@ -63,7 +63,7 @@ class LectureTest {
     }
 
     @Test fun `sens du texte dans l'image`() {
-        fun line(x: Float, y: Float, dx: Float, dy: Float) = OcrLine(List(5) { k -> OcrWord("mot", 1f, x + k * dx, y + k * dy, x + k * dx + 40, y + k * dy + 40) }, 0f)
+        fun line(x: Float, y: Float, dx: Float, dy: Float) = OcrLine(List(5) { k -> OcrWord("mot", 1f, x + k * dx, y + k * dy, x + k * dx + 40, y + k * dy + 40) })
         fun page(dx: Float, dy: Float) = Layout.heading(List(6) { line(500f + it * dy, 500f + it * dx, dx, dy) })
         assertEquals(0, page(60f, 2f)); assertEquals(90, page(-3f, 60f)); assertEquals(180, page(-60f, 0f)); assertEquals(270, page(1f, -60f))
         assertEquals(null, Layout.heading(emptyList()))
