@@ -83,10 +83,12 @@ object Interrupt {
      *  - sinon, notification « plein écran » : Android ouvre l'écran si le téléphone est verrouillé ou en veille,
      *    mais se contente d'une notification en haut de l'écran s'il est en cours d'utilisation.
      */
+    /** Téléphone verrouillé et pas touché : le rappel reste affiché aussi longtemps qu'une notification. */
+    const val LOCKED_SHOW_MS = 12_000L
+
     fun show(ctx: Context, msg: Msg, notifId: Int, fallback: Notification) {
         val store = Store(ctx)
         if (store.sound) Chime.play(ctx)
-        if (ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return showLocked(ctx, msg, notifId, fallback)
         if (canOverlay(ctx) && runCatching { ctx.startActivity(intent(ctx, msg, notifId)) }.isSuccess) return
         val full = PendingIntent.getActivity(ctx, notifId * 10 + 7, intent(ctx, msg, notifId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -104,39 +106,6 @@ object Interrupt {
             .apply { fallback.actions?.forEach { addAction(it) } }
             .build()
         Reminders.postRaw(ctx, notifId, n)
-    }
-
-    /** Au-delà, un rappel pas vu ne réapparaît plus au déverrouillage : il serait hors de propos. */
-    const val UNLOCK_WINDOW_MS = 30 * 60_000L
-
-    /** Faut-il afficher, au déverrouillage, le rappel arrivé téléphone verrouillé ? */
-    fun revealAfterUnlock(postedAt: Long, now: Long, notifStillThere: Boolean) =
-        notifStillThere && now - postedAt in 0..UNLOCK_WINDOW_MS
-
-    /**
-     * Téléphone verrouillé : une notification ordinaire sur l'écran de verrouillage (on peut y répondre
-     * directement), et l'écran plein se glisse derrière le verrou. Il apparaît au déverrouillage, sauf si
-     * on a déjà répondu ou balayé la notification, ou si plus de 30 minutes ont passé.
-     */
-    private fun showLocked(ctx: Context, msg: Msg, notifId: Int, fallback: Notification) {
-        val full = PendingIntent.getActivity(ctx, notifId * 10 + 7, intent(ctx, msg, notifId),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = Notification.Builder(ctx, Reminders.CH_INTERRUPT)
-            .setSmallIcon(R.drawable.ic_notif)
-            .setColor(Ui.INK)
-            .setContentTitle(Ui.fr(msg.title))
-            .setContentText(Ui.fr(msg.body))
-            .setStyle(Notification.BigTextStyle().bigText(Ui.fr(msg.body)))
-            .setCategory(Notification.CATEGORY_REMINDER)
-            .setContentIntent(full)
-            .setAutoCancel(true)
-            .setVisibility(if (Store(ctx).discreet) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
-            .apply { fallback.actions?.forEach { addAction(it) } }
-            .build()
-        Reminders.postRaw(ctx, notifId, n)
-        if (canOverlay(ctx)) runCatching {
-            ctx.startActivity(intent(ctx, msg, notifId).putExtra("afterUnlock", Reminders.now()))
-        }
     }
 }
 
@@ -209,57 +178,58 @@ class InterruptActivity : Activity() {
         }
     }
 
-    /** Arrivé téléphone verrouillé : l'écran attend derrière le verrou (instant d'arrivée), sinon 0. */
-    private var afterUnlock = 0L
-    private var revealed = false
-    /** On a touché la notification (elle a donc disparu) : on affiche quand même. */
-    private var tapped = false
-
-    override fun onNewIntent(i: Intent) {
-        super.onNewIntent(i)
-        if (afterUnlock != 0L && !revealed) tapped = true
-    }
-    private lateinit var col: LinearLayout
+    /**
+     * Arrivé téléphone verrouillé : on a allumé l'écran nous-mêmes. Sans contact, l'écran ne reste allumé
+     * que le temps d'une notification : le rappel laisse alors une notification ordinaire et s'efface,
+     * l'écran de verrouillage revient et le téléphone se remet en veille tout de suite.
+     */
+    private var arrivedLocked = false
+    private val backToSleep = Runnable { backToSleep() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        afterUnlock = if (savedInstanceState == null) intent.getLongExtra("afterUnlock", 0L) else 0L
-        // Arrivé verrouillé : ni par-dessus l'écran de verrouillage, ni allumage ; on attend le déverrouillage.
-        // Sinon, le rappel allume l'écran, mais la mise en veille habituelle du téléphone s'applique ensuite.
-        setShowWhenLocked(afterUnlock == 0L)
-        setTurnScreenOn(afterUnlock == 0L)
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        arrivedLocked = savedInstanceState == null && testRemaining == null &&
+            getSystemService(KeyguardManager::class.java).isKeyguardLocked
         ui = Ui(this)
         store = Store(this)
         if (intent.getBooleanExtra("sound", false) && store.sound) Chime.play(this)
         remaining = testRemaining ?: savedInstanceState?.getInt("remaining") ?: store.lockSeconds
         setContentView(build())
         showRemaining()
-        if (afterUnlock == 0L) reveal() else col.alpha = 0f
+        start()
+        if (arrivedLocked) handler.postDelayed(backToSleep, Interrupt.LOCKED_SHOW_MS)
     }
 
-    /** Au déverrouillage (l'écran prend le focus) : on vérifie que le rappel est toujours d'actualité. */
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus || revealed || afterUnlock == 0L) return
-        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
-        val id = intent.getIntExtra("notif", 0)
-        val there = tapped || getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == id }
-        if (!Interrupt.revealAfterUnlock(afterUnlock, Reminders.now(), there)) {
-            finish()
-            overridePendingTransition(0, 0)
-            return
-        }
-        col.alpha = 1f
-        reveal()
+    /** Pas touché, téléphone toujours verrouillé : on laisse une notification ordinaire et on s'efface. */
+    private fun backToSleep() {
+        if (leaving || isFinishing) return
+        if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        leave(500, keepNotif = true)
     }
 
-    /** L'écran est vraiment visible : on retire la notification, et le décompte commence. */
-    private fun reveal() {
-        revealed = true
+    /**
+     * Arrivé verrouillé : une notification ordinaire, silencieuse, est posée dès l'affichage (écran déjà allumé,
+     * donc elle ne le rallume pas en s'effaçant). Elle reste si on laisse le rappel, pour y répondre plus tard.
+     */
+    private fun postQuietCopy() {
+        val msg = Msg("rappel", intent.getStringExtra("title") ?: "", intent.getStringExtra("body") ?: "",
+            intent.getLongExtra("croix", -1L).takeIf { it >= 0 }, intent.getStringExtra("situation"))
+        val n = Notification.Builder.recoverBuilder(this, Reminders.reminderFor(this, msg))
+            // Silencieuse : une notification de groupe qui ne laisse sonner que le résumé (absent ici).
+            .setGroup("rappel-calme").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+            .setOnlyAlertOnce(true)
+            .build()
+        Reminders.postRaw(this, Reminders.ID_REMIND, n)
+    }
+
+    /** On retire la notification, et le décompte commence. */
+    private fun start() {
         intent.getIntExtra("notif", 0).takeIf { it != 0 }?.let {
             getSystemService(NotificationManager::class.java).cancel(it)
         }
-        if (afterUnlock != 0L) col.post { entrance(col) }
+        if (arrivedLocked) postQuietCopy()
         if (remaining > 0) {
             blockBack(true)
             if (testRemaining == null) handler.postDelayed(tick, 1000)
@@ -401,8 +371,7 @@ class InterruptActivity : Activity() {
             }
         }, ui.lp(top = 4f))
         col.addView(actions, ui.lp(top = 20f))
-        this.col = col
-        if (afterUnlock == 0L) col.post { entrance(col) }
+        col.post { entrance(col) }
         return root
     }
 
@@ -425,8 +394,10 @@ class InterruptActivity : Activity() {
     }
 
     /** Fondu de sortie après un petit temps pour voir l'effet. */
-    private fun leave(delay: Long) {
+    private fun leave(delay: Long, keepNotif: Boolean = false) {
         leaving = true
+        // On a répondu ou fermé : la copie posée sur l'écran de verrouillage n'a plus lieu d'être.
+        if (arrivedLocked && !keepNotif) getSystemService(NotificationManager::class.java).cancel(Reminders.ID_REMIND)
         val content = (field.parent as FrameLayout).getChildAt(1)
         content.animate().alpha(0f).translationY(-12 * ui.dp).setStartDelay(delay / 3).setDuration(delay * 2 / 3).start()
         handler.postDelayed({ finish(); overridePendingTransition(0, android.R.anim.fade_out) }, delay)
@@ -434,6 +405,8 @@ class InterruptActivity : Activity() {
 
     /** Le doigt fait réagir les particules, partout sur l'écran (sans rien intercepter). */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // On s'en sert : l'écran suit alors la mise en veille habituelle du téléphone.
+        if (arrivedLocked && ev.actionMasked == MotionEvent.ACTION_DOWN) handler.removeCallbacks(backToSleep)
         if (::field.isInitialized) when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> field.touch(ev.x, ev.y, true)
             MotionEvent.ACTION_MOVE -> field.touch(ev.x, ev.y, false)
@@ -498,6 +471,7 @@ class InterruptActivity : Activity() {
     }
 
     private fun slip(croixId: Long?) {
+        if (arrivedLocked) getSystemService(NotificationManager::class.java).cancel(Reminders.ID_REMIND)
         val go = {
             startActivity(Intent(this, RepairActivity::class.java).putExtra("croix", croixId ?: -1L))
             finish()

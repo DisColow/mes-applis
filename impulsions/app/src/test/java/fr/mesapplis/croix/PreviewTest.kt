@@ -351,6 +351,38 @@ class PreviewTest {
         } finally { InterruptActivity.testRemaining = null }
     }
 
+    /** Téléphone verrouillé, pas touché : le rappel s'efface après 12 s et laisse une notification. */
+    @Test fun verrouilleSansContactSEfface() {
+        val km = ctx.getSystemService(android.app.KeyguardManager::class.java)
+        org.robolectric.Shadows.shadowOf(km).setKeyguardLocked(true)
+        val c = Store(ctx).croix[0]
+        val i = Interrupt.intent(ctx, Msg("c-0", Content.watchTitle(c), c.instead, c.id), 0)
+        org.robolectric.Shadows.shadowOf(ctx as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        org.robolectric.Robolectric.buildActivity(InterruptActivity::class.java, i).setup().use { ctl ->
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(9_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+            org.junit.Assert.assertFalse(ctl.get().isFinishing)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(6_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+            org.junit.Assert.assertTrue(ctl.get().isFinishing)
+            org.junit.Assert.assertNotNull(org.robolectric.Shadows.shadowOf(nm).getNotification(Reminders.ID_REMIND))
+        }
+    }
+
+    /** Téléphone verrouillé, mais on touche l'écran : le rappel reste. */
+    @Test fun verrouilleToucheReste() {
+        val km = ctx.getSystemService(android.app.KeyguardManager::class.java)
+        org.robolectric.Shadows.shadowOf(km).setKeyguardLocked(true)
+        val c = Store(ctx).croix[0]
+        val i = Interrupt.intent(ctx, Msg("c-0", Content.watchTitle(c), c.instead, c.id), 0)
+        org.robolectric.Robolectric.buildActivity(InterruptActivity::class.java, i).setup().use { ctl ->
+            val a = ctl.get()
+            a.dispatchTouchEvent(android.view.MotionEvent.obtain(0, 0, android.view.MotionEvent.ACTION_DOWN, 100f, 100f, 0))
+            a.dispatchTouchEvent(android.view.MotionEvent.obtain(0, 10, android.view.MotionEvent.ACTION_UP, 100f, 100f, 0))
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(20_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+            org.junit.Assert.assertFalse(a.isFinishing)
+        }
+    }
+
     /** Une suite d'images du fond animé (assemblées en GIF pour le README) : dérive, doigt, gerbe. */
     @Test fun pleinEcranAnime() {
         if (System.getenv("PREVIEW_ANIM") == null) return
