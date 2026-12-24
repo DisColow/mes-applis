@@ -11,8 +11,8 @@ android {
         applicationId = "fr.mesapplis.relance"
         minSdk = 29
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.10"
+        versionCode = 13
+        versionName = "1.11"
     }
 
     // Clé de signature fixe, versionnée avec l'appli : l'empreinte SHA-1 ne change jamais,

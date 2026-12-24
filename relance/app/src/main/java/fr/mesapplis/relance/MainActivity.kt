@@ -791,8 +791,13 @@ class MainActivity : Activity() {
             if (prefs.eveningEnabled) {
                 val at = Rituals.eveningAt(prefs)
                 c.addView(ui.valueRow("Heure du bilan", Logic.formatTime(at)) {
-                    pickTime(at) { prefs.eveningAt = Logic.formatTime(it); Scheduler.schedule(this); render() }
+                    pickTime(at) { prefs.eveningAt = Logic.formatTime(it); Scheduler.schedule(this); Morning.ensure(this); render() }
                 })
+                c.addView(ui.switchRow("Obligatoire",
+                    "En plein écran à l'heure du bilan puis à chaque déverrouillage, jusqu'à ce que tu " +
+                        "touches Bonne nuit (avant minuit). Comme le point du matin, il faut l'autorisation " +
+                        "de s'afficher par-dessus les autres applis.",
+                    prefs.eveningForced) { prefs.eveningForced = it; Scheduler.schedule(this); Morning.ensure(this); render() })
                 c.addView(ui.pill("Faire mon bilan maintenant", 0xFF4A2A6E.toInt(), Ui.Style.TONAL) {
                     startActivity(Intent(this, EveningActivity::class.java))
                 }, ui.lp(-2, -2).apply { setMargins(ui.dp(4), ui.dp(2), 0, ui.dp(6)) })

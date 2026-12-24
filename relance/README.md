@@ -109,8 +109,24 @@ chaque tâche.
 
 ### Le bilan du soir 🌙
 
-À **20h30** (réglable), une notification propose de boucler la journée (elle revient toutes les 45 min
-pendant un peu plus de 2 h si tu ne l'ouvres pas, toujours seulement quand ton agenda est libre).
+À **20h30** (réglable), le bilan s'ouvre **en plein écran**, comme le point du matin, et il est
+**obligatoire** (par défaut) :
+
+- il s'ouvre à l'heure du bilan, puis **à chaque déverrouillage** et toutes les 45 min, jusqu'à ce qu'il
+  soit fait (au plus tard minuit) ;
+- il ne se ferme qu'avec **Bonne nuit 🌙**, une fois parcouru **jusqu'en bas** (jusqu'aux priorités de
+  demain ; le bouton affiche « Va jusqu'en bas ↓ » avant, et y descend si on le touche). *Retour* ne fait
+  rien ; si tu en sors avec le bouton *Accueil*, il revient (3 fois au plus, puis au prochain déverrouillage) ;
+- jamais pendant un appel ni pendant un événement de l'agenda, et aucune autre notification de Relance
+  tant qu'il est à l'écran ;
+- même bon voisinage avec Impulsions que le point du matin : si un rappel d'Impulsions s'ouvre par-dessus,
+  le bilan attend en dessous ;
+- il faut l'autorisation de **s'afficher par-dessus les autres applis** (la même que pour le point du matin) ;
+  sans elle, Android ne permet qu'une notification plein écran à toucher.
+
+En désactivant *Réglages → Rituels → Obligatoire*, le bilan redevient une simple notification
+(toutes les 45 min pendant un peu plus de 2 h, seulement quand ton agenda est libre).
+
 L'écran du bilan montre :
 
 - **Ta journée** : les tâches terminées aujourd'hui et les événements faits ;
@@ -212,7 +228,7 @@ il revient à chaque déverrouillage jusqu'à la fin de la plage du matin.
 Pour qu'il s'ouvre tout seul, autorise Relance à **« s'afficher par-dessus les autres applis »** (bouton dans
 l'appli, section *Point du matin*). Sans cette autorisation, Android ne permet qu'une notification à toucher.
 Pendant la plage du matin, tant que le point n'est pas lu, une petite notification discrète
-*« Point du matin prêt »* indique que l'appli attend ton déverrouillage (Android l'exige pour pouvoir le détecter).
+*« Point du matin prêt »* (ou *« Bilan du soir à faire »* le soir) indique que l'appli attend ton déverrouillage (Android l'exige pour pouvoir le détecter).
 
 **Bon voisinage avec Impulsions** (et toute appli qui ouvre un écran d'elle-même) :
 - le point ne repasse devant que si **toi** tu l'as quitté (bouton Accueil) : quand un rappel d'Impulsions

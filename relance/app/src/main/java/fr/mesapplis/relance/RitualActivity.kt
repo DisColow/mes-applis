@@ -32,8 +32,9 @@ object RitualTest {
     var doneToday: List<String>? = null
     var pending: List<Question>? = null
     var now: LocalDateTime? = null
+    var forced = false
 
-    fun reset() { tasks = null; doneToday = null; pending = null; now = null }
+    fun reset() { tasks = null; doneToday = null; pending = null; now = null; forced = false }
 }
 
 /**
@@ -228,9 +229,9 @@ abstract class RitualActivity : Activity() {
     }
 
     /** « Retour » ne ferme pas l'écran (il faut choisir). */
-    protected fun blockBack() {
+    protected fun blockBack(message: String = "Choisis une réponse pour chaque tâche") {
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { toast("Choisis une réponse pour chaque tâche") }
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { toast(message) }
     }
 }
 
@@ -247,12 +248,64 @@ class EveningActivity : RitualActivity() {
     private val handled = mutableSetOf<String>()
     private var tasks: List<GTask> = emptyList()
 
+    /** Obligatoire ce soir : on ne le quitte qu'avec « Bonne nuit », après l'avoir parcouru jusqu'en bas. */
+    private var forced = false
+    private var reachedEnd = false
+    private var finished = false
+    private var leaves = 0
+
     override fun build() {
         getSystemService(NotificationManager::class.java).cancel(Rituals.ID_EVENING)
+        forced = if (testing) RitualTest.forced else Rituals.eveningPending(this)
         tasks = loadTasks { tasks = it; render() }
         chosen += prefs.prioritiesFor(today().plusDays(1))
         render()
         loadDone()
+        if (forced) {
+            blockBack("Termine ton bilan avec « Bonne nuit » en bas")
+            scroll.setOnScrollChangeListener { _, _, _, _, _ -> checkEnd() }
+            scroll.post { checkEnd() }
+        }
+        refreshFooter()
+    }
+
+    private fun checkEnd() {
+        if (!reachedEnd && !scroll.canScrollVertically(1)) { reachedEnd = true; refreshFooter() }
+    }
+
+    private fun refreshFooter() {
+        val ok = !forced || reachedEnd
+        footer.text = if (ok) footerLabel else "Va jusqu'en bas ↓"
+        footer.alpha = if (ok) 1f else 0.75f
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Pas d'autre notification de Relance tant que le bilan est à l'écran.
+        if (forced) prefs.briefShownUntil = System.currentTimeMillis() + 15 * 60_000L
+    }
+
+    override fun onPause() {
+        if (forced && !finished) prefs.briefShownUntil = 0
+        super.onPause()
+    }
+
+    /**
+     * Quitté avec le bouton Accueil alors qu'il est obligatoire : il revient (3 fois au plus,
+     * jamais pendant un appel). Pas quand une autre appli, comme Impulsions, s'ouvre par-dessus.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!forced || finished || testing) return
+        leaves++
+        if (leaves <= 3 && Morning.canOverlay(this)) main.postDelayed({
+            if (!finished && !Morning.inCall(this)) runCatching { startActivity(Rituals.eveningIntent(this)) }
+        }, 700)
+    }
+
+    @Deprecated("Android 12 et moins")
+    override fun onBackPressed() {
+        if (forced && !finished) toast("Termine ton bilan avec « Bonne nuit » en bas") else super.onBackPressed()
     }
 
     private var doneCard: LinearLayout? = null
@@ -433,10 +486,19 @@ class EveningActivity : RitualActivity() {
     }
 
     override fun onFooter() {
+        if (forced && !reachedEnd) {
+            // Pas encore tout vu : on descend jusqu'aux priorités de demain.
+            scroll.smoothScrollTo(0, content.height)
+            main.postDelayed({ checkEnd() }, 400)
+            return
+        }
+        finished = true
         if (!testing) {
             prefs.setPriorities(today().plusDays(1), chosen.toSet())
             prefs.eveningDoneDay = today().toEpochDay()
+            prefs.briefShownUntil = 0
             getSystemService(NotificationManager::class.java).cancel(Rituals.ID_EVENING)
+            if (!Morning.waiting(this)) stopService(android.content.Intent(this, MorningService::class.java))
             runCatching { Scheduler.schedule(this) }
         }
         toast(if (chosen.isEmpty()) "Bonne nuit !" else "Bonne nuit ! Tes ${chosen.size} priorités sont prêtes pour demain.")

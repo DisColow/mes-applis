@@ -189,7 +189,7 @@ class PreviewTest {
         shoot("reglages", MainActivity::class.java)
         shoot("reglages-rituels", MainActivity::class.java) { a ->
             val s = scrollOf(a.window.decorView)!!
-            s.scrollTo(0, (s.getChildAt(0).height * 0.495).toInt())
+            s.scrollTo(0, (s.getChildAt(0).height * 0.475).toInt())
         }
 
         // Rituels

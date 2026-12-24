@@ -60,6 +60,9 @@ object Morning {
         return if (t > now) t else today.plusDays(1).atTime(from(prefs)).atZone(zone).toInstant().toEpochMilli()
     }
 
+    /** Le service attend un déverrouillage : point du matin à lire ou bilan du soir à faire. */
+    fun waiting(ctx: Context) = pending(ctx) || Rituals.eveningPending(ctx)
+
     fun canOverlay(ctx: Context) = Settings.canDrawOverlays(ctx)
 
     fun inCall(ctx: Context): Boolean {
@@ -69,9 +72,9 @@ object Morning {
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH_WAIT, "Point du matin (en attente)",
+        nm.createNotificationChannel(NotificationChannel(CH_WAIT, "Point du matin et bilan du soir (en attente)",
             NotificationManager.IMPORTANCE_MIN).apply {
-            description = "Discrète : visible le matin, jusqu'à ce que tu aies lu ton point"
+            description = "Discrète : visible jusqu'à ce que tu aies lu ton point du matin ou fait ton bilan du soir"
             setShowBadge(false)
         })
         nm.createNotificationChannel(NotificationChannel(CH_BRIEF, "Point du matin",
@@ -83,7 +86,7 @@ object Morning {
 
     /** Démarre l'attente du déverrouillage si on est dans la plage du matin et que le point n'est pas lu. */
     fun ensure(ctx: Context) {
-        if (!pending(ctx)) return
+        if (!waiting(ctx)) return
         runCatching { ctx.startForegroundService(Intent(ctx, MorningService::class.java)) }
     }
 
@@ -117,7 +120,7 @@ object Morning {
         prefs.morningDoneDay = LocalDate.now().toEpochDay()
         prefs.briefShownUntil = 0
         ctx.getSystemService(NotificationManager::class.java).cancel(ID_BRIEF)
-        ctx.stopService(Intent(ctx, MorningService::class.java))
+        if (!waiting(ctx)) ctx.stopService(Intent(ctx, MorningService::class.java))
         runCatching { Scheduler.schedule(ctx) }
     }
 }
@@ -129,10 +132,13 @@ class MorningService : Service() {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
-            if (!Morning.pending(ctx)) { stopSelf(); return }
+            if (!Morning.waiting(ctx)) { stopSelf(); return }
             // Petit délai : laisse l'écran d'accueil (ou un rappel d'une autre appli) s'afficher d'abord.
             handler.removeCallbacksAndMessages(null)
-            handler.postDelayed({ Morning.show(applicationContext) }, 1200)
+            handler.postDelayed({
+                val app = applicationContext
+                if (Morning.pending(app)) Morning.show(app) else Rituals.showEvening(app)
+            }, 1200)
             scheduleStop()
         }
     }
@@ -144,9 +150,10 @@ class MorningService : Service() {
         Morning.createChannels(this)
         val open = PendingIntent.getActivity(this, 22, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE)
+        val morning = Morning.pending(this)
         val n = Notification.Builder(this, Morning.CH_WAIT)
             .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle("Point du matin prêt")
+            .setContentTitle(if (morning) "Point du matin prêt" else "Bilan du soir à faire")
             .setContentText("Il s'affichera quand tu déverrouilleras ton téléphone")
             .setContentIntent(open)
             .setOngoing(true)
@@ -158,18 +165,20 @@ class MorningService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!Morning.pending(this)) { stopSelf(); return START_NOT_STICKY }
+        if (!Morning.waiting(this)) { stopSelf(); return START_NOT_STICKY }
         scheduleStop()
         return START_STICKY
     }
 
-    /** Arrêt automatique à la fin de la plage du matin. */
+    /** Arrêt automatique à la fin de la plage du matin, ou à minuit pour le bilan du soir. */
     private fun scheduleStop() {
         val prefs = Prefs(this)
         val zone = ZoneId.systemDefault()
-        val end = LocalDate.now(zone).atTime(Morning.until(prefs)).atZone(zone).toInstant().toEpochMilli()
+        val today = LocalDate.now(zone)
+        val end = (if (Morning.pending(this)) today.atTime(Morning.until(prefs)) else today.plusDays(1).atStartOfDay())
+            .atZone(zone).toInstant().toEpochMilli()
         val delay = (end - System.currentTimeMillis()).coerceAtLeast(1000)
-        handler.postDelayed({ if (!Morning.pending(this)) stopSelf() }, delay)
+        handler.postDelayed({ if (!Morning.waiting(this)) stopSelf() }, delay)
     }
 
     override fun onDestroy() {

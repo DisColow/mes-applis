@@ -343,6 +343,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("eveningEnabled", true)
         set(v) = sp.edit().putBoolean("eveningEnabled", v).apply()
 
+    /** Bilan du soir obligatoire : il s'ouvre en plein écran et ne se ferme qu'avec « Bonne nuit ». */
+    var eveningForced: Boolean
+        get() = sp.getBoolean("eveningForced", true)
+        set(v) = sp.edit().putBoolean("eveningForced", v).apply()
+
     var eveningAt: String
         get() = sp.getString("eveningAt", "20h30")!!
         set(v) = sp.edit().putString("eveningAt", v).apply()

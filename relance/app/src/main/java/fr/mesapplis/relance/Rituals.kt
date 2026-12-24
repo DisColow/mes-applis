@@ -36,6 +36,40 @@ object Rituals {
     fun eveningDue(prefs: Prefs, now: LocalDateTime = LocalDateTime.now()) =
         prefs.eveningEnabled && Logic.eveningDue(now, eveningAt(prefs), prefs.eveningDoneDay)
 
+    /** Bilan obligatoire et pas encore fait ce soir (jusqu'à minuit). */
+    fun eveningPending(ctx: Context, now: LocalDateTime = LocalDateTime.now()): Boolean {
+        val prefs = Prefs(ctx)
+        return prefs.eveningForced && eveningDue(prefs, now)
+    }
+
+    fun eveningIntent(ctx: Context) = Intent(ctx, EveningActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION or
+            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+
+    /**
+     * Ouvre le bilan du soir en plein écran, comme le point du matin : directement avec l'autorisation
+     * « par-dessus les autres applis », sinon par une notification plein écran.
+     * Jamais pendant un appel ni pendant un événement de l'agenda.
+     */
+    fun showEvening(ctx: Context, now: Long = System.currentTimeMillis()) {
+        val prefs = Prefs(ctx)
+        if (!eveningPending(ctx) || Morning.inCall(ctx)) return
+        if (CalendarRepo.busyWith(ctx, now, CalendarRepo.watchedIds(ctx, prefs)) != null) return
+        prefs.eveningLastNotif = now
+        if (Morning.canOverlay(ctx) && runCatching { ctx.startActivity(eveningIntent(ctx)) }.isSuccess) return
+        val pi = PendingIntent.getActivity(ctx, ID_EVENING, eveningIntent(ctx),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        ctx.getSystemService(NotificationManager::class.java).notify(ID_EVENING, Notification.Builder(ctx, CH_RITUAL)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("🌙 Ton bilan du soir")
+            .setContentText("Touche pour boucler ta journée et choisir tes priorités de demain.")
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setFullScreenIntent(pi, true)
+            .setContentIntent(pi)
+            .setOngoing(true)
+            .build())
+    }
+
     fun weeklyDue(prefs: Prefs, now: LocalDateTime = LocalDateTime.now()) =
         prefs.weeklyEnabled && Logic.weeklyDue(now, prefs.weeklyDay, weeklyAt(prefs), prefs.weeklyDoneWeek)
 
@@ -59,7 +93,12 @@ object Rituals {
         if (Morning.inCall(ctx)) return
         if (CalendarRepo.busyWith(ctx, now, CalendarRepo.watchedIds(ctx, prefs)) != null) return
 
-        if (eveningDue(prefs, local)) {
+        if (eveningPending(ctx, local)) {
+            // Obligatoire : il s'ouvre à l'heure, puis revient toutes les 45 min (et à chaque déverrouillage).
+            val last = prefs.eveningLastNotif
+            val start = millis(local.toLocalDate().atTime(eveningAt(prefs)))
+            if (last < start || now - last >= EVENING_EVERY) showEvening(ctx, now)
+        } else if (eveningDue(prefs, local)) {
             val start = millis(local.toLocalDate().atTime(eveningAt(prefs)))
             val last = prefs.eveningLastNotif
             if ((last < start || now - last >= EVENING_EVERY) && now - start <= EVENING_WINDOW) {
