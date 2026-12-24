@@ -83,12 +83,13 @@ object Guide {
                 "un petit entraînement : le « à la place » devient un réflexe, qui reviendra tout seul le jour où l'envie arrivera.",
             steps = listOf(
                 "Tu n'as rien à faire pour les recevoir : ils arrivent tout seuls entre l'heure de début et l'heure de fin, que tu choisis dans les réglages, rubrique « Quand ? ».",
-                "Quand un rappel s'affiche, lis-le et respire une fois, lentement, pendant le décompte.",
-                "Ensuite, touche « J'ai tenu bon » si tu as réussi à te retenir récemment, ou « J'ai dérapé » si ça vient d'arriver. Pour simplement fermer le rappel sans répondre, maintiens le bouton « Maintiens pour fermer » (le rond avec le symbole pause) jusqu'à ce que l'anneau vert ait fait le tour.",
+                "Quand un rappel s'affiche, lis-le et respire une fois, lentement, pendant le décompte. Il n'y a pas de bouton pendant ce temps : il n'y a rien d'autre à faire que lire.",
+                "Si ton téléphone est verrouillé, le rappel arrive comme une notification ordinaire. Le plein écran s'affiche quand tu déverrouilles, sauf si tu as déjà répondu depuis la notification, si tu l'as balayée ou si plus de 30 minutes ont passé.",
+                "Ensuite, garde le doigt appuyé une seconde sur « J'ai tenu bon » si tu as réussi à te retenir récemment, ou sur « J'ai dérapé » si ça vient d'arriver : le bouton se remplit, puis vibre pour confirmer. Pour simplement fermer le rappel sans répondre, maintiens le bouton « Maintiens pour fermer » (le rond avec le symbole pause) jusqu'à ce que l'anneau vert ait fait le tour.",
                 "Si tu trouves les rappels trop nombreux, réduis-les dans les réglages, rubrique « Combien ? ». S'ils sont trop envahissants, choisis « Un sur deux » dans la rubrique « Comment ? ».",
                 "Pendant un appel, en mode « Ne pas déranger » ou en silencieux, les rappels se font discrets tout seuls.",
             ),
-            tip = "Pour que le plein écran marche aussi quand tu es en train d'utiliser ton téléphone, il faut une autorisation : voir « Les autorisations ».",
+            tip = "Pour que le plein écran s'affiche pendant que tu utilises ton téléphone et au déverrouillage, il faut une autorisation : voir « Les autorisations ».",
             related = listOf(AUTORISATIONS, BRACELET, SITUATIONS),
         ),
         Topic(

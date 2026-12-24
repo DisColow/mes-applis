@@ -35,6 +35,9 @@ sans répondre, on maintient le **bouton pause** du logo (voir plus bas).
 > constellations, onde sous le doigt et gerbe d'étincelles quand on a tenu bon.
 > La 2.7 met ce fond vivant aussi sur la **Pause** (il respire avec la respiration guidée), et permet d'**annuler
 > à l'avance la prochaine fois** d'une situation programmée.
+> La 2.8 rend le plein écran plus calme et plus sûr : **pas de boutons pendant le décompte** (seulement l'impulsion
+> et comment lutter), **« J'ai tenu bon » et « J'ai dérapé » se valident en gardant le doigt appuyé**, et
+> **téléphone verrouillé, le rappel n'est qu'une notification** : le plein écran apparaît au déverrouillage.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -242,6 +245,7 @@ quand tu es fatigué. Une **situation** regroupe les impulsions qui reviennent d
 <img src="docs/plein-ecran-3-defi.png" width="230" alt="Plein écran : avec un petit défi">
 <img src="docs/plein-ecran-4-fermeture.png" width="230" alt="Plein écran : maintenir pour fermer">
 <img src="docs/plein-ecran-5-situation.png" width="230" alt="Plein écran pendant une situation">
+<img src="docs/plein-ecran-6-tenu-bon.png" width="230" alt="Plein écran : « J'ai tenu bon » en cours d'appui">
 </p>
 
 <p>
@@ -260,21 +264,34 @@ quand tu es fatigué. Une **situation** regroupe les impulsions qui reviennent d
 - pendant **« Maintiens pour fermer »**, les particules sont **aspirées en spirale** vers le bouton, de plus en plus fort ;
   à la fermeture, elles éclatent en une petite gerbe ;
 - **« J'ai tenu bon »** fait jaillir une **gerbe d'étincelles** vert d'eau et or depuis le bouton, avant que l'écran s'efface ;
-- à l'ouverture, les cartes **apparaissent l'une après l'autre** en remontant légèrement, et le chiffre du décompte bat
-  à chaque seconde.
+- à l'ouverture, les cartes **apparaissent l'une après l'autre** en remontant légèrement ; à la fin du décompte,
+  les boutons montent à leur tour.
 
 Côté technique : aucune allocation pendant le dessin, halos pré-calculés, mélange additif pour la lumière. L'animation
 s'arrête dès que l'écran s'éteint, et si les animations sont **désactivées dans les réglages d'accessibilité** d'Android,
 le fond reste immobile.
 
-Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouillé : il allume l'écran, qui se remet ensuite en veille comme d'habitude) avec un petit **carillon** de deux notes.
+Par défaut, chaque rappel **prend tout l'écran** quand on est en train d'utiliser le téléphone, avec un petit **carillon** de deux notes.
+
+**Téléphone verrouillé** (depuis la 2.8), le rappel est une **notification ordinaire** sur l'écran de verrouillage,
+avec ses boutons pour répondre directement. Le plein écran attend derrière le verrou et **apparaît au déverrouillage**,
+sauf si :
+- on a déjà répondu depuis la notification, ou on l'a balayée ;
+- plus de 30 minutes ont passé (il serait hors de propos).
+
+Cela demande l'autorisation « Afficher par-dessus les autres applis » ; sans elle, on n'a que la notification.
 
 - Le contenu est rangé dans des cartes, chacune avec une étiquette de couleur :
   **Mon impulsion** (orange) pour ce qu'on veut arrêter, **Comment lutter** (vert) pour ce qu'on fait à la place,
   et parfois **Le mot du moment** (bleu) pour un petit défi, une question ou un progrès de la semaine.
-- **Impossible de le fermer pendant 10 secondes** (5, 10, 20 ou 30, au choix) : le bouton « retour » ne fait rien,
-  les boutons sont grisés, un décompte invite à respirer une fois.
-- Ensuite : **J'ai tenu bon**, **J'ai dérapé**, ou **maintenir le bouton « Maintiens pour fermer »** une seconde et demie pour fermer sans répondre :
+- **Impossible de le fermer pendant 10 secondes** (5, 10, 20 ou 30, au choix) : le bouton « retour » ne fait rien
+  et **il n'y a aucun bouton**. L'écran ne montre que l'impulsion, comment lutter, et un petit décompte discret qui
+  invite à relire et à respirer une fois. Rien d'autre ne réclame l'attention.
+- Ensuite, les boutons montent doucement, l'un après l'autre. **J'ai tenu bon** et **J'ai dérapé** se valident
+  en **gardant le doigt appuyé une seconde** : la couleur remplit le bouton de gauche à droite, avec un reflet sur le
+  bord qui avance et une petite vibration à chaque tiers. Relâcher avant la fin annule. Plus de réponse par erreur
+  en touchant l'écran. (Avec TalkBack, un double appui suffit.)
+- Ou **maintenir le bouton « Maintiens pour fermer »** une seconde et demie pour fermer sans répondre :
   les deux barres saumon du logo sur un rond sarcelle ; un anneau vert en fait le tour et la pilule se remplit
   pendant qu'on appuie, puis une petite vibration confirme.
   Ce geste est voulu : c'est le même que toucher son bracelet.
@@ -400,8 +417,7 @@ L'impulsion du jour sur l'écran d'accueil (4 × 2 cases, redimensionnable), ave
 2. L'ouvrir. Android demande d'autoriser l'installation depuis le navigateur : accepter.
 3. Ouvrir Impulsions, choisir ses impulsions, toucher **C'est parti**, puis **autoriser les notifications**.
 4. Dans **Réglages → Comment ?**, toucher **Autoriser** et activer **« Afficher par-dessus les autres applis »** pour Impulsions :
-   sans cela, le plein écran ne s'ouvre que lorsque le téléphone est verrouillé ou en veille
-   (quand on est en train de s'en servir, Android le remplace par une notification en haut de l'écran).
+   sans cela, les rappels restent de simples notifications.
    Puis **Essayer le plein écran**.
 5. Conseillé :
    - ajouter la **tuile Pause** dans les réglages rapides ;
@@ -417,8 +433,8 @@ Les mises à jour s'installent par-dessus l'ancienne version (même clé de sign
 | Autorisation | Pourquoi |
 |---|---|
 | Notifications | Les rappels. |
-| Notifications plein écran | Ouvrir le rappel en plein écran quand le téléphone est verrouillé ou en veille. |
-| Afficher par-dessus les autres applis (à donner à la main) | Ouvrir le rappel en plein écran pendant qu'on utilise le téléphone. |
+| Notifications plein écran | Ouvrir le rappel en plein écran, en secours. |
+| Afficher par-dessus les autres applis (à donner à la main) | Ouvrir le rappel en plein écran pendant qu'on utilise le téléphone, et au déverrouillage. |
 | Alarmes exactes | Envoyer le rappel à l'instant tiré au sort, même téléphone en veille. |
 | Démarrage du téléphone | Reprogrammer les rappels après un redémarrage. |
 | Agenda (lecture, facultatif) | Seulement si « Avant mes rendez-vous » est activé. |
@@ -431,7 +447,7 @@ Les mises à jour s'installent par-dessus l'ancienne version (même clé de sign
 ## Limites connues
 
 - Le plein écran ne peut pas empêcher d'appuyer sur « Accueil » pendant le décompte (Android l'interdit à toutes les applis).
-- Sans l'autorisation « Afficher par-dessus les autres applis », le plein écran n'apparaît que téléphone verrouillé ou en veille.
+- Sans l'autorisation « Afficher par-dessus les autres applis », les rappels restent de simples notifications.
 - Les rappels « Penser à réparer » programmés sont perdus si le téléphone redémarre (le dérapage reste dans le carnet, avec son lien « Réparer → »).
 - Le rappel avant un rendez-vous concerne tous les événements avec une heure, y compris ceux où l'on est seul.
 - Le carnet n'est pas exportable, et il est sauvegardé par la sauvegarde Android du téléphone (si elle est activée).

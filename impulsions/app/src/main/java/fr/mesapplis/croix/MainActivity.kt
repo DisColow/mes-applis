@@ -648,7 +648,7 @@ class MainActivity : Activity() {
             card.addView(ui.button("Autoriser les notifications", Ui.SLIP) { askNotifications() }, ui.lp(top = 8f))
         }
         if (testTab == null && store.enabled && store.interruptMode != Interrupt.MODE_NOTIF && !Interrupt.canOverlay(this)) {
-            card.addView(ui.text("Pour l'instant, le plein écran ne s'ouvre que lorsque le téléphone est verrouillé. Pour qu'il s'ouvre tout le temps, autorise « Afficher par-dessus les autres applis ».",
+            card.addView(ui.text("Pour l'instant, les rappels restent de simples notifications. Pour qu'ils prennent tout l'écran, autorise « Afficher par-dessus les autres applis ».",
                 14f, Ui.SLIP), ui.lp(top = 8f))
             card.addView(ui.button("Autoriser", Ui.SLIP) {
                 runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
@@ -1027,9 +1027,9 @@ class MainActivity : Activity() {
             how.addView(switchRow("Son", "Un petit carillon accompagne le rappel. Le mode silencieux ou vibreur du téléphone est toujours respecté.",
                 store.sound) { store.sound = it })
             if (testTab != null || !Interrupt.canOverlay(this)) {
-                how.addView(ui.text("Pour prendre tout l'écran même pendant que tu utilises ton téléphone, Impulsions a besoin " +
-                    "de l'autorisation « Afficher par-dessus les autres applis ». Sans elle, le plein écran ne s'ouvre que " +
-                    "quand le téléphone est verrouillé.", 13f, Ui.SLIP), ui.lp(top = 14f))
+                how.addView(ui.text("Pour prendre tout l'écran, Impulsions a besoin " +
+                    "de l'autorisation « Afficher par-dessus les autres applis ». Sans elle, les rappels restent " +
+                    "de simples notifications.", 13f, Ui.SLIP), ui.lp(top = 14f))
                 how.addView(ui.button("Autoriser", Ui.SLIP, sp = 14f) {
                     runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
                 }, ui.lp(top = 8f))

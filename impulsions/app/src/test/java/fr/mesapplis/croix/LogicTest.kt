@@ -1,6 +1,7 @@
 package fr.mesapplis.croix
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -392,5 +393,14 @@ class LogicTest {
         // Après le mode intensif, retour à la plage horaire normale.
         val after = Planner.next(s.boostUntil, last, s, zone, rnd)
         assertTrue(Planner.inWindow(after, s, zone))
+    }
+
+    @Test fun rappelVerrouilleReapparaitAuDeverrouillage() {
+        val t = 1_000_000_000L
+        assertTrue(Interrupt.revealAfterUnlock(t, t + 5 * 60_000L, true))
+        // Déjà répondu ou balayé depuis l'écran de verrouillage : rien.
+        assertFalse(Interrupt.revealAfterUnlock(t, t + 5 * 60_000L, false))
+        // Trop tard : hors de propos.
+        assertFalse(Interrupt.revealAfterUnlock(t, t + 31 * 60_000L, true))
     }
 }

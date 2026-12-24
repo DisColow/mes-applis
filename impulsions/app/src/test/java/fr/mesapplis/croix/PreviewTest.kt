@@ -365,7 +365,7 @@ class PreviewTest {
             View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY))
         root.layout(0, 0, dm.widthPixels, dm.heightPixels)
         val field = find(root) { it is AmbientField } as AmbientField
-        val held = find(root) { it is android.widget.TextView && it.text.toString() == "J'ai tenu bon" }!!
+        val held = find(root) { it is HoldAction }!!
         val loc = IntArray(2); held.getLocationInWindow(loc)
         val dir = File(out, "anim").apply { mkdirs() }
         val d = dm.density
@@ -395,6 +395,10 @@ class PreviewTest {
     @Test fun pleinEcranFermeture() {
         InterruptActivity.testHold = 0.6f
         try { interrupt("plein-ecran-4-fermeture", 0) } finally { InterruptActivity.testHold = null }
+    }
+    @Test fun pleinEcranTenirAppuye() {
+        InterruptActivity.testHoldHeld = 0.55f
+        try { interrupt("plein-ecran-6-tenu-bon", 0) } finally { InterruptActivity.testHoldHeld = null }
     }
     @Test fun pleinEcranDefi() = interrupt("plein-ecran-3-defi", 6,
         "Fais un compliment sincère à la prochaine personne à qui tu parles.")
