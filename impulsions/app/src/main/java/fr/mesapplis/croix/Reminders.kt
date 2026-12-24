@@ -91,6 +91,17 @@ object Reminders {
     /** Une situation programmée attend la réponse (début de sa plage, délai pas encore écoulé). */
     fun pending(store: Store, now: Long = now()) = Planner.pendingSituation(now, store.plannerSettings(), zone)
 
+    /** Annule (ou rétablit) à l'avance une plage précise d'une situation programmée. */
+    fun skipOccurrence(ctx: Context, sit: Situation, start: Long, skip: Boolean) {
+        val store = Store(ctx)
+        val k = Planner.key(sit, start)
+        store.skippedSituations = if (skip) store.skippedSituations + k else store.skippedSituations - k
+        reschedule(ctx, newDraw = true)
+    }
+
+    /** Prochaine plage de cette situation (début), ou null si elle n'a pas de plage horaire. */
+    fun nextOccurrence(sit: Situation, now: Long = now()) = Planner.nextOccurrence(now, sit, zone)
+
     /**
      * Réponse à la question posée au début d'une plage : « Activer » l'active tout de suite,
      * « Pas cette fois » la met de côté jusqu'à la fin de cette plage.

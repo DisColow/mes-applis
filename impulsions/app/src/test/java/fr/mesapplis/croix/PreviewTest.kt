@@ -231,6 +231,26 @@ class PreviewTest {
         org.junit.Assert.assertNull(Reminders.situation(s))  // « pas cette fois » : toute la soirée
     }
 
+    @Test fun annulerLaProchaineFois() {
+        val s = Store(ctx)
+        val sit = s.situationById(201)!!
+        val next = Reminders.nextOccurrence(sit)!!
+        org.junit.Assert.assertEquals(at(0, 20, 0), next)  // samedi 20 h
+        Reminders.skipOccurrence(ctx, sit, next, true)
+        Reminders.testNow = { at(0, 20, 3) }
+        org.junit.Assert.assertNull(Reminders.pending(s))
+        Reminders.testNow = { at(0, 22, 0) }
+        org.junit.Assert.assertNull(Reminders.situation(s))
+        Reminders.testNow = { at(-6, 21, 0) }  // vendredi suivant : de nouveau active
+        org.junit.Assert.assertEquals(201L, Reminders.situation(s)?.id)
+    }
+
+    @Test fun accueilSituationAnnulee() {
+        val sit = Store(ctx).situationById(201)!!
+        Reminders.skipOccurrence(ctx, sit, Reminders.nextOccurrence(sit)!!, true)
+        main("accueil-situation-annulee", 0, scrollDp = 430)
+    }
+
     @Test fun arreterUneSituationProgrammee() {
         Reminders.testNow = { at(0, 21, 0) }  // samedi 21 h : « Soirée entre amis » (vendredi et samedi soir)
         val s = Store(ctx)

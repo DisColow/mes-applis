@@ -156,6 +156,20 @@ class LogicTest {
         assertEquals(soiree to start, Planner.nextScheduled(at(2026, 12, 11, 12), s, zone))
     }
 
+    @Test fun plageAnnuleeALAvance() {
+        val start = at(2026, 12, 12, 20)
+        val s = Planner.Settings(8 * 60, 22 * 60, 8, listOf(soiree), askDelayMs = 10 * 60_000L,
+            skipped = setOf(Planner.key(soiree, start)))
+        // Ce samedi : ni question, ni situation.
+        assertNull(Planner.pendingSituation(at(2026, 12, 12, 20, 2), s, zone))
+        assertNull(Planner.activeSituation(at(2026, 12, 12, 23), s, zone))
+        assertNull(Planner.activeSituation(at(2026, 12, 13, 1), s, zone))
+        // Le lendemain soir, elle revient normalement.
+        assertEquals(soiree to at(2026, 12, 13, 20), Planner.pendingSituation(at(2026, 12, 13, 20, 2), s, zone))
+        assertEquals(soiree, Planner.activeSituation(at(2026, 12, 13, 23), s, zone))
+        assertEquals(start, Planner.nextOccurrence(at(2026, 12, 12, 12), soiree, zone))
+    }
+
     @Test fun sansReponseLesRappelsCommencentApresLeDelai() {
         // Plage 8 h – 12 h ; soirée intensive à 20 h, question de 10 min : aucun rappel avant 20 h 10.
         val s = Planner.Settings(8 * 60, 12 * 60, 8, listOf(soiree), askDelayMs = 10 * 60_000L)

@@ -32,13 +32,17 @@ class PauseActivity : Activity() {
     private lateinit var content: LinearLayout
     private var anim: ValueAnimator? = null
     private var croix: Croix? = null
+    private lateinit var field: AmbientField
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ui = Ui(this)
         store = Store(this)
         croix = Content.croixOfDay(store.croix, Reminders.today().toEpochDay())
-        val root = FrameLayout(this).apply { setBackgroundColor(if (ui.night) 0xFF0F1424.toInt() else 0xFF1C2A5E.toInt()) }
+        val root = FrameLayout(this).apply { setBackgroundColor(0xFF0B1226.toInt()) }
+        // Le même fond vivant que le rappel plein écran : aurores, particules, constellations.
+        field = AmbientField(this, ui.dp)
+        root.addView(field)
         val scroll = ScrollView(this).apply { isFillViewport = true }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -54,6 +58,36 @@ class PauseActivity : Activity() {
             1 -> questions()
             else -> done()
         }
+    }
+
+    /** Le doigt fait réagir les particules, sans rien intercepter. */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (::field.isInitialized) when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> field.touch(ev.x, ev.y, true)
+            android.view.MotionEvent.ACTION_MOVE -> field.touch(ev.x, ev.y, false)
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** Centre d'une vue, dans le repère du fond animé. */
+    private fun centerOf(v: View): Pair<Float, Float> {
+        val a = IntArray(2)
+        val b = IntArray(2)
+        v.getLocationInWindow(a)
+        field.getLocationInWindow(b)
+        return (a[0] - b[0] + v.width / 2f) to (a[1] - b[1] + v.height / 2f)
+    }
+
+    /** Le fond suit la respiration guidée : il gonfle à l'inspiration, les lumières se rassemblent vers la vague. */
+    private fun breatheField(s: Float, wave: View) {
+        field.breathOverride = s
+        val (x, y) = centerOf(wave)
+        field.attract(x, y, 0.32f * s)
+    }
+
+    private fun releaseField() {
+        field.breathOverride = null
+        field.attract(0f, 0f, 0f)
     }
 
     override fun onDestroy() {
@@ -86,10 +120,12 @@ class PauseActivity : Activity() {
         content.addView(count, ui.lp(top = 4f))
         content.addView(View(this), ui.lp(h = 0, weight = 1f))
         content.addView(lightButton("Passer") { anim?.cancel(); questions() }, ui.lp(top = 24f))
+        field.haloAnchor = wave
 
         if (testStep != null) {
             // Capture d'écran : une image fixe au milieu de l'inspiration.
             wave.scale = 0.8f
+            field.breathOverride = 0.65f
             count.text = "Respiration 1 sur $BREATHS"
             return
         }
@@ -101,7 +137,9 @@ class PauseActivity : Activity() {
                 val phase = v - v.toInt()          // 0 → 1 dans une respiration
                 val inhale = phase < 0.4f
                 val s = if (inhale) phase / 0.4f else 1f - (phase - 0.4f) / 0.6f
-                wave.scale = 0.45f + 0.55f * AccelerateDecelerateInterpolator().getInterpolation(s)
+                val e = AccelerateDecelerateInterpolator().getInterpolation(s)
+                wave.scale = 0.45f + 0.55f * e
+                breatheField(e, wave)
                 hint.text = if (inhale) "Inspire…" else "Souffle, lentement…"
                 count.text = "Respiration ${minOf(v.toInt() + 1, BREATHS)} sur $BREATHS"
             }
@@ -116,6 +154,8 @@ class PauseActivity : Activity() {
 
     /** Étape 2 : quatre questions, l'impulsion du jour, et ce qui s'est passé. */
     private fun questions() {
+        releaseField()
+        field.haloAnchor = null
         content.removeAllViews()
         content.addView(white("Avant de parler", 28f, bold = true), ui.lp(top = 16f))
         val box = LinearLayout(this).apply {
@@ -159,6 +199,7 @@ class PauseActivity : Activity() {
 
     /** Étape 3 : bravo (court, et chiffré). */
     private fun done() {
+        releaseField()
         content.removeAllViews()
         val held = Stats.week(store.entries, Reminders.today(), java.time.ZoneId.systemDefault()).held
         content.addView(View(this), ui.lp(h = 0, weight = 1f))
@@ -166,6 +207,14 @@ class PauseActivity : Activity() {
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
                 setColor(Ui.HELD)
+            }
+        }.also { check ->
+            field.haloAnchor = check
+            // Une gerbe d'étincelles jaillit du ✓ dès qu'il est en place.
+            if (testStep == null) check.post {
+                val (x, y) = centerOf(check)
+                field.burst(x, y)
+                field.burst(x, y, intArrayOf(AmbientField.GOLD, AmbientField.PEACH, AmbientField.PEARL), 50)
             }
         }, LinearLayout.LayoutParams(ui.px(140f), ui.px(140f)))
         content.addView(white("Bien joué.", 34f, bold = true), ui.lp(top = 24f))

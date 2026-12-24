@@ -535,11 +535,49 @@ class MainActivity : Activity() {
                 setOnClickListener { activateSituation(s) }
             })
             card.addView(row)
+            // La prochaine plage, qu'on peut annuler à l'avance (et rétablir).
+            Reminders.nextOccurrence(s, now)?.let { next -> card.addView(nextOccurrenceRow(s, next)) }
         }
         card.addView(helpLink(Guide.SITUATIONS, "Modifier mes situations").apply {
             setOnClickListener { tab = 1; render(); scroll.post { situationsAnchor?.let { scroll.scrollTo(0, it.top) } } }
         }, ui.lp(top = 8f))
         return card
+    }
+
+    /** « aujourd'hui à 20:00 », « demain à 20:00 », « vendredi à 20:00 », « vendredi 25 décembre à 20:00 ». */
+    private fun dayAt(t: Long): String {
+        val d = Instant.ofEpochMilli(t).atZone(zone).toLocalDate()
+        val day = when {
+            d == today() -> "aujourd'hui"
+            d == today().plusDays(1) -> "demain"
+            d.isBefore(today().plusDays(7)) -> DateTimeFormatter.ofPattern("EEEE", Locale.FRENCH).format(d)
+            else -> DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH).format(d)
+        }
+        return "$day à ${hhmmAt(t)}"
+    }
+
+    private fun nextOccurrenceRow(s: Situation, next: Long): View {
+        val skipped = Planner.key(s, next) in store.skippedSituations
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, ui.px(2f), 0, ui.px(2f))
+        }
+        row.addView(ui.text(if (skipped) "Annulée : ${dayAt(next)}" else "Prochaine fois : ${dayAt(next)}",
+            13f, if (skipped) Ui.SLIP else ui.muted, bold = skipped), ui.lp(w = 0, weight = 1f))
+        row.addView(ui.text(if (skipped) "Rétablir" else "Annuler cette fois", 13f, ui.situC, bold = true).apply {
+            setPadding(ui.px(10f), ui.px(8f), 0, ui.px(8f))
+            contentDescription = (if (skipped) "Rétablir" else "Annuler") + " ${s.name} ${dayAt(next)}"
+            setOnClickListener {
+                Reminders.skipOccurrence(this@MainActivity, s, next, !skipped)
+                Toast.makeText(this@MainActivity,
+                    if (skipped) "« ${s.name} » est rétablie ${dayAt(next)}."
+                    else "« ${s.name} » ne s'activera pas ${dayAt(next)}. Les fois suivantes ne changent pas.",
+                    Toast.LENGTH_LONG).show()
+                render()
+            }
+        })
+        return row
     }
 
     private fun boostCard(): View {
@@ -704,8 +742,9 @@ class MainActivity : Activity() {
                 ui.lp(top = 3f))
             card.addView(ui.label("Quand", ui.situC), ui.lp(top = 8f))
             card.addView(ui.text(if (s.slots.isEmpty()) "À la main, depuis l'accueil."
-                else "À la main, ou toute seule : " + s.slots.joinToString(" ; ") { Content.slotLabel(it).replaceFirstChar { c -> c.lowercase() } } + ".",
+                else "À la main, ou aux heures prévues (après t'avoir demandé) : " + s.slots.joinToString(" ; ") { Content.slotLabel(it).replaceFirstChar { c -> c.lowercase() } } + ".",
                 14f), ui.lp(top = 3f))
+            Reminders.nextOccurrence(s, now)?.let { next -> card.addView(nextOccurrenceRow(s, next), ui.lp(top = 4f)) }
             page.addView(card, ui.lp(top = 10f))
         }
         page.addView(ui.button("+ Nouvelle situation", ui.situC, filled = false) { openSituation() }, ui.lp(top = 12f))

@@ -127,6 +127,15 @@ class Store(ctx: Context) {
         get() = sp.getString("lastAsked", "")!!
         set(v) = sp.edit().putString("lastAsked", v).apply()
 
+    /** Plages annulées à l'avance (« id@début »). Les plus vieilles sont oubliées. */
+    var skippedSituations: Set<String>
+        get() = sp.getStringSet("skippedSituations", emptySet())!!.toSet()
+        set(v) {
+            val old = Reminders.now() - 3 * 86_400_000L
+            sp.edit().putStringSet("skippedSituations",
+                v.filter { (it.substringAfter('@').toLongOrNull() ?: 0L) > old }.toSet()).apply()
+        }
+
     /** Les situations programmées sont mises de côté jusqu'à cet instant. */
     var scheduledOffUntil: Long
         get() = sp.getLong("scheduledOffUntil", 0L)
@@ -214,7 +223,7 @@ class Store(ctx: Context) {
     fun plannerSettings() = Planner.Settings(
         startMin, endMin, Planner.PER_DAY[intensity], situations, boostUntil,
         manualSituation, manualUntil, scheduledOffUntil, enabled,
-        askDelayMin * 60_000L, confirmedSituation,
+        askDelayMin * 60_000L, confirmedSituation, skippedSituations,
     )
 
     private fun <T> parse(s: String?, f: (org.json.JSONObject) -> T): List<T> {

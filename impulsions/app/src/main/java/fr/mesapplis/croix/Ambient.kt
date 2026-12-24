@@ -117,6 +117,9 @@ class AmbientField(ctx: Context, private val dp: Float) : View(ctx) {
 
     /** La vue au centre de laquelle respire le halo (le logo) : suivie à chaque image, même pendant son apparition. */
     var haloAnchor: View? = null
+
+    /** Respiration imposée de l'extérieur (0 : poumons vides, 1 : pleins), par exemple celle guidée de la Pause. */
+    var breathOverride: Float? = null
     private val la = IntArray(2)
     private val lb = IntArray(2)
 
@@ -311,7 +314,7 @@ class AmbientField(ctx: Context, private val dp: Float) : View(ctx) {
         val w = width.toFloat()
         val h = height.toFloat()
         // Respiration : 0 → 1 → 0 en 8 secondes, douce aux extrémités.
-        val breath = 0.5f - 0.5f * cos(2f * PI.toFloat() * t / BREATH_S)
+        val breath = breathOverride ?: (0.5f - 0.5f * cos(2f * PI.toFloat() * t / BREATH_S))
         // Apparition en douceur pendant la première seconde et demie.
         val intro = if (animated) smooth((t / 1.5f).coerceIn(0f, 1f)) else 1f
 

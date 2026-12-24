@@ -33,6 +33,8 @@ sans répondre, on maintient le **bouton pause** du logo (voir plus bas).
 > (5, 10, 15 ou 30, au choix), elle s'active comme prévu.
 > La 2.6 donne au rappel plein écran un **fond vivant** : aurores qui respirent, particules lumineuses en profondeur,
 > constellations, onde sous le doigt et gerbe d'étincelles quand on a tenu bon.
+> La 2.7 met ce fond vivant aussi sur la **Pause** (il respire avec la respiration guidée), et permet d'**annuler
+> à l'avance la prochaine fois** d'une situation programmée.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -211,6 +213,14 @@ quand tu es fatigué. Une **situation** regroupe les impulsions qui reviennent d
 <img src="docs/reglages-situations.png" width="230" alt="Réglages : délai avant l'activation">
 </p>
 
+- **Annuler à l'avance une seule fois** (depuis la 2.7) : sous chaque situation programmée, sur l'accueil et dans
+  « Mes situations », une ligne indique la **prochaine fois** (« Prochaine fois : vendredi à 20:00 ») avec
+  **Annuler cette fois**. Cette fois-là, elle ne demande rien et ne s'active pas ; les suivantes ne changent pas.
+  **Rétablir** annule l'annulation. Pendant la plage elle-même, « Pas cette fois » (à la question) ou
+  « Arrêter jusqu'à la prochaine fois » (sur l'accueil) font la même chose sur le moment.
+
+<img src="docs/accueil-situation-annulee.png" width="230" alt="Accueil : la prochaine soirée est annulée">
+
 - Pendant une situation :
   - **huit rappels sur dix** portent sur ses impulsions ; les autres impulsions gardent une petite place, pour ne pas créer
     d'**angle mort** (elles ne respectent pas l'agenda) ;
@@ -316,6 +326,10 @@ Le rappel en notification classique (mode « Notification », ou pendant un appe
 2. **Avant de parler** : est-ce vrai ? gentil ? utile ? est-ce que ça peut attendre ? Un seul « non », et ça peut attendre.
    Avec l'impulsion du jour en rappel.
 3. **J'ai tenu bon** → « Bien joué », avec le compte de la semaine. **Je l'ai dit quand même** → écran pour noter et réparer.
+
+Depuis la 2.7, la Pause a le même **fond vivant** que le rappel plein écran. Pendant les deux respirations, il suit
+le souffle : les aurores et le halo gonflent à l'inspiration et les lumières se rassemblent doucement vers la vague,
+puis se relâchent à l'expiration. Le ✓ de « Bien joué » fait jaillir une gerbe d'étincelles.
 
 Le but n'est pas de lire : c'est de **gagner les quelques secondes où l'impulsion retombe**.
 La Pause s'ouvre depuis l'accueil, et surtout en un geste depuis :

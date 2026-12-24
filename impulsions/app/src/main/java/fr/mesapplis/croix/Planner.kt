@@ -44,6 +44,8 @@ object Planner {
         val askDelayMs: Long = 0L,
         /** Plage déjà acceptée par la personne (« id@début »), active sans attendre le délai. */
         val confirmed: String = "",
+        /** Plages annulées à l'avance (« id@début ») : elles ne s'activent pas et ne demandent rien. */
+        val skipped: Set<String> = emptySet(),
     )
 
     /**
@@ -93,7 +95,9 @@ object Planner {
         if (!s.enabled || t < s.scheduledOffUntil) return null
         return s.situations.firstOrNull { sit ->
             sit.slots.any { r ->
-                inSlot(t, r, zone) && slotStart(t, r, zone).let { st -> t >= st + s.askDelayMs || s.confirmed == key(sit, st) }
+                inSlot(t, r, zone) && slotStart(t, r, zone).let { st ->
+                    key(sit, st) !in s.skipped && (t >= st + s.askDelayMs || s.confirmed == key(sit, st))
+                }
             }
         }
     }
@@ -116,10 +120,15 @@ object Planner {
         for (sit in s.situations) for (r in sit.slots) {
             if (!inSlot(t, r, zone)) continue
             val st = slotStart(t, r, zone)
+            if (key(sit, st) in s.skipped) continue
             if (t < st + s.askDelayMs) return sit to st
         }
         return null
     }
+
+    /** Prochain début d'une des plages de cette situation, strictement après t. */
+    fun nextOccurrence(t: Long, sit: Situation, zone: ZoneId): Long? =
+        sit.slots.mapNotNull { nextSlotStart(t, it, zone) }.minOrNull()
 
     /** Prochaine plage qui commence strictement après t, toutes situations confondues : (situation, début). */
     fun nextScheduled(t: Long, s: Settings, zone: ZoneId): Pair<Situation, Long>? =
