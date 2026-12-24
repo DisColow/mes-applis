@@ -31,6 +31,8 @@ sans répondre, on maintient le **bouton pause** du logo (voir plus bas).
 > ceux que tu avais déjà deviennent une situation « Mes moments à risque », sans rien perdre.
 > Depuis la 2.5, une situation programmée **demande avant de s'activer** : sans réponse au bout de 10 minutes
 > (5, 10, 15 ou 30, au choix), elle s'active comme prévu.
+> La 2.6 donne au rappel plein écran un **fond vivant** : aurores qui respirent, particules lumineuses en profondeur,
+> constellations, onde sous le doigt et gerbe d'étincelles quand on a tenu bon.
 >
 > L'appli s'appelait **Croix** jusqu'à la version 1.2. La version 1.3 s'installe **par-dessus** l'ancienne
 > et garde tout (impulsions, carnet, réglages). Les anciennes releases portent le nom `croix-v…`.
@@ -232,6 +234,29 @@ quand tu es fatigué. Une **situation** regroupe les impulsions qui reviennent d
 <img src="docs/plein-ecran-5-situation.png" width="230" alt="Plein écran pendant une situation">
 </p>
 
+<p>
+<img src="docs/plein-ecran-anime.gif" width="300" alt="Le fond animé : dérive des particules, onde sous le doigt, gerbe d'étincelles">
+</p>
+
+**Le fond vivant** (depuis la 2.6), dessiné image par image, sans vidéo ni bibliothèque :
+
+- un ciel de nuit en dégradé, et trois **aurores** aux couleurs du logo (sarcelle, violet, saumon) qui dérivent lentement ;
+- tout **respire** sur un cycle de 8 secondes (4 s d'inspiration, 4 s d'expiration) : les aurores et le **halo du logo**
+  grandissent puis diminuent, pour donner le rythme d'une respiration lente pendant le décompte ;
+- 150 **particules lumineuses** sur trois plans de profondeur : les lointaines sont petites et lentes, les proches plus
+  grosses et plus vives (effet de parallaxe). Elles montent doucement en ondulant et scintillent ;
+- les particules proches sont reliées par de fines **constellations** qui se font et se défont ;
+- **le doigt** écarte les particules, qui reviennent en place avec un ressort amorti, et laisse une **onde** vert d'eau ;
+- pendant **« Maintiens pour fermer »**, les particules sont **aspirées en spirale** vers le bouton, de plus en plus fort ;
+  à la fermeture, elles éclatent en une petite gerbe ;
+- **« J'ai tenu bon »** fait jaillir une **gerbe d'étincelles** vert d'eau et or depuis le bouton, avant que l'écran s'efface ;
+- à l'ouverture, les cartes **apparaissent l'une après l'autre** en remontant légèrement, et le chiffre du décompte bat
+  à chaque seconde.
+
+Côté technique : aucune allocation pendant le dessin, halos pré-calculés, mélange additif pour la lumière. L'animation
+s'arrête dès que l'écran s'éteint, et si les animations sont **désactivées dans les réglages d'accessibilité** d'Android,
+le fond reste immobile.
+
 Par défaut, chaque rappel **prend tout l'écran** (même téléphone verrouillé : il allume l'écran, qui se remet ensuite en veille comme d'habitude) avec un petit **carillon** de deux notes.
 
 - Le contenu est rangé dans des cartes, chacune avec une étiquette de couleur :
@@ -418,6 +443,7 @@ impulsions/
 │   ├── Guide.kt                textes du guide (c'est quoi ? pourquoi ? comment ?)
 │   ├── GuideActivity.kt        le guide, « Bien démarrer », boutons « fais-le pour moi »
 │   ├── Interrupt.kt            rappel plein écran, carillon, « garder le doigt pour fermer »
+│   ├── Ambient.kt              fond animé du plein écran (aurores, particules, constellations, gerbes)
 │   ├── PauseActivity.kt        la Pause
 │   ├── RepairActivity.kt       noter un dérapage, réparer
 │   ├── SituationActivity.kt    créer ou modifier une situation
@@ -435,6 +461,7 @@ cd impulsions
 ./gradlew testDebugUnitTest      # tests
 ./gradlew assembleRelease        # APK signé : app/build/outputs/apk/release/app-release.apk
 PREVIEW=1 ./gradlew testDebugUnitTest --tests '*PreviewTest*'   # captures dans app/build/preview
+PREVIEW=1 PREVIEW_ANIM=1 ./gradlew testDebugUnitTest --tests '*pleinEcranAnime*'   # images du GIF dans app/build/preview/anim
 ```
 
 Le workflow `.github/workflows/impulsions-android.yml` lance les tests, compile l'APK, vérifie sa signature,

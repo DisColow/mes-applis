@@ -49,6 +49,7 @@ class PreviewTest {
     @Before fun setUp() {
         TimeZone.setDefault(TimeZone.getTimeZone(zone))
         Reminders.testNow = { at(0, 16, 40) }
+        AmbientField.testTime = 14f
         val s = Store(ctx)
         s.onboarded = true
         val c = listOf(
@@ -98,6 +99,7 @@ class PreviewTest {
 
     @After fun tearDown() {
         Reminders.testNow = null
+        AmbientField.testTime = null
         MainActivity.testTab = null
         PauseActivity.testStep = null
         RepairActivity.testStep = null
@@ -327,6 +329,44 @@ class PreviewTest {
                 org.junit.Assert.assertEquals(0, flags and android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         } finally { InterruptActivity.testRemaining = null }
+    }
+
+    /** Une suite d'images du fond animé (assemblées en GIF pour le README) : dérive, doigt, gerbe. */
+    @Test fun pleinEcranAnime() {
+        if (System.getenv("PREVIEW_ANIM") == null) return
+        InterruptActivity.testRemaining = 0
+        val c = Store(ctx).croix[0]
+        val i = Interrupt.intent(ctx, Msg("c-0", Content.watchTitle(c), "À la place, ${Content.lowerFirst(c.instead)}", c.id), 0)
+        val ctl = Robolectric.buildActivity(InterruptActivity::class.java, i).setup()
+        val a = ctl.get()
+        val root = a.window.decorView
+        val dm = a.resources.displayMetrics
+        root.measure(View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, dm.widthPixels, dm.heightPixels)
+        val field = find(root) { it is AmbientField } as AmbientField
+        val held = find(root) { it is android.widget.TextView && it.text.toString() == "J'ai tenu bon" }!!
+        val loc = IntArray(2); held.getLocationInWindow(loc)
+        val dir = File(out, "anim").apply { mkdirs() }
+        val d = dm.density
+        val fps = 20
+        for (k in 0 until 96) {
+            val t = 10f + k / fps.toFloat()
+            AmbientField.testTime = t
+            // Le doigt glisse en travers de l'écran, puis « J'ai tenu bon ».
+            if (k in 16..34) field.touch((60 + (k - 16) * 14) * d, (720 - (k - 16) * 6) * d, k == 16)
+            if (k == 50) {
+                field.burst(loc[0] + held.width / 2f, loc[1] + held.height / 2f)
+                field.burst(loc[0] + held.width / 2f, loc[1] + held.height / 2f,
+                    intArrayOf(AmbientField.GOLD, AmbientField.PEACH, AmbientField.PEARL), 50)
+            }
+            field.advance(1f / fps)
+            val bmp = Bitmap.createBitmap(dm.widthPixels, dm.heightPixels, Bitmap.Config.ARGB_8888)
+            root.draw(Canvas(bmp))
+            val small = Bitmap.createScaledBitmap(bmp, bmp.width / 4, bmp.height / 4, true)
+            File(dir, "f%03d.png".format(k)).outputStream().use { small.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        ctl.pause().stop().destroy()
     }
 
     @Test fun pleinEcranBloque() = interrupt("plein-ecran-1-decompte", 7)

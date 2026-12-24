@@ -160,6 +160,8 @@ class InterruptActivity : Activity() {
     private lateinit var hintView: TextView
     private lateinit var actions: LinearLayout
     private var backCallback: Any? = null
+    private lateinit var field: AmbientField
+    private var leaving = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -236,7 +238,10 @@ class InterruptActivity : Activity() {
     }
 
     private fun build(): View {
-        val root = FrameLayout(this).apply { setBackgroundColor(if (ui.night) 0xFF0F1424.toInt() else 0xFF1C2A5E.toInt()) }
+        val root = FrameLayout(this).apply { setBackgroundColor(0xFF0B1226.toInt()) }
+        // Le fond vivant : aurores, particules, constellations (voir Ambient.kt).
+        field = AmbientField(this, ui.dp)
+        root.addView(field)
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -248,7 +253,9 @@ class InterruptActivity : Activity() {
         ui.keepClearOfBars(root)
 
         col.addView(View(this), ui.lp(h = 0, weight = 1f))
-        col.addView(ui.logo(), LinearLayout.LayoutParams(ui.px(72f), ui.px(72f)))
+        val logo = ui.logo()
+        col.addView(logo, LinearLayout.LayoutParams(ui.px(72f), ui.px(72f)))
+        field.haloAnchor = logo
         // La situation en cours, dans une petite pastille sous le logo.
         intent.getStringExtra("situation")?.let { name ->
             col.addView(ui.text("Situation : $name", 14f, Color.WHITE, bold = true).apply {
@@ -282,9 +289,11 @@ class InterruptActivity : Activity() {
         actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val croixId = intent.getLongExtra("croix", -1L).takeIf { it >= 0 }
         actions.addView(ui.button("J'ai tenu bon", Ui.HELD) {
+            if (leaving) return@button
             store.addEntry(Entry(store.newId(), Reminders.now(), Kind.HELD, croixId))
             CroixWidget.updateAll(this)
-            finish()
+            // Une gerbe d'étincelles jaillit du bouton, puis l'écran s'efface.
+            celebrate(actions.getChildAt(0))
         }, ui.lp())
         actions.addView(ui.text("J'ai dérapé", 16f, Color.WHITE, bold = true).apply {
             gravity = Gravity.CENTER
@@ -292,7 +301,15 @@ class InterruptActivity : Activity() {
             background = ui.ripple(0x22FFFFFF, 16f, 0x66FFFFFF)
             setOnClickListener { slip(croixId) }
         }, ui.lp(top = 8f))
-        val hold = HoldToClose(this, ui) { finish() }
+        val hold = HoldToClose(this, ui, onProgress = { v, p ->
+            val (x, y) = centerOf(v, v.height / 2f, v.height / 2f)
+            field.attract(x, y, p)
+        }) { v ->
+            val (x, y) = centerOf(v, v.height / 2f, v.height / 2f)
+            field.attract(x, y, 0f)
+            field.burst(x, y, intArrayOf(AmbientField.MINT, AmbientField.TEAL, AmbientField.PEARL), 60)
+            leave(420)
+        }
         actions.addView(hold, ui.lp(top = 16f, h = ui.px(64f)))
         actions.addView(ui.text("Pourquoi cet écran ?", 14f, Color.WHITE).apply {
             gravity = Gravity.CENTER
@@ -304,12 +321,71 @@ class InterruptActivity : Activity() {
             }
         }, ui.lp(top = 4f))
         col.addView(actions, ui.lp(top = 20f))
+        col.post { entrance(col) }
         return root
+    }
+
+    /** Position d'un point d'une vue, dans le repère du fond animé. */
+    private fun centerOf(v: View, dx: Float, dy: Float): Pair<Float, Float> {
+        val a = IntArray(2)
+        val b = IntArray(2)
+        v.getLocationInWindow(a)
+        field.getLocationInWindow(b)
+        return (a[0] - b[0] + dx) to (a[1] - b[1] + dy)
+    }
+
+    private fun celebrate(button: View) {
+        leaving = true
+        setEnabledDeep(actions, false)
+        button.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+        val (x, y) = centerOf(button, button.width / 2f, button.height / 2f)
+        field.burst(x, y)
+        field.burst(x, y, intArrayOf(AmbientField.GOLD, AmbientField.PEACH, AmbientField.PEARL), 50)
+        leave(750)
+    }
+
+    /** Fondu de sortie après un petit temps pour voir l'effet. */
+    private fun leave(delay: Long) {
+        leaving = true
+        val content = (field.parent as FrameLayout).getChildAt(1)
+        content.animate().alpha(0f).translationY(-12 * ui.dp).setStartDelay(delay / 3).setDuration(delay * 2 / 3).start()
+        handler.postDelayed({ finish(); overridePendingTransition(0, android.R.anim.fade_out) }, delay)
+    }
+
+    /** Le doigt fait réagir les particules, partout sur l'écran (sans rien intercepter). */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (::field.isInitialized) when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> field.touch(ev.x, ev.y, true)
+            MotionEvent.ACTION_MOVE -> field.touch(ev.x, ev.y, false)
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** Les éléments apparaissent l'un après l'autre, en remontant légèrement. */
+    private fun entrance(col: LinearLayout) {
+        if (testRemaining != null || !android.animation.ValueAnimator.areAnimatorsEnabled()) return
+        var k = 0
+        for (i in 0 until col.childCount) {
+            val v = col.getChildAt(i)
+            if (v.layoutParams.height == 0) continue  // les espaces élastiques
+            v.alpha = 0f
+            v.translationY = 28 * ui.dp
+            v.scaleX = 0.97f; v.scaleY = 0.97f
+            v.animate().alpha(if (v === actions && remaining > 0) 0.25f else 1f).translationY(0f).scaleX(1f).scaleY(1f)
+                .setStartDelay(250L + 110L * k++).setDuration(650)
+                .setInterpolator(android.view.animation.PathInterpolator(0.16f, 1f, 0.3f, 1f)).start()
+        }
     }
 
     private fun showRemaining() {
         if (remaining > 0) {
             countView.text = remaining.toString()
+            // Le chiffre bat doucement, comme une respiration.
+            if (testRemaining == null) {
+                countView.scaleX = 1.18f; countView.scaleY = 1.18f
+                countView.animate().scaleX(1f).scaleY(1f).setDuration(600)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+            }
             countView.visibility = View.VISIBLE
             hintView.text = Ui.fr("Prends ces secondes. Respire une fois, lentement.").toString()
             actions.alpha = 0.25f
@@ -320,6 +396,7 @@ class InterruptActivity : Activity() {
     private fun unlock() {
         countView.visibility = View.GONE
         hintView.visibility = View.GONE
+        actions.animate().cancel()
         actions.alpha = 1f
         setEnabledDeep(actions, true)
         blockBack(false)
@@ -347,7 +424,11 @@ class InterruptActivity : Activity() {
  * sur un rond sarcelle). En gardant le doigt appuyé 1,5 seconde, un anneau vert fait le tour du rond
  * et la pilule se remplit doucement de gauche à droite. C'est le geste du bracelet.
  */
-class HoldToClose(ctx: Context, private val ui: Ui, private val onDone: () -> Unit) : View(ctx) {
+class HoldToClose(
+    ctx: Context, private val ui: Ui,
+    private val onProgress: (View, Float) -> Unit = { _, _ -> },
+    private val onDone: (View) -> Unit,
+) : View(ctx) {
     private var progress = 0f
     private var start = 0L
     private var done = false
@@ -365,10 +446,11 @@ class HoldToClose(ctx: Context, private val ui: Ui, private val onDone: () -> Un
         override fun run() {
             progress = ((System.currentTimeMillis() - start).toFloat() / InterruptActivity.HOLD_MS).coerceAtMost(1f)
             invalidate()
+            onProgress(this@HoldToClose, progress)
             if (progress >= 1f && !done) {
                 done = true
                 performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-                onDone()
+                onDone(this@HoldToClose)
             } else if (progress < 1f) postOnAnimation(this)
         }
     }
@@ -387,7 +469,10 @@ class HoldToClose(ctx: Context, private val ui: Ui, private val onDone: () -> Un
                 performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                 postOnAnimation(frame)
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { removeCallbacks(frame); if (!done) { progress = 0f; invalidate() } }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(frame)
+                if (!done) { progress = 0f; invalidate(); onProgress(this, 0f) }
+            }
         }
         return true
     }
