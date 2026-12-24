@@ -89,6 +89,8 @@ class BriefActivity : Activity() {
     private val doneIds = mutableSetOf<String>()
     /** Coches pas encore envoyées (on peut encore décocher). */
     private val pendingDone = mutableMapOf<String, Runnable>()
+    /** Ce qui est affiché, pour réafficher après un changement de priorités. */
+    private var shown: BriefData? = null
 
     private val tick = object : Runnable {
         override fun run() {
@@ -275,6 +277,7 @@ class BriefActivity : Activity() {
     }
 
     private fun render(d: BriefData) {
+        shown = d
         content.removeAllViews()
         val now = testNow ?: LocalTime.now()
         val hello = when (now.hour) { in 5..11 -> "Bonjour" ; in 12..17 -> "Bon après-midi"; else -> "Bonsoir" }
@@ -322,13 +325,14 @@ class BriefActivity : Activity() {
             topMargin = dp(10)
         })
         if (prefs.morningSpeak && !spoken && testData == null) speak(d, priorities, force = false)
-        if (d.tasks.isNotEmpty()) content.addView(label("Déjà faite ? Touche le rond d'une tâche pour la cocher.", 13f,
+        if (d.tasks.isNotEmpty()) content.addView(label("☆ Touche l'étoile d'une tâche pour en faire une priorité du jour " +
+            "(3 au plus). Déjà faite ? Touche son rond pour la cocher.", 13f,
             0xD9FFFFFF.toInt(), null).apply { setPadding(dp(4), dp(12), dp(4), 0) })
 
         val zone = ZoneId.systemDefault()
         fun hm(t: Long) = Instant.ofEpochMilli(t).atZone(zone).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) }
 
-        if (priorities.isNotEmpty()) card("⭐", "Tes priorités", "Choisies hier soir : on commence par elles", 0xFFE8A33D.toInt()) { box ->
+        if (priorities.isNotEmpty()) card("⭐", "Tes priorités", "${priorities.size} / 3 · on commence par elles", 0xFFE8A33D.toInt()) { box ->
             priorities.forEach { box.addView(row("★", it.title, it.due?.let { d -> "${Logic.relative(d, today)} · ${it.listTitle}" } ?: it.listTitle,
                 0xFFE8A33D.toInt(), it)) }
         }
@@ -405,9 +409,20 @@ class BriefActivity : Activity() {
         r.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         if (task == null) return r
 
+        // Étoile : priorité du jour (elle monte dans « Tes priorités », 3 au plus).
+        val on = task.id in prefs.prioritiesFor(shown?.day ?: LocalDate.now())
+        r.addView(label(if (on) "★" else "☆", 24f, if (on) 0xFFE8A33D.toInt() else 0xFFB4ADC4.toInt(), null).apply {
+            gravity = Gravity.CENTER
+            background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33E8A33D), null,
+                GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(20).toFloat() })
+            contentDescription = if (on) "Retirer des priorités du jour" else "Priorité du jour"
+            setOnClickListener { togglePriority(task) }
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(6) })
+
         // Une tâche déjà faite se coche ici (on peut décocher pendant quelques secondes).
         val check = CheckCircle(this, GREEN)
-        r.addView(check, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(10) })
+        r.addView(check, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(6) })
         fun look(done: Boolean) {
             titleView.paintFlags = if (done) titleView.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
                 else titleView.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
@@ -433,6 +448,23 @@ class BriefActivity : Activity() {
             android.content.res.ColorStateList.valueOf(0x14000000), null,
             GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() })
         return r
+    }
+
+    // ------------------------------------------------------------ Priorités du jour
+
+    private fun togglePriority(t: GTask) {
+        val d = shown ?: return
+        val cur = prefs.prioritiesFor(d.day)
+        if (t.id !in cur && cur.count { id -> d.tasks.any { it.id == id } } >= 3) {
+            android.widget.Toast.makeText(this, "3 priorités au plus : retire d'abord une étoile",
+                android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        prefs.togglePriority(d.day, t.id)
+        // La tâche change de carte : on réaffiche en gardant la position.
+        val y = scroll.scrollY
+        render(d)
+        scroll.post { scroll.scrollTo(0, y) }
     }
 
     // ------------------------------------------------------------ Tâches cochées

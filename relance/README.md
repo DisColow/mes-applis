@@ -206,6 +206,10 @@ journée s'affiche **en plein écran** : tes **priorités** choisies la veille a
 du jour, les bilans en attente, et **toutes** tes tâches (en retard, aujourd'hui, cette semaine, plus tard,
 sans date).
 
+**Tes priorités du jour ⭐** : chaque tâche a une **étoile**. Touche-la pour en faire une priorité du jour
+(3 au plus) : elle monte dans la carte *Tes priorités*, passe en tête dans l'appli et insiste en premier.
+Retouche-la pour la retirer, y compris une priorité choisie la veille au bilan du soir.
+
 **Une tâche déjà faite ?** Touche son rond (ou sa ligne) : elle se coche, se barre, et la pop-up
 « Et ensuite ? » propose la suite. Tu as encore **4 secondes** après la pop-up pour la décocher si tu t'es
 trompé·e ; ensuite elle est terminée dans Google Tasks (tout de suite si tu quittes l'écran).
