@@ -139,14 +139,21 @@ step "whisper.cpp"
 fetch whisper https://github.com/ggml-org/whisper.cpp.git "$WHISPER_TAG"
 # Deux versions sur arm64 : une pour tous les processeurs, une rapide (calcul en demi-précision
 # et produit scalaire 8 bits) pour ceux d'après 2018-2019 ; Clap choisit au lancement.
+WHISPER_X86=()
 whisper_build() {  # whisper_build <dossier> [architecture ARM]
   cmake -S whisper -B "$1" "${CMAKE_ANDROID[@]}" -DWHISPER_BUILD_TESTS=OFF \
     -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=OFF -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF \
-    -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF ${2:+-DGGML_CPU_ARM_ARCH=$2} > /dev/null
+    -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF ${2:+-DGGML_CPU_ARM_ARCH=$2} "${WHISPER_X86[@]}" > /dev/null
   cmake --build "$1" -j"$JOBS" --target whisper-cli > /dev/null
 }
-whisper_build whisper-build
-[ "$ARCH" = aarch64 ] && whisper_build whisper-build-rapide armv8.2-a+dotprod+fp16
+if [ "$ARCH" = aarch64 ]; then
+  whisper_build whisper-build
+  whisper_build whisper-build-rapide armv8.2-a+dotprod+fp16
+else
+  # x86_64 ne sert qu'à l'émulateur de test : sans AVX2, le détecteur de voix y est très lent.
+  WHISPER_X86=(-DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON)
+  whisper_build whisper-build
+fi
 
 step "Rangement dans $OUT"
 rm -rf "$OUT"; mkdir -p "$OUT"
