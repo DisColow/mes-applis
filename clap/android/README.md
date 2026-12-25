@@ -57,7 +57,7 @@ tes projets et réglages sont gardés.
 
 | ![Sous-titres](docs/soustitres.png) | ![En arrière-plan](docs/arriere-plan.png) | ![Notification](docs/notification.png) |
 |---|---|---|
-| **Sous-titres automatiques** : cinq styles, dont **TikTok** | **On peut quitter Clap** pendant le travail | **La progression dans les notifications** (capture de l'émulateur de la CI) |
+| **Sous-titres automatiques** : cinq styles, dont **TikTok** | **On peut quitter Clap** pendant le travail | **La progression dans les notifications** (ici deux travaux en même temps, capture de l'émulateur de la CI) |
 
 | ![Mode fun](docs/fun.png) | ![Sur l'émulateur](docs/emulateur.png) |
 |---|---|
