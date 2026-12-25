@@ -193,7 +193,8 @@ def test_vrai_whisper(tmp_path):
     words = events[-1]["words"]
     joined = " ".join(w["text"].lower() for w in words)
     print(words)
-    assert "hello" in joined and "subtitle" in joined
+    assert "hello" in joined and "title" in joined  # « subtitles » ou « sub-titles »
+    assert t.info.get("vad") is True, t.info  # le détecteur de voix a servi
     assert all(w["end"] > w["start"] for w in words)
     mots = subtitles.build_texts(words, "mot")
     assert len(mots) == len(words) >= 5
