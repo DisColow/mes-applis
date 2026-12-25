@@ -61,6 +61,16 @@ class CapturesTest {
         act = { rule.onNodeWithText("Relire ce livre avec l'IA").performScrollTo().performClick() }) { Root(listOf("library", "book:demo")) }
     @Test fun ajouter() = shot("ajouter", before = ::fill) { Root(listOf("library", "book:b2")) }
     @Test fun lecture() = shot("lecture", before = ::fill) { Root(listOf("library", "read:demo")) }
+    /** Une petite pièce inventée. */
+    private fun play() {
+        val p = listOf("Le bal du phare", "La salle des machines, à marée haute. Lina graisse un rouage.", "TIBOR, essoufflé. — Du courrier ! Et pas des factures, pour une fois.",
+            "LINA, sans se retourner. — Pose ça sur l'établi. Et essuie tes pieds.", "Mme Corvol entre, trempée, une valise à la main.", "MME CORVOL, très digne. — Je cherche le bal.",
+            "LINA, bas. — Elle a bien dit « le bal » ?", "TIBOR. — Soixante marches pour danser, c'est qu'elle y tient.", "MME CORVOL. — Jeune homme, j'en ai monté davantage pour moins que ça.", "Tibor regarda la valise, puis la mer. Alors il alluma la grande lampe.")
+            .mapIndexed { i, t -> Para(listOf(Seg(t)), i == 0) }
+        Library.add(Theatre.recast(Book("piece", "Le bal du phare", sessions = listOf(Session("s", 1_766_000_000_000, "x", "phare.pdf", Stage.DONE, pdf = true, pages = listOf(Page("p", 1, paras = p, exact = true))))), "s"))
+        App.settings.position("piece", "p", 5, 0)
+    }
+    @Test fun theatre() = shot("theatre", before = ::play) { Root(listOf("library", "read:piece")) }
     @Test fun lectureNuit() = shot("lecture_nuit", true, before = ::fill) { Root(listOf("library", "read:demo")) }
     @Test fun personnages() = shot("personnages", before = ::fill) { Root(listOf("library", "cast:demo")) }
     @Test fun fiche() = shot("fiche", before = ::fill, act = { rule.onNodeWithText("Morvan").performClick() }) { Root(listOf("library", "cast:demo")) }

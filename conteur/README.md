@@ -30,6 +30,10 @@ Tout se passe dans le téléphone : ni la vidéo, ni le PDF, ni les pages, ni le
 |---|---|
 | ![Livre vide : filmer, choisir une vidéo, importer un PDF](docs/ajouter.png) | ![Choix de la méthode : PaddleOCR seul, relu par l'IA, tout par l'IA](docs/methode.png) |
 
+| Une pièce de théâtre |
+|---|
+| ![Pièce : le nom de chaque personnage à sa couleur](docs/theatre.png) |
+
 | Notification pendant la lecture d'une vidéo | Notification pendant l'écoute |
 |---|---|
 | ![Notification de lecture de vidéo](docs/notification_video.png) | ![Notification d'écoute](docs/notification_lecture.png) |
@@ -142,6 +146,10 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
 5. **Qui parle** : d'abord ce que dit le texte (« murmura Yann »), et l'incise revient au narrateur, comme le récit
    qui la suit ; puis l'IA locale pour le reste. Elle décrit aussi
    chaque personnage (genre, âge, caractère) pour lui attribuer une voix qui lui va, différente des autres.
+   Les **pièces de théâtre et scénarios** sont reconnus à leur forme : « LINA, bas. — Bonsoir », « PAUL (à Zoé) : Non », ou le
+   nom seul sur sa ligne. Qui parle est alors écrit : pas besoin d'IA. Le narrateur lit les indications de jeu, qui donnent aussi le
+   ton, et dit le nom d'un personnage à sa première réplique. Avec « Une seule voix », il le dit à chaque fois. La liste des
+   personnages au début sert à deviner leur genre et leur âge.
 6. **Voix**, dans le téléphone : 30 timbres, dont la hauteur et le débit changent selon le personnage. Au choix, les **voix
    naturelles** (une IA, ZONOS3-Mini, qui invente l'intonation à partir de la phrase) ou les **voix légères** (Supertonic 3).
    Avant de parler, l'appli écrit le texte comme il se dit : « 4x4 » devient « quatre-quatre », « 130 km/h », « 12,50 € » ou
@@ -159,6 +167,7 @@ d'abord attribuées par des règles, puis affinées par blocs de 30 pages. Si tu
   L'écriture manuscrite n'est pas prise en charge.
 - Dans un PDF, la table des matières, les notes de bas de page et les pages de garde sont lues comme le reste.
 - Livres en français ou en anglais seulement.
+- Dans une pièce, une réplique dite par plusieurs (« PAUL et LINA ») est lue par le premier nommé.
 - L'IA se trompe parfois de personnage. Sans IA, l'auteur de certaines répliques reste inconnu : elles sont lues par le
   narrateur, d'un ton un peu plus haut.
 - Le ton n'est joué que si le texte l'indique, et c'est une approximation : pas de vrais soupirs, rires ou sanglots.

@@ -11,18 +11,19 @@ class Cast(initial: List<Character>) {
 
     fun byId(id: String?) = list.firstOrNull { it.id == id }
 
-    fun find(name: String): Character? {
+    /** [apart] : d'autres noms du livre, à ne pas confondre avec celui-ci (« JEAN » et « JEAN-PAUL » dans une pièce). */
+    fun find(name: String, apart: Set<Set<String>> = emptySet()): Character? {
         val n = key(name)
         if (n.isEmpty()) return null
-        list.firstOrNull { c -> (listOf(c.name) + c.aliases).any { key(it) == n } }?.let { return it }
+        list.firstOrNull { c -> (listOf(c.name) + c.aliases).any { key(it) == n && !clash(name, it) } }?.let { return it }
         // « Morvan » et « capitaine Morvan », « Élise » et « Élise Le Goff » : un des noms contient l'autre.
-        val hits = list.filter { c -> (listOf(c.name) + c.aliases).any { a -> val k = key(a); k.isNotEmpty() && (n.containsAll(k) || k.containsAll(n)) && !clash(name, a) } }
+        val hits = list.filter { c -> key(c.name) !in apart && (listOf(c.name) + c.aliases).any { a -> val k = key(a); k.isNotEmpty() && (n.containsAll(k) || k.containsAll(n)) && !clash(name, a) } }
         return hits.singleOrNull()
     }
 
-    fun getOrAdd(name: String, gender: Gender = Gender.UNKNOWN): Character {
+    fun getOrAdd(name: String, gender: Gender = Gender.UNKNOWN, apart: Set<Set<String>> = emptySet()): Character {
         val clean = name.trim().trim('.', ',', '«', '»', '"').replaceFirstChar { it.uppercase() }
-        val c = find(clean)
+        val c = find(clean, apart)
         if (c == null) {
             val g = if (gender != Gender.UNKNOWN) gender else guess(clean)
             return Character(id = freeId(clean), name = clean, gender = g).also { list += it }
@@ -59,8 +60,8 @@ class Cast(initial: List<Character>) {
             return ga != Gender.UNKNOWN && gb != Gender.UNKNOWN && ga != gb
         }
 
-        private val MEN = "jonas thomas nicolas lucas louis charles jacques georges jules jean pierre paul andre rene philippe antoine guillaume etienne baptiste maxime alexandre auguste eugene emile achille hippolyte theodore gustave luc marc eric alain hugo leo theo mathieu matthieu aurelien felix victor henri arthur david daniel michel gabriel raphael simon martin gaston edouard edmond albert robert richard bernard gerard maurice claude dominique yves erwan loic yann malo george james john henry peter harry jack tom sam luke mike mickael joshua noah ezra".split(" ").toSet()
-        private val WOMEN = "alice agnes ines carmen margot manon marion lison suzon ninon louison fanchon elisabeth judith edith ruth sarah deborah esther iris doris lucy mary emily betty nancy daisy molly sally kelly ashley gwen kathleen karen helen ellen susan jennifer maud astrid ingrid solveig nour myriam miriam enid cecile".split(" ").toSet()
+        private val MEN = "jonas marcel bastien sebastien fabien julien lucien adrien damien gilles yannick remi thierry patrick laurent vincent florent clement thomas nicolas lucas louis charles jacques georges jules jean pierre paul andre rene philippe antoine guillaume etienne baptiste maxime alexandre auguste eugene emile achille hippolyte theodore gustave luc marc eric alain hugo leo theo mathieu matthieu aurelien felix victor henri arthur david daniel michel gabriel raphael simon martin gaston edouard edmond albert robert richard bernard gerard maurice claude dominique yves erwan loic yann malo george james john henry peter harry jack tom sam luke mike mickael joshua noah ezra".split(" ").toSet()
+        private val WOMEN = "alice odile cecile nathalie valerie sylvie chantal isabelle brigitte solange helene irene marlene charlene agnes ines carmen margot manon marion lison suzon ninon louison fanchon elisabeth judith edith ruth sarah deborah esther iris doris lucy mary emily betty nancy daisy molly sally kelly ashley gwen kathleen karen helen ellen susan jennifer maud astrid ingrid solveig nour myriam miriam enid cecile".split(" ").toSet()
         /** Devine le genre d'un prénom français ou anglais courant ; sinon, un « e » ou un « a » final penche vers le féminin. */
         fun guess(name: String): Gender {
             Dialogue.genderOf(name).let { if (it != Gender.UNKNOWN) return it }

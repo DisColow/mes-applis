@@ -31,6 +31,8 @@ object Library {
                 val known = Decode.identify(dir(b.id), s)
                 session(b.id, s.id) { if (it.method == null && it.pages.isNotEmpty()) it.copy(method = known.method, engine = known.engine) else it }
             }
+            // Les pièces importées avant que l'appli sache les lire : les personnages sont retrouvés sans rien réimporter.
+            for (b in books.value) for (s in b.sessions) if (!s.played && s.stage == Stage.DONE && s.pages.isNotEmpty()) update(b.id) { com.discolow.conteur.text.Theatre.recast(it, s.id) }
         }
     }
 

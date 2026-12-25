@@ -221,6 +221,11 @@ object Layout {
         // Dans un PDF, la marge est droite : c'est la position la plus à gauche partagée par deux lignes au moins.
         val straight = if (exact) left.filter { x -> left.count { abs(it - x) < 0.3f * h } > 1 }.minOrNull() else null
         var titled = false
+        // Interligne à l'intérieur d'un paragraphe, quand le PDF sépare les paragraphes par un espace.
+        val gaps = rows.zipWithNext { a, b -> b.cy - a.cy }
+        val tight = if (exact && gaps.size > 5) quantile(gaps, 0.15f).takeIf { t -> t > 0 && gaps.count { it < 1.08f * t } >= maxOf(3, gaps.size / 5) && gaps.count { it > 1.2f * t } >= maxOf(2, gaps.size / 6) } else null
+        // Réplique de théâtre en cours : ses lignes suivantes sont en retrait, ce ne sont pas de nouveaux paragraphes.
+        var cued: L? = null
         val out = rows.mapIndexed { i, row ->
             val text = row.text
             val margin = straight ?: quantile(left.subList(maxOf(0, i - 6), minOf(left.size, i + 7)), 0.2f)
@@ -241,11 +246,16 @@ object Layout {
             val follows = title && titled && prev != null && gapUp < 1.35f * pitch && abs(prev.h - row.h) < 0.15f * h && caps(prev.text) == caps(text) && !CHAPTER.containsMatchIn(prev.text) && !Lexicon.EMPTY.known(prev.text)
             titled = title
             val prevEnds = prev != null && ENDS.containsMatchIn(prev.text) && prev.r < right - 0.12f * width
-            val start = title && !follows || !title && (dash(text) || gapUp > 1.6f * pitch || indent > 0.9f * h && prev != null && prev.l - row.l < -0.6f * h ||
+            val cue = !title && Theatre.starts(text)
+            // « Lina, gardienne » sous « Tibor, facteur » : la liste des personnages.
+            val listed = !title && prev != null && LISTED.containsMatchIn(text) && LISTED.containsMatchIn(prev.text) && prev.r < rows.maxOf { it.r } - 0.1f * width
+            val apart = tight != null && gapUp > 1.2f * tight
+            if (cue) cued = row else if (title || apart || tight == null && (gapUp > 1.6f * pitch || row.l - cued.let { it?.l ?: 0f } < 0.6f * h)) cued = null
+            val start = if (!title && !cue && cued != null && !dash(text)) false else cue || listed || !title && apart && prev != null || title && !follows || !title && (dash(text) || gapUp > 1.6f * pitch || indent > 0.9f * h && prev != null && prev.l - row.l < -0.6f * h ||
                 indent > 0.9f * h && prev != null && ENDS.containsMatchIn(prev.text) || prevEnds)
             // Un paragraphe ne commence pas par une minuscule.
             val lower = text.firstOrNull { it.isLetterOrDigit() }?.isLowerCase() == true && text.first().let { it.isLetter() || it in "—–-_" }
-            PageLine(row.words, start && (title || !lower) && (i > 0 || title || dash(text) || indent > 0.9f * h), title)
+            PageLine(row.words, start && (title || !lower) && (i > 0 || title || cue || dash(text) || indent > 0.9f * h), title)
         }
         // Une ligne qui suit un titre commence un paragraphe.
         val body = out.mapIndexed { i, l -> if (i > 0 && out[i - 1].title && !l.start && !l.title) l.copy(start = true) else l }
@@ -282,6 +292,7 @@ object Layout {
     }
 
     private val CHAPTER = Regex("^(chapitre|chapter|prologue|[ée]pilogue|partie|livre)\\b.{0,24}$", RegexOption.IGNORE_CASE)
+    private val LISTED = Regex("^(?:(?:M\\.|Mme|Mlle|Le|La) )?\\p{Lu}[\\p{L}'-]+(?: \\p{Lu}[\\p{L}'-]+)?, \\p{Ll}")
     private val ENDS = Regex("[.!?…»:”\"]\\s*$")
     /** Un tiret de dialogue : suivi d'une majuscule (sinon, c'est une incise coupée en fin de ligne). */
     fun dash(s: String) = DASH.containsMatchIn(s)

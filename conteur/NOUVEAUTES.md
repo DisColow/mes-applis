@@ -1,10 +1,13 @@
-**Relire un livre avec une autre méthode.**
+**Les pièces de théâtre et les scénarios.**
 
-- **La méthode est indiquée** : l'écran du livre dit comment les pages ont été lues (PaddleOCR seul, PaddleOCR relu par l'IA, ou tout par l'IA) et avec quel modèle, pour le livre et pour chaque vidéo ou PDF. Pour tes livres déjà lus, l'appli la retrouve toute seule.
-- **« Relire ce livre avec l'IA »** : choisis une autre méthode pour tout le livre, ou pour une seule vidéo avec « Changer de méthode ». L'appli repart des photos des pages : la vidéo d'origine n'est plus nécessaire, et tes corrections à la main sont gardées.
-- **Retour en arrière** : l'appli garde désormais le texte d'avant l'IA. Si le résultat ne te plaît pas, reviens à PaddleOCR seul. Pour les livres relus par l'IA avant cette version, le retour peut être incomplet.
-- Une relecture arrêtée en cours de route se reprend où elle en était.
+- **Chaque personnage a sa voix** : Conteur reconnaît « LINA, au téléphone. — Allô ? », « PAUL : Non », ou un nom seul sur sa ligne. C'est écrit dans le texte, donc même sans IA.
+- **Le narrateur lit les indications de jeu**, et elles changent le ton : « bas », « furieux », « en riant »…
+- **Le genre et l'âge** viennent de la liste des personnages (« Mme X, quatre-vingts ans ») et des indications.
+- **Les pièces déjà importées sont corrigées toutes seules** à l'ouverture de l'appli. « Relire le PDF », sur l'écran du livre, refait aussi la mise en paragraphes.
 
-Depuis la 2.2.1, « Le » et « Ce » ne sont plus lus comme des chiffres romains.
+**Relire un livre avec une autre méthode** (prévu pour la 2.3)
+
+- L'écran du livre indique comment les pages ont été lues, et avec quel modèle d'IA.
+- « Relire ce livre avec l'IA » ou « Changer de méthode » : l'appli repart des photos des pages, garde tes corrections à la main, et permet de revenir au texte d'avant l'IA.
 
 Conteur lit tes livres à voix haute, avec un narrateur et une voix par personnage. Tout se passe dans le téléphone.

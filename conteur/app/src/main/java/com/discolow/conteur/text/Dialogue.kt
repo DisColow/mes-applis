@@ -7,7 +7,7 @@ import com.discolow.conteur.data.Seg
 data class Hint(val name: String? = null, val gender: Gender = Gender.UNKNOWN, val label: String? = null)
 
 /** Un bout de paragraphe pendant l'analyse. [turn] : numéro de la réplique (les morceaux coupés par une incise ont le même). */
-class Piece(val text: String, val dialogue: Boolean, val turn: Int, var hint: Hint? = null)
+class Piece(val text: String, val dialogue: Boolean, val turn: Int, var hint: Hint? = null, /** « LINA, au téléphone. — » : l'annonce d'une réplique de théâtre. */ val cue: Boolean = false)
 
 /** Sépare ce que disent les personnages de ce que dit le narrateur. */
 class Dialogue {

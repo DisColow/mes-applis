@@ -26,10 +26,14 @@ class Speakers(private val cast: Cast) {
     private val segs = mutableListOf<MutableList<Seg>>()
     private val titles = mutableListOf<Boolean>()
     val turns = mutableListOf<Turn>()
+    private var theatre: Theatre? = null
+    /** Les paragraphes qui ne sont que l'annonce d'une réplique (« HARPAGON, bas. »). */
+    private val alone = HashSet<Int>()
 
     /** Découpe les paragraphes. Ce qui a été choisi à la main est conservé. */
     fun load(paras: List<Para>) {
         val splitter = Dialogue()
+        theatre = Theatre.of(paras.map { it.text })
         // Un paragraphe à cheval sur deux pages est analysé d'un seul tenant, puis recoupé.
         var i = 0
         while (i < paras.size) {
@@ -37,7 +41,8 @@ class Speakers(private val cast: Cast) {
             while (j < paras.size && paras[j].cont && !paras[j - 1].title) j++
             val group = paras.subList(i, j)
             val joined = group.joinToString(" ") { it.text }
-            val pieces = splitter.split(joined, group[0].title)
+            val pieces = theatre?.split(joined, group[0].title, splitter) ?: splitter.split(joined, group[0].title)
+            if (pieces.size == 1 && pieces[0].cue) alone += i until j
             var pos = 0
             var p = 0
             var start = 0
@@ -51,7 +56,7 @@ class Speakers(private val cast: Cast) {
                     val cut = minOf(b, end)
                     val list = segs[i + p]
                     val old = group[p].segs.let { s -> var x = start; s.firstOrNull { x += it.text.length; a < x } }
-                    list += Seg(joined.substring(a, cut), piece.dialogue)
+                    list += Seg(joined.substring(a, cut), piece.dialogue, cue = piece.cue)
                     if (piece.dialogue) {
                         val turn = local.getOrPut(piece.turn) { Turn(i + p).also { turns += it } }
                         turn.segs += (i + p) * 1000 + list.lastIndex
@@ -69,10 +74,19 @@ class Speakers(private val cast: Cast) {
 
     /** 1re passe : les noms écrits dans les incises. */
     fun written() {
+        val seen = HashMap<String, Pair<Gender, com.discolow.conteur.data.Age?>>()
         for (t in turns) {
             if (t.by == Seg.MANUAL) continue
             val name = t.hint.name ?: continue
             if (Lexicon.core(name).length < 2) continue
+            val play = theatre?.takeIf { it.has(name) }
+            if (play != null) {
+                val (g, age) = seen.getOrPut(name) { play.about(name) }
+                val c = cast.getOrAdd(name, if (t.hint.gender != Gender.UNKNOWN) t.hint.gender else g, play.keys)
+                if (age != null && !c.manual && c.age != age && c.trait.isEmpty()) cast.set(c.copy(age = age))
+                t.who = c.id; t.by = Seg.WRITTEN
+                continue
+            }
             t.who = cast.getOrAdd(t.hint.label?.takeIf { it.length < 30 && Regex("^(?:le|la|l'|un|une|the|a)\\b").containsMatchIn(it).not() } ?: name, t.hint.gender).id
             t.by = Seg.WRITTEN
         }
@@ -270,7 +284,7 @@ class Speakers(private val cast: Cast) {
             val i = code / 1000; val k = code % 1000
             segs[i][k] = segs[i][k].copy(who = t.who, by = t.by)
         }
-        return paras.mapIndexed { i, p -> if (segs[i].isEmpty()) p else p.copy(segs = segs[i].toList()) }
+        return paras.mapIndexed { i, p -> if (segs[i].isEmpty()) p else p.copy(segs = segs[i].toList(), title = p.title && i !in alone) }
     }
 
     companion object {

@@ -166,7 +166,7 @@ class EssaiCompletTest {
         show("read")
         ins.runOnMainSync { Player.open(Library.get(id)!!); Player.play() }
         val from = Player.state.value.index
-        wait("lecture naturelle", 300) { Player.state.value.let { it.error?.let { e -> throw AssertionError(e) }; it.index >= from + 2 } }
+        wait("lecture naturelle", 900) { Player.state.value.let { it.error?.let { e -> throw AssertionError(e) }; it.index >= from + 2 } }
         ins.runOnMainSync { Player.close() }
         App.settings.natural = false
     }

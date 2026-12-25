@@ -196,7 +196,7 @@ private fun waiting(s: Session, p: ScanService.Progress?) = p?.session == s.id |
                     if (s.ask != null) TextButton(onStart, contentPadding = PaddingValues(0.dp)) { Text("Reprendre") }
                     else if (refine && App.settings.useAi) TextButton(onStart, contentPadding = PaddingValues(0.dp)) { Text("Chercher qui parle avec l'IA") }
                     if (s.method != null) TextButton(onMethod, contentPadding = PaddingValues(0.dp)) { Text("Changer de méthode") }
-                    if (s.video != null && s.pages.any { !it.exact }) TextButton(onAgain, contentPadding = PaddingValues(0.dp)) { Text(if (s.pdf) "Relire le PDF" else "Relire la vidéo") }
+                    if (s.video != null) TextButton(onAgain, contentPadding = PaddingValues(0.dp)) { Text(if (s.pdf) "Relire le PDF" else "Relire la vidéo") }
                 }
             }
         }

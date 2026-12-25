@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
  * [who] : identifiant du personnage (null = le narrateur, ou une réplique dont on ignore l'auteur si [dialogue]).
  */
 @Serializable
-data class Seg(val text: String, val dialogue: Boolean = false, val who: String? = null, val by: Int = UNKNOWN) {
+data class Seg(val text: String, val dialogue: Boolean = false, val who: String? = null, val by: Int = UNKNOWN,
+    /** L'annonce d'une réplique dans une pièce (« LINA, au téléphone. — »). */ val cue: Boolean = false) {
     companion object {
         const val UNKNOWN = 0  // personne ne sait
         const val GUESS = 1    // déduit de l'alternance ou d'un pronom
@@ -77,6 +78,8 @@ data class Session(
     val engine: String? = null,
     /** Le modèle d'IA utilisé. */
     val model: String? = null,
+    /** Déjà vérifié : ces pages sont-elles écrites comme une pièce de théâtre ? */
+    val played: Boolean = false,
     /** Méthode demandée, tant que le travail n'est pas fini. */
     val ask: Method? = null,
 ) {

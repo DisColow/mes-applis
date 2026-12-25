@@ -11,14 +11,25 @@ object Script {
     /** Nombre de phrases préparées d'avance. */
     const val AHEAD = 20
 
-    fun chunks(book: Book): List<Chunk> {
+    /** [names] : dire le nom à chaque réplique d'une pièce, quand une seule voix lit tout. Sinon, seulement la première fois et devant une indication (« Lina, bas. »). */
+    fun chunks(book: Book, names: Boolean = false): List<Chunk> {
+        val met = HashSet<String>()
         val out = mutableListOf<Chunk>()
         val pages = book.pages
         for ((pi, page) in pages.withIndex()) for ((i, p) in page.paras.withIndex()) {
             var pos = 0
             val first = out.size
-            val tones = Tone.of(p.segs, page.paras.getOrNull(i - 1)?.takeIf { !it.title && it.segs.lastOrNull()?.dialogue == false }?.segs?.last()?.text)
+            val tones = Tone.of(p.segs, page.paras.getOrNull(i - 1)?.takeIf { !it.title && it.segs.lastOrNull()?.dialogue == false }?.segs?.last()?.text,
+                page.paras.getOrNull(i - 1)?.segs?.lastOrNull()?.takeIf { it.cue }?.text)
             for ((k, s) in p.segs.withIndex()) {
+                if (s.cue && !s.dialogue) {
+                    val next = p.segs.getOrNull(k + 1) ?: page.paras.getOrNull(i + 1)?.segs?.firstOrNull()
+                    val (name, stage) = Theatre.parts(s.text)
+                    val say = listOf(if (met.add(next?.who ?: name) || names || stage.isNotEmpty()) book.character(next?.who)?.name ?: Theatre.pretty(name) else "", stage).filter { it.isNotEmpty() }.joinToString(", ")
+                    if (say.any { it.isLetterOrDigit() }) out += Chunk(page.id, i, pos, pos + s.text.trimEnd().length, say.replaceFirstChar { it.uppercase() } + ".", null, false, 200)
+                    pos += s.text.length
+                    continue
+                }
                 val parts = sentences(s.text)
                 for ((a, b) in parts) {
                     val text = s.text.substring(a, b)

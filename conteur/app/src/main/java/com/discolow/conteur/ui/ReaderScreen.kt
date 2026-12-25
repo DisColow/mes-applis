@@ -92,11 +92,13 @@ private class Item(val page: Page, val index: Int, val first: Boolean)
     val size = App.settings.textSize
     val doubt = MaterialTheme.colorScheme.error
     Column(Modifier.padding(vertical = if (p.title) 14.dp else 5.dp)) {
-        if (names.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (names.isNotEmpty() && p.segs.none { it.cue }) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (n in names) { val i = b.characters.indexOfFirst { it.id == n }; Text(b.characters.getOrNull(i)?.name ?: "Qui parle ?", color = speakerColor(i), style = MaterialTheme.typography.labelLarge) }
         }
         val text = buildAnnotatedString {
-            for (s in p.segs) {
+            for ((k, s) in p.segs.withIndex()) {
+                // « LINA, bas. — » : le nom prend la couleur du personnage.
+                if (s.cue && !s.dialogue) { val i = b.characters.indexOfFirst { it.id == p.segs.getOrNull(k + 1)?.who }; withStyle(SpanStyle(color = if (i >= 0) speakerColor(i) else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)) { append(s.text) }; continue }
                 val c = if (s.dialogue) speakerColor(b.characters.indexOfFirst { it.id == s.who }) else Color.Unspecified
                 // Seule une réplique dont on ne connaît pas l'auteur reste en gris.
                 if (s.dialogue && s.who == null) withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(s.text) } else if (names.size > 1 && s.dialogue) withStyle(SpanStyle(color = c)) { append(s.text) } else append(s.text)
@@ -146,7 +148,7 @@ private class Item(val page: Page, val index: Int, val first: Boolean)
             Slider(set.textSize, { set.textSize = it }, valueRange = 15f..30f)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("Une seule voix", style = MaterialTheme.typography.titleMedium); Muted("Tout est lu par le narrateur.") }
-                Switch(set.oneVoice, { set.oneVoice = it; if (Player.state.value.playing) Player.step(0) })
+                Switch(set.oneVoice, { set.oneVoice = it; if (Player.state.value.playing) Player.step(0); Library.get(Player.state.value.book)?.let(Player::refresh) })
             }
         }
     }

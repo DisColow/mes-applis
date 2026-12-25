@@ -45,7 +45,7 @@ object Player {
     /** Ouvre un livre à la dernière position, sans lancer la lecture. */
     fun open(book: Book) {
         if (state_.value.book == book.id && state_.value.playing) return
-        chunks = Script.chunks(book)
+        chunks = Script.chunks(book, App.settings.oneVoice)
         val pos = App.settings.position(book.id)
         val i = if (pos == null) 0 else find(pos.first, pos.second, pos.third)
         state_.value = State(book.id, i, chunks.size, chunks.getOrNull(i), sleepAt = state_.value.sleepAt)
@@ -59,7 +59,7 @@ object Player {
         val s = state_.value
         if (s.book != book.id) return
         val c = s.chunk
-        val fresh = Script.chunks(book)
+        val fresh = Script.chunks(book, App.settings.oneVoice)
         if (fresh == chunks) return
         val old = chunks
         chunks = fresh

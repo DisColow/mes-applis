@@ -150,7 +150,7 @@ class ScanService : Service() {
                     }
                 }
             }
-            val end = Library.update(j.book) { b -> b.copy(sessions = sort(b.sessions.map { if (it.id == j.session) it.copy(stage = Stage.DONE, error = note ?: tip, aiDone = ran != null && ran != Method.OCR || it.aiDone, aiPages = 0, ask = null,
+            val end = Library.update(j.book) { b -> b.copy(sessions = sort(b.sessions.map { if (it.id == j.session) it.copy(stage = Stage.DONE, error = note ?: tip, aiDone = ran != null && ran != Method.OCR || it.aiDone, aiPages = 0, ask = null, played = true,
                 method = if (it.exact) null else ran ?: it.method ?: Method.OCR, model = if (ran == null) it.model else if (ran == Method.OCR) null else pack?.id) else it })) }
             done(j, end)
         } catch (e: CancellationException) {

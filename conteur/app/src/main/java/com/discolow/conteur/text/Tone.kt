@@ -33,6 +33,21 @@ enum class Tone(val speed: Float, val volume: Float, /** Pour les voix qui ne sa
             HAPPY to "en (?:riant|souriant|rigolant|plaisantant)|avec (?:joie|enthousiasme|entrain|malice|un (?:grand |large |petit )?sourire)|joyeu(?:x|se|sement)|gaiement|(?:voix|ton|air) (?:enjouée?|amusée?|gaie?|ravie?|malicieu(?:x|se))|éclat(?:a|ant|ait) de rire|happily|cheerfully|with a (?:smile|grin)",
         ).map { (t, r) -> t to Regex("(?<!\\p{L})(?:$r)(?!\\p{L})", RegexOption.IGNORE_CASE) }
 
+        /** Les indications de jeu d'une pièce : « LINA, bas. — », « (Riant.) ». */
+        private val STAGE = listOf(
+            WHISPER to "chuchotant|chuchoté", SOFT to "(?:tout |plus |très )?bas|à part|murmurant|timidement|timide|gênée?|confus|confuse|tendre|attendrie?",
+            SHOUT to "criant|hurlant|(?:très |plus )?fort|s'écriant", ANGRY to "agacée?|irritée?|fâchée?|menaçante?|indignée?|outrée?|exaspérée?|sec|sèche",
+            SAD to "triste|pleurant|sanglotant|émue?|bouleversée?|accablée?", AFRAID to "tremblante?|affolée?|paniquée?|apeurée?|inquiète?|inquiet|angoissée?",
+            SIGH to "soupirant|las|lasse|fatiguée?|résignée?|épuisée?", HAPPY to "riant|souriante?|amusée?|ravie?|gaie?|enthousiaste|radieu(?:x|se)|taquine?",
+        ).map { (t, r) -> t to Regex("(?<!\\p{L})(?:$r)(?!\\p{L})", RegexOption.IGNORE_CASE) }
+
+        /** Le ton que donne une indication de jeu. */
+        fun stage(text: String): Tone? {
+            val t = text.replace('’', '\'')
+            for ((tone, r) in WORDS + STAGE) { val m = r.find(t) ?: continue; if (!NOT.containsMatchIn(t.substring(0, m.range.first))) return tone }
+            return null
+        }
+
         private val NOT = Regex("(?:sans|ni|pas|without|not)\\s+(?:\\p{L}+\\s+)?$", RegexOption.IGNORE_CASE)
         private val END = Regex("[.!?…](?=\\s|$)")
 
@@ -55,10 +70,13 @@ enum class Tone(val speed: Float, val volume: Float, /** Pour les voix qui ne sa
         }
 
         /** Le ton de chaque morceau d'un paragraphe. [before] : le paragraphe d'avant, s'il se termine par deux-points. */
-        fun of(segs: List<Seg>, before: String? = null): List<Tone?> {
+        fun of(segs: List<Seg>, before: String? = null, cue: String? = null): List<Tone?> {
             val out = arrayOfNulls<Tone>(segs.size)
             for ((i, s) in segs.withIndex()) {
                 if (!s.dialogue) continue
+                // Au théâtre, l'indication est toujours avant ce qu'elle décrit.
+                val said = if (i > 0) segs[i - 1].let { p -> if (p.cue) Theatre.parts(p.text).second else p.text.trim().takeIf { !p.dialogue && it.startsWith("(") && it.endsWith(")") } } else cue?.let { Theatre.parts(it).second }
+                if (said != null) { out[i] = stage(said) ?: out.getOrNull(i - 2)?.takeIf { !segs[i - 1].cue && segs[i - 2].who == s.who }; continue }
                 out[i] = segs.getOrNull(i + 1)?.takeIf { !it.dialogue }?.let { of(it.text, true) }
                     ?: (if (i > 0) segs[i - 1].takeIf { !it.dialogue }?.text else before)?.let { of(it, false) }
                     // « Non, soupira-t-il. Je ne viens pas. » : la suite garde le même ton.
