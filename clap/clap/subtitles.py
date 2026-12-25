@@ -133,7 +133,9 @@ def whisper_threads() -> int:
     if tools.ANDROID:
         # Tous les gros cœurs, et au moins 4 : sur les puces à 2 gros cœurs, 2 petits en plus
         # aident encore (mesuré : 2 fils 22 s, 3 fils 15 s, 4 fils 12 s).
-        return max(1, min(n, 8, max(4, big_cores())))
+        # Toujours un cœur libre pour Android : les fils de Whisper attendent en tournant, et
+        # s'ils prennent tous les cœurs ils se gênent avec le système (10 fois plus lent).
+        return max(1, min(n - 1, 8, max(4, big_cores())))
     return max(1, min(8, n - 1))
 
 
