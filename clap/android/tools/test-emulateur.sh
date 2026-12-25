@@ -15,8 +15,8 @@ adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity --es selftest /sdcard/Download/clap-test
 # Capture du volet des notifications pendant que l'auto-test affiche une progression.
 ( for i in $(seq 1 1200); do
-    if adb logcat -d | grep -q "CLAP NOTIFICATION AFFICHEE"; then
-      sleep 2; adb shell cmd statusbar expand-notifications; sleep 3
+    if adb logcat -d -s python.stdout:I | grep -q "CLAP NOTIFICATION AFFICHEE"; then
+      sleep 1; adb shell cmd statusbar expand-notifications; sleep 3
       adb exec-out screencap -p > "$OUT/notification.png"
       adb shell cmd statusbar collapse; break
     fi
@@ -29,6 +29,7 @@ for i in $(seq 1 240); do   # 20 minutes au plus
   if adb logcat -d -s ClapTest:I | grep -q "FIN code="; then ok=1; break; fi
 done
 kill $NOTIF_PID 2>/dev/null
+adb shell cmd statusbar collapse   # le volet ne doit pas rester ouvert pour la suite
 adb shell run-as $PKG cat files/selftest.json > "$OUT/selftest.json" 2>/dev/null
 cat "$OUT/selftest.json"
 adb logcat -d > "$OUT/logcat.txt"
@@ -38,6 +39,9 @@ adb logcat -d -s ClapTest:I | grep -q "FIN code=0" || { echo "Auto-test en éche
 
 # Capture de l'appli au démarrage (interface réelle dans la WebView).
 adb shell am force-stop $PKG
+adb shell cmd statusbar collapse
+adb shell input keyevent KEYCODE_HOME
+sleep 2
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity
 ui=0
@@ -52,7 +56,9 @@ adb exec-out screencap -p > "$OUT/demarrage.png"
 adb logcat -d > "$OUT/logcat-interface.txt"
 echo "--- Messages de l'interface"
 grep -E "ClapWeb|Clap|python.std|FATAL|E AndroidRuntime|F DEBUG|F libc|chromium|mesapplis|lowmemory|died|Force" "$OUT/logcat-interface.txt" \
-  | grep -v -E "avc:|cr_Cronet|uiautomator" | head -120
+  | grep -v -E "avc:|cr_Cronet|uiautomator|AppsFilter|ziparchive|GraphicsEnvironment" | head -150
+echo "--- Activité au premier plan"
+adb shell dumpsys activity activities | grep -E "ResumedActivity|topResumed|mFocusedApp" | head -5
 # Capture dans le journal (les artefacts ne sont pas toujours lisibles) : à décoder avec base64 -d.
 for nom in demarrage notification; do
   [ -s "$OUT/$nom.png" ] || continue
