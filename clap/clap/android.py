@@ -176,10 +176,20 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
         p["media"] = [info]
         p["music"] = [{"id": "m", "media": info["id"], "start": 0, "in": 0, "out": info["duration"]}]
         got: list = []
-        t = subtitles.Transcriber(notify=lambda e, d: got.append(d))
+        t0 = time.time()
+
+        def note(e, d):  # suivi dans le journal (logcat « python.stdout »)
+            got.append(d)
+            msg = d.get("text") or d.get("message") or d.get("state")
+            if not got[:-1] or msg != (got[-2].get("text") or got[-2].get("message") or got[-2].get("state")):
+                print(f"[sous-titres {time.time() - t0:6.1f} s] {msg}", flush=True)
+        t = subtitles.Transcriber(notify=note)
         t.start(p, "tiny", "fr", True)
-        while t.busy:
+        while t.busy and time.time() - t0 < 480:
             time.sleep(0.5)
+        if t.busy:  # bloqué : on le dit plutôt que d'attendre sans fin
+            t.cancel()
+            return {"etat": "bloqué", "derniere_etape": got[-1] if got else None, **t.info, "ok": False}
         last = got[-1] if got else {}
         ws = last.get("words", [])
         words = [w.get("text") for w in ws]
