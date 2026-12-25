@@ -1,53 +1,17 @@
 name: Clap mesure Whisper (temporaire)
 
-# Mesure, sur un vrai processeur ARM, la vitesse de Whisper selon la compilation et le format
-# du modèle, pour choisir les réglages de la version Android. Fichier temporaire.
 on:
   push:
     paths: [".github/workflows/clap-bench-whisper.yml"]
 
 jobs:
-  mesure:
-    runs-on: ubuntu-24.04-arm
+  modeles:
+    runs-on: ubuntu-latest
     steps:
-      - name: Outils
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake espeak-ng ffmpeg > /dev/null
-
-      - name: Compilation (comme pour Android)
+      - name: Les modèles 8 bits existent
         run: |
-          git clone -q --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp.git w
-          for v in simple:"" rapide:armv8.2-a+dotprod+fp16 recent:armv8.6-a+dotprod+fp16+i8mm; do
-            n=${v%%:*}; a=${v#*:}
-            cmake -S w -B b-$n -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF \
-              -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DBUILD_SHARED_LIBS=OFF ${a:+-DGGML_CPU_ARM_ARCH=$a} > /dev/null
-            cmake --build b-$n -j4 --target whisper-cli > /dev/null
+          for m in tiny base small medium; do
+            curl -sIL -o /dev/null -w "ggml-$m-q8_0.bin %{http_code} %{size_download}\n" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m-q8_0.bin
+            curl -sL -r 0-3 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m-q8_0.bin | xxd | head -1
           done
-          nproc; grep -m1 Features /proc/cpuinfo
-
-      - name: Modèles et son
-        run: |
-          for m in base base-q5_1 base-q8_0 tiny tiny-q5_1 tiny-q8_0; do
-            curl -sL -o ggml-$m.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m.bin
-          done
-          ls -la *.bin
-          T="Bonjour à tous et bienvenue dans cette vidéo. Aujourd'hui nous allons voir comment monter un film sur son téléphone, ajouter de la musique, des titres et des sous-titres automatiques. C'est simple, rapide, et tout se passe sur le téléphone."
-          espeak-ng -v fr -s 150 -w a.wav "$T $T $T $T"
-          ffmpeg -v error -y -i a.wav -ar 16000 -ac 1 p.wav
-          ffprobe -v error -show_entries format=duration -of csv=p=0 p.wav
-
-      - name: Mesures
-        run: |
-          echo "| compilation | modèle | fils | secondes | encodage ms | premiers mots |" > r.md
-          echo "|---|---|---|---|---|---|" >> r.md
-          run() {  # run <compilation> <modèle> <fils>
-            s=$(date +%s.%N)
-            b-$1/bin/whisper-cli -m ggml-$2.bin -f p.wav -of out -oj -ml 1 -sow -sns -t $3 -l fr > /dev/null 2> err.txt || echo ERREUR
-            e=$(date +%s.%N)
-            enc=$(grep -o "encode time = *[0-9.]*" err.txt | grep -o "[0-9.]*$")
-            mots=$(python3 -c "import json;print(' '.join(s['text'].strip() for s in json.load(open('out.json'))['transcription'][:8]))")
-            printf "| %s | %s | %s | %.1f | %s | %s |\n" $1 $2 $3 $(echo "$e - $s" | bc) "$enc" "$mots" | tee -a r.md
-          }
-          for c in simple rapide recent; do for m in base base-q5_1 base-q8_0 tiny tiny-q5_1 tiny-q8_0; do run $c $m 4; done; done
-          run rapide base 2
-          run rapide base 3
-          cat r.md >> "$GITHUB_STEP_SUMMARY"
+          curl -sIL -o /dev/null -w "silero %{http_code}\n" https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
