@@ -1,0 +1,43 @@
+name: Écho, empreinte de voix
+
+# Convertit l'encodeur de voix de ZONOS3-Mini (Apache 2.0), vérifie qu'il donne le même résultat que l'original, et le
+# publie dans une release à part, que l'appli télécharge.
+on:
+  push:
+    paths: [".github/workflows/echo-empreinte.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  VERSION: echo-empreinte-1
+
+jobs:
+  empreinte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: |
+          pip install -q torch==2.16.0 torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy onnx==1.24.0 onnxruntime==1.28.0 onnxscript librosa soundfile https://codeload.github.com/huggingface/transformers/tar.gz/refs/heads/main
+      - name: Modèle d'origine (version figée)
+        run: |
+          Z=https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c
+          mkdir modele extraits
+          for f in model.safetensors config.json generation_config.json; do curl -sfL --retry 5 --retry-all-errors --retry-delay 60 -o modele/$f $Z/$f; done
+          for f in French/Gaspard_fr_M_1.mp3 English/Imogen_en-British_F_1.wav Spanish/Rodrigo_es_M_1.wav; do curl -sfL --retry 5 --retry-all-errors --retry-delay 60 -o extraits/$(basename $f) $Z/gguf/voices/$f; done
+      - name: Conversion et comparaison avec l'original
+        run: python echo/outils/empreinte.py modele empreinte.onnx extraits/* && ls -l empreinte.onnx
+      # Une version publiée ne change plus : pour refaire le fichier, augmenter VERSION (et l'adresse dans Packs.kt).
+      - name: Publication
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then echo "déjà publiée"; exit 0; fi
+          cp echo/outils/empreinte_licence.txt LICENCE.txt
+          gh release create "$VERSION" empreinte.onnx LICENCE.txt --target "$GITHUB_SHA" --latest=false --title "Écho : empreinte de voix (fichier de l'appli)" --notes "Fichier téléchargé par Écho pour cloner une voix. **Rien à installer ici** : prends plutôt la dernière version de l'appli.
+
+          \`empreinte.onnx\` : l'encodeur de voix de [ZONOS3-Mini](https://huggingface.co/Zyphra/ZONOS3-Mini), de Zyphra, licence Apache 2.0, converti en ONNX par \`echo/outils/empreinte.py\`."
