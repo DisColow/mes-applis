@@ -34,13 +34,14 @@ class ScanService : Service() {
     private var lock: PowerManager.WakeLock? = null
     private var lastNote = 0L
     private var pdf = false
+    private var redo = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) {
             val id = intent.getStringExtra("session")
-            synchronized(queue) { queue.removeAll { it.session == id } }
+            synchronized(queue) { queue.filter { it.session == id }.also { queue.removeAll(it) } }.forEach { j -> Library.session(j.book, j.session) { if (it.pages.isEmpty()) it else it.copy(stage = Stage.DONE, ask = null) } }
             if (progress.value?.session == id || id == null) { current?.cancel() }
             if (worker?.isActive != true) end()
             return START_NOT_STICKY
@@ -78,6 +79,10 @@ class ScanService : Service() {
             val session = book.sessions.firstOrNull { it.id == j.session } ?: return
             val lex = App.lexicon(this, book.lang)
             var tip: String? = null
+            val pack = Packs.chosen(this, App.settings.model)
+            // Ce qui a été demandé pour ces pages, sinon le réglage du moment.
+            val plan = session.ask ?: if (pack == null || !App.settings.useAi) Method.OCR else if (App.settings.aiEyes) Method.EYES else Method.TEXT
+            redo = session.ask != null && session.pages.isNotEmpty()
             if (session.pages.isEmpty()) {
                 stage(Stage.READING); report(Stage.READING, 0f, 0)
                 val uri = Uri.parse(session.video ?: throw VideoReader.Unreadable("fichier introuvable"))
@@ -87,17 +92,29 @@ class ScanService : Service() {
                     else BookReader(this, lex).run { read(uri, others, Library.dir(j.book), j.session, progress, active).also { if (tiny) tip = SMALL } }
                 if (pages.isEmpty()) throw if (session.pdf) VideoReader.Unreadable(if (others.isEmpty()) "aucun texte trouvé dans ce PDF" else "aucune nouvelle page : elles étaient déjà dans le livre, ou illisibles") else VideoReader.Unreadable(if (others.isEmpty()) "aucune page lisible. Filme plus près, bien éclairé, en t'arrêtant une à deux secondes par page" else "aucune nouvelle page : elles étaient déjà dans le livre, ou illisibles")
                 // Première distribution des voix avec les seules règles : on peut écouter tout de suite.
+                val engine = pages.firstOrNull { !it.exact }?.let { p -> p.image?.let { Decode.load(Library.dir(j.book), it)?.engine } ?: Decode.PADDLE }
+                Library.session(j.book, j.session) { it.copy(engine = engine, method = if (engine != null) Method.OCR else null) }
                 apply(j, pages) { cast, paras -> Speakers(cast).run { load(paras); written(); alternate(); result(paras) } }
                 clean(session)
             }
-            val model = if (App.settings.useAi) Packs.model(this, App.settings.model) else null
-            var note: String? = null
+            Library.session(j.book, j.session) { it.copy(ask = plan) }
+            val model = if (plan != Method.OCR) Packs.model(this, App.settings.model) else null
+            var note: String? = if (plan != Method.OCR && model == null) "Il n'y a pas de modèle d'IA installé : ces pages n'ont pas été relues." else null
+            var ran: Method? = null
+            if (plan == Method.OCR && redo) {
+                // Retour au texte d'avant l'IA.
+                val snap = Library.get(j.book)?.sessions?.firstOrNull { it.id == j.session }?.pages ?: return
+                merge(j, snap, snap.map { p -> if (p.exact) p else p.copy(paras = p.paras.map(Undo::of)) })
+                for (p in snap) p.image?.let { Decode.forget(Library.dir(j.book), it) }
+                ran = Method.OCR
+            }
             if (model != null) {
                 stage(Stage.CORRECTING); report(Stage.CORRECTING, 0f, 0)
-                val ai = try { LocalAi.open(this, model, App.settings.aiEyes) } catch (e: CancellationException) { throw e } catch (e: Exception) { note = "L'IA locale n'a pas pu démarrer (${e.message?.take(120)}). Les voix ont été attribuées sans elle."; null }
+                val ai = try { LocalAi.open(this, model, plan == Method.EYES) } catch (e: CancellationException) { throw e } catch (e: Exception) { note = "L'IA locale n'a pas pu démarrer (${e.message?.take(120)}). Le texte n'a pas été relu."; null }
                 if (ai != null) {
-                    val eyes = App.settings.aiEyes && LocalAi.sees
-                    if (App.settings.aiEyes && !eyes) tip = "Ce téléphone n'arrive pas à montrer les photos à l'IA : elle a seulement relu le texte."
+                    val eyes = plan == Method.EYES && LocalAi.sees
+                    ran = if (eyes) Method.EYES else Method.TEXT
+                    if (plan == Method.EYES && !eyes) tip = "Ce téléphone n'arrive pas à montrer les photos à l'IA : elle a seulement relu le texte."
                     val folder = Library.dir(j.book)
                     // Par blocs de pages : si un long PDF est interrompu, ce qui est fait est gardé.
                     fun now() = Library.get(j.book)?.sessions?.firstOrNull { it.id == j.session }
@@ -110,15 +127,19 @@ class ScanService : Service() {
                         if (snap.any { !it.exact }) {
                             stage(Stage.CORRECTING)
                             val e = if (eyes) 0.6f else 0f
-                            val read = if (!eyes) snap else snap.mapIndexed { i, p -> watch(p, folder, lex) { x -> report(Stage.LOOKING, part((i + x) / snap.size * e), 0) } }
+                            // On repart toujours de ce que l'OCR a lu : l'IA ne corrige pas ses propres corrections.
+                            val base = snap.map { p -> if (p.exact) p else p.copy(paras = p.paras.map(Undo::of)) }
+                            for (p in base) p.image?.let { Decode.forget(folder, it) }
+                            val read = if (!eyes) base else base.mapIndexed { i, p -> watch(p, folder, lex) { x -> report(Stage.LOOKING, part((i + x) / snap.size * e), 0) } }
                             val asks = HashMap<String, MutableList<Exchange>>()
                             val owner = read.flatMap { p -> p.paras.map { p.image } }
                             val log = com.discolow.conteur.text.Log { step, ps, prompt, answer -> for (n in ps.mapNotNull { owner[it] }.distinct()) asks.getOrPut(n) { mutableListOf() } += Exchange(step, prompt, answer) }
                             // D'abord les mots reconnus comme douteux, puis une relecture de tout le passage : un mot mal lu peut être un vrai mot.
                             val sure = snap.flatMap { p -> p.paras.map { p.exact || it.manual } }
+                            val first = base.flatMap { it.paras }
                             merge(j, snap, Reading.mapParas(read) { ps ->
                                 val g = Guesser(lex, log).solve(ps, ai) { p -> report(Stage.CORRECTING, part(e + (1 - e) * p * 0.15f), 0) }
-                                Proofreader(lex, log).read(g, ai, { sure[it] }) { p -> report(Stage.CORRECTING, part(e + (1 - e) * (0.15f + p * 0.35f)), 0) }
+                                Proofreader(lex, log).read(g, ai, { sure[it] }) { p -> report(Stage.CORRECTING, part(e + (1 - e) * (0.15f + p * 0.35f)), 0) }.mapIndexed { i, p -> if (sure[i]) p else Undo.remember(first[i], p) }
                             })
                             for ((n, x) in asks) Decode.add(folder, n, x)
                         }
@@ -129,7 +150,8 @@ class ScanService : Service() {
                     }
                 }
             }
-            val end = Library.update(j.book) { b -> b.copy(sessions = sort(b.sessions.map { if (it.id == j.session) it.copy(stage = Stage.DONE, error = note ?: tip, aiDone = model != null && note == null, aiPages = 0) else it })) }
+            val end = Library.update(j.book) { b -> b.copy(sessions = sort(b.sessions.map { if (it.id == j.session) it.copy(stage = Stage.DONE, error = note ?: tip, aiDone = ran != null && ran != Method.OCR || it.aiDone, aiPages = 0, ask = null,
+                method = if (it.exact) null else ran ?: it.method ?: Method.OCR, model = if (ran == null) it.model else if (ran == Method.OCR) null else pack?.id) else it })) }
             done(j, end)
         } catch (e: CancellationException) {
             Library.session(j.book, j.session) { it.copy(stage = if (it.pages.isEmpty()) Stage.FAILED else Stage.DONE, error = if (it.pages.isEmpty()) "Lecture arrêtée." else it.error) }
@@ -211,7 +233,7 @@ class ScanService : Service() {
 
     private fun done(j: Job, b: Book?) {
         val n = b?.sessions?.firstOrNull { it.id == j.session }?.pages?.size ?: return
-        notifyEnd(j, b.title, if (n > 1) "$n nouvelles pages prêtes à écouter" else "1 nouvelle page prête à écouter")
+        notifyEnd(j, b.title, if (redo) "Pages relues, prêtes à écouter" else if (n > 1) "$n nouvelles pages prêtes à écouter" else "1 nouvelle page prête à écouter")
     }
 
     private fun open(book: String?) = PendingIntent.getActivity(this, book.hashCode(), Intent(this, MainActivity::class.java).putExtra("book", book).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -220,7 +242,7 @@ class ScanService : Service() {
         Notification.Builder(this, App.CH_DONE).setSmallIcon(R.drawable.ic_notif).setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(open(j.book)).build())
 
     private fun note(text: String, part: Float, wait: Boolean = false): Notification = Notification.Builder(this, App.CH_SCAN)
-        .setSmallIcon(R.drawable.ic_notif).setContentTitle(if (pdf) "Conteur lit ton PDF" else "Conteur lit ta vidéo").setContentText(text)
+        .setSmallIcon(R.drawable.ic_notif).setContentTitle(if (redo) "Conteur relit ton livre" else if (pdf) "Conteur lit ton PDF" else "Conteur lit ta vidéo").setContentText(text)
         .setProgress(1000, (part * 1000).toInt(), wait).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open(null))
         .addAction(Notification.Action.Builder(null, "Arrêter", PendingIntent.getService(this, 2, Intent(this, ScanService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)).build()).build()
 
@@ -249,13 +271,21 @@ class ScanService : Service() {
             Stage.DONE -> "Prêt"; Stage.FAILED -> "Échec"
         }
 
-        /** Relit une vidéo ou un PDF déjà lu, avec les réglages actuels. */
+        /** Refait le texte de pages déjà lues avec une autre méthode, à partir de leurs photos : la vidéo ou le PDF n'est plus nécessaire. */
+        fun change(c: Context, book: String, session: String, method: Method) {
+            if (busy(session)) return
+            Library.session(book, session) { it.copy(ask = method, aiPages = 0, stage = Stage.WAITING, error = null) }
+            start(c, book, session)
+        }
+
+        /** Relit depuis le début une vidéo ou un PDF déjà lu, avec la même méthode. */
         fun again(c: Context, book: String, session: String) {
             val old = Library.get(book)?.sessions?.firstOrNull { it.id == session } ?: return
             // On vérifie d'abord que le fichier est encore là : sinon on perdrait les pages pour rien.
             val ok = runCatching { c.contentResolver.openFileDescriptor(Uri.parse(old.video), "r")!!.close() }.isSuccess
             if (!ok) { Library.session(book, session) { it.copy(video = null, error = "Le fichier n'est plus sur le téléphone, ou l'appli n'y a plus accès : ajoute-le de nouveau pour le relire.") }; return }
             Library.dropPages(book, session)
+            Library.session(book, session) { it.copy(ask = old.method?.takeIf { m -> m == Method.OCR || Packs.model(c, App.settings.model) != null }) }
             start(c, book, session)
         }
 

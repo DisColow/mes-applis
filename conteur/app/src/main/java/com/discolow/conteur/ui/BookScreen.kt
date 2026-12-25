@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -14,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -40,6 +42,7 @@ import java.util.Locale
     var deleting by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     var again by rememberSaveable { mutableStateOf<String?>(null) }
+    var method by rememberSaveable { mutableStateOf<String?>(null) }
     var tips by rememberSaveable { mutableStateOf(b.sessions.isEmpty()) }
     var film by rememberSaveable { mutableStateOf<String?>(null) }
     var noCamera by remember { mutableStateOf(false) }
@@ -86,8 +89,19 @@ import java.util.Locale
                 FilledTonalButton({ nav.open("settings") }) { Text("Voir les téléchargements") }
             }
 
+            val read = b.sessions.filter { it.method != null && it.pages.isNotEmpty() }
+            if (read.isNotEmpty()) {
+                Section("Lecture des pages")
+                Panel {
+                    val how = read.map(::how).distinct()
+                    Text(how.singleOrNull() ?: "Plusieurs méthodes", style = MaterialTheme.typography.titleMedium)
+                    Muted(if (how.size > 1) "La méthode de chaque vidéo ou PDF est indiquée plus bas." else read.map { it.method }.first()!!.about, Modifier.padding(top = 4.dp, bottom = 10.dp))
+                    FilledTonalButton({ method = "" }, enabled = read.none { waiting(it, progress) }) { Text(if (read.any { it.method == Method.OCR }) "Relire ce livre avec l'IA" else "Changer de méthode") }
+                }
+            }
+
             Section("Vidéos et PDF")
-            for (s in b.sessions) SessionRow(b, s, progress?.takeIf { it.session == s.id }, ai && !s.aiDone, { removing = s.id }, { again = s.id }, { notif(); ScanService.start(c, id, s.id) })
+            for (s in b.sessions) SessionRow(s, progress?.takeIf { it.session == s.id }, ai && !s.aiDone && s.exact, { method = s.id }, { removing = s.id }, { again = s.id }, { notif(); ScanService.start(c, id, s.id) })
             val missing = b.missing()
             if (missing.isNotEmpty()) Panel(Modifier.padding(bottom = 10.dp)) {
                 Text("Pages sautées : ${ranges(missing)}", style = MaterialTheme.typography.titleMedium)
@@ -112,11 +126,53 @@ import java.util.Locale
     removing?.let { sid -> val pdf = b.sessions.any { it.id == sid && it.pdf }; Confirm(if (pdf) "Retirer ce PDF ?" else "Retirer cette vidéo ?", "Les pages lues dans ${if (pdf) "ce PDF" else "cette vidéo"} seront retirées du livre.", "Retirer", { removing = null }) {
         ScanService.stop(c, sid); Library.deleteSession(id, sid); Library.get(id)?.let { Player.refresh(it) }
     } }
-    again?.let { sid -> Confirm("Relire depuis le début ?", "Le texte sera refait avec les réglages actuels (${if (App.settings.useAi && App.settings.aiEyes && ai) "l'IA lit les photos" else "PaddleOCR"}). Tes corrections sur ces pages seront perdues.", "Relire", { again = null }) { notif(); ScanService.again(c, id, sid) } }
+    again?.let { sid -> Confirm("Relire depuis le début ?", "Le fichier sera relu en entier, avec la même méthode. Tes corrections sur ces pages seront perdues.", "Relire", { again = null }) { notif(); ScanService.again(c, id, sid) } }
+    method?.let { sid ->
+        val which = b.sessions.filter { it.method != null && it.pages.isNotEmpty() && (sid.isEmpty() || it.id == sid) }
+        if (which.isEmpty()) method = null
+        else MethodDialog(which, sid.isEmpty(), ai, { method = null }, { method = null; nav.open("settings") }) { m ->
+            notif()
+            // Déjà lu ainsi : on ne refait que le reste, sauf si tout l'est déjà.
+            for (s in which.filter { it.method != m }.ifEmpty { which }) ScanService.change(c, id, s.id, m)
+        }
+    }
     if (noCamera) AlertDialog({ noCamera = false }, confirmButton = { TextButton({ noCamera = false }) { Text("OK") } }, title = { Text("Pas d'appareil photo") }, text = { Text("Filme avec l'appli de ton choix, puis reviens ici avec « Choisir une vidéo ».") })
 }
 
-@Composable private fun SessionRow(b: Book, s: Session, run: ScanService.Progress?, refine: Boolean, onRemove: () -> Unit, onAgain: () -> Unit, onStart: () -> Unit) {
+/** Comment ces pages ont été lues, en clair. */
+private fun how(s: Session): String {
+    val m = s.method ?: return "Pas encore lu"
+    return (if (s.old) m.title.replace("PaddleOCR", "ML Kit") else m.title) + (Packs.byId(s.model)?.let { " (${it.name})" } ?: "")
+}
+private fun waiting(s: Session, p: ScanService.Progress?) = p?.session == s.id || s.stage == Stage.WAITING
+
+@Composable private fun MethodDialog(which: List<Session>, all: Boolean, ai: Boolean, onDismiss: () -> Unit, onSettings: () -> Unit, onOk: (Method) -> Unit) {
+    val now = which.map { it.method }.distinct().singleOrNull()
+    var pick by rememberSaveable { mutableStateOf(if (!ai) now ?: Method.OCR else if (now == null || now == Method.OCR) Method.TEXT else now) }
+    AlertDialog(onDismiss,
+        confirmButton = { TextButton({ onOk(pick); onDismiss() }, enabled = (ai || pick == Method.OCR) && !(pick == Method.OCR && now == Method.OCR)) { Text("Relire") } },
+        dismissButton = { TextButton(onDismiss) { Text("Annuler") } },
+        title = { Text(if (all) "Relire ce livre" else "Relire ces pages") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+            for (m in Method.entries) {
+                val on = ai || m == Method.OCR
+                Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(pick == m, on, androidx.compose.ui.semantics.Role.RadioButton) { pick = m }.padding(vertical = 8.dp)) {
+                    RadioButton(pick == m, null, enabled = on)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(if (which.any { it.old }) m.title.replace("PaddleOCR", "ML Kit") else m.title, style = MaterialTheme.typography.titleMedium, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (m == now) Text("Méthode actuelle", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                        Muted(m.about)
+                    }
+                }
+            }
+            if (!ai) TextButton(onSettings, contentPadding = PaddingValues(0.dp)) { Text("Installer un modèle d'IA") }
+            Muted("L'appli repart des photos des pages : pas besoin du fichier d'origine. Tes corrections à la main sont gardées." +
+                if (which.any { it.old }) " Ces pages ont été lues par ML Kit, l'ancien lecteur. Pour profiter de PaddleOCR, choisis plutôt « Relire la vidéo » ou « Relire le PDF »." else "", Modifier.padding(top = 8.dp))
+        } })
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun SessionRow(s: Session, run: ScanService.Progress?, refine: Boolean, onMethod: () -> Unit, onRemove: () -> Unit, onAgain: () -> Unit, onStart: () -> Unit) {
     val c = LocalContext.current
     Panel(Modifier.padding(bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -125,14 +181,24 @@ import java.util.Locale
                 Text(when { nums.size > 1 -> "Pages ${nums.min()} à ${nums.max()}"; nums.size == 1 -> "Page ${nums[0]}"; s.pages.isNotEmpty() -> plural(s.pages.size, "page"); else -> s.videoName ?: if (s.pdf) "Nouveau PDF" else "Nouvelle vidéo" }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Muted((if (!s.pdf) "Filmé le " else if (s.pages.isNotEmpty() && s.videoName != null) "${s.videoName} · importé le " else "Importé le ") + SimpleDateFormat("d MMMM", Locale.FRANCE).format(Date(s.created)) + s.pages.sumOf { p -> p.paras.sumOf { it.doubts.count { d -> !d.solved } } }.let { if (it > 0 && run == null) " · " + plural(it, "mot à vérifier", "mots à vérifier") else "" })
             }
-            if (run != null) IconButton({ ScanService.stop(c, s.id) }) { Icon(Icons.Rounded.Close, "Arrêter") }
+            if (run != null || s.stage == Stage.WAITING && s.pages.isNotEmpty()) IconButton({ ScanService.stop(c, s.id) }) { Icon(Icons.Rounded.Close, "Arrêter") }
             else IconButton(onRemove) { Icon(Icons.Rounded.Delete, if (s.pdf) "Retirer ce PDF" else "Retirer cette vidéo", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         when {
             run != null -> { Text(ScanService.label(run.stage, run.pages), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium); Progress({ run.part }, Modifier.padding(top = 8.dp).fillMaxWidth()) }
-            s.stage == Stage.WAITING -> Muted("En attente", Modifier.padding(top = 6.dp))
+            s.stage == Stage.WAITING -> Muted(if (s.ask != null && s.pages.isNotEmpty()) "En attente : ${s.ask.title}" else "En attente", Modifier.padding(top = 6.dp))
             s.stage == Stage.FAILED -> { Text(s.error ?: "La lecture a échoué.", Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium); if (s.video != null) TextButton(onStart, contentPadding = PaddingValues(0.dp)) { Text("Réessayer") } }
-            else -> { s.error?.let { Muted(it, Modifier.padding(top = 6.dp)) }; Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { if (refine && App.settings.useAi) TextButton(onStart, contentPadding = PaddingValues(0.dp)) { Text("Affiner avec l'IA") }; if (s.video != null && s.pages.any { !it.exact }) TextButton(onAgain, contentPadding = PaddingValues(0.dp)) { Text(if (s.pdf) "Relire le PDF" else "Relire la vidéo") } } }
+            else -> {
+                Muted(if (s.exact) "Texte repris tel quel du PDF" else how(s), Modifier.padding(top = 6.dp))
+                if (s.ask != null) Muted("Relecture interrompue (${s.ask.title})" + if (s.aiPages > 0) " : ${plural(s.aiPages, "page")} sur ${s.pages.size}" else "", Modifier.padding(top = 6.dp))
+                s.error?.let { Muted(it, Modifier.padding(top = 6.dp)) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (s.ask != null) TextButton(onStart, contentPadding = PaddingValues(0.dp)) { Text("Reprendre") }
+                    else if (refine && App.settings.useAi) TextButton(onStart, contentPadding = PaddingValues(0.dp)) { Text("Chercher qui parle avec l'IA") }
+                    if (s.method != null) TextButton(onMethod, contentPadding = PaddingValues(0.dp)) { Text("Changer de méthode") }
+                    if (s.video != null && s.pages.any { !it.exact }) TextButton(onAgain, contentPadding = PaddingValues(0.dp)) { Text(if (s.pdf) "Relire le PDF" else "Relire la vidéo") }
+                }
+            }
         }
     }
 }

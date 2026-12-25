@@ -78,6 +78,6 @@ object Packs {
     }
 
     /** Le modèle à utiliser : celui choisi, sinon un autre déjà téléchargé. */
-    fun model(c: Context, chosen: String): File? =
-        MODELS.sortedByDescending { it.id == chosen }.firstOrNull { ready(c, it) }?.let { File(dir(c, it), it.files[0].name) }
+    fun chosen(c: Context, chosen: String): Pack? = MODELS.sortedByDescending { it.id == chosen }.firstOrNull { ready(c, it) }
+    fun model(c: Context, chosen: String): File? = chosen(c, chosen)?.let { File(dir(c, it), it.files[0].name) }
 }

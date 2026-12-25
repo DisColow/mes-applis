@@ -36,6 +36,19 @@ import java.io.File
             val steps = asks.map { it.step }.toSet()
             save(dir, image, d.copy(asks = d.asks.filter { it.step !in steps } + asks))
         }
+        /** Oublie les échanges avec l'IA. */
+        @Synchronized fun forget(dir: File, image: String) { load(dir, image)?.takeIf { it.asks.isNotEmpty() }?.let { save(dir, image, it.copy(asks = emptyList())) } }
+
+        /** Retrouve comment des pages ont été lues : les versions avant la 2.3 ne le notaient pas. */
+        fun identify(dir: File, s: Session): Session {
+            val seen = s.pages.filter { !it.exact }
+            if (seen.isEmpty()) return s
+            val some = seen.take(6).map { p -> p.image?.let { load(dir, it) } }
+            // Avant la 2.0, rien n'était gardé et ML Kit lisait tout.
+            val engine = some.firstNotNullOfOrNull { d -> d?.engine?.takeIf { it.isNotEmpty() } } ?: MLKIT
+            return s.copy(engine = engine, method = if (!s.aiDone) Method.OCR else if (some.any { d -> d?.asks.orEmpty().any { it.step == LOOK } }) Method.EYES else Method.TEXT)
+        }
+
         fun delete(dir: File, image: String) { File(dir, image).delete(); flat(dir, image).delete(); file(dir, image).delete() }
 
         /** Efface les fichiers de [prefix] qui ne vont avec aucune des photos [keep]. */

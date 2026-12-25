@@ -26,6 +26,12 @@ object Library {
         flow.value = root.listFiles().orEmpty().mapNotNull { d ->
             listOf(File(d, "livre.json"), File(d, "livre.json.bak")).firstNotNullOfOrNull { f -> runCatching { json.decodeFromString<Book>(f.readText()) }.getOrNull() }
         }.sortedByDescending { it.created }
+        disk.launch {
+            for (b in books.value) for (s in b.sessions) if (s.method == null && s.pages.any { !it.exact }) {
+                val known = Decode.identify(dir(b.id), s)
+                session(b.id, s.id) { if (it.method == null && it.pages.isNotEmpty()) it.copy(method = known.method, engine = known.engine) else it }
+            }
+        }
     }
 
     fun newId() = UUID.randomUUID().toString().take(8)
@@ -59,7 +65,7 @@ object Library {
     /** Oublie les pages lues dans une vidéo, pour la relire. */
     fun dropPages(book: String, session: String) {
         val images = get(book)?.sessions?.firstOrNull { it.id == session }?.pages.orEmpty().mapNotNull { it.image }
-        session(book, session) { it.copy(pages = emptyList(), aiDone = false, aiPages = 0, stage = Stage.WAITING, error = null) }
+        session(book, session) { it.copy(pages = emptyList(), aiDone = false, aiPages = 0, stage = Stage.WAITING, error = null, method = null, engine = null, model = null, ask = null) }
         // Tout de suite : la relecture écrira des fichiers du même nom.
         images.forEach { Decode.delete(dir(book), it) }
     }

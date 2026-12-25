@@ -198,9 +198,10 @@ class EssaiCompletTest {
         App.settings.useAi = true; App.settings.model = "e2b"; App.settings.aiEyes = true
         if (!Packs.ready(c, Packs.E2B)) { Packs.download(c, Packs.E2B); wait("téléchargement de l'IA", 900) { Packs.error.value?.let { throw AssertionError(it.second) }; Packs.ready(c, Packs.E2B) } }
         val s = Library.get(id)!!.sessions.first { it.pages.first().number == 12 }
+        assertEquals(Method.OCR, s.method); assertEquals(Decode.PADDLE, s.engine)
         val t0 = System.currentTimeMillis()
-        ScanService.start(c, id, s.id)
-        wait("IA", 2400) { Library.get(id)!!.sessions.first { it.id == s.id }.let { it.aiDone || it.error != null && it.stage == Stage.DONE } }
+        ScanService.change(c, id, s.id, Method.EYES)
+        wait("IA", 2400) { Library.get(id)!!.sessions.first { it.id == s.id }.let { it.stage == Stage.DONE && it.ask == null } }
         val r = Library.get(id)!!.sessions.first { it.id == s.id }
         say("IA : ${r.error} en ${(System.currentTimeMillis() - t0) / 1000} s")
         for (p in r.pages) for (x in p.paras) for (g in x.segs) if (g.dialogue) say("${g.who} (${g.by}) : ${g.text}")
@@ -208,11 +209,18 @@ class EssaiCompletTest {
         val e = errors(words(text("livre.txt")), words(r.pages.joinToString(" ") { p -> p.paras.joinToString(" ") { it.text } }))
         say("après relecture : $e mots faux"); assertTrue("$e mots faux après relecture", e <= 7)
         say("personnages : " + Library.get(id)!!.characters.joinToString { "${it.name} ${it.gender} ${it.age} ${it.trait} ${it.voice}" })
-        assertTrue(r.error, r.aiDone)
+        assertTrue(r.error, r.aiDone); assertEquals(Method.EYES, r.method); assertEquals("e2b", r.model)
         val seen = r.pages.flatMap { p -> Decode.load(Library.dir(id), p.image!!)!!.asks }
         for (x in seen.filter { it.step == Decode.LOOK }) say("bande ${x.top}-${x.bottom} : ${x.answer?.replace('\n', '|')}")
         assertTrue("l'IA n'a vu aucune photo", seen.any { it.step == Decode.LOOK && !it.answer.isNullOrBlank() }); assertTrue(seen.any { it.step == "Relecture" })
         App.settings.aiEyes = false
+        show("book"); shot("livre_ia")
+        // Retour à PaddleOCR seul : le texte d'avant l'IA revient, lettre pour lettre.
+        ScanService.change(c, id, s.id, Method.OCR)
+        wait("retour", 60) { Library.get(id)!!.sessions.first { it.id == s.id }.let { it.stage == Stage.DONE && it.ask == null } }
+        val o = Library.get(id)!!.sessions.first { it.id == s.id }
+        assertEquals(s.pages.map { p -> p.paras.map { it.text } }, o.pages.map { p -> p.paras.map { it.text } }); assertEquals(Method.OCR, o.method)
+        assertTrue(o.pages.all { Decode.load(Library.dir(id), it.image!!)!!.asks.isEmpty() })
     }
 
     @Test fun d_captures() {

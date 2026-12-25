@@ -26,9 +26,9 @@ Tout se passe dans le téléphone : ni la vidéo, ni le PDF, ni les pages, ni le
 |---|---|
 | ![Décodage](docs/decodage.png) | ![Échanges avec l'IA](docs/decodage_ia.png) |
 
-| Ajouter une vidéo ou un PDF |
-|---|
-| ![Livre vide : filmer, choisir une vidéo, importer un PDF](docs/ajouter.png) |
+| Ajouter une vidéo ou un PDF | Changer de méthode de lecture |
+|---|---|
+| ![Livre vide : filmer, choisir une vidéo, importer un PDF](docs/ajouter.png) | ![Choix de la méthode : PaddleOCR seul, relu par l'IA, tout par l'IA](docs/methode.png) |
 
 | Notification pendant la lecture d'une vidéo | Notification pendant l'écoute |
 |---|---|
@@ -71,14 +71,21 @@ Aucun compte, aucune clé et aucune autre autorisation ne sont nécessaires.
 
 ### Choisir comment les pages sont lues
 
-Dans **Réglages > Lecture des pages** :
+Il y a trois méthodes :
 
-- **PaddleOCR** (par défaut) : rapide, rien à télécharger. Si un modèle d'IA est installé, il relit ensuite le texte.
+- **PaddleOCR seul** : rapide, rien à télécharger.
+- **PaddleOCR, relu par l'IA** : l'IA relit ensuite le texte et corrige les mots qui n'ont pas de sens.
 - **Tout par l'IA** : Gemma regarde elle-même les photos des pages, par bandes de quelques lignes. Plus sûr près de la
   reliure et sur les petites lettres, mais nettement plus long. Il faut un modèle d'IA installé.
 
-**Relire la vidéo** (ou **Relire le PDF**), sur l'écran du livre, refait le texte avec le réglage du moment ou une version plus
-récente de l'appli. Le fichier doit encore être sur le téléphone, et les corrections faites à la main sur ces pages sont perdues.
+Pour les nouvelles vidéos, choisis dans **Réglages > IA locale**. Pour un livre déjà lu, l'écran du livre **indique la méthode
+utilisée** : touche **Relire ce livre avec l'IA**, ou **Changer de méthode** sous une vidéo ou un PDF. L'appli repart des photos
+des pages, donc sans le fichier d'origine, et garde tes corrections à la main. Tu peux aussi revenir à PaddleOCR seul : le texte
+d'avant l'IA est conservé (en partie seulement pour les livres relus avant la version 2.3). Un PDF qui contient déjà son texte
+n'a pas de méthode : il est repris tel quel.
+
+**Relire la vidéo** (ou **Relire le PDF**), sur l'écran du livre, repart du fichier lui-même avec la même méthode, par exemple pour
+profiter d'une version plus récente de l'appli. Le fichier doit encore être sur le téléphone, et les corrections faites à la main sur ces pages sont perdues.
 Une vidéo filmée depuis l'appli est effacée une fois lue : elle ne peut pas être relue.
 
 ### Voir ce qui a été transmis
@@ -183,6 +190,7 @@ PREVIEW=1 ./gradlew testDebugUnitTest --tests '*CapturesTest*'   # captures dans
 - `PdfTest` vérifie que le texte d'un PDF est retrouvé à l'identique (`PDF_LIVRE=livre.pdf`, avec `livre.txt` à côté, pour un livre entier).
 - `VoixNaturelleTest` fait parler les voix naturelles sur PC (variable `VOIX` : dossier des fichiers de la release `conteur-voix-1`).
   Ces fichiers sont fabriqués, essayés sur un processeur ARM et publiés par `.github/workflows/conteur-voix.yml`.
+- `MethodeTest` vérifie le changement de méthode et le retour au texte d'avant l'IA.
 - `VraieIaTest` essaie l'attribution des répliques et la relecture avec un vrai modèle, lancé sur PC (variables `IA_CMD`, `RELECTURE`).
 - Le workflow `.github/workflows/conteur-android.yml` lance les tests et l'essai dans l'émulateur, puis publie la release.
 - `NOUVEAUTES.md` est le texte de la release : à mettre à jour avec la version.

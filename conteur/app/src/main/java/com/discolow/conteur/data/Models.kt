@@ -22,6 +22,9 @@ data class Seg(val text: String, val dialogue: Boolean = false, val who: String?
 data class Doubt(val raw: String, val word: String, val choices: List<String> = emptyList(), val solved: Boolean = false, val ai: Boolean = false)
 
 @Serializable
+data class Before(val text: String, val doubts: List<Doubt> = emptyList())
+
+@Serializable
 data class Para(
     val segs: List<Seg>,
     val title: Boolean = false,
@@ -30,6 +33,8 @@ data class Para(
     val doubts: List<Doubt> = emptyList(),
     /** Texte corrigé à la main : l'IA n'y touche plus. */
     val manual: Boolean = false,
+    /** Ce qui était lu avant que l'IA n'y touche, si elle a changé quelque chose. */
+    val before: Before? = null,
 ) {
     val text get() = segs.joinToString("") { it.text }
 }
@@ -41,6 +46,14 @@ data class Page(val id: String, val number: Int? = null, val image: String? = nu
 
 @Serializable
 enum class Stage { WAITING, READING, LOOKING, CORRECTING, SPEAKERS, DONE, FAILED }
+
+/** Comment le texte des pages est obtenu. */
+@Serializable
+enum class Method(val title: String, val about: String) {
+    OCR("PaddleOCR seul", "Le lecteur de texte et le dictionnaire, sans IA. Le plus rapide."),
+    TEXT("PaddleOCR, relu par l'IA", "L'IA relit le texte, phrase par phrase, et corrige les mots qui n'ont pas de sens."),
+    EYES("Tout par l'IA", "L'IA regarde elle-même les photos des pages, puis relit le texte. Mieux près de la reliure, mais bien plus long."),
+}
 
 /** Une vidéo filmée ou un PDF importé : une partie du livre. */
 @Serializable
@@ -58,7 +71,19 @@ data class Session(
     /** [video] est un PDF. */
     val pdf: Boolean = false,
     val pages: List<Page> = emptyList(),
-)
+    /** La méthode qui a donné le texte actuel. null : pas encore lu, ou texte repris tel quel d'un PDF. */
+    val method: Method? = null,
+    /** Ce qui a lu les images ([Decode.PADDLE] ou [Decode.MLKIT]). */
+    val engine: String? = null,
+    /** Le modèle d'IA utilisé. */
+    val model: String? = null,
+    /** Méthode demandée, tant que le travail n'est pas fini. */
+    val ask: Method? = null,
+) {
+    /** Tout le texte vient d'un PDF : il n'y a pas d'image à lire. */
+    val exact get() = pages.isNotEmpty() && pages.all { it.exact }
+    val old get() = engine == Decode.MLKIT
+}
 
 @Serializable
 enum class Gender { F, M, UNKNOWN }

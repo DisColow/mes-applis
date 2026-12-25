@@ -31,8 +31,8 @@ class CapturesTest {
         val cast = Cast(emptyList()); val sp = Speakers(cast); val truth = "Élise,Mme Kerbrat,Morvan,Mme Kerbrat,Morvan,Élise,Morvan,Jonas,Mme Kerbrat,Jonas,Morvan,Élise,Morvan".split(",")
         val out = Reading.mapParas(pages) { p -> runBlocking { sp.load(p); sp.written(); sp.withAi({ _, _, _ -> truth.withIndex().joinToString("\n") { "${it.index + 1} = ${it.value}" } + "\nÉlise | femme | enfant | curieuse\nMme Kerbrat | femme | adulte | douce\nMorvan | homme | âgé | taciturne\nJonas | homme | jeune | effrayé" }); sp.alternate(); sp.result(p) } }
         return Casting.assign(Book("demo", "Les Brumes de Port-Maudit", "Exemple de démonstration", "fr", 5, sessions = listOf(
-            Session("s1", 1_766_000_000_000, "x", "VID_2041.mp4", Stage.DONE, aiDone = true, pages = out),
-            Session("s2", 1_766_300_000_000, "x", "Port-Maudit.pdf", Stage.DONE, aiDone = true, pdf = true, pages = List(24) { Page("pdf$it", 15 + it) })), characters = cast.list))
+            Session("s1", 1_766_000_000_000, "x", "VID_2041.mp4", Stage.DONE, aiDone = true, pages = out, method = Method.OCR, engine = Decode.PADDLE),
+            Session("s2", 1_766_300_000_000, "x", "Port-Maudit.pdf", Stage.DONE, aiDone = true, pdf = true, pages = List(24) { Page("pdf$it", 15 + it) }, method = Method.EYES, engine = Decode.PADDLE, model = "e2b")), characters = cast.list))
     }
 
     private fun shot(name: String, dark: Boolean = false, before: () -> Unit = {}, act: () -> Unit = {}, ui: @Composable () -> Unit) {
@@ -54,7 +54,11 @@ class CapturesTest {
 
     @Test fun vide() = shot("vide") { Root() }
     @Test fun bibliotheque() = shot("bibliotheque", before = ::fill) { Root() }
-    @Test fun livre() = shot("livre", before = ::fill) { Root(listOf("library", "book:demo")) }
+    /** Comme si les voix et l'IA étaient téléchargées. */
+    private fun installed() { fill(); for (p in listOf(com.discolow.conteur.ai.Packs.E2B, com.discolow.conteur.ai.Packs.NATURAL)) (p.files.map { it.name } + "ok").forEach { File(com.discolow.conteur.ai.Packs.dir(App.app, p), it).writeText("") } }
+    @Test fun livre() = shot("livre", before = ::installed) { Root(listOf("library", "book:demo")) }
+    @Test fun methode() = shot("methode", before = ::installed,
+        act = { rule.onNodeWithText("Relire ce livre avec l'IA").performScrollTo().performClick() }) { Root(listOf("library", "book:demo")) }
     @Test fun ajouter() = shot("ajouter", before = ::fill) { Root(listOf("library", "book:b2")) }
     @Test fun lecture() = shot("lecture", before = ::fill) { Root(listOf("library", "read:demo")) }
     @Test fun lectureNuit() = shot("lecture_nuit", true, before = ::fill) { Root(listOf("library", "read:demo")) }
