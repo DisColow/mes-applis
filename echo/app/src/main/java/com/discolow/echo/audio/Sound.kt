@@ -83,4 +83,29 @@ object Sound {
 
     /** Lit un fichier écrit par [saveWav]. */
     fun loadWav(f: File): ShortArray { val b = ByteBuffer.wrap(f.readBytes()).order(ByteOrder.LITTLE_ENDIAN); b.position(44); return ShortArray(b.remaining() / 2).also { b.asShortBuffer().get(it) } }
+
+    /** Rend une voix [by] fois plus rapide (plus lente sous 1) sans changer sa hauteur : des tranches de 40 ms, prises plus ou moins loin, sont fondues là où elles se suivent le mieux. */
+    fun stretch(x: FloatArray, by: Float, rate: Int): FloatArray {
+        val hop = rate / 50; val wide = 2 * hop; val reach = rate / 100
+        if (abs(by - 1) < 0.001f || x.size < 4 * wide) return x
+        val out = FloatArray((x.size / by).toInt()); var from = 0; var k = 0
+        while (k * hop < out.size) {
+            if (k > 0) {
+                val next = from + hop; val aim = (k * hop * by).toInt()
+                var top = -Float.MAX_VALUE
+                for (at in maxOf(0, aim - reach)..aim + reach step 2) {
+                    var same = 0f; var power = 1e-6f
+                    for (i in 0 until hop step 4) { val a = x.getOrElse(at + i) { 0f }; same += a * x.getOrElse(next + i) { 0f }; power += a * a }
+                    val s = same / kotlin.math.sqrt(power); if (s > top) { top = s; from = at }
+                }
+            }
+            for (i in 0 until wide) {
+                val o = k * hop + i; if (o >= out.size) break
+                val w = if (k == 0 && i < hop) 1f else 0.5f - 0.5f * kotlin.math.cos(Math.PI * i / hop).toFloat()
+                out[o] += w * x.getOrElse(from + i) { 0f }
+            }
+            k++
+        }
+        return out
+    }
 }

@@ -75,4 +75,16 @@ class SonTest {
         assertEquals(43, Langs.ALL.map { it.code }.toSet().size)
         for (l in Langs.ALL) { assertTrue(l.code, l.rate in 6f..29.2f); assertTrue(l.sample.isNotBlank()) }
     }
+
+    @Test fun vitesseGardeLaHauteur() {
+        val rate = 44100; val x = FloatArray(rate * 2) { 0.5f * kotlin.math.sin(2 * Math.PI * 180 * it / rate).toFloat() }
+        for (by in listOf(0.79f, 1.4f)) {
+            val y = Sound.stretch(x, by, rate)
+            assertEquals(2 / by, y.size / rate.toFloat(), 0.01f)
+            val mid = y.copyOfRange(rate / 4, rate * 5 / 4)
+            assertEquals(180f, (1 until mid.size).count { mid[it - 1] < 0 && mid[it] >= 0 }.toFloat(), 3f)
+            assertTrue(mid.asList().chunked(rate / 50).all { c -> c.max() in 0.42f..0.55f })
+        }
+        assertSame(x, Sound.stretch(x, 1f, rate))
+    }
 }

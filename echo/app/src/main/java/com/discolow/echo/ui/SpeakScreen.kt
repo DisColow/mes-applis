@@ -111,7 +111,7 @@ private const val MOST = 5000
             }
             AnimatedVisibility(more) { Panel(Modifier.padding(bottom = 12.dp)) {
                 Text("Vitesse"); Slider(speed, { speed = Math.round(it * 20) / 20f }, onValueChangeFinished = { set.speed = speed }, valueRange = 0.7f..1.4f)
-                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Renforcer la ressemblance"); Muted("Un peu plus proche de l'original, deux fois plus long à préparer") }; Spacer(Modifier.width(12.dp)); Switch(strong, { strong = it; set.strong = it }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Renforcer la ressemblance"); Muted("Un peu plus proche de l'original, mais parfois moins bien articulé, et deux fois plus long") }; Spacer(Modifier.width(12.dp)); Switch(strong, { strong = it; set.strong = it }) }
             } }
             EngineCard(Modifier.padding(bottom = 12.dp))
             val j = job

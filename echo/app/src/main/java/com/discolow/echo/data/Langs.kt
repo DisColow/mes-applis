@@ -2,7 +2,7 @@ package com.discolow.echo.data
 
 /**
  * Une langue que la voix sait parler. [rate] : son débit habituel, en octets de texte par seconde (c'est ainsi que le
- * modèle le compte), mesuré avec outils/voix_langues.py. [sample] : une phrase d'essai.
+ * modèle le compte), mesuré sur ses propres phrases (VoixTest les redit). [sample] : une phrase d'essai.
  */
 class Lang(val code: String, val name: String, val own: String, val rate: Float, val sample: String) {
     /** La traduction hors ligne n'existe pas pour ces trois langues. */

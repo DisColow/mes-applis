@@ -3,6 +3,7 @@ package com.discolow.echo.voice
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import com.discolow.echo.audio.Sound
 import com.discolow.echo.data.Lang
 import java.io.Closeable
 import java.io.File
@@ -43,29 +44,40 @@ class Engine(dir: File, threads: Int = 2) : Closeable {
     fun say(text: String, print: FloatArray, lang: Lang, speed: Float = 1f, strong: Boolean = false, seed: Int = text.hashCode(), alive: (Float) -> Unit = {}): FloatArray {
         val t = if (text.last().isLetterOrDigit()) "$text." else text
         val size = t.toByteArray().size
+        // Pressé, le modèle saute des mots ou abandonne ; trop lent, il en invente. Hors de ces débits, c'est le son fini qui est étiré ou resserré.
+        val pace = (speed * EASE).coerceIn(0.8f, EASE)
         var best: FloatArray? = null; var least = Float.MAX_VALUE; var room = 1f
         for (attempt in 0..5) {
             // Durée annoncée au modèle. Trop large, il brode à la fin ; trop juste, il la coupe.
-            val length = (0.5f + size / lang.rate) * room / speed
+            val length = (0.5f + size / lang.rate) * room / pace
             val codes = frames(t, print, Random(seed + attempt * 7919), if (strong) 1.5f else 1f, maxOf(7f, size / length), (7f * length).toInt(), (15 * (1.6f * length + 0.8f)).toInt()) { alive(minOf(0.95f, it / (15 * length))) }
             if (codes == null) { room *= 0.88f; continue }
-            val y = decode(codes); val end = ending(y)
-            if (end < least) { best = y; least = end }
+            val y = decode(codes); val e = levels(y); val end = ending(e)
+            // Il arrive aussi que le modèle abandonne la phrase en route et se taise : trop peu de voix pour ce texte.
+            val short = told(e) < 0.55f * size / lang.rate / pace
+            val fault = if (short) 1000f - told(e) else end
+            if (fault < least) { best = y; least = fault }
+            if (short) continue
             // La phrase s'éteint : elle est finie. Sinon elle est coupée, et on la redit plus lentement.
             if (end < 0.18f) break
             room *= 1.08f
         }
-        return trim(best ?: throw IllegalStateException("la voix s'est emballée sur cette phrase"))
+        return Sound.stretch(trim(best ?: throw IllegalStateException("la voix s'est emballée sur cette phrase")), speed * EASE / pace, RATE)
     }
 
-    /** Force du son dans les derniers 40 ms, par rapport aux passages forts : proche de 0 si la phrase est finie. */
-    private fun ending(y: FloatArray): Float {
+    /** Force du son par tranches de 20 ms, 1 pour les passages forts. */
+    private fun levels(y: FloatArray): FloatArray {
         val n = RATE / 50
         val e = FloatArray(y.size / n) { k -> var s = 0f; for (i in k * n until (k + 1) * n) s += y[i] * y[i]; sqrt(s / n) }
-        if (e.size < 5) return Float.MAX_VALUE / 2
-        val loud = e.sortedArray()[(e.size * 9) / 10]
-        return if (loud <= 0f) Float.MAX_VALUE / 2 else maxOf(e[e.size - 1], e[e.size - 2]) / loud
+        val loud = if (e.isEmpty()) 0f else e.sortedArray()[(e.size * 9) / 10]
+        return if (loud <= 0f) FloatArray(0) else FloatArray(e.size) { e[it] / loud }
     }
+
+    /** Secondes de voix, silences exclus. */
+    private fun told(e: FloatArray) = e.count { it > 0.05f } / 50f
+
+    /** Force du son dans les derniers 40 ms : proche de 0 si la phrase est finie. */
+    private fun ending(e: FloatArray) = if (e.size < 5) 999f else maxOf(e[e.size - 1], e[e.size - 2])
 
     /** Les trames de codes, ou rien si le modèle ne s'arrête pas. Le code n d'une trame décrit le son n trames plus tôt. */
     private fun frames(text: String, voice: FloatArray, dice: Random, push: Float, rate: Float, least: Int, most: Int, alive: (Int) -> Unit): Array<IntArray>? {
@@ -186,6 +198,8 @@ class Engine(dir: File, threads: Int = 2) : Closeable {
         private const val LOUD = 0.12f
         private val SILENCE = intArrayOf(1918, 746, 3544, 234, 1267, 2914, 3944, 2849, 326, 1337)
         /** Bornes des débits que le modèle connaît, en octets de texte par seconde. */
+        /** Part du débit de Langs : à 1, 3 phrases sur 24 étaient abandonnées et 13,5 % des lettres fausses ; à 0,9, aucune et 3 %. */
+        private const val EASE = 0.9f
         private val RATES = floatArrayOf(6.546f, 8.182f, 9.273f, 10.31f, 11.054f, 11.667f, 12.193f, 12.656f, 13.083f, 13.476f, 13.846f, 14.196f, 14.53f, 14.887f, 15.193f, 15.517f, 15.865f, 16.208f, 16.579f, 16.972f, 17.411f, 17.898f, 18.434f, 19.069f, 19.818f, 20.816f, 22.286f, 24.722f, 29.25f)
     }
 }
