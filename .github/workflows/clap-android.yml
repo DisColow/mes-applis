@@ -141,7 +141,8 @@ jobs:
           mkdir -p test
           python clap/tools/visage_de_test.py test/visage.mp4
           espeak-ng -v fr -s 140 -w test/parole-brut.wav "Bonjour à tous, voici un essai des sous-titres automatiques sur le téléphone."
-          ffmpeg -v error -y -i test/parole-brut.wav -ar 16000 -ac 1 test/parole.wav
+          # 3 s de silence au début : vérifie que les sous-titres restent calés quand Whisper saute les silences.
+          ffmpeg -v error -y -i test/parole-brut.wav -af "adelay=3000:all=1,apad=pad_dur=2" -ar 16000 -ac 1 test/parole.wav
           ls -la test
 
       - name: Activer KVM

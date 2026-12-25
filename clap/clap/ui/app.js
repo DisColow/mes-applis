@@ -2361,7 +2361,7 @@ function onExport(d) {
 
 /* ---------- Sous-titres automatiques (Whisper) ---------- */
 const SAMPLE = { phrases: "Bonjour à tous et bienvenue\ndans cette vidéo", ligne: "Bonjour à tous", groupes: "BONJOUR À TOUS", mot: "BONJOUR" };
-let subsInfo = null, subsStyle = "phrases";
+let subsInfo = null, subsStyle = "phrases", subsModelChosen = false;
 async function openSubs() {
   if (!S.P.clips.length && !S.P.music.length) return toast("Ajoute d'abord des vidéos dans la frise", true);
   pause();
@@ -2390,12 +2390,15 @@ async function openSubs() {
     `<option value="${m.id}">${esc(m.label)} — ${m.mb >= 1000 ? (m.mb / 1000).toFixed(1) + " Go" : m.mb + " Mo"}${subsInfo.models[m.id] ? " ✓" : ""}</option>`).join("");
   const last = S.P.subs || {};
   $("#subsLang").value = last.language_asked || "fr";
-  // Sur téléphone, « Rapide » (base) par défaut : « Précis » y est lent et pèse 466 Mo.
-  $("#subsModel").value = last.model || (S.android ? (subsInfo.models.small ? "small" : "base")
+  // Sur téléphone, « Rapide » (base) par défaut : « Précis » y est 3 fois plus lent. Un autre
+  // modèle n'est repris que s'il a été choisi à la main.
+  const lastModel = S.android && !last.modelChosen ? "" : last.model;
+  $("#subsModel").value = lastModel || (S.android ? "base"
     : (subsInfo.models.small || !subsInfo.models.base ? "small" : "base"));
   selectSubsStyle(last.style || "phrases", last.opts);
   $("#subsRestyle").hidden = !(S.P.subs && S.P.subs.words && S.P.subs.words.length);
-  $("#subsModel").onchange = updateSubsNote;
+  $("#subsModel").onchange = () => { subsModelChosen = true; updateSubsNote(); };
+  subsModelChosen = !!last.modelChosen;
   updateSubsNote();
   $("#subsChoose").hidden = false; $("#subsRun").hidden = true;
   $("#subsDlg").hidden = false;
@@ -2431,7 +2434,7 @@ function subsOpts() {
 async function startSubs() {
   const r = await api.subtitles_start(S.P, $("#subsModel").value, $("#subsLang").value, !$("#subsNoMusic").checked);
   if (!r.ok) return toast(r.message, true);
-  S.subsAsk = { model: $("#subsModel").value, language_asked: $("#subsLang").value, style: subsStyle, opts: subsOpts() };
+  S.subsAsk = { model: $("#subsModel").value, modelChosen: subsModelChosen, language_asked: $("#subsLang").value, style: subsStyle, opts: subsOpts() };
   $("#subsChoose").hidden = true; $("#subsRun").hidden = false;
   $("#subsRunTitle").textContent = "Création des sous-titres…";
   $("#subsBar").style.width = "0%"; $("#subsRunText").textContent = "Démarrage…";

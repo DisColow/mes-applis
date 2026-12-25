@@ -2,7 +2,11 @@
 
 Rien n'est envoyé sur Internet : le son du montage est reconnu localement. À la première
 utilisation, Clap télécharge le programme whisper.cpp (quelques Mo) et le modèle choisi
-(de 75 Mo à 1,5 Go) dans %LOCALAPPDATA%\\Clap\\whisper.
+(de 31 à 514 Mo) dans %LOCALAPPDATA%\\Clap\\whisper.
+
+Pour aller vite : modèles allégés (quantifiés, presque aussi précis), petit détecteur de voix
+(Silero, 1 Mo) qui fait sauter à Whisper la musique et les silences, et sur téléphone seulement
+les gros cœurs du processeur (les petits ralentissent tout le monde).
 
 Whisper est lancé en découpage « un mot par segment » : on obtient chaque mot avec son
 instant de début et de fin, puis on les regroupe selon le style choisi (phrases, une ligne,
@@ -34,11 +38,15 @@ BIN_FALLBACK = [
 ]
 MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{}.bin"
 MODELS = {  # nom : (libellé, taille approximative en Mo)
-    "tiny": ("Très rapide, moins précis", 75),
-    "base": ("Rapide", 142),
-    "small": ("Précis (conseillé)", 466),
-    "medium": ("Très précis, lent", 1500),
+    "tiny": ("Très rapide, moins précis", 31),
+    "base": ("Rapide", 57),
+    "small": ("Précis (conseillé)", 181),
+    "medium": ("Très précis, lent", 514),
 }
+# Versions allégées des modèles : 2 à 3 fois plus petites et plus rapides, presque aussi précises.
+QUANT = {"tiny": "tiny-q5_1", "base": "base-q5_1", "small": "small-q5_1", "medium": "medium-q5_0"}
+# Détecteur de voix : Whisper ne travaille que là où quelqu'un parle.
+VAD_URL = "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin"
 LANGUAGES = {"fr": "Français", "en": "Anglais", "es": "Espagnol", "de": "Allemand",
              "it": "Italien", "pt": "Portugais", "nl": "Néerlandais", "auto": "Détection automatique"}
 
@@ -83,7 +91,47 @@ def find_cli() -> str | None:
 
 
 def model_path(model: str) -> Path:
-    return whisper_dir() / "models" / f"ggml-{model}.bin"
+    return whisper_dir() / "models" / f"ggml-{QUANT.get(model, model)}.bin"
+
+
+def vad_path() -> Path:
+    return whisper_dir() / "models" / "ggml-silero-v6.2.0.bin"
+
+
+_vad_ok: dict = {}
+
+
+def cli_has_vad(cli: str) -> bool:
+    """Les anciens whisper-cli (avant 1.7.6) ne connaissent pas le détecteur de voix."""
+    if cli not in _vad_ok:
+        try:
+            r = tools.run([cli, "--help"], timeout=30)
+            _vad_ok[cli] = b"--vad" in (r.stdout or b"") + (r.stderr or b"")
+        except Exception:  # noqa: BLE001
+            _vad_ok[cli] = False
+    return _vad_ok[cli]
+
+
+def big_cores(base: str = "/sys/devices/system/cpu") -> int:
+    """Nombre de gros cœurs (téléphones : les petits cœurs, lents, font attendre les autres)."""
+    freqs = []
+    for f in Path(base).glob("cpu[0-9]*/cpufreq/cpuinfo_max_freq"):
+        try:
+            freqs.append(int(f.read_text().strip()))
+        except (OSError, ValueError):
+            pass
+    if not freqs:
+        return 0
+    top = max(freqs)
+    return sum(1 for f in freqs if f >= 0.75 * top)
+
+
+def whisper_threads() -> int:
+    n = os.cpu_count() or 4
+    if tools.ANDROID:
+        big = big_cores()
+        return max(2, min(big if big >= 2 else 4, 8, n))
+    return max(1, min(8, n - 1))
 
 
 def status() -> dict:
@@ -186,8 +234,17 @@ def install(model: str, progress, cancelled=lambda: False) -> None:
         if err:
             raise err
     if not model_path(model).is_file():
-        _download(MODEL_URL.format(model), model_path(model), progress,
+        _download(MODEL_URL.format(QUANT[model]), model_path(model), progress,
                   f"Téléchargement du modèle « {MODELS[model][0]} »", cancelled)
+        # L'ancienne version complète (plus lente) du même modèle ne sert plus.
+        (whisper_dir() / "models" / f"ggml-{model}.bin").unlink(missing_ok=True)
+    if not vad_path().is_file():
+        try:
+            _download(VAD_URL, vad_path(), progress, "Téléchargement du détecteur de voix", cancelled)
+        except SubtitleError:
+            if cancelled():
+                raise
+            # Sans détecteur, Whisper écoute tout : plus lent, mais ça marche.
 
 
 # --- reconnaissance ----------------------------------------------------------------------------
@@ -297,6 +354,7 @@ class Transcriber:
         self._proc = None
         self._cancel = False
         self.busy = False
+        self.info: dict = {}
 
     def start(self, project: dict, model: str, language: str, with_music: bool) -> None:
         if self.busy:
@@ -317,6 +375,21 @@ class Transcriber:
         p = self._proc
         if p and p.poll() is None:
             p.terminate()
+
+    def _whisper(self, cmd):
+        self._say("whisper", 0, "Reconnaissance de la parole…")
+        self._proc = proc = tools.popen(cmd, cwd=str(whisper_dir()), stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.PIPE)
+        tail: list[str] = []
+        for raw in proc.stderr:
+            line = raw.decode("utf-8", "replace").strip()
+            tail = (tail + [line])[-15:]
+            m = re.search(r"progress\s*=\s*(\d+)%", line)
+            if m:
+                pct = int(m.group(1))
+                self._say("whisper", pct / 100, f"Reconnaissance de la parole… {pct} %")
+        proc.wait()
+        return proc, tail
 
     def _say(self, step, progress, text):
         self._notify("subs", {"state": "progress", "step": step, "progress": progress, "text": text})
@@ -344,27 +417,23 @@ class Transcriber:
             out_base = wd / "resultat"
             (wd / "resultat.json").unlink(missing_ok=True)
             cli = find_cli()
-            threads = max(1, min(8, (os.cpu_count() or 4) - 1))
+            threads = whisper_threads()
             cmd = [cli, "-m", os.path.relpath(model_path(model), whisper_dir()),
                    "-f", os.path.relpath(wav, whisper_dir()),
                    "-of", os.path.relpath(out_base, whisper_dir()),
                    "-oj", "-ml", "1", "-sow", "-sns", "-pp", "-t", str(threads),
                    "-l", language if language in LANGUAGES else "auto"]
-            self._say("whisper", 0, "Reconnaissance de la parole…")
-            self._proc = proc = tools.popen(cmd, cwd=str(whisper_dir()), stdout=subprocess.DEVNULL,
-                                            stderr=subprocess.PIPE)
-            tail: list[str] = []
-            for raw in proc.stderr:
-                line = raw.decode("utf-8", "replace").strip()
-                tail = (tail + [line])[-15:]
-                m = re.search(r"progress\s*=\s*(\d+)%", line)
-                if m:
-                    pct = int(m.group(1))
-                    self._say("whisper", pct / 100, f"Reconnaissance de la parole… {pct} %")
-            proc.wait()
+            vad = ["--vad", "-vm", os.path.relpath(vad_path(), whisper_dir()), "-vsd", "300", "-vp", "200"]
+            use_vad = vad_path().is_file() and cli_has_vad(cli)
+            self.info = {"threads": threads, "vad": use_vad, "model": model_path(model).name}
+            proc, tail = self._whisper(cmd + vad if use_vad else cmd)
+            res = wd / "resultat.json"
+            if use_vad and (proc.returncode != 0 or not res.exists()) and not self._cancel:
+                # Détecteur de voix en panne : on recommence en écoutant tout.
+                self.info["vad"] = False
+                proc, tail = self._whisper(cmd)
             if self._cancel:
                 raise SubtitleError("Annulé.")
-            res = wd / "resultat.json"
             if proc.returncode != 0 or not res.exists():
                 raise SubtitleError("Whisper a échoué : " + " ".join(tail[-3:]))
             data = json.loads(res.read_text(encoding="utf-8", errors="replace"))

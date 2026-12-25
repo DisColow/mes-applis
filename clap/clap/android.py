@@ -44,6 +44,18 @@ def _link(target: Path, link: Path) -> None:
         pass
 
 
+def fast_cpu(cpuinfo: str = "/proc/cpuinfo") -> bool:
+    """Processeur ARM récent (≈ 2019 et après) : calcul en demi-précision et produit scalaire
+    8 bits, qu'utilise la version rapide de Whisper. Tous les cœurs doivent les avoir."""
+    try:
+        text = Path(cpuinfo).read_text(errors="replace")
+    except OSError:
+        return False
+    feats = [set(line.split(":", 1)[1].split()) for line in text.splitlines()
+             if line.lower().startswith("features")]
+    return bool(feats) and all({"asimddp", "asimdhp"} <= f for f in feats)
+
+
 def setup(files_dir: str, native_dir: str, font: str = "") -> Path:
     """Variables d'environnement lues par le reste de Clap. À appeler avant tout import de Clap."""
     data = Path(files_dir) / "clap"
@@ -51,7 +63,9 @@ def setup(files_dir: str, native_dir: str, font: str = "") -> Path:
     bindir = data / "bin"
     bindir.mkdir(exist_ok=True)
     nd = Path(native_dir)
-    for exe, lib in (("ffmpeg", "libffmpeg.so"), ("ffprobe", "libffprobe.so"), ("whisper-cli", "libwhisper-cli.so")):
+    whisper = "libwhisper-cli-rapide.so" if fast_cpu() and (nd / "libwhisper-cli-rapide.so").is_file() \
+        else "libwhisper-cli.so"
+    for exe, lib in (("ffmpeg", "libffmpeg.so"), ("ffprobe", "libffprobe.so"), ("whisper-cli", whisper)):
         if (nd / lib).is_file():
             _link(nd / lib, bindir / exe)
     os.environ.update({
@@ -167,9 +181,15 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
         while t.busy:
             time.sleep(0.5)
         last = got[-1] if got else {}
-        words = [w.get("text") for w in last.get("words", [])]
+        ws = last.get("words", [])
+        words = [w.get("text") for w in ws]
+        # parole.wav commence par 3 s de silence : le 1er mot doit rester calé après, même quand
+        # le détecteur de voix fait sauter ce silence à Whisper.
+        debut = ws[0]["start"] if ws else None
         return {"etat": last.get("state"), "message": last.get("message"), "mots": words[:30],
-                "ok": last.get("state") == "done" and len(words) >= 3}
+                "debut": debut, **t.info, "programme": os.path.realpath(subtitles.find_cli() or ""),
+                "ok": last.get("state") == "done" and len(words) >= 3 and debut is not None
+                and 2.3 <= debut <= 4.5}
     check("sous_titres", sous_titres)
 
     def voix_en_ligne():  # facultatif : dépend du réseau de l'émulateur

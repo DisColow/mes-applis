@@ -60,7 +60,7 @@ tes projets et réglages sont gardés.
 | **Sous-titres automatiques** (Whisper sur le téléphone) | **Mode fun** : 6 genres, voix au choix | **Premier lancement**, capture de l'APK sur l'émulateur Android 14 de la CI |
 
 - **Sous-titres automatiques** : Whisper tourne **sur le téléphone**. Le modèle est téléchargé
-  une seule fois (« Rapide » 142 Mo, choisi par défaut sur téléphone ; « Précis » 466 Mo, plus lent).
+  une seule fois (« Rapide » 57 Mo, choisi par défaut sur téléphone ; « Précis » 181 Mo, environ 3 fois plus lent).
   Compter environ le temps de la vidéo sur un téléphone récent avec le modèle rapide.
 - **Flouter des visages / 🎯 Suivre le visage** : le petit détecteur de visages (YuNet, 230 Ko)
   est téléchargé à la première utilisation, l'analyse se fait sur le téléphone.
@@ -73,7 +73,10 @@ tes projets et réglages sont gardés.
 
 - L'export est plus lent que sur un ordinateur (environ 1 à 3 fois la durée de la vidéo en 1080p
   sur un téléphone récent). Clap garde l'écran allumé pendant l'export.
-- Les gros modèles Whisper (« Précis », « Très précis ») sont très lents sur téléphone.
+- Les sous-titres d'un long film prennent du temps, même optimisés : Whisper utilise la version
+  la plus rapide adaptée au processeur du téléphone, seulement ses gros cœurs, et ne transcrit que
+  les moments où l'on parle (un petit détecteur de voix saute la musique et les silences).
+  Les modèles « Précis » et « Très précis » restent nettement plus lents que « Rapide ».
 - Clap ne fonctionne pas sur les vieux téléphones 32 bits.
 
 ## Fonctionnement (pour le développement)

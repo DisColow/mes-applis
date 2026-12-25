@@ -137,10 +137,16 @@ FF_ASM=()
 
 step "whisper.cpp"
 fetch whisper https://github.com/ggml-org/whisper.cpp.git "$WHISPER_TAG"
-cmake -S whisper -B whisper-build "${CMAKE_ANDROID[@]}" -DWHISPER_BUILD_TESTS=OFF \
-  -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=OFF -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF \
-  -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF > /dev/null
-cmake --build whisper-build -j"$JOBS" --target whisper-cli > /dev/null
+# Deux versions sur arm64 : une pour tous les processeurs, une rapide (calcul en demi-précision
+# et produit scalaire 8 bits) pour ceux d'après 2018-2019 ; Clap choisit au lancement.
+whisper_build() {  # whisper_build <dossier> [architecture ARM]
+  cmake -S whisper -B "$1" "${CMAKE_ANDROID[@]}" -DWHISPER_BUILD_TESTS=OFF \
+    -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=OFF -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF \
+    -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF ${2:+-DGGML_CPU_ARM_ARCH=$2} > /dev/null
+  cmake --build "$1" -j"$JOBS" --target whisper-cli > /dev/null
+}
+whisper_build whisper-build
+[ "$ARCH" = aarch64 ] && whisper_build whisper-build-rapide armv8.2-a+dotprod+fp16
 
 step "Rangement dans $OUT"
 rm -rf "$OUT"; mkdir -p "$OUT"
@@ -150,6 +156,7 @@ for f in "$PREFIX"/lib/lib{avcodec,avformat,avfilter,avutil,swscale,swresample,p
   [ -f "$f" ] && cp "$f" "$OUT/"
 done
 cp whisper-build/bin/whisper-cli "$OUT/libwhisper-cli.so"
+[ -f whisper-build-rapide/bin/whisper-cli ] && cp whisper-build-rapide/bin/whisper-cli "$OUT/libwhisper-cli-rapide.so"
 llvm-strip --strip-unneeded "$OUT"/*.so
 ls -la "$OUT"
 for f in "$OUT"/*.so; do

@@ -73,10 +73,14 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 
    | Précision | Modèle | Taille | Vitesse indicative (processeur récent) |
    |---|---|---|---|
-   | Très rapide | tiny | 75 Mo | ~10× plus vite que la vidéo, quelques erreurs |
-   | Rapide | base | 142 Mo | ~5× plus vite que la vidéo |
-   | Précis (conseillé) | small | 466 Mo | à peu près la durée de la vidéo ou moins |
-   | Très précis | medium | 1,5 Go | plusieurs fois la durée de la vidéo |
+   | Très rapide | tiny | 31 Mo | ~10× plus vite que la vidéo, quelques erreurs |
+   | Rapide | base | 57 Mo | ~5× plus vite que la vidéo |
+   | Précis (conseillé) | small | 181 Mo | à peu près la durée de la vidéo ou moins |
+   | Très précis | medium | 514 Mo | plusieurs fois la durée de la vidéo |
+
+   Ce sont des versions allégées des modèles, presque aussi précises. Un petit détecteur de voix
+   (1 Mo) fait sauter à Whisper la musique et les silences : seuls les moments où l'on parle
+   sont transcrits.
 5. Pour flouter des visages, la première utilisation télécharge le moteur de détection
    (OpenCV et numpy depuis PyPI, ≈ 50 Mo, plus le modèle YuNet de 230 Ko depuis GitHub), une
    seule fois, dans `%LOCALAPPDATA%\Clap\visages`. La recherche se fait sur l'ordinateur.

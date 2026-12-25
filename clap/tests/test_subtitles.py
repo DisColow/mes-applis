@@ -96,8 +96,14 @@ def test_choix_du_binaire_windows():
 
 
 FAKE_CLI = r'''#!{python}
-import json, sys, time
+import json, os, sys, time
 a = sys.argv
+if "--help" in a:
+    print("  --vad   [false  ] enable Voice Activity Detection (VAD)", file=sys.stderr)
+    sys.exit(0)
+open(os.path.join(os.path.dirname(a[0]), "appels.txt"), "a").write(" ".join(a[1:]) + "\n")
+if "--vad" in a and os.environ.get("FAUX_VAD_EN_PANNE"):
+    sys.exit(3)
 out = a[a.index("-of") + 1]
 assert "-ml" in a and a[a.index("-ml") + 1] == "1" and "-sow" in a and "-oj" in a
 open(a[a.index("-f") + 1], "rb").read(44)  # le WAV existe
@@ -109,7 +115,11 @@ json.dump({sample}, open(out + ".json", "w", encoding="utf-8"))
 
 @needs_ffmpeg
 @pytest.mark.skipif(os.name == "nt", reason="faux whisper-cli : script Unix")
-def test_transcription_complete_avec_un_faux_whisper(samples, tmp_path, monkeypatch, data_dir):
+@pytest.mark.parametrize("vad_en_panne", [False, True])
+def test_transcription_complete_avec_un_faux_whisper(samples, tmp_path, monkeypatch, data_dir, vad_en_panne):
+    if vad_en_panne:
+        monkeypatch.setenv("FAUX_VAD_EN_PANNE", "1")
+    subtitles.vad_path().write_bytes(b"faux detecteur")
     d = tmp_path / "wbin"
     d.mkdir()
     cli = d / "whisper-cli"
@@ -133,6 +143,35 @@ def test_transcription_complete_avec_un_faux_whisper(samples, tmp_path, monkeypa
     assert events[-1]["words"][0]["text"] == "Bonjour"
     assert events[-1]["duration"] == pytest.approx(3)  # sans la musique, qui dure plus longtemps
     assert any(e.get("step") == "whisper" and e["progress"] == 1.0 for e in events)
+    appels = (d / "appels.txt").read_text().splitlines()
+    assert "--vad" in appels[0] and "ggml-silero" in appels[0]  # Whisper saute les silences
+    assert "ggml-tiny-q5_1.bin" in appels[0]  # modèle allégé
+    if vad_en_panne:  # détecteur en panne : on recommence en écoutant tout
+        assert len(appels) == 2 and "--vad" not in appels[1]
+        assert t.info["vad"] is False
+    else:
+        assert len(appels) == 1 and t.info["vad"] is True
+
+
+def test_gros_coeurs(tmp_path):
+    # 4 petits cœurs à 1,8 GHz, 3 moyens à 2,4 GHz, 1 gros à 3 GHz (téléphone typique)
+    for i, f in enumerate([1800000] * 4 + [2400000] * 3 + [3000000]):
+        c = tmp_path / f"cpu{i}" / "cpufreq"
+        c.mkdir(parents=True)
+        (c / "cpuinfo_max_freq").write_text(f"{f}\n")
+    assert subtitles.big_cores(str(tmp_path)) == 4
+    assert subtitles.big_cores(str(tmp_path / "rien")) == 0
+
+
+def test_processeur_rapide(tmp_path):
+    from clap import android
+    recent = "processor : 0\nFeatures : fp asimd evtstrm aes fphp asimdhp asimddp lrcpc\n"
+    ancien = "processor : 1\nFeatures : fp asimd evtstrm aes crc32\n"
+    (tmp_path / "a").write_text(recent * 8)
+    (tmp_path / "b").write_text(recent * 4 + ancien * 4)
+    assert android.fast_cpu(str(tmp_path / "a"))
+    assert not android.fast_cpu(str(tmp_path / "b"))
+    assert not android.fast_cpu(str(tmp_path / "absent"))
 
 
 @pytest.mark.skipif(not os.environ.get("CLAP_REAL_WHISPER"), reason="vrai Whisper : seulement sur la CI Windows")
