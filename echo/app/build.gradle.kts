@@ -53,7 +53,7 @@ android {
         resources {
             excludes += listOf("META-INF/*.kotlin_module", "META-INF/versions/**", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
             // D'ICU, seule l'écriture des nombres en lettres sert.
-            excludes += listOf("brkitr", "coll", "curr", "lang", "region", "translit", "unit", "zone").map { "com/ibm/icu/impl/data/icudata/$it/**" }
+            excludes += listOf("brkitr", "coll", "lang", "region", "translit", "unit", "zone").map { "com/ibm/icu/impl/data/icudata/$it/**" }
         }
     }
     compileOptions {
