@@ -193,7 +193,7 @@ jobs:
           {
             echo "## Contenu de cette version"
             echo
-            git log -1 --format='**%s**%n%n%b' -- clap ':!clap/docs' ':!clap/README.md' ':!clap/android/docs' ':!clap/android/README.md' | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by):'
+            git log -1 --format='**%s**%n%n%b' -- clap ':!clap/docs' ':!clap/README.md' ':!clap/android/docs' ':!clap/android/README.md' ':!clap/android/tools/test-emulateur.sh' | grep -v -E '^(Co-Authored-By|Claude-Session|Signed-off-by):'
             echo
             echo "---"
             echo "Ouvrez **Clap.apk** (${SIZE} Mo) sur votre téléphone Android (10 ou plus, processeur 64 bits) pour l'installer."
