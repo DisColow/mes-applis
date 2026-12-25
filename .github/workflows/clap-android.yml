@@ -172,6 +172,8 @@ jobs:
   release:
     name: Release
     needs: [apk, emulateur]
+    # Un commit de mise au point marqué « [sans release] » est testé mais pas publié.
+    if: ${{ !contains(github.event.head_commit.message, '[sans release]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

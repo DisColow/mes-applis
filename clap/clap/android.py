@@ -202,6 +202,30 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
                 and 2.3 <= debut <= 4.5}
     check("sous_titres", sous_titres)
 
+    def mesure_whisper():  # temps de Whisper avec et sans détecteur de voix (diagnostic)
+        import glob
+        import subprocess
+        wd = subtitles.whisper_dir()
+        wav = next(iter(glob.glob(str(wd / "travail" / "*.wav"))), None)
+        if not wav:
+            from . import tools
+            wav = str(wd / "mesure.wav")
+            tools.run([tools.ffmpeg(), "-y", "-i", str(src / "parole.wav"), "-ar", "16000", "-ac", "1", wav])
+        out = {}
+        base = [subtitles.find_cli(), "-m", str(subtitles.model_path("tiny")), "-f", wav, "-l", "fr",
+                "-t", str(subtitles.whisper_threads())]
+        vad = ["--vad", "-vm", str(subtitles.vad_path())]
+        for nom, cmd in (("sans_vad", base), ("avec_vad", base + vad)):
+            t0 = time.time()
+            r = subprocess.run(cmd, capture_output=True, timeout=600)
+            err = r.stderr.decode("utf-8", "replace")
+            out[nom] = {"s": round(time.time() - t0, 1), "code": r.returncode,
+                        "temps": [l.split(":", 1)[1].strip() for l in err.splitlines()
+                                  if "time =" in l or "vad time" in l or "system_info" in l][:12]}
+        out["ok"] = True
+        return out
+    check("mesure_whisper", mesure_whisper)
+
     def voix_en_ligne():  # facultatif : dépend du réseau de l'émulateur
         d = fun.synthesize("Bonjour, ceci est un essai.", "henri", Path(files_dir) / "selftest-voix.wav")
         return {"duree": d, "ok": d > 0.5}
