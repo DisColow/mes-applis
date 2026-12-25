@@ -63,6 +63,7 @@ class MainActivity : Activity() {
         stack.add(HomeScreen())
         if (!store.accepted) stack.add(WelcomeScreen())
         else if (intent?.action == ACTION_URGENCE) stack.add(EmergencyScreen())
+        else if (intent?.action == ACTION_MEMOIRE) stack.add(MemoryScreen())
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         }
@@ -75,6 +76,9 @@ class MainActivity : Activity() {
         if (intent.action == ACTION_URGENCE && store.accepted) {
             while (stack.size > 1) stack.removeAt(stack.size - 1).onLeave(this)
             go(EmergencyScreen())
+        } else if (intent.action == ACTION_MEMOIRE && store.accepted) {
+            while (stack.size > 1) stack.removeAt(stack.size - 1).onLeave(this)
+            go(MemoryScreen())
         }
     }
 
@@ -210,6 +214,15 @@ class MainActivity : Activity() {
             android.widget.Toast.makeText(this, if (ok) "Micro autorisé : appuie sur « Enregistrer »." else "Sans le micro, tu peux quand même t'entraîner à voix haute.", android.widget.Toast.LENGTH_LONG).show()
             render()
         }
+        if (requestCode == REQUEST_NOTIF) {
+            val ok = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!ok) {
+                store.reminderHour = -1
+                com.discolow.bouclier.Reminder.schedule(this, -1)
+                android.widget.Toast.makeText(this, "Sans l'autorisation des notifications, le rappel ne peut pas s'afficher. Tu peux réviser quand tu veux depuis l'accueil.", android.widget.Toast.LENGTH_LONG).show()
+                render()
+            }
+        }
     }
 
     companion object {
@@ -217,5 +230,7 @@ class MainActivity : Activity() {
         /** Durée d'un changement d'écran, en millisecondes : assez vite pour ne pas faire attendre. */
         const val DURATION = 260L
         const val ACTION_URGENCE = "com.discolow.bouclier.URGENCE"
+        const val ACTION_MEMOIRE = "com.discolow.bouclier.MEMOIRE"
+        const val REQUEST_NOTIF = 8
     }
 }

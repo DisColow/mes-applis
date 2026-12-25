@@ -375,6 +375,103 @@ class PreviewTest {
         }
     }
 
+    // ——— Parcours mémoire ———
+
+    /** Un parcours commencé depuis deux semaines. */
+    private fun memoryStore(): Store {
+        val s = store()
+        val today = com.discolow.bouclier.Reminder.today()
+        val st = HashMap<String, com.discolow.bouclier.data.CardState>()
+        val steps = com.discolow.bouclier.data.Memory.steps
+        val known = HashSet<String>()
+        listOf(0 to 22, 1 to 16, 2 to 8, 3 to 6).forEach { (i, n) ->
+            com.discolow.bouclier.data.Memory.fresh(steps[i], known, n).forEachIndexed { k, id ->
+                known += id
+                val box = when { i == 0 && k < 18 -> 3 + k % 3; i == 1 && k < 6 -> 3; else -> 1 + k % 2 }
+                st[id] = com.discolow.bouclier.data.CardState(box, today + (k % 7) - 1, today - 1)
+            }
+        }
+        st[steps[0].plans[0].id] = com.discolow.bouclier.data.CardState(2, today, today - 3)
+        st[steps[1].plans[1].id] = com.discolow.bouclier.data.CardState(1, today + 1, today - 1)
+        s.cards = st
+        s.reminderHour = 18
+        return s
+    }
+
+    @Test fun memoire() { memoryStore(); screen("memoire", 7000) { a -> a.go(MemoryScreen()) } }
+
+    @Test fun memoireDebut() { store().cards = emptyMap(); screen("memoire-debut", 2400) { a -> a.go(MemoryScreen()) } }
+
+    @Test fun memoireEtape() { memoryStore(); screen("memoire-etape", 7000) { a -> a.go(StepScreen("limite")) } }
+
+    private fun reviewAt(name: String, id: String, setup: (ReviewScreen) -> Unit = {}) {
+        memoryStore()
+        screen(name, 7000) { a ->
+            val r = ReviewScreen(listOf(id) + com.discolow.bouclier.data.Memory.daily(a.store.cards, com.discolow.bouclier.Reminder.today(), 11).filter { it != id }, "Révision du jour")
+            setup(r)
+            a.go(r)
+        }
+    }
+
+    private fun phase(r: ReviewScreen, name: String, chosen: Int = -1) {
+        fun f(n: String) = ReviewScreen::class.java.getDeclaredField(n).apply { isAccessible = true }
+        val ph = f("phase").type.enumConstants.first { (it as Enum<*>).name == name }
+        f("phase").set(r, ph)
+        f("chosen").setInt(r, chosen)
+    }
+
+    @Test fun memoireReflechir() = reviewAt("memoire-reflechir", "q-m-ironie-bravo")
+
+    @Test fun memoireChoix() = reviewAt("memoire-choix", "q-m-ironie-bravo") { phase(it, "CHOOSE") }
+
+    @Test fun memoireReponse() = reviewAt("memoire-reponse", "q-l-nommer") { r ->
+        val q = com.discolow.bouclier.data.QuizBank.byId("q-l-nommer")!!
+        phase(r, "ANSWERED", q.options.indices.first { it != q.correct })
+    }
+
+    @Test fun memoirePlan() = reviewAt("memoire-plan", "p-non") { phase(it, "PLAN_SHOWN") }
+
+    @Test fun memoireFin() {
+        memoryStore()
+        screen("memoire-fin", 7000) { a ->
+            val r = ReviewScreen(listOf("q-l-nommer"), "Révision du jour")
+            fun f(n: String) = ReviewScreen::class.java.getDeclaredField(n).apply { isAccessible = true }
+            f("index").setInt(r, 1); f("good").setInt(r, 11); f("almost").setInt(r, 1); f("missed").setInt(r, 3)
+            a.go(r)
+        }
+    }
+
+    /** La notification de rappel, dessinée comme sur un téléphone (Robolectric n'affiche pas le volet). */
+    @Test fun notification() {
+        store()
+        val a = activity()
+        val ui = a.ui
+        val w = 1200
+        val root = ui.vertical {
+            setBackgroundColor(0xFF1F2937.toInt())
+            setPadding(ui.dp(14), ui.dp(18), ui.dp(14), ui.dp(18))
+        }
+        val card = ui.vertical {
+            background = ui.rounded(0xFFF3F4F6.toInt(), 22)
+            setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(16))
+        }
+        val head = ui.horizontal { gravity = android.view.Gravity.CENTER_VERTICAL }
+        head.addView(android.widget.ImageView(a).apply {
+            setImageResource(com.discolow.bouclier.R.drawable.ic_notification)
+            setColorFilter(0xFF4338CA.toInt())
+        }, android.widget.LinearLayout.LayoutParams(ui.dp(18), ui.dp(18)).apply { rightMargin = ui.dp(8) })
+        head.addView(ui.text("Panache · 18:00", 12.5f, 0xFF4B5563.toInt()))
+        card.addView(head)
+        card.addView(ui.text("Révision du jour", 15.5f, 0xFF111827.toInt(), bold = true), ui.lp(top = 8))
+        card.addView(ui.text(com.discolow.bouclier.Reminder.text(12), 14.5f, 0xFF374151.toInt()), ui.lp(top = 2))
+        root.addView(card)
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        root.layout(0, 0, w, root.measuredHeight)
+        val bmp = Bitmap.createBitmap(w, root.measuredHeight, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bmp))
+        save(bmp, "notification-revision")
+    }
+
     // ——— Arrêter l'escalade ———
 
     @Test fun escalade() { store(); screen("escalade") { a -> a.go(EscalationScreen()) } }

@@ -67,7 +67,7 @@ object QuizBank {
     private val P = QuizTheme.APPLIS
 
     /** Questions écrites à la main : beaucoup de situations différentes. */
-    val written = listOf(
+    private val firstSet = listOf(
         // ——— Se défendre ———
         q("caissier", D, "Au supermarché", "Le caissier soupire : « Encore un qui ne sait pas faire les courses… » parce que tu as oublié de peser tes fruits. Que fais-tu ?", listOf(
             "« Pardon, j'ai oublié. Je vais les peser. » Calmement, sans te justifier plus.",
@@ -568,6 +568,9 @@ object QuizBank {
         ), 1, "Annuler un match est une réponse claire. La chercher ailleurs serait vécu comme du harcèlement.", "DATING/silences"),
     )
 
+    /** Toutes les questions écrites à la main. */
+    val written: List<Question> by lazy { firstSet + QuizMore.all }
+
     // ——— Questions fabriquées à partir des contenus de l'appli ———
 
     /** Les quiz des leçons du coaching. */
@@ -616,18 +619,23 @@ object QuizBank {
 
     val all: List<Question> by lazy { written + fromLessons() + fromScenarios() + fromVerdicts() + fromEscalation() }
 
-    fun byId(id: String) = all.firstOrNull { it.id == id }
+    private val index: Map<String, Question> by lazy { all.associateBy { it.id } }
+
+    fun byId(id: String) = index[id]
 
     fun of(theme: QuizTheme) = if (theme == QuizTheme.MIX) all else all.filter { it.theme == theme }
 
     /**
      * Tire une série de [n] questions : d'abord quelques questions ratées la dernière fois (pour les revoir),
      * puis des questions au hasard, en variant les types (situations, verdicts, leçons).
+     * Les questions de [recent] (vues dernièrement) ne reviennent que s'il n'y en a plus d'autres.
      */
-    fun draw(theme: QuizTheme, n: Int, missed: Set<String>, random: Random = Random.Default): List<Question> {
+    fun draw(theme: QuizTheme, n: Int, missed: Set<String>, random: Random = Random.Default, recent: Collection<String> = emptyList()): List<Question> {
         val pool = of(theme)
         val again = pool.filter { it.id in missed }.shuffled(random).take(n / 3)
-        val rest = pool.filter { it !in again }.shuffled(random)
+        val seen = recent.toHashSet()
+        // Mélangées, puis celles pas vues récemment d'abord (le tri garde l'ordre du mélange).
+        val rest = pool.filter { it !in again }.shuffled(random).sortedBy { it.id in seen }
         val left = n - again.size
         // Surtout des situations : environ 3 questions sur 10 « accepté / ça dépend / mal vu ».
         val verdicts = rest.filter { it.ordered }.take(left * 3 / 10)

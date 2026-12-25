@@ -30,7 +30,7 @@ fun QuizTheme.colors(): IntArray = when (this) {
 }
 
 /** Ouvre la fiche liée à une question (« RUBRIQUE/id »). */
-private fun openRef(a: MainActivity, ref: String) {
+internal fun openRef(a: MainActivity, ref: String) {
     val (kind, id) = ref.split("/", limit = 2)
     if (kind == "ESC") a.go(EscalationStepScreen(id)) else a.go(ArticleScreen(Kind.valueOf(kind), id))
 }
@@ -114,7 +114,9 @@ class QuizScreen(private val theme: QuizTheme?, private val review: Boolean = fa
 
     private fun start(a: MainActivity) {
         ids = if (review) a.store.quizMissed.mapNotNull { QuizBank.byId(it) }.shuffled().take(QUIZ_LENGTH).map { it.id }
-        else QuizBank.draw(theme!!, QUIZ_LENGTH, a.store.quizMissed).map { it.id }
+        else QuizBank.draw(theme!!, QUIZ_LENGTH, a.store.quizMissed, recent = a.store.quizRecent).map { it.id }
+        // On retient les questions tirées, pour ne pas les reposer trop vite.
+        a.store.sawQuestions(ids)
         index = 0; chosen = -1; score = 0; points = 0; timeouts = 0; deadline = 0L; missedNow.clear()
     }
 

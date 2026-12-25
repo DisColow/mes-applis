@@ -5,6 +5,11 @@ import org.json.JSONArray
 
 /** Tout ce que l'appli garde dans le téléphone (rien ne sort sans que tu l'envoies toi-même). */
 class Store(ctx: Context) {
+    companion object {
+        /** Combien de questions vues on retient pour éviter de les reposer trop vite. */
+        const val RECENT = 250
+    }
+
     private val p = ctx.applicationContext.getSharedPreferences("bouclier", Context.MODE_PRIVATE)
 
     var accepted: Boolean
@@ -94,6 +99,43 @@ class Store(ctx: Context) {
     var quizMissed: Set<String>
         get() = p.getStringSet("quizMissed", emptySet())!!.toSet()
         set(v) = p.edit().putStringSet("quizMissed", v).apply()
+
+    /** Les dernières questions vues (les plus récentes à la fin), pour ne pas tourner en rond. */
+    var quizRecent: List<String>
+        get() = (p.getString("quizRecent", "") ?: "").split(",").filter { it.isNotBlank() }
+        set(v) = p.edit().putString("quizRecent", v.takeLast(RECENT).joinToString(",")).apply()
+
+    fun sawQuestions(ids: List<String>) { quizRecent = (quizRecent - ids.toSet()) + ids }
+
+    // ——— Parcours mémoire ———
+
+    /** L'état de chaque carte révisée (boîte, jour de retour). */
+    var cards: Map<String, CardState>
+        get() = (p.getString("memCards", "") ?: "").split(";").mapNotNull { e ->
+            val i = e.indexOf('=')
+            if (i <= 0) null else CardState.parse(e.substring(i + 1))?.let { e.substring(0, i) to it }
+        }.toMap()
+        set(v) = p.edit().putString("memCards", v.entries.joinToString(";") { "${it.key}=${it.value}" }).apply()
+
+    fun setCard(id: String, st: CardState) { cards = cards + (id to st) }
+
+    /** Nombre de cartes au plus par révision du jour (5, 15 ou 30). */
+    var memLimit: Int
+        get() = p.getInt("memLimit", 15)
+        set(v) = p.edit().putInt("memLimit", v).apply()
+
+    /** Heure du rappel quotidien (-1 = pas de rappel). */
+    var reminderHour: Int
+        get() = p.getInt("reminderHour", -1)
+        set(v) = p.edit().putInt("reminderHour", v).apply()
+
+    /** Mes propres plans « si… alors… », rangés dans une étape du parcours. */
+    var userPlans: List<Pair<String, Plan>>
+        get() = try {
+            val arr = JSONArray(p.getString("userPlans", "[]"))
+            (0 until arr.length()).map { arr.getJSONArray(it) }.map { it.getString(0) to Plan(it.getString(1), it.getString(2), it.getString(3)) }
+        } catch (e: Exception) { emptyList() }
+        set(v) = p.edit().putString("userPlans", JSONArray(v.map { (step, pl) -> JSONArray(listOf(step, pl.id, pl.ifText, pl.thenText)) }).toString()).apply()
 
     // ——— Applis de rencontre ———
     /** Un texte libre gardé dans le téléphone (brouillons du profil, du message à relire…). */

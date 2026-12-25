@@ -11,8 +11,8 @@ android {
         applicationId = "com.discolow.bouclier"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.6"
+        versionCode = 11
+        versionName = "2.7"
     }
 
     // Clé de signature fixe, versionnée : les mises à jour s'installent par-dessus l'ancienne version.

@@ -12,9 +12,15 @@ est mal vu) et ce que dit la loi. Un **coaching guidé** fait pratiquer pas à p
 défis pour la vraie vie. Le bouton **Urgence** sort une carte avec la phrase à dire tout de suite, et
 l'outil **Arrêter l'escalade** guide, étape par étape, quand une moquerie a commencé et s'emballe.
 
-**Se tester.** Des **quiz** de 10 questions sur tous les contenus (plus de 360 questions, dont une centaine
-de situations écrites exprès : travail, famille, rue, transports, magasins, voisins, médecin, groupes de
-messages, soirées, applis…). Les questions ratées reviennent jusqu'à ce qu'elles soient réussies.
+**Retenir.** Un **parcours mémoire** en 11 étapes fait retenir pour de bon ce que l'appli enseigne, avec des
+méthodes étudiées par la recherche : se tester plutôt que relire, réviser à intervalles croissants (1, 3, 7,
+16, 35 jours), chercher sa réponse avant de voir les choix, mélanger les thèmes, et préparer des plans
+« si… alors… » pour la vraie vie. Une **révision du jour** de quelques minutes, et un rappel facultatif.
+
+**Se tester.** Des **quiz** de 10 questions sur tous les contenus (près de 490 questions, dont plus de 220
+situations écrites exprès : travail, famille, rue, transports, magasins, voisins, médecin, groupes de
+messages, soirées, applis…). Les questions ratées reviennent jusqu'à ce qu'elles soient réussies, et les
+questions vues récemment attendent leur tour, pour ne pas tourner en rond.
 Un **mode chronométré** à quatre niveaux (Tranquille, Normal, Rapide, Expert) entraîne à répondre vite,
 comme dans la vraie vie.
 
@@ -31,8 +37,8 @@ pour le moment présent), des fiches, un parcours de 9 leçons et des mises en s
 les arnaques. Aucune technique de
 manipulation : la règle d'or est qu'elle doit toujours pouvoir dire non et partir facilement.
 
-Rien ne quitte le téléphone : pas de compte, pas d'internet. Seule autorisation, facultative : le micro,
-pour s'enregistrer pendant le coaching.
+Rien ne quitte le téléphone : pas de compte, pas d'internet. Deux autorisations, toutes deux facultatives :
+le micro, pour s'enregistrer pendant le coaching, et les notifications, pour le rappel du parcours mémoire.
 
 **Télécharger :** [Panache.apk](https://github.com/DisColow/mes-applis/releases?q=panache&expanded=true)
 (la plus récente est en haut, le fichier est dans « Assets »). Les anciennes versions s'appelaient
@@ -49,16 +55,84 @@ Bouclier : Panache s'installe par-dessus et garde le carnet, les phrases et la p
 |---|---|---|
 | <img src="docs/accueil.png" width="260"> | <img src="docs/accueil-sombre.png" width="260"> | <img src="docs/bienvenue.png" width="260"> |
 
+## Parcours mémoire : retenir pour de bon
+
+Depuis l'accueil (« Parcours mémoire », dans S'entraîner). Le but : que les enseignements de l'appli restent
+en mémoire des mois plus tard, et ressortent le jour où on en a besoin.
+
+**Les 11 étapes**, dans un ordre conseillé (mais toutes ouvertes) : Reconnaître une moquerie, Poser une
+limite, Répondre du tac au tac, Arrêter l'escalade, Famille, amis, travail, rue, Mes attitudes au quotidien,
+Ce que dit la loi, Lire les signes, Aborder et proposer, Consentement et refus, Les applis de rencontre.
+Chaque étape regroupe les fiches et les questions de quiz qui la concernent (de 19 à 116 cartes).
+
+Dans une étape :
+1. **Lire** une ou deux fiches (liens directs), sans chercher à tout retenir.
+2. **Te tester tout de suite** : 6 nouvelles cartes. Ensuite, « Revoir les cartes les moins sûres » à tout moment.
+3. **Mes plans « si… alors… »** : 3 plans proposés par étape (« Si on insiste après mon non, alors je
+   répète la même phrase, calmement »). Tu gardes ceux qui te parlent, et tu peux **écrire les tiens**.
+   Ils reviennent en révision comme les questions.
+
+**La révision du jour** (15 cartes au plus, réglable : 5, 15 ou 30 ; environ 30 secondes par carte) :
+- les cartes dont c'est le jour, les plus en retard d'abord, puis jusqu'à 5 nouvelles cartes des étapes commencées ;
+- les étapes sont **mélangées**, en évitant deux cartes de la même étape à la suite ;
+- pour chaque question : d'abord **« qu'est-ce que tu dirais ? »** (dans ta tête ou à voix haute), puis les choix ;
+- de temps en temps, après une bonne réponse : **« Pourquoi est-ce la bonne ? »** avant de voir l'explication ;
+- pour un plan : « Si… » s'affiche, tu dis ton « alors », puis tu notes toi-même : je savais / à peu près / non ;
+- une carte ratée **revient une fois à la fin de la séance**, puis le lendemain.
+
+**Les boîtes (méthode de Leitner)** : une carte réussie monte d'une boîte et revient après 1, 3, 7, 16 puis
+35 jours. Elle ne monte qu'une fois par jour : c'est la réussite sur plusieurs jours qui compte. Elle est
+**acquise** à partir de la 3e boîte (3 réussites, à des jours différents) ; une étape est acquise quand 80 %
+de ses cartes le sont. « À peu près » : la carte revient demain. Ratée : elle recommence au début.
+Si tu sautes des jours, rien n'est perdu : les cartes attendent, sans pénalité.
+
+**Où j'en suis** : notions acquises et en cours, et les révisions prévues les 7 prochains jours.
+
+**Rappel quotidien** (facultatif, désactivé au départ) : à 8 h, 12 h, 18 h ou 20 h, une notification
+« Révision du jour : 12 cartes à revoir, environ 6 min », **seulement s'il y a des cartes à revoir**.
+Android demande l'autorisation des notifications au moment où tu choisis une heure ; sans elle, le rappel
+reste désactivé. Le rappel est reprogrammé après un redémarrage du téléphone.
+
+**Sur quoi ça s'appuie** (écran « Les études » du parcours, avec les limites de chaque étude) :
+
+| Méthode | Étude |
+|---|---|
+| Se tester plutôt que relire | Roediger et Karpicke (2006), *Psychological Science* |
+| Revoir à intervalles croissants | Cepeda et al. (2006), *Psychological Bulletin* (synthèse de centaines d'expériences) |
+| Les techniques qui marchent le mieux | Dunlosky et al. (2013), *Psychological Science in the Public Interest* |
+| Réussir plusieurs fois, sur plusieurs jours | Rawson et Dunlosky (2011), *Journal of Experimental Psychology: General* |
+| Chercher sa réponse avant de voir | Slamecka et Graf (1978), l'effet de génération |
+| Mélanger les thèmes | Rohrer et Taylor (2007), *Instructional Science* |
+| Plans « si… alors… » | Gollwitzer et Sheeran (2006), méta-analyse d'environ 100 études |
+
+Limites : ces études portent surtout sur des étudiants et des connaissances scolaires, et très peu sur des
+personnes autistes. Retenir une phrase n'est pas encore savoir la dire sur le moment : le parcours complète
+le coaching à voix haute et les défis, il ne les remplace pas.
+
+| Le parcours | Pour commencer | Une étape | Chercher d'abord |
+|---|---|---|---|
+| <img src="docs/memoire.png" width="180"> | <img src="docs/memoire-debut.png" width="180"> | <img src="docs/memoire-etape.png" width="180"> | <img src="docs/memoire-reflechir.png" width="180"> |
+
+| Choisir | Une erreur | Un plan « si… alors… » | Fin de séance |
+|---|---|---|---|
+| <img src="docs/memoire-choix.png" width="180"> | <img src="docs/memoire-reponse.png" width="180"> | <img src="docs/memoire-plan.png" width="180"> | <img src="docs/memoire-fin.png" width="180"> |
+
+La notification de rappel :
+
+<img src="docs/notification-revision.png" width="420">
+
 ## Quiz : se tester
 
 Depuis l'accueil (« Quiz : teste-toi », dans S'entraîner), et aussi depuis la séduction, les applis de
 rencontre et l'outil « Arrêter l'escalade ». Sept thèmes : **Se défendre**, **Arrêter l'escalade**,
 **Mes attitudes**, **La loi**, **Séduction**, **Applis de rencontre** et **Grand mélange**.
 
-- Plus de 360 questions : une centaine de **situations écrites pour les quiz** (le caissier qui soupire, le
+- Près de 490 questions : plus de 220 **situations écrites pour les quiz** (le caissier qui soupire, le
   médecin qui coupe la parole, le groupe WhatsApp, le voisin dans l'escalier, la belle-mère à table, le
   supporter au stade, la stagiaire, la demande en cryptomonnaie…), plus les questions des leçons, les mises
   en situation, les marches de l'escalade, et des « accepté, ça dépend ou mal vu ? » tirés des fiches.
+- **Pas de répétition** : Panache retient les 250 dernières questions tirées. Une série prend d'abord des
+  questions que tu n'as pas vues récemment ; les déjà vues ne reviennent que quand un thème est épuisé.
 - Chaque série mélange surtout des situations (environ 3 questions sur 10 seulement en « accepté ou mal vu »).
 - Après chaque réponse : la bonne réponse en vert, l'explication, et un bouton **« Revoir la fiche »**.
 - À la fin : le score, le meilleur score du thème, et la liste « À retenir » des erreurs.
@@ -233,7 +307,7 @@ une personne autiste : on y prend le temps de répondre. L'espace contient :
 ## Sur quoi s'appuie Panache
 
 Les conseils s'appuient sur des études scientifiques quand il en existe. L'écran **« Sur quoi s'appuie
-Panache »** (accueil, en bas, et dans les réglages) présente 29 sources. Pour chacune : ce qu'elle montre,
+Panache »** (accueil, en bas, et dans les réglages) présente 36 sources. Pour chacune : ce qu'elle montre,
 ce qu'elle a changé dans l'appli et ses **limites**. Les fiches concernées ont un encadré « D'après la
 recherche » qui renvoie vers leurs études. Ce qui en est venu :
 
@@ -486,8 +560,8 @@ comme le téléphone).
    si Android le demande.
 3. Au premier lancement, lire l'écran de bienvenue et choisir les accords.
 
-Seule autorisation, demandée au premier appui sur « Enregistrer » dans le coaching : le micro
-(facultatif). Les mises à jour s'installent par-dessus l'ancienne version
+Autorisations, toutes facultatives : le micro, demandé au premier appui sur « Enregistrer » dans le
+coaching, et les notifications, demandées seulement si tu choisis une heure de rappel dans le parcours mémoire. Les mises à jour s'installent par-dessus l'ancienne version
 (même clé de signature), sans perdre le carnet ni les phrases.
 
 ## Au quotidien
@@ -532,6 +606,9 @@ panache/app/src/main/java/com/discolow/bouclier/
   data/Seduction.kt    séduction : fiches « Comprendre » et « Les approches »
   data/SeductionCoaching.kt  séduction : leçons et mises en situation
   data/Quiz.kt         quiz : thèmes, questions écrites, questions tirées des contenus, tirage
+  data/QuizMore.kt     quiz : deuxième série de questions écrites (2.7)
+  data/Memory.kt       parcours mémoire : étapes, plans « si… alors… », boîtes de Leitner, révision du jour
+  Reminder.kt          rappel quotidien (alarme approximative, notification, reprogrammation au démarrage)
   data/Escalation.kt   « Arrêter l'escalade » : les six marches
   data/Attitudes.kt    « Mes attitudes » : le quotidien, avec la bonne manière pour chaque attitude
   data/DatingApps.kt   applis de rencontre : fiches, mises en situation, relecture des messages, profil
