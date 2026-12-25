@@ -145,7 +145,7 @@ def test_transcription_complete_avec_un_faux_whisper(samples, tmp_path, monkeypa
     assert any(e.get("step") == "whisper" and e["progress"] == 1.0 for e in events)
     appels = (d / "appels.txt").read_text().splitlines()
     assert "--vad" in appels[0] and "ggml-silero" in appels[0]  # Whisper saute les silences
-    assert "ggml-tiny-q5_1.bin" in appels[0]  # modèle allégé
+    assert "ggml-tiny-q8_0.bin" in appels[0]  # modèle allégé
     if vad_en_panne:  # détecteur en panne : on recommence en écoutant tout
         assert len(appels) == 2 and "--vad" not in appels[1]
         assert t.info["vad"] is False

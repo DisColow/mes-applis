@@ -2,7 +2,7 @@
 
 Rien n'est envoyé sur Internet : le son du montage est reconnu localement. À la première
 utilisation, Clap télécharge le programme whisper.cpp (quelques Mo) et le modèle choisi
-(de 31 à 514 Mo) dans %LOCALAPPDATA%\\Clap\\whisper.
+(de 44 à 823 Mo) dans %LOCALAPPDATA%\\Clap\\whisper.
 
 Pour aller vite : modèles allégés (quantifiés, presque aussi précis), petit détecteur de voix
 (Silero, 1 Mo) qui fait sauter à Whisper la musique et les silences, et sur téléphone seulement
@@ -38,13 +38,15 @@ BIN_FALLBACK = [
 ]
 MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{}.bin"
 MODELS = {  # nom : (libellé, taille approximative en Mo)
-    "tiny": ("Très rapide, moins précis", 31),
-    "base": ("Rapide", 57),
-    "small": ("Précis (conseillé)", 181),
-    "medium": ("Très précis, lent", 514),
+    "tiny": ("Très rapide, moins précis", 44),
+    "base": ("Rapide", 82),
+    "small": ("Précis (conseillé)", 264),
+    "medium": ("Très précis, lent", 823),
 }
-# Versions allégées des modèles : 2 à 3 fois plus petites et plus rapides, presque aussi précises.
-QUANT = {"tiny": "tiny-q5_1", "base": "base-q5_1", "small": "small-q5_1", "medium": "medium-q5_0"}
+# Versions allégées des modèles (poids sur 8 bits) : moitié moins lourdes, presque aussi précises,
+# et les plus rapides mesurées (ARM : 2,5 fois plus vite que le modèle complet ; x86 : +25 %).
+# Le format 5 bits, plus petit encore, est plus lent : on ne l'utilise pas.
+QUANT = {k: f"{k}-q8_0" for k in ("tiny", "base", "small", "medium")}
 # Détecteur de voix : Whisper ne travaille que là où quelqu'un parle.
 VAD_URL = "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin"
 LANGUAGES = {"fr": "Français", "en": "Anglais", "es": "Espagnol", "de": "Allemand",
@@ -129,8 +131,9 @@ def big_cores(base: str = "/sys/devices/system/cpu") -> int:
 def whisper_threads() -> int:
     n = os.cpu_count() or 4
     if tools.ANDROID:
-        big = big_cores()
-        return max(2, min(big if big >= 2 else 4, 8, n))
+        # Tous les gros cœurs, et au moins 4 : sur les puces à 2 gros cœurs, 2 petits en plus
+        # aident encore (mesuré : 2 fils 22 s, 3 fils 15 s, 4 fils 12 s).
+        return max(1, min(n, 8, max(4, big_cores())))
     return max(1, min(8, n - 1))
 
 
@@ -236,8 +239,10 @@ def install(model: str, progress, cancelled=lambda: False) -> None:
     if not model_path(model).is_file():
         _download(MODEL_URL.format(QUANT[model]), model_path(model), progress,
                   f"Téléchargement du modèle « {MODELS[model][0]} »", cancelled)
-        # L'ancienne version complète (plus lente) du même modèle ne sert plus.
-        (whisper_dir() / "models" / f"ggml-{model}.bin").unlink(missing_ok=True)
+        # Les anciennes versions du même modèle (complète, ou 5 bits de Clap 2.3.0) ne servent plus.
+        for old in [whisper_dir() / "models" / f"ggml-{model}.bin",
+                    *(whisper_dir() / "models").glob(f"ggml-{model}-q5_*.bin")]:
+            old.unlink(missing_ok=True)
     if not vad_path().is_file():
         try:
             _download(VAD_URL, vad_path(), progress, "Téléchargement du détecteur de voix", cancelled)

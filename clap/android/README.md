@@ -60,7 +60,7 @@ tes projets et réglages sont gardés.
 | **Sous-titres automatiques** (Whisper sur le téléphone) | **Mode fun** : 6 genres, voix au choix | **Premier lancement**, capture de l'APK sur l'émulateur Android 14 de la CI |
 
 - **Sous-titres automatiques** : Whisper tourne **sur le téléphone**. Le modèle est téléchargé
-  une seule fois (« Rapide » 57 Mo, choisi par défaut sur téléphone ; « Précis » 181 Mo, environ 3 fois plus lent).
+  une seule fois (« Rapide » 82 Mo, choisi par défaut sur téléphone ; « Précis » 264 Mo, environ 3 fois plus lent).
   Compter environ le temps de la vidéo sur un téléphone récent avec le modèle rapide.
 - **Flouter des visages / 🎯 Suivre le visage** : le petit détecteur de visages (YuNet, 230 Ko)
   est téléchargé à la première utilisation, l'analyse se fait sur le téléphone.

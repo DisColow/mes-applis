@@ -73,10 +73,10 @@ ajouter une musique et des titres, puis **exporter en vidéo (MP4…) ou seuleme
 
    | Précision | Modèle | Taille | Vitesse indicative (processeur récent) |
    |---|---|---|---|
-   | Très rapide | tiny | 31 Mo | ~10× plus vite que la vidéo, quelques erreurs |
-   | Rapide | base | 57 Mo | ~5× plus vite que la vidéo |
-   | Précis (conseillé) | small | 181 Mo | à peu près la durée de la vidéo ou moins |
-   | Très précis | medium | 514 Mo | plusieurs fois la durée de la vidéo |
+   | Très rapide | tiny | 44 Mo | ~10× plus vite que la vidéo, quelques erreurs |
+   | Rapide | base | 82 Mo | ~5× plus vite que la vidéo |
+   | Précis (conseillé) | small | 264 Mo | à peu près la durée de la vidéo ou moins |
+   | Très précis | medium | 823 Mo | plusieurs fois la durée de la vidéo |
 
    Ce sont des versions allégées des modèles, presque aussi précises. Un petit détecteur de voix
    (1 Mo) fait sauter à Whisper la musique et les silences : seuls les moments où l'on parle
