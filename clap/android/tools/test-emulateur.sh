@@ -16,7 +16,7 @@ adb shell am start -W -n $PKG/.MainActivity --es selftest /sdcard/Download/clap-
 # Capture du volet des notifications pendant que l'auto-test affiche une progression.
 ( for i in $(seq 1 1200); do
     if adb logcat -d -s python.stdout:I | grep -q "CLAP NOTIFICATION AFFICHEE"; then
-      sleep 1; adb shell cmd statusbar expand-notifications; sleep 3
+      sleep 4; adb shell cmd statusbar expand-notifications; sleep 3
       adb exec-out screencap -p > "$OUT/notification.png"
       adb shell cmd statusbar collapse; break
     fi

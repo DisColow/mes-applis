@@ -153,6 +153,8 @@ class WorkService : Service() {
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setContentIntent(openApp(this))
+            // Sinon Android attend jusqu'à 10 s avant d'afficher la notification du service.
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         if (list.size <= 1) {
             val j = list.firstOrNull()
             b.setContentTitle(j?.title ?: "Clap").setContentText(j?.text ?: "En cours…")
