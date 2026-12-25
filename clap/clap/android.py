@@ -226,12 +226,31 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
         return out
     check("mesure_whisper", mesure_whisper)
 
+    def travaux():  # notification de progression et service qui garde Clap en vie
+        h = host()
+        _work.update("export", {"state": "progress", "progress": 0.3, "text": "Test de la notification"})
+        t0 = time.time()
+        while not h.workActive() and time.time() - t0 < 10:
+            time.sleep(0.2)
+        demarre = bool(h.workActive())
+        _work.update("subs", {"state": "progress", "progress": 0.42, "text": "Reconnaissance de la parole… 42 %"})
+        print("CLAP NOTIFICATION AFFICHEE", flush=True)  # la CI ouvre le volet et fait une capture
+        time.sleep(15)
+        _work.update("subs", {"state": "cancelled"})
+        _work.update("export", {"state": "done", "path": "/test/essai.mp4"})
+        t0 = time.time()
+        while h.workActive() and time.time() - t0 < 10:
+            time.sleep(0.2)
+        arrete = not h.workActive()
+        return {"demarre": demarre, "arrete": arrete, "ok": demarre and arrete}
+    check("travaux", travaux)
+
     def voix_en_ligne():  # facultatif : dépend du réseau de l'émulateur
         d = fun.synthesize("Bonjour, ceci est un essai.", "henri", Path(files_dir) / "selftest-voix.wav")
         return {"duree": d, "ok": d > 0.5}
     check("voix_en_ligne", voix_en_ligne)
 
-    res["ok"] = all(isinstance(res.get(k), dict) and res[k].get("ok") for k in ("outils", "visages", "detourage", "sous_titres"))
+    res["ok"] = all(isinstance(res.get(k), dict) and res[k].get("ok") for k in ("outils", "visages", "detourage", "sous_titres", "travaux"))
     out.write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
     return 0 if res["ok"] else 1
 
@@ -269,6 +288,61 @@ def _unique(path: Path) -> Path:
     return path
 
 
+WORK_TITLES = {"subs": "Sous-titres automatiques", "fun": "Mode fun", "export": "Export",
+               "faces": "Recherche des visages", "detour": "Détourage"}
+
+
+def _done_text(event: str, data: dict) -> str:
+    if event == "subs":
+        n = len(data.get("words") or [])
+        return f"{n} mots reconnus : ouvre Clap pour ajouter les sous-titres" if n else "Aucune parole reconnue"
+    if event == "export":
+        return "Enregistré : " + Path(str(data.get("path") or "")).name
+    if event == "fun":
+        return "C'est prêt : ouvre Clap pour le voir"
+    if event == "faces":
+        n = len((data.get("result") or {}).get("tracks") or [])
+        return f"{n} visage(s) trouvé(s)" if n else "Aucun visage trouvé"
+    return "Terminé"
+
+
+class WorkNotifier:
+    """Travaux longs (sous-titres, mode fun, export…) : notification de progression, pour qu'ils
+    continuent quand on quitte Clap. Le service Android garde l'appli en vie tant qu'il y en a."""
+
+    def __init__(self):
+        self._last: dict = {}
+
+    def update(self, event: str, data: dict) -> None:
+        title = WORK_TITLES.get(event)
+        state = data.get("state")
+        if not title or not state:
+            return
+        h = host()
+        if state == "progress":
+            frac = data.get("progress")
+            frac = -1.0 if frac is None else max(0.0, min(1.0, float(frac)))
+            text = str(data.get("text") or "En cours…")
+            key = (round(frac * 100), text)
+            now = time.time()
+            last = self._last.get(event)
+            if last and (last[0] == key or now - last[1] < 0.7) and frac < 1:
+                return  # au plus ~1 mise à jour par seconde : Android limite les notifications
+            self._last[event] = (key, now)
+            h.workProgress(event, title, text, frac)
+        elif state in ("done", "error", "cancelled", "ready"):
+            self._last.pop(event, None)
+            if state == "done":
+                h.workDone(event, title, _done_text(event, data), True)
+            elif state == "error":
+                h.workDone(event, title, "Échec : " + str(data.get("message") or "erreur"), False)
+            else:
+                h.workDone(event, title, "", False)
+
+
+_work = WorkNotifier()
+
+
 def _make_api_class():
     from . import media, project
     from .api import Api
@@ -285,6 +359,11 @@ def _make_api_class():
                 try:
                     host().scanFile(str(data["path"]))  # visible tout de suite dans la galerie
                 except Exception:  # noqa: BLE001
+                    pass
+            if isinstance(data, dict):
+                try:
+                    _work.update(event, data)
+                except Exception:  # noqa: BLE001 - la notification ne doit jamais gêner le travail
                     pass
             with self._qlock:
                 self._queue.append([event, data])

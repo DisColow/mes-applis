@@ -59,6 +59,9 @@ STYLES = {
               "size": 6.0, "y": 0.9, "box": True, "upper": False, "color": "#ffffff"},
     "groupes": {"label": "Quelques mots", "max_chars": 18, "lines": 1, "max_words": 3, "max_dur": 2.0,
                 "size": 8.5, "y": 0.72, "box": False, "upper": True, "color": "#ffffff"},
+    # TikTok : 1 ou 2 mots en gros, au centre, contour noir, le mot prononcé s'allume en jaune.
+    "tiktok": {"label": "TikTok", "max_chars": 14, "lines": 1, "max_words": 2, "max_dur": 1.6,
+               "size": 10.0, "y": 0.62, "box": False, "upper": True, "color": "#ffffff", "hl": "#ffe14d"},
     "mot": {"label": "Un mot par sous-titre", "max_chars": 999, "lines": 1, "max_words": 1, "max_dur": 1.5,
             "size": 12.0, "y": 0.7, "box": False, "upper": True, "color": "#ffe14d"},
 }

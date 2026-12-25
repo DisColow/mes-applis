@@ -258,3 +258,45 @@ def test_sous_titre_anime_mot_a_mot(samples, tmp_path):
     deux, trois = lay["words"][1]["x"], lay["words"][2]["x"]
     assert deux - 5 <= min(x1) and max(x1) < trois  # « DEUX » allumé, pas « TROIS »
     assert min(x2) >= trois - 5                      # puis « TROIS »
+
+
+def test_style_tiktok():
+    """Style TikTok : 2 mots au plus, en majuscules, au centre, le mot prononcé allumé."""
+    words = [{"text": t, "start": i * 0.4, "end": i * 0.4 + 0.35}
+             for i, t in enumerate("bonjour à tous et bienvenue dans cette vidéo".split())]
+    st = subtitles.STYLES["tiktok"]
+    items = subtitles.build_texts(words, "tiktok", {"hl": st["hl"]})
+    assert all(len(i["words"]) <= 2 for i in items)
+    assert items[0]["text"] == "BONJOUR À" and items[0]["hl"] == "#ffe14d"
+    assert items[0]["y"] == st["y"] and not items[0]["box"]
+    assert any(s["id"] == "tiktok" and s["hl"] for s in subtitles.status()["styles"])
+
+
+def test_notification_des_travaux_android(monkeypatch):
+    """Android : la progression des travaux va dans une notification, sans en abuser."""
+    from clap import android
+    appels = []
+
+    class FauxHost:
+        @staticmethod
+        def workProgress(kind, title, text, frac):
+            appels.append(("progress", kind, title, text, frac))
+
+        @staticmethod
+        def workDone(kind, title, text, ok):
+            appels.append(("done", kind, title, text, ok))
+
+    monkeypatch.setattr(android, "_host", FauxHost)
+    w = android.WorkNotifier()
+    for i in range(50):  # 50 mises à jour d'un coup : une seule notification
+        w.update("subs", {"state": "progress", "progress": i / 100, "text": "Reconnaissance…"})
+    w.update("media", {"state": "progress"})  # pas un travail long : ignoré
+    w.update("subs", {"state": "done", "words": [{"text": "a"}] * 12})
+    w.update("export", {"state": "error", "message": "disque plein"})
+    w.update("fun", {"state": "cancelled"})
+    assert appels[0] == ("progress", "subs", "Sous-titres automatiques", "Reconnaissance…", 0.0)
+    assert len([a for a in appels if a[0] == "progress"]) == 1
+    assert appels[1] == ("done", "subs", "Sous-titres automatiques",
+                         "12 mots reconnus : ouvre Clap pour ajouter les sous-titres", True)
+    assert appels[2][3] == "Échec : disque plein" and appels[2][4] is False
+    assert appels[3] == ("done", "fun", "Mode fun", "", False)

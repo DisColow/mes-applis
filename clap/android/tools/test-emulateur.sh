@@ -13,11 +13,22 @@ adb shell mkdir -p /sdcard/Download/clap-test
 adb push "$IN/visage.mp4" "$IN/parole.wav" /sdcard/Download/clap-test/
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity --es selftest /sdcard/Download/clap-test
+# Capture du volet des notifications pendant que l'auto-test affiche une progression.
+( for i in $(seq 1 1200); do
+    if adb logcat -d | grep -q "CLAP NOTIFICATION AFFICHEE"; then
+      sleep 2; adb shell cmd statusbar expand-notifications; sleep 3
+      adb exec-out screencap -p > "$OUT/notification.png"
+      adb shell cmd statusbar collapse; break
+    fi
+    sleep 1
+  done ) &
+NOTIF_PID=$!
 ok=0
 for i in $(seq 1 240); do   # 20 minutes au plus
   sleep 5
   if adb logcat -d -s ClapTest:I | grep -q "FIN code="; then ok=1; break; fi
 done
+kill $NOTIF_PID 2>/dev/null
 adb shell run-as $PKG cat files/selftest.json > "$OUT/selftest.json" 2>/dev/null
 cat "$OUT/selftest.json"
 adb logcat -d > "$OUT/logcat.txt"
@@ -43,8 +54,11 @@ echo "--- Messages de l'interface"
 grep -E "ClapWeb|Clap|python.std|FATAL|E AndroidRuntime|F DEBUG|F libc|chromium|mesapplis|lowmemory|died|Force" "$OUT/logcat-interface.txt" \
   | grep -v -E "avc:|cr_Cronet|uiautomator" | head -120
 # Capture dans le journal (les artefacts ne sont pas toujours lisibles) : à décoder avec base64 -d.
-echo "--- CAPTURE"; python3 -c "
-from PIL import Image; im=Image.open('$OUT/demarrage.png'); im.thumbnail((540,1200)); im.save('$OUT/petit.png', optimize=True)" \
-  && base64 -w0 "$OUT/petit.png"; echo; echo "--- FIN CAPTURE"
+for nom in demarrage notification; do
+  [ -s "$OUT/$nom.png" ] || continue
+  echo "--- CAPTURE $nom"; python3 -c "
+from PIL import Image; im=Image.open('$OUT/$nom.png'); im.thumbnail((540,1200)); im.save('$OUT/petit.png', optimize=True)" \
+    && base64 -w0 "$OUT/petit.png"; echo; echo "--- FIN CAPTURE"
+done
 [ $ui = 1 ] || { echo "L'interface n'est pas apparue"; exit 1; }
 echo "Auto-test réussi"

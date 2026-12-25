@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Host.activity = this
+        Host.app = applicationContext
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         root = FrameLayout(this)
@@ -207,7 +208,8 @@ class MainActivity : Activity() {
 
     private fun askPermissions() {
         val wanted = if (Build.VERSION.SDK_INT >= 33) {
-            arrayOf(Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_AUDIO)
+            arrayOf(Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_AUDIO,
+                Manifest.permission.POST_NOTIFICATIONS)  // progression des travaux en arrière-plan
         } else if (Build.VERSION.SDK_INT >= 30) {
             arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         } else {
@@ -232,8 +234,14 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        Host.visible = true
+    }
+
     override fun onPause() {
         super.onPause()
+        Host.visible = false
         // Sauvegarde automatique du montage quand on quitte l'appli.
         if (url != null) web.evaluateJavascript("try{api&&api.autosave(S.P)}catch(e){}", null)
     }

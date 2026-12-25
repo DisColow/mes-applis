@@ -43,8 +43,28 @@ object Host {
 
     @Volatile
     var activity: MainActivity? = null
+
+    /** Contexte de l'appli (reste valable quand l'écran de Clap est fermé). */
+    @Volatile
+    var app: Context? = null
+
+    /** Clap est à l'écran (pas de notification « terminé » dans ce cas). */
+    @Volatile
+    var visible = false
     private val main = Handler(Looper.getMainLooper())
-    private val ctx: Context get() = activity?.applicationContext ?: error("Clap n'est pas ouvert")
+    private val ctx: Context get() = activity?.applicationContext ?: app ?: error("Clap n'est pas ouvert")
+
+    // --- travaux en arrière-plan (notification de progression) ---------------------------------
+    @JvmStatic
+    fun workProgress(kind: String, title: String, text: String, frac: Double) =
+        WorkService.progress(ctx, kind, title, text, frac)
+
+    @JvmStatic
+    fun workActive(): Boolean = WorkService.active()
+
+    @JvmStatic
+    fun workDone(kind: String, title: String, text: String, ok: Boolean) =
+        WorkService.done(ctx, kind, title, text, ok)
 
     // --- choisir des fichiers -----------------------------------------------------------------
     private val pickLock = Any()

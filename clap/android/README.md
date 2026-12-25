@@ -55,11 +55,23 @@ tes projets et réglages sont gardés.
 
 ### Sous-titres, visages, mode fun
 
-| ![Sous-titres](docs/soustitres.png) | ![Mode fun](docs/fun.png) | ![Sur l'émulateur](docs/emulateur.png) |
+| ![Sous-titres](docs/soustitres.png) | ![En arrière-plan](docs/arriere-plan.png) | ![Notification](docs/notification.png) |
 |---|---|---|
-| **Sous-titres automatiques** (Whisper sur le téléphone) | **Mode fun** : 6 genres, voix au choix | **Premier lancement**, capture de l'APK sur l'émulateur Android 14 de la CI |
+| **Sous-titres automatiques** : cinq styles, dont **TikTok** | **On peut quitter Clap** pendant le travail | **La progression dans les notifications** (capture de l'émulateur de la CI) |
 
-- **Sous-titres automatiques** : Whisper tourne **sur le téléphone**. Le modèle est téléchargé
+| ![Mode fun](docs/fun.png) | ![Sur l'émulateur](docs/emulateur.png) |
+|---|---|
+| **Mode fun** : 6 genres, voix au choix | **Premier lancement**, capture de l'APK sur l'émulateur Android 14 de la CI |
+
+- **Travaux en arrière-plan** : pendant les sous-titres, le mode fun, un export, la recherche
+  des visages ou le détourage, on peut **quitter Clap** et utiliser son téléphone. La progression
+  s'affiche dans une **notification** (barre et texte, ou la liste si plusieurs travaux tournent).
+  Quand c'est fini et que Clap n'est pas à l'écran, une notification « terminé » prévient ;
+  la toucher rouvre Clap, qui applique le résultat (les sous-titres arrivent dans la piste Textes
+  avec le style choisi). Clap demande l'autorisation d'afficher des notifications au premier lancement.
+- **Sous-titres automatiques** : Whisper tourne **sur le téléphone**. Cinq styles, dont
+  **TikTok** : un ou deux mots à la fois, en gros majuscules au centre, le mot prononcé s'allume
+  en jaune. Le modèle est téléchargé
   une seule fois (« Rapide » 82 Mo, choisi par défaut sur téléphone ; « Précis » 264 Mo, environ 3 fois plus lent).
   Compter environ le temps de la vidéo sur un téléphone récent avec le modèle rapide.
 - **Flouter des visages / 🎯 Suivre le visage** : le petit détecteur de visages (YuNet, 230 Ko)
@@ -72,7 +84,7 @@ tes projets et réglages sont gardés.
 ### Limites
 
 - L'export est plus lent que sur un ordinateur (environ 1 à 3 fois la durée de la vidéo en 1080p
-  sur un téléphone récent). Clap garde l'écran allumé pendant l'export.
+  sur un téléphone récent). Il continue écran éteint ou dans une autre appli.
 - Les sous-titres d'un long film prennent du temps, même optimisés : Whisper utilise la version
   la plus rapide adaptée au processeur du téléphone, seulement ses gros cœurs, et ne transcrit que
   les moments où l'on parle (un petit détecteur de voix saute la musique et les silences).

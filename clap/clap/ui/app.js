@@ -621,7 +621,7 @@ async function startFun() {
   const text = $("#funText").value.trim() || G.example || "";
   const r = await api.fun_generate(text, funVoice, $("#funAmbiance").checked, funGenre);
   if (!r.ok) return toast(r.message, true);
-  $("#funChoose").hidden = true; $("#funRun").hidden = false;
+  $("#funChoose").hidden = true; $("#funRun").hidden = false; bgNote("#funRun");
   $("#funBar").style.width = "0%"; $("#funRunText").textContent = "Démarrage…";
 }
 function onFun(d) {
@@ -2332,7 +2332,7 @@ async function startExport() {
   const r = await api.export_start(S.P, path, { kind: S.exportKind, format: fmtv, resolution: $("#exRes").value, quality: $("#exQuality").value });
   if (!r.ok) return toast(r.message, true);
   exportStart = Date.now();
-  $("#exChoose").hidden = true; $("#exRun").hidden = false;
+  $("#exChoose").hidden = true; $("#exRun").hidden = false; bgNote("#exRun");
   $("#exRunTitle").textContent = "Export en cours…";
   $("#exBar").style.width = "0%";
   $("#exRunText").textContent = path;
@@ -2360,7 +2360,7 @@ function onExport(d) {
 }
 
 /* ---------- Sous-titres automatiques (Whisper) ---------- */
-const SAMPLE = { phrases: "Bonjour à tous et bienvenue\ndans cette vidéo", ligne: "Bonjour à tous", groupes: "BONJOUR À TOUS", mot: "BONJOUR" };
+const SAMPLE = { phrases: "Bonjour à tous et bienvenue\ndans cette vidéo", ligne: "Bonjour à tous", groupes: "BONJOUR À TOUS", tiktok: "BONJOUR À", mot: "BONJOUR" };
 let subsInfo = null, subsStyle = "phrases", subsModelChosen = false;
 async function openSubs() {
   if (!S.P.clips.length && !S.P.music.length) return toast("Ajoute d'abord des vidéos dans la frise", true);
@@ -2379,6 +2379,10 @@ async function openSubs() {
     t.style.top = st.y * 100 + "%";
     t.style.transform = (st.box ? "translateX(-50%) " : "") + `translateY(-${st.y * 100}%)`;
     t.style.whiteSpace = "pre";
+    if (st.hl) {  // aperçu : le mot prononcé est allumé
+      const [a, ...rest] = (SAMPLE[st.id] || st.label).split(" ");
+      t.innerHTML = `<b style="color:${esc(st.hl)}">${esc(a)}</b> ${esc(rest.join(" "))}`;
+    }
     mini.appendChild(t);
     b.appendChild(mini);
     b.appendChild(el("div", "nm", esc(st.label)));
@@ -2413,8 +2417,8 @@ function selectSubsStyle(id, opts) {
   $("#subsPos").value = opts?.pos || "style";
   // Animation mot à mot : conseillée pour « Quelques mots », sans objet pour « Un mot ».
   $("#subsHlRow").hidden = id === "mot";
-  $("#subsHl").checked = opts ? !!opts.hl : id === "groupes";
-  if (opts?.hl) $("#subsHlColor").value = opts.hl;
+  $("#subsHl").checked = opts ? !!opts.hl : id === "groupes" || !!st.hl;
+  if (opts?.hl || st.hl) $("#subsHlColor").value = opts?.hl || st.hl;
 }
 function updateSubsNote() {
   const m = $("#subsModel").value;
@@ -2435,7 +2439,10 @@ async function startSubs() {
   const r = await api.subtitles_start(S.P, $("#subsModel").value, $("#subsLang").value, !$("#subsNoMusic").checked);
   if (!r.ok) return toast(r.message, true);
   S.subsAsk = { model: $("#subsModel").value, modelChosen: subsModelChosen, language_asked: $("#subsLang").value, style: subsStyle, opts: subsOpts() };
-  $("#subsChoose").hidden = true; $("#subsRun").hidden = false;
+  // Gardé aussi dans le navigateur : si Android ferme la page pendant le travail en arrière-plan,
+  // les sous-titres gardent le style choisi quand on revient.
+  try { localStorage.setItem("clapSubsAsk", JSON.stringify(S.subsAsk)); } catch (e) { /* sans importance */ }
+  $("#subsChoose").hidden = true; $("#subsRun").hidden = false; bgNote("#subsRun");
   $("#subsRunTitle").textContent = "Création des sous-titres…";
   $("#subsBar").style.width = "0%"; $("#subsRunText").textContent = "Démarrage…";
 }
@@ -2448,7 +2455,8 @@ function onSubs(d) {
   } else if (d.state === "done") {
     $("#subsDlg").hidden = true;
     if (!d.words.length) return toast("Whisper n'a reconnu aucune parole dans ce montage.", true);
-    const ask = S.subsAsk || {};
+    let ask = S.subsAsk;
+    if (!ask) try { ask = JSON.parse(localStorage.getItem("clapSubsAsk") || "{}"); } catch (e) { ask = {}; }
     applySubs({ ...ask, words: d.words, language: d.language });
   } else if (d.state === "cancelled") {
     $("#subsDlg").hidden = true;
@@ -2582,6 +2590,13 @@ function setupAndroid() {
 }
 
 /* ---------- Divers ---------- */
+/** Android : on peut quitter Clap pendant un long travail, la progression est dans les notifications. */
+function bgNote(sel) {
+  const box = $(sel);
+  if (!S.android || !box || box.querySelector(".bg-note")) return;
+  box.appendChild(el("p", "bg-note", "📲 Tu peux utiliser ton téléphone en attendant : Clap continue en arrière-plan "
+    + "et affiche la progression dans les notifications."));
+}
 function toast(msg, err = false) {
   const t = el("div", "toast" + (err ? " err" : ""));
   t.textContent = msg;
