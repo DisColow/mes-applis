@@ -16,10 +16,12 @@ object Spoken {
         var t = s
         for ((a, b) in listOf("MM." to "messieurs", "M." to "monsieur", "Mme" to "madame", "Mmes" to "mesdames", "Mlle" to "mademoiselle", "Mlles" to "mesdemoiselles", "Mgr" to "monseigneur", "Dr" to "docteur", "St" to "saint", "Ste" to "sainte", "etc." to "et cetera", "n°" to "numéro", "N°" to "numéro", "p." to "page"))
             t = t.replace(Regex("(?<![\\p{L}.])" + Regex.escape(a) + (if (a == "M.") "(?=\\s\\p{Lu})" else "(?![\\p{L}])")), b)
-        t = Regex("(?i)\\b(chapitre|livre|tome|partie|acte|scène|volume)\\s+([IVXLC]+)\\b").replace(t) { it.groupValues[1] + " " + frNumber(roman(it.groupValues[2])) }
-        t = Regex("\\b([IVXLC]+)(er|e|ème|re)\\b").replace(t) { frOrdinal(roman(it.groupValues[1]), it.groupValues[2] == "re") }
+        t = Regex("(?<![\\p{L}\\d])((?i:chapitre|livre|tome|partie|acte|scène|volume))\\s+([IVXLC]+)(?![\\p{L}\\d'’])").replace(t) { m -> numeral(m.groupValues[2])?.let { m.groupValues[1] + " " + frNumber(it) } ?: m.value }
+        t = Regex("(?<![\\p{L}\\d])((?i:chapitre|tome))\\s+([ivx]+)(?![\\p{L}\\d'’])").replace(t) { m -> numeral(m.groupValues[2])?.let { m.groupValues[1] + " " + frNumber(it) } ?: m.value }
+        // XXe siècle, mais pas « Le », « Ce » ni « Ver ».
+        t = Regex("(?<![\\p{L}\\d])(?![ILC]e(?!\\p{L}))(I(?=er|re)|[IVXLC]+(?=(?:e|ème)(?!\\p{L})))(er|e|ème|re)(?![\\p{L}\\d])").replace(t) { m -> numeral(m.groupValues[1])?.let { frOrdinal(it, m.groupValues[2] == "re") } ?: m.value }
         // Louis XIV, François Ier, Henri IV.
-        t = Regex("(?<=\\p{Lu}[\\p{Ll}]{2,15}\\s)([IVX]{2,}|V|X)\\b").replace(t) { frNumber(roman(it.value)) }
+        t = Regex("(?<=\\p{Lu}[\\p{Ll}]{2,15}\\s)(?<!(?:Monsieur|Madame|Mademoiselle|Docteur|Professeur|Agent)\\s)([IVX]{2,}|V|X)(?![\\p{L}\\d'’])").replace(t) { m -> numeral(m.value)?.let(::frNumber) ?: m.value }
         t = Regex("\\b(\\d+)(er|re|e|ème|nd|nde)(s?)\\b").replace(t) { frOrdinal(it.groupValues[1].toLongOrNull()?.toInt() ?: 0, it.groupValues[2] == "re") + it.groupValues[3] }
         t = Regex("\\b(\\d{1,2})\\s?h\\s?(\\d{2})?\\b").replace(t) { m ->
             val h = m.groupValues[1].toInt()
@@ -64,7 +66,8 @@ object Spoken {
     private fun english(s: String): String {
         var t = s
         for ((a, b) in listOf("Mr" to "mister", "Mrs" to "missus", "Dr" to "doctor", "St" to "saint", "etc" to "et cetera")) t = t.replace(Regex("\\b$a\\b\\.?"), b)
-        t = Regex("(?i)\\b(chapter|book|part|act|volume)\\s+([IVXLC]+)\\b").replace(t) { it.groupValues[1] + " " + enNumber(roman(it.groupValues[2])) }
+        // « the book I read » : I n'est un chiffre qu'après un titre à majuscule.
+        t = Regex("(?<![\\p{L}\\d])(Chapter|Book|Part|Act|Volume|CHAPTER|BOOK|PART|ACT|VOLUME|(?:chapter|book|part|act|volume)(?!\\s+I\\b))\\s+([IVXLC]+)(?![\\p{L}\\d'’])").replace(t) { m -> numeral(m.groupValues[2])?.let { m.groupValues[1] + " " + enNumber(it) } ?: m.value }
         t = t.replace(Regex("(?<=\\d),(?=\\d{3})"), "")
         // Une année : nineteen eighty-four.
         t = Regex("\\b(1[1-9])(\\d\\d)\\b").replace(t) { m -> enNumber(m.groupValues[1].toInt()) + " " + m.groupValues[2].toInt().let { if (it == 0) "hundred" else if (it < 10) "oh " + enNumber(it) else enNumber(it) } }
@@ -73,6 +76,9 @@ object Spoken {
     }
 
     private fun num(s: String, f: (Int) -> String) = s.toIntOrNull()?.takeIf { it < 1_000_000_000 }?.let(f) ?: s.map { f(it - '0') }.joinToString(" ")
+
+    /** La valeur d'un nombre romain bien écrit (XIV), ou rien (« IL », « CIVIL »). */
+    private fun numeral(s: String) = s.takeIf { Regex("(?i)(?=.)C{0,3}(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})").matches(it) }?.let(::roman)
 
     fun roman(s: String): Int {
         val v = s.uppercase().map { when (it) { 'I' -> 1; 'V' -> 5; 'X' -> 10; 'L' -> 50; 'C' -> 100; 'D' -> 500; else -> 1000 } }

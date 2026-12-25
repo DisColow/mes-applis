@@ -131,6 +131,33 @@ class DialogueTest {
         assertEquals("In nineteen eighty-four, mister Smith", Spoken.of("In 1984, Mr. Smith", "en"))
     }
 
+    /** « Le » était lu « cinquantième », et « Ce » « centième ». */
+    @Test fun `un mot n'est pas un chiffre romain`() {
+        for (t in listOf("Le chat dort. Ce soir, Le Havre.", "Ils ouvrent le livre, il lit.", "Cette partie l'ennuie.", "Une partie civile, un livre vil.", "Livre César, livre Câlin. Ver de terre.", "Paul L'aîné, Monsieur X et Madame V.", "La partie. Il attend."))
+            assertEquals(t, Spoken.of(t, "fr"))
+        for (t in listOf("The book I read. A part I like. The book I'll read.", "Le Mans")) assertEquals(t, Spoken.of(t, "en"))
+        for ((a, b) in listOf("Le XXe siècle, le Ier et la Ire" to "Le vingtième siècle, le premier et la première", "au VIème étage" to "au sixième étage", "Napoléon III et Henri V" to "Napoléon trois et Henri cinq",
+            "Livre I" to "Livre un", "Chapitre XL" to "Chapitre quarante", "chapitre iv" to "chapitre quatre", "Tome L" to "Tome cinquante", "le Le XIXe" to "le Le dix-neuvième"))
+            assertEquals(b, Spoken.of(a, "fr"))
+        assertEquals("Chapter one. part four. Book one", Spoken.of("Chapter I. part IV. Book I", "en"))
+        // Aucun mot du dictionnaire ne devient un nombre, seul ou après un mot qui annonce un numéro.
+        for (lang in listOf("fr", "en")) {
+            val words = java.util.zip.GZIPInputStream(java.io.File("src/main/assets/$lang.dicz").inputStream()).bufferedReader().readLines().map { it.substringBefore('\t') }
+                .filter { w -> w.length > 1 && w.all { it.isLetter() } && !Regex("[ivxlc]+").matches(w) }
+            val short = words.filter { it.length <= 6 }
+            val bad = ArrayList<String>()
+            fun check(list: List<String>) = list.chunked(3000).forEach { l ->
+                val got = Spoken.of(l.joinToString(" ; "), lang).split(" ; ")
+                assertEquals(l.size, got.size); l.zip(got).filterTo(ArrayList()) { (a, b) -> a != b }.forEach { (a, b) -> bad += "$a=$b" }
+            }
+            check(words.map { it.replaceFirstChar(Char::uppercase) }); check(short)
+            for (h in if (lang == "fr") listOf("livre", "Partie", "Paul") else listOf("book", "Part", "Paul")) { check(short.map { "$h $it" }); check(short.map { h + " " + it.replaceFirstChar(Char::uppercase) }) }
+            println("$lang : ${words.size} mots, changés : ${bad.size} $bad".take(3000))
+            assertTrue(bad.toString().take(500), bad.all { b -> ABBREVIATIONS.any { b.substringBefore('=').endsWith(it) } })
+        }
+    }
+    private val ABBREVIATIONS = listOf("Mme", "Mmes", "Mlle", "Mlles", "Mgr", "Dr", "St", "Ste", "Mr", "Mrs", "etc", "Ire", "Ve")
+
     @Test fun `prononciation des chiffres et des signes`() {
         for ((a, b) in listOf(
             "Il gara son 4x4." to "Il gara son quatre-quatre.", "un vieux 4×4 rouge" to "un vieux quatre-quatre rouge", "deux 4 X 4" to "deux quatre-quatre",
