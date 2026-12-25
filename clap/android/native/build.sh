@@ -137,6 +137,14 @@ FF_ASM=()
 
 step "whisper.cpp"
 fetch whisper https://github.com/ggml-org/whisper.cpp.git "$WHISPER_TAG"
+# Le détecteur de voix (minuscule) tourne toujours sur 4 fils dans whisper.cpp : sur un appareil
+# à peu de cœurs, ils se bloquent entre eux (mesuré sur 2 cœurs : 113 s au lieu de 0,02 s).
+# Un seul fil est le plus rapide partout.
+VAD_LIGNE='struct whisper_vad_context_params vad_ctx_params = whisper_vad_default_context_params();'
+if ! grep -q "Clap : un fil" whisper/src/whisper.cpp; then
+  [ "$(grep -cF "$VAD_LIGNE" whisper/src/whisper.cpp)" = 1 ] || { echo "Correctif du détecteur de voix : ligne introuvable"; exit 1; }
+  sed -i "s/$VAD_LIGNE/& vad_ctx_params.n_threads = 1;  \/\/ Clap : un fil/" whisper/src/whisper.cpp
+fi
 # Deux versions sur arm64 : une pour tous les processeurs, une rapide (calcul en demi-précision
 # et produit scalaire 8 bits) pour ceux d'après 2018-2019 ; Clap choisit au lancement.
 WHISPER_X86=()
