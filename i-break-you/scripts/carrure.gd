@@ -22,7 +22,7 @@ const ARMES := [
 	{"court": "Camionnette", "effet": "Énorme : balaie très large", "d": 1.1, "r": 1.3, "v": 0.8, "o": 1},
 	{"court": "Poings", "effet": "Pour le plaisir : rapides et vexants", "d": 1.0, "r": 1.0, "v": 1.25, "o": 0},
 ]
-const FORCE_FINALE := 1.6  ## Dès le niveau 9, une arme dans ces mains-là fait un carnage.
+const FORCE_FINALE := 1.6  ## Quand les poings arrivent, une arme dans ces mains-là fait un carnage.
 
 enum Objets { CASSEROLE, CONE, CUVE, CHAUSSONS, PALMES, BOTTES }
 const OBJETS := [
@@ -34,6 +34,8 @@ const OBJETS := [
 	{"court": "Bottes", "effet": "S'écraser au sol touche deux fois plus large", "d_ou": "4 chatons sauvés"},
 ]
 
+const MAX := 25  ## Points par caractéristique : sur 49 points, il faut donc choisir.
+
 var points := 0
 var stats := [0, 0, 0]
 var tete := -1
@@ -42,7 +44,7 @@ var trouves: Array[int] = []
 
 
 func ajoute(c: int) -> bool:
-	if points <= 0:
+	if points <= 0 or stats[c] >= MAX:
 		return false
 	points -= 1
 	stats[c] += 1
@@ -71,31 +73,36 @@ func porte(o: int) -> void:
 		pieds = -1 if pieds == o else o
 
 
+## Ce que valent les points placés, de 0 à 9.
+func part(c: int) -> float:
+	return 9.0 * stats[c] / MAX
+
+
 func degats() -> float:
-	return 1.0 + 0.12 * stats[C.FORCE]
+	return 1.0 + 0.12 * part(C.FORCE)
 
 
 func protection() -> float:
-	return (1.0 + 0.25 * stats[C.RESISTANCE]) / (0.7 if tete == Objets.CASSEROLE else 1.0)
+	return (1.0 + 0.25 * part(C.RESISTANCE)) / (0.7 if tete == Objets.CASSEROLE else 1.0)
 
 
 func allure() -> float:
-	return (1.0 + 0.06 * stats[C.VITESSE]) * (1.15 if pieds == Objets.PALMES else 1.0)
+	return (1.0 + 0.06 * part(C.VITESSE)) * (1.15 if pieds == Objets.PALMES else 1.0)
 
 
 func cadence() -> float:
-	return 1.0 + 0.05 * stats[C.VITESSE]
+	return 1.0 + 0.05 * part(C.VITESSE)
 
 
 func replique(c: int) -> String:
-	return REPLIQUES[c][clampi((stats[c] - 1) / 3, 0, 2)]
+	return REPLIQUES[c][clampi((stats[c] - 1) / 8, 0, 2)]
 
 
 ## Dimensions du corps, tirées des trois caractéristiques.
 func gabarit() -> Dictionary:
-	var f: float = stats[C.FORCE]
-	var r: float = stats[C.RESISTANCE]
-	var v: float = stats[C.VITESSE]
+	var f := part(C.FORCE)
+	var r := part(C.RESISTANCE)
+	var v := part(C.VITESSE)
 	return {
 		"bras": 1.0 + 0.2 * f, "long": 1.0 + 0.035 * f, "poing": 1.0 + 0.1 * f,
 		"torse": Vector3(1.0 + 0.12 * r, 1.0 + 0.055 * r, 1.0 + 0.11 * r),

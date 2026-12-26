@@ -370,9 +370,9 @@ func _murs(avant: Vector3) -> void:
 		var casse := 0
 		if c.get_collider() and (c.get_collider() as CollisionObject3D).collision_layer & 2:
 			casse = m.blocs_casses
-			m.frappe_zone(c.get_position(), Puissance.RAYONS[niv - 1] * 1.1, h.degats(niv) * 1.6, avant * 0.9)
+			m.frappe_zone(c.get_position(), Puissance.rayon(niv) * 1.1, h.degats(niv) * 1.6, avant * 0.9)
 			casse = m.blocs_casses - casse
-		if casse > 6 and niv >= 6:  # Il est passé au travers.
+		if casse > 6 and Puissance.cran(niv) >= 6.0:  # Il est passé au travers.
 			h.velocity = avant * 0.85
 		else:
 			h.velocity = avant.bounce(n) * 0.45 + Vector3.UP * 2.0

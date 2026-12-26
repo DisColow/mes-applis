@@ -59,7 +59,7 @@ func _process(dt: float) -> void:
 	var e := Puissance.echelle(monde.niveau)
 	_cible = _cible.lerp(h.position + Vector3.UP * 1.9 * e, minf(1.0, dt * (12.0 + 10.0 * allure)))
 	var arriere := Basis.from_euler(Vector3(tangage, lacet, 0)) * Vector3(0, 0, 1)
-	var voulu := 6.4 + 0.62 * monde.niveau + 1.6 * allure
+	var voulu := 6.4 + 0.62 * Puissance.cran(monde.niveau) + 1.6 * allure
 	var q := PhysicsRayQueryParameters3D.create(_cible, _cible + arriere * (voulu + 0.4), 1 | 2)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if not r.is_empty():

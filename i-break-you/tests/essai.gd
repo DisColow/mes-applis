@@ -80,25 +80,25 @@ func logique() -> void:
 			verifie(false, "bâtiment stable au départ : %s %s" % [b.taille, b.position])
 	print("blocs : %d, gains par matériau : %s" % [total, gains])
 	verifie(total > 2500, "le monde a de quoi casser")
-	verifie(int(gains[0]) >= int(Puissance.SEUILS[3]), "le hameau suffit pour la masse suivante")
-	verifie(int(gains[0]) + int(gains[1]) + int(gains[2]) >= int(Puissance.SEUILS[9]), "on peut finir niveau 10 avant le siège")
-	for n in range(1, 9):
+	verifie(int(gains[0]) >= Puissance.seuil(17), "le hameau suffit pour la masse suivante")
+	verifie(int(gains[0]) + int(gains[1]) + int(gains[2]) >= Puissance.seuil(50), "on peut finir niveau 50 avant le siège")
+	for n in range(1, 47):
 		verifie(Puissance.arme(n) != Puissance.Arme.POINGS, "niveau %d : pas encore les poings" % n)
-	verifie(Puissance.arme(9) == Puissance.Arme.POINGS and Puissance.arme(10) == Puissance.Arme.POINGS, "les poings arrivent à la fin")
+	verifie(Puissance.arme(47) == Puissance.Arme.POINGS and Puissance.arme(50) == Puissance.Arme.POINGS, "les poings arrivent à la fin")
 	m.en_jeu = true
-	# Au niveau 1, un coup n'abat pas une maison ; au niveau 10, un seul coup de poing abat une tour.
+	# Au niveau 1, un coup n'abat pas une maison ; au niveau 50, un seul coup de poing abat une tour.
 	var maison := m.batiments[0]
-	m.frappe_zone(maison.position + Vector3(4, 1, 0), Puissance.RAYONS[0], Puissance.DEGATS[0], Vector3.LEFT * 4)
+	m.frappe_zone(maison.position + Vector3(4, 1, 0), Puissance.rayon(1), Puissance.degats(1), Vector3.LEFT * 4)
 	await images(3)
 	verifie(maison.restants > maison.total * 0.85 and maison.restants < maison.total, "niveau 1 : une maison entamée, pas abattue (%d/%d)" % [maison.restants, maison.total])
 	var tour := m.batiments[17]
 	verifie(tour.mats[0] == Batiment.Mat.BETON, "la tour testée est en béton")
 	m.niveau = 1
-	m.frappe_zone(tour.position + Vector3(4, 1, 0), Puissance.RAYONS[0], Puissance.DEGATS[0], Vector3.LEFT * 4)
+	m.frappe_zone(tour.position + Vector3(4, 1, 0), Puissance.rayon(1), Puissance.degats(1), Vector3.LEFT * 4)
 	verifie(tour.restants == tour.total, "niveau 1 : le béton résiste")
-	m.frappe_zone(tour.position + Vector3(3.5, 3, 0), Puissance.RAYONS[9], Puissance.DEGATS[9], Vector3.LEFT * 30)
+	m.frappe_zone(tour.position + Vector3(3.5, 3, 0), Puissance.rayon(50), Puissance.degats(50), Vector3.LEFT * 30)
 	await images(5)
-	verifie(tour.detruit, "niveau 10 : la tour tombe d'un coup de poing (%d/%d)" % [tour.restants, tour.total])
+	verifie(tour.detruit, "niveau 50 : la tour tombe d'un coup de poing (%d/%d)" % [tour.restants, tour.total])
 	# Une tour privée de tout son rez-de-chaussée s'écroule entièrement.
 	var ville := m.batiments[20]
 	for i in ville.total:
@@ -111,8 +111,8 @@ func logique() -> void:
 	# Les pouvoirs ne se rechargent qu'avec l'attaque de base.
 	var h := m.heros
 	h.fige = false
-	m.niveau = 2
-	m.xp = int(Puissance.SEUILS[1])
+	m.niveau = 7
+	m.xp = Puissance.seuil(7)
 	for p in 4:
 		h.pouvoirs.vide(p)
 	verifie(not h.pouvoirs.pret(0, 1) and not h.lance_pouvoir(0), "pouvoir vide : refusé")
@@ -125,34 +125,34 @@ func logique() -> void:
 		await coup()
 		await images(24)
 	h.entree = Vector2.ZERO
-	verifie(h.pouvoirs.pret(0, 2), "le rot est prêt après quelques coups (%.0f/%d)" % [h.pouvoirs.charges[0], Pouvoirs.COUPS[0]])
+	verifie(h.pouvoirs.pret(0, 7), "le rot est prêt après quelques coups (%.0f/%d)" % [h.pouvoirs.charges[0], Pouvoirs.COUPS[0]])
 	verifie(h.pouvoirs.charges[1] == 0.0, "un pouvoir pas encore débloqué ne se charge pas")
 	verifie(h.lance_pouvoir(0) and h.pouvoirs.charges[0] == 0.0, "le rot part et sa jauge se vide")
 	await images(120)
 	verifie(h.pouvoirs.charges[0] == 0.0, "un pouvoir ne se recharge pas lui-même")
-	m.niveau = 8
+	m.niveau = 40
 	for p: int in [1, 2, 3]:
 		h.pouvoirs.remplis(p)
 		verifie(h.lance_pouvoir(p), "%s part" % Pouvoirs.NOMS[p])
 		await images(240)
 		verifie(h._pouvoir == -1, "%s se termine" % Pouvoirs.NOMS[p])
 	# Le sol : seul le coup chargé au niveau maximal l'emporte.
-	m.niveau = 9
+	m.niveau = 45
 	h.position = Vector3(0, 0.1, -60)
 	h.tourne_vers(Vector3.FORWARD)
 	await coup(70)
 	await images(90)
-	verifie(m.sol.creuse_total == 0, "niveau 9 : le sol tient bon")
-	m.niveau = 10
+	verifie(m.sol.creuse_total == 0, "niveau 45 : le sol tient bon")
+	m.niveau = 50
 	h.position = Vector3(0, 0.1, -60)
 	h.tourne_vers(Vector3.FORWARD)
 	await coup()
 	await images(60)
-	verifie(m.sol.creuse_total == 0, "niveau 10, coup normal : le sol tient bon")
+	verifie(m.sol.creuse_total == 0, "niveau 50, coup normal : le sol tient bon")
 	await coup(70)
 	await images(90)
 	print("points creusés : %d, fond à %.1f m" % [m.sol.creuse_total, m.sol.hauteur(0, -90)])
-	verifie(m.sol.creuse_total > 100 and m.sol.hauteur(0, -90) < -3.0, "niveau 10, coup chargé : le sol est emporté")
+	verifie(m.sol.creuse_total > 100 and m.sol.hauteur(0, -90) < -3.0, "niveau 50, coup chargé : le sol est emporté")
 	verifie(m.sol.hauteur(40, -90) == 0.0, "le sol est intact sur les côtés")
 	h.position = Vector3(0, 0.5, -90)
 	await images(60)
@@ -170,7 +170,7 @@ func logique() -> void:
 	await images(6)
 	verifie(b.restants == 0, "sans sol dessous, un bâtiment s'écroule (%d/%d)" % [b.restants, b.total])
 	# Victoire quand les trois antennes sont tombées.
-	m.niveau = 10
+	m.niveau = 50
 	for a in m._antennes:
 		m.frappe_zone(a.position + Vector3(0, 3, 3), 16.0, 500.0, Vector3.FORWARD * 10)
 		await images(4)
@@ -191,7 +191,7 @@ func photo(nom: String) -> void:
 
 func place(x: float, z: float, vers: Vector3, niveau: int) -> void:
 	var m := monde()
-	m.xp = int(Puissance.SEUILS[niveau - 1])
+	m.xp = Puissance.seuil(niveau)
 	m.niveau = niveau
 	m.heros.change_niveau(niveau)
 	m.heros.position = Vector3(x, 0.1, z)
@@ -226,32 +226,34 @@ func captures_menu() -> void:
 
 func captures() -> void:
 	Engine.max_fps = 0
+	RenderingServer.render_loop_enabled = false
 	principal.interface._lance(1)
 	await images(110)
 	await coup()
 	await images(9)
 	await photo("debut")
-	await place(8, -46, Vector3(1, 0, -0.1), 3)
+	await place(8, -46, Vector3(1, 0, -0.1), 12)
 	await coup()
 	await images(16)
 	await photo("masse")
-	await place(6, -88, Vector3(1, 0, 0.3), 5)
+	await place(6, -88, Vector3(1, 0, 0.3), 23)
 	await coup(70)
 	await images(24)
 	await photo("enclume")
-	await place(2, -176, Vector3(1, 0, 0.9), 7)
+	await place(2, -176, Vector3(1, 0, 0.9), 34)
 	await photo("camionnette")
 	await coup(60)
 	await images(75)
 	await photo("effondrement")
-	await place(0, -196, Vector3(-1, 0, 0.55), 10)
-	principal.interface._sur_niveau(9, true)
+	await place(0, -196, Vector3(-1, 0, 0.55), 50)
+	principal.interface._sur_niveau(47, true)
 	await images(35)
 	await photo("poings")
 	await images(200)
 	await coup(70)
 	await images(40)
 	await photo("cataclysme")
+	RenderingServer.render_loop_enabled = true
 
 
 ## Image carrée pour l'icône de l'appli.
@@ -294,7 +296,7 @@ func captures_pouvoirs() -> void:
 	RenderingServer.render_loop_enabled = false
 	principal.interface._lance(1)
 	await images(60)
-	await place(0, -150, Vector3(0, 0, -1), 10)
+	await place(0, -150, Vector3(0, 0, -1), 50)
 	m.camera.lacet = 0.12
 	m.camera.tangage = -0.32
 	await coup(70)
@@ -305,10 +307,10 @@ func captures_pouvoirs() -> void:
 	await images(10)
 	await photo("tranchee")
 	for p: int in [0, 2, 3]:
-		await place(-22, -112, Vector3(0, 0, 1), 8)
+		await place(-22, -112, Vector3(0, 0, 1), 40)
 		m.heros.pouvoirs.remplis(p)
 		m.heros.pouvoirs.vide(1)
-		m.heros.pouvoirs.recharge(5, 8)
+		m.heros.pouvoirs.recharge(5, 40)
 		m.heros.lance_pouvoir(p)
 		await images([30, 34, 48][p if p == 0 else p - 1])
 		await photo("pouvoir-" + ["rot", "", "toupie", "plat"][p])
@@ -337,13 +339,13 @@ func parcours() -> void:
 		var mieux := 1e9
 		for o: Objet in m.objets:
 			var d := o.position.distance_to(h.position)
-			if m.niveau <= 2 and not o._parti and o.fragile and d < mieux:
+			if m.niveau <= 7 and not o._parti and o.fragile and d < mieux:
 				mieux = d
 				cible = o.position
 		for b in m.batiments:
 			if b.detruit:
 				continue
-			var d: float = b.position.distance_to(h.position) + float(Batiment.PV[b.mats[0]]) * 6.0 / Puissance.DEGATS[m.niveau - 1] + (400.0 if b.mats[0] == 3 and m.niveau < 9 else 0.0)
+			var d: float = b.position.distance_to(h.position) + float(Batiment.PV[b.mats[0]]) * 6.0 / Puissance.degats(m.niveau) + (400.0 if b.mats[0] == 3 and m.niveau < 45 else 0.0)
 			if d < mieux:
 				mieux = d
 				cible = _bloc_bas(b, h.position)
@@ -567,7 +569,7 @@ func machine() -> void:
 	verifie(x.etat == Machine.Etat.NOYAU, "le noyau sort de la carcasse")
 
 	var tirage := 100
-	for niveau in [3, 3, 3, 10]:
+	for niveau in [12, 12, 12, 50]:
 		await principal._recommencer()
 		await images(5)
 		m = monde()
@@ -576,8 +578,8 @@ func machine() -> void:
 		tirage += 1
 		principal.interface._lance(0)
 		await images(60)
-		if niveau > 3:
-			m.xp = Puissance.SEUILS[niveau - 1]
+		if niveau > 12:
+			m.xp = Puissance.seuil(niveau)
 			m.niveau = niveau
 			m.heros.change_niveau(niveau)
 		var siestes := 0
@@ -605,7 +607,7 @@ func machine() -> void:
 		m.heros.bouton_frappe = false
 		print("  niveau %d : %.0f s, %d siestes, %d pièces arrachées à la main, niveau final %d, états %s" % [niveau, x.temps, siestes, arrachees, m.niveau, vus.keys()])
 		verifie(x.vaincue, "niveau %d : le robot démonte la machine jusqu'au bout" % niveau)
-		if niveau == 3:
+		if niveau == 12:
 			verifie(arrachees >= 2, "des pièces ont été arrachées à la main")
 			await images(260)
 			verifie(principal.interface._popup != null, "l'écran de fin s'affiche")
@@ -822,7 +824,7 @@ func planche() -> void:
 	var pl := h.planche
 	m.sans_arret = true
 	m.en_jeu = true
-	m.niveau = 3
+	m.niveau = 12
 	for e: Ennemi in m.ennemis.duplicate():
 		m.retire_ennemi(e)
 	# Le relief : jamais sous zéro, raccordé au hameau, route sans marche.
@@ -1057,19 +1059,19 @@ func carrure() -> void:
 	m.en_jeu = true
 	h.fige = false
 	verifie(not c.ajoute(0), "pas de point au départ")
-	m.gagne_xp(int(Puissance.SEUILS[3]))
-	verifie(m.niveau == 4 and c.points == 3, "un point par niveau, même en montant de plusieurs d'un coup")
-	var base := [h.degats(4), c.protection(), c.allure()]
+	m.gagne_xp(Puissance.seuil(18))
+	verifie(m.niveau == 18 and c.points == 17, "un point par niveau, même en montant de plusieurs d'un coup")
+	var base := [h.degats(18), c.protection(), c.allure()]
 	var bras := h._biceps[0].scale.x
 	var torse := h._torse.scale.x
 	var cuisse := h._cuisses[0].scale.x
-	for k in 3:
-		c.ajoute(k)
+	for k in 15:
+		c.ajoute(k % 3)
 	h.sculpte()
 	await images(90)
-	verifie(h.degats(4) > base[0] and c.protection() > base[1] and c.allure() > base[2], "chaque point sert à quelque chose")
+	verifie(h.degats(18) > base[0] and c.protection() > base[1] and c.allure() > base[2], "chaque point sert à quelque chose")
 	verifie(h._biceps[0].scale.x > bras + 0.1 and h._torse.scale.x > torse + 0.1 and h._cuisses[0].scale.x > cuisse + 0.1, "et chaque point se voit")
-	for s: Array in [[9, 0, 0], [0, 9, 0], [0, 0, 9], [3, 3, 3]]:
+	for s: Array in [[25, 0, 0], [0, 25, 0], [0, 0, 25], [17, 16, 16]]:
 		_repartis(s[0], s[1], s[2])
 		await images(90)
 		var pied: float = h._hanche - 0.55 * h._gab.jambe
@@ -1079,22 +1081,22 @@ func carrure() -> void:
 	h.vie = 100.0
 	h.blesse(20.0)
 	var perdu := 100.0 - h.vie
-	_repartis(0, 9, 0)
+	_repartis(0, 25, 0)
 	h.vie = 100.0
 	h.blesse(20.0)
 	verifie(100.0 - h.vie < perdu * 0.4, "torse énorme : %.1f points perdus au lieu de %.1f" % [100.0 - h.vie, perdu])
 	# Les armes : jamais avant leur niveau, toujours utilisables après.
 	for a in 5:
-		verifie(Puissance.deblocage(a) == [1, 3, 5, 7, 9][a], "%s au niveau %d" % [Carrure.ARMES[a].court, Puissance.deblocage(a)])
-	_repartis(9, 0, 0)
-	m.niveau = 10
-	h.change_niveau(10)
-	verifie(h._arme_actuelle == Puissance.Arme.POINGS, "niveau 10 : les poings arrivent")
-	var poings := h.degats(10, true) * h.rayon(10, true) * float(Carrure.ARMES[4].v)
+		verifie(Puissance.deblocage(a) == [1, 12, 23, 34, 47][a], "%s au niveau %d" % [Carrure.ARMES[a].court, Puissance.deblocage(a)])
+	_repartis(25, 0, 0)
+	m.niveau = 50
+	h.change_niveau(50)
+	verifie(h._arme_actuelle == Puissance.Arme.POINGS, "niveau 50 : les poings arrivent")
+	var poings := h.degats(50, true) * h.rayon(50, true) * float(Carrure.ARMES[4].v)
 	for a in 4:
 		h.equipe(a)
-		var arme: float = h.degats(10, true) * h.rayon(10, true) * float(Carrure.ARMES[a].v)
-		verifie(arme > poings, "niveau 10 : %s fait plus de dégâts que les poings (x %.1f)" % [Carrure.ARMES[a].court, arme / poings])
+		var arme: float = h.degats(50, true) * h.rayon(50, true) * float(Carrure.ARMES[a].v)
+		verifie(arme > poings, "niveau 50 : %s fait plus de dégâts que les poings (x %.1f)" % [Carrure.ARMES[a].court, arme / poings])
 	h.position = Vector3(0, 0.1, -60)
 	h.tourne_vers(Vector3.FORWARD)
 	m.machine.position = Vector3(50, 0, -300)
@@ -1103,12 +1105,12 @@ func carrure() -> void:
 	await coup(90)
 	await images(90)
 	verifie(m.sol.creuse_total > 100, "une arme aussi peut emporter le sol (%d points)" % m.sol.creuse_total)
-	m.niveau = 7
-	h.change_niveau(7)
+	m.niveau = 34
+	h.change_niveau(34)
 	h.equipe(Puissance.Arme.MAILLET)
-	h.change_niveau(8)
+	h.change_niveau(40)
 	verifie(h._arme_actuelle == Puissance.Arme.MAILLET, "monter de niveau garde l'arme choisie")
-	h.change_niveau(9)
+	h.change_niveau(47)
 	verifie(h._arme_actuelle == Puissance.Arme.POINGS, "sauf si une nouvelle arrive")
 	# Équipement.
 	verifie(c.trouves.is_empty(), "aucun objet au départ")
@@ -1129,6 +1131,22 @@ func carrure() -> void:
 	principal.interface.fiche()
 	await images(60)
 	verifie(get_tree().paused and principal.interface._popup != null, "la fiche s'ouvre en pause")
+	_repartis(24, 0, 0)
+	c.points = 12
+	var essai := Button.new()
+	essai.toggle_mode = true
+	add_child(essai)
+	essai.button_pressed = true
+	principal.interface._tient(essai, func() -> void: c.ajoute(1))
+	await images(90)
+	essai.button_pressed = false
+	await images(20)
+	var places: int = c.stats[1]
+	await images(30)
+	verifie(places > 3 and c.stats[1] == places, "rester appuyé place plusieurs points, relâcher arrête (%d)" % places)
+	essai.queue_free()
+	c.points = 5
+	verifie(c.ajoute(0) and not c.ajoute(0) and c.stats[0] == Carrure.MAX and c.points == 4, "25 points au plus par muscle, sans en perdre")
 	principal.interface._ferme_fiche()
 	await images(60)
 	verifie(not get_tree().paused and principal.interface._hud.visible, "et le jeu reprend")
@@ -1138,18 +1156,18 @@ func captures_carrure() -> void:
 	RenderingServer.render_loop_enabled = false
 	var m := monde()
 	var h := m.heros
-	principal.interface._lance(5)
+	principal.interface._lance(23)
 	await images(90)
 	m.en_jeu = true
-	await place(0, 4, Vector3(0, 0, -1), 5)
+	await place(0, 4, Vector3(0, 0, -1), 23)
 	await images(120)
 	await photo("cartes")
-	m.niveau = 10
-	h.change_niveau(10)
+	m.niveau = 50
+	h.change_niveau(50)
 	for o in 6:
 		h.carrure.trouve(o)
 	var n := 0
-	for s: Array in [[9, 0, 0, 4, -1, -1], [0, 9, 0, 1, 0, 5], [0, 0, 9, 2, 1, 3], [3, 3, 3, 3, 2, 4]]:
+	for s: Array in [[25, 12, 12, 4, -1, -1], [12, 25, 12, 1, 0, 5], [12, 12, 25, 2, 1, 3], [17, 16, 16, 3, 2, 4]]:
 		_repartis(s[0], s[1], s[2])
 		h.equipe(s[3])
 		h.carrure.tete = s[4]
@@ -1162,9 +1180,9 @@ func captures_carrure() -> void:
 		principal.interface._ferme_fiche()
 		await images(60)
 		n += 1
-	_repartis(9, 0, 0)
+	_repartis(25, 0, 0)
 	h.equipe(Puissance.Arme.ENCLUME)
-	await place(2, -176, Vector3(1, 0, 0.9), 10)
+	await place(2, -176, Vector3(1, 0, 0.9), 50)
 	h.equipe(Puissance.Arme.ENCLUME)
 	await images(60)
 	await coup(60)

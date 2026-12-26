@@ -374,7 +374,7 @@ func encaisse(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) 
 	reveille()
 	_secoue = 0.3
 	Jeu.son("ting", -8.0, 0.8)
-	# Un coup normal vise une seule pièce ; un coup de niveau 7 ou plus emporte tout ce qu'il touche.
+	# Un coup normal vise une seule pièce ; un coup très large emporte tout ce qu'il touche.
 	for p: Partie in (touchees if rayon > 3.4 else [mieux] as Array[Partie]):
 		var force := degats * (1.6 if p.cle == "trompe" and etat == Etat.ASPIRE else 1.0)
 		p.pv -= force
@@ -491,7 +491,7 @@ func reveille() -> void:
 		return
 	active = true
 	# Plus le héros est fort, plus elle est solide, mais bien moins vite que lui.
-	var f := pow(maxf(1.0, Puissance.DEGATS[monde.niveau - 1] / 2.8), 0.45)
+	var f := pow(maxf(1.0, Puissance.degats(monde.niveau) / 2.8), 0.45)
 	if temps == 0.0:
 		for p in parties:
 			p.pv *= f

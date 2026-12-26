@@ -7,7 +7,7 @@ enum P { ROT, BOULE, TOUPIE, PLAT }
 
 const NOMS := ["Rot tonitruant", "Coup de boule", "Toupie", "Plat du ventre"]
 const COURTS := ["ROT", "BOULE", "TOUPIE", "PLAT"]
-const NIVEAUX := [2, 4, 6, 8]
+const NIVEAUX := [5, 17, 28, 39]
 const COUPS := [6, 8, 11, 15]  ## Points à gagner pour recharger.
 const COULEURS := [Color(0.55, 0.8, 0.3), Color(1.0, 0.6, 0.2), Color(0.7, 0.5, 0.95), Color(0.95, 0.45, 0.6)]
 const REPLIQUES := ["Pardon.", "Tête pleine de rien. Très solide.", "Moi tourner. Monde tourner.", "Moi nager ?"]

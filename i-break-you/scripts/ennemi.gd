@@ -180,11 +180,11 @@ func _physics_process(dt: float) -> void:
 		return
 	velocity.y -= 24.0 * dt
 	var but := Vector3.ZERO
-	var peur := monde.niveau >= 8 and type != Type.CHAR
+	var peur := Puissance.cran(monde.niveau) >= 8.0 and type != Type.CHAR
 	if dist < 34.0 and h.sieste <= 0.0 and not h.fige:
 		if not _alerte:
 			_alerte = true
-			dit((CRIS_PEUR if monde.niveau >= 6 else CRIS_ALERTE).pick_random())
+			dit((CRIS_PEUR if Puissance.cran(monde.niveau) >= 6.0 else CRIS_ALERTE).pick_random())
 		var u := d / maxf(dist, 0.01)
 		_modele.rotation.y = lerp_angle(_modele.rotation.y, atan2(-u.x, -u.z), minf(1.0, dt * 6.0))
 		if peur and dist < 16.0:

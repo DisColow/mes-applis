@@ -187,7 +187,7 @@ func _construit_menu() -> void:
 	v.add_child(_bouton("Jouer", JAUNE, func() -> void: _lance(1), 674.0))
 	for paire: Array in [
 		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
-		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau 10)", ROUGE, func() -> void: _lance(10))],
+		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
 		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages), _bouton("Mesurer mon téléphone", Color(0.6, 0.85, 0.5), _explique_mesure)]]:
 		var rang := HBoxContainer.new()
 		rang.add_theme_constant_override("separation", 14)
@@ -429,27 +429,29 @@ func _popup_fiche() -> void:
 	stats.add_theme_constant_override("v_separation", 4)
 	for k in 3:
 		var nom := _ligne(Carrure.NOMS[k], 26)
-		nom.custom_minimum_size.x = 150
+		nom.custom_minimum_size.x = 185
 		nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		stats.add_child(nom)
 		var j := Control.new()
 		j.custom_minimum_size = Vector2(340, 54)
 		j.draw.connect(func() -> void:
-			for i in 9:
-				var r := Rect2(i * 37, 11, 32, 32)
-				j.draw_style_box(_boite_ronde(ENCRE, 9), r)
-				j.draw_style_box(_boite_ronde(Carrure.COULEURS[k] if i < c.stats[k] else Color(0.8, 0.77, 0.72), 7), r.grow(-4)))
+			j.draw_style_box(_boite_ronde(ENCRE, 10), Rect2(0, 11, 332, 32))
+			for i in Carrure.MAX:
+				j.draw_style_box(_boite_ronde(Carrure.COULEURS[k] if i < c.stats[k] else Color(0.8, 0.77, 0.72), 3), Rect2(5 + i * 13, 16, 10, 22)))
 		stats.add_child(j)
-		var b := _petit("+", Carrure.COULEURS[k], 84, func() -> void:
+		var ajoute := func() -> void:
 			if c.ajoute(k):
 				h.sculpte()
-				Jeu.son("pret", -2.0, 0.8 + 0.06 * c.stats[k])
+				Jeu.son("pret", -2.0, 0.8 + 0.06 * c.part(k))
 				detail.text = c.replique(k)
-				maj.call())
+				maj.call()
+		var b := _petit("+", Carrure.COULEURS[k], 84, ajoute)
+		b.button_down.connect(func() -> void: _tient(b, ajoute))
 		b.add_theme_font_size_override("font_size", 32)
 		stats.add_child(b)
 		majs.append(func() -> void:
-			b.disabled = c.points == 0
+			b.disabled = c.points == 0 or c.stats[k] >= Carrure.MAX
+			nom.text = "%s %d" % [Carrure.NOMS[k], c.stats[k]]
 			j.queue_redraw())
 	majs.append(func() -> void:
 		reste.text = "Prochain niveau, prochain muscle." if c.points == 0 else ("1 point de muscle à placer" if c.points == 1 else "%d points de muscle à placer" % c.points))
@@ -459,7 +461,7 @@ func _popup_fiche() -> void:
 		var ouvert := monde.niveau >= Puissance.deblocage(a)
 		var b := _petit(Carrure.ARMES[a].court if ouvert else "Niv. %d" % Puissance.deblocage(a), CREME, 117, func() -> void:
 			h.equipe(a)
-			detail.text = Carrure.ARMES[a].effet + ("" if monde.niveau < 9 or a == Puissance.Arme.POINGS else ". À ton niveau : carnage")
+			detail.text = Carrure.ARMES[a].effet + ("" if monde.niveau < Puissance.deblocage(Puissance.Arme.POINGS) or a == Puissance.Arme.POINGS else ". À ton niveau : carnage")
 			Jeu.son("vent", -2.0)
 			maj.call())
 		b.disabled = not ouvert
@@ -489,6 +491,17 @@ func _popup_fiche() -> void:
 	pied.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	detail.text = "Touche une arme ou un objet pour l'essayer."
 	_ouvre_popup("LE COSTAUD", [reste, stats, armes, objets, detail, pied], CREME, 0.42, 0.0)
+
+
+## Un appui long répète l'action de plus en plus vite.
+func _tient(b: Button, action: Callable) -> void:
+	var attente := 0.4
+	while true:
+		await get_tree().create_timer(attente).timeout
+		if not is_instance_valid(b) or b.disabled or not b.button_pressed:
+			return
+		action.call()
+		attente = maxf(0.05, minf(attente, 0.2) * 0.85)
 
 
 func _petit(texte: String, coul: Color, largeur: float, action: Callable) -> Button:
@@ -536,7 +549,7 @@ func _touche_carte(p: Vector2) -> bool:
 			if c.ajoute(k):
 				_carte_prise[k] = 1.0
 				monde.heros.sculpte()
-				Jeu.son("pret", -2.0, 0.8 + 0.06 * c.stats[k])
+				Jeu.son("pret", -2.0, 0.8 + 0.06 * c.part(k))
 				monde.destruction.texte(monde.heros.position + Vector3.UP * 4.0, c.replique(k), Carrure.COULEURS[k], 0.9)
 			return true
 	return false
@@ -703,10 +716,13 @@ func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
 			nouvelle_arme = true  # Laisse le temps de lire.
 	if Puissance.arme(n) != Puissance.arme(maxi(1, n - 1)):
 		sous = "%s\n« %s »" % [Puissance.NOMS_ARMES[a], Puissance.REPLIQUES[a]]
-	_montre_banniere("NIVEAU %d !" % n, sous, 2.6 if nouvelle_arme else 1.4)
+	if nouvelle_arme or Puissance.grand_niveau(n):
+		_montre_banniere("NIVEAU %d !" % n, sous, 2.6)
+	else:  # Il y en a cinquante : les niveaux ordinaires passent vite et en petit.
+		_montre_banniere("NIVEAU %d" % n, sous, 0.9, 0.6)
 
 
-func _montre_banniere(titre: String, sous: String, duree: float) -> void:
+func _montre_banniere(titre: String, sous: String, duree: float, taille := 1.0) -> void:
 	if is_instance_valid(_banniere):
 		_banniere.queue_free()
 	var c := VBoxContainer.new()
@@ -719,7 +735,7 @@ func _montre_banniere(titre: String, sous: String, duree: float) -> void:
 		var l := Label.new()
 		l.text = x[0]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_texte(l, x[1], x[2], x[3])
+		_texte(l, int(x[1] * lerpf(taille, 1.0, 0.0 if x[3] else 0.4)), x[2], x[3])
 		c.add_child(l)
 	_hud.add_child(c)
 	await get_tree().process_frame
@@ -1068,8 +1084,8 @@ func _fraction_xp() -> float:
 	var n := monde.niveau
 	if n >= Puissance.MAX:
 		return 1.0
-	var a: int = Puissance.SEUILS[n - 1]
-	var b: int = Puissance.SEUILS[n]
+	var a: int = Puissance.seuil(n)
+	var b: int = Puissance.seuil(n + 1)
 	return clampf(float(monde.xp - a) / (b - a), 0, 1)
 
 

@@ -61,7 +61,7 @@ func _physics_process(dt: float) -> void:
 				_explose(r.position)
 			elif r.collider == monde.heros:
 				monde.heros.blesse(4.0)
-				if monde.niveau >= 4:  # Les balles rebondissent sur lui.
+				if Puissance.cran(monde.niveau) >= 4.0:  # Les balles rebondissent sur lui.
 					Jeu.son("ting", -14.0)
 					p.vit = (r.normal + Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1))).normalized() * 24.0
 					p.ricochet = true

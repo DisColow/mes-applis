@@ -1,23 +1,31 @@
 class_name Puissance
 extends RefCounted
-## La montée en puissance : dix niveaux, de « tape des caisses » à « efface un quartier ».
-## Les poings nus n'arrivent qu'aux deux derniers niveaux, et les armes restent disponibles à côté.
+## La montée en puissance : cinquante niveaux, de « tape des caisses » à « efface un quartier ».
+## Les poings nus n'arrivent qu'à la toute fin, et les armes restent disponibles à côté.
+## L'équilibre se règle sur dix crans ; les niveaux glissent en douceur d'un cran au suivant.
 
-const MAX := 10
+const MAX := 50
+const CRANS := 10
 const SEUILS := [0, 70, 220, 500, 1100, 2000, 3300, 5000, 7200, 9000]
-const TITRES := [
-	"Chatouilleur de caisses", "Terreur des clôtures", "Allergique aux murs", "Rénovateur brutal",
-	"Permis de démolir", "Petit séisme", "Gros séisme", "Fin de l'immobilier",
-	"Plus besoin d'outils", "Cataclysme en slip",
-]
 const DEGATS := [1.6, 2.0, 2.8, 4.0, 6.0, 9.0, 13.0, 18.0, 32.0, 60.0]
 const RAYONS := [1.3, 1.5, 1.8, 2.1, 2.5, 3.0, 3.6, 4.2, 5.4, 7.5]
 const ONDES := [0, 0, 0, 0, 0, 0, 1, 2, 3, 5]  ## Nombre de pas de l'onde de choc droit devant.
 const IMPULSIONS := [5.0, 6.0, 7.5, 9.0, 11.0, 13.0, 16.0, 19.0, 26.0, 38.0]
+const TITRES := [
+	"Chatouilleur de caisses", "Ennemi des cartons", "Fâché avec les planches", "Cauchemar des boîtes aux lettres", "Rot de compétition",
+	"Bricoleur à l'envers", "Terreur des clôtures", "Démonteur de cabanes", "Anti-meubles", "Portes ? Quelles portes ?",
+	"Maison ouverte à tous", "Allergique aux murs", "Expert en courants d'air", "Voisin difficile", "Briseur de briques",
+	"Aération gratuite", "Tête dure officielle", "Rénovateur brutal", "Architecte repenti", "Déménageur sans camion",
+	"Gravats artisanaux", "Façade ? Finie.", "Permis de démolir", "Assurance résiliée", "Maçon à rebours",
+	"Trois étages en moins", "Poussière ambulante", "Tornade en slip", "Petit séisme", "Voisinage évacué",
+	"Le béton a peur", "Séisme de quartier", "Vibrations suspectes", "Gros séisme", "Conduit sans permis",
+	"Urbaniste sauvage", "Tour ? Tas.", "Magnitude slip", "Plongeur sur parking", "Fin de l'immobilier",
+	"Cité à refaire", "Effaceur de rues", "Plan cadastral obsolète", "Météorite amicale", "Alerte nationale",
+	"Dernier étage : zéro", "Plus besoin d'outils", "Les cartes sont fausses", "Presque trop costaud", "Cataclysme en slip",
+]
 
 enum Arme { MAILLET, MASSE, ENCLUME, CAMIONNETTE, POINGS }
-const ARMES := [Arme.MAILLET, Arme.MAILLET, Arme.MASSE, Arme.MASSE, Arme.ENCLUME, Arme.ENCLUME,
-	Arme.CAMIONNETTE, Arme.CAMIONNETTE, Arme.POINGS, Arme.POINGS]
+const DEBLOCAGES := [1, 12, 23, 34, 47]  ## Premier niveau de chaque arme.
 const NOMS_ARMES := ["Le maillet de pépé", "Une masse de chantier", "Une enclume sur un poteau",
 	"Une camionnette sur un lampadaire", "SES POINGS"]
 const REPLIQUES := ["Moi taper. Monde sauvé.", "Plus gros marteau = plus gros gentil.",
@@ -29,25 +37,66 @@ const REPLIQUES := ["Moi taper. Monde sauvé.", "Plus gros marteau = plus gros g
 const PAS_TRANCHEE := 9
 
 
+## Où en est ce niveau sur les dix crans de réglage : de 1.0 à 10.0.
+static func cran(n: int) -> float:
+	return 1.0 + (CRANS - 1.0) * (n - 1) / (MAX - 1.0)
+
+
+static func _entre(table: Array, n: int) -> float:
+	var c := cran(n) - 1.0
+	var i := mini(int(c), CRANS - 2)
+	return lerpf(table[i], table[i + 1], c - i)
+
+
+## Points à gagner pour atteindre ce niveau.
+static func seuil(n: int) -> int:
+	return roundi(_entre(SEUILS, n))
+
+
+static func degats(n: int) -> float:
+	return _entre(DEGATS, n)
+
+
+static func rayon(n: int) -> float:
+	return _entre(RAYONS, n)
+
+
+static func impulsion(n: int) -> float:
+	return _entre(IMPULSIONS, n)
+
+
+static func ondes(n: int) -> int:
+	return int(_entre(ONDES, n) + 0.01)
+
+
 static func niveau(xp: int) -> int:
 	var n := 1
-	while n < MAX and xp >= int(SEUILS[n]):
+	while n < MAX and xp >= seuil(n + 1):
 		n += 1
 	return n
 
 
 ## Premier niveau où l'arme est disponible.
 static func deblocage(a: int) -> int:
-	return ARMES.find(a) + 1
+	return DEBLOCAGES[a]
 
 
 static func arme(n: int) -> Arme:
-	return ARMES[n - 1]
+	var a := Arme.MAILLET
+	for k in DEBLOCAGES.size():
+		if n >= int(DEBLOCAGES[k]):
+			a = k as Arme
+	return a
+
+
+## Vrai aux niveaux qui apportent une arme ou un pouvoir : on les fête en grand.
+static func grand_niveau(n: int) -> bool:
+	return n in DEBLOCAGES or n in Pouvoirs.NIVEAUX or n == MAX
 
 
 static func echelle(n: int) -> float:
-	return 1.0 + 0.045 * (n - 1)
+	return 1.0 + 0.045 * (cran(n) - 1.0)
 
 
 static func poings(n: int) -> float:
-	return 1.0 + 0.03 * (n - 1) + (0.35 if n >= 9 else 0.0)
+	return 1.0 + 0.03 * (cran(n) - 1.0) + (0.35 if arme(n) == Arme.POINGS else 0.0)

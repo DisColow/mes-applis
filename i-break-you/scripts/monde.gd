@@ -30,6 +30,8 @@ var batiments: Array[Batiment] = []
 var ennemis: Array[Ennemi] = []
 var objets: Array[Objet] = []
 var objets_partis: Array[Objet] = []
+const NIVEAU_MACHINE := 12  ## Avec la masse de chantier.
+const NIVEAU_SIEGE := 45
 var niveau := 1
 var xp := 0
 var blocs_casses := 0
@@ -389,7 +391,7 @@ func commence(niveau_depart := 1) -> void:
 	en_jeu = true
 	camera.debut()
 	if niveau_depart > 1:
-		xp = Puissance.SEUILS[niveau_depart - 1]
+		xp = Puissance.seuil(niveau_depart)
 		niveau = niveau_depart
 		heros.carrure.points = niveau - 1
 		if niveau == Puissance.MAX:  # Le mode Cataclysme donne aussi toute la garde-robe.
@@ -410,7 +412,7 @@ func commence_rencontre() -> void:
 		if e.position.z > -95.0:
 			retire_ennemi(e)
 	heros.position = Vector3(0, 0.1, -30)
-	commence(3)
+	commence(NIVEAU_MACHINE)
 
 
 ## Toute l'armée de NORMA, dans la plaine, contre un seul héros au sommet de sa forme.
@@ -435,7 +437,7 @@ func commence_armee() -> void:
 ## Commence sur la planche, à l'entrée de la plaine.
 func commence_planche() -> void:
 	heros.position = Vector3(104, hauteur(104, Plaine.PASSAGE) + 0.7, Plaine.PASSAGE)
-	commence(3)
+	commence(NIVEAU_MACHINE)
 	heros.tourne_vers(Vector3.RIGHT)
 	camera.lacet = -PI / 2
 	heros.monte_descend()
@@ -533,8 +535,8 @@ func _maj_objectif() -> void:
 	if armee:
 		objectif_change.emit("Renvoie-les tous chez eux")
 		return
-	var t := "Casse tout pour devenir costaud (niveau 3)"
-	if niveau >= 3 or _antennes[0].detruit:
+	var t := "Casse tout pour devenir costaud (niveau %d)" % NIVEAU_MACHINE
+	if niveau >= NIVEAU_MACHINE or _antennes[0].detruit:
 		for a in _antennes:
 			if not a.detruit:
 				cible = a
@@ -548,8 +550,8 @@ func _maj_objectif() -> void:
 			t = "Démonte le Tamanorme, pièce par pièce"
 		else:
 			t = "Démolis %s" % cible.nom
-		if cible == _antennes[2] and niveau < 9:
-			t += " (reviens plus costaud : niveau 9)"
+		if cible == _antennes[2] and niveau < NIVEAU_SIEGE:
+			t += " (reviens plus costaud : niveau %d)" % NIVEAU_SIEGE
 	if t != _objectif:
 		_objectif = t
 		objectif_change.emit(t)
@@ -608,16 +610,16 @@ func _envoie_renfort() -> void:
 	for e in ennemis:
 		if not e.vole and e.position.distance_to(heros.position) < 50.0:
 			proches += 1
-	var but := 2 + niveau / 2
+	var but := 2 + int(Puissance.cran(niveau) / 2.0)
 	for k in mini(2, but - proches):
 		var a := randf() * TAU
 		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(11, 18)
 		p.x = clampf(p.x, -BORD_X + 4, BORD_X - 4)
 		p.y = 26.0
 		var t := 0
-		if niveau >= 5 and randf() < 0.35:
+		if Puissance.cran(niveau) >= 5.0 and randf() < 0.35:
 			t = 1
-		if niveau >= 7 and randf() < 0.2:
+		if Puissance.cran(niveau) >= 7.0 and randf() < 0.2:
 			t = 2
 		ajoute_ennemi(p, t)
 

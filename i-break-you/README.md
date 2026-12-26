@@ -49,15 +49,16 @@ haut et bas pour le gaz et le frein, Maj pour le turbo, U pour l'améliorer, C p
 
 ### La montée en puissance
 
-Tout ce qu'on casse rend plus fort. Les poings nus n'arrivent qu'à la fin.
+Tout ce qu'on casse rend plus fort, sur **50 niveaux**. Les poings nus n'arrivent qu'à la toute fin. Un niveau
+ordinaire passe vite, avec un petit titre ; une arme ou un pouvoir s'annonce en grand.
 
 | Niveaux | Arme | Ce qu'elle casse |
 |---|---|---|
-| 1 et 2 | Le maillet de pépé | caisses, clôtures, maisons en bois |
-| 3 et 4 | Une masse de chantier | arbres, voitures, brique |
-| 5 et 6 | Une enclume sur un poteau | brique d'un coup, béton avec patience |
-| 7 et 8 | Une camionnette sur un lampadaire | tours en béton, avec une onde de choc |
-| 9 et 10 | **Ses poings** | tout, y compris l'acier et le quartier derrière |
+| 1 à 11 | Le maillet de pépé | caisses, clôtures, maisons en bois |
+| 12 à 22 | Une masse de chantier | arbres, voitures, brique |
+| 23 à 33 | Une enclume sur un poteau | brique d'un coup, béton avec patience |
+| 34 à 46 | Une camionnette sur un lampadaire | tours en béton, avec une onde de choc |
+| 47 à 50 | **Ses poings** | tout, y compris l'acier et le quartier derrière |
 
 Une arme débloquée le reste, et sa force suit le niveau : on en change quand on veut dans la fiche du héros.
 
@@ -69,27 +70,27 @@ Une arme débloquée le reste, et sa force suit le niveau : on en change quand o
 | Camionnette | balaie très large, avec une onde de choc en plus |
 | Poings | rapides et vexants : c'est surtout pour le plaisir |
 
-À partir du niveau 9, une arme fait 60 % de dégâts en plus et porte plus loin : entre ces mains-là, elle
+À partir du niveau 47, une arme fait 60 % de dégâts en plus et porte plus loin : entre ces mains-là, elle
 fait plus de carnage que les poings.
 
-![Une enclume au niveau 10](docs/carnage.png)
+![Une enclume au niveau 50](docs/carnage.png)
 
-Au niveau 10, un **coup chargé** emporte aussi le sol : une tranchée s'ouvre sur 80 m environ, des plaques
+Au niveau 50, un **coup chargé** emporte aussi le sol : une tranchée s'ouvre sur 80 m environ, des plaques
 de terre volent, les bâtiments au-dessus du trou s'écroulent et les nuages s'écartent. On peut descendre
 dans la tranchée et en ressortir à pied.
 
 ### Les muscles
 
-Chaque niveau donne un point à placer. Trois cartes apparaissent en haut de l'écran, sans arrêter la
-partie ; on peut aussi les garder pour plus tard et les placer dans la fiche. Le corps change à chaque point.
+Chaque niveau donne un point à placer, avec 25 points au plus par caractéristique : sur 49, il faut choisir. Trois cartes apparaissent en haut de l'écran, sans arrêter la
+partie ; on peut aussi les garder pour plus tard et les placer dans la fiche, où rester appuyé sur + en place plusieurs. Le corps change à chaque point.
 
 ![Les cartes](docs/cartes.png)
 
-| Caractéristique | Par point | Sur le corps |
+| Caractéristique | À 25 points | Sur le corps |
 |---|---|---|
-| **Force** | 12 % de dégâts en plus, coups un peu plus larges | bras et poings énormes |
-| **Résistance** | encaisse mieux : à 9 points, il perd trois fois moins de vie | torse énorme |
-| **Vitesse** | court 6 % plus vite, tape 5 % plus vite, saute un peu plus haut | cuisses absurdes |
+| **Force** | dégâts doublés, coups plus larges | bras et poings énormes |
+| **Résistance** | perd trois fois moins de vie | torse énorme |
+| **Vitesse** | court 54 % plus vite, tape 45 % plus vite, saute un peu plus haut | cuisses absurdes |
 
 | Tout en cuisses | Un peu de tout |
 |---|---|
@@ -117,10 +118,10 @@ on le débloque. Pendant un pouvoir, le héros ne craint rien.
 
 | Pouvoir | Niveau | Recharge | Effet |
 |---|---|---|---|
-| **Rot tonitruant** | 2 | 6 | un cône de vent vert qui souffle tout devant lui |
-| **Coup de boule** | 4 | 8 | il fonce tête la première, à travers les murs |
-| **Toupie** | 6 | 11 | il tourne deux secondes, arme tendue, en se déplaçant |
-| **Plat du ventre** | 8 | 15 | il saute très haut et s'écrase ; au niveau 10, il laisse un cratère |
+| **Rot tonitruant** | 5 | 6 | un cône de vent vert qui souffle tout devant lui |
+| **Coup de boule** | 17 | 8 | il fonce tête la première, à travers les murs |
+| **Toupie** | 28 | 11 | il tourne deux secondes, arme tendue, en se déplaçant |
+| **Plat du ventre** | 39 | 15 | il saute très haut et s'écrase ; au niveau 50, il laisse un cratère |
 
 | Rot | Toupie | Plat du ventre |
 |---|---|---|
@@ -148,7 +149,7 @@ avant le virage et laisser glisser.
   des choses et en glissant sur les tuyaux rouges et blancs (il suffit de retomber dessus).
 - **CASSER**, plus petit, marche aussi en roulant. Les pouvoirs attendent qu'il redescende.
 - Caisses, clôtures, bottes de foin et employés s'envolent sans ralentir la planche. Un arbre part aussi,
-  mais coûte plus de la moitié de la vitesse. Les rochers, eux, ne cassent pas. À partir du niveau 6, on peut
+  mais coûte plus de la moitié de la vitesse. Les rochers, eux, ne cassent pas. À partir du niveau 29, on peut
   traverser un bâtiment.
 
 | Défi | Où | Argent | Or |
@@ -195,12 +196,12 @@ proche. Au clavier : A et F pour changer de pièce, V pour lâcher.
 
 Bon à savoir : sauter évite le piétinement ; une charge dans une maison l'assomme ; taper la trompe
 pendant qu'il aspire fait plus mal ; lui faire avaler une de ses pièces, encore plus. Quand il n'a plus
-rien, son noyau s'enfuit : un seul coup suffit, et sa batterie faiblit. À partir du niveau 7, les pièces
-partent toutes seules, et au niveau 10 il ne dure que quelques secondes.
+rien, son noyau s'enfuit : un seul coup suffit, et sa batterie faiblit. Avec la camionnette, les pièces
+partent toutes seules, et au niveau 50 il ne dure que quelques secondes.
 
 ### L'armée géante
 
-Le bouton **Armée géante** du menu met le héros, au niveau 10, face à toute l'armée de NORMA dans la
+Le bouton **Armée géante** du menu met le héros, au niveau 50, face à toute l'armée de NORMA dans la
 Grande Plaine : 20 régiments de 120 employés, chacun derrière l'étendard de son service, et 6 chars.
 
 - Un coup chargé en envoie des centaines ; courir dans les rangs, à pied ou sur la planche, suffit aussi.
@@ -212,7 +213,7 @@ Grande Plaine : 20 régiments de 120 employés, chacun derrière l'étendard de 
 
 ### Le but
 
-Devenir niveau 3, démonter le Tamanorme, puis abattre l'antenne du village, celle de la ville, et le siège de NORMA. Une
+Devenir niveau 12, démonter le Tamanorme, puis abattre l'antenne du village, celle de la ville, et le siège de NORMA. Une
 flèche jaune montre la prochaine cible. Des chatons attendent sur certains toits : quand le bâtiment
 tombe, ils descendent en ombrelle, et c'est compté.
 
@@ -283,7 +284,7 @@ code : aucun modèle 3D importé.
 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
-| `puissance.gd` | les dix niveaux, les armes et leur force : c'est ici qu'on règle l'équilibre |
+| `puissance.gd` | les cinquante niveaux, réglés sur dix crans, les armes et leur force : c'est ici qu'on règle l'équilibre |
 | `carrure.gd` | les muscles, le caractère des armes, l'équipement et leurs effets |
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
