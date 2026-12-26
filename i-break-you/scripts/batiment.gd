@@ -35,6 +35,7 @@ var vivants := PackedByteArray()
 var _place := PackedInt32Array()  ## Rang du bloc dans le MultiMesh de sa forme.
 var _vitre := PackedInt32Array()
 var _vitres: Array[Transform3D] = []
+var details := {}  ## Indice du bloc -> ses pièces rapportées (voir Details).
 var _teintes := PackedColorArray()  ## Couleur de chaque vitre ; marron pour la porte d'une petite maison.
 var _multi: Array[MultiMesh] = []
 var _corps: RID
@@ -317,6 +318,8 @@ func _retire(i: int) -> void:
 	_multi[genres[i]].set_instance_transform(_place[i], nul)
 	if _vitre[i] >= 0:
 		_multi[Genre.VITRE].set_instance_transform(_vitre[i], nul)
+	if details.has(i):
+		monde.details.detache(self, i)
 	PhysicsServer3D.body_set_shape_disabled(_corps, i, true)
 	if not _a_verifier:
 		_a_verifier = true

@@ -9,6 +9,8 @@ extends Node
 ##   roulade   vérifie l'esquive, son temps de recharge et son bouton ;
 ##   captures-roulade  refait ses images ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
+##   details   vérifie que les détails des maisons s'arrachent, tombent et restent dans le budget de débris ;
+##   captures-maisons  photographie la rue du village et ses détails ;
 ##   captures-chute  photographie une tour qui s'écroule ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
 ##   captures-carrure  refait leurs images ;
@@ -62,6 +64,8 @@ func _ready() -> void:
 		"roulade": await roulade()
 		"captures-roulade": await captures_roulade()
 		"captures-panneaux": await captures_panneaux()
+		"details": await details()
+		"captures-maisons": await captures_maisons()
 		"captures-chute": await captures_chute()
 		"dialogue": await dialogue()
 		"captures-dialogue": await captures_dialogue()
@@ -703,6 +707,126 @@ func captures_roulade() -> void:
 		if k == 1:
 			await photo("roulade")
 	h.entree = Vector2.ZERO
+
+
+func _compte(b: Batiment, etat: int) -> int:
+	return monde().details.pieces.filter(func(p: Details.Detail) -> bool: return p.batiment == b and p.etat == etat).size()
+
+
+func details() -> void:
+	var m := monde()
+	var d := m.destruction
+	m.sans_arret = true
+	m.en_jeu = true
+	m.heros.position = Vector3(0, 0.1, -60)
+	var tout := m.details.pieces
+	print("pièces : %d" % tout.size())
+	for sorte in Details.NOMS.size():
+		verifie(tout.any(func(p: Details.Detail) -> bool: return p.sorte == sorte), "il y a au moins une pièce : " + Details.NOMS[sorte])
+	verifie(tout.all(func(p: Details.Detail) -> bool: return p.batiment.vivants[p.bloc] == 1), "chaque pièce tient à un bloc")
+	# Un petit coup de maillet arrache la boîte aux lettres, pas le mur.
+	var a := m.batiments[6]
+	var boite: Details.Detail = tout.filter(func(p: Details.Detail) -> bool: return p.batiment == a and p.sorte == Details.Sorte.BOITE)[0]
+	m.frappe_zone(boite.boite.get_center(), Puissance.rayon(1), Puissance.degats(1), Vector3(0, 0, -5))
+	verifie(boite.etat == Details.Etat.VOLE, "niveau 1 : la boîte aux lettres s'arrache")
+	verifie(a.restants == a.total, "niveau 1 : le mur de brique tient")
+	await images(2)
+	var volees := tout.filter(func(p: Details.Detail) -> bool: return p.etat == Details.Etat.VOLE).size()
+	verifie(d._pieces.size() == volees and d.actifs >= volees, "les pièces qui volent comptent dans les débris (%d)" % volees)
+	# Un bloc qui casse libère ce qu'il portait.
+	var volet: Details.Detail = tout.filter(func(p: Details.Detail) -> bool: return p.batiment == a and p.sorte == Details.Sorte.VOLET)[0]
+	a._retire(volet.bloc)
+	await images(2)
+	verifie(volet.etat == Details.Etat.VOLE, "le volet part avec son bloc")
+	# Une maison qui s'écroule emporte ses pièces, qui sautent en touchant le sol.
+	var b := m.batiments[7]
+	var avant := _compte(b, Details.Etat.POSE)
+	for i in b.total:
+		if b.cases[i].y == 0:
+			b._retire(i)
+	await images(3)
+	verifie(b.restants == 0 and _compte(b, Details.Etat.POSE) == 0, "toute la maison tombe")
+	var tombent := _compte(b, Details.Etat.TOMBE)
+	verifie(tombent > avant / 2, "les pièces tombent avec elle (%d sur %d)" % [tombent, avant])
+	var pire := 0
+	for k in 300:
+		await images(1)
+		pire = maxi(pire, d.actifs)
+	verifie(_compte(b, Details.Etat.TOMBE) == 0, "aucune pièce ne reste en l'air")
+	# Toute la rue d'un coup : le plafond de débris tient.
+	for x: Batiment in m.batiments.slice(6, 14):
+		m.frappe_zone(x.position + Vector3(0, 3, 0), 9.0, 900.0, Vector3(0, 0, -20))
+		await images(4)
+		pire = maxi(pire, d.actifs)
+	verifie(pire <= d.nombre(), "jamais plus de débris que le réglage (%d sur %d)" % [pire, d.nombre()])
+	d.dimensionne(60)
+	verifie(d._pieces.is_empty(), "changer le réglage de débris range les pièces")
+	for k in 40:
+		d.debris(Vector3(0, 3, -60), Color.WHITE, Vector3.ZERO)
+	await images(480)
+	verifie(tout.all(func(p: Details.Detail) -> bool: return p.etat == Details.Etat.PARTI or p.etat == Details.Etat.POSE), "les pièces au sol finissent par disparaître")
+	verifie(range(d.nombre()).all(func(i: int) -> bool: return d._forme(i).size == d._tailles[i]), "les débris reprennent leur forme")
+
+
+## La rue du village, vue de la rue puis de près.
+func captures_maisons() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	principal.interface.visible = false
+	m.machine.visible = false
+	m.machine.set_physics_process(false)
+	for o: Objet in m.objets:  # Le panneau du village cacherait la première maison.
+		if o.has_meta("panneau"):
+			o.visible = false
+	m.heros.position = Vector3(1.5, 0.1, -70)
+	m.heros.tourne_vers(Vector3.FORWARD)
+	m.camera.set_process(false)
+	m.camera.fov = 60.0
+	for vue: Array in [["rue", Vector3(1, 5.5, -58), Vector3(0, 3.2, -90)], ["maison", Vector3(-3.5, 3.6, -66), Vector3(-12.5, 3.2, -80)],
+			["maison-droite", Vector3(3.0, 5.0, -66), Vector3(13, 4.0, -80)], ["rue-fond", Vector3(-1, 4.5, -101), Vector3(6, 3.4, -124)]]:
+		m.camera.position = vue[1]
+		m.camera.look_at(vue[2])
+		await images(3)
+		var cout := PackedInt64Array()
+		RenderingServer.render_loop_enabled = true
+		for avec in [false, true]:
+			m.details.visible = avec
+			await images(3)
+			await RenderingServer.frame_post_draw
+			for info in [RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME, RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME]:
+				cout.append(RenderingServer.get_rendering_info(info))
+		RenderingServer.render_loop_enabled = false
+		print("%s, sans puis avec les détails : %d et %d triangles, %d et %d appels" % [vue[0], cout[0], cout[2], cout[1], cout[3]])
+		await photo("maisons-" + vue[0])
+	# Un coup de masse dans la façade, puis la maison voisine s'écroule.
+	m.sans_arret = true
+	var a := m.batiments[7]
+	m.camera.position = Vector3(4.5, 3.2, -64)
+	m.camera.look_at(Vector3(13, 3.2, -78))
+	m.heros.position = Vector3(12, 0.1, -72.5)
+	m.heros.tourne_vers(Vector3.FORWARD)
+	await images(10)
+	m.frappe_zone(a.position + Vector3(-1, 2.6, 5.0), 3.2, 8.0, Vector3(-3, 3, 9))
+	for k in 3:
+		await images(9)
+		await photo("/tmp/arrache%d" % k)
+		if k == 1:
+			await photo("maisons-arrache")
+	await images(60)
+	for i in a.total:
+		if a.cases[i].y <= 1 and a.cases[i].x <= 2:
+			a._retire(i)
+	a._elan = Vector3(-6, 0, 3)
+	for k in 5:
+		await images(18)
+		await photo("/tmp/croule%d" % k)
+		if k == 2:
+			await photo("maisons-croule")
 
 
 ## Une tour qui s'écroule, image par image.
