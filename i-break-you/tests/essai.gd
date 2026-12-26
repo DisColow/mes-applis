@@ -8,6 +8,8 @@ extends Node
 ##   captures-zones  refait leurs images ;
 ##   roulade   vérifie l'esquive, son temps de recharge et son bouton ;
 ##   captures-roulade  refait ses images ;
+##   fauche    vérifie le coup horizontal, la bascule et les seuils de Force ;
+##   captures-fauche  refait ses images ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
 ##   captures-chute  photographie une tour qui s'écroule ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
@@ -61,6 +63,8 @@ func _ready() -> void:
 		"captures-zones": await captures_zones()
 		"roulade": await roulade()
 		"captures-roulade": await captures_roulade()
+		"fauche": await fauche()
+		"captures-fauche": await captures_fauche()
 		"captures-panneaux": await captures_panneaux()
 		"captures-chute": await captures_chute()
 		"dialogue": await dialogue()
@@ -647,6 +651,154 @@ func roulade() -> void:
 	await images(2)
 	_doigt(principal.interface._pos_roulade(), false)
 	verifie(h._roule >= 0.0, "le bouton déclenche la roulade")
+
+
+## Donne un coup horizontal et attend l'impact.
+func _fauche_ici(sens := 1) -> void:
+	var h := monde().heros
+	h.fauche_sens = sens
+	await coup()
+	await images(40)
+	h.fauche_sens = 0
+
+
+func _devant(b: Batiment, niveau: int) -> void:
+	var h := monde().heros
+	monde().niveau = niveau
+	h.change_niveau(niveau)
+	h.position = b.position + Vector3(0, 0.1, b.taille.z * Batiment.T * 0.5 + 1.6)
+	h.velocity = Vector3.ZERO
+	h.tourne_vers(Vector3.FORWARD)
+	await images(20)
+
+
+func fauche() -> void:
+	var m := monde()
+	var h := m.heros
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	h.fige = false
+	m.en_jeu = false
+	for o: Objet in m.objets.duplicate():
+		m.objets.erase(o)
+		o.queue_free()
+	# Une maison en bois au niveau 1 : plusieurs coups, en avançant, et elle vient vers lui.
+	var maison := m.batiments[0]
+	await _devant(maison, 1)
+	var coups := 0
+	while not maison.souche and coups < 12:
+		h.position = maison.position + Vector3([0.0, -2.6, 2.6][coups % 3], 0.1, 5.4 if coups < 3 else 3.4)
+		h.tourne_vers(Vector3.FORWARD)
+		await images(5)
+		await _fauche_ici(1 if coups % 2 else -1)
+		coups += 1
+	verifie(maison.souche and coups >= 2 and coups <= 8, "niveau 1 : une maison en bois fauchée en %d coups" % coups)
+	verifie(maison._elan.z > 1.0, "elle bascule du côté entaillé, vers lui")
+	verifie(maison.restants > 0 and maison.non_soutenus().is_empty(), "il reste une souche (%d blocs)" % maison.restants)
+	verifie(not m.destruction.morceaux.is_empty(), "le reste tombe d'un seul morceau")
+	var mo: Morceau = m.destruction.morceaux[0]
+	var depart := mo.position
+	await images(45)
+	verifie(not is_instance_valid(mo) or mo.position.z > depart.z + 0.5, "et part bien de ce côté")
+	await images(400)
+	verifie(m.destruction.morceaux.is_empty() and h.vie == 100.0, "tout a fini par éclater, sans blesser le héros")
+	# Les seuils : loin en dessous, un coup ne suffit pas ; au seuil, un seul suffit.
+	for essai: Array in [[1, 0], [8, 1], [17, 2], [28, 3]]:
+		var b := m.batiments[essai[0]]
+		var niv := 1
+		while h.force(niv) < Puissance.FORCES[essai[1]]:
+			niv += 1
+		verifie(b.mats[0] == essai[1], "matière %d" % essai[1])
+		var faible := 1
+		while h.force(faible + 1) < Puissance.FORCES[essai[1]] * 0.6:
+			faible += 1
+		if faible > 1:
+			await _devant(b, faible)
+			h.equipe(Puissance.Arme.MAILLET)
+			var fait := h.force(faible)
+			await _fauche_ici()
+			verifie(not b.souche, "Force %d : %s tient encore" % [fait, Puissance.MATIERES[essai[1]]])
+		await _devant(b, niv)
+		h.equipe(Puissance.Arme.MAILLET)
+		await _fauche_ici()
+		verifie(b.souche, "Force %d, niveau %d : %s fauché d'un coup (%s)" % [h.force(niv), niv, Puissance.MATIERES[essai[1]], b.taille])
+		await images(420)
+		verifie(b.detruit, "et le bâtiment compte comme détruit")
+	# Contre les employés : tout ce qui est devant, rien derrière.
+	h.position = Vector3(0, 0.1, 0)
+	h.tourne_vers(Vector3.FORWARD)
+	m.niveau = 12
+	h.change_niveau(12)
+	for p: Vector3 in [Vector3(-2, 0.1, -1.5), Vector3(0, 0.1, -3), Vector3(2, 0.1, -1.5), Vector3(0, 0.1, 3)]:
+		m.ajoute_ennemi(p, Ennemi.Type.FUSIL)
+		m.ennemis[-1].set_physics_process(false)
+	await images(3)
+	var tous := m.ennemis.duplicate()
+	h._fauche = 1
+	h._impact(12)
+	verifie(tous[0].vole and tous[1].vole and tous[2].vole and not tous[3].vole, "il balaie les trois de devant, pas celui de derrière")
+	# Au doigt, dans une vraie partie : glisser choisit, revenir annule.
+	principal.interface._lance(1)
+	await images(120)
+	h = monde().heros
+	var f: Vector2 = principal.interface._pos_frappe()
+	_doigt(f, true)
+	_glisse(f + Vector2(60, 5))
+	verifie(h.fauche_sens == 1, "glisser à droite prépare le coup horizontal")
+	_glisse(f + Vector2(5, 0))
+	verifie(h.fauche_sens == 0, "revenir au centre l'annule")
+	_glisse(f + Vector2(-60, 0))
+	await images(3)
+	_doigt(f + Vector2(-60, 0), false)
+	await images(2)
+	verifie(h._fauche == -1 and h._frappe >= 0.0, "relâcher à gauche fauche vers la gauche")
+	await images(60)
+	_doigt(f, true)
+	await images(3)
+	_doigt(f, false)
+	await images(2)
+	verifie(h._fauche == 0 and h._frappe >= 0.0, "un simple appui reste vertical")
+
+
+func _glisse(p: Vector2) -> void:
+	var t := InputEventScreenDrag.new()
+	t.index = 3
+	t.position = p
+	principal.interface._input(t)
+
+
+func captures_fauche() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	var b := m.batiments[17]
+	await place(b.position.x, b.position.z + 7.5, Vector3(0, 0, -1), 38)
+	h.carrure.points = 0
+	_repartis(20, 9, 8)
+	h.equipe(Puissance.Arme.ENCLUME)
+	m.camera.lacet = 0.5
+	m.camera.tangage = -0.12
+	await images(170)
+	var f: Vector2 = principal.interface._pos_frappe()
+	_doigt(f, true)
+	_glisse(f + Vector2(60, 0))
+	await images(40)
+	await photo("fauche-charge")
+	_doigt(f + Vector2(60, 0), false)
+	for k in 14:
+		await images(6 if k < 5 else 14)
+		await photo("/tmp/fauche%02d" % k)
+		if k == 6:
+			await photo("fauche")
 
 
 func captures_panneaux() -> void:

@@ -61,6 +61,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- combat
       - name: Roulade
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- roulade
+      - name: Essai du coup horizontal
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- fauche
       - name: Zones d'effet
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- zones
       - name: Un robot balaie l'armée géante

@@ -38,6 +38,11 @@ var _voisins: Array[Batiment] = []
 var _ecrases := PackedInt32Array()
 var _attente := 0  ## Pas avant le prochain nuage et le prochain bruit.
 var _fendu := false
+var _souche: Batiment  ## Fauché : ce qui reste planté, qu'il ne peut pas heurter.
+var _pivote := false  ## Il tourne encore autour de sa charnière.
+var _charniere := Vector3.ZERO
+var _levier := Vector3.ZERO  ## De la charnière au centre du morceau.
+var _descend := false
 
 
 ## elan : direction du coup qui l'a fait tomber. Le pan part de ce côté-là, comme un arbre.
@@ -62,6 +67,28 @@ func prepare(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 		elan = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
 	axe = Vector3.UP.cross(elan.normalized())
 	tour = randf_range(0.14, 0.26)
+
+
+## Bascule autour d'un point du monde, comme un arbre, au lieu de tomber sur lui-même.
+func pivote_sur(b: Batiment, charniere: Vector3, sans_appui: bool) -> void:
+	_souche = b
+	_pivote = true
+	_charniere = charniere
+	_descend = sans_appui
+	_levier = position - charniere
+	tour = 0.3
+
+
+func _bascule_sur_pivot(dt: float) -> void:
+	tour = minf(tour + 1.5 * GRAVITE / maxf(_haut, 5.0) * maxf(sin(_penche), 0.12) * dt, 2.0)
+	_penche += tour * dt
+	basis = (Basis(axe, tour * dt) * basis).orthonormalized()
+	_levier = _levier.rotated(axe, tour * dt)
+	if _descend:
+		_charniere.y = maxf(monde.hauteur(_charniere.x, _charniere.z), _charniere.y - 5.0 * dt)
+	position = _charniere + _levier
+	vitesse = axe.cross(_levier) * tour
+	_pivote = _penche < 1.25
 
 
 func _ready() -> void:
@@ -114,18 +141,14 @@ func _physics_process(dt: float) -> void:
 	_pas += 1
 	_appui -= dt
 	_attente -= 1
-	vitesse.y -= GRAVITE * dt
-	if _appui > 0.0:  # Posé sur ses propres gravats, il bascule de plus en plus vite.
-		vitesse.y = maxf(vitesse.y, FREIN)
-		tour += 26.0 / maxf(_haut, 5.0) * maxf(sin(_penche), 0.16) * dt
-	tour = minf(tour, 1.7)
-	_penche += tour * dt
-	basis = (Basis(axe, tour * dt) * basis).orthonormalized()
-	position += vitesse * dt
+	if _pivote:
+		_bascule_sur_pivot(dt)
+	else:
+		_tombe(dt)
 	if _pas % 10 == 1:
 		_voisins.clear()
 		for b in monde.batiments:
-			if b.restants > 0 and b.boite_englobante().grow(_rayon).has_point(position):
+			if b != _souche and b.restants > 0 and b.boite_englobante().grow(_rayon).has_point(position):
 				_voisins.append(b)
 	_ecrases.clear()
 	_heurte()
@@ -142,8 +165,19 @@ func _physics_process(dt: float) -> void:
 		if not _ecrases.is_empty():
 			_ecrase()
 		monde.destruction.morceau_fini(self)
-	elif not _fendu and restants > CASSE_MIN and _haut > 7.0 and (_penche > 0.3 or age > 0.9):
+	elif not _fendu and restants > CASSE_MIN and _haut > 7.0 and (_penche > 0.95 if _souche else (_penche > 0.3 or age > 0.9)):
 		_fend()
+
+
+func _tombe(dt: float) -> void:
+	vitesse.y -= GRAVITE * dt
+	if _appui > 0.0:  # Posé sur ses propres gravats, il bascule de plus en plus vite.
+		vitesse.y = maxf(vitesse.y, FREIN)
+		tour += 26.0 / maxf(_haut, 5.0) * maxf(sin(_penche), 0.16) * dt
+	tour = minf(tour, 1.7)
+	_penche += tour * dt
+	basis = (Basis(axe, tour * dt) * basis).orthonormalized()
+	position += vitesse * dt
 
 
 func _touche_sol() -> void:
@@ -173,6 +207,8 @@ func _heurte() -> void:
 			vivants[_curseur] = 0
 			_ecrases.append(_curseur)
 			vitesse *= 0.975
+			if _pivote:
+				tour *= 0.985
 			break
 
 
@@ -257,6 +293,7 @@ func _fend() -> void:
 	haut.axe = axe.rotated(Vector3.UP, randf_range(-0.35, 0.35))
 	haut.tour = tour * 1.3 + 0.15
 	haut._penche = _penche
+	haut._souche = _souche
 	haut.age = 0.2
 	haut._fendu = pris.size() < CASSE_MIN * 2
 	monde.destruction.poussiere(position + basis * Vector3(0, milieu, 0), 3.0, couleurs[pris[0]].lightened(0.35))
