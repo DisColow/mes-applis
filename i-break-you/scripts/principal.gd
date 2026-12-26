@@ -3,6 +3,7 @@ extends Node
 
 var monde: Monde
 var interface: Interface
+var banc: Banc
 
 
 func _ready() -> void:
@@ -13,6 +14,7 @@ func _ready() -> void:
 	add_child(interface)
 	interface.jouer.connect(_jouer)
 	interface.recommencer.connect(_recommencer)
+	interface.mesurer.connect(_mesurer)
 	interface.branche(monde)
 	interface.montre_menu()
 	var args := OS.get_cmdline_user_args()
@@ -33,7 +35,20 @@ func _jouer(niveau: int) -> void:
 	monde.commence(niveau)
 
 
+func _mesurer() -> void:
+	banc = Banc.new()
+	banc.monde = monde
+	banc.interface = interface
+	banc.termine.connect(interface.montre_mesures)
+	banc.interrompu.connect(interface.mesure_interrompue)
+	add_child(banc)
+	move_child(banc, interface.get_index())
+
+
 func _recommencer() -> void:
+	if banc:
+		banc.queue_free()
+		banc = null
 	get_tree().paused = false
 	monde.queue_free()
 	await monde.tree_exited
@@ -44,6 +59,9 @@ func _recommencer() -> void:
 
 func _notification(quoi: int) -> void:
 	if quoi == NOTIFICATION_APPLICATION_PAUSED or quoi == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if banc:
+			banc.interromps()
+			return
 		if interface and monde and monde.en_jeu and not monde.heros.fige:
 			interface.pause()
 

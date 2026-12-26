@@ -32,6 +32,17 @@ ecrit("tir", grave(bruit(.12), .5) * np.exp(-t(.12) * 45), .5)
 ecrit("roquette", grave(bruit(.6), .2) * np.exp(-t(.6) * 5), .6)
 ecrit("saut", glisse(.18, 180, 420) * np.exp(-t(.18) * 8), .4)
 ecrit("clic", glisse(.07, 700, 1100) * np.exp(-t(.07) * 40), .5)
+f = 78 + 22 * np.sin(2 * np.pi * 3.1 * t(1.1)) - 25 * t(1.1)      # Le rot
+p = 2 * np.pi * np.cumsum(f) / F
+x = np.sign(np.sin(p)) * (1 + .7 * np.sin(2 * np.pi * 27 * t(1.1))) + .8 * grave(bruit(1.1), .2)
+ecrit("rot", grave(x, .12) * np.minimum(1, t(1.1) * 30) * np.exp(-t(1.1) * 1.6), .9)
+x = grave(bruit(2.4), .1) * (1 + np.sin(2 * np.pi * np.cumsum(np.interp(t(2.4), [0, 1, 2.4], [3, 8, 4])) / F))
+ecrit("toupie", x * np.minimum(1, (2.4 - t(2.4)) * 2), .6)
+x = np.zeros(int(F * .5))
+for i, n in enumerate([784, 1175]):
+    a = int(i * .1 * F); s = t(.35); x[a:a + len(s)] += np.sin(2 * np.pi * n * s) * np.exp(-s * 10)
+ecrit("pret", x, .5)
+ecrit("arrache", glisse(2.6, 70, 18) * np.exp(-t(2.6) * 1.3) + 1.6 * grave(bruit(2.6), .035) * np.exp(-t(2.6) * 1.2) + .4 * grave(bruit(2.6), .2) * np.exp(-t(2.6) * 3))
 f = 620 + 330 * np.sin(np.pi * t(.5) / .5)
 p = 2 * np.pi * np.cumsum(f) / F
 ecrit("miaou", (np.sin(p) + .5 * np.sin(2 * p) + .3 * np.sin(3 * p)) * np.sin(np.pi * t(.5) / .5), .6)

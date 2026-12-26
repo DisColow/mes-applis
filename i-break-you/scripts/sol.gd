@@ -102,9 +102,11 @@ func _herbe(x: float, z: float) -> Color:
 
 
 func _surface(x: float, z: float) -> Color:
+	# La route se décide case par case, sinon son bord serait en dents de scie.
+	var i := Vector2(X0 + (floorf((x - X0) / PAS) + 0.5) * PAS, Z0 - (floorf((Z0 - z) / PAS) + 0.5) * PAS)
 	var c := _herbe(x, z)
 	for r in _routes:
-		if r.r.size.x > 1.0 and r.r.has_point(Vector2(x, z)):
+		if r.r.size.x > 1.0 and r.r.has_point(i):
 			c = r.c
 	return c
 

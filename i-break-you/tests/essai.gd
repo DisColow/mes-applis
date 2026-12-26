@@ -1,8 +1,9 @@
 extends Node
 ## Essais du jeu, lancés avec :  godot --path . -- <mode>
 ##   logique   vérifie la solidité des bâtiments, l'effondrement et la progression ;
-##   captures  joue tout seul et enregistre des images dans docs/ ;
-##   parcours  un robot joue la partie du début à la fin.
+##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
+##   parcours  un robot joue la partie du début à la fin ;
+##   banc      déroule le banc d'essai en accéléré, et refait ses images si l'écran est disponible.
 
 var principal: Node
 var mode := ""
@@ -19,7 +20,9 @@ func _ready() -> void:
 	match mode:
 		"logique": await logique()
 		"captures": await captures()
+		"captures-pouvoirs": await captures_pouvoirs()
 		"parcours": await parcours()
+		"banc": await banc()
 		"icone": await icone()
 	print("ÉCHECS : %d" % _echecs)
 	get_tree().paused = false
@@ -43,6 +46,7 @@ func monde() -> Monde:
 
 func logique() -> void:
 	var m := monde()
+	m.sans_arret = true
 	var total := 0
 	var gains := {}
 	for b in m.batiments:
@@ -83,6 +87,64 @@ func logique() -> void:
 	verifie(ville.restants == 0, "sans rez-de-chaussée, tout s'écroule")
 	await images(240)
 	verifie(m.destruction._nb_morceaux == 0, "tous les pans ont fini par éclater (%d restants)" % m.destruction._nb_morceaux)
+	# Les pouvoirs ne se rechargent qu'avec l'attaque de base.
+	var h := m.heros
+	h.fige = false
+	m.niveau = 2
+	m.xp = int(Puissance.SEUILS[1])
+	for p in 4:
+		h.pouvoirs.vide(p)
+	verifie(not h.pouvoirs.pret(0, 1) and not h.lance_pouvoir(0), "pouvoir vide : refusé")
+	h.position = m.batiments[7].position + Vector3(5.4, 0.1, 0)  # Maison en brique : elle résiste à quelques coups.
+	h.tourne_vers(Vector3.LEFT)
+	await images(2)
+	for k in 7:
+		await coup()
+		await images(24)
+	verifie(h.pouvoirs.pret(0, 2), "le rot est prêt après quelques coups (%.0f/%d)" % [h.pouvoirs.charges[0], Pouvoirs.COUPS[0]])
+	verifie(h.pouvoirs.charges[1] == 0.0, "un pouvoir pas encore débloqué ne se charge pas")
+	verifie(h.lance_pouvoir(0) and h.pouvoirs.charges[0] == 0.0, "le rot part et sa jauge se vide")
+	await images(120)
+	verifie(h.pouvoirs.charges[0] == 0.0, "un pouvoir ne se recharge pas lui-même")
+	m.niveau = 8
+	for p: int in [1, 2, 3]:
+		h.pouvoirs.remplis(p)
+		verifie(h.lance_pouvoir(p), "%s part" % Pouvoirs.NOMS[p])
+		await images(240)
+		verifie(h._pouvoir == -1, "%s se termine" % Pouvoirs.NOMS[p])
+	# Le sol : seul le coup chargé au niveau maximal l'emporte.
+	m.niveau = 9
+	h.position = Vector3(0, 0.1, -60)
+	h.tourne_vers(Vector3.FORWARD)
+	await coup(70)
+	await images(90)
+	verifie(m.sol.creuse_total == 0, "niveau 9 : le sol tient bon")
+	m.niveau = 10
+	h.position = Vector3(0, 0.1, -60)
+	h.tourne_vers(Vector3.FORWARD)
+	await coup()
+	await images(60)
+	verifie(m.sol.creuse_total == 0, "niveau 10, coup normal : le sol tient bon")
+	await coup(70)
+	await images(90)
+	print("points creusés : %d, fond à %.1f m" % [m.sol.creuse_total, m.sol.hauteur(0, -90)])
+	verifie(m.sol.creuse_total > 100 and m.sol.hauteur(0, -90) < -3.0, "niveau 10, coup chargé : le sol est emporté")
+	verifie(m.sol.hauteur(40, -90) == 0.0, "le sol est intact sur les côtés")
+	h.position = Vector3(0, 0.5, -90)
+	await images(60)
+	verifie(h.position.y < -2.5 and h.position.y > -8.0, "le héros descend dans la tranchée (%.1f m)" % h.position.y)
+	h.entree = Vector2(1, 0)
+	m.camera.lacet = 0.0
+	await images(150)
+	h.entree = Vector2.ZERO
+	verifie(h.position.y > -0.5, "et il en ressort à pied (%.1f m)" % h.position.y)
+	h.fige = true
+	# Un bâtiment dont on retire le sol s'écroule.
+	var b := m.batiments[24]
+	verifie(b.restants == b.total, "bâtiment témoin intact")
+	m.arrache_sol(b.position, 14.0, 5.0, Vector3.ZERO)
+	await images(6)
+	verifie(b.restants == 0, "sans sol dessous, un bâtiment s'écroule (%d/%d)" % [b.restants, b.total])
 	# Victoire quand les trois antennes sont tombées.
 	m.niveau = 10
 	for a in m._antennes:
@@ -99,7 +161,7 @@ func photo(nom: String) -> void:
 
 func place(x: float, z: float, vers: Vector3, niveau: int) -> void:
 	var m := monde()
-	m.xp = maxi(m.xp, int(Puissance.SEUILS[niveau - 1]))
+	m.xp = int(Puissance.SEUILS[niveau - 1])
 	m.niveau = niveau
 	m.heros.change_niveau(niveau)
 	m.heros.position = Vector3(x, 0.1, z)
@@ -192,6 +254,31 @@ func _bloc_bas(b: Batiment, de: Vector3) -> Vector3:
 	return r
 
 
+func captures_pouvoirs() -> void:
+	var m := monde()
+	principal.interface._lance(1)
+	await images(60)
+	await place(0, -150, Vector3(0, 0, -1), 10)
+	m.camera.lacet = 0.12
+	m.camera.tangage = -0.32
+	await coup(70)
+	await images(30)
+	await photo("sol-arrache")
+	await images(150)
+	m.camera.tangage = -0.5
+	await images(10)
+	await photo("tranchee")
+	for p: int in [0, 2, 3]:
+		await place(-22, -112, Vector3(0, 0, 1), 8)
+		m.heros.pouvoirs.remplis(p)
+		m.heros.pouvoirs.vide(1)
+		m.heros.pouvoirs.recharge(5, 8)
+		m.heros.lance_pouvoir(p)
+		await images([30, 34, 48][p if p == 0 else p - 1])
+		await photo("pouvoir-" + ["rot", "", "toupie", "plat"][p])
+		await images(60)
+
+
 ## Le robot va au bâtiment intact le plus proche, tape, recommence.
 func parcours() -> void:
 	principal.interface._lance(1)
@@ -205,6 +292,7 @@ func parcours() -> void:
 	var i := 0
 	var pire := 0.0
 	var lents := 0
+	var lances := 0
 	var horloge := Time.get_ticks_usec()
 	while not m.fini and i < 60 * 60 * minutes:
 		i += 1
@@ -237,7 +325,13 @@ func parcours() -> void:
 			h.entree = Vector2(u.z, -u.x)
 			if bloque > 33:
 				bloque = 0
-		h.bouton_frappe = i % 26 < 5
+		# Coup simple, puis de temps en temps un coup chargé ; un pouvoir dès qu'il est prêt.
+		h.bouton_frappe = i % 26 < 5 or i % 260 < 60
+		if i % 40 == 0:
+			for p in 4:
+				if h.lance_pouvoir(p):
+					lances += 1
+					break
 		if i % 3600 == 0:
 			print("  %.0f s : xp %d, héros %s, vers %s" % [m.temps, m.xp, h.position.round(), cible.round()])
 		if m.niveau != dernier:
@@ -251,5 +345,56 @@ func parcours() -> void:
 			lents += 1
 	print("calcul : pire image %.0f ms, %d images de plus de 16 ms sur %d" % [pire, lents, i])
 	h.entree = Vector2.ZERO
+	print("pouvoirs lancés : %d, sol creusé : %d points" % [lances, m.sol.creuse_total])
+	verifie(lances >= 5, "les pouvoirs reviennent assez souvent")
 	print("fin à %.0f s, niveau %d, %d blocs, %d envolés, chatons %d/%d" % [m.temps, m.niveau, m.blocs_casses, m.ennemis_envoles, m.chats_sauves, m.chats_total])
 	verifie(m.fini, "le robot finit la partie")
+
+
+## Vérifie que chaque palier contient le bon nombre de débris et que la mesure va au bout.
+func banc() -> void:
+	var r := Banc.resume(5, PackedFloat32Array([10, 10, 10, 10, 10, 10, 10, 10, 10, 110]))
+	verifie(is_equal_approx(r.ips, 50.0) and r.creux < 10.0, "moyenne et creux calculés sur la durée des images")
+	var vue := DisplayServer.get_name() != "headless"
+	var ecran: Interface = principal.interface
+	if vue:
+		await images(90)
+		await photo("menu")
+	ecran._explique_mesure()
+	await images(40)
+	if vue:
+		await photo("mesure-avant")
+	ecran._ferme_popup(false)
+	ecran._menu.visible = false
+	principal._mesurer()
+	var b: Banc = principal.banc
+	b.paliers = [0, 60, 260, 600]
+	b.chauffe = 1.5
+	b.mesure = 1.0
+	b.plancher = 0.0  # Tous les paliers, même sur une machine lente.
+	var fini := [false]
+	b.termine.connect(func(_s: Array, _r: String) -> void: fini[0] = true)
+	var vus := {}
+	var limite := Time.get_ticks_msec() + 200000
+	while not fini[0] and Time.get_ticks_msec() < limite:
+		await get_tree().process_frame
+		var n: int = b.paliers[b._palier]
+		if b._temps > b.chauffe and b._a_placer == n:
+			vus[n] = maxi(int(vus.get(n, 0)), monde().destruction.actifs)
+			if vue and n == 260 and b._serie == 0 and b._temps < b.chauffe + 0.4:
+				await photo("mesure")
+	verifie(fini[0], "le banc va jusqu'au bout des deux séries")
+	for n: int in vus:
+		verifie(vus[n] == n, "palier %d : %d débris actifs" % [n, vus[n]])
+	print(b.rapport())
+	verifie(b.series[0].size() > 0 and b.series[1].size() > 0, "chaque série a des résultats")
+	await images(40)
+	if vue:
+		await photo("mesure-resultats")
+	principal._recommencer()
+	await images(10)
+	verifie(monde().destruction.nombre() == Jeu.DEBRIS[1] and principal.banc == null, "retour au menu avec un monde neuf")
+	principal._mesurer()
+	await images(10)
+	principal.notification(NOTIFICATION_APPLICATION_PAUSED)
+	verifie(principal.banc._fini, "quitter le jeu arrête la mesure")

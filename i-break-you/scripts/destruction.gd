@@ -9,9 +9,11 @@ const PLAQUES_MAX := 90
 
 var monde: Monde
 var actifs := 0
+var renouvelle := Callable()  ## Banc d'essai : appelé avec l'indice d'un débris arrivé en fin de vie.
 var _debris: Array[RigidBody3D] = []
 var _ages := PackedFloat32Array()
 var _tailles: Array[Vector3] = []
+var _couleurs := PackedColorArray()
 var _suivant := 0
 var _multi: MultiMesh
 var _quota := 0
@@ -26,37 +28,17 @@ var _multi_plaques := MultiMesh.new()
 
 
 func _ready() -> void:
-	var n: int = Jeu.DEBRIS[Jeu.reglages.debris]
 	_multi = MultiMesh.new()
 	_multi.transform_format = MultiMesh.TRANSFORM_3D
 	_multi.use_colors = true
 	var cube := BoxMesh.new()
 	cube.size = Vector3.ONE
 	_multi.mesh = cube
-	_multi.instance_count = n
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = _multi
 	mi.material_override = Formes.materiau()
 	mi.custom_aabb = AABB(Vector3(-400, -20, -500), Vector3(800, 300, 1000))
 	add_child(mi)
-	for i in n:
-		var c := RigidBody3D.new()
-		var t := Vector3(randf_range(0.5, 1.0), randf_range(0.4, 0.8), randf_range(0.5, 1.0))
-		var f := CollisionShape3D.new()
-		var b := BoxShape3D.new()
-		b.size = t
-		f.shape = b
-		c.add_child(f)
-		c.mass = 4.0
-		c.collision_layer = 16
-		c.collision_mask = 1 | 2 | 4 | 16
-		c.process_mode = PROCESS_MODE_DISABLED
-		c.position = Vector3(0, -50, 0)
-		add_child(c)
-		_debris.append(c)
-		_tailles.append(t)
-		_ages.append(-1.0)
-		_multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	_multi_plaques.transform_format = MultiMesh.TRANSFORM_3D
 	_multi_plaques.use_colors = true
 	_multi_plaques.mesh = Formes.new().boule(Vector3(0.62, 0.34, 0.55), Vector3.ZERO, Color.WHITE, 6, 2).maillage()
@@ -67,6 +49,7 @@ func _ready() -> void:
 	mp.material_override = Formes.materiau()
 	mp.custom_aabb = mi.custom_aabb
 	add_child(mp)
+	dimensionne(Jeu.DEBRIS[Jeu.reglages.debris])
 	for i in 10:
 		var p := CPUParticles3D.new()
 		p.emitting = false
@@ -97,6 +80,41 @@ func _ready() -> void:
 		_nuages.append(p)
 
 
+## Change le nombre maximal de débris, en gardant ceux qui volent déjà.
+func dimensionne(n: int) -> void:
+	while _debris.size() > n:
+		_debris.pop_back().queue_free()
+	_ages.resize(n)
+	_tailles.resize(n)
+	_couleurs.resize(n)
+	for i in range(_debris.size(), n):
+		var c := RigidBody3D.new()
+		var t := Vector3(randf_range(0.5, 1.0), randf_range(0.4, 0.8), randf_range(0.5, 1.0))
+		var f := CollisionShape3D.new()
+		var b := BoxShape3D.new()
+		b.size = t
+		f.shape = b
+		c.add_child(f)
+		c.mass = 4.0
+		c.collision_layer = 16
+		c.collision_mask = 1 | 2 | 4 | 16
+		c.process_mode = PROCESS_MODE_DISABLED
+		c.position = Vector3(0, -50, 0)
+		add_child(c)
+		_debris.append(c)
+		_tailles[i] = t
+		_ages[i] = -1.0
+	_suivant = 0
+	_multi.instance_count = n  # Efface le contenu : couleurs et positions sont à remettre.
+	for i in n:
+		_multi.set_instance_color(i, _couleurs[i])
+		_multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+
+func nombre() -> int:
+	return _debris.size()
+
+
 func _process(dt: float) -> void:
 	_quota = ECLATS_PAR_IMAGE
 	actifs = 0
@@ -106,14 +124,16 @@ func _process(dt: float) -> void:
 			continue
 		a += dt
 		_ages[i] = a
-		if a > 7.0:
+		if a > 7.0 and renouvelle.is_valid():
+			renouvelle.call(i)
+		elif a > 7.0:
 			_ages[i] = -1.0
 			_debris[i].process_mode = PROCESS_MODE_DISABLED
 			_multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			continue
 		actifs += 1
 		var t := _debris[i].transform
-		t.basis = t.basis.scaled_local(_tailles[i] * clampf((7.0 - a) * 1.5, 0.01, 1.0))
+		t.basis = t.basis.scaled_local(_tailles[i] * clampf((7.0 - _ages[i]) * 1.5, 0.01, 1.0))
 		_multi.set_instance_transform(i, t)
 
 
@@ -164,7 +184,7 @@ func _physics_process(dt: float) -> void:
 		if o.sol:
 			# Tranchée de plus en plus large, qui remonte à la toute fin.
 			var fin := minf(1.0, (o.pas + 1) / 3.0)
-			monde.arrache_sol(o.pos, (5.0 + o.fait * 0.75) * (0.6 + 0.4 * fin), (3.4 + o.fait * 0.25) * fin, o.dir)
+			monde.arrache_sol(o.pos, (5.5 + o.fait * 0.8) * (0.6 + 0.4 * fin), (4.2 + o.fait * 0.35) * fin, o.dir)
 			monde.secousse(monde.heros.position, 0.75)
 			o.fait += 1
 		poussiere(Vector3(o.pos.x, 0.5, o.pos.z), o.rayon * 0.7, Color(0.85, 0.78, 0.65))
@@ -180,15 +200,20 @@ func debris(pos: Vector3, coul: Color, vitesse: Vector3) -> void:
 	if _quota <= 0:
 		return
 	_quota -= 1
-	var i := _suivant
+	lance(_suivant, pos, coul, vitesse)
 	_suivant = (_suivant + 1) % _debris.size()
+
+
+## Fait partir le débris i. Sans âge précisé, il vit entre 5,5 et 7 secondes.
+func lance(i: int, pos: Vector3, coul: Color, vitesse: Vector3, age := -1.0) -> void:
 	var c := _debris[i]
 	c.process_mode = PROCESS_MODE_INHERIT
 	c.global_transform = Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), pos)
 	c.linear_velocity = vitesse + Vector3(randf_range(-3, 3), randf_range(1, 6), randf_range(-3, 3))
 	c.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
 	c.reset_physics_interpolation()
-	_ages[i] = randf() * 1.5
+	_ages[i] = age if age >= 0.0 else randf() * 1.5
+	_couleurs[i] = coul
 	_multi.set_instance_color(i, coul)
 
 

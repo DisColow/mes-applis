@@ -25,6 +25,10 @@ const REPLIQUES := ["Moi taper. Monde sauvé.", "Plus gros marteau = plus gros g
 	"Camion cassé. Mains pas cassées."]
 
 
+## Au niveau maximal, un coup chargé emporte le sol sur ce nombre de pas (8 m chacun environ).
+const PAS_TRANCHEE := 9
+
+
 static func niveau(xp: int) -> int:
 	var n := 1
 	while n < MAX and xp >= int(SEUILS[n]):

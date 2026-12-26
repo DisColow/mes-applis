@@ -41,6 +41,7 @@ var _rng := RandomNumberGenerator.new()
 var _soleil := DirectionalLight3D.new()
 var _objectif := ""
 var _arret := false
+var sans_arret := false  ## Essais accélérés : le temps ralenti y fausserait les durées.
 
 
 func _ready() -> void:
@@ -101,8 +102,8 @@ func _ambiance() -> void:
 	regle_ombres()
 
 
-func regle_ombres() -> void:
-	_soleil.shadow_enabled = Jeu.reglages.ombres
+func regle_ombres(actives: bool = Jeu.reglages.ombres) -> void:
+	_soleil.shadow_enabled = actives
 
 
 func _terrain() -> void:
@@ -420,7 +421,7 @@ func secousse(pos: Vector3, force: float) -> void:
 
 
 func arret_sur_image(duree: float) -> void:
-	if _arret:
+	if _arret or sans_arret:
 		return
 	_arret = true
 	Engine.time_scale = 0.06

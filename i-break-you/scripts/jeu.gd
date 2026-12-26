@@ -19,7 +19,8 @@ func _ready() -> void:
 		for k: String in reglages:
 			reglages[k] = f.get_value("reglages", k, reglages[k])
 		meilleur_temps = f.get_value("scores", "temps", 0.0)
-	for n: String in ["baffe", "vent", "casse", "boum", "ting", "tir", "roquette", "saut", "clic", "miaou", "niveau", "envol"]:
+	for n: String in ["baffe", "vent", "casse", "boum", "ting", "tir", "roquette", "saut", "clic", "miaou", "niveau", "envol",
+			"rot", "toupie", "pret", "arrache"]:
 		_sons[n] = load("res://sons/%s.wav" % n)
 	for i in 14:
 		var v := AudioStreamPlayer.new()

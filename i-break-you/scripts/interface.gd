@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal jouer(niveau: int)
 signal recommencer
+signal mesurer
 
 const ENCRE := Color(0.1, 0.07, 0.17)
 const JAUNE := Color(1.0, 0.8, 0.2)
@@ -33,6 +34,8 @@ var _saut := 0.0
 var _xp_vue := 0.0
 var _vie_vue := 1.0
 var _touches := false
+var _eclat := [0.0, 0.0, 0.0, 0.0]  ## 1 : vient d'être lancé, -1 : refusé.
+var _charge_vue := [0.0, 0.0, 0.0, 0.0]
 
 
 func _ready() -> void:
@@ -162,6 +165,7 @@ func _construit_menu() -> void:
 	v.add_child(_bouton("Jouer", JAUNE, func() -> void: _lance(1)))
 	v.add_child(_bouton("Cataclysme (niveau 10)", ROUGE, func() -> void: _lance(10)))
 	v.add_child(_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages))
+	v.add_child(_bouton("Mesurer mon téléphone", Color(0.6, 0.85, 0.5), _explique_mesure))
 
 
 func montre_menu() -> void:
@@ -190,6 +194,63 @@ func _lance(niveau: int) -> void:
 		_hud.visible = true
 		_relache()
 		jouer.emit(niveau))
+
+
+# --- Banc d'essai --------------------------------------------------------------
+
+func _explique_mesure() -> void:
+	_ouvre_popup("COMBIEN DE DÉBRIS ?", [
+		_ligne("Des débris tombent, de plus en plus nombreux,\net le jeu mesure la fluidité."),
+		_ligne("Environ 3 minutes au plus. Ça va finir par saccader : c'est voulu.\nNe touche à rien et ne quitte pas le jeu.\nCoupe l'économie d'énergie avant de commencer.", 21),
+		_bouton("Lancer la mesure", JAUNE, func() -> void:
+			_ferme_popup()
+			_rideau(func() -> void:
+				_menu.visible = false
+				mesurer.emit())),
+		_bouton("Plus tard", Color(0.8, 0.77, 0.72), _ferme_popup),
+	])
+
+
+func montre_mesures(series: Array, rapport: String) -> void:
+	var grille := GridContainer.new()
+	grille.columns = 5
+	grille.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grille.add_theme_constant_override("h_separation", 34)
+	grille.add_theme_constant_override("v_separation", 1)
+	for t: String in ["débris", "ombres", "creux", "sans ombres", "creux"]:
+		grille.add_child(_ligne(t, 20))
+	for k in maxi(series[0].size(), series[1].size()):
+		var n: int = (series[0] if k < series[0].size() else series[1])[k].debris
+		grille.add_child(_ligne(str(n), 24))
+		for s: Array in series:
+			for c: String in ["ips", "creux"]:
+				var l := _ligne("%.0f" % s[k][c] if k < s.size() else "-", 24)
+				if k < s.size():
+					l.add_theme_color_override("font_color", _teinte_ips(s[k][c]))
+				grille.add_child(l)
+	var copier := _bouton("Copier les chiffres", JAUNE, Callable())
+	copier.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(rapport)
+		copier.text = "Copié !")
+	var bas := HBoxContainer.new()
+	bas.alignment = BoxContainer.ALIGNMENT_CENTER
+	bas.add_theme_constant_override("separation", 14)
+	bas.add_child(copier)
+	bas.add_child(_bouton("Retour au menu", ROUGE, _quitte))
+	_ouvre_popup("RÉSULTATS", [_ligne("Images par seconde : moyenne, puis creux", 20), grille, bas])
+
+
+func mesure_interrompue() -> void:
+	_ouvre_popup("MESURE ARRÊTÉE", [
+		_ligne("Elle ne compte que si elle va jusqu'au bout\nsans quitter le jeu."),
+		_bouton("Retour au menu", JAUNE, _quitte),
+	])
+
+
+func _teinte_ips(v: float) -> Color:
+	if v >= 55.0:
+		return Color(0.1, 0.45, 0.2)
+	return Color(0.62, 0.38, 0.0) if v >= 30.0 else Color(0.75, 0.12, 0.12)
 
 
 # --- Popups --------------------------------------------------------------------
@@ -342,7 +403,11 @@ func _sur_victoire() -> void:
 func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
 	var a := Puissance.arme(n)
 	var sous: String = Puissance.TITRES[n - 1]
-	if nouvelle_arme:
+	for p in 4:
+		if Pouvoirs.NIVEAUX[p] == n:
+			sous += "\nNouveau pouvoir : %s\n« %s »" % [Pouvoirs.NOMS[p], Pouvoirs.REPLIQUES[p]]
+			nouvelle_arme = true  # Laisse le temps de lire.
+	if Puissance.arme(n) != Puissance.arme(maxi(1, n - 1)):
 		sous = "%s\n« %s »" % [Puissance.NOMS_ARMES[a], Puissance.REPLIQUES[a]]
 	if _banniere:
 		_banniere.queue_free()
@@ -419,6 +484,11 @@ func _pos_saut() -> Vector2:
 	return _hud.size - Vector2(300, 90)
 
 
+## Les pouvoirs sont en arc au-dessus du gros bouton, sous le pouce.
+func _pos_pouvoir(p: int) -> Vector2:
+	return _pos_frappe() + [Vector2(-172, -62), Vector2(-120, -152), Vector2(-24, -190), Vector2(76, -166)][p]
+
+
 func _pos_pause() -> Vector2:
 	return Vector2(_hud.size.x - 56, 52)
 
@@ -460,6 +530,8 @@ func _input(e: InputEvent) -> void:
 		elif p.distance_to(_pos_saut()) < 62:
 			_saut = 1.0
 			monde.heros.veut_sauter = true
+		elif _touche_pouvoir(p):
+			pass
 		elif p.x < _hud.size.x * 0.45:
 			_doigt_manche = e.index
 			_centre_manche = p
@@ -483,12 +555,31 @@ func _input(e: InputEvent) -> void:
 					monde.heros.veut_sauter = true
 			KEY_J, KEY_ENTER:
 				monde.heros.bouton_frappe = e.pressed
+			KEY_1, KEY_2, KEY_3, KEY_4:
+				if e.pressed:
+					_lance_pouvoir(e.physical_keycode - KEY_1)
 			KEY_ESCAPE:
 				if e.pressed:
 					pause()
 
 
+func _touche_pouvoir(pos: Vector2) -> bool:
+	for p in 4:
+		if Pouvoirs.debloque(p, monde.niveau) and pos.distance_to(_pos_pouvoir(p)) < 50:
+			_lance_pouvoir(p)
+			return true
+	return false
+
+
+func _lance_pouvoir(p: int) -> void:
+	_eclat[p] = 1.0 if monde.heros.lance_pouvoir(p) else -1.0
+
+
 func _process(dt: float) -> void:
+	for p in 4:
+		_eclat[p] = move_toward(_eclat[p], 0.0, dt * 3.5)
+		if monde:
+			_charge_vue[p] = lerpf(_charge_vue[p], monde.heros.pouvoirs.fraction(p), minf(1, dt * 12))
 	if _menu.visible:
 		var t: Control = _menu.get_node("Colonne/Titre")
 		t.rotation = sin(Time.get_ticks_msec() * 0.0016) * 0.012
@@ -585,7 +676,27 @@ func _dessine() -> void:
 	var ps := _pos_saut()
 	_disque(ps, 48 - 6 * _saut, Color(0.35, 0.68, 0.88), 0.9)
 	_mot(ps, "SAUT", 25, CREME, _titre_police)
+	for p in 4:
+		_dessine_pouvoir(p)
 	_fleche_cible()
+
+
+func _dessine_pouvoir(p: int) -> void:
+	if not Pouvoirs.debloque(p, monde.niveau):
+		return
+	var pret := monde.heros.pouvoirs.pret(p, monde.niveau)
+	var c := _pos_pouvoir(p)
+	if _eclat[p] < 0.0:
+		c.x += sin(_eclat[p] * 30.0) * 7.0 * -_eclat[p]
+	var bat := sin(Time.get_ticks_msec() * 0.007 + p) * 0.5 + 0.5
+	var r := 38.0 + (2.5 * bat if pret else -2.0) + 14.0 * maxf(_eclat[p], 0.0)
+	var coul: Color = Pouvoirs.COULEURS[p]
+	_disque(c, r, coul if pret else coul.darkened(0.55), 0.95 if pret else 0.75)
+	if pret:
+		_hud.draw_arc(c, r + 5, 0, TAU, 40, Color(CREME, 0.5 + 0.5 * bat), 4, true)
+	else:
+		_hud.draw_arc(c, r + 1, -PI / 2, -PI / 2 + TAU * _charge_vue[p], 40, coul, 8, true)
+	_mot(c, Pouvoirs.COURTS[p], 21, CREME if pret else Color(CREME, 0.7), _titre_police)
 
 
 ## Flèche au bord de l'écran (ou marqueur sur la cible) vers le prochain bâtiment à abattre.

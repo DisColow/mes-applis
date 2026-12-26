@@ -29,6 +29,12 @@ var _au_sol := true
 var _sans_coup := 99.0
 var _arme_actuelle := -1
 var _tassement := 0.0
+var pouvoirs := Pouvoirs.new()
+var _pouvoir := -1  ## Pouvoir en cours, -1 sinon.
+var _pt := 0.0
+var _coup_pt := 0
+var _plongeon := false
+var _etourdi := 0.0
 
 var _modele := Node3D.new()
 var _corps := Node3D.new()
@@ -41,6 +47,8 @@ var _zzz := Label3D.new()
 
 func _ready() -> void:
 	collision_layer = 4
+	floor_max_angle = deg_to_rad(68)  # Il remonte tout seul des tranchées qu'il creuse.
+	floor_snap_length = 0.4
 	collision_mask = 1 | 2
 	var f := CollisionShape3D.new()
 	var c := CapsuleShape3D.new()
@@ -169,7 +177,7 @@ func tourne_vers(d: Vector3) -> void:
 
 
 func blesse(d: float) -> void:
-	if fige or sieste > 0.0:
+	if fige or sieste > 0.0 or _pouvoir >= 0:
 		return
 	_sans_coup = 0.0
 	vie -= d / (1.0 + 0.45 * (monde.niveau - 1))
@@ -201,7 +209,12 @@ func _physics_process(dt: float) -> void:
 	var vit := dir * (7.0 + 0.35 * n) * (0.55 if charge > 0.0 else 1.0)
 	velocity.x = move_toward(velocity.x, vit.x, dt * 60.0)
 	velocity.z = move_toward(velocity.z, vit.z, dt * 60.0)
-	velocity.y -= (70.0 if _ecrase else 24.0) * dt
+	velocity.y -= (70.0 if _ecrase or _plongeon else 24.0) * dt
+	if _pouvoir == Pouvoirs.P.BOULE:
+		velocity.x = avant().x * (30.0 + n)
+		velocity.z = avant().z * (30.0 + n)
+	elif _pouvoir == Pouvoirs.P.PLAT and not _plongeon and velocity.y < 1.0 and _pt > 0.2:
+		_plongeon = true
 	if veut_sauter and libre and is_on_floor():
 		velocity.y = 10.0 + 0.5 * n
 		Jeu.son("saut", -4.0)
@@ -212,11 +225,16 @@ func _physics_process(dt: float) -> void:
 	position.z = clampf(position.z, Monde.FOND_Z, Monde.DEBUT_Z)
 	if is_on_floor() and not _au_sol:
 		_tassement = 0.35
-		if _ecrase:
+		if _plongeon:
+			_plongeon = false
+			_pouvoir = -1
+			_plat(n)
+		elif _ecrase:
 			_ecrase = false
 			_atterrit(n)
 	_au_sol = is_on_floor()
-	_gere_frappe(dt, libre, n)
+	_gere_pouvoir(dt, n)
+	_gere_frappe(dt, libre and _pouvoir < 0, n)
 
 
 func _gere_frappe(dt: float, libre: bool, n: int) -> void:
@@ -279,8 +297,13 @@ func _impact(n: int) -> void:
 	var c := position + Vector3.UP * (0.5 + r * 0.65) + a * (0.7 + r * 0.6)
 	var touches := monde.frappe_zone(c, r, deg, a * imp)
 	var pas: int = Puissance.ONDES[n - 1] * (2 if _puissante else 1)
-	if pas > 0:
+	if pas > 0 and not (n >= Puissance.MAX and _puissante):
 		monde.destruction.onde(c, a, pas, r, deg * 0.8, imp)
+	if touches > 0:
+		_recharge(2.0 if _puissante else 1.0)
+	if n >= Puissance.MAX and _puissante:
+		_coup_ultime(c, a, r, deg, imp)
+		return
 	if touches > 0:
 		Jeu.son("baffe", 0.0, 1.25 - 0.06 * n)
 		Jeu.vibre(20 + 6 * n)
@@ -296,7 +319,8 @@ func _impact(n: int) -> void:
 
 func _atterrit(n: int) -> void:
 	var r: float = Puissance.RAYONS[n - 1] * 1.6
-	monde.frappe_zone(position + Vector3.UP * 0.6, r, Puissance.DEGATS[n - 1] * 1.3, Vector3.UP * Puissance.IMPULSIONS[n - 1] * 0.7)
+	if monde.frappe_zone(position + Vector3.UP * 0.6, r, Puissance.DEGATS[n - 1] * 1.3, Vector3.UP * Puissance.IMPULSIONS[n - 1] * 0.7) > 0:
+		_recharge(1.0)
 	monde.destruction.poussiere(position + Vector3.UP * 0.3, r * 0.8, Color(0.85, 0.78, 0.62))
 	monde.secousse(position, 0.15 + 0.05 * n)
 	Jeu.son("boum", -8.0 + n, 1.4 - 0.05 * n)
@@ -307,8 +331,129 @@ func _atterrit(n: int) -> void:
 			monde.destruction.onde(position + Vector3.UP * 1.5 + d * r * 0.5, d, n - 6, Puissance.RAYONS[n - 1] * 0.7, Puissance.DEGATS[n - 1] * 0.6, 12.0)
 
 
+func _recharge(points: float) -> void:
+	if pouvoirs.recharge(points, monde.niveau):
+		Jeu.son("pret", -4.0)
+
+
+## Puissance maximale et coup chargé : le sol part avec le reste, et les nuages s'écartent.
+func _coup_ultime(c: Vector3, a: Vector3, r: float, deg: float, imp: float) -> void:
+	var depart := position + a * 1.5
+	monde.destruction.onde(Vector3(depart.x, c.y, depart.z), a, Puissance.PAS_TRANCHEE, r * 0.82, deg * 0.8, imp, true)
+	monde.ecarte_nuages(position, a)
+	Jeu.son("arrache", 4.0)
+	Jeu.son("baffe", 2.0, 0.6)
+	Jeu.vibre(450)
+	monde.secousse(position, 1.1)
+	monde.arret_sur_image(0.16)
+	monde.destruction.texte(c + Vector3.UP * 4.0, ["OUPS. LE SOL.", "KRAAAKABOUM !", "PARDON LA TERRE !"].pick_random(), Color(1, 0.4, 0.2), 2.6)
+
+
+func lance_pouvoir(p: int) -> bool:
+	var n := monde.niveau
+	if fige or sieste > 0.0 or _pouvoir >= 0 or _ecrase or not pouvoirs.pret(p, n):
+		return false
+	pouvoirs.vide(p)
+	_pouvoir = p
+	_pt = 0.0
+	_coup_pt = 0
+	_frappe = -1.0
+	charge = 0.0
+	_appui = 0.0
+	_touche = false
+	match p:
+		Pouvoirs.P.ROT:
+			_vise()
+			_tassement = -0.3
+		Pouvoirs.P.BOULE:
+			_vise()
+			Jeu.son("vent", 0.0, 0.7)
+		Pouvoirs.P.TOUPIE:
+			Jeu.son("toupie", 0.0)
+		Pouvoirs.P.PLAT:
+			velocity.y = 25.0
+			_au_sol = false
+			position.y += 0.3
+			Jeu.son("saut", 0.0, 0.6)
+			monde.destruction.poussiere(position, 2.0, Color(0.85, 0.78, 0.62))
+	return true
+
+
+func _gere_pouvoir(dt: float, n: int) -> void:
+	if _pouvoir < 0:
+		return
+	_pt += dt
+	var r: float = Puissance.RAYONS[n - 1]
+	var deg: float = Puissance.DEGATS[n - 1]
+	var imp: float = Puissance.IMPULSIONS[n - 1]
+	var a := avant()
+	match _pouvoir:
+		Pouvoirs.P.ROT:
+			if not _touche and _pt > 0.35:
+				_touche = true
+				var c := position + Vector3.UP * (0.9 + r * 0.4) + a * (0.8 + r * 0.7)
+				monde.frappe_zone(c, r * 1.2, deg, a * imp * 1.7 + Vector3.UP * 3.0)
+				monde.destruction.onde(c, a, 3 + n / 2, r * 1.15, deg * 0.7, imp * 1.6)
+				for k in 3:
+					monde.destruction.poussiere(c + a * k * r * 1.2, r * (0.8 + 0.4 * k), Color(0.62, 0.8, 0.35))
+				monde.destruction.texte(c + Vector3.UP * 2.2, "BUUUURP !", Color(0.7, 0.95, 0.35), 1.5 + 0.1 * n)
+				monde.secousse(position, 0.4 + 0.05 * n)
+				Jeu.son("rot", 3.0, 1.15 - 0.04 * n)
+				Jeu.vibre(300)
+			if _pt > 0.9:
+				_pouvoir = -1
+		Pouvoirs.P.BOULE:
+			var etape := int(_pt / 0.06)
+			if etape > _coup_pt:
+				_coup_pt = etape
+				var c := position + Vector3.UP * (0.4 + r * 0.6) + a * (0.8 + r * 0.5)
+				if monde.frappe_zone(c, r * 0.95, deg * 1.5, a * imp * 1.3) > 0:
+					monde.secousse(c, 0.3 + 0.04 * n)
+					Jeu.son("baffe", 0.0, 0.8)
+					if not _touche:
+						_touche = true
+						Jeu.vibre(80)
+						monde.destruction.texte(c + Vector3.UP * 2.0, "BOUM LA TÊTE !", Color(1, 0.7, 0.25), 1.3 + 0.1 * n)
+				monde.destruction.poussiere(position + Vector3.UP * 0.3, 0.8, Color(0.85, 0.78, 0.62))
+			if _pt > 0.62:
+				_pouvoir = -1
+		Pouvoirs.P.TOUPIE:
+			var etape := int(_pt / 0.13)
+			if etape > _coup_pt:
+				_coup_pt = etape
+				var d := Vector3.FORWARD.rotated(Vector3.UP, _coup_pt * 2.4)
+				if monde.frappe_zone(position + Vector3.UP * (0.5 + r * 0.6), r * 1.25 + 0.8, deg * 0.55, d * imp + Vector3.UP * 3.0) > 0:
+					monde.secousse(position, 0.25 + 0.03 * n)
+					Jeu.son("baffe", -4.0, 1.2)
+			if _pt > 2.3:
+				_pouvoir = -1
+				_etourdi = 1.2
+				monde.destruction.texte(position + Vector3.UP * 3.2, "Ouh là…", Color(0.8, 0.7, 1.0), 1.0)
+
+
+func _plat(n: int) -> void:
+	var r: float = Puissance.RAYONS[n - 1] * 1.9
+	var deg: float = Puissance.DEGATS[n - 1]
+	monde.frappe_zone(position + Vector3.UP * r * 0.4, r, deg * 2.0, Vector3.UP * Puissance.IMPULSIONS[n - 1])
+	for k in 8:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8)
+		monde.destruction.onde(position + Vector3.UP * 1.5 + d * r * 0.5, d, n - 6, Puissance.RAYONS[n - 1] * 0.75, deg * 0.8, 14.0)
+	if n >= Puissance.MAX:
+		monde.arrache_sol(position, 11.0, 4.2, Vector3.ZERO)
+		Jeu.son("arrache", 0.0, 1.2)
+	monde.destruction.poussiere(position + Vector3.UP * 0.4, r * 0.8, Color(0.85, 0.78, 0.62))
+	monde.destruction.texte(position + Vector3.UP * 4.0, "SPLAF !", Color(1, 0.6, 0.75), 2.2)
+	monde.secousse(position, 1.0)
+	monde.arret_sur_image(0.09)
+	Jeu.son("boum", 3.0, 0.7)
+	Jeu.vibre(250)
+	_tassement = 0.5
+	_etourdi = 0.35
+
+
 func _process(dt: float) -> void:
-	_modele.rotation.y = lerp_angle(_modele.rotation.y, _cap, minf(1.0, dt * 18.0))
+	if _pouvoir != Pouvoirs.P.TOUPIE:
+		_modele.rotation.y = lerp_angle(_modele.rotation.y, _cap, minf(1.0, dt * 18.0))
 	var v := Vector2(velocity.x, velocity.z).length()
 	_pas += dt * (4.0 + v * 1.25)
 	var course := clampf(v / 7.0, 0.0, 1.0)
@@ -376,5 +521,29 @@ func _process(dt: float) -> void:
 	_bras[0].scale.y = allonge[0]
 	_bras[1].scale.y = allonge[1]
 	_prise.rotation.x = prise
-	_modele.rotation.x = lerpf(_modele.rotation.x, PI / 2 if sieste > 0.0 else 0.0, minf(1.0, dt * 10.0))
-	_modele.position.y = lerpf(_modele.position.y, 0.4 if sieste > 0.0 else 0.0, minf(1.0, dt * 10.0))
+	var couche := PI / 2 if sieste > 0.0 else 0.0
+	var leve := 0.4 if sieste > 0.0 else 0.0
+	_etourdi = maxf(0.0, _etourdi - dt)
+	_modele.rotation.z = sin(_etourdi * 14.0) * 0.18 * minf(1.0, _etourdi)
+	match _pouvoir:
+		Pouvoirs.P.ROT:  # Il se cambre, puis tout part vers l'avant.
+			var k := clampf(_pt / 0.35, 0, 1) if _pt < 0.35 else -clampf((0.9 - _pt) / 0.3, 0, 1)
+			_corps.rotation.x = 0.45 * k
+			_corps.scale = Vector3.ONE * (1.0 + 0.14 * maxf(k, 0.0))
+		Pouvoirs.P.BOULE:
+			couche = -1.35
+			leve = 0.75
+			_bras[0].rotation.x = -0.3
+			_bras[1].rotation.x = -0.3
+		Pouvoirs.P.TOUPIE:
+			_modele.rotation.y += dt * 24.0
+			_bras[0].rotation = Vector3(0, 0, -1.5)
+			_bras[1].rotation = Vector3(0, 0, 1.5)
+			_prise.rotation.x = 0.0
+		Pouvoirs.P.PLAT:
+			couche = -1.5 if _plongeon else -0.2
+			leve = 0.6 if _plongeon else 0.0
+			_bras[0].rotation = Vector3(0.3, 0, -1.7)
+			_bras[1].rotation = Vector3(0.3, 0, 1.7)
+	_modele.rotation.x = lerpf(_modele.rotation.x, couche, minf(1.0, dt * 12.0))
+	_modele.position.y = lerpf(_modele.position.y, leve, minf(1.0, dt * 12.0))
