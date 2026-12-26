@@ -14,6 +14,8 @@ extends Node
 ##   captures-explosifs  refait leurs images ;
 ##   acrobaties  vérifie le double saut, le vol plané, la course murale, le plongeon et la tête dure ;
 ##   captures-acrobaties  refait leurs images ;
+##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
+##   captures-chantier  refait leurs images ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
 ##   captures-chute  photographie une tour qui s'écroule ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
@@ -73,6 +75,8 @@ func _ready() -> void:
 		"captures-explosifs": await captures_explosifs()
 		"acrobaties": await acrobaties()
 		"captures-acrobaties": await captures_acrobaties()
+		"chantier": await chantier()
+		"captures-chantier": await captures_chantier()
 		"captures-panneaux": await captures_panneaux()
 		"captures-chute": await captures_chute()
 		"dialogue": await dialogue()
@@ -1121,6 +1125,197 @@ func captures_acrobaties() -> void:
 	principal.interface._popup_competences()
 	await images(50)
 	await photo("competences")
+
+
+## Marche puis saute jusqu'à un point, avec un double saut si besoin. Vrai s'il y prend pied.
+func _bondit(vers: Vector3, double := false, lance := false) -> bool:
+	var h := monde().heros
+	monde().camera.lacet = 0.0
+	var d := Vector3(vers.x - h.position.x, 0, vers.z - h.position.z)
+	h.tourne_vers(d)
+	_saute()
+	for i in 90:
+		d = Vector3(vers.x - h.position.x, 0, vers.z - h.position.z)
+		# Il monte d'abord, puis avance une fois au-dessus de la planche.
+		var pret := lance or h.position.y > vers.y - 0.05 or h.velocity.y < 1.0
+		h.entree = Vector2(d.x, d.z).limit_length(1.0) if pret and d.length() > 0.25 else Vector2.ZERO
+		await images(1)
+		if double and h.velocity.y < 1.0 and h.acro.sauts > 0 and h.position.y < vers.y + 0.3:
+			_saute()
+		if i > 5 and h.is_on_floor():
+			break
+	h.entree = Vector2.ZERO
+	await images(8)
+	return absf(h.position.y - vers.y) < 0.4
+
+
+func _va(vers: Vector3, n := 90) -> void:
+	var h := monde().heros
+	monde().camera.lacet = 0.0
+	for i in n:
+		var d := Vector2(vers.x - h.position.x, vers.z - h.position.z)
+		if d.length() < 0.3:
+			break
+		h.entree = d.limit_length(1.0) * 0.8
+		await images(1)
+	h.entree = Vector2.ZERO
+	await images(6)
+
+
+func _calme() -> void:
+	var m := monde()
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	m.heros.fige = false
+
+
+func chantier() -> void:
+	var m := monde()
+	var h := m.heros
+	_calme()
+	verifie(m.structures.size() == 2 and m.bombes.places.size() == 6, "un échafaudage, une grue, six bombes")
+	await images(30)
+	verifie(m.bombes.places.all(func(l: Dictionary) -> bool: return l.noeud != null) and m.bombes._vol.is_empty(), "les bombes tiennent en place")
+	# L'échafaudage : un saut simple par étage, dès le niveau 1.
+	var e := m.structures[0]
+	await _pose_heros(e.position + Vector3(0, 0.1, 1.4), Vector3.FORWARD, 1)
+	var monte := 0
+	for k in 5:
+		var cote := -1.0 if k % 2 == 0 else 1.0
+		await _va(e.position + Vector3(0, 0, -cote * 1.2))
+		if await _bondit(e.position + Vector3(0, (k + 1) * Structure.PAS_NIVEAU, cote * 2.4), false, true):
+			monte += 1
+		else:
+			print("  étage %d raté : %s" % [k + 1, h.position - e.position])
+			break
+	verifie(monte == 5, "échafaudage grimpé au niveau 1 : %d étages sur 5" % monte)
+	h.entree = Vector2(-0.8, 0)
+	_saute()
+	await images(60)
+	h.entree = Vector2.ZERO
+	await _au_sol()
+	await _va(m.batiments[-1].position, 120)
+	verifie(m.bombes.stock == 1, "la bombe du toit est ramassée (il est à %s)" % (h.position - m.batiments[-1].position))
+	# La grue : le colimaçon avec le double saut, puis la flèche jusqu'au bout.
+	var g := m.structures[1]
+	await _pose_heros(g.position + g.basis * Vector3(0.6, 0.6, 4.6), Vector3.FORWARD, 9)
+	monte = 0
+	for k in 6:
+		var d := Vector3(0, 0, 1).rotated(Vector3.UP, k * PI / 2)
+		var but := g.position + g.basis * (d * 2.4 + d.rotated(Vector3.UP, PI / 2) * 0.4 + Vector3.UP * (2.2 + k * (Structure.HAUT_GRUE - 2.2) / 6))
+		if await _bondit(but, true):
+			monte += 1
+		else:
+			print("  marche %d ratée : %s, but %s" % [k + 1, h.position - g.position, but - g.position])
+			break
+	verifie(monte == 6, "grue grimpée au niveau 9 : %d marches sur 6" % monte)
+	var fleche: bool = await _bondit(g.global_transform * Vector3(0, Structure.HAUT_GRUE, -2.5), true)
+	verifie(fleche, "il prend pied sur la flèche (%.1f m)" % h.position.y)
+	await _va(g.bout(), 260)
+	verifie(m.bombes.stock == 2, "la bombe du bout de la flèche est ramassée")
+	# Le monte-charge.
+	h.position = g.charge.global_position + Vector3.UP * 0.3
+	h.velocity = Vector3.ZERO
+	var haut := 0.0
+	for i in 700:
+		await images(1)
+		haut = maxf(haut, h.position.y)
+	verifie(haut > Structure.HAUT_GRUE - 0.3, "le monte-charge l'emmène en haut (%.1f m)" % haut)
+	# Lancer une bombe : sur une tour en acier, qui n'y résiste pas.
+	var tour := m.batiments[29]
+	await _pose_heros(tour.position + Vector3(0, 0.1, 18), Vector3.FORWARD, 9)
+	principal.interface.visible = true
+	m.bombes.vise = true
+	await images(3)
+	var prevu: Vector3 = m.zones.zone("visee_bombe").centre
+	m.bombes.lance()
+	verifie(m.bombes.stock == 1 and m.bombes._vol.size() == 1, "une bombe part")
+	var avant := m.explosions.total
+	var ici := Vector3.ZERO
+	for i in 120:
+		if m.bombes._vol.is_empty():
+			break
+		ici = m.bombes._vol[0].noeud.position
+		await images(1)
+	verifie(m.explosions.total == avant + 1 and Vector2(ici.x - prevu.x, ici.z - prevu.z).length() < 1.5, "elle éclate là où le cercle le disait (à %.1f m près)" % Vector2(ici.x - prevu.x, ici.z - prevu.z).length())
+	verifie(h.vie == 100.0, "sans le blesser")
+	await images(420)
+	verifie(tour.detruit, "la tour en acier s'écroule (%d/%d)" % [tour.restants, tour.total])
+	# Support détruit : la bombe tombe et explose.
+	var b := m.batiments[17]
+	h.position = Vector3(0, 0.1, 0)
+	avant = m.explosions.total
+	b.fauche(b.position + Vector3(0, 0.8, 5.5), Vector3.FORWARD, 9.0, 1.25, 999.0, 999, 1, Vector3.ZERO)
+	await images(420)
+	verifie(m.explosions.total > avant, "immeuble abattu : sa bombe tombe et explose")
+	# La grue tombe d'un bloc et abîme la ville.
+	avant = 0
+	for x in m.batiments:
+		avant += x.restants
+	g.frappe(g.position + Vector3.UP, 3.0, 999.0, Vector3(20, 0, -24))
+	await images(400)
+	var apres := 0
+	for x in m.batiments:
+		apres += x.restants
+	verifie(not is_instance_valid(g) and apres < avant - 20, "la grue tombe et casse %d blocs" % (avant - apres))
+	m.batiments[-1].fauche(m.batiments[-1].position + Vector3(0, 0.8, 5.5), Vector3.FORWARD, 9.0, 1.25, 999.0, 999, 1, Vector3.ZERO)
+	await images(300)
+	verifie(m.structures.is_empty(), "l'échafaudage tombe avec son immeuble")
+	# Le bouton : tenir pour viser, relâcher pour lancer.
+	principal.interface._lance(1)
+	await images(120)
+	m = monde()
+	m.bombes.stock = 1
+	await images(20)
+	var p: Vector2 = principal.interface._pos_bombe()
+	_doigt(p, true)
+	await images(5)
+	verifie(m.bombes.vise and "visee_bombe" in m.zones.visibles(), "tenir le bouton montre le point de chute")
+	_doigt(p, false)
+	verifie(m.bombes.stock == 0 and m.bombes._vol.size() == 1, "le relâcher lance la bombe")
+
+
+func captures_chantier() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	principal.interface._touches = true
+	_calme()
+	await place(-5, -128, Vector3(-0.85, 0, -0.6), 26)
+	h.carrure.points = 0
+	_repartis(9, 8, 8)
+	m.camera.lacet = 0.95
+	m.camera.tangage = 0.03
+	await images(170)
+	await photo("chantier")
+	var g := m.structures[1]
+	h.position = g.global_transform * Vector3(0, Structure.HAUT_GRUE + 0.1, -13.0)
+	h.tourne_vers(g.bout() - g.position)
+	m.camera.lacet = g.rotation.y + 0.35
+	m.camera.tangage = -0.4
+	h.velocity = Vector3.ZERO
+	await images(50)
+	await photo("grue")
+	m.bombes.stock = 2
+	h.position = Vector3(-3, 0.1, -196)
+	h.tourne_vers(Vector3(-0.8, 0, -0.75))
+	m.camera.lacet = 0.65
+	m.camera.tangage = -0.2
+	h.velocity = Vector3.ZERO
+	await images(60)
+	m.bombes.vise = true
+	await images(12)
+	await photo("bombe")
+	m.bombes.lance()
+	for k in 8:
+		await images(16)
+		await photo("/tmp/bombe%d" % k)
 
 
 func captures_panneaux() -> void:

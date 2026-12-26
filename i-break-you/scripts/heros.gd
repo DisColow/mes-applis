@@ -95,7 +95,7 @@ func _ready() -> void:
 	collision_layer = 4
 	floor_max_angle = deg_to_rad(68)  # Il remonte tout seul des tranchées qu'il creuse.
 	floor_snap_length = 0.4
-	collision_mask = 1 | 2 | 128 | 256  # 128 : la machine, 256 : les abris
+	collision_mask = 1 | 2 | 128 | 256 | Structure.COUCHE  # 128 : la machine, 256 : les abris
 	var f := CollisionShape3D.new()
 	var c := CapsuleShape3D.new()
 	c.radius = 0.55

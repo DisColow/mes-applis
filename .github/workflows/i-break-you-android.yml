@@ -67,6 +67,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- explosifs
       - name: Compétences passives
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- acrobaties
+      - name: Chantier et bombes
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- chantier
       - name: Zones d'effet
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- zones
       - name: Un robot balaie l'armée géante

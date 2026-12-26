@@ -48,7 +48,7 @@ La seule autorisation est la vibration.
 - **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, armes, équipement).
 - **Bouton rond avec une planche**, en haut à droite : monter sur la planche volante, ou en descendre.
 
-Sur ordinateur : flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
+Sur ordinateur : flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
 haut et bas pour le gaz et le frein, Maj pour le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
 
 ### Les dialogues
@@ -154,6 +154,26 @@ Le héros y laisse un tiers de sa vie, sauf derrière un abri ou en pleine roula
 | La seconde caisse va partir | La tour bascule sur la rue |
 |---|---|
 | ![Caisse explosive](docs/explosif.png) | ![Explosion](docs/explosion.png) |
+
+### Le chantier et les bombes
+
+Entre le village et la ville, à gauche de la route :
+
+- **l'échafaudage** (8 m), une planche à gauche, une à droite : un saut simple suffit, dès le niveau 1 ;
+- **la grue** (20 m), par ses plateformes en colimaçon avec le double saut, ou par le **monte-charge** bleu ;
+- **les bombes** : une sur le toit de l'immeuble en chantier, une au bout de la flèche, quatre sur des toits de la ville
+  qu'on atteint en grimpant aux murs ou en planant depuis la grue.
+
+Toucher une bombe la ramasse, trois au plus. **Tenir le bouton orange** montre en bleu où elle va éclater, le
+**relâcher** la lance. Elle démolit tout sur 9,5 m, acier compris. Une autre revient à la même place au bout de 45 s, tant
+que le support existe.
+
+Tout se casse : si ce qui porte une bombe disparaît, elle **tombe et explose en bas**. L'échafaudage suit son immeuble, et
+la grue bascule d'un bloc dans le sens du coup, en cassant ce qu'elle touche.
+
+| Le chantier | Au bout de la flèche | Viser |
+|---|---|---|
+| ![Chantier](docs/chantier.png) | ![Grue](docs/grue.png) | ![Bombe](docs/bombe.png) |
 
 ### Les combats et les abris
 
@@ -461,6 +481,7 @@ code : aucun modèle 3D importé.
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
 | `explosions.gd` | caisses explosives, mèches et réactions en chaîne |
 | `acrobaties.gd` | compétences passives |
+| `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
 | `balayage.gd` | trait de vitesse du coup horizontal |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
 
@@ -473,6 +494,8 @@ godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = 
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
 godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passives
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-acrobaties # leurs images
+godot --headless --path . --fixed-fps 60 -- chantier       # un robot grimpe partout et lance des bombes
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chantier  # leurs images
 godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-explosifs # leurs images
 godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance

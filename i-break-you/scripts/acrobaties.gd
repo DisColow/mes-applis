@@ -103,7 +103,7 @@ func _court_au_mur(dt: float, occupe: bool) -> void:
 		for k in h.get_slide_collision_count():
 			if absf(h.get_slide_collision(k).get_normal().y) < 0.3:
 				c = h.get_slide_collision(k).get_collider()
-		if not c is Batiment or absf(n.y) > 0.3 or d.dot(-n) < 0.2:
+		if not (c is Batiment or c is Structure) or absf(n.y) > 0.3 or d.dot(-n) < 0.2:
 			return
 		mur = 0.0
 		_murs -= 1

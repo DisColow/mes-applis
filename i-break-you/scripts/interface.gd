@@ -31,6 +31,8 @@ var _doigt_manche := -1
 var _doigt_vue := -1
 var _doigt_frappe := -1
 var _depart_frappe := Vector2.ZERO
+var _doigt_bombe := -1
+var _bombe_vue := 0.0
 var _niveau_vu := 1  ## Pour annoncer chaque compétence une seule fois.
 var _glisse_frappe := 0.0
 var _bat_visee := 0.0
@@ -923,6 +925,10 @@ func _pos_saut() -> Vector2:
 	return _pos_pouce() + Vector2(-160, 45).lerp(Vector2(-146, -92), ease(_bascule, 0.4))
 
 
+func _pos_bombe() -> Vector2:
+	return _pos_pouce() + Vector2(-286, -54)
+
+
 func _pos_roulade() -> Vector2:
 	return _pos_pouce() + Vector2(-274, 58)
 
@@ -963,6 +969,7 @@ func _relache() -> void:
 	_doigt_vue = -1
 	_doigt_frappe = -1
 	_doigt_saut = -1
+	_doigt_bombe = -1
 	_doigt_turbo = -1
 	_doigt_gaz = -1
 	_doigt_frein = -1
@@ -974,6 +981,7 @@ func _relache() -> void:
 		monde.heros.entree = Vector2.ZERO
 		monde.heros.bouton_frappe = false
 		monde.heros.saut_tenu = false
+		monde.bombes.vise = false
 
 
 func _joue() -> bool:
@@ -995,6 +1003,10 @@ func _input(e: InputEvent) -> void:
 			if e.index == _doigt_frappe:
 				_doigt_frappe = -1
 				monde.heros.bouton_frappe = false
+			if e.index == _doigt_bombe:
+				_doigt_bombe = -1
+				if monde.bombes.vise:
+					monde.bombes.lance()
 			if e.index == _doigt_saut:
 				_doigt_saut = -1
 				monde.heros.saut_tenu = false
@@ -1024,6 +1036,9 @@ func _input(e: InputEvent) -> void:
 			_depart_frappe = p
 			monde.heros.fauche_sens = 0
 			monde.heros.bouton_frappe = true
+		elif _bascule < 0.5 and monde.bombes.stock > 0 and p.distance_to(_pos_bombe()) < 52:
+			_doigt_bombe = e.index
+			monde.bombes.vise = true
 		elif _bascule < 0.5 and p.distance_to(_pos_roulade()) < 56:
 			_roulade = 1.0
 			monde.heros.roule()
@@ -1095,6 +1110,11 @@ func _input(e: InputEvent) -> void:
 				if e.pressed:
 					_roulade = 1.0
 					monde.heros.roule()
+			KEY_B:
+				if e.pressed:
+					monde.bombes.vise = monde.bombes.stock > 0
+				elif monde.bombes.vise:
+					monde.bombes.lance()
 			KEY_E:
 				if e.pressed:
 					monde.heros.monte_descend()
@@ -1295,6 +1315,7 @@ func _dessine() -> void:
 	if h.charge > 0.0:
 		_hud.draw_arc(pf, r + 14, -PI / 2, -PI / 2 + TAU * h.charge, 48, JAUNE if h.charge < 0.99 else Color.WHITE, 11, true)
 	_dessine_roulade()
+	_dessine_bombe()
 	var ps := _pos_saut()
 	_disque(ps, 48 - 6 * _saut, Color(0.35, 0.68, 0.88), 0.9)
 	var dit := "SAUT"
@@ -1493,6 +1514,21 @@ func _dessine_planche() -> void:
 
 
 ## Sombre pendant la recharge, avec un anneau qui se remplit et le temps qui reste ; un éclat quand elle revient.
+func _dessine_bombe() -> void:
+	var n := monde.bombes.stock
+	_bombe_vue = move_toward(_bombe_vue, 1.0 if n > 0 and _bascule < 0.5 else 0.0, get_process_delta_time() * 5.0)
+	if _bombe_vue <= 0.0:
+		return
+	var c := _pos_bombe()
+	var r := 40.0 * ease(_bombe_vue, 0.4) * (0.88 if monde.bombes.vise else 1.0)
+	_disque(c, r, Color(1.0, 0.62, 0.2), 0.92)
+	_hud.draw_circle(c + Vector2(-2, 4), r * 0.5, ENCRE, true, -1, true)
+	_hud.draw_circle(c + Vector2(-9, -3), r * 0.12, CREME, true, -1, true)
+	_hud.draw_line(c + Vector2(6, -13), c + Vector2(15, -24), ENCRE, 5, true)
+	_hud.draw_circle(c + Vector2(16, -26), 5.0 + 2.0 * sin(Time.get_ticks_msec() * 0.02), JAUNE, true, -1, true)
+	_mot(c + Vector2(27, 25), "x%d" % n, 24, CREME, _titre_police)
+
+
 func _dessine_roulade() -> void:
 	var dt := get_process_delta_time()
 	_roulade = maxf(0.0, _roulade - dt * 5)

@@ -27,6 +27,8 @@ var projectiles := Projectiles.new()
 var attaques := GrossesAttaques.new()
 var zones := Zones.new()
 var explosions := Explosions.new()
+var bombes := Bombes.new()
+var structures: Array[Structure] = []
 var sol := Sol.new()
 var plaine := Plaine.new()
 var herbes := Herbes.new()
@@ -76,6 +78,8 @@ func _ready() -> void:
 	add_child(attaques)
 	explosions.monde = self
 	add_child(explosions)
+	bombes.monde = self
+	add_child(bombes)
 	heros.monde = self
 	heros.fige = true
 	heros.position = Vector3(0, 0.1, 6)
@@ -325,6 +329,7 @@ func _construit() -> void:
 	_objet("danger", -7.0, -254.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
 	_pose_explosifs()
 	_peuple_plaine()
+	_pose_chantier()
 	machine = Machine.new()
 	machine.monde = self
 	machine.position = Machine.CHEZ_LUI
@@ -340,6 +345,31 @@ func _construit() -> void:
 
 
 ## De quoi percuter dans la plaine : bottes de foin, caisses, barrages de NORMA et quelques voitures.
+func _structure(s: Structure, pos: Vector3, cap := 0.0) -> Structure:
+	s.monde = self
+	s.position = pos
+	s.rotation.y = cap
+	add_child(s)
+	structures.append(s)
+	return s
+
+
+## Entre le village et la ville : un immeuble avec son échafaudage, une grue, et des bombes tout en haut.
+func _pose_chantier() -> void:
+	var b := _batiment(-24, -143, 5, 5, 5, Batiment.Mat.BETON, Color(0.95, 0.72, 0.5), Color(0.9, 0.3, 0.3), false)
+	var e := _structure(Structure.echafaudage(5), Vector3(-18.9, 0, -143))
+	e.appui = b
+	var g := _structure(Structure.grue(), Vector3(-37, 0, -143))
+	var vers := Vector3(-16, 0, -167) - g.position  # La flèche vise la ville : en tombant, elle fait mal.
+	g.rotation.y = atan2(-vers.x, -vers.z)
+	g.pose_monte_charge()
+	bombes.pose(g.bout())
+	bombes.pose(b.position + Vector3.UP * 5 * Batiment.T)
+	for k in [17, 20, 22, 25]:  # Des toits de la ville, à atteindre en grimpant ou en planant.
+		bombes.pose(batiments[k].position + Vector3.UP * (batiments[k].taille.y - 1) * Batiment.T)
+	_objet("direction", -8.5, -132.0, 0.2).ecris("BOMBES\nTout en haut", "Chantier")
+
+
 ## Des caisses explosives au pied des murs. Un bâtiment tombe du côté de sa caisse : elles sont donc placées
 ## face au voisin, à la caisse suivante ou à la rue.
 func _pose_explosifs() -> void:
@@ -531,6 +561,8 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 		n += plaine.frappe(centre, rayon, impulsion)
 		if armee:
 			n += armee.frappe(centre, rayon, impulsion)
+	for s: Structure in structures.duplicate():
+		n += s.frappe(centre, rayon, degats, impulsion)
 	destruction.souffle(centre, rayon + 1.0, impulsion)
 	return n
 
@@ -561,6 +593,8 @@ func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, 
 	n += plaine.frappe(c, r, impulsion)
 	if armee:
 		n += armee.frappe(c, r, impulsion)
+	for s: Structure in structures.duplicate():
+		n += s.frappe(c, r, degats, impulsion)
 	destruction.souffle(c, r + 1.0, impulsion)
 	return n
 
@@ -573,6 +607,8 @@ func ecrase(centre: Vector3, rayon: float, degats: float, vitesse: Vector3) -> v
 	for o: Objet in objets.duplicate():
 		if not o._parti and o.global_position.distance_to(centre) < rayon:
 			o.encaisse(degats, vitesse * 0.4, self)
+	for s: Structure in structures.duplicate():
+		s.frappe(centre, rayon, degats, vitesse)
 	if machine and machine.active:
 		machine.encaisse(centre, minf(rayon, 3.0), minf(degats, 10.0), Vector3.ZERO)
 

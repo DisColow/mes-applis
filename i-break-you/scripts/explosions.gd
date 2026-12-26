@@ -66,6 +66,7 @@ func explose(ici: Vector3, rayon := RAYON, degats := DEGATS) -> void:
 			var l := o.global_position.distance_to(ici)
 			if l < rayon * 1.5:
 				allume(o, Vector3.ZERO, 0.12 + 0.03 * l)
+	monde.bombes.souffle(ici, rayon)
 	monde.frappe_zone(ici, rayon, degats, Vector3.UP * 0.9)
 	monde.destruction.souffle(ici, rayon * 1.3, Vector3.UP * 9.0)
 	if expose:
