@@ -39,19 +39,19 @@ static func maillage(quoi: String) -> ArrayMesh:
 	if _maillages.has(quoi):
 		return _maillages[quoi]
 	var f := Formes.new()
-	var tenue := Color(0.36, 0.42, 0.5)
+	var tenue := Color(0.3, 0.36, 0.76)
 	match quoi:
 		"FUSIL", "ROQUETTE", "MITRAILLEUR":
 			if quoi == "ROQUETTE":
-				tenue = Color(0.5, 0.36, 0.42)
+				tenue = Color(0.66, 0.34, 0.62)
 			elif quoi == "MITRAILLEUR":
-				tenue = Color(0.3, 0.3, 0.36)
+				tenue = Color(0.36, 0.33, 0.52)
 				f.boite(Vector3(0.95, 0.6, 0.6), Vector3(0, 1.05, 0.02), Color(0.22, 0.23, 0.28))  # Gros gilet
 				f.cylindre(0.26, 0.26, 0.5, Vector3(0, 1.0, 0.45), Color(0.75, 0.6, 0.2), Vector3(0, 0, PI / 2), 8)
 			f.boite(Vector3(0.62, 0.7, 0.4), Vector3(0, 0.95, 0), tenue)
-			f.boite(Vector3(0.66, 0.3, 0.46), Vector3(0, 1.02, 0), Color(0.95, 0.6, 0.15))  # Gilet
+			f.boite(Vector3(0.66, 0.3, 0.46), Vector3(0, 1.02, 0), Color(1.0, 0.56, 0.12))  # Gilet
 			f.boite(Vector3(0.1, 0.34, 0.04), Vector3(0, 0.98, -0.24), Color(0.8, 0.15, 0.2))  # Cravate
-			f.boule(Vector3(0.24, 0.26, 0.24), Vector3(0, 1.5, 0), Color(0.95, 0.78, 0.64), 7, 4)
+			f.boule(Vector3(0.24, 0.26, 0.24), Vector3(0, 1.5, 0), Color(1.0, 0.8, 0.64), 7, 4)
 			f.cylindre(0.31, 0.2, 0.24, Vector3(0, 1.7, 0), tenue.darkened(0.2), Vector3.ZERO, 8)
 			f.boite(Vector3(0.34, 0.07, 0.05), Vector3(0, 1.52, -0.22), Color(0.1, 0.1, 0.14))
 			f.cylindre(0.09, 0.09, 0.6, Vector3(0.38, 1.0, -0.2), tenue, Vector3(PI / 2.4, 0, 0))
@@ -68,10 +68,10 @@ static func maillage(quoi: String) -> ArrayMesh:
 				f.cylindre(0.15, 0.15, 1.5, Vector3(0.34, 1.5, -0.2), Color(0.3, 0.42, 0.25), Vector3(PI / 2, 0, 0))
 				f.cylindre(0.2, 0.05, 0.35, Vector3(0.34, 1.5, -1.05), Color(0.85, 0.25, 0.15), Vector3(-PI / 2, 0, 0))
 		"JAMBE":
-			f.boite(Vector3(0.22, 0.55, 0.26), Vector3(0, -0.28, 0), Color(0.24, 0.27, 0.33))
+			f.boite(Vector3(0.22, 0.55, 0.26), Vector3(0, -0.28, 0), Color(0.25, 0.25, 0.55))
 			f.boite(Vector3(0.24, 0.14, 0.38), Vector3(0, -0.55, -0.05), Color(0.12, 0.12, 0.14))
 		"CHAR":
-			var v := Color(0.42, 0.48, 0.36)
+			var v := Color(0.48, 0.66, 0.36)
 			f.boite(Vector3(2.3, 0.8, 3.8), Vector3(0, 0.95, 0), v)
 			f.boite(Vector3(2.0, 0.3, 3.0), Vector3(0, 1.45, 0.1), v.lightened(0.1))
 			for s: float in [-1.0, 1.0]:
@@ -83,7 +83,7 @@ static func maillage(quoi: String) -> ArrayMesh:
 			f.cylindre(0.22, 0.22, 0.4, Vector3(0, 1.95, -3.1), v.darkened(0.4), Vector3(PI / 2, 0, 0))
 			f.boite(Vector3(0.9, 0.35, 0.05), Vector3(0, 1.0, -1.93), Color.WHITE)
 		"PARACHUTE":
-			f.cylindre(1.5, 0.4, 0.8, Vector3(0, 3.6, 0), Color(0.95, 0.6, 0.15), Vector3.ZERO, 8)
+			f.cylindre(1.5, 0.4, 0.8, Vector3(0, 3.6, 0), Color(1.0, 0.56, 0.12), Vector3.ZERO, 8)
 			for s: float in [-1.0, 1.0]:
 				f.cylindre(0.02, 0.02, 2.2, Vector3(0.6 * s, 2.3, 0), Color.WHITE, Vector3(0, 0, -0.45 * s), 3)
 	_maillages[quoi] = f.maillage()

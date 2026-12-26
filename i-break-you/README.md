@@ -1,6 +1,6 @@
 # I break you
 
-**Android** · jeu d'action et de destruction en low poly (prototype)
+**Android** · jeu d'action et de destruction dessiné comme une bande dessinée (prototype)
 
 Il a le front bas, le cœur immense et une seule compétence : casser. La société NORMA recouvre le
 monde de bâtiments tristes et d'antennes. Il va donc sauver le monde de la seule façon qu'il connaît.
@@ -294,8 +294,9 @@ Quand il n'a plus de vie, il fait une petite sieste de trois secondes et repart.
 
 ### Réglages
 
-Musique, bruitages, vibrations, ombres, nombre de débris (140, 400 ou 600 à la fois) et affichage
-des images par seconde. Si le jeu saccade : couper les ombres d'abord, puis réduire les débris.
+Musique, bruitages, vibrations, ombres, trait d'encre, nombre de débris (140, 400 ou 600 à la fois) et
+affichage des images par seconde. Si le jeu saccade : couper le trait d'encre d'abord (il fait dessiner
+les objets deux fois), puis les ombres, puis réduire les débris.
 
 ### Mesurer mon téléphone
 
@@ -342,6 +343,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - Le banc d'essai ne compte ni les combats ni les pans de mur qui tombent : une partie coûte un peu plus.
 - La planche n'a été pilotée que par un robot, qui fait l'or sur les deux défis : les temps à battre restent à régler
   avec de vrais doigts.
+- La fluidité avec le style bande dessinée n'a pas encore été mesurée sur un vrai téléphone.
 - L'armée géante n'a jamais tourné sur un vrai téléphone : si elle saccade, baisser les débris réduit aussi l'effectif.
 - Les soldats traversent les tremplins, les rochers et les arbres.
 - Le Poco F7 a été mesuré avant l'ajout des pouvoirs, du sol arraché, de la plaine et de l'armée.
@@ -362,6 +364,8 @@ code : aucun modèle 3D importé.
 | `carrure.gd` | les muscles, le caractère des armes, l'équipement et leurs effets |
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
+| `formes.gd` | les modèles, faits de formes simples, avec leur contour lissé pour le trait d'encre |
+| `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, pas des soldats |
 | `zones.gd` | zones d'effet dessinées au sol |
 | `grosses_attaques.gd` | obus, rafales et bombardements : annonces, durées, dégâts |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |

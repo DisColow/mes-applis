@@ -10,11 +10,11 @@ signal vaincue_par_heros
 
 enum Etat { PATROUILLE, POURSUIT, PREPARE, ASPIRE, CHARGE, BALAIE, PIETINE, TIRE, BOUSCULE, SONNE, AGONIE, NOYAU, VAINCU }
 
-const GRIS := Color(0.4, 0.47, 0.6)
-const SOMBRE := Color(0.19, 0.2, 0.28)
-const CREME := Color(0.95, 0.92, 0.82)
-const ORANGE := Color(0.98, 0.55, 0.15)
-const PLUMEAU := Color(0.93, 0.35, 0.6)
+const GRIS := Color(0.44, 0.54, 0.82)
+const SOMBRE := Color(0.24, 0.21, 0.4)
+const CREME := Color(1.0, 0.95, 0.8)
+const ORANGE := Color(1.0, 0.55, 0.12)
+const PLUMEAU := Color(1.0, 0.36, 0.64)
 const CHEZ_LUI := Vector3(0, 0, -64)
 const VUE := 25.0
 const RAYON_COLIS := 2.3
@@ -263,7 +263,7 @@ func _modele() -> void:
 	rond.rings = 3
 	rond.radius = 0.25
 	rond.height = 0.5
-	_fumee.mesh = rond
+	_fumee.mesh = Formes.seule(rond)
 	_fumee.material_override = Formes.materiau()
 	_fumee.color = Color(0.28, 0.27, 0.32)
 	_fumee.amount = 12

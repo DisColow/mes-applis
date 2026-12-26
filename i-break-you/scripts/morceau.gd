@@ -96,7 +96,7 @@ func _ready() -> void:
 		var t: Transform3D = vitres[i]
 		_places_vitres[i] = _places_vitres.size()
 		_multi[4].set_instance_transform(_places_vitres[i], Transform3D(t.basis, t.origin + blocs[i]))
-		_multi[4].set_instance_color(_places_vitres[i], Color(0.35, 0.62, 0.78))
+		_multi[4].set_instance_color(_places_vitres[i], Color(0.55, 0.88, 1.0))
 	for i in total:
 		_multi[genres[i]].set_instance_transform(_places[i], Transform3D(Basis(), blocs[i]))
 		_multi[genres[i]].set_instance_color(_places[i], couleurs[i])

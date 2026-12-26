@@ -6,7 +6,7 @@ const FICHIER := "user://reglages.cfg"
 ## Poco F7 : 60 i/s de moyenne jusqu'à 600, premières baisses à 800, chute à partir de 1500.
 const DEBRIS := [140, 400, 600]
 
-var reglages := {"son": true, "musique": true, "vibrations": true, "ombres": true, "debris": 1, "fps": false}
+var reglages := {"son": true, "musique": true, "vibrations": true, "ombres": true, "trait_": true, "debris": 1, "fps": false}
 var meilleur_temps := 0.0
 var records := {}  ## Meilleur temps de chaque défi.
 var scenes_vues := {}  ## Dialogues déjà joués : ils ne se relancent plus tout seuls.

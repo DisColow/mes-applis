@@ -234,6 +234,7 @@ func coup(charge := 0) -> void:
 
 ## Menu, réglages et pause.
 func captures_menu() -> void:
+	RenderingServer.render_loop_enabled = false
 	await images(90)
 	await photo("menu")
 	principal.interface._reglages()

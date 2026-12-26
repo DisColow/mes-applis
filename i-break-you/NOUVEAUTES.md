@@ -1,3 +1,5 @@
+**Le jeu devient une bande dessinée** : trait d'encre, couleurs vives en aplats, trame de points dans les ombres et ciel à rayons, partout dans le jeu. Le héros est redessiné, les bâtiments ont des joints, des tuiles et de vraies fenêtres. Le trait d'encre se coupe dans les réglages si le téléphone peine.
+
 **Les zones d'effet se voient au sol**, pour toutes les attaques : en bleu ce que le héros va toucher (coups, pouvoirs, chute), en rouge ce qui le menace (NORMA et Tamanorme). La couleur avance jusqu'au bord : quand elle y est, ça part.
 
 **Des dialogues façon visual novel** : trois personnages dessinés en 2D, animés, avec 18 grimaces très exagérées chacun, des gros plans et un choix de réponse. La scène s'ouvre à la première partie, et le bouton « Dialogue » du menu la relance.

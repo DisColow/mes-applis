@@ -5,7 +5,7 @@ extends RigidBody3D
 var pv := 1.0
 var xp := 2
 var fragile := true  ## Éclate en débris ; sinon, s'envole en entier.
-var couleur := Color(0.7, 0.5, 0.3)
+var couleur := Color(0.85, 0.6, 0.34)
 var rayon := 0.8  ## Encombrement, pour la planche volante.
 var frein := 0.96  ## Part de vitesse que garde la planche quand elle le percute.
 var solidite := 8.0  ## Ce qu'il supporte des tirs ennemis (une balle vaut 1).
@@ -20,13 +20,13 @@ static func maillage_arbre(quoi: String) -> ArrayMesh:
 
 
 static func _arbre(f: Formes, quoi: String) -> Formes:
-	f.cylindre(0.24, 0.16, 1.6, Vector3(0, 0.8, 0), Color(0.45, 0.3, 0.2), Vector3.ZERO, 6)
+	f.cylindre(0.24, 0.16, 1.6, Vector3(0, 0.8, 0), Color(0.62, 0.34, 0.24), Vector3.ZERO, 6)
 	if quoi == "sapin":
 		for k in 3:
-			f.cylindre(1.35 - k * 0.35, 0.05, 1.5, Vector3(0, 1.9 + k * 0.85, 0), Color(0.2, 0.5, 0.38).lightened(k * 0.06), Vector3(0, k * 0.5, 0), 7)
+			f.cylindre(1.35 - k * 0.35, 0.05, 1.5, Vector3(0, 1.9 + k * 0.85, 0), Color(0.1, 0.56, 0.47).lightened(k * 0.06), Vector3(0, k * 0.5, 0), 7)
 	else:
-		f.boule(Vector3(1.3, 1.1, 1.25), Vector3(0, 2.6, 0), Color(0.45, 0.68, 0.3), 7, 4)
-		f.boule(Vector3(0.8, 0.75, 0.85), Vector3(0.6, 3.3, 0.2), Color(0.55, 0.75, 0.35), 6, 3)
+		f.boule(Vector3(1.3, 1.1, 1.25), Vector3(0, 2.6, 0), Color(1.0, 0.66, 0.2), 7, 4)
+		f.boule(Vector3(0.8, 0.75, 0.85), Vector3(0.6, 3.3, 0.2), Color(1.0, 0.76, 0.28), 6, 3)
 	return f
 
 
@@ -66,7 +66,7 @@ static func cree(quoi: String) -> Objet:
 			t = Vector3(1.8, 1.4, 3.6)
 			var c: Color = [Color(0.85, 0.3, 0.25), Color(0.25, 0.55, 0.8), Color(0.95, 0.8, 0.3), Color(0.9, 0.9, 0.9)].pick_random()
 			f.boite(Vector3(1.8, 0.65, 3.6), Vector3(0, 0.65, 0), c)
-			f.boite(Vector3(1.5, 0.6, 1.8), Vector3(0, 1.2, 0.15), Color(0.35, 0.5, 0.6))
+			f.boite(Vector3(1.5, 0.6, 1.8), Vector3(0, 1.2, 0.15), Color(0.55, 0.88, 1.0))
 			f.boite(Vector3(1.55, 0.12, 1.7), Vector3(0, 1.52, 0.15), c)
 			for x: float in [-0.85, 0.85]:
 				f.boite(Vector3(0.4, 0.2, 0.05), Vector3(x * 0.7, 0.7, -1.82), Color(1, 0.95, 0.7))

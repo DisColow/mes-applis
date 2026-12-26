@@ -45,18 +45,35 @@ var _elan := Vector3.ZERO  ## Dernier coup reçu : le bâtiment tombe de ce côt
 
 static func formes() -> Array[Mesh]:
 	if _formes.is_empty():
-		var c := BoxMesh.new()
-		c.size = Vector3.ONE * T
-		_formes.append(c)
-		for x: float in [1.0, 0.0, 0.5]:
-			var p := PrismMesh.new()
-			p.left_to_right = x
-			p.size = Vector3.ONE * T
-			_formes.append(p)
-		var v := BoxMesh.new()
-		v.size = Vector3(T * 0.6, T * 0.62, 0.12)
-		_formes.append(v)
+		var joint := Color(0.3, 0.2, 0.28)  # Se teinte comme le bloc : brun sur la brique, bleu nuit sur le béton.
+		var c := Formes.new().boite(Vector3.ONE * T, Vector3.ZERO, Color.WHITE)
+		for y: float in [-0.5, 0.0]:
+			c.boite(Vector3(T + 0.02, 0.055, T + 0.02), Vector3(0, y * T + 0.0275, 0), joint)
+		_formes.append(c.maillage())
+		for genre in [Genre.PENTE_G, Genre.PENTE_D, Genre.FAITE]:
+			_formes.append(_toit(genre))
+		# La vitre prend la teinte de l'instance ; l'encadrement est presque noir, il ne bouge pas.
+		var cadre := Color(0.16, 0.13, 0.24)
+		var v := Formes.new().boite(Vector3(T * 0.66, T * 0.68, 0.16), Vector3.ZERO, cadre) \
+			.boite(Vector3(T * 0.54, T * 0.56, 0.2), Vector3.ZERO, Color.WHITE) \
+			.boite(Vector3(0.05, T * 0.56, 0.23), Vector3.ZERO, cadre).boite(Vector3(T * 0.54, 0.05, 0.23), Vector3.ZERO, cadre) \
+			.boite(Vector3(T * 0.74, 0.1, 0.34), Vector3(0, -T * 0.36, 0), cadre)
+		_formes.append(v.maillage())
 	return _formes
+
+
+## Un pan de toit à 45°, en rangées de tuiles.
+static func _toit(genre: Genre) -> ArrayMesh:
+	var f := Formes.new()
+	var large := T if genre != Genre.FAITE else T * 0.5
+	var n := 4 if genre != Genre.FAITE else 2
+	for s: float in ([1.0] if genre == Genre.PENTE_G else ([-1.0] if genre == Genre.PENTE_D else [1.0, -1.0])):
+		for k in n:
+			var x := -T * 0.5 + (k + 0.5) * large / n
+			f.boite(Vector3(large / n * 1.77, 0.2, T + (0.03 if k % 2 else 0.0)), Vector3(x * s, x - 0.02, 0), Color.WHITE.darkened(0.0 if k % 2 else 0.13), Vector3(0, 0, (PI / 4 + 0.09) * s))
+	if genre == Genre.FAITE:
+		f.cylindre(0.17, 0.17, T, Vector3(0, 0.04, 0), Color.WHITE.darkened(0.2), Vector3(PI / 2, 0, 0), 6)
+	return f.maillage()
 
 
 static func boite() -> RID:
@@ -190,7 +207,7 @@ func finalise() -> void:
 		PhysicsServer3D.body_add_shape(_corps, boite(), Transform3D(Basis(), o))
 	for v in _vitres.size():
 		_multi[Genre.VITRE].set_instance_transform(v, _vitres[v])
-		_multi[Genre.VITRE].set_instance_color(v, Color(0.35, 0.62, 0.78) if v % 5 else Color(1.0, 0.86, 0.45))
+		_multi[Genre.VITRE].set_instance_color(v, Color(0.55, 0.88, 1.0) if v % 5 else Color(1.0, 0.86, 0.4))
 	PhysicsServer3D.body_set_state(_corps, PhysicsServer3D.BODY_STATE_TRANSFORM, global_transform)
 	PhysicsServer3D.body_attach_object_instance_id(_corps, get_instance_id())
 	PhysicsServer3D.body_set_space(_corps, get_world_3d().space)

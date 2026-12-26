@@ -18,7 +18,7 @@ func _ready() -> void:
 	var b := BoxMesh.new()
 	b.size = Vector3(0.09, 0.09, 0.7)
 	_prepare(_balles, b)
-	var r := Formes.new().cylindre(0.14, 0.14, 0.7, Vector3.ZERO, Color(0.3, 0.42, 0.25), Vector3(PI / 2, 0, 0)) \
+	var r := Formes.new().cylindre(0.14, 0.14, 0.7, Vector3.ZERO, Color(0.4, 0.62, 0.32), Vector3(PI / 2, 0, 0)) \
 		.cylindre(0.2, 0.02, 0.35, Vector3(0, 0, -0.5), Color(0.9, 0.25, 0.15), Vector3(-PI / 2, 0, 0)) \
 		.boule(Vector3(0.2, 0.2, 0.45), Vector3(0, 0, 0.6), Color(1, 0.75, 0.2)).maillage()
 	_prepare(_roquettes, r)
@@ -26,8 +26,11 @@ func _ready() -> void:
 
 func _prepare(mm: MultiMesh, m: Mesh) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	mm.mesh = m
 	mm.instance_count = MAX
+	for i in MAX:
+		mm.set_instance_color(i, Color.WHITE)
 	mm.visible_instance_count = 0
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm

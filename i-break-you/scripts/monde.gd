@@ -16,7 +16,8 @@ signal armee_vaincue
 const BORD_X := 58.0
 const DEBUT_Z := 14.0
 const FOND_Z := -312.0
-const GRIS := [Color(0.72, 0.73, 0.76), Color(0.64, 0.67, 0.72), Color(0.77, 0.75, 0.72), Color(0.6, 0.66, 0.68)]
+const SOLEIL := Vector3(-0.5, 0.72, 0.45)  ## D'où vient la lumière.
+const GRIS := [Color(0.6, 0.7, 0.92), Color(0.74, 0.67, 0.9), Color(0.9, 0.82, 0.86), Color(0.56, 0.78, 0.86)]
 
 var heros := Heros.new()
 var camera := CameraSuivi.new()
@@ -85,37 +86,32 @@ func _ready() -> void:
 func _ambiance() -> void:
 	var env := Environment.new()
 	var ciel := Sky.new()
-	var mat := ProceduralSkyMaterial.new()
-	mat.sky_top_color = Color(0.25, 0.5, 0.82)
-	mat.sky_horizon_color = Color(0.98, 0.82, 0.66)
-	mat.ground_horizon_color = Color(0.98, 0.82, 0.66)
-	mat.ground_bottom_color = Color(0.6, 0.55, 0.5)
-	mat.sky_curve = 0.12
-	mat.sun_angle_max = 12.0
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://ombrages/ciel.gdshader")
+	mat.set_shader_parameter("vers_soleil", SOLEIL)
 	ciel.sky_material = mat
 	ciel.radiance_size = Sky.RADIANCE_SIZE_64
 	env.background_mode = Environment.BG_SKY
 	env.sky = ciel
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.68, 0.74, 0.95)
-	env.ambient_light_energy = 0.5
+	env.ambient_light_color = Color.BLACK  # L'ombre est un aplat, dans ombrages/encre.gdshaderinc.
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.95, 0.82, 0.7)
-	env.fog_depth_begin = 60.0
-	env.fog_depth_end = 320.0
-	env.fog_density = 0.85
+	env.fog_light_color = Color(0.62, 0.86, 1.0)
+	env.fog_depth_begin = 70.0
+	env.fog_depth_end = 340.0
+	env.fog_density = 0.7
 	env.fog_sky_affect = 0.0
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	_soleil.rotation = Vector3(-0.85, 0.7, 0)
-	_soleil.light_color = Color(1, 0.93, 0.8)
-	_soleil.light_energy = 0.8
+	_soleil.look_at_from_position(Vector3.ZERO, -SOLEIL)
+	_soleil.light_color = Color(1, 0.97, 0.88)
+	_soleil.light_energy = 0.56
 	_soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_soleil.directional_shadow_max_distance = 75.0
-	_soleil.shadow_blur = 0.6
+	_soleil.shadow_blur = 0.2
 	add_child(_soleil)
 	regle_ombres()
 
@@ -150,27 +146,27 @@ func _terrain() -> void:
 				p.append(Vector3(px, haut.call(px, pz), pz))
 			for t: Array in [[0, 3, 2], [0, 2, 1]]:
 				var m := (p[t[0]] + p[t[1]] + p[t[2]]) / 3.0
-				var c := Color(0.55, 0.72, 0.36)
+				var c := Color(0.48, 0.8, 0.35)
 				if m.z < -155.0:
-					c = Color(0.62, 0.62, 0.58)
+					c = Color(0.78, 0.77, 0.84)
 				elif m.z < -65.0:
-					c = Color(0.64, 0.7, 0.38)
+					c = Color(0.68, 0.84, 0.36)
 				if m.y > 24.0:
-					c = Color(0.93, 0.92, 0.94)
+					c = Color(1, 1, 1)
 				elif m.y > 9.0:
-					c = Color(0.6, 0.52, 0.5)
+					c = Color(0.64, 0.54, 0.76)
 				elif m.y > 0.1:
-					c = Color(0.45, 0.62, 0.36)
+					c = Color(0.34, 0.7, 0.4)
 				g.triangle(p[t[0]], p[t[1]], p[t[2]], c.lightened(_rng.randf() * 0.09).darkened(_rng.randf() * 0.05))
-	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.8, 0.68, 0.48))
-	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.4, 0.41, 0.46))
+	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.98, 0.83, 0.52))
+	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.5, 0.52, 0.62))
 	for z: float in [-104.0, -178.0, -201.0, -224.0]:
-		sol.route(-54.0, 54.0, z + 3.0, z - 3.0, 0.05, Color(0.42, 0.43, 0.48))
+		sol.route(-54.0, 54.0, z + 3.0, z - 3.0, 0.05, Color(0.53, 0.55, 0.65))
 	sol.route(3.5, 65.0, Plaine.PASSAGE + 3.6, Plaine.PASSAGE - 3.6, 0.05, Plaine.GOUDRON)
-	sol.route(-24.0, 24.0, -262.0, -308.0, 0.05, Color(0.5, 0.52, 0.58))
+	sol.route(-24.0, 24.0, -262.0, -308.0, 0.05, Color(0.72, 0.7, 0.84))
 	for k in 34:
-		sol.route(-0.2, 0.2, -68.0 - k * 6.0, -71.0 - k * 6.0, 0.07, Color(0.95, 0.92, 0.8))
-	var n := g.noeud()
+		sol.route(-0.2, 0.2, -68.0 - k * 6.0, -71.0 - k * 6.0, 0.07, Color(1, 0.95, 0.7))
+	var n := g.noeud(false)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	sol.monde = self
@@ -267,8 +263,8 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0) -> Objet:
 
 
 func _construit() -> void:
-	var murs := [Color(0.95, 0.86, 0.68), Color(0.86, 0.66, 0.48), Color(0.75, 0.85, 0.78)]
-	var toits := [Color(0.82, 0.36, 0.26), Color(0.55, 0.35, 0.3), Color(0.35, 0.48, 0.55)]
+	var murs := [Color(1.0, 0.87, 0.55), Color(1.0, 0.68, 0.45), Color(0.7, 0.9, 0.84)]
+	var toits := [Color(0.93, 0.27, 0.25), Color(0.7, 0.36, 0.6), Color(0.2, 0.55, 0.78)]
 	# Hameau en bois.
 	for k in 6:
 		var s := -1.0 if k % 2 == 0 else 1.0
@@ -279,7 +275,7 @@ func _construit() -> void:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		_objet("cloture", s * 6.4, -6.0 - (k / 2) * 9.0, PI / 2)
 	# Village en brique.
-	var briques := [Color(0.8, 0.45, 0.35), Color(0.88, 0.62, 0.42), Color(0.93, 0.82, 0.66)]
+	var briques := [Color(0.95, 0.47, 0.38), Color(1.0, 0.68, 0.4), Color(1.0, 0.86, 0.6)]
 	for k in 8:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var loin := (k / 2) % 2 == 1
@@ -289,12 +285,12 @@ func _construit() -> void:
 	for k in 12:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var loin := (k / 2) % 2 == 1
-		_batiment(s * (37.0 if loin else 16.0), -167.0 - (k / 4) * 23.0, 5 + k % 2, 5, 6 + (k * 5) % 7, Batiment.Mat.BETON, GRIS[k % 4], Color(0.45, 0.47, 0.52), false)
-	_batiment(0, -240, 5, 5, 12, Batiment.Mat.BETON, Color(0.7, 0.62, 0.66), Color.WHITE, false, 4, "l'antenne de la ville")
+		_batiment(s * (37.0 if loin else 16.0), -167.0 - (k / 4) * 23.0, 5 + k % 2, 5, 6 + (k * 5) % 7, Batiment.Mat.BETON, GRIS[k % 4], Color(0.9, 0.3, 0.3), false)
+	_batiment(0, -240, 5, 5, 12, Batiment.Mat.BETON, Color(0.86, 0.66, 0.8), Color.WHITE, false, 4, "l'antenne de la ville")
 	# Siège de NORMA en acier.
-	_batiment(0, -286, 7, 7, 16, Batiment.Mat.ACIER, Color(0.42, 0.47, 0.6), Color(0.88, 0.2, 0.2), false, 6, "le siège de NORMA")
+	_batiment(0, -286, 7, 7, 16, Batiment.Mat.ACIER, Color(0.5, 0.54, 0.82), Color(0.88, 0.2, 0.2), false, 6, "le siège de NORMA")
 	for k in 4:
-		_batiment(-30.0 + 60.0 * (k % 2), -272.0 - 24.0 * (k / 2), 4, 4, 5, Batiment.Mat.ACIER, Color(0.5, 0.53, 0.6), Color(0.88, 0.2, 0.2), false)
+		_batiment(-30.0 + 60.0 * (k % 2), -272.0 - 24.0 * (k / 2), 4, 4, 5, Batiment.Mat.ACIER, Color(0.58, 0.62, 0.86), Color(0.88, 0.2, 0.2), false)
 	for k in 46:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var z := 8.0 - k * 3.3

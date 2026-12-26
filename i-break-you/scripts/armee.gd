@@ -28,6 +28,7 @@ var finie := false
 var _vols: Array[Dictionary] = []
 var _mm_vols := MultiMesh.new()
 var _matiere := ShaderMaterial.new()
+var _trait := ShaderMaterial.new()
 var _relief: ImageTexture
 var _coup := 0  ## Soldats envolés par le coup en cours.
 var _coup_t := 0.0
@@ -51,23 +52,26 @@ class Regiment:
 
 
 static func maillage() -> ArrayMesh:
-	var tenue := Color(0.36, 0.42, 0.52)
+	var tenue := Color(0.3, 0.36, 0.76)
 	return Formes.new() \
 		.boite(Vector3(0.62, 0.66, 0.4), Vector3(0, 0.95, 0), tenue) \
 		.boite(Vector3(0.12, 0.36, 0.04), Vector3(0, 0.98, -0.22), Color(0.85, 0.15, 0.2)) \
 		.boite(Vector3(0.4, 0.38, 0.4), Vector3(0, 1.48, 0), Color(0.95, 0.78, 0.64)) \
-		.boite(Vector3(0.54, 0.2, 0.56), Vector3(0, 1.72, 0), Color(0.95, 0.6, 0.15)) \
+		.boite(Vector3(0.54, 0.2, 0.56), Vector3(0, 1.72, 0), Color(1.0, 0.56, 0.12)) \
 		.boite(Vector3(0.1, 0.13, 1.0), Vector3(0.26, 1.05, -0.5), Color(0.14, 0.15, 0.18)) \
-		.boite(Vector3(0.22, 0.62, 0.28), Vector3(0.17, 0.31, 0), Color(0.22, 0.25, 0.32)) \
-		.boite(Vector3(0.22, 0.62, 0.28), Vector3(-0.17, 0.31, 0), Color(0.22, 0.25, 0.32)).maillage()
+		.boite(Vector3(0.22, 0.62, 0.28), Vector3(0.17, 0.31, 0), Color(0.25, 0.25, 0.55)) \
+		.boite(Vector3(0.22, 0.62, 0.28), Vector3(-0.17, 0.31, 0), Color(0.25, 0.25, 0.55)).maillage()
 
 
 func _ready() -> void:
 	_rng.seed = 1812
 	_matiere.shader = load("res://scripts/soldat.gdshader")
-	_matiere.set_shader_parameter("origine", Vector2(Plaine.X0, Plaine.Z0))
-	_matiere.set_shader_parameter("pas", Plaine.PAS)
-	_matiere.set_shader_parameter("cases", float(Plaine.N))
+	_trait.shader = load("res://ombrages/trait_soldat.gdshader")
+	for m: ShaderMaterial in [_matiere, _trait]:
+		m.set_shader_parameter("origine", Vector2(Plaine.X0, Plaine.Z0))
+		m.set_shader_parameter("pas", Plaine.PAS)
+		m.set_shader_parameter("cases", float(Plaine.N))
+	regle_trait()
 	refait_relief()
 	var m := maillage()
 	var n: int = REGIMENTS[Jeu.reglages.debris]
@@ -80,13 +84,20 @@ func _ready() -> void:
 		_regiment(m, Vector2(h.x, h.z) + Vector2(sin(a), -cos(a)) * d, NOMS[k % NOMS.size()])
 	restants = total
 	_mm_vols.transform_format = MultiMesh.TRANSFORM_3D
+	_mm_vols.use_colors = true
 	_mm_vols.mesh = m
 	_mm_vols.instance_count = VOLANTS
 	_mm_vols.visible_instance_count = 0
+	for i in VOLANTS:
+		_mm_vols.set_instance_color(i, Color.WHITE)
 	var v := MultiMeshInstance3D.new()
 	v.multimesh = _mm_vols
 	v.custom_aabb = AABB(Vector3(-100, -20, -500), Vector3(800, 300, 700))
 	add_child(v)
+
+
+func regle_trait() -> void:
+	_matiere.next_pass = _trait if Jeu.reglages.trait_ else null
 
 
 func _regiment(m: ArrayMesh, pos: Vector2, nom: String) -> void:
@@ -149,6 +160,7 @@ func refait_relief() -> void:
 		return
 	_relief = ImageTexture.create_from_image(im)
 	_matiere.set_shader_parameter("relief", _relief)
+	_trait.set_shader_parameter("relief", _relief)
 
 
 func place(r: Regiment, i: int) -> Vector3:

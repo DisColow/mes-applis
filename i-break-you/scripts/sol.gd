@@ -12,8 +12,8 @@ const RANGEES := 13
 const NX := COLONNES * DALLE + 1
 const NZ := RANGEES * DALLE + 1
 const COTE := PAS * DALLE
-const TERRE := Color(0.5, 0.35, 0.25)
-const ROCHE := Color(0.36, 0.3, 0.32)
+const TERRE := Color(0.68, 0.42, 0.3)
+const ROCHE := Color(0.5, 0.38, 0.56)
 
 var monde: Monde
 var creuse_total := 0  ## Nombre de points de grille abaissés.
@@ -93,11 +93,11 @@ func _herbe(x: float, z: float) -> Color:
 	var j := clampi(int((Z0 - z) / g), 0, RANGEES * 2 - 1)
 	var haut := fposmod(x - X0, g) > fposmod(Z0 - z, g)
 	var t := _teintes[(j * COLONNES * 2 + i) * 2 + (1 if haut else 0)]
-	var c := Color(0.55, 0.72, 0.36)
+	var c := Color(0.48, 0.8, 0.35)
 	if z < -155.0:
-		c = Color(0.62, 0.62, 0.58)
+		c = Color(0.78, 0.77, 0.84)
 	elif z < -65.0:
-		c = Color(0.64, 0.7, 0.38)
+		c = Color(0.68, 0.84, 0.36)
 	return c.lightened(t.r).darkened(t.g)
 
 
@@ -137,7 +137,7 @@ func _refait_intact() -> void:
 				var b2 := Vector3(q.end.x, y, q.end.y)
 				f.triangle(b1, h1, h2, v.c)
 				f.triangle(b1, h2, b2, v.c)
-	_intact.mesh = f.maillage()
+	_intact.mesh = f.maillage(false)
 
 
 ## Creuse une cuvette ronde. Le bord est légèrement soulevé, comme de la terre repoussée.
@@ -207,7 +207,7 @@ func _refait_dalle(d: int) -> void:
 	if _dalles[d] == null:
 		_dalles[d] = MeshInstance3D.new()
 		add_child(_dalles[d])
-	_dalles[d].mesh = f.maillage()
+	_dalles[d].mesh = f.maillage(false)
 	var s := ConcavePolygonShape3D.new()
 	s.backface_collision = true
 	s.set_faces(points)

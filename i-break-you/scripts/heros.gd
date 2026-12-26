@@ -2,8 +2,10 @@ class_name Heros
 extends CharacterBody3D
 ## Le héros : front bas, cœur immense, une seule idée. Il tape devant lui, et c'est tout.
 
-const PEAU := Color(0.93, 0.68, 0.5)
-const SLIP := Color(0.85, 0.16, 0.2)
+const PEAU := Color(1.0, 0.74, 0.54)
+const SLIP := Color(0.95, 0.12, 0.2)
+const CUIR := Color(0.5, 0.29, 0.2)
+const POIL := Color(0.36, 0.14, 0.12)
 const VIE_MAX := 100.0
 const CHARGE_MAX := 1.0
 const HANCHE := 0.55
@@ -90,38 +92,18 @@ func _ready() -> void:
 	_corps.position.y = 0.55
 	for n: MeshInstance3D in [_torse, _bassin, _tete, _cape]:
 		_corps.add_child(n)
-	_torse.mesh = Formes.new() \
-		.boule(Vector3(0.62, 0.55, 0.46), Vector3(0, 0.42, 0), PEAU, 8, 5) \
-		.boule(Vector3(0.5, 0.36, 0.42), Vector3(0, 0, 0), PEAU, 8, 4) \
-		.boite(Vector3(0.16, 0.16, 0.05), Vector3(-0.2, 0.58, -0.42), Color(1, 0.35, 0.45), Vector3(0, 0, PI / 4)).maillage()
-	_bassin.mesh = Formes.new() \
-		.cylindre(0.36, 0.5, 0.3, Vector3(0, 0.06, 0), SLIP, Vector3.ZERO, 8) \
-		.boite(Vector3(0.24, 0.12, 0.06), Vector3(0, 0.16, -0.45), Color(1, 0.82, 0.2)).maillage()
-	_tete.mesh = Formes.new() \
-		.boite(Vector3(0.5, 0.36, 0.46), Vector3(0, 1.28, -0.06), PEAU) \
-		.boite(Vector3(0.58, 0.2, 0.5), Vector3(0, 1.08, -0.1), PEAU.darkened(0.06)) \
-		.boite(Vector3(0.56, 0.1, 0.52), Vector3(0, 1.49, -0.05), Color(0.28, 0.16, 0.1)) \
-		.boite(Vector3(0.46, 0.09, 0.08), Vector3(0, 1.41, -0.31), Color(0.22, 0.12, 0.08)) \
-		.boite(Vector3(0.12, 0.12, 0.04), Vector3(-0.12, 1.3, -0.3), Color.WHITE) \
-		.boite(Vector3(0.12, 0.12, 0.04), Vector3(0.12, 1.3, -0.3), Color.WHITE) \
-		.boite(Vector3(0.05, 0.05, 0.03), Vector3(-0.08, 1.29, -0.325), Color(0.1, 0.1, 0.1)) \
-		.boite(Vector3(0.05, 0.05, 0.03), Vector3(0.14, 1.32, -0.325), Color(0.1, 0.1, 0.1)) \
-		.boite(Vector3(0.14, 0.1, 0.12), Vector3(0, 1.2, -0.36), PEAU.darkened(0.12)) \
-		.boite(Vector3(0.26, 0.05, 0.03), Vector3(0.02, 1.07, -0.36), Color(1, 1, 0.95)).maillage()
-	_cape.mesh = Formes.new() \
-		.boite(Vector3(0.74, 0.12, 0.5), Vector3(0, 0.78, 0.06), Color(0.25, 0.55, 0.85)) \
-		.boite(Vector3(0.78, 0.95, 0.06), Vector3(0, 0.3, 0.5), Color(0.25, 0.55, 0.85), Vector3(-0.16, 0, 0)) \
-		.boite(Vector3(0.79, 0.12, 0.07), Vector3(0, 0.05, 0.54), Color.WHITE, Vector3(-0.16, 0, 0)).maillage()
-	_tete.add_child(_casque)
-	var bras := Formes.new().boule(Vector3(0.2, 0.2, 0.2), Vector3.ZERO, PEAU).cylindre(0.13, 0.17, 0.6, Vector3(0, -0.3, 0), PEAU).maillage()
-	var poing := Formes.new().boite(Vector3(0.32, 0.3, 0.34), Vector3(0, -0.08, 0), PEAU.darkened(0.04)) \
-		.boite(Vector3(0.1, 0.12, 0.3), Vector3(0.17, -0.02, -0.04), PEAU.darkened(0.12)).boite(Vector3(0.27, 0.12, 0.3), Vector3(0, -0.13, -0.05), PEAU.lightened(0.12)).maillage()
-	var jambe := Formes.new().cylindre(0.13, 0.17, 0.45, Vector3(0, -0.2, 0), PEAU).boite(Vector3(0.26, 0.16, 0.42), Vector3(0, -0.47, -0.06), Color(0.45, 0.27, 0.15)).maillage()
-	var muscle := Formes.new().boule(Vector3(0.17, 0.24, 0.19), Vector3(0, -0.2, -0.03), PEAU.lightened(0.04), 8, 5).maillage()
-	var cuisse := Formes.new().boule(Vector3(0.18, 0.25, 0.2), Vector3(0, -0.1, 0), PEAU.lightened(0.03), 8, 5).maillage()
+	_modele_corps()
+	var bras := Formes.new().lisse().boule(Vector3(0.26, 0.25, 0.27), Vector3(0, -0.02, 0), PEAU, 8, 4).cylindre(0.19, 0.14, 0.42, Vector3(0, -0.52, 0), PEAU, Vector3.ZERO, 8) \
+		.cylindre(0.21, 0.21, 0.17, Vector3(0, -0.58, 0), CUIR, Vector3.ZERO, 8).maillage()
+	var poing := Formes.new().boite(Vector3(0.36, 0.32, 0.38), Vector3(0, -0.02, 0), PEAU.darkened(0.06)) \
+		.boite(Vector3(0.1, 0.13, 0.3), Vector3(0.19, 0.02, -0.04), PEAU.darkened(0.12)).boite(Vector3(0.38, 0.13, 0.32), Vector3(0, -0.08, -0.05), PEAU.lightened(0.1)).maillage()
+	var jambe := Formes.new().lisse().cylindre(0.14, 0.17, 0.4, Vector3(0, -0.2, 0), PEAU).cylindre(0.2, 0.22, 0.16, Vector3(0, -0.36, 0), CUIR) \
+		.boite(Vector3(0.32, 0.17, 0.52), Vector3(0, -0.465, -0.08), CUIR).maillage()
+	var muscle := Formes.new().lisse().boule(Vector3(0.2, 0.27, 0.22), Vector3(0, -0.25, -0.03), PEAU.lightened(0.1), 8, 4).maillage()
+	var cuisse := Formes.new().lisse().boule(Vector3(0.21, 0.27, 0.23), Vector3(0, -0.08, 0), PEAU.lightened(0.04), 8, 4).maillage()
 	for s: float in [-1.0, 1.0]:
 		var b := Node3D.new()
-		b.position = Vector3(0.6 * s, 0.86, 0)
+		b.position = Vector3(0.76 * s, 0.94, 0)
 		_corps.add_child(b)
 		var mb := MeshInstance3D.new()
 		mb.mesh = bras
@@ -132,7 +114,7 @@ func _ready() -> void:
 		_biceps.append(mu)
 		var mp := MeshInstance3D.new()
 		mp.mesh = poing
-		mp.position.y = -0.66
+		mp.position.y = -0.76
 		b.add_child(mp)
 		_bras.append(b)
 		_poings.append(mp)
@@ -154,7 +136,7 @@ func _ready() -> void:
 	_sculpte(_gab)
 	planche.h = self
 	_modele.add_child(planche)
-	_prise.position.y = -0.7
+	_prise.position.y = -0.78
 	_bras[1].add_child(_prise)
 	_zzz.text = "Zzz… (petite sieste)"
 	_zzz.font = load("res://polices/LilitaOne.ttf")
@@ -165,6 +147,43 @@ func _ready() -> void:
 	_zzz.position.y = 2.6
 	_zzz.visible = false
 	add_child(_zzz)
+
+
+## Torse en V, mâchoire en tiroir, front minuscule, serviette en guise de cape. Tout ce qui grossit
+## avec les muscles reste une pièce à part : _sculpte() change leur taille.
+func _modele_corps() -> void:
+	var clair := PEAU.lightened(0.14)
+	var torse := Formes.new().lisse().boule(Vector3(0.44, 0.34, 0.36), Vector3(0, 0.1, 0), PEAU, 9, 4).boule(Vector3(0.7, 0.44, 0.45), Vector3(0, 0.52, 0.02), PEAU, 9, 5)
+	for x: float in [-1.0, 1.0]:
+		torse.boule(Vector3(0.33, 0.24, 0.2), Vector3(0.27 * x, 0.58, -0.31), clair, 8, 4)
+		torse.boule(Vector3(0.24, 0.22, 0.26), Vector3(0.42 * x, 0.8, 0.02), PEAU, 7, 4)
+		for y in 2:
+			torse.boule(Vector3(0.12, 0.08, 0.06), Vector3(0.12 * x, 0.24 - 0.15 * y, -0.34 - 0.01 * y), clair, 6, 3)
+	torse.boite(Vector3(0.14, 0.14, 0.05), Vector3(-0.3, 0.6, -0.51), Color(1, 0.3, 0.42), Vector3(-0.1, 0.2, PI / 4))  # Un petit cœur, enfin presque.
+	_torse.mesh = torse.maillage()
+	_bassin.mesh = Formes.new().lisse().cylindre(0.34, 0.46, 0.3, Vector3(0, 0.06, 0), SLIP, Vector3.ZERO, 9) \
+		.cylindre(0.48, 0.48, 0.1, Vector3(0, 0.23, 0), CUIR, Vector3.ZERO, 9).boite(Vector3(0.28, 0.2, 0.1), Vector3(0, 0.23, -0.47), Color(1, 0.8, 0.25)).maillage()
+	var y := 1.12
+	var noir := Color(0.08, 0.06, 0.1)
+	var tete := Formes.new().lisse().boite(Vector3(0.44, 0.34, 0.42), Vector3(0, y + 0.3, -0.08), PEAU) \
+		.boite(Vector3(0.56, 0.26, 0.5), Vector3(0, y + 0.1, -0.14), PEAU.darkened(0.04)) \
+		.boite(Vector3(0.42, 0.13, 0.05), Vector3(0, y + 0.06, -0.39), Color(1, 0.99, 0.94)) \
+		.boite(Vector3(0.46, 0.1, 0.1), Vector3(0, y + 0.42, -0.29), POIL) \
+		.boite(Vector3(0.48, 0.12, 0.46), Vector3(0, y + 0.51, -0.06), POIL) \
+		.boite(Vector3(0.14, 0.2, 0.16), Vector3(0.05, y + 0.62, -0.16), POIL, Vector3(0.4, 0, -0.35)) \
+		.boite(Vector3(0.12, 0.14, 0.14), Vector3(0, y + 0.25, -0.33), PEAU.darkened(0.1))
+	for x: float in [-1.0, 1.0]:
+		tete.boite(Vector3(0.13, 0.12, 0.05), Vector3(0.13 * x, y + 0.33, -0.285), Color.WHITE)
+		tete.boite(Vector3(0.06, 0.07, 0.04), Vector3(0.13 * x - 0.02, y + 0.32, -0.31), noir)
+		tete.boule(Vector3(0.05, 0.09, 0.07), Vector3(0.25 * x, y + 0.3, -0.04), PEAU.darkened(0.1), 6, 3)
+	_tete.mesh = tete.maillage()
+	_casque.position.y = 0.17
+	var bleu := Color(0.1, 0.45, 0.95)
+	var cape := Formes.new().boite(Vector3(0.84, 0.16, 0.5), Vector3(0, 0.92, 0.2), bleu)
+	for k in 4:
+		cape.boite(Vector3(0.74 + 0.1 * k, 0.32, 0.1), Vector3(0, 0.78 - 0.26 * k, 0.5 + 0.03 * k * k), bleu.darkened(0.05 * (k % 2)), Vector3(-0.1 - 0.12 * k, 0, 0))
+	cape.boite(Vector3(1.08, 0.13, 0.12), Vector3(0, -0.07, 0.8), Color(1, 0.98, 0.93), Vector3(-0.46, 0, 0))
+	_cape.mesh = cape.maillage()
 
 
 static func maillage_arme(a: Puissance.Arme) -> ArrayMesh:
@@ -271,16 +290,16 @@ func _sculpte(g: Dictionary) -> void:
 	_hanche = HANCHE * g.jambe
 	for k in 2:
 		var s := -1.0 if k == 0 else 1.0
-		_bras[k].position = Vector3(s * (0.6 * t.x + 0.1 * (bras - 1.0)), 0.86 + 0.66 * (t.y - 1.0), 0)
+		_bras[k].position = Vector3(s * (0.76 * t.x + 0.1 * (bras - 1.0)), 0.94 + 0.66 * (t.y - 1.0), 0)
 		(_bras[k].get_child(0) as Node3D).scale = Vector3(0.6 + 0.4 * bras, g.long, 0.6 + 0.4 * bras)
 		_biceps[k].scale = Vector3(bras, g.long * (0.75 + 0.25 * bras), bras)
 		_poings[k].scale = Vector3.ONE * _grosseur * g.poing
-		_poings[k].position.y = -0.66 * g.long
+		_poings[k].position.y = -0.76 * g.long
 		if not planche.active:
 			_jambes[k].position = Vector3(_ecart_jambe() * s, _hanche, 0)
 		_cuisses[k].scale = Vector3(cuisse, 0.8 + 0.2 * cuisse, cuisse)
 		(_jambes[k].get_child(0) as Node3D).scale = Vector3(0.7 + 0.3 * cuisse, g.jambe, 0.8 + 0.2 * cuisse)
-	_prise.position.y = -0.7 * g.long
+	_prise.position.y = -0.78 * g.long
 
 
 func _ecart_jambe() -> float:

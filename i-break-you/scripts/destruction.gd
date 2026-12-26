@@ -36,7 +36,8 @@ func _ready() -> void:
 	_multi.use_colors = true
 	var cube := BoxMesh.new()
 	cube.size = Vector3.ONE
-	_multi.mesh = cube
+	var bloc := Formes.seule(cube)
+	_multi.mesh = bloc
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = _multi
 	mi.material_override = Formes.materiau()
@@ -54,7 +55,7 @@ func _ready() -> void:
 	add_child(mp)
 	_multi_gravats.transform_format = MultiMesh.TRANSFORM_3D
 	_multi_gravats.use_colors = true
-	_multi_gravats.mesh = cube
+	_multi_gravats.mesh = bloc
 	_multi_gravats.instance_count = GRAVATS
 	_places_gravats.resize(GRAVATS)
 	for i in GRAVATS:
@@ -65,6 +66,7 @@ func _ready() -> void:
 	mg.custom_aabb = mi.custom_aabb
 	add_child(mg)
 	dimensionne(Jeu.DEBRIS[Jeu.reglages.debris])
+	var nuage := Formes.new().lisse().boule(Vector3.ONE * 0.5, Vector3.ZERO, Color.WHITE, 6, 3).maillage()
 	for i in 10:
 		var p := CPUParticles3D.new()
 		p.emitting = false
@@ -72,12 +74,7 @@ func _ready() -> void:
 		p.amount = 14
 		p.lifetime = 1.3
 		p.explosiveness = 0.95
-		var s := SphereMesh.new()
-		s.radial_segments = 6
-		s.rings = 3
-		s.radius = 0.5
-		s.height = 1.0
-		p.mesh = s
+		p.mesh = nuage
 		p.material_override = Formes.materiau()
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -316,7 +313,7 @@ func poussiere(pos: Vector3, rayon: float, coul: Color) -> void:
 	p.initial_velocity_max = rayon * 3.0
 	p.scale_amount_min = rayon * 0.25
 	p.scale_amount_max = rayon * 0.6
-	p.color = coul
+	p.color = coul.lerp(Color.WHITE, 0.6)  # Des nuages presque blancs, comme dans une case de BD.
 	p.restart()
 
 

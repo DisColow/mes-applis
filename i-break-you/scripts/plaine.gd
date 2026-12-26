@@ -11,8 +11,8 @@ const N := 88  ## Cases par côté, soit 440 m.
 const X1 := X0 + PAS * N
 const Z1 := Z0 - PAS * N
 const PASSAGE := -40.0  ## Le col qui relie la plaine au hameau.
-const PALE := Color(0.54, 0.69, 0.34)
-const GOUDRON := Color(0.42, 0.42, 0.48)
+const PALE := Color(0.55, 0.82, 0.36)
+const GOUDRON := Color(0.52, 0.54, 0.64)
 const BOUCLE := [Vector2(125, -45), Vector2(165, 5), Vector2(240, 22), Vector2(330, 2), Vector2(415, 12), Vector2(458, -50),
 	Vector2(448, -140), Vector2(460, -230), Vector2(425, -318), Vector2(340, -334), Vector2(270, -300), Vector2(190, -334),
 	Vector2(126, -285), Vector2(140, -205), Vector2(118, -120)]
@@ -257,13 +257,13 @@ func couleur(x: float, y: float, z: float) -> Color:
 	var c := PALE
 	var d := Vector2(x, z).distance_to(BOIS)
 	if d < BOIS_R + 6.0:
-		c = Color(0.38, 0.54, 0.3)
+		c = Color(0.34, 0.66, 0.36)
 	elif Vector2(x, z).distance_to(QUENOTTES) < 42.0:
-		c = Color(0.78, 0.68, 0.48)
+		c = Color(0.97, 0.8, 0.5)
 	if y > 31.0:
-		c = Color(0.93, 0.92, 0.94)
+		c = Color(1, 1, 1)
 	elif y > 17.0:
-		c = Color(0.62, 0.54, 0.5)
+		c = Color(0.66, 0.56, 0.78)
 	return c
 
 
@@ -292,7 +292,7 @@ func _maille_lot(b: int, mailles: Array[ArrayMesh], collisions: Array[ConcavePol
 			f.triangle(a, e, c, coul.lightened(fposmod(sin(k * 12.9898) * 43758.5, 1.0) * 0.08))
 			f.triangle(a, c, q, coul.darkened(fposmod(sin(k * 78.233) * 43758.5, 1.0) * 0.07))
 			points.append_array(PackedVector3Array([a, e, c, a, c, q]))
-	mailles.append(f.maillage())
+	mailles.append(f.maillage(false))
 	var s := ConcavePolygonShape3D.new()
 	s.backface_collision = true
 	s.set_faces(points)
@@ -312,7 +312,7 @@ func _maille_ruban(k: int) -> ArrayMesh:
 	else:
 		_pose_ruban(r, route_boucle, true, 5.5, (k - 1) * BANDE, mini(k * BANDE, route_boucle.size()))
 	r.triangle(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Color.BLACK)  # Jamais vide, même toute arrachée.
-	return r.maillage()
+	return r.maillage(false)
 
 
 func _pose_ruban(f: Formes, pts: PackedVector2Array, ferme: bool, demi: float, de: int, a_: int) -> void:
@@ -518,12 +518,14 @@ func _foret() -> void:
 	for l in 10:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true  # Sans couleur d'instance, le rendu Compatibility les peint en noir.
 		mm.mesh = Objet.maillage_arbre("arbre" if l % 2 else "sapin")
 		mm.instance_count = par_lot[l].size()
 		for i in par_lot[l].size():
 			var p: Vector2 = par_lot[l][i]
 			var pos := Vector3(p.x, hauteur(p.x, p.y) - 0.1, p.y)
 			var e := _rng.randf_range(1.15, 1.75)
+			mm.set_instance_color(i, Color.WHITE)
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * e), pos))
 			var c := Vector2i((p / 6.0).floor())
 			if not _cases.has(c):
@@ -591,10 +593,13 @@ func frappe(centre: Vector3, rayon: float, impulsion: Vector3) -> int:
 
 func _boulons() -> void:
 	_mm_boulons.transform_format = MultiMesh.TRANSFORM_3D
+	_mm_boulons.use_colors = true
 	_mm_boulons.mesh = Formes.new() \
 		.cylindre(0.42, 0.42, 0.3, Vector3(0, 0.3, 0), Color(1.0, 0.78, 0.15), Vector3.ZERO, 6) \
 		.cylindre(0.2, 0.2, 0.75, Vector3(0, -0.2, 0), Color(1.0, 0.88, 0.45), Vector3.ZERO, 7).maillage()
 	_mm_boulons.instance_count = boulons.size()
+	for k in boulons.size():
+		_mm_boulons.set_instance_color(k, Color.WHITE)
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = _mm_boulons
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

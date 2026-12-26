@@ -1,29 +1,59 @@
 class_name Formes
 extends RefCounted
-## Assemble des formes simples en un seul maillage à facettes, coloré par sommet.
+## Assemble des formes simples en un seul maillage coloré par sommet, dessiné façon bande dessinée.
 ## Un personnage entier tient ainsi en quelques appels de dessin.
 
-static var _materiau: StandardMaterial3D
+static var _materiau: ShaderMaterial
+static var _sans_trait: ShaderMaterial
+static var _trait: ShaderMaterial
 
 var _sommets := PackedVector3Array()
 var _normales := PackedVector3Array()
 var _couleurs := PackedColorArray()
+var _lisse := false
 
 
-static func materiau() -> StandardMaterial3D:
+static func materiau() -> ShaderMaterial:
 	if _materiau == null:
-		_materiau = StandardMaterial3D.new()
-		_materiau.vertex_color_use_as_albedo = true
-		_materiau.vertex_color_is_srgb = true
-		_materiau.roughness = 1.0
-		_materiau.metallic_specular = 0.1
+		_materiau = ShaderMaterial.new()
+		_materiau.shader = load("res://ombrages/bd.gdshader")
+		_trait = ShaderMaterial.new()
+		_trait.shader = load("res://ombrages/trait.gdshader")
+		regle_trait()
 	return _materiau
+
+
+## Pour les sols, les routes et les montagnes : mêmes aplats, mais pas de contour.
+static func materiau_sans_trait() -> ShaderMaterial:
+	if _sans_trait == null:
+		_sans_trait = ShaderMaterial.new()
+		_sans_trait.shader = load("res://ombrages/bd.gdshader")
+	return _sans_trait
+
+
+## Réglage « Trait d'encre » : le contour double le nombre de triangles à dessiner.
+static func regle_trait(actif: bool = Jeu.reglages.trait_) -> void:
+	materiau().next_pass = _trait if actif else null
+
+
+## Les boules et les cylindres qui suivent seront bien ronds, sans facettes.
+func lisse(oui := true) -> Formes:
+	_lisse = oui
+	return self
+
+
+## Une forme de base, toute seule et blanche, prête à être teintée.
+static func seule(m: PrimitiveMesh) -> ArrayMesh:
+	return Formes.new().ajoute(m, Transform3D(), Color.WHITE, 0.0).maillage()
 
 
 func ajoute(m: PrimitiveMesh, t: Transform3D, coul: Color, variation := 0.05) -> Formes:
 	var a := m.get_mesh_arrays()
 	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var doux := _lisse and not m is BoxMesh
+	var bn := t.basis.inverse().transposed()
 	for i in range(0, idx.size(), 3):
 		var p0 := t * vs[idx[i]]
 		var p1 := t * vs[idx[i + 1]]
@@ -34,10 +64,10 @@ func ajoute(m: PrimitiveMesh, t: Transform3D, coul: Color, variation := 0.05) ->
 		n = n.normalized()
 		# Teinte légèrement différente selon l'orientation : l'aspect « papier plié ».
 		var c := coul.lightened(variation * absf(sin(n.x * 7.0 + n.z * 11.0 + n.y * 5.0)))
-		for p: Vector3 in [p0, p1, p2]:
-			_sommets.append(p)
-			_normales.append(n)
-			_couleurs.append(c)
+		for k in 3:
+			_sommets.append([p0, p1, p2][k])
+			_normales.append((bn * ns[idx[i + k]]).normalized() if doux else n)
+			_couleurs.append(coul if doux else c)
 	return self
 
 
@@ -60,8 +90,8 @@ func boule(rayon: Vector3, pos: Vector3, coul: Color, cotes := 7, anneaux := 4) 
 	var m := SphereMesh.new()
 	m.radius = 1.0
 	m.height = 2.0
-	m.radial_segments = cotes
-	m.rings = anneaux
+	m.radial_segments = maxi(cotes * 2, 14) if _lisse else cotes
+	m.rings = maxi(anneaux * 2, 7) if _lisse else anneaux
 	return ajoute(m, Transform3D(Basis.from_scale(rayon), pos), coul)
 
 
@@ -70,24 +100,62 @@ func cylindre(bas: float, haut: float, h: float, pos: Vector3, coul: Color, rot 
 	m.bottom_radius = bas
 	m.top_radius = haut
 	m.height = h
-	m.radial_segments = cotes
+	m.radial_segments = maxi(cotes * 2, 14) if _lisse else cotes
 	m.rings = 0
 	return ajoute(m, Transform3D(Basis.from_euler(rot), pos), coul)
 
 
-func maillage() -> ArrayMesh:
+func maillage(contour := true) -> ArrayMesh:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = _sommets
 	a[Mesh.ARRAY_NORMAL] = _normales
 	a[Mesh.ARRAY_COLOR] = _couleurs
+	if contour:
+		_range_contour(a)
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	m.surface_set_material(0, materiau())
+	m.surface_set_material(0, materiau() if contour else materiau_sans_trait())
 	return m
 
 
-func noeud() -> MeshInstance3D:
+## Le trait d'encre gonfle chaque coin dans une seule direction, sinon il se déchire entre les facettes.
+## C'est la moyenne des faces qui s'y touchent, chacune comptée une seule fois.
+func _range_contour(a: Array) -> void:
+	var rang := {}
+	var de := PackedInt32Array()
+	var faces: Array[PackedVector3Array] = []
+	for i in _sommets.size():
+		var k := Vector3i((_sommets[i] * 500.0).round())
+		var r: int = rang.get(k, -1)
+		if r < 0:
+			r = faces.size()
+			rang[k] = r
+			faces.append(PackedVector3Array())
+		de.append(r)
+		var neuve := true
+		for d in faces[r]:
+			if d.dot(_normales[i]) > 0.98:
+				neuve = false
+				break
+		if neuve:
+			faces[r].append(_normales[i])
+	var dirs := PackedVector3Array()
+	for f in faces:
+		var n := Vector3.ZERO
+		for d in f:
+			n += d
+		dirs.append(n.normalized())
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	for r in de:
+		uv.append(Vector2(dirs[r].x, dirs[r].y))
+		uv2.append(Vector2(dirs[r].z, 0))
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = uv2
+
+
+func noeud(contour := true) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
-	n.mesh = maillage()
+	n.mesh = maillage(contour)
 	return n
