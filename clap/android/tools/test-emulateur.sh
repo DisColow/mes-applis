@@ -50,7 +50,9 @@ adb shell cmd statusbar collapse   # le volet ne doit pas rester ouvert pour la 
 adb shell run-as $PKG cat files/selftest.json > "$OUT/selftest.json" 2>/dev/null
 cat "$OUT/selftest.json"
 adb logcat -d > "$OUT/logcat.txt"
-grep -E "ClapTest|python|Python" "$OUT/logcat.txt" | tail -40
+grep -E "ClapTest|python|Python" "$OUT/logcat.txt" | grep -v "Téléchargement" | tail -40
+echo "--- Test en arrière-plan"
+grep -E "CLAP AP|ClapTravaux|AndroidRuntime|F DEBUG" "$OUT/logcat.txt" | tail -60
 [ $ok = 1 ] || { echo "L'auto-test n'a pas fini à temps"; exit 1; }
 adb logcat -d -s ClapTest:I | grep -q "FIN code=0" || { echo "Auto-test en échec"; exit 1; }
 

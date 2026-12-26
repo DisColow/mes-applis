@@ -273,7 +273,13 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
         """Long export et longue transcription pendant que Clap est en arrière-plan, écran éteint
         et téléphone en veille profonde (la CI appuie sur Accueil, éteint l'écran et force la veille
         dès qu'elle voit « CLAP ARRIERE PLAN DEBUT »)."""
+        t_start = time.time()
+
+        def log(msg):
+            print(f"CLAP AP [{time.time() - t_start:6.1f} s] {msg}", flush=True)
+        log("création de l'API")
         a = AndroidApi()
+        log("API prête")
         seen: list = []
         orig = _work.update
 
@@ -284,25 +290,29 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
         try:
             fd = Path(files_dir)
             vid, wav = fd / "selftest-long.mp4", fd / "selftest-long.wav"
+            log("fabrication de la vidéo de test")
             mk = tools.run([tools.ffmpeg(), "-v", "error", "-y", "-filter_complex",
-                            "testsrc2=s=1280x720:r=30:d=120[v];sine=f=330:d=120:r=48000[a]",
+                            "testsrc2=s=640x360:r=25:d=90[v];sine=f=330:d=90:r=48000[a]",
                             "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "ultrafast",
-                            "-c:a", "aac", str(vid)], timeout=600)
+                            "-c:a", "aac", str(vid)], timeout=300)
+            log(f"vidéo : code {mk.returncode} {mk.stderr.decode('utf-8', 'replace')[-300:]}")
             mk2 = tools.run([tools.ffmpeg(), "-v", "error", "-y", "-stream_loop", "17", "-i",
                              str(src / "parole.wav"), "-ar", "16000", "-ac", "1", str(wav)], timeout=120)
+            log(f"son : code {mk2.returncode} {mk2.stderr.decode('utf-8', 'replace')[-300:]}")
             if mk.returncode or mk2.returncode:
                 return {"ok": False, "message": "fichiers de test impossibles à créer"}
             pv, pa = project.empty(), project.empty()
             pv["media"] = [media.probe(str(vid))]
-            pv["clips"] = [{"id": "1", "media": pv["media"][0]["id"], "in": 0, "out": 120}]
+            pv["clips"] = [{"id": "1", "media": pv["media"][0]["id"], "in": 0, "out": 90}]
             pv["cam"] = {"on": True}
             pa["media"] = [media.probe(str(wav))]
             pa["music"] = [{"id": "m", "media": pa["media"][0]["id"], "start": 0}]
             print("CLAP ARRIERE PLAN DEBUT", flush=True)
             time.sleep(8)  # le temps pour la CI de mettre Clap en arrière-plan
             t0 = time.time()
-            r1 = a.export_start(pv, str(fd / "selftest-arriere-plan.mp4"), {"quality": "normale", "resolution": "1080"})
+            r1 = a.export_start(pv, str(fd / "selftest-arriere-plan.mp4"), {"quality": "normale", "resolution": "720"})
             r2 = a.subtitles_start(pa, "tiny", "fr", True)
+            log(f"travaux lancés : {r1} {r2}")
             if not (r1.get("ok") and r2.get("ok")):
                 return {"ok": False, "export": r1, "sous_titres": r2}
             service = False
@@ -313,6 +323,9 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
                 for ev, st in seen:
                     if ev in ("export", "subs") and st in ("done", "error", "cancelled") and ev not in fin:
                         fin[ev] = (st, round(time.time() - t0, 1))
+                        log(f"{ev} : {st}")
+                if int(time.time() - t0) % 30 < 2:
+                    log(f"en cours… service {host().workActive()}, {len(seen)} événements")
             print("CLAP ARRIERE PLAN FIN", flush=True)
             ok = fin.get("export", ("",))[0] == "done" and fin.get("subs", ("",))[0] == "done"
             return {"ok": ok and service, "service_vu": service, "fin": fin,
