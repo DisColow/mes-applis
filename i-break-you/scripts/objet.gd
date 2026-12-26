@@ -10,6 +10,7 @@ var rayon := 0.8  ## Encombrement, pour la planche volante.
 var frein := 0.96  ## Part de vitesse que garde la planche quand elle le percute.
 var solidite := 8.0  ## Ce qu'il supporte des tirs ennemis (une balle vaut 1).
 var abri := false  ## Solide : on ne passe pas au travers, on se cache derrière.
+var explosif := false  ## Un coup l'allume au lieu de le casser (voir explosions.gd).
 var _solidite_max := 8.0
 var _parti := false
 var _age := 0.0
@@ -41,6 +42,23 @@ static func cree(quoi: String) -> Objet:
 			for y: float in [0.1, 1.0]:
 				f.boite(Vector3(1.18, 0.16, 1.18), Vector3(0, y, 0), o.couleur.darkened(0.25))
 			o.xp = 4
+		"explosif":
+			t = Vector3(1.25, 1.25, 1.25)
+			o.couleur = Color(0.95, 0.2, 0.16)
+			f.boite(t, Vector3(0, 0.63, 0), o.couleur)
+			var noir := Color(0.13, 0.11, 0.17)
+			for y: float in [0.1, 1.16]:
+				f.boite(Vector3(1.34, 0.17, 1.34), Vector3(0, y, 0), Color(1.0, 0.8, 0.2))
+			for k in 4:  # Une bombe dessinée sur chaque face.
+				var b := Basis(Vector3.UP, k * PI / 2)
+				f.boite(Vector3(0.74, 0.74, 0.04), b * Vector3(0, 0.63, 0.63), Color(1.0, 0.97, 0.9), Vector3(0, k * PI / 2, 0))
+				f.boule(Vector3(0.24, 0.24, 0.24), b * Vector3(-0.03, 0.58, 0.52), noir, 8, 5)
+				f.boite(Vector3(0.09, 0.2, 0.05), b * Vector3(0.15, 0.82, 0.66), noir, Vector3(0, k * PI / 2, 0))
+			f.cylindre(0.05, 0.05, 0.4, Vector3(0.1, 1.42, 0), noir, Vector3(0, 0, -0.4), 5)
+			f.boule(Vector3(0.12, 0.12, 0.12), Vector3(0.19, 1.63, 0), Color(1.0, 0.75, 0.2), 6, 3)
+			o.explosif = true
+			o.solidite = 4.0
+			o.xp = 6
 		"cloture":
 			t = Vector3(2.4, 1.1, 0.2)
 			for x: float in [-1.0, -0.33, 0.33, 1.0]:
@@ -216,6 +234,9 @@ func ecris(dessous: String, dessus := "") -> void:
 
 
 func encaisse(degats: float, impulsion: Vector3, monde: Monde) -> bool:
+	if explosif:
+		monde.explosions.allume(self, impulsion)
+		return true
 	if not _parti:
 		pv -= degats
 		if pv > 0.0:

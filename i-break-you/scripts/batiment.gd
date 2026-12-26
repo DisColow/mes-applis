@@ -357,6 +357,16 @@ func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degat
 	return touches.size()
 
 
+## Une explosion au pied du mur : si elle emporte assez d'appuis, il basculera de son côté.
+func mine_base(ici: Vector3, rayon: float) -> void:
+	if restants == 0 or not boite_englobante().grow(rayon).has_point(ici) or ici.y - global_position.y > rayon * 0.7:
+		return
+	var vers := Vector3(ici.x - global_position.x, 0, ici.z - global_position.z)
+	if vers.length() > 0.5:
+		_entaille = vers.normalized()
+		_elan = _entaille * 6.0
+
+
 ## Direction dans laquelle un bâtiment entaillé perd l'équilibre, ou zéro s'il tient encore : son poids
 ## doit rester au-dessus de ce qui le porte, à un demi-bloc près.
 func _desequilibre() -> Vector3:
