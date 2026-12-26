@@ -35,6 +35,10 @@ var _doigt_turbo := -1
 var _bascule := 0.0  ## Passage des boutons de marche à ceux de la planche, de 0 à 1.
 var _presse_planche := 0.0
 var _turbo_vu := 1.0
+var _cartes := 0.0  ## Apparition des trois cartes de caractéristiques.
+var _carte_prise := [0.0, 0.0, 0.0]
+var _vue_jeu := Transform3D()
+var _lampe: OmniLight3D
 var _centre_manche := Vector2.ZERO
 var _pos_manche := Vector2.ZERO
 var _enfonce := 0.0
@@ -88,6 +92,7 @@ func branche(m: Monde) -> void:
 	m.machine_reveillee.connect(_sur_machine)
 	m.machine.piece_perdue.connect(_sur_piece)
 	m.machine_vaincue.connect(_sur_machine_vaincue)
+	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche ton niveau pour t'habiller)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
 	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
 
 
@@ -281,7 +286,8 @@ func _teinte_ips(v: float) -> Color:
 
 # --- Popups --------------------------------------------------------------------
 
-func _ouvre_popup(titre: String, contenu: Array, coul := CREME) -> void:
+## gauche : début de la zone où le panneau se centre (0 = tout l'écran) ; sombre : opacité du fond.
+func _ouvre_popup(titre: String, contenu: Array, coul := CREME, gauche := 0.0, sombre := 0.6) -> void:
 	_ferme_popup(false)
 	var fond := ColorRect.new()
 	fond.color = Color(ENCRE, 0.0)
@@ -292,6 +298,7 @@ func _ouvre_popup(titre: String, contenu: Array, coul := CREME) -> void:
 	_popup = fond
 	var centre := CenterContainer.new()
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	centre.anchor_left = gauche
 	fond.add_child(centre)
 	var p := PanelContainer.new()
 	var cadre := _cadre(coul, 30, 6)
@@ -319,7 +326,7 @@ func _ouvre_popup(titre: String, contenu: Array, coul := CREME) -> void:
 	var tw := p.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(p, "scale", Vector2.ONE, 0.32)
 	tw.tween_property(p, "rotation", 0.0, 0.32)
-	tw.tween_property(fond, "color:a", 0.6, 0.2)
+	tw.tween_property(fond, "color:a", sombre, 0.2)
 
 
 func _ferme_popup(anime := true) -> void:
@@ -360,6 +367,184 @@ func _popup_pause() -> void:
 		_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages),
 		_bouton("Retour au menu", ROUGE, _quitte),
 	])
+
+
+## Fiche du héros : la caméra passe devant lui, et chaque choix se voit aussitôt.
+func fiche() -> void:
+	if not _joue():
+		return
+	_relache()
+	get_tree().paused = true
+	_hud.visible = false
+	var cam := monde.camera
+	_vue_jeu = cam.global_transform
+	var h := monde.heros
+	var e := Puissance.echelle(monde.niveau)
+	var vise := h.global_position + Vector3.UP * 1.35 * e
+	var mieux := Vector3.ZERO
+	var loin := 0.0
+	for a: float in [0.35, -0.35, 0.9, -0.9, 1.6, -1.6, 2.6, -2.6]:  # Le premier angle dégagé.
+		var d := h.avant().rotated(Vector3.UP, a) + Vector3.UP * 0.12
+		var q := PhysicsRayQueryParameters3D.create(vise, vise + d * 7.5 * e, 1 | 2 | 128)
+		var r := h.get_world_3d().direct_space_state.intersect_ray(q)
+		var l := 6.4 * e if r.is_empty() else minf(6.4 * e, vise.distance_to(r.position) - 0.6)
+		if l > loin + 0.5:
+			loin = l
+			mieux = d
+	var pos := vise + mieux.normalized() * loin
+	var but := Transform3D(Basis.looking_at(vise - pos), pos)
+	but.origin += but.basis.x * loin * 0.44  # Il se tient à gauche, le panneau à droite.
+	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cam, "global_transform", but, 0.45)
+	_lampe = OmniLight3D.new()  # Un peu de lumière de face, sinon il pose à contre-jour.
+	_lampe.omni_range = 16.0
+	_lampe.omni_attenuation = 0.4
+	_lampe.light_energy = 0.0
+	_lampe.position = pos + Vector3.UP * 2.0
+	monde.add_child(_lampe)
+	_lampe.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(_lampe, "light_energy", 0.75, 0.4)
+	_popup_fiche()
+
+
+func _popup_fiche() -> void:
+	var h := monde.heros
+	var c := h.carrure
+	var reste := _ligne("", 23)
+	var detail := _ligne("", 21)
+	detail.custom_minimum_size = Vector2(610, 28)
+	var majs: Array[Callable] = []
+	var maj := func() -> void:
+		for m in majs:
+			m.call()
+	var stats := GridContainer.new()
+	stats.columns = 3
+	stats.add_theme_constant_override("h_separation", 18)
+	stats.add_theme_constant_override("v_separation", 4)
+	for k in 3:
+		var nom := _ligne(Carrure.NOMS[k], 26)
+		nom.custom_minimum_size.x = 150
+		nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		stats.add_child(nom)
+		var j := Control.new()
+		j.custom_minimum_size = Vector2(340, 54)
+		j.draw.connect(func() -> void:
+			for i in 9:
+				var r := Rect2(i * 37, 11, 32, 32)
+				j.draw_style_box(_boite_ronde(ENCRE, 9), r)
+				j.draw_style_box(_boite_ronde(Carrure.COULEURS[k] if i < c.stats[k] else Color(0.8, 0.77, 0.72), 7), r.grow(-4)))
+		stats.add_child(j)
+		var b := _petit("+", Carrure.COULEURS[k], 84, func() -> void:
+			if c.ajoute(k):
+				h.sculpte()
+				Jeu.son("pret", -2.0, 0.8 + 0.06 * c.stats[k])
+				detail.text = c.replique(k)
+				maj.call())
+		b.add_theme_font_size_override("font_size", 32)
+		stats.add_child(b)
+		majs.append(func() -> void:
+			b.disabled = c.points == 0
+			j.queue_redraw())
+	majs.append(func() -> void:
+		reste.text = "Prochain niveau, prochain muscle." if c.points == 0 else ("1 point de muscle à placer" if c.points == 1 else "%d points de muscle à placer" % c.points))
+	var armes := HBoxContainer.new()
+	armes.add_theme_constant_override("separation", 7)
+	for a in 5:
+		var ouvert := monde.niveau >= Puissance.deblocage(a)
+		var b := _petit(Carrure.ARMES[a].court if ouvert else "Niv. %d" % Puissance.deblocage(a), CREME, 117, func() -> void:
+			h.equipe(a)
+			detail.text = Carrure.ARMES[a].effet + ("" if monde.niveau < 9 or a == Puissance.Arme.POINGS else ". À ton niveau : carnage")
+			Jeu.son("vent", -2.0)
+			maj.call())
+		b.disabled = not ouvert
+		majs.append(func() -> void: _coche(b, h._arme_actuelle == a, JAUNE))
+		armes.add_child(b)
+	var objets := GridContainer.new()
+	objets.columns = 3
+	objets.add_theme_constant_override("h_separation", 7)
+	objets.add_theme_constant_override("v_separation", 7)
+	for o in Carrure.OBJETS.size():
+		var a_lui := o in c.trouves
+		var b := _petit(Carrure.OBJETS[o].court if a_lui else "?", CREME, 199, func() -> void:
+			if a_lui:
+				c.porte(o)
+				h.habille()
+				detail.text = Carrure.OBJETS[o].effet
+				Jeu.son("clic", 0.0, 0.8)
+				maj.call()
+			else:
+				detail.text = "Pas encore trouvé. Il faut : %s" % Carrure.OBJETS[o].d_ou)
+		if not a_lui:
+			b.modulate.a = 0.6
+		majs.append(func() -> void: _coche(b, c.tete == o or c.pieds == o, Color(0.6, 0.85, 0.5)))
+		objets.add_child(b)
+	maj.call()
+	var pied := _bouton("Retourner casser", JAUNE, _ferme_fiche)
+	pied.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	detail.text = "Touche une arme ou un objet pour l'essayer."
+	_ouvre_popup("LE COSTAUD", [reste, stats, armes, objets, detail, pied], CREME, 0.42, 0.0)
+
+
+func _petit(texte: String, coul: Color, largeur: float, action: Callable) -> Button:
+	var b := _bouton(texte, coul, action, largeur)
+	b.custom_minimum_size.y = 54
+	b.add_theme_font_size_override("font_size", 20)
+	_coche(b, false, coul, coul)
+	var gris := _cadre(Color(0.8, 0.77, 0.72), 16, 4)
+	gris.set_content_margin_all(6)
+	b.add_theme_stylebox_override("disabled", gris)
+	b.add_theme_color_override("font_disabled_color", Color(ENCRE, 0.45))
+	return b
+
+
+func _coche(b: Button, oui: bool, coul: Color, sinon := Color(0.92, 0.88, 0.8)) -> void:
+	for e: String in ["normal", "hover", "pressed"]:
+		var s := _cadre(coul if oui else sinon, 16, 4)
+		s.set_content_margin_all(6)
+		b.add_theme_stylebox_override(e, s)
+
+
+func _ferme_fiche() -> void:
+	_ferme_popup()
+	if is_instance_valid(_lampe):
+		_lampe.queue_free()
+	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(monde.camera, "global_transform", _vue_jeu, 0.35)
+	tw.tween_callback(func() -> void:
+		_hud.visible = true
+		get_tree().paused = false)
+
+
+## Cartes rapides : placer un point sans arrêter de jouer.
+func _pos_carte(k: int) -> Rect2:
+	var y := lerpf(-90.0, 56.0, ease(_cartes, 0.3))
+	return Rect2(_hud.size.x / 2 - 264 + k * 180, y, 168, 62)
+
+
+func _touche_carte(p: Vector2) -> bool:
+	if _cartes < 0.8:
+		return false
+	for k in 3:
+		if _pos_carte(k).grow(5).has_point(p):
+			var c := monde.heros.carrure
+			if c.ajoute(k):
+				_carte_prise[k] = 1.0
+				monde.heros.sculpte()
+				Jeu.son("pret", -2.0, 0.8 + 0.06 * c.stats[k])
+				monde.destruction.texte(monde.heros.position + Vector3.UP * 4.0, c.replique(k), Carrure.COULEURS[k], 0.9)
+			return true
+	return false
+
+
+func _dessine_cartes() -> void:
+	if _cartes <= 0.0:
+		return
+	var c := monde.heros.carrure
+	for k in 3:
+		var r := _pos_carte(k).grow(5.0 * _carte_prise[k])
+		_hud.draw_style_box(_boite_ronde(ENCRE, 18), r)
+		_hud.draw_style_box(_boite_ronde(Carrure.COULEURS[k].lerp(Color.WHITE, _carte_prise[k] * 0.6), 14), Rect2(r.position + Vector2(5, 5), r.size - Vector2(10, 14)))
+		_mot(r.get_center() + Vector2(0, -12), "+ " + Carrure.NOMS[k], 21, CREME)
+		_mot(r.get_center() + Vector2(0, 11), ["Bras", "Torse", "Cuisses"][k] + " : %d" % c.stats[k], 16, CREME)
 
 
 ## Atelier : chaque point gagné sur la planche s'y dépense.
@@ -505,7 +690,7 @@ func _montre_banniere(titre: String, sous: String, duree: float) -> void:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	c.offset_top = 120
+	c.offset_top = 128
 	_banniere = c
 	for x: Array in [[titre, 84, JAUNE, true], [sous, 32, CREME, false]]:
 		var l := Label.new()
@@ -685,6 +870,11 @@ func _input(e: InputEvent) -> void:
 				monde.heros.planche.veut_bondir = true
 			else:
 				monde.heros.veut_sauter = true
+		elif p.distance_to(Vector2(62, 54)) < 48:
+			Jeu.son("clic")
+			fiche()
+		elif _touche_carte(p):
+			pass
 		elif p.distance_to(_pos_planche()) < 42:
 			_presse_planche = 1.0
 			monde.heros.monte_descend()
@@ -725,6 +915,9 @@ func _input(e: InputEvent) -> void:
 			KEY_E:
 				if e.pressed:
 					monde.heros.monte_descend()
+			KEY_C:
+				if e.pressed:
+					fiche()
 			KEY_U:
 				if e.pressed:
 					atelier()
@@ -794,6 +987,9 @@ func _process(dt: float) -> void:
 			monde.heros.entree = Vector2.ZERO
 	_enfonce = lerpf(_enfonce, 1.0 if monde.heros.bouton_frappe else 0.0, minf(1, dt * 20))
 	_saut = 1.0 if monde.heros.planche.veut_bondir else maxf(0.0, _saut - dt * 5)
+	_cartes = move_toward(_cartes, 1.0 if monde.heros.carrure.points > 0 and monde.plaine.defi == null and not monde.heros.fige else 0.0, dt * 3)
+	for k in 3:
+		_carte_prise[k] = maxf(0.0, _carte_prise[k] - dt * 4)
 	_presse_planche = maxf(0.0, _presse_planche - dt * 4)
 	_bascule = move_toward(_bascule, 1.0 if monde.heros.planche.active else 0.0, dt * 5)
 	_turbo_vu = lerpf(_turbo_vu, monde.heros.planche.turbo, minf(1, dt * 14))
@@ -855,8 +1051,11 @@ func _dessine() -> void:
 	_jauge(Rect2(92, 62, 210, 13), _xp_vue, JAUNE)
 	_disque(Vector2(62, 54), 36, JAUNE)
 	_mot(Vector2(62, 54), str(n), 44, CREME, _titre_police)
-	_hud.draw_string_outline(_police, Vector2(94, 102), Puissance.NOMS_ARMES[Puissance.arme(n)], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 6, ENCRE)
-	_hud.draw_string(_police, Vector2(94, 102), Puissance.NOMS_ARMES[Puissance.arme(n)], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, CREME)
+	var pts := h.carrure.points
+	_disque(Vector2(92, 84), 13, ROUGE if pts > 0 else CREME)  # Toucher le médaillon ouvre la fiche.
+	_mot(Vector2(92, 84), str(pts) if pts > 0 else "+", 18, CREME if pts > 0 else JAUNE)
+	_hud.draw_string_outline(_police, Vector2(114, 102), Puissance.NOMS_ARMES[h._arme_actuelle], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 6, ENCRE)
+	_hud.draw_string(_police, Vector2(114, 102), Puissance.NOMS_ARMES[h._arme_actuelle], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, CREME)
 	# Pause.
 	var pp := _pos_pause()
 	_disque(pp, 28, CREME, 0.9)
@@ -885,6 +1084,7 @@ func _dessine() -> void:
 		for p in 4:
 			_dessine_pouvoir(p)
 	_dessine_planche()
+	_dessine_cartes()
 	_fleche_cible()
 	_dessine_visee()
 	if monde.machine.active:

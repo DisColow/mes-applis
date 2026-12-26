@@ -10,6 +10,7 @@ signal gagne
 signal machine_reveillee
 signal machine_vaincue
 signal defi_annonce(titre: String, sous: String)
+signal objet_trouve(o: int)
 
 const BORD_X := 58.0
 const DEBUT_Z := 14.0
@@ -387,6 +388,10 @@ func commence(niveau_depart := 1) -> void:
 	if niveau_depart > 1:
 		xp = Puissance.SEUILS[niveau_depart - 1]
 		niveau = niveau_depart
+		heros.carrure.points = niveau - 1
+		if niveau == Puissance.MAX:  # Le mode Cataclysme donne aussi toute la garde-robe.
+			for o in Carrure.OBJETS.size():
+				heros.carrure.trouve(o)
 		heros.change_niveau(niveau)
 		for p in 4:
 			if Pouvoirs.debloque(p, niveau):
@@ -414,7 +419,20 @@ func commence_planche() -> void:
 	heros.monte_descend()
 
 
+## Un nouvel objet : il l'enfile tout de suite si la place est libre.
+func trouve(o: int) -> void:
+	var c := heros.carrure
+	if not c.trouve(o):
+		return
+	if (c.tete if Carrure.est_casque(o) else c.pieds) < 0:
+		c.porte(o)
+		heros.habille()
+	Jeu.son("pret", 0.0, 0.8)
+	objet_trouve.emit(o)
+
+
 func _sur_machine_vaincue() -> void:
+	trouve(Carrure.Objets.CUVE)
 	_maj_objectif()
 	message.emit("Tamanorme démonté. Garantie annulée.")
 	machine_vaincue.emit()
@@ -475,6 +493,7 @@ func gagne_xp(n: int) -> void:
 		for p in 4:  # Un pouvoir tout neuf est offert chargé.
 			if Pouvoirs.debloque(p, nouveau) and not Pouvoirs.debloque(p, niveau):
 				heros.pouvoirs.remplis(p)
+		heros.carrure.points += nouveau - niveau
 		niveau = nouveau
 		heros.vie = Heros.VIE_MAX
 		heros.change_niveau(niveau)
@@ -598,3 +617,6 @@ func _anime_chat(c: Dictionary, dt: float) -> void:
 		chats_sauves += 1
 		Jeu.son("miaou", 0.0, 1.2)
 		message.emit("Chaton sauvé ! %d/%d" % [chats_sauves, chats_total])
+		var cadeaux := [Carrure.Objets.CASSEROLE, Carrure.Objets.CHAUSSONS, Carrure.Objets.CONE, Carrure.Objets.BOTTES]
+		if chats_sauves <= cadeaux.size():
+			trouve(cadeaux[chats_sauves - 1])

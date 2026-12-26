@@ -2,6 +2,8 @@ extends Node
 ## Essais du jeu, lancés avec :  godot --path . -- <mode>
 ##   logique   vérifie la solidité des bâtiments, l'effondrement et la progression ;
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
+##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
+##   captures-carrure  refait leurs images ;
 ##   captures-menu  refait les images du menu, des réglages et de la pause ;
 ##   parcours  un robot joue la partie du début à la fin ;
 ##   banc      déroule le banc d'essai en accéléré, et refait ses images si l'écran est disponible.
@@ -33,6 +35,8 @@ func _ready() -> void:
 		"planche": await planche()
 		"captures-planche": await captures_planche()
 		"captures-menu": await captures_menu()
+		"carrure": await carrure()
+		"captures-carrure": await captures_carrure()
 		"icone": await icone()
 	print("ÉCHECS : %d" % _echecs)
 	get_tree().paused = false
@@ -111,8 +115,9 @@ func logique() -> void:
 	h.position = m.batiments[7].position + Vector3(5.4, 0.1, 0)  # Maison en brique : elle résiste à quelques coups.
 	h.tourne_vers(Vector3.LEFT)
 	m.camera.lacet = 0.0
-	h.entree = Vector2(-0.4, 0)
-	for k in 9:
+	h.entree = Vector2(-0.16, 0)
+	h.equipe(Puissance.Arme.MAILLET)
+	for k in 14:
 		await coup()
 		await images(24)
 	h.entree = Vector2.ZERO
@@ -367,6 +372,9 @@ func parcours() -> void:
 			_robot_machine(i)
 		if i % 3600 == 0:
 			print("  %.0f s : xp %d, héros %s, vers %s" % [m.temps, m.xp, h.position.round(), cible.round()])
+		if h.carrure.points > 0:
+			h.carrure.ajoute((m.niveau + h.carrure.points) % 3)
+			h.sculpte()
 		if m.niveau != dernier:
 			dernier = m.niveau
 			print("niveau %d à %.0f s (xp %d, z %.0f)" % [dernier, m.temps, m.xp, h.position.z])
@@ -946,3 +954,135 @@ func _filme(pts: PackedVector2Array, ferme: bool, v: float, avance: float, n: in
 		c._sans_toucher = 5.0
 		var h := monde().heros
 		h.entree = h.entree.rotated(c.lacet))
+
+
+# --- Carrure et équipement ------------------------------------------------------
+
+func _repartis(f: int, r: int, v: int) -> void:
+	var c := monde().heros.carrure
+	c.points = 0
+	c.stats = [f, r, v]
+	monde().heros.sculpte()
+
+
+func carrure() -> void:
+	var m := monde()
+	var h := m.heros
+	var c := h.carrure
+	m.sans_arret = true
+	m.en_jeu = true
+	h.fige = false
+	verifie(not c.ajoute(0), "pas de point au départ")
+	m.gagne_xp(int(Puissance.SEUILS[3]))
+	verifie(m.niveau == 4 and c.points == 3, "un point par niveau, même en montant de plusieurs d'un coup")
+	var base := [h.degats(4), c.protection(), c.allure()]
+	var bras := h._biceps[0].scale.x
+	var torse := h._torse.scale.x
+	var cuisse := h._cuisses[0].scale.x
+	for k in 3:
+		c.ajoute(k)
+	h.sculpte()
+	await images(90)
+	verifie(h.degats(4) > base[0] and c.protection() > base[1] and c.allure() > base[2], "chaque point sert à quelque chose")
+	verifie(h._biceps[0].scale.x > bras + 0.1 and h._torse.scale.x > torse + 0.1 and h._cuisses[0].scale.x > cuisse + 0.1, "et chaque point se voit")
+	for s: Array in [[9, 0, 0], [0, 9, 0], [0, 0, 9], [3, 3, 3]]:
+		_repartis(s[0], s[1], s[2])
+		await images(90)
+		var pied: float = h._hanche - 0.55 * h._gab.jambe
+		verifie(absf(pied) < 0.01 and h._bras[1].position.x > h._torse.scale.x * 0.55, "corps %s : pieds au sol, épaules dehors" % [s])
+	# Résistance et vitesse, en vrai.
+	_repartis(0, 0, 0)
+	h.vie = 100.0
+	h.blesse(20.0)
+	var perdu := 100.0 - h.vie
+	_repartis(0, 9, 0)
+	h.vie = 100.0
+	h.blesse(20.0)
+	verifie(100.0 - h.vie < perdu * 0.4, "torse énorme : %.1f points perdus au lieu de %.1f" % [100.0 - h.vie, perdu])
+	# Les armes : jamais avant leur niveau, toujours utilisables après.
+	for a in 5:
+		verifie(Puissance.deblocage(a) == [1, 3, 5, 7, 9][a], "%s au niveau %d" % [Carrure.ARMES[a].court, Puissance.deblocage(a)])
+	_repartis(9, 0, 0)
+	m.niveau = 10
+	h.change_niveau(10)
+	verifie(h._arme_actuelle == Puissance.Arme.POINGS, "niveau 10 : les poings arrivent")
+	var poings := h.degats(10, true) * h.rayon(10, true) * float(Carrure.ARMES[4].v)
+	for a in 4:
+		h.equipe(a)
+		var arme: float = h.degats(10, true) * h.rayon(10, true) * float(Carrure.ARMES[a].v)
+		verifie(arme > poings, "niveau 10 : %s fait plus de dégâts que les poings (x %.1f)" % [Carrure.ARMES[a].court, arme / poings])
+	h.position = Vector3(0, 0.1, -60)
+	h.tourne_vers(Vector3.FORWARD)
+	m.machine.position = Vector3(50, 0, -300)
+	h.equipe(Puissance.Arme.CAMIONNETTE)
+	await images(30)
+	await coup(90)
+	await images(90)
+	verifie(m.sol.creuse_total > 100, "une arme aussi peut emporter le sol (%d points)" % m.sol.creuse_total)
+	m.niveau = 7
+	h.change_niveau(7)
+	h.equipe(Puissance.Arme.MAILLET)
+	h.change_niveau(8)
+	verifie(h._arme_actuelle == Puissance.Arme.MAILLET, "monter de niveau garde l'arme choisie")
+	h.change_niveau(9)
+	verifie(h._arme_actuelle == Puissance.Arme.POINGS, "sauf si une nouvelle arrive")
+	# Équipement.
+	verifie(c.trouves.is_empty(), "aucun objet au départ")
+	c.porte(Carrure.Objets.PALMES)
+	verifie(c.pieds == -1, "impossible de porter un objet pas trouvé")
+	m.trouve(Carrure.Objets.CASSEROLE)
+	verifie(c.tete == Carrure.Objets.CASSEROLE and h._casque.mesh != null, "le premier casque trouvé est enfilé")
+	m.trouve(Carrure.Objets.CONE)
+	verifie(c.tete == Carrure.Objets.CASSEROLE, "le suivant attend dans la fiche")
+	c.porte(Carrure.Objets.CONE)
+	verifie(c.tete == Carrure.Objets.CONE, "on peut changer")
+	c.porte(Carrure.Objets.CONE)
+	h.habille()
+	verifie(c.tete == -1 and h._casque.mesh == null, "et tout enlever")
+	# La fiche s'ouvre, place un point et rend la main.
+	principal.interface._menu.visible = false
+	principal.interface._hud.visible = true
+	principal.interface.fiche()
+	await images(60)
+	verifie(get_tree().paused and principal.interface._popup != null, "la fiche s'ouvre en pause")
+	principal.interface._ferme_fiche()
+	await images(60)
+	verifie(not get_tree().paused and principal.interface._hud.visible, "et le jeu reprend")
+
+
+func captures_carrure() -> void:
+	RenderingServer.render_loop_enabled = false
+	var m := monde()
+	var h := m.heros
+	principal.interface._lance(5)
+	await images(90)
+	m.en_jeu = true
+	await place(0, 4, Vector3(0, 0, -1), 5)
+	await images(120)
+	await photo("cartes")
+	m.niveau = 10
+	h.change_niveau(10)
+	for o in 6:
+		h.carrure.trouve(o)
+	var n := 0
+	for s: Array in [[9, 0, 0, 4, -1, -1], [0, 9, 0, 1, 0, 5], [0, 0, 9, 2, 1, 3], [3, 3, 3, 3, 2, 4]]:
+		_repartis(s[0], s[1], s[2])
+		h.equipe(s[3])
+		h.carrure.tete = s[4]
+		h.carrure.pieds = s[5]
+		h.habille()
+		await images(100)
+		principal.interface.fiche()
+		await images(60)
+		await photo("fiche-" + ["bras", "torse", "cuisses", "melange"][n])
+		principal.interface._ferme_fiche()
+		await images(60)
+		n += 1
+	_repartis(9, 0, 0)
+	h.equipe(Puissance.Arme.ENCLUME)
+	await place(2, -176, Vector3(1, 0, 0.9), 10)
+	h.equipe(Puissance.Arme.ENCLUME)
+	await images(60)
+	await coup(60)
+	await images(24)
+	await photo("carnage")

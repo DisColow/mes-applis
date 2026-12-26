@@ -644,6 +644,7 @@ func _arrivee() -> void:
 		Jeu.records[d.nom] = d.temps
 		Jeu.enregistre()
 	arrete()
+	monde.trouve(Carrure.Objets.PALMES)
 	var chocs := "sans une bosse !" if d.chocs == 0 else ("1 bosse" if d.chocs == 1 else "%d bosses" % d.chocs)
 	monde.defi_annonce.emit(["", "BRONZE", "ARGENT", "OR"][m] + " : %.1f s" % d.temps, chocs + ("   Record !" if neuf else ""))
 	Jeu.son("niveau")

@@ -1,9 +1,7 @@
-**La planche volante**, avec beaucoup d'élan : on dérape, on saute, on glisse sur des tuyaux, on met le turbo. Bouton rond en haut à droite, ou « Planche volante » dans le menu.
+**Des muscles à choisir** : chaque niveau donne un point de force, de résistance ou de vitesse, et le corps change à vue d'œil (gros bras, torse énorme, cuisses absurdes).
 
-**La Grande Plaine**, à l'est du hameau : une route en boucle, des tremplins, et deux coins difficiles, le Bois aux Mille Bosses et les Quenottes. Deux défis chronométrés.
+**La fiche du héros** : touche le médaillon de ton niveau pour placer tes points, changer d'arme et t'habiller.
 
-**Améliorations** : boulons dorés et défis donnent des points pour le moteur, les ressorts, l'accroche et le turbo.
+**Les armes servent jusqu'au bout** : chacune a son caractère, et à partir du niveau 9 elles font encore plus de dégâts que les poings.
 
-**Plus de débris** : 400 à la fois en réglage normal (140 avant), d'après les mesures sur un Poco F7.
-
-**Verrouillage des pièces du Tamanorme** : pendant le combat, cinq icônes à gauche montrent chaque pièce avec sa vie. Toucher une icône verrouille la pièce : la caméra, les coups et les lancers la suivent. Toucher une autre icône change de cible, retoucher la même lâche le verrou.
+**Six objets à trouver**, casques et chaussures, en sauvant des chatons, en démontant le Tamanorme ou en finissant un défi de planche.

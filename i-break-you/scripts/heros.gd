@@ -6,6 +6,7 @@ const PEAU := Color(0.93, 0.68, 0.5)
 const SLIP := Color(0.85, 0.16, 0.2)
 const VIE_MAX := 100.0
 const CHARGE_MAX := 1.0
+const HANCHE := 0.55
 
 var monde: Monde
 var entree := Vector2.ZERO  ## Joystick, y négatif = vers l'avant de la caméra.
@@ -28,9 +29,11 @@ var _ecrase := false
 var _au_sol := true
 var _sans_coup := 99.0
 var _arme_actuelle := -1
+var _derniere_debloquee := -1
 var _tassement := 0.0
 var pouvoirs := Pouvoirs.new()
 var planche := Planche.new()
+var carrure := Carrure.new()
 var _pouvoir := -1  ## Pouvoir en cours, -1 sinon.
 var _pt := 0.0
 var _coup_pt := 0
@@ -47,6 +50,19 @@ var _corps := Node3D.new()
 var _bras: Array[Node3D] = []
 var _poings: Array[MeshInstance3D] = []
 var _jambes: Array[Node3D] = []
+var _torse := MeshInstance3D.new()  ## Pivot à la hanche : il gonfle vers le haut.
+var _bassin := MeshInstance3D.new()
+var _tete := MeshInstance3D.new()
+var _cape := MeshInstance3D.new()
+var _casque := MeshInstance3D.new()
+var _biceps: Array[MeshInstance3D] = []
+var _cuisses: Array[MeshInstance3D] = []
+var _chausses: Array[MeshInstance3D] = []
+var _hanche := HANCHE
+var _gab := {}
+var _gonfle: Tween
+var _grosseur := 1.0
+var _epaules := 0.0
 var _prise := Node3D.new()
 var _zzz := Label3D.new()
 
@@ -66,30 +82,37 @@ func _ready() -> void:
 	add_child(_modele)
 	_modele.add_child(_corps)
 	_corps.position.y = 0.55
-	_corps.add_child(Formes.new()
-		.boule(Vector3(0.62, 0.55, 0.46), Vector3(0, 0.62, 0), PEAU, 8, 5)  # Torse
-		.boule(Vector3(0.5, 0.36, 0.42), Vector3(0, 0.2, 0), PEAU, 8, 4)
-		.cylindre(0.36, 0.5, 0.3, Vector3(0, 0.06, 0), SLIP, Vector3.ZERO, 8)  # Slip
-		.boite(Vector3(0.24, 0.12, 0.06), Vector3(0, 0.16, -0.45), Color(1, 0.82, 0.2))
-		.boite(Vector3(0.16, 0.16, 0.05), Vector3(-0.2, 0.78, -0.42), Color(1, 0.35, 0.45), Vector3(0, 0, PI / 4))  # Cœur
-		.boite(Vector3(0.5, 0.36, 0.46), Vector3(0, 1.28, -0.06), PEAU)  # Tête
-		.boite(Vector3(0.58, 0.2, 0.5), Vector3(0, 1.08, -0.1), PEAU.darkened(0.06))  # Mâchoire
-		.boite(Vector3(0.56, 0.1, 0.52), Vector3(0, 1.49, -0.05), Color(0.28, 0.16, 0.1))  # Cheveux
-		.boite(Vector3(0.46, 0.09, 0.08), Vector3(0, 1.41, -0.31), Color(0.22, 0.12, 0.08))  # Monosourcil
-		.boite(Vector3(0.12, 0.12, 0.04), Vector3(-0.12, 1.3, -0.3), Color.WHITE)
-		.boite(Vector3(0.12, 0.12, 0.04), Vector3(0.12, 1.3, -0.3), Color.WHITE)
-		.boite(Vector3(0.05, 0.05, 0.03), Vector3(-0.08, 1.29, -0.325), Color(0.1, 0.1, 0.1))
-		.boite(Vector3(0.05, 0.05, 0.03), Vector3(0.14, 1.32, -0.325), Color(0.1, 0.1, 0.1))
-		.boite(Vector3(0.14, 0.1, 0.12), Vector3(0, 1.2, -0.36), PEAU.darkened(0.12))  # Nez
-		.boite(Vector3(0.26, 0.05, 0.03), Vector3(0.02, 1.07, -0.36), Color(1, 1, 0.95))  # Sourire
-		.boite(Vector3(0.74, 0.12, 0.5), Vector3(0, 0.98, 0.06), Color(0.25, 0.55, 0.85))  # Serviette-cape
-		.boite(Vector3(0.78, 0.95, 0.06), Vector3(0, 0.5, 0.5), Color(0.25, 0.55, 0.85), Vector3(-0.16, 0, 0))
-		.boite(Vector3(0.79, 0.12, 0.07), Vector3(0, 0.25, 0.54), Color.WHITE, Vector3(-0.16, 0, 0))
-		.noeud())
+	for n: MeshInstance3D in [_torse, _bassin, _tete, _cape]:
+		_corps.add_child(n)
+	_torse.mesh = Formes.new() \
+		.boule(Vector3(0.62, 0.55, 0.46), Vector3(0, 0.42, 0), PEAU, 8, 5) \
+		.boule(Vector3(0.5, 0.36, 0.42), Vector3(0, 0, 0), PEAU, 8, 4) \
+		.boite(Vector3(0.16, 0.16, 0.05), Vector3(-0.2, 0.58, -0.42), Color(1, 0.35, 0.45), Vector3(0, 0, PI / 4)).maillage()
+	_bassin.mesh = Formes.new() \
+		.cylindre(0.36, 0.5, 0.3, Vector3(0, 0.06, 0), SLIP, Vector3.ZERO, 8) \
+		.boite(Vector3(0.24, 0.12, 0.06), Vector3(0, 0.16, -0.45), Color(1, 0.82, 0.2)).maillage()
+	_tete.mesh = Formes.new() \
+		.boite(Vector3(0.5, 0.36, 0.46), Vector3(0, 1.28, -0.06), PEAU) \
+		.boite(Vector3(0.58, 0.2, 0.5), Vector3(0, 1.08, -0.1), PEAU.darkened(0.06)) \
+		.boite(Vector3(0.56, 0.1, 0.52), Vector3(0, 1.49, -0.05), Color(0.28, 0.16, 0.1)) \
+		.boite(Vector3(0.46, 0.09, 0.08), Vector3(0, 1.41, -0.31), Color(0.22, 0.12, 0.08)) \
+		.boite(Vector3(0.12, 0.12, 0.04), Vector3(-0.12, 1.3, -0.3), Color.WHITE) \
+		.boite(Vector3(0.12, 0.12, 0.04), Vector3(0.12, 1.3, -0.3), Color.WHITE) \
+		.boite(Vector3(0.05, 0.05, 0.03), Vector3(-0.08, 1.29, -0.325), Color(0.1, 0.1, 0.1)) \
+		.boite(Vector3(0.05, 0.05, 0.03), Vector3(0.14, 1.32, -0.325), Color(0.1, 0.1, 0.1)) \
+		.boite(Vector3(0.14, 0.1, 0.12), Vector3(0, 1.2, -0.36), PEAU.darkened(0.12)) \
+		.boite(Vector3(0.26, 0.05, 0.03), Vector3(0.02, 1.07, -0.36), Color(1, 1, 0.95)).maillage()
+	_cape.mesh = Formes.new() \
+		.boite(Vector3(0.74, 0.12, 0.5), Vector3(0, 0.78, 0.06), Color(0.25, 0.55, 0.85)) \
+		.boite(Vector3(0.78, 0.95, 0.06), Vector3(0, 0.3, 0.5), Color(0.25, 0.55, 0.85), Vector3(-0.16, 0, 0)) \
+		.boite(Vector3(0.79, 0.12, 0.07), Vector3(0, 0.05, 0.54), Color.WHITE, Vector3(-0.16, 0, 0)).maillage()
+	_tete.add_child(_casque)
 	var bras := Formes.new().boule(Vector3(0.2, 0.2, 0.2), Vector3.ZERO, PEAU).cylindre(0.13, 0.17, 0.6, Vector3(0, -0.3, 0), PEAU).maillage()
 	var poing := Formes.new().boite(Vector3(0.32, 0.3, 0.34), Vector3(0, -0.08, 0), PEAU.darkened(0.04)) \
 		.boite(Vector3(0.1, 0.12, 0.3), Vector3(0.17, -0.02, -0.04), PEAU.darkened(0.12)).boite(Vector3(0.27, 0.12, 0.3), Vector3(0, -0.13, -0.05), PEAU.lightened(0.12)).maillage()
 	var jambe := Formes.new().cylindre(0.13, 0.17, 0.45, Vector3(0, -0.2, 0), PEAU).boite(Vector3(0.26, 0.16, 0.42), Vector3(0, -0.47, -0.06), Color(0.45, 0.27, 0.15)).maillage()
+	var muscle := Formes.new().boule(Vector3(0.17, 0.24, 0.19), Vector3(0, -0.2, -0.03), PEAU.lightened(0.04), 8, 5).maillage()
+	var cuisse := Formes.new().boule(Vector3(0.18, 0.25, 0.2), Vector3(0, -0.1, 0), PEAU.lightened(0.03), 8, 5).maillage()
 	for s: float in [-1.0, 1.0]:
 		var b := Node3D.new()
 		b.position = Vector3(0.6 * s, 0.86, 0)
@@ -97,6 +120,10 @@ func _ready() -> void:
 		var mb := MeshInstance3D.new()
 		mb.mesh = bras
 		b.add_child(mb)
+		var mu := MeshInstance3D.new()
+		mu.mesh = muscle
+		b.add_child(mu)
+		_biceps.append(mu)
 		var mp := MeshInstance3D.new()
 		mp.mesh = poing
 		mp.position.y = -0.66
@@ -110,6 +137,15 @@ func _ready() -> void:
 		mj.mesh = jambe
 		j.add_child(mj)
 		_jambes.append(j)
+		var mc := MeshInstance3D.new()
+		mc.mesh = cuisse
+		j.add_child(mc)
+		_cuisses.append(mc)
+		var ch := MeshInstance3D.new()
+		mj.add_child(ch)
+		_chausses.append(ch)
+	_gab = carrure.gabarit()
+	_sculpte(_gab)
 	planche.h = self
 	_modele.add_child(planche)
 	_prise.position.y = -0.7
@@ -160,9 +196,16 @@ func change_niveau(n: int) -> void:
 	var e := Puissance.echelle(n)
 	var tw := create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_modele, "scale", Vector3.ONE * e, 0.8).from(Vector3.ONE * e * 1.35)
-	for p in _poings:
-		p.scale = Vector3.ONE * Puissance.poings(n)
-	var a := Puissance.arme(n)
+	_grosseur = Puissance.poings(n)
+	sculpte()
+	var neuve := Puissance.arme(n)
+	if neuve != _derniere_debloquee:  # Sinon, on respecte l'arme choisie dans la fiche.
+		_derniere_debloquee = neuve
+		equipe(neuve)
+
+
+## Prend une arme déjà débloquée. Les anciennes restent bonnes : leur force suit le niveau.
+func equipe(a: Puissance.Arme) -> void:
 	if a == _arme_actuelle:
 		return
 	_arme_actuelle = a
@@ -173,7 +216,85 @@ func change_niveau(n: int) -> void:
 		m.mesh = maillage_arme(a)
 		_prise.add_child(m)
 		m.scale = Vector3.ONE * 0.1
-		m.create_tween().tween_property(m, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_anime(m).tween_property(m, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Continue même en pause : la fiche du héros montre le résultat tout de suite.
+func _anime(n: Node) -> Tween:
+	var tw := n.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	return tw
+
+
+func habille() -> void:
+	_casque.mesh = Carrure.maillage_objet(carrure.tete) if carrure.tete >= 0 else null
+	for c in _chausses:
+		c.mesh = Carrure.maillage_objet(carrure.pieds) if carrure.pieds >= 0 else null
+	for n: MeshInstance3D in [_casque, _chausses[0], _chausses[1]]:
+		if n.mesh:
+			_anime(n).tween_property(n, "scale", Vector3.ONE, 0.4).from(Vector3.ONE * 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Passe en douceur (enfin, en gonflant) au corps que demandent les caractéristiques.
+func sculpte() -> void:
+	var de := _gab.duplicate()
+	var vers := carrure.gabarit()
+	if _gonfle:
+		_gonfle.kill()
+	_gonfle = _anime(self)
+	_gonfle.tween_method(func(t: float) -> void:
+		for k: String in vers:
+			_gab[k] = lerp(de[k], vers[k], t)
+		_sculpte(_gab), 0.0, 1.0, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func _sculpte(g: Dictionary) -> void:
+	var t: Vector3 = g.torse
+	var bras: float = g.bras
+	var cuisse: float = g.cuisse
+	_torse.position.y = 0.2
+	_torse.scale = t
+	_cape.position.y = 0.2
+	_cape.scale = Vector3(t.x, t.y, t.z)
+	var monte := 0.97 * (t.y - 1.0)
+	_tete.position.y = monte * 0.92
+	_epaules = 0.66 * (t.y - 1.0) + HANCHE * (g.jambe - 1.0)
+	_bassin.scale = Vector3(maxf(1.0, maxf(0.5 + 0.5 * t.x, 0.75 + 0.25 * cuisse)), 1.0, maxf(1.0, 0.5 + 0.5 * t.z))
+	_hanche = HANCHE * g.jambe
+	for k in 2:
+		var s := -1.0 if k == 0 else 1.0
+		_bras[k].position = Vector3(s * (0.6 * t.x + 0.1 * (bras - 1.0)), 0.86 + 0.66 * (t.y - 1.0), 0)
+		(_bras[k].get_child(0) as Node3D).scale = Vector3(0.6 + 0.4 * bras, g.long, 0.6 + 0.4 * bras)
+		_biceps[k].scale = Vector3(bras, g.long * (0.75 + 0.25 * bras), bras)
+		_poings[k].scale = Vector3.ONE * _grosseur * g.poing
+		_poings[k].position.y = -0.66 * g.long
+		if not planche.active:
+			_jambes[k].position = Vector3(_ecart_jambe() * s, _hanche, 0)
+		_cuisses[k].scale = Vector3(cuisse, 0.8 + 0.2 * cuisse, cuisse)
+		(_jambes[k].get_child(0) as Node3D).scale = Vector3(0.7 + 0.3 * cuisse, g.jambe, 0.8 + 0.2 * cuisse)
+	_prise.position.y = -0.7 * g.long
+
+
+func _ecart_jambe() -> float:
+	return 0.23 + 0.13 * (_gab.cuisse - 1.0)
+
+
+## Force d'un coup : le niveau, les gros bras, puis l'arme en main.
+func degats(n: int, avec_arme := false) -> float:
+	var d: float = Puissance.DEGATS[n - 1] * carrure.degats()
+	if avec_arme:
+		d *= Carrure.ARMES[_arme_actuelle].d * (Carrure.FORCE_FINALE if carnage(n) else 1.0)
+	return d
+
+
+func rayon(n: int, avec_arme := false) -> float:
+	var r: float = Puissance.RAYONS[n - 1] * (1.0 + 0.015 * carrure.stats[0])
+	return r * (Carrure.ARMES[_arme_actuelle].r * (1.15 if carnage(n) else 1.0) if avec_arme else 1.0)
+
+
+## Force de la fin ET une arme en main.
+func carnage(n: int) -> bool:
+	return n >= 9 and _arme_actuelle != Puissance.Arme.POINGS
 
 
 func avant() -> Vector3:
@@ -188,7 +309,7 @@ func blesse(d: float) -> void:
 	if fige or sieste > 0.0 or _pouvoir >= 0:
 		return
 	_sans_coup = 0.0
-	vie -= d / (1.0 + 0.45 * (monde.niveau - 1))
+	vie -= d / (1.0 + 0.45 * (monde.niveau - 1)) / carrure.protection()
 	if vie <= 0.0:
 		vie = 0.0
 		sieste = 3.0
@@ -226,7 +347,7 @@ func _range_planche() -> void:
 	planche.descend()
 	for k in 2:
 		var s := -1.0 if k == 0 else 1.0
-		_jambes[k].position = Vector3(0.23 * s, 0.55, 0)
+		_jambes[k].position = Vector3(_ecart_jambe() * s, _hanche, 0)
 		_jambes[k].rotation = Vector3.ZERO
 		_bras[k].rotation = Vector3.ZERO
 
@@ -324,7 +445,7 @@ func _physics_process(dt: float) -> void:
 		var v := entree.limit_length(1.0)
 		dir = Vector3(v.x, 0, v.y).rotated(Vector3.UP, monde.camera.lacet)
 		_cap = lerp_angle(_cap, atan2(-dir.x, -dir.z), minf(1.0, dt * 12.0))
-	var vit := dir * (7.0 + 0.35 * n) * (0.55 if charge > 0.0 else (0.8 if porte else 1.0)) * (0.0 if _arrachage > 0.0 else 1.0) + aspiration
+	var vit := dir * (7.0 + 0.35 * n) * carrure.allure() * (0.55 if charge > 0.0 else (0.8 if porte else 1.0)) * (0.0 if _arrachage > 0.0 else 1.0) + aspiration
 	aspiration = Vector3.ZERO
 	if monde.visee.active and libre and _pouvoir < 0 and monde.visee.point().distance_to(position) < 11.0:
 		var face := monde.visee.point() - position  # Verrouillé : il tourne autour sans quitter la pièce des yeux.
@@ -341,7 +462,7 @@ func _physics_process(dt: float) -> void:
 	elif _pouvoir == Pouvoirs.P.PLAT and not _plongeon and velocity.y < 1.0 and _pt > 0.2:
 		_plongeon = true
 	if veut_sauter and libre and is_on_floor():
-		velocity.y = 10.0 + 0.5 * n
+		velocity.y = (10.0 + 0.5 * n) * (1.18 if carrure.pieds == Carrure.Objets.CHAUSSONS else 1.0) * (1.0 + 0.015 * carrure.stats[2])
 		Jeu.son("saut", -4.0)
 		_tassement = -0.25
 	veut_sauter = false
@@ -387,7 +508,7 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 		if _appui >= 0.0:
 			_appui += dt
 			if _appui > 0.3 and _frappe < 0.0:
-				charge = minf(CHARGE_MAX, charge + dt * 1.1)
+				charge = minf(CHARGE_MAX, charge + dt * (2.2 if carrure.tete == Carrure.Objets.CONE else 1.1))
 		else:
 			_appui += dt
 	else:
@@ -396,7 +517,7 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 			_frappe = 0.0
 			_touche = false
 			_gauche = not _gauche
-			_duree = 0.5 if _puissante else 0.34
+			_duree = (0.5 if _puissante else 0.34) / (carrure.cadence() * float(Carrure.ARMES[_arme_actuelle].v))
 			_vise()
 			Jeu.son("vent", -4.0, 1.3 - 0.05 * n)
 		charge = 0.0
@@ -419,7 +540,7 @@ func _vise() -> void:
 		# Sur la planche, un coup ne la retourne pas : il faut déjà foncer à peu près vers la pièce.
 		if l < 11.0 and l > 0.1 and (not planche.active or v.normalized().dot(avant()) > 0.35):
 			tourne_vers(v)
-			var ecart: float = l - (monde.visee.piece.rayon if monde.visee.piece else 0.5) - Puissance.RAYONS[monde.niveau - 1]
+			var ecart: float = l - (monde.visee.piece.rayon if monde.visee.piece else 0.5) - rayon(monde.niveau, true)
 			if ecart > 0.6 and ecart < 4.0 and _au_sol and not planche.active:  # Un petit bond pour arriver à portée.
 				velocity += v / l * (4.0 + ecart * 3.0)
 			return
@@ -445,13 +566,13 @@ func _vise() -> void:
 
 func _impact(n: int) -> void:
 	var f := 1.5 if _puissante else 1.0
-	var r: float = Puissance.RAYONS[n - 1] * f
-	var deg: float = Puissance.DEGATS[n - 1] * (2.4 if _puissante else 1.0)
+	var r := rayon(n, true) * f
+	var deg := degats(n, true) * (2.4 if _puissante else 1.0)
 	var imp: float = Puissance.IMPULSIONS[n - 1] * f
 	var a := avant()
 	var c := position + Vector3.UP * (0.5 + r * 0.65) + a * (0.7 + r * 0.6)
 	var touches := monde.frappe_zone(c, r, deg, a * imp)
-	var pas: int = Puissance.ONDES[n - 1] * (2 if _puissante else 1)
+	var pas: int = (Puissance.ONDES[n - 1] + (int(Carrure.ARMES[_arme_actuelle].o) if n >= 5 else 0) + (2 if carnage(n) else 0)) * (2 if _puissante else 1)
 	if pas > 0 and not (n >= Puissance.MAX and _puissante):
 		monde.destruction.onde(c, a, pas, r, deg * 0.8, imp)
 	if touches > 0:
@@ -473,8 +594,8 @@ func _impact(n: int) -> void:
 
 
 func _atterrit(n: int) -> void:
-	var r: float = Puissance.RAYONS[n - 1] * 1.6
-	if monde.frappe_zone(position + Vector3.UP * 0.6, r, Puissance.DEGATS[n - 1] * 1.3, Vector3.UP * Puissance.IMPULSIONS[n - 1] * 0.7) > 0:
+	var r: float = rayon(n) * (3.2 if carrure.pieds == Carrure.Objets.BOTTES else 1.6)
+	if monde.frappe_zone(position + Vector3.UP * 0.6, r, degats(n) * 1.3, Vector3.UP * Puissance.IMPULSIONS[n - 1] * 0.7) > 0:
 		_recharge(1.0)
 	monde.destruction.poussiere(position + Vector3.UP * 0.3, r * 0.8, Color(0.85, 0.78, 0.62))
 	monde.secousse(position, 0.15 + 0.05 * n)
@@ -483,11 +604,11 @@ func _atterrit(n: int) -> void:
 	if n >= 7:
 		for k in 8:
 			var d := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8)
-			monde.destruction.onde(position + Vector3.UP * 1.5 + d * r * 0.5, d, n - 6, Puissance.RAYONS[n - 1] * 0.7, Puissance.DEGATS[n - 1] * 0.6, 12.0)
+			monde.destruction.onde(position + Vector3.UP * 1.5 + d * r * 0.5, d, n - 6, rayon(n) * 0.7, degats(n) * 0.6, 12.0)
 
 
 func _recharge(points: float) -> void:
-	if pouvoirs.recharge(points, monde.niveau):
+	if pouvoirs.recharge(points * (2.0 if carrure.tete == Carrure.Objets.CUVE else 1.0), monde.niveau):
 		Jeu.son("pret", -4.0)
 
 
@@ -539,8 +660,8 @@ func _gere_pouvoir(dt: float, n: int) -> void:
 	if _pouvoir < 0:
 		return
 	_pt += dt
-	var r: float = Puissance.RAYONS[n - 1]
-	var deg: float = Puissance.DEGATS[n - 1]
+	var r: float = rayon(n)
+	var deg: float = degats(n)
 	var imp: float = Puissance.IMPULSIONS[n - 1]
 	var a := avant()
 	match _pouvoir:
@@ -588,12 +709,12 @@ func _gere_pouvoir(dt: float, n: int) -> void:
 
 
 func _plat(n: int) -> void:
-	var r: float = Puissance.RAYONS[n - 1] * 1.9
-	var deg: float = Puissance.DEGATS[n - 1]
+	var r: float = rayon(n) * 1.9
+	var deg: float = degats(n)
 	monde.frappe_zone(position + Vector3.UP * r * 0.4, r, deg * 2.0, Vector3.UP * Puissance.IMPULSIONS[n - 1])
 	for k in 8:
 		var d := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8)
-		monde.destruction.onde(position + Vector3.UP * 1.5 + d * r * 0.5, d, n - 6, Puissance.RAYONS[n - 1] * 0.75, deg * 0.8, 14.0)
+		monde.destruction.onde(position + Vector3.UP * 1.5 + d * r * 0.5, d, n - 6, rayon(n) * 0.75, deg * 0.8, 14.0)
 	if n >= Puissance.MAX:
 		monde.arrache_sol(position, 11.0, 4.2, Vector3.ZERO)
 		Jeu.son("sol", 0.0, 1.2)
@@ -616,7 +737,7 @@ func _process(dt: float) -> void:
 	var s := sin(_pas)
 	_tassement = lerpf(_tassement, 0.0, minf(1.0, dt * 9.0))
 	_corps.scale = Vector3(1.0 + _tassement * 0.6, 1.0 - _tassement, 1.0 + _tassement * 0.6)
-	_corps.position.y = 0.55 + absf(s) * 0.12 * course + sin(_pas * 0.6) * 0.015
+	_corps.position.y = _hanche + absf(s) * 0.12 * course + sin(_pas * 0.6) * 0.015
 	_corps.rotation = Vector3(-0.14 * course, 0, s * 0.1 * course)
 	_jambes[0].rotation.x = s * 0.95 * course
 	_jambes[1].rotation.x = -s * 0.95 * course
@@ -675,7 +796,7 @@ func _process(dt: float) -> void:
 	elif porte:
 		g = 2.95
 		d = 2.95
-		porte.suit(position + Vector3.UP * (3.2 * Puissance.echelle(monde.niveau) + absf(s) * 0.12 * course), _modele.rotation.y)
+		porte.suit(position + Vector3.UP * ((3.2 + _epaules) * Puissance.echelle(monde.niveau) + absf(s) * 0.12 * course), _modele.rotation.y)
 	_prise.visible = _arrachage <= 0.0 and porte == null
 	_bras[0].rotation.x = g
 	_bras[1].rotation.x = d

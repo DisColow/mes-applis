@@ -61,7 +61,7 @@ func _choc(_corps: Node) -> void:
 	_lancee = false
 	var v := _vitesse
 	set_deferred("collision_mask", 1 | 2)
-	monde.frappe_zone(global_position, 2.3, 9.0 + Puissance.DEGATS[monde.niveau - 1], v * 0.5)
+	monde.frappe_zone(global_position, 2.3, 9.0 + monde.heros.degats(monde.niveau), v * 0.5)
 	if monde.machine:
 		monde.machine.recoit_piece(global_position)
 	monde.destruction.texte(global_position + Vector3.UP * 1.5, "RETOUR À L'ENVOYEUR !", Color(1, 0.6, 0.25), 0.9)

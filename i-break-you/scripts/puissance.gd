@@ -1,7 +1,7 @@
 class_name Puissance
 extends RefCounted
 ## La montée en puissance : dix niveaux, de « tape des caisses » à « efface un quartier ».
-## Les poings nus n'arrivent qu'aux deux derniers niveaux : avant, il se bat avec des masses.
+## Les poings nus n'arrivent qu'aux deux derniers niveaux, et les armes restent disponibles à côté.
 
 const MAX := 10
 const SEUILS := [0, 70, 220, 500, 1100, 2000, 3300, 5000, 7200, 9000]
@@ -22,7 +22,7 @@ const NOMS_ARMES := ["Le maillet de pépé", "Une masse de chantier", "Une enclu
 	"Une camionnette sur un lampadaire", "SES POINGS"]
 const REPLIQUES := ["Moi taper. Monde sauvé.", "Plus gros marteau = plus gros gentil.",
 	"Enclume lourde ? Ah bon.", "Moi emprunter camion. Moi rendre après.",
-	"Camion cassé. Mains pas cassées."]
+	"Camion garé. Mains suffire."]
 
 
 ## Au niveau maximal, un coup chargé emporte le sol sur ce nombre de pas (8 m chacun environ).
@@ -36,6 +36,11 @@ static func niveau(xp: int) -> int:
 	return n
 
 
+## Premier niveau où l'arme est disponible.
+static func deblocage(a: int) -> int:
+	return ARMES.find(a) + 1
+
+
 static func arme(n: int) -> Arme:
 	return ARMES[n - 1]
 
@@ -45,4 +50,4 @@ static func echelle(n: int) -> float:
 
 
 static func poings(n: int) -> float:
-	return 1.0 + 0.08 * (n - 1) + (0.8 if n >= 9 else 0.0) + (0.6 if n >= 10 else 0.0)
+	return 1.0 + 0.03 * (n - 1) + (0.35 if n >= 9 else 0.0)

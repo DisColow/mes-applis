@@ -363,7 +363,7 @@ func _murs(avant: Vector3) -> void:
 		var casse := 0
 		if c.get_collider() and (c.get_collider() as CollisionObject3D).collision_layer & 2:
 			casse = m.blocs_casses
-			m.frappe_zone(c.get_position(), Puissance.RAYONS[niv - 1] * 1.1, Puissance.DEGATS[niv - 1] * 1.6, avant * 0.9)
+			m.frappe_zone(c.get_position(), Puissance.RAYONS[niv - 1] * 1.1, h.degats(niv) * 1.6, avant * 0.9)
 			casse = m.blocs_casses - casse
 		if casse > 6 and niv >= 6:  # Il est passé au travers.
 			h.velocity = avant * 0.85
@@ -401,7 +401,7 @@ func _obstacles(m: Monde) -> void:
 				_bosse(allure)
 	for e: Ennemi in m.ennemis.duplicate():
 		if not e.vole and e.position.distance_to(h.position) < (3.0 if e.type == Ennemi.Type.CHAR else 1.8):
-			if e.encaisse(Puissance.DEGATS[m.niveau - 1] * (1.0 + allure * 0.08), v * 0.9 + Vector3.UP * 7.0):
+			if e.encaisse(h.degats(m.niveau) * (1.0 + allure * 0.08), v * 0.9 + Vector3.UP * 7.0):
 				turbo = minf(1.0, turbo + 0.1)
 				Jeu.son("baffe", -2.0, 1.2)
 	if m.plaine.dedans(h.position.x):
@@ -445,10 +445,10 @@ func pose(dt: float) -> void:
 	mo.position.y = sin(Time.get_ticks_msec() * 0.004) * 0.05
 	# De profil, genoux pliés, les bras partout : il n'a jamais pris de cours.
 	var c := h._corps
-	c.position.y = 0.42 - 0.22 * _tasse
+	c.position.y = h._hanche - 0.13 - 0.22 * _tasse
 	c.rotation = Vector3(-0.12 - 0.006 * allure, -0.75 if h._frappe < 0.0 else c.rotation.y, -_penche * 0.5)
-	h._jambes[0].position = Vector3(-0.1, 0.5, -0.42)
-	h._jambes[1].position = Vector3(0.1, 0.5, 0.42)
+	h._jambes[0].position = Vector3(-0.1, h._hanche - 0.05, -0.2 - h._ecart_jambe())
+	h._jambes[1].position = Vector3(0.1, h._hanche - 0.05, 0.2 + h._ecart_jambe())
 	h._jambes[0].rotation = Vector3(0.35, -0.8, 0)
 	h._jambes[1].rotation = Vector3(-0.35, -0.8, 0)
 	if h._frappe < 0.0 and h.charge <= 0.0:

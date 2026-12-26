@@ -19,6 +19,8 @@ monde de bâtiments tristes et d'antennes. Il va donc sauver le monde de la seul
 | ![Le Tamanorme](docs/machine.png) | ![La planche sur la route](docs/planche-route.png) |
 | **Le sol s'arrache** | **La tranchée reste** |
 | ![Sol arraché](docs/sol-arrache.png) | ![Tranchée](docs/tranchee.png) |
+| **Tout en bras** | **Tout en torse** |
+| ![Bras](docs/fiche-bras.png) | ![Torse](docs/fiche-torse.png) |
 | **Pause** | **Réglages** |
 | ![Pause](docs/pause.png) | ![Réglages](docs/reglages.png) |
 
@@ -37,10 +39,11 @@ La seule autorisation est la vibration.
 - **CASSER** : un appui donne un coup ; un appui long le charge (plus large, plus fort).
 - **SAUT** : sauter. Appuyer sur CASSER en l'air pour s'écraser au sol.
 
+- **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, armes, équipement).
 - **Bouton rond avec une planche**, en haut à droite : monter sur la planche volante, ou en descendre.
 
 Sur ordinateur : flèches ou ZQSD, J pour casser, Espace pour sauter, 1 à 4 pour les pouvoirs, E pour la planche,
-Maj pour le turbo, U pour l'améliorer, Échap pour la pause.
+Maj pour le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
 
 ### La montée en puissance
 
@@ -54,9 +57,55 @@ Tout ce qu'on casse rend plus fort. Les poings nus n'arrivent qu'à la fin.
 | 7 et 8 | Une camionnette sur un lampadaire | tours en béton, avec une onde de choc |
 | 9 et 10 | **Ses poings** | tout, y compris l'acier et le quartier derrière |
 
+Une arme débloquée le reste, et sa force suit le niveau : on en change quand on veut dans la fiche du héros.
+
+| Arme | Caractère |
+|---|---|
+| Maillet | léger, tape très vite |
+| Masse | équilibrée |
+| Enclume | fait très mal, mais frappe lentement |
+| Camionnette | balaie très large, avec une onde de choc en plus |
+| Poings | rapides et vexants : c'est surtout pour le plaisir |
+
+À partir du niveau 9, une arme fait 60 % de dégâts en plus et porte plus loin : entre ces mains-là, elle
+fait plus de carnage que les poings.
+
+![Une enclume au niveau 10](docs/carnage.png)
+
 Au niveau 10, un **coup chargé** emporte aussi le sol : une tranchée s'ouvre sur 80 m environ, des plaques
 de terre volent, les bâtiments au-dessus du trou s'écroulent et les nuages s'écartent. On peut descendre
 dans la tranchée et en ressortir à pied.
+
+### Les muscles
+
+Chaque niveau donne un point à placer. Trois cartes apparaissent en haut de l'écran, sans arrêter la
+partie ; on peut aussi les garder pour plus tard et les placer dans la fiche. Le corps change à chaque point.
+
+![Les cartes](docs/cartes.png)
+
+| Caractéristique | Par point | Sur le corps |
+|---|---|---|
+| **Force** | 12 % de dégâts en plus, coups un peu plus larges | bras et poings énormes |
+| **Résistance** | encaisse mieux : à 9 points, il perd trois fois moins de vie | torse énorme |
+| **Vitesse** | court 6 % plus vite, tape 5 % plus vite, saute un peu plus haut | cuisses absurdes |
+
+| Tout en cuisses | Un peu de tout |
+|---|---|
+| ![Cuisses](docs/fiche-cuisses.png) | ![Mélange](docs/fiche-melange.png) |
+
+### L'équipement
+
+Un casque et une paire de chaussures à la fois, visibles sur lui. Un objet trouvé est enfilé tout de suite si la
+place est libre ; sinon il attend dans la fiche. Le mode Cataclysme les donne tous.
+
+| Objet | Où | Effet |
+|---|---|---|
+| Casserole | 1 chaton sauvé | les coups reçus font 30 % de moins |
+| Chaussons | 2 chatons sauvés | saute 40 % plus haut |
+| Cône | 3 chatons sauvés | les coups chargés montent deux fois plus vite |
+| Bottes | 4 chatons sauvés | s'écraser au sol touche deux fois plus large |
+| Cuve | Tamanorme démonté | les pouvoirs se rechargent deux fois plus vite |
+| Palmes | un défi de planche terminé | court 15 % plus vite |
 
 ### Les pouvoirs
 
@@ -203,6 +252,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
   avec de vrais doigts.
 - Dans la plaine, le coup chargé du niveau 10 n'arrache pas encore le sol.
 - Le Poco F7 a été mesuré avant l'ajout des pouvoirs, du sol arraché et de la plaine.
+- L'équilibre entre force, résistance et vitesse n'a été essayé que par des robots.
 - Les ennemis ne contournent pas les bâtiments.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
   hésiter. Sa difficulté pour une vraie personne reste à vérifier.
@@ -216,6 +266,7 @@ code : aucun modèle 3D importé.
 | Fichier (`scripts/`) | Rôle |
 |---|---|
 | `puissance.gd` | les dix niveaux, les armes et leur force : c'est ici qu'on règle l'équilibre |
+| `carrure.gd` | les muscles, le caractère des armes, l'équipement et leurs effets |
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
@@ -234,6 +285,8 @@ godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
+godot --headless --path . --fixed-fps 60 -- carrure        # muscles, armes, équipement
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-carrure   # leurs images
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
