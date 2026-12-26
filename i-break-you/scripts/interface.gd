@@ -1172,6 +1172,7 @@ func _dessine() -> void:
 	_compte_armee()
 	_fleche_cible()
 	_dessine_visee()
+	_dessine_alertes()
 	if monde.machine.active:
 		_etat_machine()
 
@@ -1251,6 +1252,42 @@ func _dessine_visee() -> void:
 		_hud.draw_arc(c, r, a0 + 0.04, a0 + 0.91, 12, coul, 6, true)
 	if v.piece:
 		_mot(c + Vector2(0, r + 20), v.piece.titre, 22, coul.lightened(0.35))
+
+
+## Grosses attaques en préparation : un point d'exclamation sur l'ennemi, ou une flèche rouge au bord
+## de l'écran s'il est hors champ. Et un bouclier près de la vie quand le héros est à couvert.
+func _dessine_alertes() -> void:
+	var h := monde.heros
+	if h._accroupi > 0.0:
+		var c := Vector2(382, 40)
+		var e := ease(h._accroupi, 0.4) * 1.0
+		var forme := func(k: float) -> PackedVector2Array:
+			return PackedVector2Array([c + Vector2(-19, -20) * k * e, c + Vector2(0, -26) * k * e, c + Vector2(19, -20) * k * e, c + Vector2(16, 8) * k * e, c + Vector2(0, 25) * k * e, c + Vector2(-16, 8) * k * e])
+		if e > 0.1:
+			_hud.draw_colored_polygon(forme.call(1.0), ENCRE)
+			_hud.draw_colored_polygon(forme.call(0.78), Color(0.45, 0.85, 0.5))
+	var cam := monde.camera
+	var bat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
+	var marge := Rect2(Vector2(60, 130), _hud.size - Vector2(120, 260))
+	for a in monde.attaques.en_cours:
+		if not is_instance_valid(a.ennemi) or a.t > GrossesAttaques.ANNONCES[a.genre]:
+			continue
+		var but: Vector3 = a.ennemi.position + Vector3.UP * 3.6
+		var p := cam.unproject_position(but)
+		var derriere := cam.is_position_behind(but)
+		if derriere or not marge.has_point(p):
+			var milieu := _hud.size / 2
+			var d := (p - milieu) * (-1.0 if derriere else 1.0)
+			if derriere:
+				d.y = absf(d.y)  # Derrière soi : toujours vers le bas de l'écran.
+			d = d.normalized() if d.length() > 1.0 else Vector2.DOWN
+			p = (milieu + d * 2000).clamp(marge.position, marge.end)
+			var u := d.orthogonal()
+			_hud.draw_colored_polygon(PackedVector2Array([p + d * 52, p + u * 20 + d * 22, p - u * 20 + d * 22]), ROUGE)
+		else:
+			p.y -= 34.0  # Au-dessus de sa bulle.
+		_disque(p, 25 + 5 * bat, ROUGE, 0.95)
+		_mot(p, "!", 40, CREME, _titre_police)
 
 
 func _compte_armee() -> void:

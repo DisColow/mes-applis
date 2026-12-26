@@ -128,6 +128,7 @@ func ameliore(quoi: int) -> bool:
 
 func monte() -> void:
 	active = true
+	h.collision_mask &= ~256  # Les abris volent en éclats, comme les caisses.
 	visible = true
 	veut_bondir = false
 	veut_turbo = false
@@ -151,6 +152,7 @@ func descend() -> void:
 	if not active:
 		return
 	active = false
+	h.collision_mask |= 256
 	visible = false
 	pousse = false
 	_moteur.stop()

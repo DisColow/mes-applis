@@ -79,6 +79,38 @@ Au niveau 50, un **coup chargé** emporte aussi le sol : une tranchée s'ouvre s
 de terre volent, les bâtiments au-dessus du trou s'écroulent et les nuages s'écartent. On peut descendre
 dans la tranchée et en ressortir à pied.
 
+### Les effondrements
+
+Un bâtiment tient debout par ses blocs du bas. Quand trop d'appuis manquent, ce qui est au-dessus **bascule du
+côté du coup et tombe avec la gravité** : il s'écrase par le bas, se casse en deux s'il est grand, abîme les
+bâtiments qu'il touche (ils peuvent tomber à leur tour), assomme les employés dessous et laisse un tas de
+gravats. On peut aussi taper un pan pendant sa chute.
+
+| La tour bascule | Il ne reste qu'un tas |
+|---|---|
+| ![Chute](docs/chute.png) | ![Gravats](docs/gravats.png) |
+
+### Les combats et les abris
+
+Les employés de NORMA tirent plus juste et plus fort, et trois d'entre eux ont une **grosse attaque, toujours
+annoncée en rouge**. Un point d'exclamation marque celui qui la prépare ; une flèche l'indique s'il est hors
+de l'écran. Il n'y en a qu'une à la fois, deux à partir du niveau 29.
+
+| Attaque | Qui | Annonce | Comment s'en sortir |
+|---|---|---|---|
+| **Obus** | le char | 2,1 s, une ligne rouge qui se fige à la fin | un abri, ou un pas de côté quand elle clignote |
+| **Rafale** | le costaud à la mitrailleuse | 1,5 s, un cône au sol | un abri, courir de côté, ou le taper pour l'interrompre |
+| **Classeurs** | le lance-roquettes | 1,9 s, quatre cercles au sol | sortir des cercles : ici, l'abri ne sert à rien |
+
+**Barrières**, **sacs de sable** et **bennes** arrêtent les tirs. Près d'un abri, le héros s'accroupit tout seul
+dès qu'on lâche le manche, et un bouclier vert s'affiche à côté de la vie. Un abri s'use : un obus emporte une
+barrière, une benne tient plus longtemps. Voitures et arbres arrêtent aussi les balles. NORMA en livre de
+nouveaux par les airs quand il n'en reste plus.
+
+| L'obus | La rafale | Les classeurs |
+|---|---|---|
+| ![Obus](docs/combat-canon.png) | ![Rafale](docs/combat-rafale.png) | ![Classeurs](docs/combat-bombes.png) |
+
 ### Les muscles
 
 Chaque niveau donne un point à placer, avec 25 points au plus par caractéristique : sur 49, il faut choisir. Trois cartes apparaissent en haut de l'écran, sans arrêter la
@@ -288,6 +320,7 @@ code : aucun modèle 3D importé.
 | `carrure.gd` | les muscles, le caractère des armes, l'équipement et leurs effets |
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
+| `grosses_attaques.gd` | obus, rafales et bombardements : annonces, durées, dégâts |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
 | `visee.gd` | le verrouillage d'une pièce |
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
@@ -305,6 +338,7 @@ godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
+godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
 godot --headless --path . --fixed-fps 60 -- carrure        # muscles, armes, équipement
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-carrure   # leurs images
 godot --headless --path . --fixed-fps 60 -- armee          # un robot balaie l'armée

@@ -1,6 +1,6 @@
 class_name Projectiles
 extends Node3D
-## Balles et roquettes. Pas de corps physique : un rayon par image et par projectile.
+## Balles, roquettes et obus. Ce qui se trouve sur leur chemin les arrête : murs, voitures, abris. Pas de corps physique : un rayon par image et par projectile.
 ## Les roquettes cassent aussi les bâtiments, y compris ceux de NORMA.
 
 const MAX := 64
@@ -38,9 +38,14 @@ func _prepare(mm: MultiMesh, m: Mesh) -> void:
 	add_child(n)
 
 
-func tire(pos: Vector3, vitesse: Vector3, roquette: bool) -> void:
+func tire(pos: Vector3, vitesse: Vector3, roquette: bool, degats := 4.0) -> void:
 	if _tous.size() < MAX:
-		_tous.append({"pos": pos, "vit": vitesse, "roquette": roquette, "vie": 2.6, "ricochet": false})
+		_tous.append({"pos": pos, "vit": vitesse, "roquette": roquette, "vie": 2.6, "ricochet": false, "degats": degats, "obus": false})
+
+
+## Le gros obus du char : il emporte un abri entier, ou presque un immeuble.
+func tire_obus(pos: Vector3, vitesse: Vector3, degats: float) -> void:
+	_tous.append({"pos": pos, "vit": vitesse, "roquette": true, "vie": 2.0, "ricochet": false, "degats": degats, "obus": true})
 
 
 func _physics_process(dt: float) -> void:
@@ -52,15 +57,24 @@ func _physics_process(dt: float) -> void:
 		p.vie -= dt
 		var de: Vector3 = p.pos
 		var a: Vector3 = de + p.vit * dt
-		var q := PhysicsRayQueryParameters3D.create(de, a, 1 | 2 if p.ricochet else 1 | 2 | 4)
+		var q := PhysicsRayQueryParameters3D.create(de, a, 1 | 2 if p.ricochet else 1 | 2 | 4 | 32)
 		var r := espace.intersect_ray(q)
 		var fini: bool = p.vie <= 0.0
 		if not r.is_empty():
 			fini = true
 			if p.roquette:
-				_explose(r.position)
+				var ici: Vector3 = r.position - p.vit.normalized() * 0.3
+				var direct: bool = r.collider == monde.heros
+				if p.obus:
+					explose(ici, 4.4, 18.0, p.degats, false, direct)
+				else:
+					explose(ici, 3.4, 5.0, p.degats, false, direct)
+			elif r.collider is Objet:
+				r.collider.use(1.0, p.vit * 0.2, monde)
+				if randf() < 0.3:
+					monde.destruction.poussiere(r.position, 0.35, Color(0.8, 0.78, 0.72))
 			elif r.collider == monde.heros:
-				monde.heros.blesse(4.0)
+				monde.heros.blesse(p.degats)
 				if Puissance.cran(monde.niveau) >= 4.0:  # Les balles rebondissent sur lui.
 					Jeu.son("ting", -14.0)
 					p.vit = (r.normal + Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1))).normalized() * 24.0
@@ -73,6 +87,8 @@ func _physics_process(dt: float) -> void:
 			_tous.remove_at(k)
 			continue
 		var t := Transform3D(Basis.looking_at(p.vit, Vector3.UP if absf(p.vit.normalized().y) < 0.99 else Vector3.RIGHT), a)
+		if p.obus:
+			t.basis = t.basis.scaled(Vector3.ONE * 3.2)
 		if p.roquette:
 			_roquettes.set_instance_transform(nr, t)
 			nr += 1
@@ -83,11 +99,21 @@ func _physics_process(dt: float) -> void:
 	_roquettes.visible_instance_count = nr
 
 
-func _explose(pos: Vector3) -> void:
-	monde.frappe_zone(pos, 2.6, 5.0, Vector3.UP * 5.0, false)
-	if monde.heros.position.distance_to(pos) < 3.6:
-		monde.heros.blesse(24.0)
-	monde.destruction.poussiere(pos, 2.0, Color(1, 0.6, 0.25))
-	monde.destruction.poussiere(pos, 1.6, Color(0.35, 0.33, 0.36))
-	monde.secousse(pos, 0.25)
-	Jeu.son("boum", -6.0, 1.5)
+## Souffle d'une explosion. Un abri entre elle et le héros le protège, même s'il y laisse sa peau.
+func explose(pos: Vector3, rayon: float, degats: float, blessure: float, du_ciel := false, direct := false) -> void:
+	var h := monde.heros
+	var corps := h.position + Vector3.UP * 0.8
+	var touche := direct
+	if not touche and Vector2(h.position.x - pos.x, h.position.z - pos.z).length() < rayon and absf(h.position.y - pos.y) < rayon:
+		touche = du_ciel or get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pos, corps, 2 | 32)).is_empty()
+	monde.frappe_zone(pos, rayon * 0.75, degats, Vector3.UP * 5.0, false)
+	if touche:
+		h.blesse(blessure)
+		if blessure > 30.0:
+			var u := corps - pos
+			u.y = 0
+			h.projette(u.normalized() * 9.0 + Vector3.UP * 7.0)
+	monde.destruction.poussiere(pos, rayon * 0.6, Color(1, 0.6, 0.25))
+	monde.destruction.poussiere(pos, rayon * 0.5, Color(0.35, 0.33, 0.36))
+	monde.secousse(pos, 0.07 * rayon if rayon < 4.0 else 0.7)
+	Jeu.son("boum", -6.0 if rayon < 4.0 else 1.0, 1.5 if rayon < 4.0 else 1.0)

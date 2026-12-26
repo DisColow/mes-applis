@@ -1,3 +1,7 @@
+**Les bâtiments s'écroulent pour de vrai** : ils basculent, tombent avec la gravité, se cassent en deux, démolissent leurs voisins et laissent des gravats.
+
+**De vrais combats** : obus de char, rafales de mitrailleuse et classeurs lâchés du ciel, tous annoncés en rouge. Barrières, sacs de sable et bennes servent d'abri, jusqu'à ce qu'ils cèdent.
+
 **50 niveaux au lieu de 10.** Chacun donne un point de muscle, un titre idiot et un peu de force. Les poings qui rasent les bâtiments n'arrivent qu'au niveau 47, et le sol ne s'arrache qu'au 50.
 
 **Accélérateur et frein pour la planche**, sous le pouce droit : le manche ne fait plus que tourner. Freiner en virage met la planche en travers, et glisser du gaz au turbo donne les deux.

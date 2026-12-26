@@ -42,6 +42,8 @@ var _etourdi := 0.0
 var aspiration := Vector3.ZERO  ## Poussée de la trompe, remise à zéro à chaque pas.
 var porte: Piece  ## Pièce de machine tenue à bout de bras.
 var _arrachage := 0.0
+var a_couvert := false  ## Accroupi derrière un abri.
+var _accroupi := 0.0
 var _a_arracher: Machine.Partie
 var _bouscule := 0.0
 
@@ -72,7 +74,7 @@ func _ready() -> void:
 	collision_layer = 4
 	floor_max_angle = deg_to_rad(68)  # Il remonte tout seul des tranchées qu'il creuse.
 	floor_snap_length = 0.4
-	collision_mask = 1 | 2 | 128  # 128 : la machine
+	collision_mask = 1 | 2 | 128 | 256  # 128 : la machine, 256 : les abris
 	var f := CollisionShape3D.new()
 	var c := CapsuleShape3D.new()
 	c.radius = 0.55
@@ -308,6 +310,29 @@ func tourne_vers(d: Vector3) -> void:
 	_cap = atan2(-d.x, -d.z)
 
 
+## Où les ennemis visent : plus bas quand il est accroupi.
+func hauteur_visee() -> float:
+	return 0.6 if a_couvert else 1.1
+
+
+## Derrière un abri, il se baisse tout seul dès qu'il s'arrête et que des ennemis sont là.
+func _cherche_abri(dt: float) -> void:
+	_accroupi = move_toward(_accroupi, 1.0 if a_couvert else 0.0, dt * 6.0)
+	if Engine.get_physics_frames() % 6:
+		return
+	a_couvert = false
+	if planche.active or fige or sieste > 0.0 or _pouvoir >= 0 or charge > 0.0 or _frappe >= 0.0 or not _au_sol or entree.length() > 0.3:
+		return
+	var danger := not monde.attaques.en_cours.is_empty()
+	for e in monde.ennemis:
+		danger = danger or (not e.vole and e.position.distance_to(position) < 32.0)
+	if danger:
+		for o in monde.objets:
+			if o.abri and not o._parti and o.position.distance_to(position) < o.rayon + 1.3:
+				a_couvert = true
+				return
+
+
 func blesse(d: float) -> void:
 	if fige or sieste > 0.0 or _pouvoir >= 0:
 		return
@@ -425,6 +450,7 @@ func _physics_process(dt: float) -> void:
 	var n := monde.niveau
 	var cran := Puissance.cran(n)
 	monde.visee.suit()
+	_cherche_abri(dt)
 	_sans_coup += dt
 	if sieste > 0.0:
 		sieste -= dt
@@ -744,7 +770,9 @@ func _process(dt: float) -> void:
 	var s := sin(_pas)
 	_tassement = lerpf(_tassement, 0.0, minf(1.0, dt * 9.0))
 	_corps.scale = Vector3(1.0 + _tassement * 0.6, 1.0 - _tassement, 1.0 + _tassement * 0.6)
-	_corps.position.y = _hanche + absf(s) * 0.12 * course + sin(_pas * 0.6) * 0.015
+	if _accroupi > 0.0:
+		_corps.scale *= Vector3(1.0 + 0.08 * _accroupi, 1.0 - 0.3 * _accroupi, 1.0 + 0.08 * _accroupi)
+	_corps.position.y = _hanche - 0.22 * _accroupi + absf(s) * 0.12 * course + sin(_pas * 0.6) * 0.015
 	_corps.rotation = Vector3(-0.14 * course, 0, s * 0.1 * course)
 	_jambes[0].rotation.x = s * 0.95 * course
 	_jambes[1].rotation.x = -s * 0.95 * course

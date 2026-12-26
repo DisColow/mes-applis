@@ -2,6 +2,9 @@ extends Node
 ## Essais du jeu, lancés avec :  godot --path . -- <mode>
 ##   logique   vérifie la solidité des bâtiments, l'effondrement et la progression ;
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
+##   combat    vérifie les abris et les grosses attaques ;
+##   captures-combat  refait leurs images ;
+##   captures-chute  photographie une tour qui s'écroule ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
 ##   captures-carrure  refait leurs images ;
 ##   armee     un robot balaie l'armée géante ;
@@ -41,6 +44,8 @@ func _ready() -> void:
 		"captures-carrure": await captures_carrure()
 		"armee": await armee()
 		"captures-armee": await captures_armee()
+		"combat": await combat()
+		"captures-combat": await captures_combat()
 		"captures-chute": await captures_chute()
 		"icone": await icone()
 	print("ÉCHECS : %d" % _echecs)
@@ -257,6 +262,156 @@ func captures() -> void:
 	RenderingServer.render_loop_enabled = true
 
 
+## Un ennemi seul face au héros, dans la plaine du hameau vidée de tout le reste.
+func _duel(type: int, z := -22.0) -> Ennemi:
+	var m := monde()
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.ajoute_ennemi(Vector3(0, 0.1, z), type)
+	var e: Ennemi = m.ennemis[0]
+	m.heros.position = Vector3(0, 0.1, 0)
+	m.heros.velocity = Vector3.ZERO
+	m.heros.vie = 100.0
+	m.heros.sieste = 0.0
+	m.heros.entree = Vector2.ZERO
+	e.set_physics_process(false)  # Il ne bouge pas : seule sa grosse attaque compte.
+	return e
+
+
+func combat() -> void:
+	var m := monde()
+	var h := m.heros
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for o: Objet in m.objets.duplicate():
+		if o.position.z > -40.0 and o.position.x < 60.0:
+			m.objets.erase(o)
+			o.queue_free()
+	h.fige = false
+	m.niveau = 12
+	h.change_niveau(12)
+	h.carrure.stats = [4, 4, 3]
+	await images(20)
+	# Le canon, à découvert : il s'annonce, puis fait très mal.
+	var e := _duel(Ennemi.Type.CHAR)
+	m.attaques.lance(e, GrossesAttaques.CANON)
+	var n := 0
+	while m.projectiles._tous.is_empty() and n < 400:
+		n += 1
+		await images(1)
+	verifie(n > 110 and n < 140, "le canon prévient %.1f s avant de tirer" % (n / 60.0))
+	await images(60)
+	verifie(h.vie < 75.0 and h.vie > 20.0, "à découvert, l'obus fait très mal (%.0f de vie restante)" % h.vie)
+	# Le même, derrière une barrière.
+	e = _duel(Ennemi.Type.CHAR)
+	var o := m._objet("barriere", 0, -2.2)
+	await images(20)
+	verifie(h.a_couvert, "arrêté derrière un abri, il s'accroupit")
+	m.attaques.lance(e, GrossesAttaques.CANON)
+	await images(200)
+	verifie(h.vie == 100.0, "derrière la barrière, pas une égratignure (%.0f)" % h.vie)
+	verifie(not is_instance_valid(o) or o._parti, "mais la barrière y passe")
+	# On peut aussi courir de côté au dernier moment.
+	e = _duel(Ennemi.Type.CHAR)
+	m.camera.lacet = 0.0
+	m.attaques.lance(e, GrossesAttaques.CANON)
+	await images(98)
+	h.entree = Vector2(1, 0)
+	await images(100)
+	h.entree = Vector2.ZERO
+	verifie(h.vie == 100.0, "un écart au dernier moment évite l'obus (%.0f)" % h.vie)
+	# La rafale : une benne tient, un coup l'interrompt.
+	e = _duel(Ennemi.Type.MITRAILLEUR, -16.0)
+	o = m._objet("benne", 0, -2.8)
+	await images(20)
+	m.attaques.lance(e, GrossesAttaques.RAFALE)
+	await images(260)
+	verifie(h.vie == 100.0 and is_instance_valid(o) and o.solidite < o._solidite_max - 8.0, "la benne arrête la rafale et s'abîme (%.0f/%.0f)" % [o.solidite, o._solidite_max])
+	m.objets.erase(o)
+	o.queue_free()
+	e = _duel(Ennemi.Type.MITRAILLEUR, -16.0)
+	m.attaques.lance(e, GrossesAttaques.RAFALE)
+	await images(260)
+	verifie(h.vie < 70.0, "à découvert, la rafale fait mal (%.0f de vie restante)" % h.vie)
+	e = _duel(Ennemi.Type.MITRAILLEUR, -16.0)
+	e.pv = 50.0
+	m.attaques.lance(e, GrossesAttaques.RAFALE)
+	await images(40)
+	e.encaisse(5.0, Vector3.FORWARD * 5.0)
+	await images(5)
+	verifie(m.attaques.en_cours.is_empty(), "un coup interrompt la rafale")
+	# Les bombes : rester dedans fait mal, en sortir suffit.
+	e = _duel(Ennemi.Type.ROQUETTE)
+	m.attaques.lance(e, GrossesAttaques.BOMBES)
+	await images(200)
+	verifie(h.vie < 80.0, "rester dans le cercle fait mal (%.0f)" % h.vie)
+	e = _duel(Ennemi.Type.ROQUETTE)
+	m.attaques.bombarde(h.position, 1.9)
+	await images(20)
+	h.entree = Vector2(0, 1)
+	await images(130)
+	h.entree = Vector2.ZERO
+	verifie(h.vie == 100.0, "en sortir suffit (%.0f)" % h.vie)
+	# Même au sommet, l'obus se sent.
+	for niv: int in [1, 23, 50]:
+		m.niveau = niv
+		h.change_niveau(niv)
+		var part := (niv - 1) / 3
+		_repartis(part, part, part)
+		e = _duel(Ennemi.Type.CHAR)
+		m.attaques.lance(e, GrossesAttaques.CANON)
+		await images(190)
+		verifie(h.vie < 88.0 and h.sieste <= 0.0, "niveau %d : l'obus retire %.0f de vie" % [niv, 100.0 - h.vie])
+
+
+func captures_combat() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	await place(0, -108, Vector3(0, 0, -1), 23)
+	h.carrure.points = 0
+	_repartis(8, 7, 7)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	for o: Objet in m.objets.duplicate():
+		if absf(o.position.x) < 9.0 and o.position.z < -100.0 and o.position.z > -135.0:
+			m.objets.erase(o)
+			o.queue_free()
+	m._objet("barriere", 0, -110.4)
+	m._objet("sacs", 5, -114, 0.3)
+	m._objet("benne", -6, -116, -0.2)
+	m.ajoute_ennemi(Vector3(2, 0.1, -128), Ennemi.Type.CHAR)
+	m.ajoute_ennemi(Vector3(-4, 0.1, -124), Ennemi.Type.FUSIL)
+	m.camera.lacet = 0.25
+	m.camera.tangage = -0.3
+	m._renfort = 99.0
+	await images(150)
+	h.vie = 100
+	m.attaques.lance(m.ennemis[0], GrossesAttaques.CANON)
+	await images(85)
+	await photo("combat-canon")
+	await images(120)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.ajoute_ennemi(Vector3(-3, 0.1, -122), Ennemi.Type.MITRAILLEUR)
+	h.position = Vector3(3.6, 0.1, -110)
+	await images(40)
+	m.attaques.lance(m.ennemis[0], GrossesAttaques.RAFALE)
+	await images(125)
+	await photo("combat-rafale")
+	await images(150)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.ajoute_ennemi(Vector3(1, 0.1, -124), Ennemi.Type.ROQUETTE)
+	await images(60)
+	m.attaques.lance(m.ennemis[0], GrossesAttaques.BOMBES)
+	await images(80)
+	await photo("combat-bombes")
+
+
 ## Une tour qui s'écroule, image par image.
 func captures_chute() -> void:
 	RenderingServer.render_loop_enabled = false
@@ -279,6 +434,8 @@ func captures_chute() -> void:
 	for k in 8:
 		await images(20)
 		await photo("/tmp/chute%d" % k)
+		if k in [2, 4]:
+			await photo("chute" if k == 2 else "gravats")
 
 
 ## Image carrée pour l'icône de l'appli.

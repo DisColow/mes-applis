@@ -22,6 +22,7 @@ var heros := Heros.new()
 var camera := CameraSuivi.new()
 var destruction := Destruction.new()
 var projectiles := Projectiles.new()
+var attaques := GrossesAttaques.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
 var armee: Armee  ## Seulement dans le mode « Armée géante ».
@@ -64,6 +65,8 @@ func _ready() -> void:
 	add_child(destruction)
 	projectiles.monde = self
 	add_child(projectiles)
+	attaques.monde = self
+	add_child(attaques)
 	heros.monde = self
 	heros.fige = true
 	heros.position = Vector3(0, 0.1, 6)
@@ -302,6 +305,13 @@ func _construit() -> void:
 	for k in 16:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		_objet("voiture", s * _rng.randf_range(2.2, 7.5), -84.0 - k * 11.5, _rng.randf_range(-0.3, 0.3))
+	# De quoi se cacher, en travers de la rue : chaque combat a au moins deux abris à portée.
+	for k in 19:
+		var s := -1.0 if k % 2 == 0 else 1.0
+		var x := s * _rng.randf_range(2.5, 7.0)
+		var z := -99.0 - k * 9.6
+		if absf(z + 141.0) > 6.0 and z > -276.0:  # Pas dans l'antenne du village.
+			_objet(["barriere", "sacs", "benne"][k % 3], x, z, _rng.randf_range(-0.3, 0.3))
 	_objet("panneau", 5.0, -1.0, -0.3).ecris("NORMA\nIci, on ne casse rien. Merci.")
 	_objet("panneau", -6.2, -68.0, 0.3).ecris("VILLAGE\n0 dégât depuis 412 jours")
 	_objet("panneau", 6.2, -156.0, -0.3).ecris("VILLE\nMasses interdites")
@@ -315,9 +325,9 @@ func _construit() -> void:
 	add_child(machine)
 	for k in [1, 4, 9, 12, 19, 24]:
 		_chat(batiments[k])
-	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 0],
-			[8, -160, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 0], [7, -212, 1], [0, -224, 2],
-			[-9, -262, 0], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
+	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 3],
+			[8, -160, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
+			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
 		ajoute_ennemi(Vector3(p[0], 0.1, p[1]), p[2])
 
 
@@ -431,6 +441,9 @@ func commence_armee() -> void:
 	for k in 6:
 		var p := Vector2(200 + (k - 2.5) * 24.0, -100.0 - absf(k - 2.5) * 6.0)
 		ajoute_ennemi(Vector3(p.x, plaine.hauteur(p.x, p.y) + 0.3, p.y), Ennemi.Type.CHAR)
+	for k in 8:
+		var a := (k - 3.5) * 0.5
+		_objet(["barriere", "sacs", "benne"][k % 3], 200 + sin(a) * 15.0, -44.0 - cos(a) * 15.0, a)
 	commence(Puissance.MAX)
 	defi_annonce.emit("L'ARMÉE DE NORMA", "%d employés contre un slip" % armee.total)
 
@@ -481,7 +494,9 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 				n += 1
 	for o: Objet in objets.duplicate():
 		if (o.global_position + Vector3.UP * 0.6).distance_to(centre) < rayon + 0.9:
-			if o.encaisse(degats, impulsion, self):
+			if not vient_du_heros:
+				o.use(degats * 2.5, (o.position - centre).normalized() * 6.0 + impulsion, self)
+			elif o.encaisse(degats, impulsion, self):
 				n += 1
 	if vient_du_heros:
 		for m: Morceau in destruction.morceaux.duplicate():
@@ -625,7 +640,7 @@ func _envoie_renfort() -> void:
 	for e in ennemis:
 		if not e.vole and e.position.distance_to(heros.position) < 50.0:
 			proches += 1
-	var but := 2 + int(Puissance.cran(niveau) / 2.0)
+	var but := 3 + int(Puissance.cran(niveau) / 2.0)
 	for k in mini(2, but - proches):
 		var a := randf() * TAU
 		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(11, 18)
@@ -636,7 +651,38 @@ func _envoie_renfort() -> void:
 			t = 1
 		if Puissance.cran(niveau) >= 7.0 and randf() < 0.2:
 			t = 2
+		if t == 0 and Puissance.cran(niveau) >= 3.5 and randf() < 0.22:
+			t = 3
 		ajoute_ennemi(p, t)
+	_livre_abri()
+
+
+## NORMA livre aussi des barrières, au cas où il n'en resterait plus dans le coin.
+func _livre_abri() -> void:
+	var pres := 0
+	for o in objets:
+		if o.abri and not o._parti and o.position.distance_to(heros.position) < 24.0:
+			pres += 1
+	if pres >= 2:
+		return
+	for essai in 8:
+		var a := randf() * TAU
+		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(6.0, 11.0)
+		var libre := absf(p.x) < BORD_X - 5.0 and p.z > FOND_Z + 5.0 and sol.hauteur(p.x, p.z) > -0.2
+		for b in batiments:
+			libre = libre and (b.restants == 0 or not b.boite_englobante().grow(2.5).has_point(Vector3(p.x, 1, p.z)))
+		if not libre:
+			continue
+		var o := _objet(["barriere", "sacs", "benne"].pick_random(), p.x, p.z, -a + PI / 2)
+		var bas := o.position.y
+		o.position.y = bas + 24.0
+		var tw := o.create_tween()
+		tw.tween_property(o, "position:y", bas, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func() -> void:
+			destruction.poussiere(o.position + Vector3.UP * 0.3, 2.0, Color(0.85, 0.78, 0.65))
+			secousse(o.position, 0.25)
+			Jeu.son("boum", -8.0, 1.4))
+		return
 
 
 func _anime_chat(c: Dictionary, dt: float) -> void:
