@@ -256,9 +256,9 @@ func _lance_piece() -> void:
 	var portee := 13.0
 	var m := monde.machine
 	if m and not m.vaincue:
-		var d := m.position - position
+		var d := (monde.visee.point() if monde.visee.active else m.position) - position
 		d.y = 0
-		if d.length() < 26.0 and d.normalized().dot(dir) > 0.1:
+		if d.length() < 26.0 and (monde.visee.active or d.normalized().dot(dir) > 0.1):
 			portee = d.length()
 			dir = d.normalized()
 			tourne_vers(dir)
@@ -274,6 +274,7 @@ func _lance_piece() -> void:
 
 func _physics_process(dt: float) -> void:
 	var n := monde.niveau
+	monde.visee.suit()
 	_sans_coup += dt
 	if sieste > 0.0:
 		sieste -= dt
@@ -291,6 +292,10 @@ func _physics_process(dt: float) -> void:
 		_cap = lerp_angle(_cap, atan2(-dir.x, -dir.z), minf(1.0, dt * 12.0))
 	var vit := dir * (7.0 + 0.35 * n) * (0.55 if charge > 0.0 else (0.8 if porte else 1.0)) * (0.0 if _arrachage > 0.0 else 1.0) + aspiration
 	aspiration = Vector3.ZERO
+	if monde.visee.active and libre and _pouvoir < 0 and monde.visee.point().distance_to(position) < 11.0:
+		var face := monde.visee.point() - position  # Verrouillé : il tourne autour sans quitter la pièce des yeux.
+		if Vector2(face.x, face.z).length() > 0.4:
+			_cap = lerp_angle(_cap, atan2(-face.x, -face.z), minf(1.0, dt * 14.0))
 	_bouscule -= dt
 	var reprise := 9.0 if _bouscule > 0.0 else 60.0
 	velocity.x = move_toward(velocity.x, vit.x, dt * reprise)
@@ -373,6 +378,16 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 
 ## Petit coup de pouce au doigt : il se tourne vers l'ennemi proche qui est à peu près devant.
 func _vise() -> void:
+	if monde.visee.active:
+		var v := monde.visee.point() - position
+		v.y = 0
+		var l := v.length()
+		if l < 11.0 and l > 0.1:
+			tourne_vers(v)
+			var ecart: float = l - (monde.visee.piece.rayon if monde.visee.piece else 0.5) - Puissance.RAYONS[monde.niveau - 1]
+			if ecart > 0.6 and ecart < 4.0 and _au_sol:  # Un petit bond pour arriver à portée.
+				velocity += v / l * (4.0 + ecart * 3.0)
+			return
 	var meilleur := 7.0
 	var cible := Vector3.ZERO
 	for e: Ennemi in monde.ennemis:

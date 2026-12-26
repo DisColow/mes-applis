@@ -358,6 +358,11 @@ func encaisse(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) 
 		if d < ecart:
 			ecart = d
 			mieux = p
+	var vise := monde.visee.piece if monde.visee.active else null
+	if vise and not vise.perdue and centre.distance_to(vise.centre_global()) - rayon - vise.rayon < 1.0:
+		mieux = vise  # La pièce verrouillée passe avant les autres, avec un peu de marge.
+		if not vise in touchees:
+			touchees.append(vise)
 	if mieux == null:
 		var l := to_local(centre)
 		if absf(l.x) < 1.2 + rayon and absf(l.z) < 2.3 + rayon and l.y < 3.2 + rayon:
@@ -404,6 +409,8 @@ func a_arracher(de: Vector3) -> Partie:
 	var r: Partie = null
 	var mieux := 3.9
 	for p in parties:
+		if monde.visee.active and p != monde.visee.piece:
+			continue
 		if p.descellee and not p.perdue:
 			var c := p.centre_global()
 			var d := Vector2(c.x - de.x, c.z - de.z).length()

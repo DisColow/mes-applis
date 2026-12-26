@@ -38,8 +38,14 @@ func _process(dt: float) -> void:
 		return
 	_sans_toucher += dt
 	# Revient doucement derrière lui quand il avance et que le doigt ne règle pas la vue.
-	if _sans_toucher > 1.2 and h.entree.length() > 0.3 and h.entree.y < 0.35:
+	if _sans_toucher > 1.2 and h.entree.length() > 0.3 and h.entree.y < 0.35 and not monde.visee.active:
 		lacet -= h.entree.x * dt * 1.1
+	if monde.visee.active and _sans_toucher > 0.8:  # Garde la pièce verrouillée devant, sans tournoyer quand il est collé dessus.
+		var d := monde.visee.point() - h.position
+		var l := Vector2(d.x, d.z).length()
+		if l > 0.6:
+			lacet = lerp_angle(lacet, atan2(-d.x, -d.z), minf(1.0, dt * 6.0 * clampf(l / 5.0, 0.3, 1.0)))
+		tangage = lerpf(tangage, -0.3, minf(1.0, dt * 3.0))
 	var e := Puissance.echelle(monde.niveau)
 	_cible = _cible.lerp(h.position + Vector3.UP * 1.9 * e, minf(1.0, dt * 12.0))
 	var arriere := Basis.from_euler(Vector3(tangage, lacet, 0)) * Vector3(0, 0, 1)
