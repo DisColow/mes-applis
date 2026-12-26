@@ -71,6 +71,18 @@ func ajoute(m: PrimitiveMesh, t: Transform3D, coul: Color, variation := 0.05) ->
 	return self
 
 
+## Une surface venue d'un fichier 3D, d'une seule couleur.
+func surface(m: Mesh, rang: int, coul: Color) -> void:
+	var a := m.surface_get_arrays(rang)
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(range(vs.size()))
+	for i in idx:
+		_sommets.append(vs[i])
+		_normales.append(ns[i])
+		_couleurs.append(coul)
+
+
 ## Triangle libre, dont la face visible est celle d'où l'on voit a, b, c dans le sens horaire.
 func triangle(a: Vector3, b: Vector3, c: Vector3, coul: Color) -> void:
 	var n := (c - a).cross(b - a).normalized()

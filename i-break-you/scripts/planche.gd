@@ -7,8 +7,11 @@ enum A { MOTEUR, RESSORT, ACCROCHE, TURBO }
 const NOMS := ["Moteur", "Ressorts", "Accroche", "Turbo"]
 const EFFETS := ["Accélère plus fort", "Saute plus haut", "Dérape moins", "Dure plus longtemps"]
 const MAX := 3
+## Une porte d'entrée arrachée, dessinée en CAO (voir outils/modele_planche.py).
+const MODELE := "res://modeles/planche.glb"
 const VOL := 0.6  ## Hauteur au-dessus du sol.
 
+static var ancienne := false  ## L'ancien modèle, le temps de comparer les deux.
 var h: Heros
 var active := false
 var niveaux := [0, 0, 0, 0]
@@ -32,7 +35,8 @@ var _tangage := 0.0
 var _normale := Vector3.UP
 var _lien := 0.0
 var _choc := 0.0
-var _reacteurs: Array[MeshInstance3D] = []
+var _reacteurs: Array[Node3D] = []
+var _flammes: Array[MeshInstance3D] = []
 var _feu := CPUParticles3D.new()
 var _etincelles := CPUParticles3D.new()
 var _moteur := AudioStreamPlayer.new()
@@ -40,32 +44,12 @@ var _lueur := StandardMaterial3D.new()
 
 
 func _ready() -> void:
-	var rouge := Color(0.9, 0.28, 0.25)
-	var f := Formes.new() \
-		.boite(Vector3(0.74, 0.1, 1.5), Vector3(0, -0.06, 0), rouge) \
-		.boite(Vector3(0.62, 0.1, 0.45), Vector3(0, 0.03, -0.9), rouge, Vector3(0.45, 0, 0)) \
-		.boite(Vector3(0.62, 0.1, 0.4), Vector3(0, 0.02, 0.88), rouge, Vector3(-0.42, 0, 0)) \
-		.boite(Vector3(0.2, 0.02, 1.5), Vector3(0, 0.0, 0), Color(1.0, 0.82, 0.25)) \
-		.boite(Vector3(0.78, 0.05, 0.2), Vector3(0, -0.12, -0.55), Color(0.3, 0.32, 0.4)) \
-		.boite(Vector3(0.78, 0.05, 0.2), Vector3(0, -0.12, 0.55), Color(0.3, 0.32, 0.4)) \
-		.cylindre(0.05, 0.05, 0.16, Vector3(0.25, 0.04, -0.5), Color(0.9, 0.85, 0.5))  # Une poignée de porte. Pourquoi pas.
-	add_child(f.noeud())
 	_lueur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_lueur.albedo_color = Color(0.45, 0.9, 1.0)
-	for x: float in [-0.32, 0.32]:
-		var c := MeshInstance3D.new()
-		var m := CylinderMesh.new()
-		m.top_radius = 0.17
-		m.bottom_radius = 0.12
-		m.height = 0.7
-		m.radial_segments = 8
-		m.rings = 0
-		c.mesh = m
-		c.material_override = _lueur
-		c.rotation.x = PI / 2
-		c.position = Vector3(x, -0.17, 0.62)
-		add_child(c)
-		_reacteurs.append(c)
+	if ancienne:
+		_dessine_ancienne()
+	else:
+		_dessine()
 	for p: CPUParticles3D in [_feu, _etincelles]:
 		var b := BoxMesh.new()
 		b.size = Vector3.ONE * (0.24 if p == _feu else 0.12)
@@ -99,6 +83,75 @@ func _ready() -> void:
 	visible = false
 
 
+## Range le modèle dans nos formes, pour lui donner les aplats et le trait d'encre du jeu.
+func _dessine() -> void:
+	var modele: Node3D = (load(MODELE) as PackedScene).instantiate()
+	for piece: MeshInstance3D in modele.find_children("*", "MeshInstance3D"):
+		var n: MeshInstance3D
+		var lumineux := piece.name.begins_with("flamme") or piece.name.begins_with("halo")
+		var f := Formes.new()
+		for k in piece.mesh.get_surface_count():
+			f.surface(piece.mesh, k, (piece.mesh.surface_get_material(k) as BaseMaterial3D).albedo_color)
+		n = f.noeud(not lumineux)
+		n.position = piece.position
+		if lumineux:
+			n.material_override = _lueur
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if piece.name.begins_with("flamme") or piece.name.begins_with("reacteur"):
+			_reacteurs.append(n)
+		if piece.name.begins_with("flamme"):
+			_flammes.append(_flamme(n))
+		add_child(n)
+	modele.free()
+	# Une traînée par réacteur.
+	_feu.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	_feu.emission_points = PackedVector3Array([Vector3(-0.39, 0.11, 0.05), Vector3(0.39, 0.11, 0.05)])
+
+
+## Le jet qui sort de la tuyère. Il s'allonge avec la vitesse (voir pose).
+func _flamme(tuyere: MeshInstance3D) -> MeshInstance3D:
+	var c := CylinderMesh.new()
+	c.top_radius = 0.0
+	c.bottom_radius = 0.085
+	c.height = 1.0
+	c.radial_segments = 8
+	c.rings = 0
+	var m := MeshInstance3D.new()
+	m.mesh = Formes.new().ajoute(c, Transform3D(Basis.from_euler(Vector3(PI / 2, 0, 0)), Vector3(0, 0, 0.5)), Color.WHITE, 0.0).maillage(false)
+	m.material_override = _lueur
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = tuyere.mesh.get_aabb().get_center()
+	tuyere.add_child(m)
+	return m
+
+
+func _dessine_ancienne() -> void:
+	var rouge := Color(0.9, 0.28, 0.25)
+	var f := Formes.new() \
+		.boite(Vector3(0.74, 0.1, 1.5), Vector3(0, -0.06, 0), rouge) \
+		.boite(Vector3(0.62, 0.1, 0.45), Vector3(0, 0.03, -0.9), rouge, Vector3(0.45, 0, 0)) \
+		.boite(Vector3(0.62, 0.1, 0.4), Vector3(0, 0.02, 0.88), rouge, Vector3(-0.42, 0, 0)) \
+		.boite(Vector3(0.2, 0.02, 1.5), Vector3(0, 0.0, 0), Color(1.0, 0.82, 0.25)) \
+		.boite(Vector3(0.78, 0.05, 0.2), Vector3(0, -0.12, -0.55), Color(0.3, 0.32, 0.4)) \
+		.boite(Vector3(0.78, 0.05, 0.2), Vector3(0, -0.12, 0.55), Color(0.3, 0.32, 0.4)) \
+		.cylindre(0.05, 0.05, 0.16, Vector3(0.25, 0.04, -0.5), Color(0.9, 0.85, 0.5))  # Une poignée de porte. Pourquoi pas.
+	add_child(f.noeud())
+	for x: float in [-0.32, 0.32]:
+		var c := MeshInstance3D.new()
+		var m := CylinderMesh.new()
+		m.top_radius = 0.17
+		m.bottom_radius = 0.12
+		m.height = 0.7
+		m.radial_segments = 8
+		m.rings = 0
+		c.mesh = m
+		c.material_override = _lueur
+		c.rotation.x = PI / 2
+		c.position = Vector3(x, -0.17, 0.62)
+		add_child(c)
+		_reacteurs.append(c)
+
+
 func acceleration() -> float:
 	return 15.0 + 3.0 * niveaux[A.MOTEUR]
 
@@ -121,9 +174,15 @@ func ameliore(quoi: int) -> bool:
 		return false
 	points -= 1
 	niveaux[quoi] += 1
-	for r in _reacteurs:
-		r.scale = Vector3.ONE * (1.0 + 0.22 * niveaux[A.MOTEUR])
+	_grossit_reacteurs()
 	return true
+
+
+## Le moteur amélioré se voit : les réacteurs enflent, plus en largeur qu'en longueur.
+func _grossit_reacteurs() -> void:
+	var n: int = niveaux[A.MOTEUR]
+	for r in _reacteurs:
+		r.scale = Vector3.ONE * (1.0 + 0.22 * n) if ancienne else Vector3(1.0 + 0.2 * n, 1.0 + 0.2 * n, 1.0 + 0.12 * n)
 
 
 func monte() -> void:
@@ -465,6 +524,9 @@ func pose(dt: float) -> void:
 		h._bras[0].rotation = Vector3(0.3, 0, -1.25 + bat - _penche)
 		h._bras[1].rotation = Vector3(1.0 if h._prise.get_child_count() else 0.3, 0, 0.5 if h._prise.get_child_count() else 1.25 - bat - _penche)
 	_lueur.albedo_color = _lueur.albedo_color.lerp(Color(1.0, 0.62, 0.25) if pousse else Color(0.45, 0.9, 1.0), minf(1.0, dt * 10.0))
+	var jet := 0.15 + 0.02 * minf(allure, 30.0) + (0.6 if pousse else 0.0)
+	for f in _flammes:  # Il tremble un peu, sinon on dirait du plastique.
+		f.scale.z = lerpf(f.scale.z, jet, minf(1.0, dt * 8.0)) * randf_range(0.94, 1.06)
 	_feu.emitting = pousse or allure > 12.0
 	_feu.color = Color(1.0, 0.6, 0.2) if pousse else Color(0.55, 0.9, 1.0)
 	_etincelles.emitting = rail >= 0 or (derape > 7.0 and en_air <= 0.0)
