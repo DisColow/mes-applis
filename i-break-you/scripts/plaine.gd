@@ -267,6 +267,11 @@ func couleur(x: float, y: float, z: float) -> Color:
 	return c
 
 
+func _normale(i: int, j: int) -> Vector3:
+	var g := func(u: int, v: int) -> float: return _sol[clampi(v, 0, N) * (N + 1) + clampi(u, 0, N)]
+	return Vector3(g.call(i - 1, j) - g.call(i + 1, j), PAS * 2.0, g.call(i, j + 1) - g.call(i, j - 1)).normalized()
+
+
 func _maille_lot(b: int, mailles: Array[ArrayMesh], collisions: Array[ConcavePolygonShape3D]) -> void:
 	var points := PackedVector3Array()
 	var lot := N / LOTS
@@ -289,8 +294,12 @@ func _maille_lot(b: int, mailles: Array[ArrayMesh], collisions: Array[ConcavePol
 				coul = Sol.ROCHE
 			elif fond > 0.25:
 				coul = Sol.TERRE
-			f.triangle(a, e, c, coul.lightened(fposmod(sin(k * 12.9898) * 43758.5, 1.0) * 0.08))
-			f.triangle(a, c, q, coul.darkened(fposmod(sin(k * 78.233) * 43758.5, 1.0) * 0.07))
+			f.triangle(a, e, c, coul)
+			f.triangle(a, c, q, coul)
+			if fond <= 0.25 and m.y < 17.0:  # Collines lisses ; la roche et les cratères gardent leurs facettes.
+				var na := _normale(i, j)
+				var nc := _normale(i + 1, j + 1)
+				f.arrondis([na, _normale(i, j + 1), nc, na, nc, _normale(i + 1, j)])
 			points.append_array(PackedVector3Array([a, e, c, a, c, q]))
 	mailles.append(f.maillage(false))
 	var s := ConcavePolygonShape3D.new()

@@ -23,6 +23,8 @@ var gains := PackedByteArray()
 var vivants := PackedByteArray()
 var vitres := {}  ## Indice du bloc -> place de sa vitre par rapport à lui.
 var _places_vitres := {}
+var teintes := {}  ## Indice du bloc -> couleur de sa vitre ou de sa porte.
+var mur := Color.WHITE
 var age := 0.0
 var _places := PackedInt32Array()
 var _multi: Array[MultiMesh] = []
@@ -45,6 +47,7 @@ func prepare(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 		centre += b.centre_local(i)
 	centre /= indices.size()
 	position = b.position + centre
+	mur = b.mur
 	for i in indices:
 		blocs.append(b.centre_local(i) - centre)
 		genres.append(b.genres[i])
@@ -53,6 +56,7 @@ func prepare(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 		if b._vitre[i] >= 0:
 			var v := b._vitres[b._vitre[i]]
 			vitres[blocs.size() - 1] = Transform3D(v.basis, v.origin - b.centre_local(i))
+			teintes[blocs.size() - 1] = b._teintes[b._vitre[i]]
 	elan.y = 0.0
 	if elan.length() < 1.0:
 		elan = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
@@ -81,6 +85,7 @@ func _ready() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
+		mm.use_custom_data = Batiment.est_toit(g)
 		mm.mesh = Batiment.formes()[g]
 		mm.instance_count = comptes[g]
 		_multi.append(mm)
@@ -96,10 +101,12 @@ func _ready() -> void:
 		var t: Transform3D = vitres[i]
 		_places_vitres[i] = _places_vitres.size()
 		_multi[4].set_instance_transform(_places_vitres[i], Transform3D(t.basis, t.origin + blocs[i]))
-		_multi[4].set_instance_color(_places_vitres[i], Color(0.55, 0.88, 1.0))
+		_multi[4].set_instance_color(_places_vitres[i], teintes[i])
 	for i in total:
 		_multi[genres[i]].set_instance_transform(_places[i], Transform3D(Basis(), blocs[i]))
 		_multi[genres[i]].set_instance_color(_places[i], couleurs[i])
+		if Batiment.est_toit(genres[i]):
+			_multi[genres[i]].set_instance_custom_data(_places[i], mur)
 
 
 func _physics_process(dt: float) -> void:
@@ -239,6 +246,7 @@ func _fend() -> void:
 		haut.gains.append(gains[i])
 		if vitres.has(i):
 			haut.vitres[haut.blocs.size() - 1] = vitres[i]
+			haut.teintes[haut.blocs.size() - 1] = teintes[i]
 		vivants[i] = 0
 		_cache(i)
 	restants -= pris.size()

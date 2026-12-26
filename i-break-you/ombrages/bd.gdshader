@@ -3,6 +3,10 @@ render_mode specular_disabled;
 #include "encre.gdshaderinc"
 
 void vertex() {
+	// Sous les tuiles, le mur : teinte du mur dans INSTANCE_CUSTOM, alpha du sommet = assombrissement.
+	if (COLOR.a < 0.5) {
+		COLOR.rgb = INSTANCE_CUSTOM.rgb * (1.0 - 3.0 * COLOR.a);
+	}
 	COLOR.rgb = dense(COLOR.rgb);
 }
 

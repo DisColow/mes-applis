@@ -23,17 +23,12 @@ var _dalles: Array[MeshInstance3D] = []
 var _formes: Array[CollisionShape3D] = []
 var _creusees := PackedByteArray()
 var _a_refaire: Array[int] = []
-var _teintes := PackedColorArray()
 var _routes: Array[Dictionary] = []
 
 
 func _init() -> void:
 	_hauteurs.resize(NX * NZ)
 	_creusees.resize(COLONNES * RANGEES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	for k in COLONNES * RANGEES * 8:  # Quatre grands carreaux par dalle, deux triangles chacun.
-		_teintes.append(Color(rng.randf() * 0.09, rng.randf() * 0.05, 0))
 
 
 func route(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
@@ -86,19 +81,18 @@ func hauteur(x: float, z: float) -> float:
 	return lerpf(lerpf(_hauteurs[k], _hauteurs[k + 1], u), lerpf(_hauteurs[k + NX], _hauteurs[k + NX + 1], u), v)
 
 
-## Couleur de l'herbe : de grands triangles, identiques sur le sol intact et sur le sol creusé.
-func _herbe(x: float, z: float) -> Color:
-	var g := COTE * 0.5
-	var i := clampi(int((x - X0) / g), 0, COLONNES * 2 - 1)
-	var j := clampi(int((Z0 - z) / g), 0, RANGEES * 2 - 1)
-	var haut := fposmod(x - X0, g) > fposmod(Z0 - z, g)
-	var t := _teintes[(j * COLONNES * 2 + i) * 2 + (1 if haut else 0)]
-	var c := Color(0.48, 0.8, 0.35)
-	if z < -155.0:
-		c = Color(0.78, 0.77, 0.84)
-	elif z < -65.0:
-		c = Color(0.68, 0.84, 0.36)
-	return c.lightened(t.r).darkened(t.g)
+## Couleur du sol, en grands aplats : une par quartier, identique sur le sol intact et creusé.
+func _herbe(_x: float, z: float) -> Color:
+	if z < Monde.VILLE_Z:
+		return Color(0.78, 0.77, 0.84)
+	return Color(0.68, 0.84, 0.36) if z < -65.0 else Color(0.48, 0.8, 0.35)
+
+
+func sur_route(x: float, z: float) -> bool:
+	for r in _routes:
+		if r.r.grow(0.6).has_point(Vector2(x, z)):
+			return true
+	return false
 
 
 func _surface(x: float, z: float) -> Color:

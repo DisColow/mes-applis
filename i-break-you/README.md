@@ -23,6 +23,8 @@ monde de bâtiments tristes et d'antennes. Il va donc sauver le monde de la seul
 | ![Bras](docs/fiche-bras.png) | ![Torse](docs/fiche-torse.png) |
 | **L'armée de NORMA** | **Un seul coup** |
 | ![Armée](docs/armee.png) | ![Coup](docs/armee-coup.png) |
+| **Interdit de casser** | **Entrée du village** |
+| ![Interdiction](docs/panneau-1.png) | ![Agglomération](docs/panneau-2.png) |
 | **Pause** | **Réglages** |
 | ![Pause](docs/pause.png) | ![Réglages](docs/reglages.png) |
 
@@ -376,6 +378,7 @@ code : aucun modèle 3D importé.
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
 | `formes.gd` | les modèles, faits de formes simples, avec leur contour lissé pour le trait d'encre |
 | `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, pas des soldats |
+| `herbes.gd` | les touffes d'herbe, une petite grille qui suit le héros |
 | `zones.gd` | zones d'effet dessinées au sol |
 | `grosses_attaques.gd` | obus, rafales et bombardements : annonces, durées, dégâts |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
@@ -402,6 +405,7 @@ godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-panneaux  # les panneaux de signalisation
 godot --headless --path . --fixed-fps 60 -- carrure        # muscles, armes, équipement
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-carrure   # leurs images
 godot --headless --path . --fixed-fps 60 -- armee          # un robot balaie l'armée

@@ -80,6 +80,12 @@ func triangle(a: Vector3, b: Vector3, c: Vector3, coul: Color) -> void:
 		_couleurs.append(coul)
 
 
+## Remplace les normales des derniers sommets posés, pour une surface lisse.
+func arrondis(ns: Array[Vector3]) -> void:
+	for k in ns.size():
+		_normales[_normales.size() - ns.size() + k] = ns[k]
+
+
 func boite(taille: Vector3, pos: Vector3, coul: Color, rot := Vector3.ZERO) -> Formes:
 	var m := BoxMesh.new()
 	m.size = taille

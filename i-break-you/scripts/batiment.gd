@@ -35,8 +35,10 @@ var vivants := PackedByteArray()
 var _place := PackedInt32Array()  ## Rang du bloc dans le MultiMesh de sa forme.
 var _vitre := PackedInt32Array()
 var _vitres: Array[Transform3D] = []
+var _teintes := PackedColorArray()  ## Couleur de chaque vitre ; marron pour la porte d'une petite maison.
 var _multi: Array[MultiMesh] = []
 var _corps: RID
+var mur := Color.WHITE  ## Couleur des pignons, sous les tuiles.
 var _appuis := 0
 var _sans_sol := {}
 var _a_verifier := false
@@ -62,7 +64,7 @@ static func formes() -> Array[Mesh]:
 	return _formes
 
 
-## Un pan de toit à 45°, en rangées de tuiles.
+## Un pan de toit à 45°, en rangées de tuiles, avec le mur qui monte jusque dessous.
 static func _toit(genre: Genre) -> ArrayMesh:
 	var f := Formes.new()
 	var large := T if genre != Genre.FAITE else T * 0.5
@@ -70,10 +72,31 @@ static func _toit(genre: Genre) -> ArrayMesh:
 	for s: float in ([1.0] if genre == Genre.PENTE_G else ([-1.0] if genre == Genre.PENTE_D else [1.0, -1.0])):
 		for k in n:
 			var x := -T * 0.5 + (k + 0.5) * large / n
-			f.boite(Vector3(large / n * 1.77, 0.2, T + (0.03 if k % 2 else 0.0)), Vector3(x * s, x - 0.02, 0), Color.WHITE.darkened(0.0 if k % 2 else 0.13), Vector3(0, 0, (PI / 4 + 0.09) * s))
+			f.boite(Vector3(large / n * 1.77, 0.2, T + (0.06 if k % 2 else 0.03)), Vector3(x * s, x - 0.02, 0), Color.WHITE.darkened(0.0 if k % 2 else 0.13), Vector3(0, 0, (PI / 4 + 0.09) * s))
+	var bas := -T * 0.5
+	var a := Vector2(-bas if genre == Genre.PENTE_D else bas, bas)  # Pied de la pente, puis son sommet.
+	var haut := Vector2(0, 0) if genre == Genre.FAITE else Vector2(-a.x, -bas)
+	var b := Vector2(-a.x, bas)
+	var mur := Color(1, 1, 1, 0)  # Voir ombrages/bd.gdshader.
+	for z: float in [bas, -bas]:
+		var p := [Vector3(a.x, a.y, z), Vector3(haut.x, haut.y, z), Vector3(b.x, b.y, z)]
+		if (z > 0.0) == (a.x > 0.0):
+			p.reverse()
+		f.triangle(p[0], p[1], p[2], mur)
+	if genre != Genre.FAITE:
+		f.boite(Vector3(T * 0.5, 0.055, T + 0.02), Vector3(haut.x * 0.5, 0.0275, 0), Color(1, 1, 1, 0.25))
+		var h := [Vector3(b.x, bas, bas), Vector3(b.x, -bas, bas), Vector3(b.x, -bas, -bas), Vector3(b.x, bas, -bas)]
+		if b.x < 0.0:
+			h.reverse()
+		f.triangle(h[2], h[1], h[0], mur)
+		f.triangle(h[0], h[3], h[2], mur)
 	if genre == Genre.FAITE:
 		f.cylindre(0.17, 0.17, T, Vector3(0, 0.04, 0), Color.WHITE.darkened(0.2), Vector3(PI / 2, 0, 0), 6)
 	return f.maillage()
+
+
+static func est_toit(g: int) -> bool:
+	return g != Genre.CUBE and g != Genre.VITRE
 
 
 static func boite() -> RID:
@@ -107,6 +130,7 @@ func _case(c: Vector3i, genre: Genre, mat: Mat, coul: Color) -> int:
 ## Construit une maison ou une tour de l x p blocs au sol et h blocs de haut.
 func genere(l: int, p: int, h: int, mat: Mat, coul: Color, coul_toit: Color, pignon: bool, rng: RandomNumberGenerator) -> void:
 	taille = Vector3i(l, h, p)
+	mur = coul
 	for y in h:
 		var plancher := y == h - 1 or y % 3 == 2
 		for x in l:
@@ -121,8 +145,10 @@ func genere(l: int, p: int, h: int, mat: Mat, coul: Color, coul_toit: Color, pig
 				var c := coul.darkened(0.16) if bande else coul
 				c = c.lightened(rng.randf() * 0.09).darkened(rng.randf() * 0.07)
 				var i := _case(Vector3i(x, y, z), Genre.CUBE, mat, c)
-				if bord and not bande and (y > 0 or (x + z) % 2 == 1) and (mat >= Mat.BETON or (x + z + y) % 2 == 1):
-					_pose_vitre(i, x, y, z, l, p)
+				if porte:
+					_pose_vitre(i, x, z, p, true)
+				elif bord and _a_une_fenetre(x, y, z, l, p, mat):
+					_pose_vitre(i, x, z, p)
 	if pignon:
 		var k := 0
 		while k * 2 < l:
@@ -137,7 +163,9 @@ func genere(l: int, p: int, h: int, mat: Mat, coul: Color, coul_toit: Color, pig
 					elif x == l - 1 - k:
 						g = Genre.PENTE_D
 					var c := coul if g == Genre.CUBE else coul_toit.lightened(rng.randf() * 0.12)
-					_case(Vector3i(x, y, z), g, mat, c)
+					var i := _case(Vector3i(x, y, z), g, mat, c)
+					if k == 0 and x == l / 2 and (z == 0 or z == p - 1):  # Lucarne du grenier.
+						_pose_vitre(i, x, z, p)
 			k += 1
 		taille.y = h + k
 	else:
@@ -156,7 +184,17 @@ func antenne(h: int, coul: Color) -> void:
 	taille.y += h
 
 
-func _pose_vitre(i: int, x: int, _y: int, z: int, l: int, p: int) -> void:
+## Une rangée de fenêtres par étage, alignées d'un étage à l'autre et jamais dans les angles.
+## Une travée sur deux, symétrique ; toutes les travées pour les bureaux de NORMA, en acier.
+static func _a_une_fenetre(x: int, y: int, z: int, l: int, p: int, mat: Mat) -> bool:
+	var face := z == 0 or z == p - 1
+	var travee := mini(x, l - 1 - x) if face else mini(z, p - 1 - z)
+	if travee == 0 or (mat != Mat.ACIER and travee % 2 == 0):
+		return false
+	return y % (3 if mat >= Mat.BETON else 2) == 1
+
+
+func _pose_vitre(i: int, x: int, z: int, p: int, porte := false) -> void:
 	var o := centre_local(i)
 	var d := T * 0.5
 	var t := Transform3D(Basis(), o + Vector3(0, 0, d))
@@ -165,9 +203,12 @@ func _pose_vitre(i: int, x: int, _y: int, z: int, l: int, p: int) -> void:
 	elif z != p - 1:
 		var s := -1.0 if x == 0 else 1.0
 		t = Transform3D(Basis(Vector3.UP, PI / 2), o + Vector3(d * s, 0, 0))
-	if l > 0:
-		_vitre[i] = _vitres.size()
-		_vitres.append(t)
+	if porte:
+		t.basis = Basis.from_scale(Vector3(1.0, 1.36, 1.0))
+	_vitre[i] = _vitres.size()
+	_vitres.append(t)
+	var allumee := _vitres.size() % 7 == 0
+	_teintes.append(Color(0.62, 0.3, 0.16) if porte else (Color(1.0, 0.86, 0.4) if allumee else Color(0.55, 0.88, 1.0)))
 
 
 ## À appeler une fois les blocs posés et le nœud placé dans la scène.
@@ -185,6 +226,7 @@ func finalise() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
+		mm.use_custom_data = est_toit(g)
 		mm.mesh = formes()[g]
 		mm.instance_count = comptes[g]
 		_multi.append(mm)
@@ -204,10 +246,12 @@ func finalise() -> void:
 		var o := centre_local(i)
 		_multi[genres[i]].set_instance_transform(_place[i], Transform3D(Basis(), o))
 		_multi[genres[i]].set_instance_color(_place[i], couleurs[i])
+		if est_toit(genres[i]):
+			_multi[genres[i]].set_instance_custom_data(_place[i], mur)
 		PhysicsServer3D.body_add_shape(_corps, boite(), Transform3D(Basis(), o))
 	for v in _vitres.size():
 		_multi[Genre.VITRE].set_instance_transform(v, _vitres[v])
-		_multi[Genre.VITRE].set_instance_color(v, Color(0.55, 0.88, 1.0) if v % 5 else Color(1.0, 0.86, 0.4))
+		_multi[Genre.VITRE].set_instance_color(v, _teintes[v])
 	PhysicsServer3D.body_set_state(_corps, PhysicsServer3D.BODY_STATE_TRANSFORM, global_transform)
 	PhysicsServer3D.body_attach_object_instance_id(_corps, get_instance_id())
 	PhysicsServer3D.body_set_space(_corps, get_world_3d().space)

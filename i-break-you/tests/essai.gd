@@ -8,6 +8,7 @@ extends Node
 ##   captures-zones  refait leurs images ;
 ##   roulade   vérifie l'esquive, son temps de recharge et son bouton ;
 ##   captures-roulade  refait ses images ;
+##   captures-panneaux  photographie les panneaux de signalisation ;
 ##   captures-chute  photographie une tour qui s'écroule ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
 ##   captures-carrure  refait leurs images ;
@@ -58,6 +59,7 @@ func _ready() -> void:
 		"captures-zones": await captures_zones()
 		"roulade": await roulade()
 		"captures-roulade": await captures_roulade()
+		"captures-panneaux": await captures_panneaux()
 		"captures-chute": await captures_chute()
 		"dialogue": await dialogue()
 		"captures-dialogue": await captures_dialogue()
@@ -643,6 +645,30 @@ func roulade() -> void:
 	await images(2)
 	_doigt(principal.interface._pos_roulade(), false)
 	verifie(h._roule >= 0.0, "le bouton déclenche la roulade")
+
+
+func captures_panneaux() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	principal.interface.visible = false
+	var oeil := Camera3D.new()
+	oeil.fov = 40.0
+	m.add_child(oeil)
+	oeil.make_current()
+	var k := 0
+	for o in m.objets:
+		if not o.has_meta("panneau"):
+			continue
+		m.heros.position = o.position + o.basis * Vector3(3.5, 0.1, 2.0)
+		oeil.look_at_from_position(o.position + o.basis * Vector3(1.2, 2.2, 6.5), o.position + Vector3.UP * 1.7)
+		await images(4)
+		k += 1
+		await photo("panneau-%d" % k)
 
 
 func captures_roulade() -> void:

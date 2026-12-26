@@ -16,6 +16,7 @@ signal armee_vaincue
 const BORD_X := 58.0
 const DEBUT_Z := 14.0
 const FOND_Z := -312.0
+const VILLE_Z := -155.0  ## Au-delà, le sol est pavé.
 const SOLEIL := Vector3(-0.5, 0.72, 0.45)  ## D'où vient la lumière.
 const GRIS := [Color(0.6, 0.7, 0.92), Color(0.74, 0.67, 0.9), Color(0.9, 0.82, 0.86), Color(0.56, 0.78, 0.86)]
 
@@ -27,6 +28,7 @@ var attaques := GrossesAttaques.new()
 var zones := Zones.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
+var herbes := Herbes.new()
 var armee: Armee  ## Seulement dans le mode « Armée géante ».
 var nuages: Array[MeshInstance3D] = []
 var batiments: Array[Batiment] = []
@@ -147,7 +149,7 @@ func _terrain() -> void:
 			for t: Array in [[0, 3, 2], [0, 2, 1]]:
 				var m := (p[t[0]] + p[t[1]] + p[t[2]]) / 3.0
 				var c := Color(0.48, 0.8, 0.35)
-				if m.z < -155.0:
+				if m.z < VILLE_Z:
 					c = Color(0.78, 0.77, 0.84)
 				elif m.z < -65.0:
 					c = Color(0.68, 0.84, 0.36)
@@ -157,7 +159,7 @@ func _terrain() -> void:
 					c = Color(0.64, 0.54, 0.76)
 				elif m.y > 0.1:
 					c = Color(0.34, 0.7, 0.4)
-				g.triangle(p[t[0]], p[t[1]], p[t[2]], c.lightened(_rng.randf() * 0.09).darkened(_rng.randf() * 0.05))
+				g.triangle(p[t[0]], p[t[1]], p[t[2]], c.lightened(_rng.randf() * 0.09).darkened(_rng.randf() * 0.05) if m.y > 0.1 else c)
 	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.98, 0.83, 0.52))
 	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.5, 0.52, 0.62))
 	for z: float in [-104.0, -178.0, -201.0, -224.0]:
@@ -173,6 +175,8 @@ func _terrain() -> void:
 	add_child(sol)
 	plaine.monde = self
 	add_child(plaine)
+	herbes.monde = self
+	add_child(herbes)
 	_nuages_ciel()
 
 
@@ -228,6 +232,7 @@ func ecarte_nuages(pos: Vector3, dir: Vector3) -> void:
 func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) -> void:
 	sol.creuse(pos.x, pos.z, rayon, profondeur)
 	plaine.creuse(pos.x, pos.z, rayon, profondeur)
+	herbes.refait()
 	destruction.plaques(pos, rayon, dir)
 	destruction.retire_gravats(pos, rayon)
 	for b in batiments:
@@ -311,10 +316,10 @@ func _construit() -> void:
 		var z := -99.0 - k * 9.6
 		if absf(z + 141.0) > 6.0 and z > -276.0:  # Pas dans l'antenne du village.
 			_objet(["barriere", "sacs", "benne"][k % 3], x, z, _rng.randf_range(-0.3, 0.3))
-	_objet("panneau", 5.0, -1.0, -0.3).ecris("NORMA\nIci, on ne casse rien. Merci.")
-	_objet("panneau", -6.2, -68.0, 0.3).ecris("VILLAGE\n0 dégât depuis 412 jours")
-	_objet("panneau", 6.2, -156.0, -0.3).ecris("VILLE\nMasses interdites")
-	_objet("panneau", -7.0, -254.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
+	_objet("interdit", 5.0, -1.0, -0.3).ecris("NORMA\nIci, on ne casse rien. Merci.")
+	_objet("agglo", -6.2, -68.0, 0.3).ecris("0 dégât depuis 412 jours", "VILLAGE")
+	_objet("agglo", 6.6, -152.5, -0.3).ecris("Masses interdites", "VILLE")
+	_objet("danger", -7.0, -254.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
 	_peuple_plaine()
 	machine = Machine.new()
 	machine.monde = self
@@ -332,7 +337,7 @@ func _construit() -> void:
 
 ## De quoi percuter dans la plaine : bottes de foin, caisses, barrages de NORMA et quelques voitures.
 func _peuple_plaine() -> void:
-	_objet("panneau", 9.0, Plaine.PASSAGE + 6.0, -0.5).ecris("LA GRANDE PLAINE  >\nPlanches interdites")
+	_objet("direction", 7.4, Plaine.PASSAGE + 4.5, -0.2).ecris("Planches interdites", "La Grande Plaine")
 	var r := plaine.route_boucle
 	for k in 9:
 		var i := (k * r.size() / 9 + 22) % r.size()

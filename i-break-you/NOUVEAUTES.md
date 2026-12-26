@@ -1,3 +1,9 @@
+**Des maisons plus crédibles** : moins de fenêtres, bien alignées, une porte d'entrée, et des murs qui montent jusque sous le toit.
+
+**De vrais panneaux de signalisation** à la française : interdiction, danger, entrée d'agglomération et direction, avec leurs panonceaux.
+
+**Un sol lisse avec de l'herbe** qui bouge au vent, dans le hameau, le village et la Grande Plaine.
+
 **Le jeu devient une bande dessinée** : trait d'encre, couleurs vives en aplats, trame de points dans les ombres et ciel à rayons, partout dans le jeu. Le héros est redessiné, les bâtiments ont des joints, des tuiles et de vraies fenêtres. Le trait d'encre se coupe dans les réglages si le téléphone peine.
 
 **La roulade**, à la Souls : un bouton à gauche de SAUT, dans la direction du manche. Rien ne touche le héros pendant presque toute la roulade, puis il faut attendre 1,5 seconde.

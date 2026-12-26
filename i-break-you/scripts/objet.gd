@@ -124,11 +124,11 @@ static func cree(quoi: String) -> Objet:
 			o.pv = 6.0
 			o.solidite = 70.0
 			o.abri = true
-		"panneau":
-			t = Vector3(2.6, 2.2, 0.2)
-			f.cylindre(0.08, 0.08, 1.6, Vector3(0, 0.8, 0), Color(0.4, 0.4, 0.45))
-			f.boite(Vector3(3.4, 1.3, 0.12), Vector3(0, 2.0, 0), Color(0.93, 0.92, 0.86))
-			o.couleur = Color(0.93, 0.92, 0.86)
+		"interdit", "danger", "agglo", "direction":
+			t = Vector3(2.0, 2.9, 0.2)
+			o.couleur = Color(0.96, 0.96, 0.98)
+			_panneau(f, quoi)
+			o.set_meta("panneau", quoi)
 	o.add_child(f.noeud())
 	var s := CollisionShape3D.new()
 	var b := BoxShape3D.new()
@@ -147,17 +147,71 @@ func _ready() -> void:
 	freeze = true
 
 
-func ecris(texte: String) -> void:
-	for s: float in [-1.0, 1.0]:
+## Panneaux de signalisation à la française, sur poteau gris, avec un panonceau dessous.
+static func _panneau(f: Formes, quoi: String) -> void:
+	var gris := Color(0.66, 0.69, 0.76)
+	var blanc := Color(0.97, 0.97, 0.99)
+	var noir := Color(0.12, 0.11, 0.17)
+	var rouge := Color(0.88, 0.12, 0.16)
+	var debout := Vector3(PI / 2, 0, 0)
+	f.lisse()
+	for x: float in ([-0.95, 0.95] if quoi in ["agglo", "direction"] else [0.0]):
+		f.cylindre(0.07, 0.07, 2.9, Vector3(x, 1.45, -0.09), gris)
+	f.boite(Vector3(2.3, 0.62, 0.06), Vector3(0, 1.3, 0), noir)  # Panonceau : blanc, liseré noir.
+	f.boite(Vector3(2.22, 0.54, 0.06), Vector3(0, 1.3, 0.012), blanc)
+	match quoi:
+		"interdit":  # Rond à couronne rouge, un marteau barré.
+			f.cylindre(0.72, 0.72, 0.06, Vector3(0, 2.4, 0), rouge, debout, 16)
+			f.cylindre(0.55, 0.55, 0.06, Vector3(0, 2.4, 0.014), blanc, debout, 16)
+			f.boite(Vector3(0.1, 0.72, 0.03), Vector3(-0.02, 2.33, 0.045), noir, Vector3(0, 0, -0.5))
+			f.boite(Vector3(0.46, 0.24, 0.03), Vector3(0.14, 2.62, 0.05), noir, Vector3(0, 0, -0.5))
+			f.boite(Vector3(1.16, 0.12, 0.03), Vector3(0, 2.4, 0.07), rouge, Vector3(0, 0, -PI / 4))
+		"danger":  # Triangle à bord rouge, point d'exclamation.
+			for c: Array in [[0.92, rouge, 0.03], [0.6, blanc, 0.045], [0.92, gris, -0.03]]:
+				var pts: Array[Vector3] = []
+				for k in 3:
+					var a := PI / 2 - k * TAU / 3.0  # Sens horaire vu de face.
+					pts.append(Vector3(cos(a) * c[0], 2.2 + sin(a) * c[0], c[2]))
+				if c[2] < 0.0:
+					pts.reverse()
+				f.triangle(pts[0], pts[1], pts[2], c[1])
+			f.boite(Vector3(0.12, 0.42, 0.03), Vector3(0, 2.32, 0.05), noir)
+			f.boite(Vector3(0.12, 0.12, 0.03), Vector3(0, 2.0, 0.05), noir)
+		"agglo":  # Entrée d'agglomération : blanc à bord rouge.
+			f.boite(Vector3(2.7, 0.95, 0.06), Vector3(0, 2.25, 0), rouge)
+			f.boite(Vector3(2.5, 0.75, 0.06), Vector3(0, 2.25, 0.014), blanc)
+		"direction":  # Flèche verte des grands axes, liseré blanc.
+			var vert := Color(0.0, 0.5, 0.32)
+			for c: Array in [[0.0, blanc, 0.0], [0.07, vert, 0.05]]:
+				var e: float = c[0]
+				var z: float = c[2]
+				var pts := [Vector2(-1.6 + e, 1.85 + e), Vector2(-1.6 + e, 2.65 - e), Vector2(1.3 - e * 0.4, 2.65 - e), Vector2(1.75 - e * 1.5, 2.25), Vector2(1.3 - e * 0.4, 1.85 + e)]
+				for k in range(1, 4):
+					for face: float in [0.05 + z, -0.02]:
+						var tri := [Vector3(pts[0].x, pts[0].y, face), Vector3(pts[k].x, pts[k].y, face), Vector3(pts[k + 1].x, pts[k + 1].y, face)]
+						if face < 0.0:
+							tri.reverse()
+						f.triangle(tri[0], tri[1], tri[2], c[1] if face > 0.0 else gris)
+
+
+## dessous : le panonceau ; dessus : le nom, sur les panneaux d'agglomération et de direction.
+func ecris(dessous: String, dessus := "") -> void:
+	var police := FontVariation.new()
+	police.base_font = ThemeDB.fallback_font
+	police.variation_embolden = 0.7
+	for c: Array in [[dessous, 1.3, 2.05, 24.0], [dessus, 2.25, 2.3, 60.0]]:
+		if c[0] == "":
+			continue
 		var l := Label3D.new()
-		l.text = texte
-		l.font = load("res://polices/LilitaOne.ttf")
-		l.font_size = 40
+		l.text = c[0]
+		l.font = police
+		l.font_size = 64
 		l.outline_size = 0
-		l.modulate = Color(0.16, 0.18, 0.28)
-		l.pixel_size = 0.0075
-		l.position = Vector3(0, 2.0, 0.07 * s)
-		l.rotation.y = 0.0 if s > 0.0 else PI
+		l.line_spacing = -10.0
+		var large := police.get_multiline_string_size(c[0], HORIZONTAL_ALIGNMENT_CENTER, -1, 64).x
+		l.pixel_size = minf(c[3] / 64.0 * 0.0085, c[2] / large)
+		l.modulate = Color(0.12, 0.11, 0.17) if c[0] != "La Grande Plaine" else Color.WHITE
+		l.position = Vector3(0, c[1], 0.12)
 		add_child(l)
 
 
