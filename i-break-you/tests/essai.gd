@@ -150,6 +150,12 @@ func logique() -> void:
 		await images(240)
 		verifie(h._pouvoir == -1, "%s se termine" % Pouvoirs.NOMS[p])
 	# Le sol : seul le coup chargé au niveau maximal l'emporte.
+	# Les ennemis ont leurs propres essais : ici, ils pourraient assommer le héros en pleine charge.
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = INF
+	h.vie = 100.0
+	h.sieste = 0.0
 	m.niveau = 45
 	h.position = Vector3(0, 0.1, -60)
 	h.tourne_vers(Vector3.FORWARD)
