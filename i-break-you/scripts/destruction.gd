@@ -16,6 +16,7 @@ var _ages := PackedFloat32Array()
 var _tailles: Array[Vector3] = []
 var _couleurs := PackedColorArray()
 var _suivant := 0
+var _pieces := {}  ## Indice du débris -> pièce de maison (Details.Detail) qui vole à sa place.
 var _multi: MultiMesh
 var _quota := 0
 var _nuages: Array[CPUParticles3D] = []
@@ -94,6 +95,8 @@ func _ready() -> void:
 
 ## Change le nombre maximal de débris, en gardant ceux qui volent déjà.
 func dimensionne(n: int) -> void:
+	for i: int in _pieces.keys():
+		_libere(i)
 	while _debris.size() > n:
 		_debris.pop_back().queue_free()
 	_ages.resize(n)
@@ -140,11 +143,17 @@ func _process(dt: float) -> void:
 			renouvelle.call(i)
 		elif a > 7.0:
 			_ages[i] = -1.0
+			_libere(i)
 			_debris[i].process_mode = PROCESS_MODE_DISABLED
 			_multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			continue
 		actifs += 1
 		var t := _debris[i].transform
+		if _pieces.has(i):
+			var p: Details.Detail = _pieces[i]
+			t.basis = t.basis.scaled_local(Vector3.ONE * clampf((7.0 - _ages[i]) * 1.5, 0.01, 1.0))
+			monde.details.montre(p, t.translated_local(-Details.gabarit(p.sorte).get_center()))
+			continue
 		t.basis = t.basis.scaled_local(_tailles[i] * clampf((7.0 - _ages[i]) * 1.5, 0.01, 1.0))
 		_multi.set_instance_transform(i, t)
 
@@ -218,6 +227,7 @@ func debris(pos: Vector3, coul: Color, vitesse: Vector3) -> void:
 
 ## Fait partir le débris i. Sans âge précisé, il vit entre 5,5 et 7 secondes.
 func lance(i: int, pos: Vector3, coul: Color, vitesse: Vector3, age := -1.0) -> void:
+	_libere(i)
 	var c := _debris[i]
 	c.process_mode = PROCESS_MODE_INHERIT
 	c.global_transform = Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), pos)
@@ -227,6 +237,37 @@ func lance(i: int, pos: Vector3, coul: Color, vitesse: Vector3, age := -1.0) -> 
 	_ages[i] = age if age >= 0.0 else randf() * 1.5
 	_couleurs[i] = coul
 	_multi.set_instance_color(i, coul)
+
+
+## Une pièce arrachée à une maison prend la place d'un débris : même budget, mêmes règles.
+func lance_piece(p: Details.Detail, vitesse: Vector3) -> bool:
+	if _quota <= 0 or _debris.is_empty():
+		return false
+	_quota -= 1
+	var i := _suivant
+	_suivant = (_suivant + 1) % _debris.size()
+	var g := Details.gabarit(p.sorte)
+	lance(i, p.place * g.get_center(), Color.WHITE, vitesse)
+	var c := _debris[i]
+	c.global_basis = p.place.basis.orthonormalized()
+	c.angular_velocity *= 0.6
+	c.reset_physics_interpolation()
+	_forme(i).size = g.size.max(Vector3.ONE * 0.12)
+	_pieces[i] = p
+	_multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	return true
+
+
+func _forme(i: int) -> BoxShape3D:
+	return (_debris[i].get_child(0) as CollisionShape3D).shape
+
+
+## Le débris i redevient un simple bloc.
+func _libere(i: int) -> void:
+	if _pieces.has(i):
+		monde.details.cache(_pieces[i])
+		_pieces.erase(i)
+		_forme(i).size = _tailles[i]
 
 
 func souffle(centre: Vector3, rayon: float, impulsion: Vector3) -> void:

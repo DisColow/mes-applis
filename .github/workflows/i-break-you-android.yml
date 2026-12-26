@@ -77,6 +77,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- dialogue
       - name: La planche volante
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- planche
+      - name: Détails des maisons
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- details
       - name: Banc d'essai en accéléré
         run: timeout 300 godot --headless --path . -- banc
       - name: Compilation de l'APK

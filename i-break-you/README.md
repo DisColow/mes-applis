@@ -141,6 +141,20 @@ Contre les employés, il balaie tout ce qui est devant sur environ 140°, en fai
 |---|---|
 | ![Coup horizontal](docs/fauche-charge.png) | ![La tour bascule](docs/fauche.png) |
 
+### Les détails des maisons
+
+La rue du village est habillée de douze sortes de pièces, modélisées en CAO : portes, volets, balcons, cheminées,
+lucarnes, stores, jardinières, boîtes aux lettres, lanternes, girouettes et deux enseignes. Couleurs et pièces changent
+d'une maison à l'autre, sans aucune fenêtre en plus. Elles **s'arrachent avant que le mur ne cède**, même au niveau 1,
+et quand une maison s'écroule elles tombent avec elle puis sautent en touchant le sol.
+
+Une pièce arrachée prend la place d'un débris : le réglage « Débris » reste le plafond. En vue de rue, elles ajoutent
+environ 110 000 triangles (il y en a de 480 000 à 680 000 sans elles), et 48 appels de dessin ; la fluidité n'a pas encore été mesurée sur téléphone.
+
+| La rue du village | Un coup dans la façade | La maison s'écroule |
+|---|---|---|
+| ![Rue](docs/maisons-rue.png) | ![Coup](docs/maisons-arrache.png) | ![Chute](docs/maisons-croule.png) |
+
 ### Les caisses explosives
 
 Vingt-deux caisses rouges attendent au pied des murs, dans la rue et devant le siège de NORMA. **Un coup l'allume et la
@@ -451,7 +465,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 ## Développer
 
 Le jeu utilise **Godot 4.8** (rendu Compatibility, moteur physique Jolt). Tout est construit par le
-code : aucun modèle 3D importé.
+code, sauf la planche volante et les détails des maisons, dessinés dans 3D Builds (`modeles/`).
 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
@@ -459,6 +473,7 @@ code : aucun modèle 3D importé.
 | `carrure.gd` | les muscles, le caractère des armes, l'équipement et leurs effets |
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
+| `details.gd` | portes, volets, cheminées… : qui porte quoi, dans quelle couleur, et comment ça s'arrache |
 | `formes.gd` | les modèles, faits de formes simples, avec leur contour lissé pour le trait d'encre |
 | `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, pas des soldats |
 | `herbes.gd` | les touffes d'herbe, une petite grille qui suit le héros |
@@ -511,6 +526,9 @@ godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près 
 python3 outils/modele_planche.py planche.json modeles/planche.glb   # refait le modèle depuis l'export de 3D Builds
+godot --headless --path . --fixed-fps 60 -- details        # les détails des maisons s'arrachent, dans le budget de débris
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-maisons   # leurs images
+python3 outils/modele_details.py kit.json modeles/details.glb   # refait les pièces depuis l'export de 3D Builds
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
 godot --headless --path . -- banc                           # banc d'essai en accéléré
 godot --path . --resolution 1280x720 -- banc               # pareil, et refait ses images

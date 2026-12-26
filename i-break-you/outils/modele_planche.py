@@ -63,19 +63,8 @@ def lineaire(h):
     return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c] + [1]
 
 
-def main(entree, sortie):
-    noeuds = {}
-    total = 0
-    for nom, coul, tri in visibles(lit(entree)):
-        base, _, cote = nom.partition("_")
-        g = GROUPES.get(base, "corps")
-        if g in ("reacteur", "flamme"):
-            g += "_" + cote
-        t = np.stack([tri[..., 0], tri[..., 2], -tri[..., 1]], -1) / 1000
-        if g[:4] in ("reac", "flam"):
-            t = t - np.array(PIVOT) * [1 if cote == "d" else -1, 1, 1]
-        noeuds.setdefault(g, {}).setdefault(coul, []).append(t)
-        total += len(t)
+def ecrit(noeuds, sortie, places={}):
+    """Un nœud par groupe, une surface par matière : une couleur « #rrggbb », ou un nom (blanc)."""
     bloc, vues, acces, mats, mailles, liste = b"", [], [], [], [], []
     for g, couleurs in noeuds.items():
         prims = []
@@ -94,21 +83,38 @@ def main(entree, sortie):
             prims.append({"attributes": {"POSITION": len(acces) - 2, "NORMAL": len(acces) - 1},
                           "material": mats.index(coul)})
         nd = {"name": g, "mesh": len(mailles)}
-        if g[:4] in ("reac", "flam"):
-            nd["translation"] = [PIVOT[0] * (1 if g.endswith("_d") else -1), PIVOT[1], PIVOT[2]]
+        if g in places:
+            nd["translation"] = places[g]
         mailles.append({"name": g, "primitives": prims})
         liste.append(nd)
     doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(liste)))}],
            "nodes": liste, "meshes": mailles, "accessors": acces, "bufferViews": vues,
            "buffers": [{"byteLength": len(bloc)}],
-           "materials": [{"name": c[1:], "pbrMetallicRoughness": {"baseColorFactor": lineaire(c), "metallicFactor": 0}}
+           "materials": [{"name": c.lstrip("#"), "pbrMetallicRoughness": {"baseColorFactor": lineaire(c if c[0] == "#" else "#ffffff"), "metallicFactor": 0}}
                          for c in mats]}
     j = json.dumps(doc, separators=(",", ":")).encode()
     j += b" " * (-len(j) % 4)
     with open(sortie, "wb") as f:
         f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(bloc)))
         f.write(struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(bloc), b"BIN\0") + bloc)
-    print({g: sum(len(t) for l in c.values() for t in l) for g, c in noeuds.items()}, "total", total)
+    print({g: sum(len(t) for l in c.values() for t in l) for g, c in noeuds.items()},
+          "total", sum(len(t) for c in noeuds.values() for l in c.values() for t in l))
 
 
-main(*sys.argv[1:3])
+def main(entree, sortie):
+    noeuds = {}
+    for nom, coul, tri in visibles(lit(entree)):
+        base, _, cote = nom.partition("_")
+        g = GROUPES.get(base, "corps")
+        if g in ("reacteur", "flamme"):
+            g += "_" + cote
+        t = np.stack([tri[..., 0], tri[..., 2], -tri[..., 1]], -1) / 1000
+        if g[:4] in ("reac", "flam"):
+            t = t - np.array(PIVOT) * [1 if cote == "d" else -1, 1, 1]
+        noeuds.setdefault(g, {}).setdefault(coul, []).append(t)
+    ecrit(noeuds, sortie, {g: [PIVOT[0] * (1 if g.endswith("_d") else -1), PIVOT[1], PIVOT[2]]
+                           for g in noeuds if g[:4] in ("reac", "flam")})
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:3])

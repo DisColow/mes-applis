@@ -23,6 +23,7 @@ const GRIS := [Color(0.6, 0.7, 0.92), Color(0.74, 0.67, 0.9), Color(0.9, 0.82, 0
 var heros := Heros.new()
 var camera := CameraSuivi.new()
 var destruction := Destruction.new()
+var details := Details.new()
 var projectiles := Projectiles.new()
 var attaques := GrossesAttaques.new()
 var zones := Zones.new()
@@ -70,6 +71,8 @@ func _ready() -> void:
 	_terrain()
 	destruction.monde = self
 	add_child(destruction)
+	details.monde = self
+	add_child(details)
 	projectiles.monde = self
 	add_child(projectiles)
 	zones.monde = self
@@ -287,11 +290,13 @@ func _construit() -> void:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		_objet("cloture", s * 6.4, -6.0 - (k / 2) * 9.0, PI / 2)
 	# Village en brique.
+	var rue: Array[Batiment] = []
 	var briques := [Color(0.95, 0.47, 0.38), Color(1.0, 0.68, 0.4), Color(1.0, 0.86, 0.6)]
 	for k in 8:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var loin := (k / 2) % 2 == 1
-		_batiment(s * (32.0 if loin else 14.0), -80.0 - (k / 4) * 38.0 - (6.0 if loin else 0.0), 5, 6, 3 + k % 2, Batiment.Mat.BRIQUE, briques[k % 3], toits[(k + 1) % 3], true)
+		rue.append(_batiment(s * (32.0 if loin else 14.0), -80.0 - (k / 4) * 38.0 - (6.0 if loin else 0.0), 5, 6, 3 + k % 2, Batiment.Mat.BRIQUE, briques[k % 3], toits[(k + 1) % 3], true))
+	details.habille(rue)
 	_batiment(0, -141, 3, 3, 9, Batiment.Mat.BRIQUE, Color(0.85, 0.5, 0.42), Color.WHITE, false, 4, "l'antenne du village")
 	# Ville en béton.
 	for k in 12:
@@ -534,7 +539,7 @@ func _sur_machine_vaincue() -> void:
 
 ## Frappe tout ce qui se trouve dans une sphère. Renvoie le nombre de choses touchées.
 func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector3, vient_du_heros := true) -> int:
-	var n := 0
+	var n := details.frappe(centre, rayon, degats, impulsion)
 	for b in batiments:
 		n += b.frappe(centre, rayon, degats, impulsion)
 	if n > 0:
@@ -569,7 +574,7 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 
 ## Coup horizontal du héros : un éventail au ras du sol, large mais moins fort que le coup vertical.
 func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degats: float, force: int, couches: int, impulsion: Vector3) -> int:
-	var n := 0
+	var n := details.frappe(centre + a * minf(portee * 0.5, 2.5), minf(portee * 0.5, 2.5), degats, impulsion)
 	for b in batiments:
 		n += b.fauche(centre, a, portee, demi_angle, degats * 1.3, force, couches, impulsion)
 	if n > 0:

@@ -23,6 +23,7 @@ var gains := PackedByteArray()
 var vivants := PackedByteArray()
 var vitres := {}  ## Indice du bloc -> place de sa vitre par rapport à lui.
 var _places_vitres := {}
+var details := {}  ## Indice du bloc -> pièces rapportées qui tombent avec lui (voir Details).
 var teintes := {}  ## Indice du bloc -> couleur de sa vitre ou de sa porte.
 var mur := Color.WHITE
 var age := 0.0
@@ -62,6 +63,11 @@ func prepare(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 			var v := b._vitres[b._vitre[i]]
 			vitres[blocs.size() - 1] = Transform3D(v.basis, v.origin - b.centre_local(i))
 			teintes[blocs.size() - 1] = b._teintes[b._vitre[i]]
+		if b.details.has(i):
+			details[blocs.size() - 1] = b.details[i]
+			for p: Details.Detail in b.details[i]:
+				p.etat = Details.Etat.TOMBE
+				p.place = Transform3D(p.place.basis, p.place.origin - position)
 	elan.y = 0.0
 	if elan.length() < 1.0:
 		elan = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
@@ -145,6 +151,9 @@ func _physics_process(dt: float) -> void:
 		_bascule_sur_pivot(dt)
 	else:
 		_tombe(dt)
+	for i: int in details:
+		for p: Details.Detail in details[i]:
+			monde.details.montre(p, transform * p.place)
 	if _pas % 10 == 1:
 		_voisins.clear()
 		for b in monde.batiments:
@@ -212,6 +221,17 @@ func _heurte() -> void:
 			break
 
 
+## Son bloc s'écrase : la pièce saute.
+func _lache_details(i: int) -> void:
+	if not details.has(i):
+		return
+	for p: Details.Detail in details[i]:
+		p.place = transform * p.place
+		var dehors := Vector3(p.place.origin.x - position.x, 0, p.place.origin.z - position.z).normalized()
+		monde.details.arrache(p, dehors * randf_range(3, 8) + Vector3.UP * randf_range(2, 6))
+	details.erase(i)
+
+
 func _cache(i: int) -> void:
 	var nul := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
 	_multi[genres[i]].set_instance_transform(_places[i], nul)
@@ -232,6 +252,7 @@ func _ecrase() -> void:
 	for k in n:
 		var i := _ecrases[k]
 		_cache(i)
+		_lache_details(i)
 		gain += gains[i]
 		var p := position + basis * blocs[i]
 		centre += p
@@ -283,6 +304,11 @@ func _fend() -> void:
 		if vitres.has(i):
 			haut.vitres[haut.blocs.size() - 1] = vitres[i]
 			haut.teintes[haut.blocs.size() - 1] = teintes[i]
+		if details.has(i):
+			haut.details[haut.blocs.size() - 1] = details[i]
+			for p: Details.Detail in details[i]:
+				p.place.origin -= centre
+			details.erase(i)
 		vivants[i] = 0
 		_cache(i)
 	restants -= pris.size()
