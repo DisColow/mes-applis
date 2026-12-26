@@ -40,11 +40,12 @@ La seule autorisation est la vibration.
 - **Glisser à droite** : tourner la caméra.
 - **CASSER** : un appui donne un coup ; un appui long le charge (plus large, plus fort).
 - **SAUT** : sauter. Appuyer sur CASSER en l'air pour s'écraser au sol.
+- **ROULADE** : esquiver dans la direction du manche (voir plus bas). Le bouton compte les secondes avant la suivante.
 
 - **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, armes, équipement).
 - **Bouton rond avec une planche**, en haut à droite : monter sur la planche volante, ou en descendre.
 
-Sur ordinateur : flèches ou ZQSD, J pour casser, Espace pour sauter, 1 à 4 pour les pouvoirs, E pour la planche,
+Sur ordinateur : flèches ou ZQSD, J pour casser, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
 haut et bas pour le gaz et le frein, Maj pour le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
 
 ### Les dialogues
@@ -134,6 +135,15 @@ nouveaux par les airs quand il n'en reste plus.
 | L'obus | La rafale | Les classeurs |
 |---|---|---|
 | ![Obus](docs/combat-canon.png) | ![Rafale](docs/combat-rafale.png) | ![Classeurs](docs/combat-bombes.png) |
+
+### La roulade
+
+Il part en boule sur 7 à 8 m, dans la direction du manche, ou droit devant lui si on n'y touche pas. Pendant les
+0,42 premières secondes, **rien ne le touche** : obus, explosion, charge du Tamanorme. La fin, 0,13 seconde, est
+vulnérable. Il faut ensuite attendre **1,5 seconde**. Rouler annule un coup en préparation. Pas de roulade en
+l'air, sur la planche ou pendant un pouvoir.
+
+![La roulade](docs/roulade.png)
 
 ### Les zones d'effet
 
