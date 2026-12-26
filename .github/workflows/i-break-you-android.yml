@@ -61,6 +61,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- combat
       - name: Un robot balaie l'armée géante
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- armee
+      - name: Les dialogues, avec chacun des choix
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- dialogue
       - name: La planche volante
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- planche
       - name: Banc d'essai en accéléré

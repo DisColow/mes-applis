@@ -15,6 +15,9 @@ extends Node
 ##   machine   vérifie ce que change chaque pièce arrachée, puis un robot fait tout le combat ;
 ##   planche   vérifie l'élan et les chocs, puis un pilote fait la route et la forêt ;
 ##   captures-planche  refait les images de la planche ;
+##   dialogue  vérifie les textes et les grimaces, puis joue la scène avec chacun des choix ;
+##   captures-dialogue  refait les images des dialogues ;
+##   film-dialogue  joue la scène au rythme d'un lecteur, à filmer avec --write-movie ;
 ##   captures-machine  refait les images du combat ;
 
 var principal: Node
@@ -28,6 +31,7 @@ func _ready() -> void:
 	Jeu.reglages.merge({"son": false, "musique": false, "vibrations": false, "fps": false, "debris": 1, "ombres": true}, true)
 	Jeu.applique_musique()
 	Jeu.set_process(false)
+	Jeu.scenes_vues["intro"] = true  # Les parties d'essai commencent sans dialogue.
 	await images(5)
 	match mode:
 		"logique": await logique()
@@ -47,6 +51,9 @@ func _ready() -> void:
 		"combat": await combat()
 		"captures-combat": await captures_combat()
 		"captures-chute": await captures_chute()
+		"dialogue": await dialogue()
+		"captures-dialogue": await captures_dialogue()
+		"film-dialogue": await film_dialogue()
 		"icone": await icone()
 	print("ÉCHECS : %d" % _echecs)
 	get_tree().paused = false
@@ -1469,3 +1476,123 @@ func captures_armee() -> void:
 	m.camera.look_at(h.position + Vector3(0, 0, -40))
 	await images(3)
 	await photo("/tmp/armee-haut")
+
+
+func _repliques(l: Array) -> Array:
+	var r := []
+	for x: Dictionary in l:
+		if x.has("choix"):
+			for c: Array in x.choix:
+				r.append_array(_repliques(c[1]))
+		else:
+			r.append(x)
+	return r
+
+
+func _scene_ouverte() -> SceneDialogue:
+	for c in principal.interface.get_children():
+		if c is SceneDialogue and not c.is_queued_for_deletion():
+			return c
+	return null
+
+
+func dialogue() -> void:
+	for nom: String in Repliques.SCENES:
+		for r: Dictionary in _repliques(Repliques.SCENES[nom]):
+			if not Mines.MINES.has(r.mine) or not Mines.MINES.has(r.get("face", "repos")) or not SceneDialogue.COULEURS.has(r.qui) \
+					or (r.has("gros") and not Mines.DECORS.has(r.gros)) or (r.has("son") and not Jeu._sons.has(r.son)):
+				verifie(false, "réplique valable : %s" % r.t)
+	for m: String in Mines.MINES:
+		for k: String in Mines.MINES[m]:
+			if not Mines.REPOS.has(k):
+				verifie(false, "la mine %s règle quelque chose de connu : %s" % [m, k])
+	verifie(true, "%d grimaces relues" % Mines.MINES.size())
+	var h := monde().heros
+	# La première partie s'ouvre sur la scène, et chaque choix mène au bout.
+	Jeu.scenes_vues.clear()
+	principal.interface._lance(1)
+	await images(60)
+	for choix in 3:
+		var d := _scene_ouverte()
+		verifie(d != null and h.fige and not principal.interface._hud.visible, "choix %d : la scène s'ouvre, héros figé" % (choix + 1))
+		if d == null:
+			return
+		var deborde := ""
+		var vues := 0
+		var tours := 0
+		while is_instance_valid(d) and not d._fin and tours < 200:
+			tours += 1
+			await images(12)
+			if not is_instance_valid(d):
+				break
+			if d._choix:
+				await images(30)
+				d._choix.get_child(choix).pressed.emit()
+				vues += 1
+				continue
+			if d._texte.get_content_height() > d._texte.size.y:
+				deborde = d._brut
+			if d._lettres < d._brut.length():
+				d.avance()
+				await images(3)
+				if d._texte.visible_characters != d._brut.length():
+					verifie(false, "un appui affiche tout : %s" % d._brut)
+			vues += 1
+			d.avance()
+		await images(60)
+		verifie(vues > 20 and _scene_ouverte() == null, "choix %d : %d répliques jusqu'à la fin" % [choix + 1, vues])
+		verifie(deborde == "", "tout le texte tient dans la boîte (%s)" % deborde)
+		verifie(not h.fige and principal.interface._hud.visible, "les commandes reviennent")
+		if choix < 2:
+			principal.interface.dialogue("intro")
+			await images(20)
+	verifie(Jeu.scenes_vues.has("intro"), "la scène ne se relancera pas toute seule")
+	principal.interface.dialogue("intro")
+	await images(30)
+	_scene_ouverte()._passer.pressed.emit()
+	await images(60)
+	verifie(_scene_ouverte() == null and not h.fige, "Passer ferme la scène")
+
+
+func captures_dialogue() -> void:
+	# Sans rendu entre deux photos : bien plus rapide sans carte graphique (à lancer avec --fixed-fps).
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	principal.interface.dialogue("intro")
+	var d := _scene_ouverte()
+	var garde := {0: "dialogue", 1: "dialogue-pense", 2: "dialogue-crac", 7: "dialogue-ibrek", 11: "dialogue-surpris", 12: "dialogue-odile", 13: "dialogue-pleure", 14: "dialogue-plinthe", 17: "dialogue-gris", 19: "dialogue-choix", 20: "dialogue-hurle", 22: "dialogue-fond"}
+	var tout := OS.get_cmdline_user_args().size() > 1  # Avec un dossier en plus : toutes les répliques, pour relire.
+	var k := 0
+	while is_instance_valid(d) and not d._fin:
+		await images(14 if d._brut == "C'est fait !" or d._brut == "Quelle oreillette ?" else 95)
+		if tout:
+			await photo("%s/%02d" % [OS.get_cmdline_user_args()[1], k])
+		elif garde.has(k):
+			await photo(garde[k])
+		if d._choix:
+			d._choix.get_child(0).pressed.emit()
+		else:
+			d.avance()
+			if d._lettres >= d._brut.length() and d._texte.visible_characters < d._brut.length():
+				await images(12)
+				d.avance()
+		await images(12)
+		k += 1
+	RenderingServer.render_loop_enabled = true
+
+
+func film_dialogue() -> void:
+	Jeu.reglages.merge({"son": true, "ombres": false}, true)
+	monde().regle_ombres()
+	principal.interface.dialogue("intro")
+	var d := _scene_ouverte()
+	while is_instance_valid(d) and not d._fin:
+		if d._choix:
+			await get_tree().create_timer(1.2).timeout
+			d._choix.get_child(0).pressed.emit()
+		elif d._lettres >= d._brut.length():
+			await get_tree().create_timer(0.75).timeout
+			d.avance()
+		await get_tree().process_frame
+	await get_tree().create_timer(0.6).timeout

@@ -101,3 +101,17 @@ x = glisse(.6, 900, 130) * np.exp(-t(.6) * 6) * (.6 + .4 * np.sign(np.sin(2 * np
 i = int(.12 * F); x[i:] += np.sin(2 * np.pi * 180 * t(.6)[:len(x) - i]) * np.exp(-t(.6)[:len(x) - i] * 16)
 ecrit("arrache", x)
 ecrit("alarme", np.sign(np.sin(2 * np.pi * np.cumsum(np.where((t(.75) * 5.4).astype(int) % 2, 466, 370)) / F)) * np.minimum(1, (.75 - t(.75)) * 12), .35)
+
+# Les voix des dialogues : une syllabe de charabia par personnage, répétée en changeant de hauteur.
+def syllabe(nom, f0, formants, d, chute, souffle=.05):
+    s = t(d); p = np.cumsum(f0 * (1 - chute * s / d)) / F
+    x = 2 * (p % 1) - 1 + souffle * bruit(d)
+    y = np.zeros_like(x)
+    for fr, q, g in formants:                     # Un résonateur par formant : la « bouche ».
+        w = 2 * np.pi * fr / F; r = np.exp(-np.pi * fr / q / F); a = b = 0.0
+        for i, v in enumerate(x):
+            c = v + 2 * r * np.cos(w) * a - r * r * b; b, a = a, c; y[i] += g * c * (1 - r)
+    ecrit(nom, y * np.minimum(1, s * 90) * np.minimum(1, (d - s) * 45), .6)
+syllabe("voix_ibrek", 92, [(620, 5, 1), (1050, 6, .7), (2300, 7, .2)], .12, .25, .2)
+syllabe("voix_odile", 265, [(480, 6, 1), (2100, 8, .8), (2900, 9, .3)], .075, -.12)
+syllabe("voix_plinthe", 150, [(330, 7, 1), (1500, 14, 1), (2600, 12, .5)], .085, 0)

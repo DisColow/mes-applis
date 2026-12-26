@@ -47,6 +47,30 @@ La seule autorisation est la vibration.
 Sur ordinateur : flèches ou ZQSD, J pour casser, Espace pour sauter, 1 à 4 pour les pouvoirs, E pour la planche,
 haut et bas pour le gaz et le frein, Maj pour le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
 
+### Les dialogues
+
+La première partie s'ouvre sur une scène façon *visual novel* : des personnages dessinés en 2D, façon dessin
+animé, posés devant le jeu en 3D. Toucher l'écran affiche toute la réplique, puis passe à la suivante.
+**Passer** saute la scène. Elle ne se joue toute seule qu'une fois ; le bouton **Dialogue** du menu la relance.
+
+| Deux dans la conversation | Gros plan |
+|---|---|
+| ![Dialogue](docs/dialogue-crac.png) | ![Gros plan](docs/dialogue-hurle.png) |
+| **Un choix de réponse** | **Un directeur qui fond** |
+| ![Choix](docs/dialogue-choix.png) | ![Fondu](docs/dialogue-fond.png) |
+
+| Qui | Rôle |
+|---|---|
+| **Ibrek Iou** | le héros, une mâchoire avec un peu de tête posée dessus |
+| **Odile** | l'ingénieure qui le guide dans l'oreillette, et qui n'a plus un nerf intact |
+| **M. Plinthe** | directeur régional de NORMA, un rectangle qui perd ses angles quand il s'énerve |
+
+Chacun connaît les mêmes 18 grimaces, et celui qui écoute réagit aussi :
+
+![Les grimaces d'Ibrek](docs/grimaces-ibrek.png)
+![Les grimaces d'Odile](docs/grimaces-odile.png)
+![Les grimaces de M. Plinthe](docs/grimaces-plinthe.png)
+
 ### La montée en puissance
 
 Tout ce qu'on casse rend plus fort, sur **50 niveaux**. Les poings nus n'arrivent qu'à la toute fin. Un niveau
@@ -295,6 +319,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 
 ## Limites connues
 
+- Les dialogues n'ont pas encore été mesurés sur un vrai téléphone. Les voix sont du charabia fabriqué par le code.
 - C'est un prototype : une seule carte et une plaine, une partie courte.
 - La fluidité n'a été mesurée que sur un téléphone, un Poco F7 (voir le banc d'essai).
 - Le banc d'essai ne compte ni les combats ni les pans de mur qui tombent : une partie coûte un peu plus.
@@ -322,6 +347,11 @@ code : aucun modèle 3D importé.
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
 | `grosses_attaques.gd` | obus, rafales et bombardements : annonces, durées, dégâts |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
+| `dialogue/repliques.gd` | les textes des scènes, les mines, les gros plans et les choix : c'est ici qu'on écrit |
+| `dialogue/mines.gd` | les grimaces, une ligne de réglages chacune, et les décors des gros plans |
+| `dialogue/portrait.gd`, `portrait_*.gd` | les visages : ressorts, yeux, bouche, larmes, puis un fichier par personnage |
+| `dialogue/encre.gd` | le trait à l'encre, les aplats et la trame de points |
+| `dialogue/scene_dialogue.gd`, `decor.gdshader` | la mise en scène : boîte de texte, cadrages, choix, fonds |
 | `visee.gd` | le verrouillage d'une pièce |
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
@@ -343,6 +373,8 @@ godot --headless --path . --fixed-fps 60 -- carrure        # muscles, armes, éq
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-carrure   # leurs images
 godot --headless --path . --fixed-fps 60 -- armee          # un robot balaie l'armée
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-armee   # ses images
+godot --headless --path . --fixed-fps 60 -- dialogue       # la scène de dialogue, avec chacun des choix
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses images
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière

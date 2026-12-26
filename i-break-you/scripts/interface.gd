@@ -184,8 +184,8 @@ func _construit_menu() -> void:
 	s.text = "Il ne sait que casser. Il va sauver le monde."
 	_texte(s, 25, CREME)
 	v.add_child(s)
-	v.add_child(_bouton("Jouer", JAUNE, func() -> void: _lance(1), 674.0))
 	for paire: Array in [
+		[_bouton("Jouer", JAUNE, func() -> void: _lance(1), 440.0), _bouton("Dialogue", Color(1.0, 0.62, 0.75), revoit_intro, 220.0)],
 		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
 		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
 		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages), _bouton("Mesurer mon téléphone", Color(0.6, 0.85, 0.5), _explique_mesure)]]:
@@ -231,7 +231,43 @@ func _lance(niveau: int) -> void:
 		elif niveau < 0:
 			glisser.emit()
 		else:
-			jouer.emit(niveau))
+			jouer.emit(niveau)
+			if niveau == 1 and not Jeu.scenes_vues.has("intro"):
+				dialogue("intro"))
+
+
+# --- Dialogues -----------------------------------------------------------------
+
+## Joue une scène par-dessus la partie, héros figé, puis rend les commandes.
+func dialogue(scene: String) -> SceneDialogue:
+	_relache()
+	_hud.visible = false
+	var fige := monde.heros.fige
+	monde.heros.fige = true
+	var d := _ouvre_dialogue(scene)
+	d.finie.connect(func() -> void:
+		monde.heros.fige = fige
+		_hud.visible = true)
+	return d
+
+
+## Depuis le menu.
+func revoit_intro() -> void:
+	_rideau(func() -> void:
+		_menu.visible = false
+		_ouvre_dialogue("intro").finie.connect(montre_menu))
+
+
+func _ouvre_dialogue(scene: String) -> SceneDialogue:
+	var d := SceneDialogue.new()
+	d.interface = self
+	add_child(d)
+	move_child(d, _voile.get_index())
+	d.joue(scene)
+	d.finie.connect(func() -> void:
+		Jeu.scenes_vues[scene] = true
+		Jeu.enregistre())
+	return d
 
 
 # --- Banc d'essai --------------------------------------------------------------

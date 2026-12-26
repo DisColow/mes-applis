@@ -1,3 +1,5 @@
+**Des dialogues façon visual novel** : trois personnages dessinés en 2D, animés, avec 18 grimaces très exagérées chacun, des gros plans et un choix de réponse. La scène s'ouvre à la première partie, et le bouton « Dialogue » du menu la relance.
+
 **Les bâtiments s'écroulent pour de vrai** : ils basculent, tombent avec la gravité, se cassent en deux, démolissent leurs voisins et laissent des gravats.
 
 **De vrais combats** : obus de char, rafales de mitrailleuse et classeurs lâchés du ciel, tous annoncés en rouge. Barrières, sacs de sable et bennes servent d'abri, jusqu'à ce qu'ils cèdent.
