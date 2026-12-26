@@ -1,0 +1,72 @@
+"""Fabrique tous les sons du jeu (aucun enregistrement, tout est calculé).
+Usage : python3 outils/sons.py   (il faut numpy et ffmpeg)"""
+import subprocess, wave
+from pathlib import Path
+import numpy as np
+
+F = 22050
+D = Path(__file__).resolve().parent.parent / "sons"
+rng = np.random.default_rng(7)
+
+def t(d): return np.arange(int(F * d)) / F
+def bruit(d): return rng.uniform(-1, 1, int(F * d))
+def grave(x, a):                       # filtre passe-bas simple
+    n = max(1, int(1 / a)); return np.convolve(x, np.ones(n) / n, "same")
+def glisse(d, f0, f1): return np.sin(2 * np.pi * np.cumsum(np.geomspace(f0, f1, int(F * d))) / F)
+def ecrit(nom, x, v=0.9):
+    x = x / (np.abs(x).max() + 1e-9) * v
+    n = min(len(x), 200); x[-n:] *= np.linspace(1, 0, n)
+    with wave.open(str(D / f"{nom}.wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(F)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
+
+ecrit("baffe", glisse(.22, 260, 45) * np.exp(-t(.22) * 14) + .6 * grave(bruit(.22), .3) * np.exp(-t(.22) * 40))
+ecrit("vent", grave(bruit(.2), .15) * np.sin(np.pi * t(.2) / .2) ** 2, .4)
+x = grave(bruit(.7), .12) * np.exp(-t(.7) * 6)
+for _ in range(14):
+    i = int(rng.uniform(0, .5) * F); c = grave(bruit(.06), .3) * np.exp(-t(.06) * 60); x[i:i + len(c)] += c * .5
+ecrit("casse", x)
+ecrit("boum", glisse(1.3, 110, 24) * np.exp(-t(1.3) * 3) + 1.3 * grave(bruit(1.3), .05) * np.exp(-t(1.3) * 3.2))
+ecrit("ting", (np.sin(2 * np.pi * 2300 * t(.25)) + .5 * np.sin(2 * np.pi * 3710 * t(.25))) * np.exp(-t(.25) * 22), .5)
+ecrit("tir", grave(bruit(.12), .5) * np.exp(-t(.12) * 45), .5)
+ecrit("roquette", grave(bruit(.6), .2) * np.exp(-t(.6) * 5), .6)
+ecrit("saut", glisse(.18, 180, 420) * np.exp(-t(.18) * 8), .4)
+ecrit("clic", glisse(.07, 700, 1100) * np.exp(-t(.07) * 40), .5)
+f = 620 + 330 * np.sin(np.pi * t(.5) / .5)
+p = 2 * np.pi * np.cumsum(f) / F
+ecrit("miaou", (np.sin(p) + .5 * np.sin(2 * p) + .3 * np.sin(3 * p)) * np.sin(np.pi * t(.5) / .5), .6)
+notes = [392, 523, 659, 784, 1047]; x = np.zeros(int(F * .9))
+for i, n in enumerate(notes):
+    a = int(i * .09 * F); s = t(.45); x[a:a + len(s)] += np.sign(np.sin(2 * np.pi * n * s)) * np.exp(-s * 7)
+ecrit("niveau", grave(x, .4), .6)
+f = np.interp(t(1.0), [0, 1], [900, 240])
+ecrit("envol", np.sin(2 * np.pi * np.cumsum(f) / F) * np.linspace(1, 0, int(F * 1.0)), .4)
+
+# Fanfare pataude en boucle : tuba « poum-pah » et mélodie un peu bête.
+noire = 60 / 124; mesures = 16; total = int(noire * 4 * mesures * F); m = np.zeros(total + F)
+def note(f, debut, duree, v, forme):
+    s = t(duree); p = 2 * np.pi * f * s
+    if forme == "tuba": y = np.sin(p) + .45 * np.sin(2 * p) + .2 * np.sin(3 * p); e = np.minimum(1, s * 60) * np.exp(-s * 5)
+    elif forme == "pah": y = np.sin(p) + .3 * np.sin(3 * p); e = np.minimum(1, s * 90) * np.exp(-s * 16)
+    else: y = np.sin(p + .15 * np.sin(2 * np.pi * 5.5 * s)) + .35 * np.sin(2 * p) + .18 * np.sin(3 * p); e = np.minimum(1, s * 50) * np.minimum(1, (duree - s) * 20) * .8
+    a = int(debut * F); m[a:a + len(s)] += v * y * e
+hz = lambda k: 440 * 2 ** ((k - 69) / 12)
+accords = [(48, 52, 55), (48, 52, 55), (53, 57, 60), (48, 52, 55), (55, 59, 62), (55, 59, 62), (48, 52, 55), (55, 59, 62),
+           (45, 48, 52), (45, 48, 52), (53, 57, 60), (53, 57, 60), (55, 59, 62), (55, 59, 65), (48, 52, 55), (48, 52, 55)]
+chant = [(0, 72, 1), (1, 72, .5), (1.5, 74, .5), (2, 76, 1), (3, 72, 1), (4, 79, 1.5), (5.5, 76, .5), (6, 72, 2),
+         (8, 77, 1), (9, 77, .5), (9.5, 76, .5), (10, 74, 1), (11, 72, 1), (12, 76, 2), (15, 67, 1),
+         (16, 74, 1), (17, 74, .5), (17.5, 76, .5), (18, 77, 1), (19, 74, 1), (20, 79, 1.5), (21.5, 77, .5), (22, 74, 2),
+         (24, 76, 1), (25, 74, 1), (26, 72, 1), (27, 76, 1), (28, 74, 3),
+         (32, 76, .5), (32.5, 76, .5), (33, 76, 1), (34, 72, 1), (35, 69, 1), (36, 76, .5), (36.5, 76, .5), (37, 76, 1), (38, 81, 2),
+         (40, 77, .5), (40.5, 77, .5), (41, 77, 1), (42, 72, 1), (43, 69, 1), (44, 81, 1), (45, 79, 1), (46, 77, 2),
+         (48, 79, 1), (49, 77, 1), (50, 74, 1), (51, 71, 1), (52, 79, 1), (53, 77, 1), (54, 74, 1), (55, 71, 1), (56, 72, 1.5), (57.5, 67, .5), (58, 72, 3)]
+for i, (a, b, c) in enumerate(accords):
+    for k in range(4):
+        d = (i * 4 + k) * noire
+        if k % 2 == 0: note(hz((a if k == 0 else c - 12) - 12), d, noire * .9, .9, "tuba")
+        else:
+            for x_ in (a + 12, b + 12, c + 12): note(hz(x_), d, noire * .5, .2, "pah")
+for d, k, l in chant: note(hz(k), d * noire, l * noire * .92, .34, "chant")
+m[:F] += m[total:total + F]; ecrit("musique", m[:total], .6)
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", D / "musique.wav", "-c:a", "libvorbis", "-q:a", "3", D / "musique.ogg"], check=True)
+(D / "musique.wav").unlink()

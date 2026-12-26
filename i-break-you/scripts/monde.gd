@@ -1,0 +1,451 @@
+class_name Monde
+extends Node3D
+## Le monde du prototype : un hameau, un village, une ville et le siège de NORMA, en ligne
+## droite vers le nord. Plus on avance, plus c'est dur à casser, et plus on est fort.
+
+signal niveau_monte(niveau: int, nouvelle_arme: bool)
+signal objectif_change(texte: String)
+signal message(texte: String)
+signal gagne
+
+const BORD_X := 58.0
+const DEBUT_Z := 14.0
+const FOND_Z := -312.0
+const GRIS := [Color(0.72, 0.73, 0.76), Color(0.64, 0.67, 0.72), Color(0.77, 0.75, 0.72), Color(0.6, 0.66, 0.68)]
+
+var heros := Heros.new()
+var camera := CameraSuivi.new()
+var destruction := Destruction.new()
+var projectiles := Projectiles.new()
+var batiments: Array[Batiment] = []
+var ennemis: Array[Ennemi] = []
+var objets: Array[Objet] = []
+var objets_partis: Array[Objet] = []
+var niveau := 1
+var xp := 0
+var blocs_casses := 0
+var ennemis_envoles := 0
+var chats_sauves := 0
+var chats_total := 0
+var temps := 0.0
+var bulles := 0
+var fini := false
+var en_jeu := false
+var cible: Batiment  ## Prochain bâtiment à abattre (null tant qu'il faut juste devenir costaud).
+var _antennes: Array[Batiment] = []
+var _chats: Array[Dictionary] = []
+var _renfort := 6.0
+var _rng := RandomNumberGenerator.new()
+var _soleil := DirectionalLight3D.new()
+var _objectif := ""
+var _arret := false
+
+
+func _ready() -> void:
+	_rng.seed = 20261226
+	_ambiance()
+	_terrain()
+	destruction.monde = self
+	add_child(destruction)
+	projectiles.monde = self
+	add_child(projectiles)
+	heros.monde = self
+	heros.fige = true
+	heros.position = Vector3(0, 0.1, 6)
+	add_child(heros)
+	heros.tourne_vers(Vector3(-0.35, 0, 1))
+	heros.change_niveau(1)
+	camera.monde = self
+	add_child(camera)
+	camera.make_current()
+	_construit()
+
+
+func _ambiance() -> void:
+	var env := Environment.new()
+	var ciel := Sky.new()
+	var mat := ProceduralSkyMaterial.new()
+	mat.sky_top_color = Color(0.25, 0.5, 0.82)
+	mat.sky_horizon_color = Color(0.98, 0.82, 0.66)
+	mat.ground_horizon_color = Color(0.98, 0.82, 0.66)
+	mat.ground_bottom_color = Color(0.6, 0.55, 0.5)
+	mat.sky_curve = 0.12
+	mat.sun_angle_max = 12.0
+	ciel.sky_material = mat
+	ciel.radiance_size = Sky.RADIANCE_SIZE_64
+	env.background_mode = Environment.BG_SKY
+	env.sky = ciel
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.68, 0.74, 0.95)
+	env.ambient_light_energy = 0.5
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(0.95, 0.82, 0.7)
+	env.fog_depth_begin = 60.0
+	env.fog_depth_end = 320.0
+	env.fog_density = 0.85
+	env.fog_sky_affect = 0.0
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	_soleil.rotation = Vector3(-0.85, 0.7, 0)
+	_soleil.light_color = Color(1, 0.93, 0.8)
+	_soleil.light_energy = 0.8
+	_soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_soleil.directional_shadow_max_distance = 75.0
+	_soleil.shadow_blur = 0.6
+	add_child(_soleil)
+	regle_ombres()
+
+
+func regle_ombres() -> void:
+	_soleil.shadow_enabled = Jeu.reglages.ombres
+
+
+func _terrain() -> void:
+	var corps := StaticBody3D.new()
+	corps.collision_layer = 1
+	corps.collision_mask = 0
+	var f := CollisionShape3D.new()
+	f.shape = WorldBoundaryShape3D.new()
+	corps.add_child(f)
+	add_child(corps)
+	var bruit := FastNoiseLite.new()
+	bruit.seed = 4
+	bruit.frequency = 0.012
+	var pas := 13.0
+	var haut := func(x: float, z: float) -> float:
+		var dehors := maxf(absf(x) - BORD_X - 8.0, maxf(z - DEBUT_Z - 14.0, FOND_Z - 10.0 - z))
+		if dehors <= 0.0:
+			return 0.0
+		return (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
+	var g := Formes.new()
+	for i in 24:
+		for j in 40:
+			var x := -156.0 + i * pas
+			var z := 100.0 - j * pas
+			var p: Array[Vector3] = []
+			for d: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, -1), Vector2(0, -1)]:
+				var px := x + d.x * pas
+				var pz := z + d.y * pas
+				p.append(Vector3(px, haut.call(px, pz), pz))
+			for t: Array in [[0, 3, 2], [0, 2, 1]]:
+				var m := (p[t[0]] + p[t[1]] + p[t[2]]) / 3.0
+				var c := Color(0.55, 0.72, 0.36)
+				if m.z < -155.0:
+					c = Color(0.62, 0.62, 0.58)
+				elif m.z < -65.0:
+					c = Color(0.64, 0.7, 0.38)
+				if m.y > 24.0:
+					c = Color(0.93, 0.92, 0.94)
+				elif m.y > 9.0:
+					c = Color(0.6, 0.52, 0.5)
+				elif m.y > 0.1:
+					c = Color(0.45, 0.62, 0.36)
+				g.triangle(p[t[0]], p[t[1]], p[t[2]], c.lightened(_rng.randf() * 0.09).darkened(_rng.randf() * 0.05))
+	var rect := func(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
+		g.triangle(Vector3(x0, y, z0), Vector3(x0, y, z1), Vector3(x1, y, z1), c)
+		g.triangle(Vector3(x0, y, z0), Vector3(x1, y, z1), Vector3(x1, y, z0), c)
+	rect.call(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.8, 0.68, 0.48))
+	rect.call(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.4, 0.41, 0.46))
+	for z: float in [-104.0, -178.0, -201.0, -224.0]:
+		rect.call(-54.0, 54.0, z + 3.0, z - 3.0, 0.05, Color(0.42, 0.43, 0.48))
+	rect.call(-24.0, 24.0, -262.0, -308.0, 0.05, Color(0.5, 0.52, 0.58))
+	for k in 34:
+		rect.call(-0.2, 0.2, -68.0 - k * 6.0, -71.0 - k * 6.0, 0.07, Color(0.95, 0.92, 0.8))
+	var n := g.noeud()
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+
+
+func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, coul: Color, toit: Color, pignon: bool, ant := 0, nom_ := "") -> Batiment:
+	var b := Batiment.new()
+	b.monde = self
+	b.nom = nom_
+	b.position = Vector3(x, 0, z)
+	add_child(b)
+	b.genere(l, p, h, mat, coul, toit, pignon, _rng)
+	if ant > 0:
+		b.antenne(ant, Color(0.88, 0.2, 0.2))
+		_antennes.append(b)
+	b.finalise()
+	batiments.append(b)
+	return b
+
+
+func _objet(quoi: String, x: float, z: float, rot := 0.0) -> Objet:
+	var o := Objet.cree(quoi)
+	o.position = Vector3(x, 0, z)
+	o.rotation.y = rot
+	add_child(o)
+	objets.append(o)
+	return o
+
+
+func _construit() -> void:
+	var murs := [Color(0.95, 0.86, 0.68), Color(0.86, 0.66, 0.48), Color(0.75, 0.85, 0.78)]
+	var toits := [Color(0.82, 0.36, 0.26), Color(0.55, 0.35, 0.3), Color(0.35, 0.48, 0.55)]
+	# Hameau en bois.
+	for k in 6:
+		var s := -1.0 if k % 2 == 0 else 1.0
+		_batiment(s * (13.0 + (k % 3) * 2.0), -13.0 - (k / 2) * 18.0, 5, 5, 2, Batiment.Mat.BOIS, murs[k % 3], toits[k % 3], true)
+	for k in 14:
+		_objet("caisse", _rng.randf_range(-7, 7) + (3.0 if k % 2 else -3.0), -3.0 - k * 3.6, _rng.randf() * TAU)
+	for k in 10:
+		var s := -1.0 if k % 2 == 0 else 1.0
+		_objet("cloture", s * 6.4, -6.0 - (k / 2) * 9.0, PI / 2)
+	# Village en brique.
+	var briques := [Color(0.8, 0.45, 0.35), Color(0.88, 0.62, 0.42), Color(0.93, 0.82, 0.66)]
+	for k in 8:
+		var s := -1.0 if k % 2 == 0 else 1.0
+		var loin := (k / 2) % 2 == 1
+		_batiment(s * (32.0 if loin else 14.0), -80.0 - (k / 4) * 38.0 - (6.0 if loin else 0.0), 5, 6, 3 + k % 2, Batiment.Mat.BRIQUE, briques[k % 3], toits[(k + 1) % 3], true)
+	_batiment(0, -141, 3, 3, 9, Batiment.Mat.BRIQUE, Color(0.85, 0.5, 0.42), Color.WHITE, false, 4, "l'antenne du village")
+	# Ville en béton.
+	for k in 12:
+		var s := -1.0 if k % 2 == 0 else 1.0
+		var loin := (k / 2) % 2 == 1
+		_batiment(s * (37.0 if loin else 16.0), -167.0 - (k / 4) * 23.0, 5 + k % 2, 5, 6 + (k * 5) % 7, Batiment.Mat.BETON, GRIS[k % 4], Color(0.45, 0.47, 0.52), false)
+	_batiment(0, -240, 5, 5, 12, Batiment.Mat.BETON, Color(0.7, 0.62, 0.66), Color.WHITE, false, 4, "l'antenne de la ville")
+	# Siège de NORMA en acier.
+	_batiment(0, -286, 7, 7, 16, Batiment.Mat.ACIER, Color(0.42, 0.47, 0.6), Color(0.88, 0.2, 0.2), false, 6, "le siège de NORMA")
+	for k in 4:
+		_batiment(-30.0 + 60.0 * (k % 2), -272.0 - 24.0 * (k / 2), 4, 4, 5, Batiment.Mat.ACIER, Color(0.5, 0.53, 0.6), Color(0.88, 0.2, 0.2), false)
+	for k in 46:
+		var s := -1.0 if k % 2 == 0 else 1.0
+		var z := 8.0 - k * 3.3
+		_objet("sapin" if k % 3 else "arbre", s * _rng.randf_range(42 if z < -66 else 22, 55), z, _rng.randf() * TAU)
+	for k in 16:
+		var s := -1.0 if k % 2 == 0 else 1.0
+		_objet("lampadaire", s * 5.2, -72.0 - k * 12.0, PI / 2 * s)
+	for k in 16:
+		var s := -1.0 if k % 2 == 0 else 1.0
+		_objet("voiture", s * _rng.randf_range(2.2, 7.5), -84.0 - k * 11.5, _rng.randf_range(-0.3, 0.3))
+	_objet("panneau", 5.0, -1.0, -0.3).ecris("NORMA\nIci, on ne casse rien. Merci.")
+	_objet("panneau", -6.2, -68.0, 0.3).ecris("VILLAGE\n0 dégât depuis 412 jours")
+	_objet("panneau", 6.2, -156.0, -0.3).ecris("VILLE\nMasses interdites")
+	_objet("panneau", -7.0, -254.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
+	for k in [1, 4, 9, 12, 19, 24]:
+		_chat(batiments[k])
+	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 0],
+			[8, -160, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 0], [7, -212, 1], [0, -224, 2],
+			[-9, -262, 0], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
+		ajoute_ennemi(Vector3(p[0], 0.1, p[1]), p[2])
+
+
+func _chat(b: Batiment) -> void:
+	var c := Color(0.95, 0.6, 0.25) if chats_total % 2 == 0 else Color(0.3, 0.3, 0.36)
+	var n := Formes.new() \
+		.boule(Vector3(0.28, 0.24, 0.42), Vector3(0, 0.3, 0), c, 7, 4) \
+		.boule(Vector3(0.26, 0.24, 0.22), Vector3(0, 0.6, -0.36), c, 7, 4) \
+		.cylindre(0.09, 0.0, 0.18, Vector3(-0.14, 0.86, -0.36), c.darkened(0.2), Vector3.ZERO, 4) \
+		.cylindre(0.09, 0.0, 0.18, Vector3(0.14, 0.86, -0.36), c.darkened(0.2), Vector3.ZERO, 4) \
+		.cylindre(0.05, 0.03, 0.6, Vector3(0, 0.62, 0.45), c, Vector3(0.3, 0, 0), 5) \
+		.boite(Vector3(0.06, 0.08, 0.03), Vector3(-0.1, 0.63, -0.57), Color(0.2, 0.9, 0.5)) \
+		.boite(Vector3(0.06, 0.08, 0.03), Vector3(0.1, 0.63, -0.57), Color(0.2, 0.9, 0.5)).noeud()
+	n.scale = Vector3.ONE * 1.5
+	n.position = b.position + Vector3(0, b.taille.y * Batiment.T, 0)
+	add_child(n)
+	var o := Formes.new().cylindre(0.75, 0.05, 0.35, Vector3(0, 1.75, 0), Color(0.95, 0.35, 0.5), Vector3.ZERO, 8) \
+		.cylindre(0.025, 0.025, 1.3, Vector3(0, 1.1, 0), Color.WHITE, Vector3.ZERO, 4).noeud()
+	o.visible = false
+	n.add_child(o)
+	_chats.append({"noeud": n, "ombrelle": o, "batiment": b, "tombe": false, "sauve": false})
+	chats_total += 1
+
+
+func ajoute_ennemi(pos: Vector3, type: int) -> void:
+	var e := Ennemi.new()
+	e.monde = self
+	e.type = type as Ennemi.Type
+	e.position = pos
+	add_child(e)
+	ennemis.append(e)
+
+
+func retire_ennemi(e: Ennemi) -> void:
+	ennemis.erase(e)
+	e.queue_free()
+
+
+func commence(niveau_depart := 1) -> void:
+	heros.fige = false
+	heros.tourne_vers(Vector3.FORWARD)
+	en_jeu = true
+	camera.debut()
+	if niveau_depart > 1:
+		xp = Puissance.SEUILS[niveau_depart - 1]
+		niveau = niveau_depart
+		heros.change_niveau(niveau)
+		niveau_monte.emit(niveau, true)
+	_maj_objectif()
+
+
+## Frappe tout ce qui se trouve dans une sphère. Renvoie le nombre de choses touchées.
+func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector3, vient_du_heros := true) -> int:
+	var n := 0
+	for b in batiments:
+		n += b.frappe(centre, rayon, degats, impulsion)
+	if n > 0:
+		destruction.poussiere(centre, minf(rayon, 4.0) * 0.7, Color(0.88, 0.82, 0.72))
+		Jeu.son("casse", -4.0)
+	for e: Ennemi in ennemis.duplicate():
+		var gros := e.type == Ennemi.Type.CHAR
+		if not e.vole and (e.position + Vector3.UP).distance_to(centre) < rayon + (2.0 if gros else 0.8):
+			var elan := impulsion
+			if not vient_du_heros or elan.length() < 1.0:
+				elan = (e.position - centre).normalized() * 7.0 + Vector3.UP * 4.0
+			if e.encaisse(degats, elan):
+				n += 1
+	for o: Objet in objets.duplicate():
+		if (o.global_position + Vector3.UP * 0.6).distance_to(centre) < rayon + 0.9:
+			if o.encaisse(degats, impulsion, self):
+				n += 1
+	destruction.souffle(centre, rayon + 1.0, impulsion)
+	return n
+
+
+func bloc_casse(pos: Vector3, coul: Color, impulsion: Vector3, gain: int) -> void:
+	blocs_casses += 1
+	destruction.debris(pos, coul, impulsion * randf_range(0.5, 1.0))
+	gagne_xp(gain)
+
+
+func ajoute_morceau(b: Batiment, indices: PackedInt32Array) -> void:
+	blocs_casses += indices.size()
+	destruction.ajoute_morceau(b, indices)
+
+
+func batiment_detruit(b: Batiment) -> void:
+	if b in _antennes:
+		message.emit("%s est tombé%s !" % [b.nom[0].to_upper() + b.nom.substr(1), "" if b.nom.begins_with("le ") else "e"])
+		secousse(heros.position, 1.0)
+	_maj_objectif()
+
+
+func gagne_xp(n: int) -> void:
+	if not en_jeu or n <= 0:
+		return
+	xp += n
+	var nouveau := Puissance.niveau(xp)
+	if nouveau > niveau:
+		var avant := Puissance.arme(niveau)
+		niveau = nouveau
+		heros.vie = Heros.VIE_MAX
+		heros.change_niveau(niveau)
+		Jeu.son("niveau", -2.0)
+		niveau_monte.emit(niveau, Puissance.arme(niveau) != avant)
+		_maj_objectif()
+
+
+func _maj_objectif() -> void:
+	if fini or not en_jeu:
+		return
+	cible = null
+	var t := "Casse tout pour devenir costaud (niveau 3)"
+	if niveau >= 3 or _antennes[0].detruit:
+		for a in _antennes:
+			if not a.detruit:
+				cible = a
+				break
+		if cible == null:
+			fini = true
+			_victoire()
+			return
+		t = "Démolis %s" % cible.nom
+		if cible == _antennes[2] and niveau < 9:
+			t += " (reviens plus costaud : niveau 9)"
+	if t != _objectif:
+		_objectif = t
+		objectif_change.emit(t)
+
+
+func _victoire() -> void:
+	objectif_change.emit("Monde sauvé. À peu près.")
+	if Jeu.meilleur_temps <= 0.0 or temps < Jeu.meilleur_temps:
+		Jeu.meilleur_temps = temps
+		Jeu.enregistre()
+	await get_tree().create_timer(4.5).timeout
+	heros.fige = true
+	gagne.emit()
+
+
+func secousse(pos: Vector3, force: float) -> void:
+	camera.secoue(force * clampf(1.4 - pos.distance_to(heros.position) / 60.0, 0.15, 1.0))
+
+
+func arret_sur_image(duree: float) -> void:
+	if _arret:
+		return
+	_arret = true
+	Engine.time_scale = 0.06
+	await get_tree().create_timer(duree, true, false, true).timeout
+	Engine.time_scale = 1.0
+	_arret = false
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+func _process(dt: float) -> void:
+	for c in _chats:
+		_anime_chat(c, dt)
+	for k in range(objets_partis.size() - 1, -1, -1):
+		var o := objets_partis[k]
+		if o.vieillit(dt):
+			objets_partis.remove_at(k)
+			objets.erase(o)
+			o.queue_free()
+	if not en_jeu or fini or heros.fige:
+		return
+	temps += dt
+	_renfort -= dt
+	if _renfort <= 0.0:
+		_renfort = 7.5
+		_envoie_renfort()
+
+
+func _envoie_renfort() -> void:
+	if heros.position.z > -60.0:
+		return
+	var proches := 0
+	for e in ennemis:
+		if not e.vole and e.position.distance_to(heros.position) < 50.0:
+			proches += 1
+	var but := 2 + niveau / 2
+	for k in mini(2, but - proches):
+		var a := randf() * TAU
+		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(11, 18)
+		p.x = clampf(p.x, -BORD_X + 4, BORD_X - 4)
+		p.y = 26.0
+		var t := 0
+		if niveau >= 5 and randf() < 0.35:
+			t = 1
+		if niveau >= 7 and randf() < 0.2:
+			t = 2
+		ajoute_ennemi(p, t)
+
+
+func _anime_chat(c: Dictionary, dt: float) -> void:
+	var n: MeshInstance3D = c.noeud
+	if c.sauve:
+		return
+	if not c.tombe:
+		var b: Batiment = c.batiment
+		n.rotation.y += dt * 0.4
+		if b.restants < b.total * 0.85:
+			c.tombe = true
+			c.ombrelle.visible = true
+			Jeu.son("miaou")
+		return
+	n.position.y = maxf(0.0, n.position.y - dt * 2.6)
+	n.rotation.z = sin(Time.get_ticks_msec() * 0.003) * 0.25
+	if n.position.y <= 0.0:
+		c.sauve = true
+		n.rotation.z = 0.0
+		c.ombrelle.visible = false
+		chats_sauves += 1
+		Jeu.son("miaou", 0.0, 1.2)
+		message.emit("Chaton sauvé ! %d/%d" % [chats_sauves, chats_total])

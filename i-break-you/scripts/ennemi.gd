@@ -1,0 +1,251 @@
+class_name Ennemi
+extends CharacterBody3D
+## Les employés très bien équipés de NORMA : fusil, lance-roquettes ou char d'assaut.
+## Ils font tout dans les règles. En face, ça tape avec une enclume.
+
+enum Type { FUSIL, ROQUETTE, CHAR }
+
+const CRIS_ALERTE := ["Halte ! Formulaire 12-B !", "Cible… en slip ?!", "C'est réglementaire, ça ?",
+	"Feu à volonté ! Poliment !", "Posez cette masse, monsieur."]
+const CRIS_PEUR := ["Il l'a cassé AVEC LES MAINS !", "Je suis en CDD, moi !", "Maman ?",
+	"On avait dit pas les bâtiments !", "Je pose ma RTT !", "Nos balles le chatouillent !"]
+const CRIS_ENVOL := ["Aaaaah !", "Je démissioooonne !", "Belle vue d'iciii !", "Pas la figuuure !", "Ouiiiille !"]
+
+var monde: Monde
+var type := Type.FUSIL
+var vole := false
+var pv := 1.0
+var _elan := Vector3.ZERO
+var _tour := Vector3.ZERO
+var _temps_vol := 0.0
+var _tir := 0.0
+var _rafale := 0
+var _parachute: MeshInstance3D
+var _modele := Node3D.new()
+var _jambes: Array[Node3D] = []
+var _bulle := Label3D.new()
+var _bulle_t := 0.0
+var _alerte := false
+var _errance := Vector3.ZERO
+var _pas := 0.0
+
+static var _maillages := {}
+
+
+static func maillage(quoi: String) -> ArrayMesh:
+	if _maillages.has(quoi):
+		return _maillages[quoi]
+	var f := Formes.new()
+	var tenue := Color(0.36, 0.42, 0.5)
+	match quoi:
+		"FUSIL", "ROQUETTE":
+			if quoi == "ROQUETTE":
+				tenue = Color(0.5, 0.36, 0.42)
+			f.boite(Vector3(0.62, 0.7, 0.4), Vector3(0, 0.95, 0), tenue)
+			f.boite(Vector3(0.66, 0.3, 0.46), Vector3(0, 1.02, 0), Color(0.95, 0.6, 0.15))  # Gilet
+			f.boite(Vector3(0.1, 0.34, 0.04), Vector3(0, 0.98, -0.24), Color(0.8, 0.15, 0.2))  # Cravate
+			f.boule(Vector3(0.24, 0.26, 0.24), Vector3(0, 1.5, 0), Color(0.95, 0.78, 0.64), 7, 4)
+			f.cylindre(0.31, 0.2, 0.24, Vector3(0, 1.7, 0), tenue.darkened(0.2), Vector3.ZERO, 8)
+			f.boite(Vector3(0.34, 0.07, 0.05), Vector3(0, 1.52, -0.22), Color(0.1, 0.1, 0.14))
+			f.cylindre(0.09, 0.09, 0.6, Vector3(0.38, 1.0, -0.2), tenue, Vector3(PI / 2.4, 0, 0))
+			f.cylindre(0.09, 0.09, 0.6, Vector3(-0.3, 1.0, -0.24), tenue, Vector3(PI / 2.4, 0, -0.4))
+			if quoi == "FUSIL":
+				f.boite(Vector3(0.09, 0.14, 0.95), Vector3(0.24, 1.08, -0.6), Color(0.14, 0.15, 0.18))
+				f.boite(Vector3(0.07, 0.24, 0.1), Vector3(0.24, 0.92, -0.5), Color(0.2, 0.2, 0.24))
+			else:
+				f.cylindre(0.15, 0.15, 1.5, Vector3(0.34, 1.5, -0.2), Color(0.3, 0.42, 0.25), Vector3(PI / 2, 0, 0))
+				f.cylindre(0.2, 0.05, 0.35, Vector3(0.34, 1.5, -1.05), Color(0.85, 0.25, 0.15), Vector3(-PI / 2, 0, 0))
+		"JAMBE":
+			f.boite(Vector3(0.22, 0.55, 0.26), Vector3(0, -0.28, 0), Color(0.24, 0.27, 0.33))
+			f.boite(Vector3(0.24, 0.14, 0.38), Vector3(0, -0.55, -0.05), Color(0.12, 0.12, 0.14))
+		"CHAR":
+			var v := Color(0.42, 0.48, 0.36)
+			f.boite(Vector3(2.3, 0.8, 3.8), Vector3(0, 0.95, 0), v)
+			f.boite(Vector3(2.0, 0.3, 3.0), Vector3(0, 1.45, 0.1), v.lightened(0.1))
+			for s: float in [-1.0, 1.0]:
+				f.boite(Vector3(0.6, 0.85, 4.2), Vector3(1.35 * s, 0.5, 0), Color(0.2, 0.2, 0.22))
+				for z in 4:
+					f.cylindre(0.34, 0.34, 0.66, Vector3(1.36 * s, 0.42, -1.5 + z), Color(0.35, 0.35, 0.36), Vector3(0, 0, PI / 2), 8)
+			f.cylindre(1.0, 0.75, 0.7, Vector3(0, 1.9, 0.2), v.darkened(0.12), Vector3.ZERO, 8)
+			f.cylindre(0.14, 0.14, 2.8, Vector3(0, 1.95, -1.8), v.darkened(0.3), Vector3(PI / 2, 0, 0))
+			f.cylindre(0.22, 0.22, 0.4, Vector3(0, 1.95, -3.1), v.darkened(0.4), Vector3(PI / 2, 0, 0))
+			f.boite(Vector3(0.9, 0.35, 0.05), Vector3(0, 1.0, -1.93), Color.WHITE)
+		"PARACHUTE":
+			f.cylindre(1.5, 0.4, 0.8, Vector3(0, 3.6, 0), Color(0.95, 0.6, 0.15), Vector3.ZERO, 8)
+			for s: float in [-1.0, 1.0]:
+				f.cylindre(0.02, 0.02, 2.2, Vector3(0.6 * s, 2.3, 0), Color.WHITE, Vector3(0, 0, -0.45 * s), 3)
+	_maillages[quoi] = f.maillage()
+	return _maillages[quoi]
+
+
+func _ready() -> void:
+	collision_layer = 8
+	collision_mask = 1 | 2
+	var gros := type == Type.CHAR
+	var f := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(2.8, 2.0, 3.6) if gros else Vector3(0.8, 1.8, 0.8)
+	f.shape = b
+	f.position.y = b.size.y * 0.5
+	add_child(f)
+	pv = 26.0 if gros else 1.0
+	add_child(_modele)
+	var m := MeshInstance3D.new()
+	m.mesh = maillage(Type.keys()[type])
+	_modele.add_child(m)
+	if not gros:
+		for s: float in [-1.0, 1.0]:
+			var j := MeshInstance3D.new()
+			j.mesh = maillage("JAMBE")
+			j.position = Vector3(0.17 * s, 0.62, 0)
+			_modele.add_child(j)
+			_jambes.append(j)
+	if position.y > 3.0:
+		_parachute = MeshInstance3D.new()
+		_parachute.mesh = maillage("PARACHUTE")
+		add_child(_parachute)
+	_bulle.font = load("res://polices/LilitaOne.ttf")
+	_bulle.font_size = 52
+	_bulle.outline_size = 16
+	_bulle.outline_modulate = Color(0.1, 0.08, 0.16)
+	_bulle.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_bulle.pixel_size = 0.015
+	_bulle.position.y = 3.4 if gros else 2.5
+	_bulle.visible = false
+	add_child(_bulle)
+	_tir = randf_range(1.0, 2.5)
+
+
+func dit(t: String) -> void:
+	if monde.bulles >= 3 and not _bulle.visible:
+		return
+	if not _bulle.visible:
+		monde.bulles += 1
+	_bulle.text = t
+	_bulle.visible = true
+	_bulle_t = 2.4
+
+
+func _tait() -> void:
+	if _bulle.visible:
+		_bulle.visible = false
+		monde.bulles -= 1
+
+
+func _exit_tree() -> void:
+	_tait()
+
+
+func encaisse(degats: float, elan: Vector3) -> bool:
+	if vole:
+		return false
+	pv -= degats
+	if pv > 0.0:
+		velocity += elan * 0.15
+		dit("Dégâts légers. Peinture à refaire.")
+		return true
+	vole = true
+	if _parachute:
+		_parachute.visible = false
+	collision_layer = 0
+	var lourd := 0.75 if type == Type.CHAR else 1.0
+	_elan = (elan * 1.5 + Vector3.UP * (5.0 + elan.length() * 0.55)) * lourd * randf_range(0.85, 1.15)
+	_tour = Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9)) * lourd
+	monde.gagne_xp(60 if type == Type.CHAR else 12)
+	monde.ennemis_envoles += 1
+	dit(CRIS_ENVOL.pick_random())
+	Jeu.son("envol", -6.0, 0.7 if type == Type.CHAR else 1.2)
+	return true
+
+
+func _physics_process(dt: float) -> void:
+	if _bulle.visible:
+		_bulle_t -= dt
+		if _bulle_t <= 0.0:
+			_tait()
+	if vole:
+		_physique_envol(dt)
+		return
+	var h := monde.heros
+	var d := h.position - position
+	d.y = 0
+	var dist := d.length()
+	if _parachute:
+		velocity = Vector3(0, -4.0, 0)
+		move_and_slide()
+		if is_on_floor() or position.y < 0.1:
+			_parachute.queue_free()
+			_parachute = null
+		return
+	velocity.y -= 24.0 * dt
+	var but := Vector3.ZERO
+	var peur := monde.niveau >= 8 and type != Type.CHAR
+	if dist < 34.0 and h.sieste <= 0.0 and not h.fige:
+		if not _alerte:
+			_alerte = true
+			dit((CRIS_PEUR if monde.niveau >= 6 else CRIS_ALERTE).pick_random())
+		var u := d / maxf(dist, 0.01)
+		_modele.rotation.y = lerp_angle(_modele.rotation.y, atan2(-u.x, -u.z), minf(1.0, dt * 6.0))
+		if peur and dist < 16.0:
+			but = -u * 5.5
+			if randf() < dt * 0.25:
+				dit(CRIS_PEUR.pick_random())
+		elif dist > 15.0:
+			but = u * 3.2
+		elif dist < 7.0:
+			but = -u * 2.0
+		_tir -= dt
+		if _tir <= 0.0 and dist < 28.0:
+			_tire(h)
+	else:
+		if randf() < dt * 0.4:
+			_errance = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 1.5
+		but = _errance
+	velocity.x = move_toward(velocity.x, but.x, dt * 20.0)
+	velocity.z = move_toward(velocity.z, but.z, dt * 20.0)
+	move_and_slide()
+	_pas += dt * 9.0
+	var v := clampf(Vector2(velocity.x, velocity.z).length() / 3.0, 0, 1)
+	for i in _jambes.size():
+		_jambes[i].rotation.x = sin(_pas + i * PI) * 0.7 * v
+
+
+func _tire(h: Heros) -> void:
+	var sens := Vector3(-sin(_modele.rotation.y), 0, -cos(_modele.rotation.y))
+	var haut := 1.95 if type == Type.CHAR else (1.5 if type == Type.ROQUETTE else 1.08)
+	var o := position + Vector3.UP * haut + sens * (3.4 if type == Type.CHAR else 1.1)
+	var vise := (h.position + Vector3.UP * 1.1 - o).normalized()
+	if type == Type.FUSIL:
+		vise = (vise + Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)) * 0.06).normalized()
+		monde.projectiles.tire(o, vise * 34.0, false)
+		Jeu.son("tir", -12.0)
+		_rafale += 1
+		_tir = 0.13 if _rafale % 4 else randf_range(1.6, 2.8)
+	else:
+		monde.projectiles.tire(o, vise * 17.0, true)
+		Jeu.son("roquette", -8.0, 0.7 if type == Type.CHAR else 1.0)
+		_tir = randf_range(3.2, 4.8)
+
+
+func _physique_envol(dt: float) -> void:
+	_temps_vol += dt
+	_elan.y -= 15.0 * dt
+	position += _elan * dt
+	_modele.rotation += _tour * dt
+	if position.y < 0.2 and _elan.y < 0.0:
+		if _elan.length() > 9.0:
+			_elan = Vector3(_elan.x * 0.5, -_elan.y * 0.4, _elan.z * 0.5)
+			_tour *= 0.6
+			monde.destruction.poussiere(position, 1.0, Color(0.8, 0.75, 0.6))
+		else:
+			_elan = Vector3.ZERO
+			_tour = Vector3.ZERO
+			position.y = 0.2
+	# Parti très loin : une petite étoile, et on n'en parle plus.
+	if position.y > 30.0 or _temps_vol > 3.4:
+		if position.y > 8.0:
+			monde.destruction.texte(position, "✦", Color.WHITE, 3.0)
+			Jeu.son("ting", -8.0, 1.5)
+		else:
+			monde.destruction.poussiere(position + Vector3.UP * 0.5, 0.8, Color.WHITE)
+		monde.retire_ennemi(self)

@@ -1,0 +1,71 @@
+extends Node
+## Réglages, sons et petites choses partagées par tout le jeu.
+
+const FICHIER := "user://reglages.cfg"
+const DEBRIS := [60, 140, 260]  ## Nombre de débris physiques simultanés selon le réglage.
+
+var reglages := {"son": true, "musique": true, "vibrations": true, "ombres": true, "debris": 1, "fps": false}
+var meilleur_temps := 0.0
+var _sons := {}
+var _voix: Array[AudioStreamPlayer] = []
+var _dernier := {}
+var _musique: AudioStreamPlayer
+
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	var f := ConfigFile.new()
+	if f.load(FICHIER) == OK:
+		for k: String in reglages:
+			reglages[k] = f.get_value("reglages", k, reglages[k])
+		meilleur_temps = f.get_value("scores", "temps", 0.0)
+	for n: String in ["baffe", "vent", "casse", "boum", "ting", "tir", "roquette", "saut", "clic", "miaou", "niveau", "envol"]:
+		_sons[n] = load("res://sons/%s.wav" % n)
+	for i in 14:
+		var v := AudioStreamPlayer.new()
+		add_child(v)
+		_voix.append(v)
+	_musique = AudioStreamPlayer.new()
+	var m: AudioStreamOggVorbis = load("res://sons/musique.ogg")
+	m.loop = true
+	_musique.stream = m
+	_musique.volume_db = -15
+	add_child(_musique)
+	applique_musique()
+
+
+func enregistre() -> void:
+	var f := ConfigFile.new()
+	for k: String in reglages:
+		f.set_value("reglages", k, reglages[k])
+	f.set_value("scores", "temps", meilleur_temps)
+	f.save(FICHIER)
+
+
+func applique_musique() -> void:
+	if reglages.musique and not _musique.playing:
+		_musique.play()
+	elif not reglages.musique:
+		_musique.stop()
+
+
+## Joue un son, avec une hauteur un peu variable. Le même son ne se répète pas à moins de 45 ms.
+func son(nom: String, volume := 0.0, hauteur := 1.0) -> void:
+	if not reglages.son:
+		return
+	var t := Time.get_ticks_msec()
+	if t - int(_dernier.get(nom, -1000)) < 45:
+		return
+	_dernier[nom] = t
+	for v in _voix:
+		if not v.playing:
+			v.stream = _sons[nom]
+			v.volume_db = volume
+			v.pitch_scale = hauteur * randf_range(0.92, 1.08)
+			v.play()
+			return
+
+
+func vibre(ms: int) -> void:
+	if reglages.vibrations:
+		Input.vibrate_handheld(ms)

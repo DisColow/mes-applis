@@ -1,0 +1,618 @@
+class_name Interface
+extends CanvasLayer
+## Commandes tactiles, affichage en jeu, menu et popups.
+
+signal jouer(niveau: int)
+signal recommencer
+
+const ENCRE := Color(0.1, 0.07, 0.17)
+const JAUNE := Color(1.0, 0.8, 0.2)
+const ROUGE := Color(0.93, 0.27, 0.24)
+const CREME := Color(1.0, 0.96, 0.87)
+
+var monde: Monde
+var _titre_police: Font = load("res://polices/Bangers.ttf")
+var _police: Font = load("res://polices/LilitaOne.ttf")
+var _hud := Control.new()
+var _objectif := Label.new()
+var _fps := Label.new()
+var _menu := Control.new()
+var _voile := ColorRect.new()
+var _popup: Control
+var _banniere: Control
+var _messages: Array[String] = []
+var _message_en_cours := false
+
+var _doigt_manche := -1
+var _doigt_vue := -1
+var _doigt_frappe := -1
+var _centre_manche := Vector2.ZERO
+var _pos_manche := Vector2.ZERO
+var _enfonce := 0.0
+var _saut := 0.0
+var _xp_vue := 0.0
+var _vie_vue := 1.0
+var _touches := false
+
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	var theme := Theme.new()
+	theme.default_font = _police
+	theme.default_font_size = 26
+	for c: Control in [_hud, _menu]:
+		c.set_anchors_preset(Control.PRESET_FULL_RECT)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.theme = theme
+		add_child(c)
+	_hud.draw.connect(_dessine)
+	_hud.visible = false
+	_texte(_objectif, 25, CREME)
+	_objectif.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_objectif.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_objectif.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_objectif.offset_top = 16
+	_hud.add_child(_objectif)
+	_texte(_fps, 20, Color(0.7, 1, 0.7))
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_fps.offset_left = 24
+	_fps.offset_top = -40
+	_hud.add_child(_fps)
+	_construit_menu()
+	_voile.color = ENCRE
+	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_voile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_voile)
+
+
+func branche(m: Monde) -> void:
+	monde = m
+	_xp_vue = 0.0
+	_vie_vue = 1.0
+	_messages.clear()
+	m.niveau_monte.connect(_sur_niveau)
+	m.objectif_change.connect(_sur_objectif)
+	m.message.connect(_sur_message)
+	m.gagne.connect(_sur_victoire)
+
+
+# --- Petits outils d'habillage -------------------------------------------------
+
+func _texte(l: Label, taille: int, coul: Color, titre := false) -> void:
+	l.add_theme_font_override("font", _titre_police if titre else _police)
+	l.add_theme_font_size_override("font_size", taille)
+	l.add_theme_color_override("font_color", coul)
+	l.add_theme_color_override("font_outline_color", ENCRE)
+	l.add_theme_constant_override("outline_size", maxi(6, taille / 4))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _cadre(coul: Color, rayon := 22, bord := 5) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = coul
+	s.set_corner_radius_all(rayon)
+	s.set_border_width_all(bord)
+	s.border_width_bottom = bord + 6
+	s.border_color = ENCRE
+	s.set_content_margin_all(14)
+	s.anti_aliasing = true
+	return s
+
+
+func _bouton(texte: String, coul: Color, action: Callable, largeur := 330.0) -> Button:
+	var b := Button.new()
+	b.text = texte
+	b.custom_minimum_size = Vector2(largeur, 68)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", _police)
+	b.add_theme_font_size_override("font_size", 28)
+	for e: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(e, ENCRE if coul.get_luminance() > 0.45 else CREME)
+	b.add_theme_stylebox_override("normal", _cadre(coul))
+	b.add_theme_stylebox_override("hover", _cadre(coul.lightened(0.08)))
+	var p := _cadre(coul.darkened(0.12))
+	p.border_width_bottom = 5
+	p.content_margin_top = 20
+	b.add_theme_stylebox_override("pressed", p)
+	b.button_down.connect(func() -> void:
+		Jeu.son("clic")
+		b.pivot_offset = b.size / 2
+		b.create_tween().tween_property(b, "scale", Vector2.ONE * 0.94, 0.06))
+	b.button_up.connect(func() -> void:
+		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT))
+	if action.is_valid():
+		b.pressed.connect(action)
+	return b
+
+
+## Rideau : l'écran se couvre, l'action se fait, puis l'écran se découvre.
+func _rideau(action: Callable) -> void:
+	_voile.mouse_filter = Control.MOUSE_FILTER_STOP
+	var l := get_viewport().get_visible_rect().size.x
+	_voile.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_voile.size = get_viewport().get_visible_rect().size
+	_voile.position.x = -l
+	var tw := create_tween().set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(_voile, "position:x", 0.0, 0.28).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(action)
+	tw.tween_interval(0.12)
+	tw.tween_property(_voile, "position:x", l, 0.34).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void: _voile.mouse_filter = Control.MOUSE_FILTER_IGNORE)
+
+
+# --- Menu ----------------------------------------------------------------------
+
+func _construit_menu() -> void:
+	var v := VBoxContainer.new()
+	v.name = "Colonne"
+	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	v.offset_left = 80
+	v.grow_vertical = Control.GROW_DIRECTION_BOTH
+	v.add_theme_constant_override("separation", 14)
+	_menu.add_child(v)
+	var t := Label.new()
+	t.name = "Titre"
+	t.text = "I BREAK YOU"
+	_texte(t, 118, JAUNE, true)
+	v.add_child(t)
+	var s := Label.new()
+	s.text = "Il ne sait que casser. Il va sauver le monde."
+	_texte(s, 25, CREME)
+	v.add_child(s)
+	v.add_child(_bouton("Jouer", JAUNE, func() -> void: _lance(1)))
+	v.add_child(_bouton("Cataclysme (niveau 10)", ROUGE, func() -> void: _lance(10)))
+	v.add_child(_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages))
+
+
+func montre_menu() -> void:
+	_hud.visible = false
+	_menu.visible = true
+	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_voile.position = Vector2.ZERO
+	_voile.color.a = 1.0
+	var tw := create_tween()
+	tw.tween_property(_voile, "color:a", 0.0, 0.5)
+	tw.tween_callback(func() -> void:
+		_voile.position.x = -9999
+		_voile.color.a = 1.0)
+	await get_tree().process_frame
+	var k := 0
+	for c: Control in _menu.get_node("Colonne").get_children():
+		c.pivot_offset = Vector2(0, c.size.y / 2)
+		c.scale = Vector2(0.01, 0.6)
+		c.create_tween().tween_property(c, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12 + k * 0.08)
+		k += 1
+
+
+func _lance(niveau: int) -> void:
+	_rideau(func() -> void:
+		_menu.visible = false
+		_hud.visible = true
+		_relache()
+		jouer.emit(niveau))
+
+
+# --- Popups --------------------------------------------------------------------
+
+func _ouvre_popup(titre: String, contenu: Array, coul := CREME) -> void:
+	_ferme_popup(false)
+	var fond := ColorRect.new()
+	fond.color = Color(ENCRE, 0.0)
+	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fond.theme = _hud.theme
+	add_child(fond)
+	move_child(fond, _voile.get_index())
+	_popup = fond
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fond.add_child(centre)
+	var p := PanelContainer.new()
+	var cadre := _cadre(coul, 30, 6)
+	cadre.set_content_margin_all(26)
+	cadre.shadow_color = Color(0, 0, 0, 0.35)
+	cadre.shadow_size = 18
+	p.add_theme_stylebox_override("panel", cadre)
+	centre.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 11)
+	p.add_child(v)
+	var t := Label.new()
+	t.text = titre
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_texte(t, 60, JAUNE, true)
+	v.add_child(t)
+	for c: Control in contenu:
+		v.add_child(c)
+	await get_tree().process_frame
+	if not is_instance_valid(p):
+		return
+	p.pivot_offset = p.size / 2
+	p.scale = Vector2.ONE * 0.6
+	p.rotation = -0.05
+	var tw := p.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.32)
+	tw.tween_property(p, "rotation", 0.0, 0.32)
+	tw.tween_property(fond, "color:a", 0.6, 0.2)
+
+
+func _ferme_popup(anime := true) -> void:
+	if _popup == null:
+		return
+	var f := _popup
+	_popup = null
+	if not anime:
+		f.queue_free()
+		return
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tw := f.create_tween()
+	tw.tween_property(f, "modulate:a", 0.0, 0.16)
+	tw.tween_callback(f.queue_free)
+
+
+func _ligne(texte: String, taille := 25) -> Label:
+	var l := Label.new()
+	l.text = texte
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", taille)
+	l.add_theme_color_override("font_color", ENCRE)
+	return l
+
+
+func pause() -> void:
+	if get_tree().paused:
+		return
+	_relache()
+	get_tree().paused = true
+	_popup_pause()
+
+
+func _popup_pause() -> void:
+	_ouvre_popup("PAUSE", [
+		_ligne("Même les murs soufflent un peu."),
+		_bouton("Reprendre", JAUNE, _reprend),
+		_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages),
+		_bouton("Retour au menu", ROUGE, _quitte),
+	])
+
+
+func _reprend() -> void:
+	get_tree().paused = false
+	_ferme_popup()
+
+
+func _quitte() -> void:
+	_ferme_popup()
+	_rideau(func() -> void: recommencer.emit())
+
+
+func _reglages() -> void:
+	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "fps": "Afficher les images par seconde"}
+	var grille := GridContainer.new()
+	grille.columns = 2
+	grille.add_theme_constant_override("h_separation", 12)
+	grille.add_theme_constant_override("v_separation", 10)
+	for k: String in noms:
+		var b := _bouton("", CREME, Callable(), 400)
+		var maj := func() -> void:
+			b.text = "%s : %s" % [noms[k], "oui" if Jeu.reglages[k] else "non"]
+			b.add_theme_stylebox_override("normal", _cadre(Color(0.6, 0.85, 0.5) if Jeu.reglages[k] else Color(0.8, 0.77, 0.72)))
+			b.add_theme_stylebox_override("hover", b.get_theme_stylebox("normal"))
+		b.add_theme_font_size_override("font_size", 23)
+		b.pressed.connect(func() -> void:
+			Jeu.reglages[k] = not Jeu.reglages[k]
+			maj.call()
+			Jeu.applique_musique()
+			monde.regle_ombres()
+			Jeu.enregistre())
+		maj.call()
+		grille.add_child(b)
+	var d := _bouton("", Color(0.6, 0.85, 0.5), Callable(), 400)
+	d.add_theme_font_size_override("font_size", 23)
+	var maj_d := func() -> void: d.text = "Débris : " + ["peu", "normal", "énormément"][Jeu.reglages.debris]
+	d.pressed.connect(func() -> void:
+		Jeu.reglages.debris = (int(Jeu.reglages.debris) + 1) % 3
+		maj_d.call()
+		Jeu.enregistre())
+	maj_d.call()
+	grille.add_child(d)
+	_ouvre_popup("RÉGLAGES", [grille, _ligne("Le nombre de débris change à la partie suivante.", 19),
+		_bouton("Fermer", JAUNE, func() -> void:
+			if get_tree().paused:
+				_popup_pause()
+			else:
+				_ferme_popup())])
+
+
+func _sur_victoire() -> void:
+	_relache()
+	var m := int(monde.temps) / 60
+	var s := int(monde.temps) % 60
+	_ouvre_popup("MONDE SAUVÉ !", [
+		_ligne("(Il ne reste plus grand-chose, mais c'est sauvé.)", 21),
+		_ligne("Temps : %d min %02d s" % [m, s]),
+		_ligne("Blocs cassés : %d" % monde.blocs_casses),
+		_ligne("Employés envolés : %d" % monde.ennemis_envoles),
+		_ligne("Chatons sauvés : %d/%d" % [monde.chats_sauves, monde.chats_total]),
+		_bouton("Retour au menu", JAUNE, _quitte),
+	])
+
+
+# --- Annonces ------------------------------------------------------------------
+
+func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
+	var a := Puissance.arme(n)
+	var sous: String = Puissance.TITRES[n - 1]
+	if nouvelle_arme:
+		sous = "%s\n« %s »" % [Puissance.NOMS_ARMES[a], Puissance.REPLIQUES[a]]
+	if _banniere:
+		_banniere.queue_free()
+	var c := VBoxContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	c.offset_top = 120
+	_banniere = c
+	for x: Array in [["NIVEAU %d !" % n, 84, JAUNE, true], [sous, 32, CREME, false]]:
+		var l := Label.new()
+		l.text = x[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_texte(l, x[1], x[2], x[3])
+		c.add_child(l)
+	_hud.add_child(c)
+	await get_tree().process_frame
+	if not is_instance_valid(c):
+		return
+	c.pivot_offset = c.size / 2
+	c.scale = Vector2.ONE * 0.2
+	var tw := c.create_tween()
+	tw.tween_property(c, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.6 if nouvelle_arme else 1.4)
+	tw.tween_property(c, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(c.queue_free)
+
+
+func _sur_objectif(t: String) -> void:
+	_objectif.text = t
+	_objectif.pivot_offset = _objectif.size / 2
+	_objectif.scale = Vector2.ONE * 1.25
+	_objectif.create_tween().tween_property(_objectif, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _sur_message(t: String) -> void:
+	_messages.append(t)
+	if not _message_en_cours:
+		_message_suivant()
+
+
+func _message_suivant() -> void:
+	if _messages.is_empty():
+		_message_en_cours = false
+		return
+	_message_en_cours = true
+	var l := Label.new()
+	l.text = _messages.pop_front()
+	_texte(l, 28, JAUNE)
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	l.modulate.a = 0.0
+	_hud.add_child(l)
+	l.offset_top = -40
+	l.offset_bottom = -40
+	var tw := l.create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.2)
+	tw.parallel().tween_property(l, "position:y", -34.0, 0.3).as_relative().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.7)
+	tw.tween_property(l, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(func() -> void:
+		l.queue_free()
+		_message_suivant())
+
+
+# --- Commandes -----------------------------------------------------------------
+
+func _pos_frappe() -> Vector2:
+	return _hud.size - Vector2(140, 135)
+
+
+func _pos_saut() -> Vector2:
+	return _hud.size - Vector2(300, 90)
+
+
+func _pos_pause() -> Vector2:
+	return Vector2(_hud.size.x - 56, 52)
+
+
+func _relache() -> void:
+	_doigt_manche = -1
+	_doigt_vue = -1
+	_doigt_frappe = -1
+	if monde:
+		monde.heros.entree = Vector2.ZERO
+		monde.heros.bouton_frappe = false
+
+
+func _joue() -> bool:
+	return _hud.visible and _popup == null and not get_tree().paused and monde.en_jeu and not monde.heros.fige
+
+
+func _input(e: InputEvent) -> void:
+	if not _joue():
+		return
+	if e is InputEventScreenTouch:
+		_touches = true
+		var p: Vector2 = e.position
+		if not e.pressed:
+			if e.index == _doigt_manche:
+				_doigt_manche = -1
+				monde.heros.entree = Vector2.ZERO
+			if e.index == _doigt_vue:
+				_doigt_vue = -1
+			if e.index == _doigt_frappe:
+				_doigt_frappe = -1
+				monde.heros.bouton_frappe = false
+		elif p.distance_to(_pos_pause()) < 48:
+			Jeu.son("clic")
+			pause()
+		elif p.distance_to(_pos_frappe()) < 96:
+			_doigt_frappe = e.index
+			monde.heros.bouton_frappe = true
+		elif p.distance_to(_pos_saut()) < 62:
+			_saut = 1.0
+			monde.heros.veut_sauter = true
+		elif p.x < _hud.size.x * 0.45:
+			_doigt_manche = e.index
+			_centre_manche = p
+			_pos_manche = p
+		else:
+			_doigt_vue = e.index
+	elif e is InputEventScreenDrag:
+		if e.index == _doigt_manche:
+			_pos_manche = e.position
+			var d: Vector2 = _pos_manche - _centre_manche
+			if d.length() > 85:  # Le manche suit le pouce au lieu de le perdre.
+				_centre_manche = _pos_manche - d.normalized() * 85
+			monde.heros.entree = ((_pos_manche - _centre_manche) / 85).limit_length(1.0)
+		elif e.index == _doigt_vue:
+			monde.camera.tourne(e.relative)
+	elif e is InputEventKey and not e.echo:
+		_touches = false
+		match e.physical_keycode:
+			KEY_SPACE:
+				if e.pressed:
+					monde.heros.veut_sauter = true
+			KEY_J, KEY_ENTER:
+				monde.heros.bouton_frappe = e.pressed
+			KEY_ESCAPE:
+				if e.pressed:
+					pause()
+
+
+func _process(dt: float) -> void:
+	if _menu.visible:
+		var t: Control = _menu.get_node("Colonne/Titre")
+		t.rotation = sin(Time.get_ticks_msec() * 0.0016) * 0.012
+	if not _hud.visible or monde == null:
+		return
+	if not _touches and _joue():  # Clavier, pour essayer sur ordinateur (ZQSD, WASD ou flèches).
+		var k := func(a: Key) -> float: return 1.0 if Input.is_physical_key_pressed(a) else 0.0
+		var v := Vector2(maxf(k.call(KEY_D), k.call(KEY_RIGHT)) - maxf(k.call(KEY_A), k.call(KEY_LEFT)),
+			maxf(k.call(KEY_S), k.call(KEY_DOWN)) - maxf(k.call(KEY_W), k.call(KEY_UP)))
+		if v != Vector2.ZERO or Input.is_anything_pressed():
+			monde.heros.entree = v
+		elif _doigt_manche < 0 and monde.heros.entree != Vector2.ZERO:
+			monde.heros.entree = Vector2.ZERO
+	_enfonce = lerpf(_enfonce, 1.0 if monde.heros.bouton_frappe else 0.0, minf(1, dt * 20))
+	_saut = maxf(0.0, _saut - dt * 5)
+	_vie_vue = lerpf(_vie_vue, monde.heros.vie / Heros.VIE_MAX, minf(1, dt * 8))
+	_xp_vue = lerpf(_xp_vue, _fraction_xp(), minf(1, dt * 8))
+	_fps.visible = Jeu.reglages.fps
+	if _fps.visible:
+		_fps.text = "%d i/s · %d débris · %d dessins" % [Engine.get_frames_per_second(), monde.destruction.actifs,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)]
+	_hud.queue_redraw()
+
+
+func _fraction_xp() -> float:
+	var n := monde.niveau
+	if n >= Puissance.MAX:
+		return 1.0
+	var a: int = Puissance.SEUILS[n - 1]
+	var b: int = Puissance.SEUILS[n]
+	return clampf(float(monde.xp - a) / (b - a), 0, 1)
+
+
+func _jauge(r: Rect2, part: float, coul: Color) -> void:
+	_hud.draw_style_box(_boite_ronde(ENCRE, r.size.y / 2 + 4), r.grow(4))
+	if part > 0.02:
+		_hud.draw_style_box(_boite_ronde(coul, r.size.y / 2), Rect2(r.position, Vector2(maxf(r.size.y, r.size.x * part), r.size.y)))
+
+
+var _boites := {}
+
+
+func _boite_ronde(coul: Color, rayon: float) -> StyleBoxFlat:
+	var cle := "%s%d" % [coul.to_html(), int(rayon)]
+	if not _boites.has(cle):
+		var s := StyleBoxFlat.new()
+		s.bg_color = coul
+		s.set_corner_radius_all(int(rayon))
+		_boites[cle] = s
+	return _boites[cle]
+
+
+func _mot(p: Vector2, t: String, taille: int, coul: Color, police: Font = null) -> void:
+	var f := police if police else _police
+	var l := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+	var o := p + Vector2(-l / 2, taille * 0.35)
+	_hud.draw_string_outline(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, maxi(6, taille / 4), ENCRE)
+	_hud.draw_string(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, coul)
+
+
+func _disque(p: Vector2, r: float, coul: Color, a := 1.0) -> void:
+	_hud.draw_circle(p + Vector2(0, 5), r + 5, Color(ENCRE, a), true, -1, true)
+	_hud.draw_circle(p, r, Color(coul, a), true, -1, true)
+
+
+func _dessine() -> void:
+	var h := monde.heros
+	var n := monde.niveau
+	# Médaillon du niveau, vie et progression.
+	_jauge(Rect2(92, 28, 250, 22), _vie_vue, ROUGE)
+	_jauge(Rect2(92, 62, 210, 13), _xp_vue, JAUNE)
+	_disque(Vector2(62, 54), 36, JAUNE)
+	_mot(Vector2(62, 54), str(n), 44, CREME, _titre_police)
+	_hud.draw_string_outline(_police, Vector2(94, 102), Puissance.NOMS_ARMES[Puissance.arme(n)], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 6, ENCRE)
+	_hud.draw_string(_police, Vector2(94, 102), Puissance.NOMS_ARMES[Puissance.arme(n)], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, CREME)
+	# Pause.
+	var pp := _pos_pause()
+	_disque(pp, 28, CREME, 0.9)
+	for x: float in [-7.0, 7.0]:
+		_hud.draw_rect(Rect2(pp + Vector2(x - 4, -11), Vector2(8, 22)), ENCRE)
+	# Manche.
+	var actif := _doigt_manche >= 0
+	var c := _centre_manche if actif else Vector2(165, _hud.size.y - 150)
+	_hud.draw_circle(c, 85, Color(ENCRE, 0.28 if actif else 0.18), true, -1, true)
+	_hud.draw_arc(c, 85, 0, TAU, 48, Color(CREME, 0.55 if actif else 0.3), 4, true)
+	_disque(c + h.entree.limit_length(1.0) * 85, 36, CREME, 0.85 if actif else 0.45)
+	# Bouton pour casser, avec la charge autour.
+	var pf := _pos_frappe()
+	var r := 82.0 - 8.0 * _enfonce
+	_disque(pf, r, ROUGE, 0.92)
+	_mot(pf, "CASSER", 34, CREME, _titre_police)
+	if h.charge > 0.0:
+		_hud.draw_arc(pf, r + 14, -PI / 2, -PI / 2 + TAU * h.charge, 48, JAUNE if h.charge < 0.99 else Color.WHITE, 11, true)
+	var ps := _pos_saut()
+	_disque(ps, 48 - 6 * _saut, Color(0.35, 0.68, 0.88), 0.9)
+	_mot(ps, "SAUT", 25, CREME, _titre_police)
+	_fleche_cible()
+
+
+## Flèche au bord de l'écran (ou marqueur sur la cible) vers le prochain bâtiment à abattre.
+func _fleche_cible() -> void:
+	if monde.cible == null or monde.fini:
+		return
+	var b := monde.cible
+	var but := b.global_position + Vector3.UP * (b.taille.y * Batiment.T + 3.0)
+	var cam := monde.camera
+	var dist := int(monde.heros.position.distance_to(b.global_position))
+	var ecran := _hud.size
+	var p := cam.unproject_position(but)
+	var derriere := cam.is_position_behind(but)
+	var marge := Rect2(Vector2(90, 135), ecran - Vector2(180, 380))
+	if not derriere and marge.has_point(p):
+		p.y += sin(Time.get_ticks_msec() * 0.006) * 6
+		_hud.draw_colored_polygon(PackedVector2Array([p + Vector2(-19, -24), p + Vector2(19, -24), p + Vector2(0, 8)]), ENCRE)
+		_hud.draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -20), p + Vector2(13, -20), p + Vector2(0, 1)]), JAUNE)
+		_mot(p + Vector2(0, -40), "%d m" % dist, 22, CREME)
+		return
+	var milieu := ecran / 2
+	var d := (p - milieu) * (-1.0 if derriere else 1.0)
+	if d.length() < 1.0:
+		d = Vector2.DOWN
+	d = d.normalized()
+	var q := (milieu + d * 2000).clamp(marge.position, marge.end)
+	var u := d.orthogonal()
+	_hud.draw_colored_polygon(PackedVector2Array([q + d * 30, q + u * 24 - d * 14, q - u * 24 - d * 14]), ENCRE)
+	_hud.draw_colored_polygon(PackedVector2Array([q + d * 21, q + u * 16 - d * 9, q - u * 16 - d * 9]), JAUNE)
+	_mot(q - d * 38, "%d m" % dist, 20, CREME)

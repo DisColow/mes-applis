@@ -1,0 +1,123 @@
+class_name Objet
+extends RigidBody3D
+## Arbre, caisse, clôture, voiture, lampadaire : immobile jusqu'à la première baffe.
+
+var pv := 1.0
+var xp := 2
+var fragile := true  ## Éclate en débris ; sinon, s'envole en entier.
+var couleur := Color(0.7, 0.5, 0.3)
+var _parti := false
+var _age := 0.0
+
+
+static func cree(quoi: String) -> Objet:
+	var o := Objet.new()
+	var f := Formes.new()
+	var t := Vector3.ONE
+	match quoi:
+		"caisse":
+			t = Vector3(1.1, 1.1, 1.1)
+			f.boite(t, Vector3(0, 0.55, 0), o.couleur)
+			for y: float in [0.1, 1.0]:
+				f.boite(Vector3(1.18, 0.16, 1.18), Vector3(0, y, 0), o.couleur.darkened(0.25))
+			o.xp = 4
+		"cloture":
+			t = Vector3(2.4, 1.1, 0.2)
+			for x: float in [-1.0, -0.33, 0.33, 1.0]:
+				f.boite(Vector3(0.18, 1.1, 0.1), Vector3(x, 0.55, 0), Color(0.93, 0.9, 0.82))
+			for y: float in [0.35, 0.8]:
+				f.boite(Vector3(2.4, 0.13, 0.07), Vector3(0, y, 0.05), Color(0.85, 0.8, 0.7))
+			o.couleur = Color(0.93, 0.9, 0.82)
+		"arbre", "sapin":
+			t = Vector3(0.8, 3.4, 0.8)
+			f.cylindre(0.24, 0.16, 1.6, Vector3(0, 0.8, 0), Color(0.45, 0.3, 0.2), Vector3.ZERO, 6)
+			if quoi == "sapin":
+				for k in 3:
+					f.cylindre(1.35 - k * 0.35, 0.05, 1.5, Vector3(0, 1.9 + k * 0.85, 0), Color(0.2, 0.5, 0.38).lightened(k * 0.06), Vector3(0, k * 0.5, 0), 7)
+			else:
+				f.boule(Vector3(1.3, 1.1, 1.25), Vector3(0, 2.6, 0), Color(0.45, 0.68, 0.3), 7, 4)
+				f.boule(Vector3(0.8, 0.75, 0.85), Vector3(0.6, 3.3, 0.2), Color(0.55, 0.75, 0.35), 6, 3)
+			o.fragile = false
+			o.pv = 2.0
+			o.xp = 3
+		"voiture":
+			t = Vector3(1.8, 1.4, 3.6)
+			var c: Color = [Color(0.85, 0.3, 0.25), Color(0.25, 0.55, 0.8), Color(0.95, 0.8, 0.3), Color(0.9, 0.9, 0.9)].pick_random()
+			f.boite(Vector3(1.8, 0.65, 3.6), Vector3(0, 0.65, 0), c)
+			f.boite(Vector3(1.5, 0.6, 1.8), Vector3(0, 1.2, 0.15), Color(0.35, 0.5, 0.6))
+			f.boite(Vector3(1.55, 0.12, 1.7), Vector3(0, 1.52, 0.15), c)
+			for x: float in [-0.85, 0.85]:
+				f.boite(Vector3(0.4, 0.2, 0.05), Vector3(x * 0.7, 0.7, -1.82), Color(1, 0.95, 0.7))
+				for z: float in [-1.15, 1.15]:
+					f.cylindre(0.36, 0.36, 0.25, Vector3(x, 0.36, z), Color(0.13, 0.13, 0.15), Vector3(0, 0, PI / 2), 8)
+			o.fragile = false
+			o.pv = 4.0
+			o.xp = 12
+		"lampadaire":
+			t = Vector3(0.3, 4.6, 0.3)
+			f.cylindre(0.12, 0.08, 4.6, Vector3(0, 2.3, 0), Color(0.3, 0.33, 0.4), Vector3.ZERO, 6)
+			f.boite(Vector3(0.25, 0.15, 1.1), Vector3(0, 4.55, -0.4), Color(0.3, 0.33, 0.4))
+			f.boite(Vector3(0.2, 0.08, 0.5), Vector3(0, 4.45, -0.6), Color(1, 0.92, 0.6))
+			o.fragile = false
+			o.pv = 3.0
+			o.xp = 5
+		"panneau":
+			t = Vector3(2.6, 2.2, 0.2)
+			f.cylindre(0.08, 0.08, 1.6, Vector3(0, 0.8, 0), Color(0.4, 0.4, 0.45))
+			f.boite(Vector3(3.4, 1.3, 0.12), Vector3(0, 2.0, 0), Color(0.93, 0.92, 0.86))
+			o.couleur = Color(0.93, 0.92, 0.86)
+	o.add_child(f.noeud())
+	var s := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = t
+	s.shape = b
+	s.position.y = t.y * 0.5
+	o.add_child(s)
+	return o
+
+
+func _ready() -> void:
+	mass = 12.0
+	collision_layer = 32
+	collision_mask = 1 | 2
+	freeze = true
+
+
+func ecris(texte: String) -> void:
+	for s: float in [-1.0, 1.0]:
+		var l := Label3D.new()
+		l.text = texte
+		l.font = load("res://polices/LilitaOne.ttf")
+		l.font_size = 40
+		l.outline_size = 0
+		l.modulate = Color(0.16, 0.18, 0.28)
+		l.pixel_size = 0.0075
+		l.position = Vector3(0, 2.0, 0.07 * s)
+		l.rotation.y = 0.0 if s > 0.0 else PI
+		add_child(l)
+
+
+func encaisse(degats: float, impulsion: Vector3, monde: Monde) -> bool:
+	if not _parti:
+		pv -= degats
+		if pv > 0.0:
+			return true
+		_parti = true
+		monde.gagne_xp(xp)
+		if fragile:
+			for k in 6:
+				monde.destruction.debris(global_position + Vector3(randf_range(-0.6, 0.6), randf_range(0.2, 1.4), randf_range(-0.6, 0.6)), couleur, impulsion * 0.6)
+			Jeu.son("casse", -6.0, 1.5)
+			monde.objets.erase(self)
+			queue_free()
+			return true
+		freeze = false
+		monde.objets_partis.append(self)
+	linear_velocity = impulsion * randf_range(0.9, 1.3) + Vector3.UP * (3.0 + impulsion.length() * 0.35)
+	angular_velocity = Vector3(randf_range(-5, 5), randf_range(-4, 4), randf_range(-5, 5))
+	return true
+
+
+func vieillit(dt: float) -> bool:
+	_age += dt
+	return _age > 9.0

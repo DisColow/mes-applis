@@ -1,0 +1,230 @@
+class_name Destruction
+extends Node3D
+## Tout ce qui vole : débris physiques, éclats décoratifs, poussière, ondes de choc, onomatopées.
+## Le nombre de débris est plafonné (réglage) : au-delà, les plus vieux sont recyclés.
+
+const MORCEAUX_MAX := 10
+const ECLATS_PAR_IMAGE := 26
+
+var monde: Monde
+var actifs := 0
+var _debris: Array[RigidBody3D] = []
+var _ages := PackedFloat32Array()
+var _tailles: Array[Vector3] = []
+var _suivant := 0
+var _multi: MultiMesh
+var _quota := 0
+var _nuages: Array[CPUParticles3D] = []
+var _nuage := 0
+var _file: Array[Morceau] = []
+var _nb_morceaux := 0
+var _ondes: Array[Dictionary] = []
+var _textes := 0
+
+
+func _ready() -> void:
+	var n: int = Jeu.DEBRIS[Jeu.reglages.debris]
+	_multi = MultiMesh.new()
+	_multi.transform_format = MultiMesh.TRANSFORM_3D
+	_multi.use_colors = true
+	var cube := BoxMesh.new()
+	cube.size = Vector3.ONE
+	_multi.mesh = cube
+	_multi.instance_count = n
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = _multi
+	mi.material_override = Formes.materiau()
+	mi.custom_aabb = AABB(Vector3(-400, -20, -500), Vector3(800, 300, 1000))
+	add_child(mi)
+	for i in n:
+		var c := RigidBody3D.new()
+		var t := Vector3(randf_range(0.5, 1.0), randf_range(0.4, 0.8), randf_range(0.5, 1.0))
+		var f := CollisionShape3D.new()
+		var b := BoxShape3D.new()
+		b.size = t
+		f.shape = b
+		c.add_child(f)
+		c.mass = 4.0
+		c.collision_layer = 16
+		c.collision_mask = 1 | 2 | 4 | 16
+		c.process_mode = PROCESS_MODE_DISABLED
+		c.position = Vector3(0, -50, 0)
+		add_child(c)
+		_debris.append(c)
+		_tailles.append(t)
+		_ages.append(-1.0)
+		_multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	for i in 10:
+		var p := CPUParticles3D.new()
+		p.emitting = false
+		p.one_shot = true
+		p.amount = 14
+		p.lifetime = 1.3
+		p.explosiveness = 0.95
+		var s := SphereMesh.new()
+		s.radial_segments = 6
+		s.rings = 3
+		s.radius = 0.5
+		s.height = 1.0
+		p.mesh = s
+		p.material_override = Formes.materiau()
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.direction = Vector3.UP
+		p.spread = 85.0
+		p.gravity = Vector3(0, 1.0, 0)
+		p.damping_min = 3.0
+		p.damping_max = 5.0
+		var courbe := Curve.new()
+		courbe.add_point(Vector2(0, 0.3))
+		courbe.add_point(Vector2(0.25, 1))
+		courbe.add_point(Vector2(1, 0))
+		p.scale_amount_curve = courbe
+		add_child(p)
+		_nuages.append(p)
+
+
+func _process(dt: float) -> void:
+	_quota = ECLATS_PAR_IMAGE
+	actifs = 0
+	for i in _debris.size():
+		var a := _ages[i]
+		if a < 0.0:
+			continue
+		a += dt
+		_ages[i] = a
+		if a > 7.0:
+			_ages[i] = -1.0
+			_debris[i].process_mode = PROCESS_MODE_DISABLED
+			_multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+			continue
+		actifs += 1
+		var t := _debris[i].transform
+		t.basis = t.basis.scaled_local(_tailles[i] * clampf((7.0 - a) * 1.5, 0.01, 1.0))
+		_multi.set_instance_transform(i, t)
+
+
+func _physics_process(_dt: float) -> void:
+	if not _file.is_empty():  # Un seul pan éclate par pas : l'effondrement s'étale au lieu de figer le jeu.
+		_eclate(_file.pop_front())
+	for k in range(_ondes.size() - 1, -1, -1):
+		var o := _ondes[k]
+		o.attente -= 1
+		if o.attente > 0:
+			continue
+		o.attente = 3
+		o.pas -= 1
+		o.pos += o.dir * o.rayon * 0.9
+		monde.frappe_zone(o.pos, o.rayon, o.degats, o.dir * o.impulsion)
+		poussiere(Vector3(o.pos.x, 0.5, o.pos.z), o.rayon * 0.7, Color(0.85, 0.78, 0.65))
+		if o.pas <= 0:
+			_ondes.remove_at(k)
+
+
+func onde(pos: Vector3, dir: Vector3, pas: int, rayon: float, degats: float, impulsion: float) -> void:
+	_ondes.append({"pos": pos, "dir": dir, "pas": pas, "rayon": rayon, "degats": degats, "impulsion": impulsion, "attente": 3})
+
+
+func debris(pos: Vector3, coul: Color, vitesse: Vector3) -> void:
+	if _quota <= 0:
+		return
+	_quota -= 1
+	var i := _suivant
+	_suivant = (_suivant + 1) % _debris.size()
+	var c := _debris[i]
+	c.process_mode = PROCESS_MODE_INHERIT
+	c.global_transform = Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), pos)
+	c.linear_velocity = vitesse + Vector3(randf_range(-3, 3), randf_range(1, 6), randf_range(-3, 3))
+	c.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
+	c.reset_physics_interpolation()
+	_ages[i] = randf() * 1.5
+	_multi.set_instance_color(i, coul)
+
+
+func souffle(centre: Vector3, rayon: float, impulsion: Vector3) -> void:
+	for i in _debris.size():
+		if _ages[i] >= 0.0 and _debris[i].position.distance_squared_to(centre) < rayon * rayon:
+			_debris[i].sleeping = false
+			_debris[i].linear_velocity += impulsion * randf_range(0.5, 1.1) + Vector3.UP * randf_range(2, 6)
+
+
+func ajoute_morceau(b: Batiment, indices: PackedInt32Array) -> void:
+	if indices.size() <= 3 or _nb_morceaux >= MORCEAUX_MAX:
+		var gain := 0
+		for i in indices:
+			debris(b.global_position + b.centre_local(i), b.couleurs[i], Vector3.ZERO)
+			gain += Batiment.XP[b.mats[i]]
+		monde.gagne_xp(gain)
+		return
+	var m := Morceau.new()
+	m.prepare(b, indices)
+	_nb_morceaux += 1
+	add_child(m)
+	m.angular_velocity = Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5))
+	m.eclate.connect(func(x: Morceau) -> void: _file.append(x))
+	if indices.size() > 40:
+		Jeu.son("casse", 2.0, 0.6)
+
+
+func _eclate(m: Morceau) -> void:
+	var t := m.global_transform
+	var n := m.blocs.size()
+	_nb_morceaux -= 1
+	monde.gagne_xp(m.xp)
+	var pas := maxi(1, n / ECLATS_PAR_IMAGE)
+	for k in range(0, n, pas):
+		debris(t * m.blocs[k], m.couleurs[k], m.vitesse * 0.35)
+	var r := clampf(pow(n, 0.36) * 0.95, 1.5, 7.5)
+	var bas := Vector3(t.origin.x, maxf(0.6, t.origin.y - r * 0.5), t.origin.z)
+	var c := m.couleurs[0].lightened(0.35)
+	poussiere(bas, r, c)
+	if n > 60:
+		poussiere(bas + Vector3(r, 0, 0), r * 0.8, c)
+		poussiere(bas - Vector3(r, 0, 0), r * 0.8, c)
+	# Ce qui tombe abîme ce qu'il y a dessous : les bâtiments peuvent se renverser en dominos.
+	monde.frappe_zone(bas, r, clampf(n * 0.12, 1.0, 16.0), Vector3.ZERO, false)
+	monde.secousse(bas, clampf(n * 0.006, 0.08, 1.0))
+	Jeu.son("boum" if n > 25 else "casse", clampf(n * 0.05 - 6.0, -6.0, 4.0))
+	m.queue_free()
+
+
+func poussiere(pos: Vector3, rayon: float, coul: Color) -> void:
+	var p := _nuages[_nuage]
+	_nuage = (_nuage + 1) % _nuages.size()
+	p.position = pos
+	p.emission_sphere_radius = rayon * 0.5
+	p.initial_velocity_min = rayon * 1.2
+	p.initial_velocity_max = rayon * 3.0
+	p.scale_amount_min = rayon * 0.25
+	p.scale_amount_max = rayon * 0.6
+	p.color = coul
+	p.restart()
+
+
+## Onomatopée de bande dessinée qui jaillit à l'endroit du choc.
+func texte(pos: Vector3, mot: String, coul: Color, taille := 1.0) -> void:
+	if _textes >= 7:
+		return
+	_textes += 1
+	var l := Label3D.new()
+	l.text = mot
+	l.font = load("res://polices/Bangers.ttf")
+	l.font_size = 96
+	l.outline_size = 26
+	l.modulate = coul
+	l.outline_modulate = Color(0.1, 0.06, 0.15)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.render_priority = 5
+	l.outline_render_priority = 4
+	l.pixel_size = 0.012 * taille
+	l.position = pos
+	l.scale = Vector3.ONE * 0.2
+	add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "position", pos + Vector3(0, 1.2, 0), 0.7)
+	tw.tween_property(l, "scale", Vector3.ONE * 0.01, 0.15)
+	tw.tween_callback(func() -> void:
+		_textes -= 1
+		l.queue_free())
