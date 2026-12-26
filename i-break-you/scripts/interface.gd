@@ -793,10 +793,12 @@ func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
 		if Pouvoirs.NIVEAUX[p] == n:
 			sous += "\nNouveau pouvoir : %s\n« %s »" % [Pouvoirs.NOMS[p], Pouvoirs.REPLIQUES[p]]
 			nouvelle_arme = true  # Laisse le temps de lire.
-	for k in 5:  # Plusieurs niveaux peuvent passer d'un coup.
-		if Acrobaties.NIVEAUX[k] <= n and Acrobaties.NIVEAUX[k] > _niveau_vu:
-			sous += "\nNouvelle compétence : %s\n%s" % [Acrobaties.NOMS[k], Acrobaties.EFFETS[k]]
-			nouvelle_arme = true
+	var neuves := range(5).filter(func(k: int) -> bool: return Acrobaties.NIVEAUX[k] <= n and Acrobaties.NIVEAUX[k] > _niveau_vu)
+	if neuves.size() == 1:
+		sous += "\nNouvelle compétence : %s\n%s" % [Acrobaties.NOMS[neuves[0]], Acrobaties.EFFETS[neuves[0]]]
+	elif neuves.size() > 1:  # Plusieurs niveaux d'un coup : la fiche du héros explique le reste.
+		sous += "\n%d nouvelles compétences : voir la fiche du héros" % neuves.size()
+	nouvelle_arme = nouvelle_arme or not neuves.is_empty()
 	if _niveau_vu < Acrobaties.NIVEAU_FUSEE and n >= Acrobaties.NIVEAU_FUSEE:
 		sous += "\nIl plane bien plus vite"
 		nouvelle_arme = true
