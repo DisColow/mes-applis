@@ -4,6 +4,8 @@ extends Node
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
 ##   parcours  un robot joue la partie du début à la fin ;
 ##   banc      déroule le banc d'essai en accéléré, et refait ses images si l'écran est disponible.
+##   machine   vérifie ce que change chaque pièce arrachée, puis un robot fait tout le combat ;
+##   captures-machine  refait les images du combat ;
 
 var principal: Node
 var mode := ""
@@ -19,6 +21,8 @@ func _ready() -> void:
 	await images(5)
 	match mode:
 		"logique": await logique()
+		"machine": await machine()
+		"captures-machine": await captures_machine()
 		"captures": await captures()
 		"captures-pouvoirs": await captures_pouvoirs()
 		"parcours": await parcours()
@@ -97,10 +101,12 @@ func logique() -> void:
 	verifie(not h.pouvoirs.pret(0, 1) and not h.lance_pouvoir(0), "pouvoir vide : refusé")
 	h.position = m.batiments[7].position + Vector3(5.4, 0.1, 0)  # Maison en brique : elle résiste à quelques coups.
 	h.tourne_vers(Vector3.LEFT)
-	await images(2)
-	for k in 7:
+	m.camera.lacet = 0.0
+	h.entree = Vector2(-0.4, 0)
+	for k in 9:
 		await coup()
 		await images(24)
+	h.entree = Vector2.ZERO
 	verifie(h.pouvoirs.pret(0, 2), "le rot est prêt après quelques coups (%.0f/%d)" % [h.pouvoirs.charges[0], Pouvoirs.COUPS[0]])
 	verifie(h.pouvoirs.charges[1] == 0.0, "un pouvoir pas encore débloqué ne se charge pas")
 	verifie(h.lance_pouvoir(0) and h.pouvoirs.charges[0] == 0.0, "le rot part et sa jauge se vide")
@@ -154,9 +160,15 @@ func logique() -> void:
 
 
 func photo(nom: String) -> void:
+	var saute := not RenderingServer.render_loop_enabled
+	if saute:
+		RenderingServer.render_loop_enabled = true
+		await images(3)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://docs/%s.png" % nom)
 	print("image ", nom)
+	if saute:
+		RenderingServer.render_loop_enabled = false
 
 
 func place(x: float, z: float, vers: Vector3, niveau: int) -> void:
@@ -256,6 +268,7 @@ func _bloc_bas(b: Batiment, de: Vector3) -> Vector3:
 
 func captures_pouvoirs() -> void:
 	var m := monde()
+	RenderingServer.render_loop_enabled = false
 	principal.interface._lance(1)
 	await images(60)
 	await place(0, -150, Vector3(0, 0, -1), 10)
@@ -277,6 +290,7 @@ func captures_pouvoirs() -> void:
 		await images([30, 34, 48][p if p == 0 else p - 1])
 		await photo("pouvoir-" + ["rot", "", "toupie", "plat"][p])
 		await images(60)
+	RenderingServer.render_loop_enabled = true
 
 
 ## Le robot va au bâtiment intact le plus proche, tape, recommence.
@@ -310,6 +324,9 @@ func parcours() -> void:
 			if d < mieux:
 				mieux = d
 				cible = _bloc_bas(b, h.position)
+		var bat := m.machine.active
+		if not bat and m.cible == m.machine:
+			cible = m.machine.position
 		var v := cible - h.position
 		v.y = 0
 		m.camera.lacet = 0.0
@@ -332,6 +349,8 @@ func parcours() -> void:
 				if h.lance_pouvoir(p):
 					lances += 1
 					break
+		if bat:
+			_robot_machine(i)
 		if i % 3600 == 0:
 			print("  %.0f s : xp %d, héros %s, vers %s" % [m.temps, m.xp, h.position.round(), cible.round()])
 		if m.niveau != dernier:
@@ -398,3 +417,169 @@ func banc() -> void:
 	await images(10)
 	principal.notification(NOTIFICATION_APPLICATION_PAUSED)
 	verifie(principal.banc._fini, "quitter le jeu arrête la mesure")
+
+
+# --- La machine ------------------------------------------------------------------
+
+## Un pas du robot face à la machine : il va à la pièce la plus proche, tape, arrache, lance.
+func _robot_machine(i: int) -> void:
+	var m := monde()
+	var h := m.heros
+	var x := m.machine
+	var but := x.position
+	var portee := 2.0
+	if x.etat != Machine.Etat.NOYAU:
+		var mieux := 1e9
+		for p in x.parties:
+			if p.perdue:
+				continue
+			var d := p.centre_global().distance_to(h.position) - (6.0 if p.descellee else 0.0)
+			if d < mieux:
+				mieux = d
+				but = p.centre_global()
+				portee = 2.4
+	var v := but - h.position
+	v.y = 0
+	m.camera.lacet = 0.0
+	# La pièce est de l'autre côté : il fait le tour au lieu de foncer dans la carrosserie.
+	var vers := x.position - h.position
+	vers.y = 0
+	var travers := vers.cross(v.normalized()).y
+	if x.etat != Machine.Etat.NOYAU and v.length() > 2.6 and vers.dot(v) > 0.0 and v.length() > vers.length() + 0.6 and absf(travers) < 2.6:
+		v = vers.normalized().rotated(Vector3.UP, (1.5 if vers.length() < 4.5 else 0.7)) * 5.0
+	var u := v.normalized()
+	h.entree = Vector2(u.x, u.z) if v.length() > portee else Vector2(u.x, u.z) * 0.13
+	h.bouton_frappe = i % 24 < 4
+
+
+func machine() -> void:
+	var m := monde()
+	var x := m.machine
+	verifie(x.parties.size() == 5, "cinq pièces à arracher")
+	verifie(Machine.Etat.ASPIRE in x.attaques(10, 1) and Machine.Etat.CHARGE in x.attaques(10, 1) and Machine.Etat.TIRE in x.attaques(10, 1), "entière : elle aspire, charge et tire")
+	verifie(x.attaques(4, -1) == ([Machine.Etat.BALAIE] as Array[Machine.Etat]), "entière : elle balaie derrière elle")
+	var v0 := x.vitesse()
+	var r0 := x.rotation_max()
+	x._separe(x.partie("trompe")).queue_free()
+	verifie(not Machine.Etat.ASPIRE in x.attaques(10, 1), "sans trompe : plus d'aspiration")
+	x._separe(x.partie("queue")).queue_free()
+	verifie(x.attaques(4, -1).is_empty() and x.rotation_max() < r0, "sans queue : plus de balayage, elle tourne moins bien")
+	x._separe(x.partie("cuve")).queue_free()
+	verifie(not Machine.Etat.TIRE in x.attaques(10, 1) and x.vitesse() > v0, "sans cuve : plus de colis, mais plus rapide")
+	x._separe(x.partie("patte_g")).queue_free()
+	verifie(Machine.Etat.CHARGE in x.attaques(10, 1) and x.vitesse() < v0, "sans une patte : elle charge encore, en boitant")
+	x._separe(x.partie("patte_d")).queue_free()
+	verifie(x.attaques(10, 1).is_empty() and x.etat == Machine.Etat.AGONIE, "sans rien : c'est la fin")
+	await images(130)
+	verifie(x.etat == Machine.Etat.NOYAU, "le noyau sort de la carcasse")
+
+	var tirage := 100
+	for niveau in [3, 3, 3, 10]:
+		await principal._recommencer()
+		await images(5)
+		m = monde()
+		x = m.machine
+		seed(tirage)
+		tirage += 1
+		principal.interface._lance(0)
+		await images(60)
+		if niveau > 3:
+			m.xp = Puissance.SEUILS[niveau - 1]
+			m.niveau = niveau
+			m.heros.change_niveau(niveau)
+		var siestes := 0
+		var dort := false
+		var arrachees := 0
+		var porte := false
+		var vus := {}
+		var i := 0
+		while not x.vaincue and i < 60 * 300:
+			i += 1
+			_robot_machine(i)
+			vus[Machine.Etat.keys()[x.etat]] = true
+			if m.heros.sieste > 0.0 and not dort:
+				siestes += 1
+			dort = m.heros.sieste > 0.0
+			if m.heros.porte != null and not porte:
+				arrachees += 1
+			porte = m.heros.porte != null
+			await get_tree().physics_frame
+		m.heros.entree = Vector2.ZERO
+		m.heros.bouton_frappe = false
+		print("  niveau %d : %.0f s, %d siestes, %d pièces arrachées à la main, niveau final %d, états %s" % [niveau, x.temps, siestes, arrachees, m.niveau, vus.keys()])
+		verifie(x.vaincue, "niveau %d : le robot démonte la machine jusqu'au bout" % niveau)
+		if niveau == 3:
+			verifie(arrachees >= 2, "des pièces ont été arrachées à la main")
+			await images(260)
+			verifie(principal.interface._popup != null, "l'écran de fin s'affiche")
+			get_tree().paused = false
+			principal.interface._ferme_popup(false)
+			await images(5)
+			verifie(m.cible == m._antennes[0] and m.en_jeu, "l'aventure peut continuer vers l'antenne")
+
+
+func captures_machine() -> void:
+	Engine.max_fps = 0
+	# Seules les images gardées sont dessinées : il faut --fixed-fps 60, et pas de particules GPU dans le jeu.
+	RenderingServer.render_loop_enabled = false
+	await images(90)
+	await photo("menu")
+	principal.interface._lance(0)
+	await images(75)
+	var m := monde()
+	var x := m.machine
+	var h := m.heros
+	var cadre := func(ou: Vector3, cote: float, haut := -0.2) -> void:
+		h.position = ou
+		h.velocity = Vector3.ZERO
+		h.vie = 100.0
+		var d := x.position - ou
+		h.tourne_vers(Vector3(d.x, 0, d.z))
+		m.camera.lacet = atan2(-d.x, -d.z) + cote
+		m.camera.tangage = haut
+		m.camera._cible = ou + Vector3.UP * 2.0
+	x.position = Vector3(0, 0, -62)
+	cadre.call(Vector3(0, 0.1, -52), 0.5)
+	x._cap = PI - 0.9
+	x.rotation.y = x._cap
+	x.reveille()
+	x._pause = 9.0
+	x.set_physics_process(false)
+	await images(220)
+	cadre.call(Vector3(-1, 0.1, -50), 0.45)
+	await images(20)
+	await photo("machine")
+	x.set_physics_process(true)
+	x._cap = PI
+	x._prepare(Machine.Etat.ASPIRE)
+	cadre.call(Vector3(-1.5, 0.1, -46), 0.6)
+	await images(62)
+	await photo("machine-aspire")
+	x._sonne(20.0)
+	x._descelle(x.partie("patte_g"))
+	x._cap = PI
+	cadre.call(x.partie("patte_g").centre_global() * Vector3(1, 0, 1) + Vector3(3.0, 0.1, 1.0), 0.6)
+	await images(45)
+	await photo("machine-descellee")
+	await coup()
+	await images(48)
+	await photo("machine-arrachee")
+	x._change(Machine.Etat.POURSUIT)
+	x._pause = 9.0
+	for c in ["trompe", "queue"]:
+		x._detache(x.partie(c), Vector3(3, 0, 3))
+	x._change(Machine.Etat.TIRE)
+	await images(45)
+	await photo("machine-colis")
+	for c in ["cuve", "patte_d"]:
+		x._detache(x.partie(c), Vector3(-3, 0, 3))
+	h.lache_piece()
+	await images(135)
+	cadre.call(x.position + Vector3(1.5, 0.1, 7.0), 0.75, -0.3)
+	await images(12)
+	await photo("machine-noyau")
+	x._envole(Vector3.FORWARD)
+	await images(260)
+	await photo("machine-fin")
+	RenderingServer.render_loop_enabled = true
+	get_tree().paused = false

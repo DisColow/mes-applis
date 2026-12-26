@@ -51,6 +51,8 @@ jobs:
         run: godot --headless --path . --import
       - name: Essais des règles
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- logique
+      - name: Un robot démonte la machine
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- machine
       - name: Un robot joue la partie entière
         run: timeout 600 godot --headless --path . --fixed-fps 60 -- parcours
       - name: Banc d'essai en accéléré

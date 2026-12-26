@@ -15,6 +15,10 @@ monde de bâtiments tristes et d'antennes. Il va donc sauver le monde de la seul
 | ![Enclume](docs/enclume.png) | ![Camionnette](docs/camionnette.png) |
 | **Une tour s'effondre** | **La fin : les poings** |
 | ![Effondrement](docs/effondrement.png) | ![Cataclysme](docs/cataclysme.png) |
+| **Le Tamanorme** | |
+| ![Le Tamanorme](docs/machine.png) | |
+| **Le sol s'arrache** | **La tranchée reste** |
+| ![Sol arraché](docs/sol-arrache.png) | ![Tranchée](docs/tranchee.png) |
 | **Pause** | **Réglages** |
 | ![Pause](docs/pause.png) | ![Réglages](docs/reglages.png) |
 
@@ -33,7 +37,7 @@ La seule autorisation est la vibration.
 - **CASSER** : un appui donne un coup ; un appui long le charge (plus large, plus fort).
 - **SAUT** : sauter. Appuyer sur CASSER en l'air pour s'écraser au sol.
 
-Sur ordinateur : flèches ou ZQSD, J pour casser, Espace pour sauter, Échap pour la pause.
+Sur ordinateur : flèches ou ZQSD, J pour casser, Espace pour sauter, 1 à 4 pour les pouvoirs, Échap pour la pause.
 
 ### La montée en puissance
 
@@ -47,9 +51,60 @@ Tout ce qu'on casse rend plus fort. Les poings nus n'arrivent qu'à la fin.
 | 7 et 8 | Une camionnette sur un lampadaire | tours en béton, avec une onde de choc |
 | 9 et 10 | **Ses poings** | tout, y compris l'acier et le quartier derrière |
 
+Au niveau 10, un **coup chargé** emporte aussi le sol : une tranchée s'ouvre sur 80 m environ, des plaques
+de terre volent, les bâtiments au-dessus du trou s'écroulent et les nuages s'écartent. On peut descendre
+dans la tranchée et en ressortir à pied.
+
+### Les pouvoirs
+
+Quatre boutons ronds apparaissent autour de CASSER. Un pouvoir se recharge **seulement en touchant quelque
+chose avec l'attaque de base** : un coup normal vaut 1, un coup chargé vaut 2. Il est offert plein quand
+on le débloque. Pendant un pouvoir, le héros ne craint rien.
+
+| Pouvoir | Niveau | Recharge | Effet |
+|---|---|---|---|
+| **Rot tonitruant** | 2 | 6 | un cône de vent vert qui souffle tout devant lui |
+| **Coup de boule** | 4 | 8 | il fonce tête la première, à travers les murs |
+| **Toupie** | 6 | 11 | il tourne deux secondes, arme tendue, en se déplaçant |
+| **Plat du ventre** | 8 | 15 | il saute très haut et s'écrase ; au niveau 10, il laisse un cratère |
+
+| Rot | Toupie | Plat du ventre |
+|---|---|---|
+| ![Rot](docs/pouvoir-rot.png) | ![Toupie](docs/pouvoir-toupie.png) | ![Plat du ventre](docs/pouvoir-plat.png) |
+
+### Le Tamanorme
+
+Entre le hameau et le village, un tamanoir-aspirateur de 14 tonnes nettoie la route. On le démonte
+pièce par pièce, dans l'ordre qu'on veut. Le bouton **Démonter le Tamanorme** du menu y mène tout droit.
+
+| Il aspire | Une pièce branle : le bouton devient ARRACHER |
+|---|---|
+| ![Aspiration](docs/machine-aspire.png) | ![Pièce descellée](docs/machine-descellee.png) |
+| **Une patte en main : LANCER** | **Les colis tombent dans les ronds rouges** |
+| ![Pièce arrachée](docs/machine-arrachee.png) | ![Colis](docs/machine-colis.png) |
+| **Ce qu'il y avait dedans** | **Fin du combat** |
+| ![Noyau](docs/machine-noyau.png) | ![Démonté](docs/machine-fin.png) |
+
+1. Taper une pièce jusqu'à ce qu'elle brille et branle (les jauges en haut montrent l'usure).
+2. S'approcher et appuyer sur **ARRACHER**.
+3. Appuyer sur **LANCER** pour la lui renvoyer : ça abîme une autre pièce, et ça l'assomme s'il ne l'a pas été juste avant.
+
+| Pièce | Ce qu'elle lui permet | Une fois arrachée |
+|---|---|---|
+| Trompe | aspirer le héros, puis le recracher par la cuve | plus d'aspiration, il attaque plus souvent |
+| Queue-plumeau | balayer derrière lui, garder l'équilibre | il tourne mal et s'étale après chaque charge |
+| Cuve à colis | tirer des colis (ronds rouges au sol) | plus de tir, mais allégé donc plus rapide |
+| Une patte | charger et piétiner | il boite et sa charge part de travers |
+| Les deux pattes | | il rampe, tire plus de colis et donne des coups de boule |
+
+Bon à savoir : sauter évite le piétinement ; une charge dans une maison l'assomme ; taper la trompe
+pendant qu'il aspire fait plus mal ; lui faire avaler une de ses pièces, encore plus. Quand il n'a plus
+rien, son noyau s'enfuit : un seul coup suffit, et sa batterie faiblit. À partir du niveau 7, les pièces
+partent toutes seules, et au niveau 10 il ne dure que quelques secondes.
+
 ### Le but
 
-Devenir niveau 3, puis abattre l'antenne du village, celle de la ville, et le siège de NORMA. Une
+Devenir niveau 3, démonter le Tamanorme, puis abattre l'antenne du village, celle de la ville, et le siège de NORMA. Une
 flèche jaune montre la prochaine cible. Des chatons attendent sur certains toits : quand le bâtiment
 tombe, ils descendent en ombrelle, et c'est compté.
 
@@ -86,6 +141,8 @@ Ces images viennent d'un ordinateur sans carte graphique : leurs chiffres ne dis
 - La fluidité n'a pas encore été mesurée sur un vrai téléphone (le banc d'essai est là pour ça).
 - Le banc d'essai ne compte ni les combats ni les pans de mur qui tombent : une partie coûte un peu plus.
 - Les ennemis ne contournent pas les bâtiments.
+- Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
+  hésiter. Sa difficulté pour une vraie personne reste à vérifier.
 - Le nombre de débris choisi s'applique à la partie suivante.
 
 ## Développer
@@ -99,6 +156,9 @@ code : aucun modèle 3D importé.
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
+| `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
+| `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
+| `sol.gd` | le sol creusable, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
@@ -106,6 +166,8 @@ code : aucun modèle 3D importé.
 ```bash
 godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
+godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
 godot --headless --path . -- banc                           # banc d'essai en accéléré
 godot --path . --resolution 1280x720 -- banc               # pareil, et refait ses images

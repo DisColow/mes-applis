@@ -211,14 +211,14 @@ func boite_englobante() -> AABB:
 	return AABB(global_position - Vector3(s.x * 0.5, 0, s.z * 0.5), s)
 
 
-## Abîme les blocs autour d'un point (repère global). Renvoie le nombre de blocs cassés.
+## Abîme les blocs autour d'un point (repère global). Renvoie le nombre de blocs touchés.
 func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) -> int:
 	if restants == 0 or not boite_englobante().grow(rayon).has_point(centre):
 		return 0
 	var l := centre - global_position
 	var o := Vector3(l.x / T + (taille.x - 1) * 0.5, l.y / T - 0.5, l.z / T + (taille.z - 1) * 0.5)
 	var r := rayon / T + 0.5
-	var casses := 0
+	var touches := 0
 	for x in range(maxi(0, ceili(o.x - r)), mini(taille.x - 1, floori(o.x + r)) + 1):
 		for y in range(maxi(0, ceili(o.y - r)), mini(taille.y - 1, floori(o.y + r)) + 1):
 			for z in range(maxi(0, ceili(o.z - r)), mini(taille.z - 1, floori(o.z + r)) + 1):
@@ -228,15 +228,15 @@ func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) ->
 				var d := Vector3(x, y, z).distance_to(o)
 				if d > r:
 					continue
+				touches += 1
 				pv[i] -= degats * (1.0 - 0.5 * d / r)
 				if pv[i] <= 0.0:
 					_retire(i)
 					monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, XP[mats[i]])
-					casses += 1
 				else:
 					var usure := 1.0 - pv[i] / float(PV[mats[i]])
 					_multi[genres[i]].set_instance_color(_place[i], couleurs[i].darkened(usure * 0.5))
-	return casses
+	return touches
 
 
 func _retire(i: int) -> void:

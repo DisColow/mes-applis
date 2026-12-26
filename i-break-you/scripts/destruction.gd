@@ -224,6 +224,20 @@ func souffle(centre: Vector3, rayon: float, impulsion: Vector3) -> void:
 			_debris[i].linear_velocity += impulsion * randf_range(0.5, 1.1) + Vector3.UP * randf_range(2, 6)
 
 
+## Les débris filent vers la trompe et y disparaissent.
+func aspire(vers: Vector3, axe: Vector3, portee: float, dt: float) -> void:
+	for i in _debris.size():
+		if _ages[i] < 0.0:
+			continue
+		var d := vers - _debris[i].position
+		var l := d.length()
+		if l < 1.3:
+			_ages[i] = 7.0
+		elif l < portee and d.dot(axe) < 0.0:
+			_debris[i].sleeping = false
+			_debris[i].linear_velocity = _debris[i].linear_velocity.move_toward(d / l * 16.0, dt * 50.0)
+
+
 func ajoute_morceau(b: Batiment, indices: PackedInt32Array) -> void:
 	if indices.size() <= 3 or _nb_morceaux >= MORCEAUX_MAX:
 		var gain := 0
@@ -259,6 +273,8 @@ func _eclate(m: Morceau) -> void:
 		poussiere(bas - Vector3(r, 0, 0), r * 0.8, c)
 	# Ce qui tombe abîme ce qu'il y a dessous : les bâtiments peuvent se renverser en dominos.
 	monde.frappe_zone(bas, r, clampf(n * 0.12, 1.0, 16.0), Vector3.ZERO, false)
+	if monde.machine and monde.machine.active:
+		monde.machine.encaisse(bas, minf(r, 3.0), clampf(n * 0.12, 1.0, 10.0), Vector3.ZERO)
 	monde.secousse(bas, clampf(n * 0.006, 0.08, 1.0))
 	Jeu.son("boum" if n > 25 else "casse", clampf(n * 0.05 - 6.0, -6.0, 4.0))
 	m.queue_free()
