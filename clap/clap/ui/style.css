@@ -34,7 +34,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 button.primary:hover:not(:disabled) { background: #ffc857; border-color: #ffc857; }
 button.small { padding: 3px 9px; font-size: 12px; }
 button.icon { padding: 4px 9px; min-width: 32px; }
-select, input[type=number], input[type=text], textarea {
+select, input[type=number], input[type=text], input[type=date], input[type=time], textarea {
   background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px;
 }
 textarea { resize: vertical; width: 100%; min-height: 64px; user-select: text; }
@@ -428,3 +428,28 @@ body.mobile .help kbd, body.mobile .kbd-only { display: none; }
 [hidden] { display: none !important; }
 
 .bg-note { margin: 12px 0 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+/* Effet caméscope : aperçu (l'export fait le même rendu avec FFmpeg) */
+#camLayer { z-index: 2; display: none; pointer-events: none; overflow: hidden; container-type: size; }
+.stage.cam #camLayer { display: block; }
+.stage.cam video, .stage.cam #still, .stage.cam #ovLayer { filter: saturate(1.25) contrast(1.06) brightness(1.02) blur(var(--cam-blur, .5px)); }
+#camLayer .cam-lines { position: absolute; inset: 0;
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(100cqh / 180 * 1.5), rgba(0,0,0,var(--cam-line, .11)) calc(100cqh / 180 * 1.5) calc(100cqh / 180 * 2)),
+              radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.45) 100%); }
+#camLayer .cam-grain { position: absolute; inset: -50%; opacity: var(--cam-grain, .18); mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: camGrain .4s steps(4) infinite; }
+@keyframes camGrain { 0% { transform: translate(0, 0); } 25% { transform: translate(-7%, 5%); } 50% { transform: translate(6%, -4%); } 75% { transform: translate(-3%, -7%); } }
+#camLayer > div:not(.cam-lines):not(.cam-grain) { position: absolute; color: #fff; font-weight: 700; font-size: 5.5cqh; line-height: 1;
+  text-shadow: .08em .08em 0 rgba(0,0,0,.7); font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif; }
+#camLayer .cam-rec { left: 5.5cqh; top: 5.5cqh; display: flex; align-items: center; gap: .3em; }
+#camLayer .cam-rec i { width: .8em; height: .8em; border-radius: 50%; background: #eb1e1e; }
+#camLayer .cam-rec i.off { visibility: hidden; }
+#camLayer .cam-bat { right: 5.5cqh; top: 5.5cqh; width: 1.5em; height: .8em; margin-top: .1em; border: .09em solid #fff; display: flex; gap: .09em; padding: .12em;
+  box-sizing: border-box; box-shadow: .08em .08em 0 rgba(0,0,0,.5); }
+#camLayer .cam-bat::after { content: ""; position: absolute; right: -.27em; top: .2em; width: .18em; height: .4em; background: #fff; }
+#camLayer .cam-bat i { flex: 1; background: #fff; }
+#camLayer .cam-date { right: 5.5cqh; bottom: 5.5cqh; display: flex; flex-direction: column; align-items: flex-end; gap: .45em; }
+#camLayer.no-rec .cam-rec, #camLayer.no-rec .cam-bat, #camLayer.no-date .cam-date { display: none; }
+#bCam.on { border-color: var(--accent); color: var(--accent); }
+input[type=date], input[type=time] { color-scheme: dark; }

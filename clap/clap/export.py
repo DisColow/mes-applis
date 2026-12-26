@@ -304,6 +304,16 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
                      "normalize=0,alimiter=limit=0.97:level=false[aout]")
     else:
         graph.append("[abase]anull[aout]")
+    cam = cam_settings(project)
+    aout = "[aout]"
+    if cam and cam["son"]:
+        args += ["-f", "lavfi", "-t", _f(total + 1), "-i", f"anoisesrc=r={SR}:c=pink:a=0.012"]
+        graph.append(f"[{n_in}:a]aformat=sample_fmts=fltp:channel_layouts=stereo,highpass=f=300,lowpass=f=6000,"
+                     f"volume={0.15 + 0.25 * cam['usure']:.2f}[camhiss]")
+        n_in += 1
+        graph.append(f"[aout]{cam_audio_filter()}[acamf]")
+        graph.append("[acamf][camhiss]amix=inputs=2:duration=first:normalize=0[acam]")
+        aout = "[acam]"
 
     vout = "[vcat]"
     if want_video:
@@ -364,6 +374,14 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
             graph.append(f"{vout}[ov{j}]overlay=x={ox}:y={oy}:eof_action=pass:format=auto"
                          f":enable='between(t,{start:.3f},{start + length:.3f})'[vo{j}]")
             vout = f"[vo{j}]"
+        # Effet caméscope : sur toute l'image (superpositions comprises), sous les textes.
+        if cam:
+            graph.append(f"{vout}{cam_image_filter(cam, W, H)}[camv]")
+            extra, g, vout = cam_overlay(cam, "[camv]", W, H, default_font(), wd, n_in, fps, total)
+            if extra:
+                args += extra
+                n_in += 1
+            graph.extend(g)
         # « off » : texte lié à un moment de vidéo qui a été coupé du montage.
         texts = [t for t in project.get("texts", []) if str(t.get("text", "")).strip() and not t.get("off")]
         font = default_font()
@@ -412,7 +430,7 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
     else:
         args += ["-filter_complex", fc]
     if want_video:
-        args += ["-map", vout, "-map", "[aout]", "-t", _f(total), "-r", f"{fps:g}"]
+        args += ["-map", vout, "-map", aout, "-t", _f(total), "-r", f"{fps:g}"]
         if fmt == "webm":
             args += ["-c:v", "libvpx-vp9", "-crf", str(vp9_crf), "-b:v", "0", "-row-mt", "1",
                      "-deadline", "good", "-cpu-used", "4" if quality != "haute" else "2",
@@ -423,7 +441,7 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
             if fmt == "mp4":
                 args += ["-movflags", "+faststart"]
     else:
-        args += ["-map", "[aout]", "-t", _f(total), "-vn"]
+        args += ["-map", aout, "-t", _f(total), "-vn"]
         if fmt == "mp3":
             args += ["-c:a", "libmp3lame", "-b:a", "320k" if quality == "haute" else abr]
         elif fmt == "wav":
@@ -466,6 +484,119 @@ def fx_filter(fx, W: int, H: int, fps: float, length: float) -> str:
     if after:
         out += after + ","
     return out
+
+
+# --- Effet caméscope (tout le montage) ---------------------------------------------------------
+MOIS = ["JANV", "FÉVR", "MARS", "AVR", "MAI", "JUIN", "JUIL", "AOÛT", "SEPT", "OCT", "NOV", "DÉC"]
+
+
+def cam_settings(project: dict) -> dict | None:
+    """Réglages de l'effet caméscope, complétés par défaut ; None s'il est éteint."""
+    cam = project.get("cam")
+    if not isinstance(cam, dict) or not cam.get("on"):
+        return None
+    out = {"usure": 0.5, "rec": True, "date": True, "jour": "", "heure": "", "son": True}
+    out.update({k: v for k, v in cam.items() if v is not None})
+    out["usure"] = max(0.0, min(1.0, float(out["usure"])))
+    return out
+
+
+def cam_date_text(jour: str) -> str:
+    """« 2026-12-26 » → « 26 DÉC 2026 » (date du jour si vide ou illisible)."""
+    import datetime as _dt
+    try:
+        d = _dt.date.fromisoformat(str(jour))
+    except ValueError:
+        d = _dt.date.today()
+    return f"{d.day} {MOIS[d.month - 1]} {d.year}"
+
+
+def cam_start_seconds(heure: str) -> int:
+    """« 14:32 » → secondes depuis minuit (heure actuelle si vide ou illisible)."""
+    import datetime as _dt
+    try:
+        h, m = (int(x) for x in str(heure).split(":")[:2])
+        return (h % 24) * 3600 + (m % 60) * 60
+    except ValueError:
+        n = _dt.datetime.now()
+        return n.hour * 3600 + n.minute * 60
+
+
+def cam_image_filter(cam: dict, W: int, H: int) -> str:
+    """Image de cassette vidéo : moins nette, couleurs qui bavent, grain, lignes, vignette."""
+    s = cam["usure"]
+    small = max(160, int(W * (0.72 - 0.37 * s)) // 2 * 2)  # définition d'une cassette VHS
+    shift = max(1, round(W / 640 * (1.5 + 3 * s)))  # couleurs décalées vers la droite
+    line = max(2, round(H / 180))
+    return (f"scale={small}:-2:flags=bilinear,scale={W}:{H}:flags=bicubic,setsar=1,"
+            f"chromashift=cbh={shift}:crh=-{shift}:edge=smear,"
+            f"eq=saturation={1.18 + 0.15 * s:.2f}:contrast=1.06:brightness=0.015:gamma_b=0.94,"
+            f"colorbalance=rs=0.03:bs=-0.02:rh=0.02,"
+            f"noise=c0s={round(5 + 13 * s)}:c0f=t:c1s={round(3 + 8 * s)}:c1f=t,"
+            f"drawgrid=w=iw:h={line}:t=1:c=black@{0.06 + 0.10 * s:.2f},"
+            f"vignette=angle=PI/5")
+
+
+def cam_overlay(cam: dict, vin: str, W: int, H: int, font: str | None, wd: Path, n_in: int,
+                fps: float, total: float) -> tuple[list[str], list[str], str]:
+    """Habillage du caméscope : « ● REC » qui clignote, batterie, heure qui tourne et date.
+
+    Renvoie (entrées FFmpeg en plus, morceaux du graphe, sortie)."""
+    args: list[str] = []
+    graph: list[str] = []
+    m = round(H * 0.055)  # marge
+    size = max(10, round(H * 0.055))
+    sh = max(1, size // 14)
+    out = vin
+    if cam["rec"]:
+        # Point rouge rond, dessiné (pas de police nécessaire), clignotant une seconde sur deux.
+        d = max(8, round(size * 0.8)) // 2 * 2
+        r = d / 2
+        args += ["-f", "lavfi", "-t", _f(total + 1), "-i", f"color=c=black@0:s={d}x{d}:r={fps:g},format=rgba"]
+        graph.append(f"[{n_in}:v]geq=r=235:g=30:b=30:a='if(lte(hypot(X-{r - 0.5:.1f},Y-{r - 0.5:.1f}),{r - 0.6:.1f}),255,0)'[camdot]")
+        graph.append(f"{out}[camdot]overlay=x={m}:y={m + round((size - d) / 2)}:shortest=0:eof_action=pass"
+                     f":enable='lt(mod(t,1),0.6)'[camr]")
+        out = "[camr]"
+        # Batterie en haut à droite : contour, borne et trois barres.
+        bw, bh = round(size * 1.5), round(size * 0.8)
+        bx, by = W - m - bw, m + round((size - bh) / 2)
+        t = max(2, round(bh / 9))
+        bars = []
+        for k in range(3):
+            gap = t * 2
+            cw = (bw - 2 * gap - 2 * t) // 3
+            bars.append(f"drawbox=x={bx + gap + k * (cw + t)}:y={by + gap}:w={cw}:h={bh - 2 * gap}:color=white@0.95:t=fill")
+        graph.append(f"{out}drawbox=x={bx}:y={by}:w={bw}:h={bh}:color=white@0.95:t={t},"
+                     f"drawbox=x={bx + bw}:y={by + bh // 4}:w={t * 2}:h={bh // 2}:color=white@0.95:t=fill,"
+                     + ",".join(bars) + "[camb]")
+        out = "[camb]"
+    if font:
+        chain = []
+        common = (f"fontfile={_esc_path(font)}:fontsize={size}:fontcolor=white"
+                  f":shadowcolor=black@0.7:shadowx={sh}:shadowy={sh}")
+        if cam["rec"]:
+            tf = wd / "cam_rec.txt"
+            tf.write_text("REC", encoding="utf-8")
+            chain.append(f"drawtext={common}:textfile={_esc_path(str(tf))}:expansion=none"
+                         f":x={m + round(size * 1.1)}:y={m}")
+        if cam["date"]:
+            tf = wd / "cam_date.txt"
+            tf.write_text(cam_date_text(cam["jour"]), encoding="utf-8")
+            chain.append(f"drawtext={common}:textfile={_esc_path(str(tf))}:expansion=none"
+                         f":x=w-tw-{m}:y=h-th-{m}")
+            tf = wd / "cam_heure.txt"  # l'heure avance pendant la vidéo
+            tf.write_text(f"%{{pts:gmtime:{cam_start_seconds(cam['heure'])}:%H\\:%M\\:%S}}", encoding="utf-8")
+            chain.append(f"drawtext={common}:textfile={_esc_path(str(tf))}"
+                         f":x=w-tw-{m}:y=h-{m + round(size * 2.2)}")
+        if chain:
+            graph.append(out + ",".join(chain) + "[camt]")
+            out = "[camt]"
+    return args, graph, out
+
+
+def cam_audio_filter() -> str:
+    """Son de caméscope : micro intégré (graves et aigus coupés) et léger souffle de bande."""
+    return "highpass=f=140,lowpass=f=7000,acompressor=threshold=0.2:ratio=3:attack=10:release=200"
 
 
 # --- Anonymisation : voix robot et flou des visages ---------------------------------------------

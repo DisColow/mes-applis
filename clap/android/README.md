@@ -59,9 +59,9 @@ tes projets et réglages sont gardés.
 |---|---|---|
 | **Sous-titres automatiques** : cinq styles, dont **TikTok** | **On peut quitter Clap** pendant le travail | **La progression dans les notifications** (ici deux travaux en même temps, capture de l'émulateur de la CI) |
 
-| ![Mode fun](docs/fun.png) | ![Sur l'émulateur](docs/emulateur.png) |
-|---|---|
-| **Mode fun** : 6 genres, voix au choix | **Premier lancement**, capture de l'APK sur l'émulateur Android 14 de la CI |
+| ![Mode fun](docs/fun.png) | ![Effet caméscope](docs/camescope.png) | ![Sur l'émulateur](docs/emulateur.png) |
+|---|---|---|
+| **Mode fun** : 6 genres, voix au choix | **📼 Effet caméscope** : REC, date et heure, image de cassette | **Premier lancement**, capture de l'APK sur l'émulateur Android 14 de la CI |
 
 - **Travaux en arrière-plan** : pendant les sous-titres, le mode fun, un export, la recherche
   des visages ou le détourage, on peut **quitter Clap** et utiliser son téléphone. La progression
@@ -74,6 +74,9 @@ tes projets et réglages sont gardés.
   en jaune. Le modèle est téléchargé
   une seule fois (« Rapide » 82 Mo, choisi par défaut sur téléphone ; « Précis » 264 Mo, environ 3 fois plus lent).
   Compter environ le temps de la vidéo sur un téléphone récent avec le modèle rapide.
+- **📼 Effet caméscope** (bouton dans la barre au-dessus de la frise, la faire glisser) : tout le
+  montage prend l'allure d'une vieille cassette vidéo, avec « ● REC », batterie, date et heure
+  au choix, usure réglable et son étouffé. Les textes et sous-titres restent nets.
 - **Flouter des visages / 🎯 Suivre le visage** : le petit détecteur de visages (YuNet, 230 Ko)
   est téléchargé à la première utilisation, l'analyse se fait sur le téléphone.
 - **Retirer le fond (IA)** des superpositions : U²-Net (4,6 Mo), aussi sur le téléphone.

@@ -1159,8 +1159,56 @@ function seek(t) {
   } else showFrame(S.t, true);
   updatePlayhead(true);
 }
+// --- Effet caméscope (tout le montage ; même rendu qu'export.cam_*) -----------------------------
+const MOIS = ["JANV", "FÉVR", "MARS", "AVR", "MAI", "JUIN", "JUIL", "AOÛT", "SEPT", "OCT", "NOV", "DÉC"];
+const pad2 = (n) => String(n).padStart(2, "0");
+function camDefaults() {
+  const d = new Date();
+  return { on: true, usure: 0.5, rec: true, date: true, son: true,
+    jour: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, heure: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
+}
+function openCam() {
+  const c = S.P.cam || camDefaults();
+  $("#camOn").checked = !!(S.P.cam ? S.P.cam.on : true);
+  $("#camUsure").value = Math.round((c.usure ?? 0.5) * 100);
+  $("#camRec").checked = c.rec !== false; $("#camDate").checked = c.date !== false; $("#camSon").checked = c.son !== false;
+  $("#camJour").value = c.jour || camDefaults().jour; $("#camHeure").value = c.heure || camDefaults().heure;
+  $("#camDlg").hidden = false;
+  if (!S.P.cam) camFromDialog();  // ouvrir la fenêtre allume l'effet : on voit tout de suite le résultat
+}
+function camFromDialog(e) {
+  checkpoint(e && e.target.id === "camUsure" ? "camUsure" : "cam");
+  S.P.cam = { on: $("#camOn").checked, usure: +$("#camUsure").value / 100, rec: $("#camRec").checked,
+    date: $("#camDate").checked, son: $("#camSon").checked, jour: $("#camJour").value, heure: $("#camHeure").value };
+  $("#camUsure").disabled = $("#camRec").disabled = $("#camDate").disabled = $("#camSon").disabled = !S.P.cam.on;
+  $("#camJour").disabled = $("#camHeure").disabled = !S.P.cam.on || !S.P.cam.date;
+  softChange();
+  $("#bCam").classList.toggle("on", S.P.cam.on);
+}
+function renderCam() {
+  const c = S.P.cam && S.P.cam.on ? S.P.cam : null;
+  const st = $("#stage"), lay = $("#camLayer");
+  st.classList.toggle("cam", !!c);
+  $("#bCam").classList.toggle("on", !!c);
+  if (!c) return;
+  const u = c.usure ?? 0.5;
+  st.style.setProperty("--cam-blur", (st.clientWidth / 1280 * (0.4 + 1.1 * u)).toFixed(2) + "px");
+  st.style.setProperty("--cam-line", (0.06 + 0.10 * u).toFixed(2));
+  st.style.setProperty("--cam-grain", (0.10 + 0.25 * u).toFixed(2));
+  lay.classList.toggle("no-rec", c.rec === false);
+  lay.classList.toggle("no-date", c.date === false);
+  lay.querySelector(".cam-rec i").classList.toggle("off", (S.t % 1) >= 0.6);
+  let d = new Date(c.jour + "T00:00:00");
+  if (isNaN(d)) d = new Date();
+  lay.querySelector(".cam-d").textContent = `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}`;
+  const [h, m] = (c.heure || "").split(":").map(Number);
+  const now = new Date();
+  const sec = ((isNaN(h) ? now.getHours() : h) * 3600 + (isNaN(m) ? now.getMinutes() : m) * 60 + Math.floor(S.t)) % 86400;
+  lay.querySelector(".cam-h").textContent = `${pad2(Math.floor(sec / 3600))}:${pad2(Math.floor(sec / 60) % 60)}:${pad2(sec % 60)}`;
+}
 function renderTexts() {
   renderBlur();
+  renderCam();
   renderOverlays();
   const layer = $("#textLayer");
   layer.innerHTML = "";
@@ -2569,8 +2617,8 @@ function closeSheets() {
 window.clapBack = () => {
   const modal = [...document.querySelectorAll(".modal")].find((m) => !m.hidden);
   if (modal) {
-    const close = modal.querySelector("#exCancel, #exClose, #subsClose, #facesCancel, #cvCancel, #funClose");
-    const visible = [...modal.querySelectorAll("#exCancel, #exClose, #subsClose, #facesCancel, #cvCancel, #funClose")].find((b) => b.offsetParent);
+    const close = modal.querySelector("#exCancel, #exClose, #subsClose, #facesCancel, #cvCancel, #funClose, #camClose");
+    const visible = [...modal.querySelectorAll("#exCancel, #exClose, #subsClose, #facesCancel, #cvCancel, #funClose, #camClose")].find((b) => b.offsetParent);
     if (visible || close) { (visible || close).click(); return true; }
     return true;  // export ou analyse en cours : on reste
   }
@@ -2668,6 +2716,10 @@ function bind() {
   }
   $("#subsGo").onclick = startSubs;
   $("#subsClose").onclick = () => ($("#subsDlg").hidden = true);
+  $("#bCam").onclick = openCam;
+  $("#camClose").onclick = () => ($("#camDlg").hidden = true);
+  for (const id of ["camOn", "camRec", "camDate", "camSon", "camJour", "camHeure"]) $("#" + id).onchange = camFromDialog;
+  $("#camUsure").oninput = camFromDialog;
   $("#subsStop").onclick = () => api.subtitles_cancel();
   $("#subsRestyle").onclick = restyleSubs;
   $("#zoom").oninput = (e) => setZoom(+e.target.value);

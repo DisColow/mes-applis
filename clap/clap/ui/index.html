@@ -45,6 +45,9 @@
       <img id="still" alt="">
       <div class="overlay" id="blurLayer"></div>
       <div class="overlay" id="ovLayer"></div>
+      <div class="overlay" id="camLayer"><div class="cam-lines"></div><div class="cam-grain"></div>
+        <div class="cam-rec"><i></i>REC</div><div class="cam-bat"><i></i><i></i><i></i></div>
+        <div class="cam-date"><span class="cam-h"></span><span class="cam-d"></span></div></div>
       <div class="overlay" id="textLayer"></div>
       <div class="stage-msg" id="stageMsg"></div>
     </div>
@@ -70,6 +73,7 @@
     <button id="bText" title="Ajouter un texte à la tête de lecture (T)">T Texte</button>
     <button id="bSubs" title="Créer automatiquement les sous-titres avec Whisper">💬 Sous-titres auto</button>
     <button id="bFun" title="Mode fun : faux reportage de faits divers sur la vidéo sélectionnée">🎬 Mode fun</button>
+    <button id="bCam" title="Effet caméscope : image de cassette vidéo, ● REC, date et heure">📼 Caméscope</button>
     <span class="sep"></span>
     <label class="zoom">Zoom <input type="range" id="zoom" min="0" max="100" value="40"></label>
     <button id="bWaves" class="toggle" title="Afficher ou masquer le son des vidéos dans la frise">〰 Son des vidéos</button>
@@ -190,6 +194,25 @@
       <p class="muted" id="subsRunText"></p>
       <div class="actions"><button id="subsStop">Annuler</button></div>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="camDlg" hidden>
+  <div class="card wide">
+    <h2>📼 Effet caméscope</h2>
+    <p class="muted intro">Tout le montage prend l'allure d'une vieille cassette vidéo de famille.
+      Les textes et sous-titres restent nets par-dessus.</p>
+    <div class="form">
+      <div class="frow"><span>Effet</span><label class="check"><input type="checkbox" id="camOn"> Activer l'effet caméscope</label></div>
+      <label>Usure de la cassette <input type="range" id="camUsure" min="0" max="100" step="5"></label>
+      <div class="frow"><span>Affichage</span><label class="check"><input type="checkbox" id="camRec"> « ● REC » qui clignote et batterie</label></div>
+      <div class="frow"><span>Date et heure</span><span class="row"><label class="check"><input type="checkbox" id="camDate"> Afficher</label>
+        <input type="date" id="camJour" title="Date affichée (une vieille date, c'est plus drôle)">
+        <input type="time" id="camHeure" title="Heure au début de la vidéo : elle avance ensuite seconde par seconde"></span></div>
+      <div class="frow"><span>Son</span><label class="check"><input type="checkbox" id="camSon"> Son de caméscope (étouffé, léger souffle)</label></div>
+    </div>
+    <p class="muted">Astuce : mets une date des années 90 pour un vrai souvenir de vacances.</p>
+    <div class="actions"><button class="primary" id="camClose">OK</button></div>
   </div>
 </div>
 

@@ -216,3 +216,42 @@ def test_interligne_comme_dans_l_apercu(samples, tmp_path):
     assert len(starts) == 2, starts
     size = 72  # 10 % de 720
     assert starts[1] - starts[0] == pytest.approx(1.2 * size, abs=4)
+
+
+def test_reglages_camescope():
+    assert export.cam_settings({}) is None
+    assert export.cam_settings({"cam": {"on": False}}) is None
+    c = export.cam_settings({"cam": {"on": True, "usure": 7}})
+    assert c["usure"] == 1.0 and c["rec"] and c["date"] and c["son"]
+    assert export.cam_date_text("1996-08-14") == "14 AOÛT 1996"
+    assert export.cam_start_seconds("15:42") == 15 * 3600 + 42 * 60
+
+
+@needs_ffmpeg
+def test_effet_camescope(samples, tmp_path):
+    """Effet caméscope : point REC rouge qui clignote, heure qui avance, son étouffé avec souffle."""
+    import subprocess
+    noir = tmp_path / "gris.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=640x360", "-frames:v", "1", str(noir)], check=True)
+    p = project.empty()
+    p["media"] = [media.probe(str(noir))]
+    p["clips"] = [{"id": "1", "media": p["media"][0]["id"], "in": 0, "out": 3}]
+    p["cam"] = {"on": True, "jour": "1996-08-14", "heure": "15:42", "usure": 0.5}
+    out = tmp_path / "cam.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert abs(duration_of(out) - 3) < 0.2
+    assert any(s[0] == "audio" for s in streams_of(out))
+
+    def pixel(t):  # couleur au centre du point REC (marge 5,5 % de la hauteur)
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(out), "-frames:v", "1",
+                              "-vf", "crop=4:4:30:28", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        return raw[0], raw[1], raw[2]
+    r1, g1, _ = pixel(0.2)   # point allumé
+    r2, g2, _ = pixel(0.8)   # point éteint
+    assert r1 > 150 and g1 < 110, (r1, g1)
+    assert r2 < 170 and abs(r2 - g2) < 40, (r2, g2)
+    heure = (tmp_path / "w" / "cam_heure.txt").read_text(encoding="utf-8")
+    assert heure == "%{pts:gmtime:56520:%H\\:%M\\:%S}"
