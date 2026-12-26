@@ -38,6 +38,7 @@ var bulles := 0
 var fini := false
 var en_jeu := false
 var machine: Machine
+var visee := Visee.new(self)
 var rencontre := false  ## Partie lancée directement sur la machine, depuis le menu.
 var cible: Node3D  ## Prochain bâtiment ou machine à abattre (null tant qu'il faut juste devenir costaud).
 var _antennes: Array[Batiment] = []

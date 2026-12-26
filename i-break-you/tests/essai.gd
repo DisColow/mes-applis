@@ -57,6 +57,9 @@ func monde() -> Monde:
 func logique() -> void:
 	var m := monde()
 	m.sans_arret = true
+	# La machine a ses propres essais : ici, réveillée par le voisinage, elle cognerait le héros en pleine charge.
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
 	var total := 0
 	var gains := {}
 	for b in m.batiments:
@@ -442,7 +445,7 @@ func _robot_machine(i: int) -> void:
 	if x.etat != Machine.Etat.NOYAU:
 		var mieux := 1e9
 		for p in x.parties:
-			if p.perdue:
+			if p.perdue or (m.visee.active and p != m.visee.piece):
 				continue
 			var d := p.centre_global().distance_to(h.position) - (6.0 if p.descellee else 0.0)
 			if d < mieux:
@@ -451,7 +454,8 @@ func _robot_machine(i: int) -> void:
 				portee = 2.4
 	var v := but - h.position
 	v.y = 0
-	m.camera.lacet = 0.0
+	if not m.visee.active:
+		m.camera.lacet = 0.0
 	# La pièce est de l'autre côté : il fait le tour au lieu de foncer dans la carrosserie.
 	var vers := x.position - h.position
 	vers.y = 0
@@ -459,8 +463,69 @@ func _robot_machine(i: int) -> void:
 	if x.etat != Machine.Etat.NOYAU and v.length() > 2.6 and vers.dot(v) > 0.0 and v.length() > vers.length() + 0.6 and absf(travers) < 2.6:
 		v = vers.normalized().rotated(Vector3.UP, (1.5 if vers.length() < 4.5 else 0.7)) * 5.0
 	var u := v.normalized()
-	h.entree = Vector2(u.x, u.z) if v.length() > portee else Vector2(u.x, u.z) * 0.13
+	h.entree = (Vector2(u.x, u.z) if v.length() > portee else Vector2(u.x, u.z) * 0.13).rotated(m.camera.lacet)
 	h.bouton_frappe = i % 24 < 4
+
+
+## Touche l'écran comme le ferait un doigt.
+func doigt(pos: Vector2, index := 5) -> void:
+	for appuie: bool in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.index = index
+		e.position = pos
+		e.pressed = appuie
+		principal.interface._input(e)
+		await images(2)
+
+
+func _essai_verrou() -> void:
+	var ecran: Interface = principal.interface
+	ecran._lance(0)
+	await images(60)
+	var m := monde()
+	var x := m.machine
+	var h := m.heros
+	await doigt(ecran._pos_piece("queue"))
+	verifie(not m.visee.active, "pas de verrou tant que la machine dort")
+	h.position = Vector3(0, 0.1, -50)
+	x.position = Vector3(0, 0, -60)
+	x.reveille()
+	x._sonne(60.0)
+	await images(5)
+	for p in x.parties:
+		await doigt(ecran._pos_piece(p.cle))
+		verifie(m.visee.piece == p and ecran._doigt_manche == -1, "toucher l'icône verrouille : %s" % p.titre)
+	# Le manche marche toujours pendant qu'un autre doigt choisit une pièce.
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.position = Vector2(165, 570)
+	e.pressed = true
+	ecran._input(e)
+	await doigt(ecran._pos_piece("patte_g"), 1)
+	verifie(ecran._doigt_manche == 0 and m.visee.piece == x.partie("patte_g"), "changer de pièce ne lâche pas le manche")
+	ecran._relache()
+	# Entre deux pièces, le coup va à celle qui est verrouillée.
+	m.visee.verrouille(x.partie("cuve"))
+	var g := x.partie("patte_g")
+	var c := x.partie("cuve")
+	h.position = Vector3(g.centre_global().x * 1.9, 0.1, x.position.z)
+	await images(70)
+	var d := x.position - h.position
+	verifie(absf(angle_difference(m.camera.lacet, atan2(-d.x, -d.z))) < 0.35, "la caméra suit la pièce verrouillée")
+	var avant_c := c.pv
+	var avant_g := g.pv
+	h.bouton_frappe = true
+	await images(4)
+	h.bouton_frappe = false
+	await images(30)
+	verifie(c.pv < avant_c and g.pv == avant_g, "le coup touche la pièce verrouillée, pas sa voisine")
+	x._separe(c).queue_free()
+	await images(3)
+	verifie(m.visee.active and m.visee.piece != c, "pièce arrachée : le verrou passe à une autre")
+	await doigt(ecran._pos_piece(m.visee.piece.cle))
+	verifie(not m.visee.active, "retoucher l'icône lâche le verrou")
+	await doigt(ecran._pos_piece("cuve"))
+	verifie(not m.visee.active, "une pièce déjà partie ne se verrouille pas")
 
 
 func machine() -> void:
@@ -469,6 +534,11 @@ func machine() -> void:
 	verifie(x.parties.size() == 5, "cinq pièces à arracher")
 	verifie(Machine.Etat.ASPIRE in x.attaques(10, 1) and Machine.Etat.CHARGE in x.attaques(10, 1) and Machine.Etat.TIRE in x.attaques(10, 1), "entière : elle aspire, charge et tire")
 	verifie(x.attaques(4, -1) == ([Machine.Etat.BALAIE] as Array[Machine.Etat]), "entière : elle balaie derrière elle")
+	await _essai_verrou()
+	await principal._recommencer()
+	await images(5)
+	m = monde()
+	x = m.machine
 	var v0 := x.vitesse()
 	var r0 := x.rotation_max()
 	x._separe(x.partie("trompe")).queue_free()
@@ -507,6 +577,10 @@ func machine() -> void:
 		while not x.vaincue and i < 60 * 300:
 			i += 1
 			_robot_machine(i)
+			# Un combat sur deux se joue verrouillé, une pièce après l'autre dans l'ordre inverse.
+			if tirage % 2 and x.active and x.restantes() > 0 and not m.visee.active:
+				var dernieres := x.parties.filter(func(p: Machine.Partie) -> bool: return not p.perdue)
+				m.visee.verrouille(dernieres[-1])
 			vus[Machine.Etat.keys()[x.etat]] = true
 			if m.heros.sieste > 0.0 and not dort:
 				siestes += 1
@@ -559,7 +633,11 @@ func captures_machine() -> void:
 	await images(220)
 	cadre.call(Vector3(-1, 0.1, -50), 0.45)
 	await images(20)
+	x._cap = PI - 0.9
+	m.visee.verrouille(x.partie("cuve"))
+	await images(30)
 	await photo("machine")
+	await images(1)
 	x.set_physics_process(true)
 	x._cap = PI
 	x._prepare(Machine.Etat.ASPIRE)
@@ -567,6 +645,10 @@ func captures_machine() -> void:
 	await images(62)
 	await photo("machine-aspire")
 	x._sonne(20.0)
+	m.visee.verrouille(x.partie("patte_g"))
+	x.partie("patte_g").pv = 0.0
+	x.partie("cuve").pv *= 0.6
+	x.partie("trompe").pv *= 0.35
 	x._descelle(x.partie("patte_g"))
 	x._cap = PI
 	cadre.call(x.partie("patte_g").centre_global() * Vector3(1, 0, 1) + Vector3(3.0, 0.1, 1.0), 0.6)

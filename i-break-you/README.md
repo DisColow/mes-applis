@@ -120,7 +120,14 @@ pièce par pièce, dans l'ordre qu'on veut. Le bouton **Démonter le Tamanorme**
 | **Ce qu'il y avait dedans** | **Fin du combat** |
 | ![Noyau](docs/machine-noyau.png) | ![Démonté](docs/machine-fin.png) |
 
-1. Taper une pièce jusqu'à ce qu'elle brille et branle (les jauges en haut montrent l'usure).
+**Verrouiller une pièce.** Pendant le combat, cinq icônes à gauche de l'écran, disposées comme son corps,
+montrent chaque pièce et sa vie (l'anneau autour). Toucher une icône verrouille la pièce : la caméra la
+garde en vue, le héros tourne autour en lui faisant face, et ses coups comme ses lancers partent vers elle.
+Toucher une autre icône change de cible, retoucher la même lâche le verrou. Quand une pièce est arrachée, le
+verrou passe à la plus proche. Le verrou reste facultatif : sans lui, les coups vont à la pièce la plus
+proche. Au clavier : A et F pour changer de pièce, V pour lâcher.
+
+1. Taper une pièce jusqu'à ce qu'elle brille et branle : son icône devient jaune.
 2. S'approcher et appuyer sur **ARRACHER**.
 3. Appuyer sur **LANCER** pour la lui renvoyer : ça abîme une autre pièce, et ça l'assomme s'il ne l'a pas été juste avant.
 
@@ -212,6 +219,7 @@ code : aucun modèle 3D importé.
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
+| `visee.gd` | le verrouillage d'une pièce |
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |

@@ -5,3 +5,5 @@
 **Améliorations** : boulons dorés et défis donnent des points pour le moteur, les ressorts, l'accroche et le turbo.
 
 **Plus de débris** : 400 à la fois en réglage normal (140 avant), d'après les mesures sur un Poco F7.
+
+**Verrouillage des pièces du Tamanorme** : pendant le combat, cinq icônes à gauche montrent chaque pièce avec sa vie. Toucher une icône verrouille la pièce : la caméra, les coups et les lancers la suivent. Toucher une autre icône change de cible, retoucher la même lâche le verrou.

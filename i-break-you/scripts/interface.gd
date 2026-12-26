@@ -29,6 +29,7 @@ var _message_en_cours := false
 var _doigt_manche := -1
 var _doigt_vue := -1
 var _doigt_frappe := -1
+var _bat_visee := 0.0
 var _doigt_saut := -1
 var _doigt_turbo := -1
 var _bascule := 0.0  ## Passage des boutons de marche à ceux de la planche, de 0 à 1.
@@ -529,6 +530,7 @@ var _choc_piece := {}
 
 
 func _sur_machine() -> void:
+	_sur_message("Touche une icône à gauche pour verrouiller une pièce.")
 	_montre_banniere("LE TAMANORME", "Aspirateur municipal, 14 tonnes\n« Objet non conforme. Le slip aussi. »", 2.4)
 
 
@@ -604,6 +606,12 @@ func _pos_saut() -> Vector2:
 ## Les pouvoirs sont en arc au-dessus du gros bouton, sous le pouce.
 func _pos_pouvoir(p: int) -> Vector2:
 	return _pos_frappe() + [Vector2(-172, -62), Vector2(-120, -152), Vector2(-24, -190), Vector2(76, -166)][p]
+
+
+## Icônes des pièces, disposées comme la machine vue de dessus, au-dessus du manche.
+func _pos_piece(cle: String) -> Vector2:
+	return Vector2(148, 250) + {"trompe": Vector2(0, -84), "patte_g": Vector2(-86, 0), "cuve": Vector2.ZERO,
+		"patte_d": Vector2(86, 0), "queue": Vector2(0, 84)}[cle]
 
 
 func _pos_planche() -> Vector2:
@@ -688,6 +696,8 @@ func _input(e: InputEvent) -> void:
 			monde.heros.planche.veut_turbo = true
 		elif _touche_pouvoir(p):
 			pass
+		elif _touche_piece(p):
+			pass
 		elif p.x < _hud.size.x * 0.45:
 			_doigt_manche = e.index
 			_centre_manche = p
@@ -723,9 +733,31 @@ func _input(e: InputEvent) -> void:
 			KEY_1, KEY_2, KEY_3, KEY_4:
 				if e.pressed:
 					_lance_pouvoir(e.physical_keycode - KEY_1)
+			KEY_V:
+				if e.pressed:
+					monde.visee.lache()
+			KEY_Q, KEY_F:
+				if e.pressed and monde.visee.suivante(-1 if e.physical_keycode == KEY_Q else 1):
+					_bat_visee = 1.0
 			KEY_ESCAPE:
 				if e.pressed:
 					pause()
+
+
+## Toucher l'icône d'une pièce la verrouille, ou la lâche si elle l'était déjà.
+func _touche_piece(pos: Vector2) -> bool:
+	var m := monde.machine
+	if not m.active or m.etat >= Machine.Etat.AGONIE:
+		return false
+	for p in m.parties:
+		if pos.distance_to(_pos_piece(p.cle)) < 43.0:
+			if p.perdue or not monde.visee.bascule(p):
+				_choc_piece[p.titre] = 0.4
+			else:
+				_bat_visee = 1.0
+				_choc_piece[p.titre] = 1.0
+			return true
+	return false
 
 
 func _touche_pouvoir(pos: Vector2) -> bool:
@@ -854,32 +886,86 @@ func _dessine() -> void:
 			_dessine_pouvoir(p)
 	_dessine_planche()
 	_fleche_cible()
+	_dessine_visee()
 	if monde.machine.active:
 		_etat_machine()
 
 
-## Une pastille par pièce : jauge d'usure, « ! » quand elle branle, barrée quand elle est partie.
+## Une icône par pièce, avec sa vie autour. Elle bat quand la pièce branle, et finit barrée.
 func _etat_machine() -> void:
 	var m := monde.machine
-	var larg := 132.0
-	var x0 := _hud.size.x / 2 - larg * 2.5
-	for i in m.parties.size():
-		var p := m.parties[i]
-		var c := Vector2(x0 + larg * (i + 0.5), 76)
+	if m.etat >= Machine.Etat.AGONIE:
+		return
+	for a: String in ["trompe", "patte_g", "patte_d", "queue"]:  # Le corps relie les pièces.
+		_hud.draw_line(_pos_piece("cuve"), _pos_piece(a), Color(ENCRE, 0.45), 20, true)
+	for p in m.parties:
+		var c := _pos_piece(p.cle)
 		var choc: float = _choc_piece.get(p.titre, 0.0)
-		_choc_piece[p.titre] = maxf(0.0, choc - get_process_delta_time() * 2.5)
-		var r := Rect2(c + Vector2(-52, 12 - 8 * choc), Vector2(104, 10))
+		_choc_piece[p.titre] = maxf(0.0, choc - get_process_delta_time() * 3.0)
+		var visee := monde.visee.active and p == monde.visee.piece
+		var bat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.014)
+		var r := 30.0 + 7.0 * choc + (3.0 * bat if p.descellee else 0.0)
 		if p.perdue:
-			_jauge(r, 0.0, ROUGE)
-			_mot(c + Vector2(0, -2 - 8 * choc), p.titre, 17, Color(0.62, 0.6, 0.66))
-			_hud.draw_line(c + Vector2(-50, -2), c + Vector2(50, -2), ROUGE, 4, true)
-		elif p.descellee:
-			var bat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.014)
-			_jauge(r, 1.0, JAUNE.lerp(CREME, bat))
-			_mot(c + Vector2(0, -2), p.titre + " !", 18, JAUNE)
-		else:
-			_jauge(r, clampf(p.pv / p.pv_max, 0.0, 1.0), Color(0.98, 0.6, 0.25))
-			_mot(c + Vector2(0, -2), p.titre, 17, CREME)
+			_hud.draw_circle(c, r + 3, Color(ENCRE, 0.5), true, -1, true)
+			_icone_piece(p.cle, c, r / 30.0, Color(0.55, 0.53, 0.6, 0.6))
+			for s: float in [-1.0, 1.0]:
+				_hud.draw_line(c + Vector2(-17, -17 * s), c + Vector2(17, 17 * s), Color(ROUGE, 0.9), 6, true)
+			continue
+		if visee:
+			_hud.draw_circle(c, r + 13, ENCRE, true, -1, true)
+			_hud.draw_circle(c, r + 10, CREME, true, -1, true)
+		_hud.draw_circle(c, r + 7, ENCRE, true, -1, true)
+		_hud.draw_circle(c, r, JAUNE.lerp(CREME, bat) if p.descellee else (Color(0.98, 0.6, 0.25) if visee else Color(0.42, 0.48, 0.64)), true, -1, true)
+		var vie := clampf(p.pv / p.pv_max, 0.0, 1.0)
+		if vie > 0.0:
+			_hud.draw_arc(c, r + 3, -PI / 2, -PI / 2 + TAU * vie, 40, ROUGE.lerp(Color(0.5, 0.85, 0.4), vie), 6, true)
+		_icone_piece(p.cle, c, r / 30.0, ENCRE if p.descellee or visee else CREME)
+
+
+## Pictogrammes dessinés à la main, dans un cercle de 30 de rayon.
+func _icone_piece(cle: String, c: Vector2, e: float, coul: Color) -> void:
+	var pts := func(l: Array) -> PackedVector2Array:
+		var r := PackedVector2Array()
+		for v: Vector2 in l:
+			r.append(c + v * e)
+		return r
+	match cle:
+		"trompe":
+			_hud.draw_polyline(pts.call([Vector2(-13, -14), Vector2(-2, -13), Vector2(6, -6), Vector2(8, 5)]), coul, 9 * e, true)
+			_hud.draw_colored_polygon(pts.call([Vector2(3, 5), Vector2(13, 5), Vector2(19, 16), Vector2(-4, 16)]), coul)
+		"queue":
+			_hud.draw_line(c + Vector2(0, -18) * e, c + Vector2(0, -4) * e, coul, 5 * e, true)
+			for k in 3:
+				var y := -5.0 + k * 7.0
+				_hud.draw_colored_polygon(pts.call([Vector2(0, y - 6), Vector2(13 - k * 2, y + 7), Vector2(-13 + k * 2, y + 7)]), coul)
+		"cuve":
+			_hud.draw_colored_polygon(pts.call([Vector2(-12, -8), Vector2(12, -8), Vector2(14, 0), Vector2(12, 15), Vector2(-12, 15), Vector2(-14, 0)]), coul)
+			_hud.draw_colored_polygon(pts.call([Vector2(-5, -9), Vector2(-8, -18), Vector2(8, -18), Vector2(5, -9)]), coul)
+			_hud.draw_line(c + Vector2(-13, 4) * e, c + Vector2(13, 4) * e, Color(ENCRE if coul != ENCRE else CREME, coul.a), 3 * e, true)
+		_:
+			var s := -1.0 if cle == "patte_g" else 1.0
+			_hud.draw_colored_polygon(pts.call([Vector2(-6, -18), Vector2(6, -18), Vector2(8, 0), Vector2(11, 7), Vector2(-11, 7), Vector2(-8, 0)]), coul)
+			for x: float in [-8.0, 0.0, 8.0]:
+				_hud.draw_colored_polygon(pts.call([Vector2(x - 3.5, 8), Vector2(x + 3.5, 8), Vector2(x + 2.5 * s, 18)]), coul)
+
+
+## Repère autour de la pièce verrouillée.
+func _dessine_visee() -> void:
+	var v := monde.visee
+	_bat_visee = maxf(0.0, _bat_visee - get_process_delta_time() * 4.0)
+	var cam := monde.camera
+	if not v.active or cam.is_position_behind(v.point()) or monde.machine.etat == Machine.Etat.AGONIE:
+		return
+	var c := cam.unproject_position(v.point())
+	var r := clampf(420.0 / maxf(2.0, cam.position.distance_to(v.point())), 34.0, 74.0) * (1.0 + 0.9 * _bat_visee)
+	var tour := Time.get_ticks_msec() * 0.0012 + _bat_visee * 1.5
+	var coul := JAUNE if v.piece and v.piece.descellee else ROUGE
+	for k in 4:
+		var a0 := tour + k * PI / 2
+		_hud.draw_arc(c, r, a0, a0 + 0.95, 12, ENCRE, 11, true)
+		_hud.draw_arc(c, r, a0 + 0.04, a0 + 0.91, 12, coul, 6, true)
+	if v.piece:
+		_mot(c + Vector2(0, r + 20), v.piece.titre, 22, coul.lightened(0.35))
 
 
 ## Boutons de la planche, vitesse, et déroulé du défi en cours.

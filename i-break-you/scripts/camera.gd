@@ -38,17 +38,24 @@ func _process(dt: float) -> void:
 		return
 	_sans_toucher += dt
 	# Revient doucement derrière lui quand il avance et que le doigt ne règle pas la vue.
-	if _sans_toucher > 1.2 and not h.planche.active and h.entree.length() > 0.3 and h.entree.y < 0.35:
+	if _sans_toucher > 1.2 and not h.planche.active and not monde.visee.active and h.entree.length() > 0.3 and h.entree.y < 0.35:
 		lacet -= h.entree.x * dt * 1.1
 	var allure := 0.0
 	if h.planche.active:  # Elle suit l'élan, pas le nez : on voit où on dérape vraiment.
 		var v := Vector2(h.velocity.x, h.velocity.z)
 		allure = clampf(v.length() / 25.0, 0.0, 1.5)
-		if _sans_toucher > 0.9 and v.length() > 4.0:
+		if not monde.visee.active and _sans_toucher > 0.9 and v.length() > 4.0:
 			var a := Vector2(-sin(h._cap), -cos(h._cap))
 			var vers := v.normalized().lerp(a, 0.35)
 			lacet = lerp_angle(lacet, atan2(-vers.x, -vers.y), minf(1.0, dt * 2.1 * minf(allure + 0.25, 1.0)))
 			tangage = lerpf(tangage, -0.27, minf(1.0, dt * 1.2))
+	if monde.visee.active and _sans_toucher > 0.8:  # Garde la pièce verrouillée devant, sans tournoyer quand il est collé dessus.
+		var d := monde.visee.point() - h.position
+		var l := Vector2(d.x, d.z).length()
+		if l > 0.6:
+			var epaule := 0.3 * clampf((12.0 - l) / 8.0, 0.0, 1.0)  # Un peu de biais de près : sinon il cache la pièce.
+			lacet = lerp_angle(lacet, atan2(-d.x, -d.z) + epaule, minf(1.0, dt * 6.0 * clampf(l / 5.0, 0.3, 1.0)))
+		tangage = lerpf(tangage, -0.3, minf(1.0, dt * 3.0))
 	var e := Puissance.echelle(monde.niveau)
 	_cible = _cible.lerp(h.position + Vector3.UP * 1.9 * e, minf(1.0, dt * (12.0 + 10.0 * allure)))
 	var arriere := Basis.from_euler(Vector3(tangage, lacet, 0)) * Vector3(0, 0, 1)
