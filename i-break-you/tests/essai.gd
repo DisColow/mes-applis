@@ -20,6 +20,7 @@ extends Node
 ##   machine   vérifie ce que change chaque pièce arrachée, puis un robot fait tout le combat ;
 ##   planche   vérifie l'élan et les chocs, puis un pilote fait la route et la forêt ;
 ##   captures-planche  refait les images de la planche ;
+##   captures-modele  photographie la planche de près ;
 ##   dialogue  vérifie les textes et les grimaces, puis joue la scène avec chacun des choix ;
 ##   captures-dialogue  refait les images des dialogues ;
 ##   film-dialogue  joue la scène au rythme d'un lecteur, à filmer avec --write-movie ;
@@ -48,6 +49,7 @@ func _ready() -> void:
 		"banc": await banc()
 		"planche": await planche()
 		"captures-planche": await captures_planche()
+		"captures-modele": await captures_modele()
 		"captures-menu": await captures_menu()
 		"carrure": await carrure()
 		"captures-carrure": await captures_carrure()
@@ -1448,6 +1450,48 @@ func planche() -> void:
 	await images(60)
 	verifie(h.is_on_floor(), "il redescend et marche dans la plaine")
 	print("boulons ramassés : %d" % m.plaine.boulons_pris)
+
+
+## La planche sous plusieurs angles, sans l'interface, puis en route.
+func captures_modele() -> void:
+	var m := monde()
+	var h := m.heros
+	var pl := h.planche
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(-1)
+	await images(90)
+	m.en_jeu = true
+	_sur_planche(150, -110, Vector2.RIGHT)
+	await images(60)
+	principal.interface.visible = false
+	m.camera.set_process(false)
+	for vue: Array in [["dos", Vector3(-0.8, 1.3, 1.9)], ["face", Vector3(1.2, 0.7, -2.0)], ["dessus", Vector3(1.0, 2.0, 1.1)]]:
+		for seule in [false, true]:
+			for c in h._modele.get_children():
+				if c != pl:
+					c.visible = not seule
+			var o := h.position + Vector3.UP * (0.0 if seule else 0.6)
+			var v: Vector3 = vue[1] * (0.85 if seule else 1.45)
+			m.camera.position = o + v.rotated(Vector3.UP, h._cap)
+			m.camera.look_at(o)
+			await images(2)
+			await photo("modele-%s%s" % [vue[0], "-seule" if seule else ""])
+	for c in h._modele.get_children():
+		c.visible = c != pl or pl.active
+	principal.interface.visible = true
+	m.camera.set_process(true)
+	var tour := m.plaine.defis[0]
+	var dep := tour.portes[0] * Vector3(0, 0, 14)
+	_sur_planche(dep.x, dep.z, Vector2(-tour.portes[0].basis.z.x, -tour.portes[0].basis.z.z))
+	m.camera.lacet = atan2(tour.portes[0].basis.z.x, tour.portes[0].basis.z.z)
+	await _filme(m.plaine.route_boucle, true, 24.0, 7.0, 420)
+	await photo("modele-route")
+	pl.points = 3
+	for k in 3:
+		pl.ameliore(Planche.A.MOTEUR)
+	pl.veut_turbo = true
+	await _filme(m.plaine.route_boucle, true, 30.0, 7.0, 40)
+	await photo("modele-moteur3")
 
 
 func captures_planche() -> void:

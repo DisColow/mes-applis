@@ -1,3 +1,5 @@
+**La planche volante est redessinée** : une porte d'entrée arrachée, avec son numéro 13, sa poignée et ses charnières, et deux réacteurs dont la flamme s'allonge avec la vitesse. Ils grossissent quand le moteur est amélioré. La conduite ne change pas.
+
 **Des maisons plus crédibles** : moins de fenêtres, bien alignées, une porte d'entrée, et des murs qui montent jusque sous le toit.
 
 **De vrais panneaux de signalisation** à la française : interdiction, danger, entrée d'agglomération et direction, avec leurs panonceaux.
