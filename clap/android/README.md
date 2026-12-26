@@ -40,6 +40,12 @@ tes projets et réglages sont gardés.
 - **Importer** : 🎞 Médias → « + Importer » ouvre le sélecteur d'Android (vidéos, photos, sons,
   plusieurs d'un coup). On peut aussi **partager** des vidéos vers Clap depuis la Galerie.
   Au premier import, tout est rangé dans la frise automatiquement.
+- **Google Photos** : le bouton « Google Photos » (à côté de « + Importer ») ouvre directement
+  Google Photos pour choisir plusieurs photos et vidéos, **même celles qui ne sont que dans le
+  cloud** : Clap les télécharge (progression dans une notification) et les garde sur le téléphone.
+  Les éléments déjà sur le téléphone sont utilisés sans copie. Sans l'appli Google Photos, c'est
+  le sélecteur de photos d'Android qui s'ouvre. On peut aussi, dans Google Photos, faire
+  « Partager → Clap ».
 - **Couper** : place la tête de lecture puis « ✂ Couper ».
 - **Exporter** : bouton jaune en haut. Les vidéos vont dans **Films/Clap**, les sons dans
   **Musique/Clap** : elles apparaissent tout de suite dans la Galerie. « Partager » les envoie
@@ -49,9 +55,13 @@ tes projets et réglages sont gardés.
   sauvegardé automatiquement quand on quitte l'appli.
 - En **paysage**, l'écran ressemble à celui de l'ordinateur (panneaux à gauche et à droite).
 
-| ![Sélection](docs/selection.png) | ![Export](docs/export.png) | ![Paysage](docs/paysage.png) |
+| ![Sélection](docs/selection.png) | ![Export](docs/export.png) | ![Google Photos](docs/google-photos.png) |
 |---|---|---|
-| **Un clip sélectionné**, une superposition ajoutée | **Exporter** en vidéo ou en son | **En paysage** |
+| **Un clip sélectionné**, une superposition ajoutée | **Exporter** en vidéo ou en son | **Importer** depuis le téléphone ou **Google Photos** |
+
+| ![Paysage](docs/paysage.png) |
+|---|
+| **En paysage** |
 
 ### Sous-titres, visages, mode fun
 

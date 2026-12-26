@@ -174,6 +174,11 @@ async function importDialog() {
   const res = await api.pick_files();
   handleImport(res, null);
 }
+async function importPhotos() {
+  toast("Choisis tes photos et vidéos dans Google Photos");
+  const res = await api.pick_photos();
+  handleImport(res, null);
+}
 
 /* ---------- Format, remplissage, volume des pistes ---------- */
 const FIT_CSS = { remplir: "cover", etirer: "fill", suivre: "cover" };
@@ -2634,7 +2639,8 @@ function setupAndroid() {
   }
   $("#exGo").textContent = "Exporter";
   $("#exShow").textContent = "Partager";
-  $("#binEmpty").innerHTML = '<div class="drop-icon">🎞</div><p>Ajoute tes <b>vidéos, photos et musiques</b></p><p class="muted">avec « + Importer », ou partage-les vers Clap depuis la galerie</p>';
+  $("#binEmpty").innerHTML = '<div class="drop-icon">🎞</div><p>Ajoute tes <b>vidéos, photos et musiques</b></p><p class="muted">avec « + Importer » ou « Google Photos », ou partage-les vers Clap depuis la galerie</p>';
+  $("#bPhotos").hidden = false;
 }
 
 /* ---------- Divers ---------- */
@@ -2676,6 +2682,7 @@ function renderAll() {
 
 function bind() {
   $("#bImport").onclick = importDialog;
+  $("#bPhotos").onclick = importPhotos;
   $("#bNew").onclick = newProject;
   $("#bOpen").onclick = openProject;
   $("#bSave").onclick = () => saveProject(false);

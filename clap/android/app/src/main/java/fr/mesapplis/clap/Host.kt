@@ -84,22 +84,55 @@ object Host {
             pickLatch = latch
             picked = emptyList()
             main.post {
-                val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                i.type = "*/*"
-                if (kind != "projet") i.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*", "audio/*"))
-                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, kind == "media")
-                try {
-                    @Suppress("DEPRECATION")
-                    act.startActivityForResult(i, PICK)
-                } catch (e: Exception) {
-                    Log.e(TAG, "sélecteur", e)
-                    latch.countDown()
+                val tries = if (kind == "photos") photosIntents() else {
+                    val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    i.type = "*/*"
+                    if (kind != "projet") i.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*", "audio/*"))
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, kind == "media")
+                    listOf(i)
                 }
+                val ok = tries.any { i ->
+                    try {
+                        @Suppress("DEPRECATION")
+                        act.startActivityForResult(i, PICK)
+                        true
+                    } catch (e: Exception) {  // Google Photos absent : on essaie le suivant
+                        Log.w(TAG, "sélecteur ${i.action} ${i.`package`}", e)
+                        false
+                    }
+                }
+                if (!ok) latch.countDown()
             }
             latch.await()
-            val out = picked.mapNotNull { toPath(act, it, kind) }
+            val list = picked
+            val out = list.mapIndexedNotNull { k, uri ->
+                // Copier une vidéo de Google Photos (parfois à télécharger) peut être long : progression.
+                if (kind == "photos") WorkService.progress(act.applicationContext, "import", "Import depuis Google Photos",
+                    "Élément ${k + 1} sur ${list.size}…", k.toDouble() / list.size)
+                toPath(act, uri, kind)
+            }
+            if (kind == "photos" && list.isNotEmpty()) WorkService.done(act.applicationContext, "import", "", "", true)
             return if (kind == "projet") out.filter { it.endsWith(".clap", true) }.toTypedArray() else out.toTypedArray()
         }
+    }
+
+    /**
+     * Import depuis Google Photos : l'appli Google Photos elle-même (albums, photos et vidéos
+     * sauvegardées dans le cloud), sinon le sélecteur de photos d'Android (qui montre aussi
+     * Google Photos quand il est réglé comme appli multimédia cloud).
+     */
+    private fun photosIntents(): List<Intent> {
+        val gp = Intent(Intent.ACTION_GET_CONTENT).setPackage("com.google.android.apps.photos")
+            .setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*"))
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        // Sélecteur de photos d'Android 13+ (photos et vidéos) ; avant, le sélecteur de fichiers.
+        val picker = if (android.os.Build.VERSION.SDK_INT >= 33)
+            Intent("android.provider.action.PICK_IMAGES").putExtra("android.provider.extra.PICK_IMAGES_MAX", 100)
+        else Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*"))
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        return listOf(gp, picker)
     }
 
     fun onPicked(data: Intent?) {
@@ -156,6 +189,9 @@ object Host {
             }
         } else if (uri.authority == "media" || uri.authority?.endsWith(".photopicker") == true) {
             dataColumn(c, uri)
+        } else if (uri.authority?.startsWith("com.google.android.apps.photos") == true) {
+            // Élément déjà sur le téléphone : l'adresse contient « content://media/… » (encodée).
+            uri.pathSegments.firstOrNull { it.startsWith("content://media/") }?.let { dataColumn(c, Uri.parse(it)) }
         } else null
     } catch (e: Exception) {
         null

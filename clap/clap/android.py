@@ -385,6 +385,10 @@ def _make_api_class():
         def pick_files(self) -> dict:
             return self.import_paths(self._pick("media"))
 
+        def pick_photos(self) -> dict:
+            """Import depuis Google Photos (copie locale des éléments qui ne sont que dans le cloud)."""
+            return self.import_paths(self._pick("photos"))
+
         def relink(self, media_id: str):
             old = self.library.items.get(media_id)
             paths = self._pick("media1")
