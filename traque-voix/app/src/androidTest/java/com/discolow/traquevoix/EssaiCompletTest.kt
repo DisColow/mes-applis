@@ -62,7 +62,7 @@ class EssaiCompletTest {
 
         tap("video.mp4"); Thread.sleep(1200); shot("10_piste"); tap("Écouter 0:0"); wait("lecture", 10) { Player.now.value?.playing == true }; log("lecture d'un passage"); ins.runOnMainSync { Player.stop() }; tap("Retour")
         tap("Créer le fichier audio"); wait("fichier final", 120) { Store.hunts.value[0].result != null }; Thread.sleep(1200); shot("11_resultat")
-        val r = Store.hunts.value[0].result!!; val f = Store.result(h, r); log("résultat : ${r.seconds} s, ${r.count} passages, ${f.length()} octets"); assertTrue("${r.seconds}", r.seconds in 24f..42f)
+        val r = Store.hunts.value[0].result!!; val f = Store.result(h, r); log("résultat : ${r.seconds} s, ${r.count} passages, ${f.length()} octets"); assertEquals(3, r.count); assertTrue("${r.seconds}", r.seconds in 22f..25f)
         // Le fichier produit se relit, avec la bonne durée et du son.
         var n = 0L; var e = 0.0; Files.open(c, FileProvider.getUriForFile(c, "com.discolow.traquevoix.sons", File(c.cacheDir, "partage/relu.m4a").also { f.copyTo(it, true) }), 600, {}) { l, _, _ -> n += l.size; for (x in l) e += x * x }
         log("relu : ${n / 44100f} s, volume ${Math.sqrt(e / n)}"); assertEquals(r.seconds, n / 44100f, 0.3f); assertTrue(Math.sqrt(e / n) > 0.03)
