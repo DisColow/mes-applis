@@ -57,7 +57,7 @@ Quand il n'a plus de vie, il fait une petite sieste de trois secondes et repart.
 
 ### Réglages
 
-Musique, bruitages, vibrations, ombres, nombre de débris (60, 140 ou 260 à la fois) et affichage
+Musique, bruitages, vibrations, ombres, nombre de débris (140, 400 ou 600 à la fois) et affichage
 des images par seconde. Si le jeu saccade : couper les ombres d'abord, puis réduire les débris.
 
 ### Mesurer mon téléphone
@@ -80,10 +80,27 @@ images : s'il est bas alors que la moyenne est bonne, le jeu a des à-coups.
 
 Ces images viennent d'un ordinateur sans carte graphique : leurs chiffres ne disent rien d'un téléphone.
 
+#### Mesures sur un Poco F7 (26 décembre 2026, écran à 60 Hz)
+
+| Débris | Avec ombres : moyenne (creux) | Sans ombres : moyenne (creux) |
+|---|---|---|
+| 0 | 60 (50) | 60 (49) |
+| 60 | 60 (50) | 60 (49) |
+| 140 | 60 (50) | 60 (48) |
+| 260 | 60 (46) | 60 (50) |
+| 400 | 60 (49) | 60 (50) |
+| 600 | 60 (46) | 60 (48) |
+| 800 | 58 (39) | 60 (45) |
+| 1 100 | 57 (40) | 60 (49) |
+| 1 500 | 41 (28) | 46 (31) |
+| 2 000 | 19 (11) | 19 (14) |
+
+D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément », 140 en « peu ».
+
 ## Limites connues
 
 - C'est un prototype : une seule carte, une partie courte.
-- La fluidité n'a pas encore été mesurée sur un vrai téléphone (le banc d'essai est là pour ça).
+- La fluidité n'a été mesurée que sur un téléphone, un Poco F7 (voir le banc d'essai).
 - Le banc d'essai ne compte ni les combats ni les pans de mur qui tombent : une partie coûte un peu plus.
 - Les ennemis ne contournent pas les bâtiments.
 - Le nombre de débris choisi s'applique à la partie suivante.
