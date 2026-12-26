@@ -38,6 +38,7 @@ var _vitres: Array[Transform3D] = []
 var _multi: Array[MultiMesh] = []
 var _corps: RID
 var _appuis := 0
+var _sans_sol := {}
 var _a_verifier := false
 
 
@@ -262,7 +263,7 @@ func non_soutenus() -> PackedInt32Array:
 		paliers.append(PackedInt32Array())
 	var au_sol := 0
 	for i in cases.size():
-		if cases[i].y == 0 and vivants[i]:
+		if cases[i].y == 0 and vivants[i] and not _sans_sol.has(i):
 			au_sol += 1
 			cout[i] = 0
 			paliers[0].append(i)
@@ -289,6 +290,18 @@ func non_soutenus() -> PackedInt32Array:
 		if vivants[i] and cout[i] == 99:
 			r.append(i)
 	return r
+
+
+## Le sol s'est ouvert dessous : les blocs du bas qui pendent dans le vide ne portent plus rien.
+func mine(sol: Sol) -> void:
+	for i in cases.size():
+		if cases[i].y == 0 and vivants[i] and not _sans_sol.has(i):
+			var p := global_position + centre_local(i)
+			if sol.hauteur(p.x, p.z) < -0.8:
+				_sans_sol[i] = true
+				if not _a_verifier:
+					_a_verifier = true
+					verifie.call_deferred()
 
 
 func verifie() -> void:

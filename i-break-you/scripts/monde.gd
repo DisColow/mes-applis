@@ -17,6 +17,8 @@ var heros := Heros.new()
 var camera := CameraSuivi.new()
 var destruction := Destruction.new()
 var projectiles := Projectiles.new()
+var sol := Sol.new()
+var nuages: Array[MeshInstance3D] = []
 var batiments: Array[Batiment] = []
 var ennemis: Array[Ennemi] = []
 var objets: Array[Objet] = []
@@ -104,13 +106,6 @@ func regle_ombres() -> void:
 
 
 func _terrain() -> void:
-	var corps := StaticBody3D.new()
-	corps.collision_layer = 1
-	corps.collision_mask = 0
-	var f := CollisionShape3D.new()
-	f.shape = WorldBoundaryShape3D.new()
-	corps.add_child(f)
-	add_child(corps)
 	var bruit := FastNoiseLite.new()
 	bruit.seed = 4
 	bruit.frequency = 0.012
@@ -125,6 +120,8 @@ func _terrain() -> void:
 		for j in 40:
 			var x := -156.0 + i * pas
 			var z := 100.0 - j * pas
+			if i >= 7 and i < 17 and j >= 6 and j < 32:
+				continue  # La zone de jeu, gérée par Sol.
 			var p: Array[Vector3] = []
 			for d: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, -1), Vector2(0, -1)]:
 				var px := x + d.x * pas
@@ -144,19 +141,60 @@ func _terrain() -> void:
 				elif m.y > 0.1:
 					c = Color(0.45, 0.62, 0.36)
 				g.triangle(p[t[0]], p[t[1]], p[t[2]], c.lightened(_rng.randf() * 0.09).darkened(_rng.randf() * 0.05))
-	var rect := func(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
-		g.triangle(Vector3(x0, y, z0), Vector3(x0, y, z1), Vector3(x1, y, z1), c)
-		g.triangle(Vector3(x0, y, z0), Vector3(x1, y, z1), Vector3(x1, y, z0), c)
-	rect.call(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.8, 0.68, 0.48))
-	rect.call(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.4, 0.41, 0.46))
+	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.8, 0.68, 0.48))
+	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.4, 0.41, 0.46))
 	for z: float in [-104.0, -178.0, -201.0, -224.0]:
-		rect.call(-54.0, 54.0, z + 3.0, z - 3.0, 0.05, Color(0.42, 0.43, 0.48))
-	rect.call(-24.0, 24.0, -262.0, -308.0, 0.05, Color(0.5, 0.52, 0.58))
+		sol.route(-54.0, 54.0, z + 3.0, z - 3.0, 0.05, Color(0.42, 0.43, 0.48))
+	sol.route(-24.0, 24.0, -262.0, -308.0, 0.05, Color(0.5, 0.52, 0.58))
 	for k in 34:
-		rect.call(-0.2, 0.2, -68.0 - k * 6.0, -71.0 - k * 6.0, 0.07, Color(0.95, 0.92, 0.8))
+		sol.route(-0.2, 0.2, -68.0 - k * 6.0, -71.0 - k * 6.0, 0.07, Color(0.95, 0.92, 0.8))
 	var n := g.noeud()
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
+	sol.monde = self
+	add_child(sol)
+	_nuages_ciel()
+
+
+func _nuages_ciel() -> void:
+	for k in 16:
+		var f := Formes.new()
+		for j in 4:
+			f.boule(Vector3(9, 4.5, 6) * _rng.randf_range(0.6, 1.1), Vector3(j * 8.0 - 12, _rng.randf_range(-1, 2), _rng.randf_range(-3, 3)), Color(0.97, 0.96, 1.0), 7, 4)
+		var n := f.noeud()
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.position = Vector3(_rng.randf_range(-150, 150), _rng.randf_range(62, 88), 40.0 - k * 26.0)
+		add_child(n)
+		nuages.append(n)
+
+
+## Le coup est si fort que les nuages s'écartent.
+func ecarte_nuages(pos: Vector3, dir: Vector3) -> void:
+	for n in nuages:
+		var d := n.position - pos
+		d.y = 0
+		var devant := d.dot(dir)
+		if devant < -30.0 or devant > 230.0:
+			continue
+		var cote := d - dir * devant
+		if cote.length() > 90.0:
+			continue
+		var vers := cote.normalized() if cote.length() > 1.0 else dir.cross(Vector3.UP)
+		var tw := n.create_tween().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(clampf(devant * 0.004, 0.0, 0.7))
+		tw.tween_property(n, "position", n.position + vers * (110.0 - cote.length()) + dir * 25.0, 1.6)
+
+
+## Arrache le sol : cuvette, plaques de terre qui volent, et tout ce qui était posé dessus tombe.
+func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) -> void:
+	sol.creuse(pos.x, pos.z, rayon, profondeur)
+	destruction.plaques(pos, rayon, dir)
+	for b in batiments:
+		if b.restants > 0 and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, 1, pos.z)):
+			b.mine(sol)
+	for o: Objet in objets.duplicate():
+		if not o._parti and sol.hauteur(o.position.x, o.position.z) < -0.6:
+			o.encaisse(999.0, dir * 8.0 + Vector3.UP * 6.0, self)
 
 
 func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, coul: Color, toit: Color, pignon: bool, ant := 0, nom_ := "") -> Batiment:
@@ -278,6 +316,9 @@ func commence(niveau_depart := 1) -> void:
 		xp = Puissance.SEUILS[niveau_depart - 1]
 		niveau = niveau_depart
 		heros.change_niveau(niveau)
+		for p in 4:
+			if Pouvoirs.debloque(p, niveau):
+				heros.pouvoirs.remplis(p)
 		niveau_monte.emit(niveau, true)
 	_maj_objectif()
 
@@ -331,6 +372,9 @@ func gagne_xp(n: int) -> void:
 	var nouveau := Puissance.niveau(xp)
 	if nouveau > niveau:
 		var avant := Puissance.arme(niveau)
+		for p in 4:  # Un pouvoir tout neuf est offert chargé.
+			if Pouvoirs.debloque(p, nouveau) and not Pouvoirs.debloque(p, niveau):
+				heros.pouvoirs.remplis(p)
 		niveau = nouveau
 		heros.vie = Heros.VIE_MAX
 		heros.change_niveau(niveau)
@@ -440,9 +484,10 @@ func _anime_chat(c: Dictionary, dt: float) -> void:
 			c.ombrelle.visible = true
 			Jeu.son("miaou")
 		return
-	n.position.y = maxf(0.0, n.position.y - dt * 2.6)
+	var bas := sol.hauteur(n.position.x, n.position.z)
+	n.position.y = maxf(bas, n.position.y - dt * 2.6)
 	n.rotation.z = sin(Time.get_ticks_msec() * 0.003) * 0.25
-	if n.position.y <= 0.0:
+	if n.position.y <= bas:
 		c.sauve = true
 		n.rotation.z = 0.0
 		c.ombrelle.visible = false

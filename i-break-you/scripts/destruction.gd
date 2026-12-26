@@ -5,6 +5,7 @@ extends Node3D
 
 const MORCEAUX_MAX := 10
 const ECLATS_PAR_IMAGE := 26
+const PLAQUES_MAX := 90
 
 var monde: Monde
 var actifs := 0
@@ -20,6 +21,8 @@ var _file: Array[Morceau] = []
 var _nb_morceaux := 0
 var _ondes: Array[Dictionary] = []
 var _textes := 0
+var _plaques: Array[Dictionary] = []
+var _multi_plaques := MultiMesh.new()
 
 
 func _ready() -> void:
@@ -54,6 +57,16 @@ func _ready() -> void:
 		_tailles.append(t)
 		_ages.append(-1.0)
 		_multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	_multi_plaques.transform_format = MultiMesh.TRANSFORM_3D
+	_multi_plaques.use_colors = true
+	_multi_plaques.mesh = Formes.new().boule(Vector3(0.62, 0.34, 0.55), Vector3.ZERO, Color.WHITE, 6, 2).maillage()
+	_multi_plaques.instance_count = PLAQUES_MAX
+	_multi_plaques.visible_instance_count = 0
+	var mp := MultiMeshInstance3D.new()
+	mp.multimesh = _multi_plaques
+	mp.material_override = Formes.materiau()
+	mp.custom_aabb = mi.custom_aabb
+	add_child(mp)
 	for i in 10:
 		var p := CPUParticles3D.new()
 		p.emitting = false
@@ -104,7 +117,39 @@ func _process(dt: float) -> void:
 		_multi.set_instance_transform(i, t)
 
 
-func _physics_process(_dt: float) -> void:
+## Grosses plaques de sol qui volent. Purement visuelles (pas de collision), donc presque gratuites.
+func plaques(pos: Vector3, rayon: float, dir: Vector3) -> void:
+	for k in mini(11, PLAQUES_MAX - _plaques.size()):
+		var a := randf() * TAU
+		var o := Vector3(cos(a), 0, sin(a)) * rayon * sqrt(randf()) * 0.9
+		var dessus := monde.sol._surface(pos.x + o.x, pos.z + o.z)
+		_plaques.append({"pos": Vector3(pos.x, 0, pos.z) + o,
+			"vit": dir * randf_range(6, 20) + o * 0.9 + Vector3.UP * randf_range(9, 24),
+			"rot": Basis.from_euler(Vector3(randf(), randf(), randf())), "axe": Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized(),
+			"tour": randf_range(1.5, 6.0), "taille": randf_range(1.2, 3.6) * clampf(rayon / 8.0, 0.6, 1.3),
+			"coul": [dessus, Sol.TERRE, Sol.ROCHE.lightened(0.15)].pick_random(), "age": 0.0})
+
+
+func _anime_plaques(dt: float) -> void:
+	for k in range(_plaques.size() - 1, -1, -1):
+		var p := _plaques[k]
+		p.age += dt
+		p.vit.y -= 20.0 * dt
+		p.pos += p.vit * dt
+		p.rot = p.rot.rotated(p.axe, p.tour * dt)
+		if p.vit.y < 0.0 and p.pos.y < monde.sol.hauteur(p.pos.x, p.pos.z) - 0.4 or p.age > 6.0:
+			if randf() < 0.4:
+				poussiere(p.pos + Vector3.UP * 0.6, p.taille * 0.6, Color(0.72, 0.6, 0.48))
+			_plaques.remove_at(k)
+	_multi_plaques.visible_instance_count = _plaques.size()
+	for k in _plaques.size():
+		var p := _plaques[k]
+		_multi_plaques.set_instance_transform(k, Transform3D(p.rot.scaled(Vector3.ONE * p.taille), p.pos))
+		_multi_plaques.set_instance_color(k, p.coul)
+
+
+func _physics_process(dt: float) -> void:
+	_anime_plaques(dt)
 	if not _file.is_empty():  # Un seul pan éclate par pas : l'effondrement s'étale au lieu de figer le jeu.
 		_eclate(_file.pop_front())
 	for k in range(_ondes.size() - 1, -1, -1):
@@ -116,13 +161,19 @@ func _physics_process(_dt: float) -> void:
 		o.pas -= 1
 		o.pos += o.dir * o.rayon * 0.9
 		monde.frappe_zone(o.pos, o.rayon, o.degats, o.dir * o.impulsion)
+		if o.sol:
+			# Tranchée de plus en plus large, qui remonte à la toute fin.
+			var fin := minf(1.0, (o.pas + 1) / 3.0)
+			monde.arrache_sol(o.pos, (5.0 + o.fait * 0.75) * (0.6 + 0.4 * fin), (3.4 + o.fait * 0.25) * fin, o.dir)
+			monde.secousse(monde.heros.position, 0.75)
+			o.fait += 1
 		poussiere(Vector3(o.pos.x, 0.5, o.pos.z), o.rayon * 0.7, Color(0.85, 0.78, 0.65))
 		if o.pas <= 0:
 			_ondes.remove_at(k)
 
 
-func onde(pos: Vector3, dir: Vector3, pas: int, rayon: float, degats: float, impulsion: float) -> void:
-	_ondes.append({"pos": pos, "dir": dir, "pas": pas, "rayon": rayon, "degats": degats, "impulsion": impulsion, "attente": 3})
+func onde(pos: Vector3, dir: Vector3, pas: int, rayon: float, degats: float, impulsion: float, avec_sol := false) -> void:
+	_ondes.append({"sol": avec_sol, "fait": 0, "pos": pos, "dir": dir, "pas": pas, "rayon": rayon, "degats": degats, "impulsion": impulsion, "attente": 3})
 
 
 func debris(pos: Vector3, coul: Color, vitesse: Vector3) -> void:

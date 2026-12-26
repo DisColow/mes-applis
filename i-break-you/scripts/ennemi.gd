@@ -88,6 +88,7 @@ func _ready() -> void:
 	f.shape = b
 	f.position.y = b.size.y * 0.5
 	add_child(f)
+	floor_max_angle = deg_to_rad(65)
 	pv = 26.0 if gros else 1.0
 	add_child(_modele)
 	var m := MeshInstance3D.new()
@@ -173,7 +174,7 @@ func _physics_process(dt: float) -> void:
 	if _parachute:
 		velocity = Vector3(0, -4.0, 0)
 		move_and_slide()
-		if is_on_floor() or position.y < 0.1:
+		if is_on_floor() or position.y < monde.sol.hauteur(position.x, position.z) + 0.1:
 			_parachute.queue_free()
 			_parachute = null
 		return
@@ -232,7 +233,8 @@ func _physique_envol(dt: float) -> void:
 	_elan.y -= 15.0 * dt
 	position += _elan * dt
 	_modele.rotation += _tour * dt
-	if position.y < 0.2 and _elan.y < 0.0:
+	var bas := monde.sol.hauteur(position.x, position.z) + 0.2
+	if position.y < bas and _elan.y < 0.0:
 		if _elan.length() > 9.0:
 			_elan = Vector3(_elan.x * 0.5, -_elan.y * 0.4, _elan.z * 0.5)
 			_tour *= 0.6
@@ -240,7 +242,7 @@ func _physique_envol(dt: float) -> void:
 		else:
 			_elan = Vector3.ZERO
 			_tour = Vector3.ZERO
-			position.y = 0.2
+			position.y = bas
 	# Parti très loin : une petite étoile, et on n'en parle plus.
 	if position.y > 30.0 or _temps_vol > 3.4:
 		if position.y > 8.0:
