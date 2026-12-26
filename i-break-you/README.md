@@ -45,7 +45,7 @@ La seule autorisation est la vibration.
 - **Bouton rond avec une planche**, en haut à droite : monter sur la planche volante, ou en descendre.
 
 Sur ordinateur : flèches ou ZQSD, J pour casser, Espace pour sauter, 1 à 4 pour les pouvoirs, E pour la planche,
-Maj pour le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
+haut et bas pour le gaz et le frein, Maj pour le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
 
 ### La montée en puissance
 
@@ -138,12 +138,15 @@ Plaine**, faite pour elle. Le bouton **Planche volante** du menu y mène tout dr
 | ![Tuyau](docs/planche-tuyau.png) | ![Atelier](docs/planche-atelier.png) |
 
 Elle a beaucoup d'élan : le nez tourne vite, la trajectoire suit avec du retard. Il faut donc tourner
-avant le virage et laisser glisser. Manche lâché, elle plane longtemps ; manche en arrière, elle freine.
+avant le virage et laisser glisser.
 
+- **Manche** : seulement tourner, à gauche ou à droite.
+- **GAZ**, à la place de CASSER : accélérer. Il retombe en douceur quand on lève le pouce.
+- **FREIN** : ralentir, puis reculer une fois à l'arrêt. Freiner en tournant met la planche en travers.
 - **SAUT** : maintenir pour se tasser, relâcher pour bondir. Pencher le manche en l'air fait tourner.
-- **TURBO** : maintenir. La jauge remonte en dérapant, en sautant, en frôlant des arbres, en percutant
+- **TURBO** : maintenir, ou y glisser le pouce depuis GAZ. La jauge remonte en dérapant, en sautant, en frôlant des arbres, en percutant
   des choses et en glissant sur les tuyaux rouges et blancs (il suffit de retomber dessus).
-- **CASSER** marche aussi en roulant. Les pouvoirs attendent qu'il redescende.
+- **CASSER**, plus petit, marche aussi en roulant. Les pouvoirs attendent qu'il redescende.
 - Caisses, clôtures, bottes de foin et employés s'envolent sans ralentir la planche. Un arbre part aussi,
   mais coûte plus de la moitié de la vitesse. Les rochers, eux, ne cassent pas. À partir du niveau 6, on peut
   traverser un bâtiment.

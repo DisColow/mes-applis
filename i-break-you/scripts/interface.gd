@@ -33,6 +33,9 @@ var _doigt_frappe := -1
 var _bat_visee := 0.0
 var _doigt_saut := -1
 var _doigt_turbo := -1
+var _doigt_gaz := -1
+var _doigt_frein := -1
+var _pedales := [0.0, 0.0]  ## Enfoncement affiché : gaz, frein.
 var _bascule := 0.0  ## Passage des boutons de marche à ceux de la planche, de 0 à 1.
 var _presse_planche := 0.0
 var _turbo_vu := 1.0
@@ -786,8 +789,9 @@ func _message_suivant() -> void:
 	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	l.modulate.a = 0.0
 	_hud.add_child(l)
-	l.offset_top = -40
-	l.offset_bottom = -40
+	var bas := -112 if monde.heros.planche.active else -40  # Au-dessus de la vitesse.
+	l.offset_top = bas
+	l.offset_bottom = bas
 	var tw := l.create_tween()
 	tw.tween_property(l, "modulate:a", 1.0, 0.2)
 	tw.parallel().tween_property(l, "position:y", -34.0, 0.3).as_relative().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -800,17 +804,27 @@ func _message_suivant() -> void:
 
 # --- Commandes -----------------------------------------------------------------
 
-func _pos_frappe() -> Vector2:
+## Place du plus gros bouton : CASSER à pied, GAZ sur la planche.
+func _pos_pouce() -> Vector2:
 	return _hud.size - Vector2(140, 135)
 
 
+func _pos_frein() -> Vector2:
+	return _pos_pouce() + Vector2(-164, 42)
+
+
+## CASSER laisse sa place au gaz et rapetisse quand il monte sur la planche.
+func _pos_frappe() -> Vector2:
+	return _pos_pouce() + Vector2(84, -158) * ease(_bascule, 0.4)
+
+
 func _pos_saut() -> Vector2:
-	return _hud.size - Vector2(300, 90)
+	return _pos_pouce() + Vector2(-160, 45).lerp(Vector2(-146, -92), ease(_bascule, 0.4))
 
 
 ## Les pouvoirs sont en arc au-dessus du gros bouton, sous le pouce.
 func _pos_pouvoir(p: int) -> Vector2:
-	return _pos_frappe() + [Vector2(-172, -62), Vector2(-120, -152), Vector2(-24, -190), Vector2(76, -166)][p]
+	return _pos_pouce() + [Vector2(-172, -62), Vector2(-120, -152), Vector2(-24, -190), Vector2(76, -166)][p]
 
 
 ## Icônes des pièces, disposées comme la machine vue de dessus, au-dessus du manche.
@@ -828,7 +842,7 @@ func _pos_atelier() -> Vector2:
 
 
 func _pos_turbo() -> Vector2:
-	return _pos_frappe() + Vector2(-150, -128)
+	return _pos_pouce() + Vector2(-34, -178)
 
 
 func _atelier_visible() -> bool:
@@ -845,7 +859,11 @@ func _relache() -> void:
 	_doigt_frappe = -1
 	_doigt_saut = -1
 	_doigt_turbo = -1
+	_doigt_gaz = -1
+	_doigt_frein = -1
 	if monde:
+		monde.heros.planche.veut_gaz = false
+		monde.heros.planche.veut_frein = false
 		monde.heros.planche.veut_turbo = false
 		monde.heros.planche.veut_bondir = false
 		monde.heros.entree = Vector2.ZERO
@@ -874,13 +892,27 @@ func _input(e: InputEvent) -> void:
 			if e.index == _doigt_saut:
 				_doigt_saut = -1
 				monde.heros.planche.veut_bondir = false
+			if e.index == _doigt_gaz:
+				_doigt_gaz = -1
+				monde.heros.planche.veut_gaz = false
+				if _doigt_turbo < 0:
+					monde.heros.planche.veut_turbo = false
+			if e.index == _doigt_frein:
+				_doigt_frein = -1
+				monde.heros.planche.veut_frein = false
 			if e.index == _doigt_turbo:
 				_doigt_turbo = -1
 				monde.heros.planche.veut_turbo = false
 		elif p.distance_to(_pos_pause()) < 48:
 			Jeu.son("clic")
 			pause()
-		elif p.distance_to(_pos_frappe()) < 96:
+		elif monde.heros.planche.active and p.distance_to(_pos_pouce()) < 92:
+			_doigt_gaz = e.index
+			monde.heros.planche.veut_gaz = true
+		elif monde.heros.planche.active and p.distance_to(_pos_frein()) < 70:
+			_doigt_frein = e.index
+			monde.heros.planche.veut_frein = true
+		elif p.distance_to(_pos_frappe()) < (54 if monde.heros.planche.active else 96):
 			_doigt_frappe = e.index
 			monde.heros.bouton_frappe = true
 		elif p.distance_to(_pos_saut()) < 62:
@@ -921,6 +953,9 @@ func _input(e: InputEvent) -> void:
 			if d.length() > 85:  # Le manche suit le pouce au lieu de le perdre.
 				_centre_manche = _pos_manche - d.normalized() * 85
 			monde.heros.entree = ((_pos_manche - _centre_manche) / 85).limit_length(1.0)
+		elif e.index == _doigt_gaz:  # Sans lever le pouce, glisser du gaz au turbo donne les deux.
+			if _doigt_turbo < 0:
+				monde.heros.planche.veut_turbo = e.position.distance_to(_pos_turbo()) < 66
 		elif e.index == _doigt_vue:
 			monde.camera.tourne(e.relative)
 	elif e is InputEventKey and not e.echo:
@@ -930,6 +965,10 @@ func _input(e: InputEvent) -> void:
 				monde.heros.planche.veut_bondir = e.pressed and monde.heros.planche.active
 				if e.pressed and not monde.heros.planche.active:
 					monde.heros.veut_sauter = true
+			KEY_UP, KEY_W:
+				monde.heros.planche.veut_gaz = e.pressed
+			KEY_DOWN, KEY_S:
+				monde.heros.planche.veut_frein = e.pressed
 			KEY_SHIFT:
 				monde.heros.planche.veut_turbo = e.pressed
 			KEY_E:
@@ -1005,6 +1044,9 @@ func _process(dt: float) -> void:
 			monde.heros.entree = v
 		elif _doigt_manche < 0 and monde.heros.entree != Vector2.ZERO:
 			monde.heros.entree = Vector2.ZERO
+	for k in 2:
+		var appuye: bool = monde.heros.planche.veut_gaz if k == 0 else monde.heros.planche.veut_frein
+		_pedales[k] = lerpf(_pedales[k], 1.0 if appuye else 0.0, minf(1, dt * 20))
 	_enfonce = lerpf(_enfonce, 1.0 if monde.heros.bouton_frappe else 0.0, minf(1, dt * 20))
 	_saut = 1.0 if monde.heros.planche.veut_bondir else maxf(0.0, _saut - dt * 5)
 	_cartes = move_toward(_cartes, 1.0 if monde.heros.carrure.points > 0 and monde.plaine.defi == null and not monde.heros.fige else 0.0, dt * 3)
@@ -1086,15 +1128,21 @@ func _dessine() -> void:
 	var c := _centre_manche if actif else Vector2(165, _hud.size.y - 150)
 	_hud.draw_circle(c, 85, Color(ENCRE, 0.28 if actif else 0.18), true, -1, true)
 	_hud.draw_arc(c, 85, 0, TAU, 48, Color(CREME, 0.55 if actif else 0.3), 4, true)
-	_disque(c + h.entree.limit_length(1.0) * 85, 36, CREME, 0.85 if actif else 0.45)
+	var levier := h.entree.limit_length(1.0)
+	if _bascule > 0.0:  # Sur la planche, seul le côté compte.
+		levier.y *= 1.0 - _bascule
+		for x: float in [-1.0, 1.0]:
+			_hud.draw_colored_polygon(PackedVector2Array([c + Vector2(x * 74, 0), c + Vector2(x * 52, -15), c + Vector2(x * 52, 15)]), Color(CREME, 0.7 * _bascule))
+	_disque(c + levier * 85, 36, CREME, 0.85 if actif else 0.45)
 	# Bouton pour casser, avec la charge autour.
 	var pf := _pos_frappe()
-	var r := 82.0 - 8.0 * _enfonce
+	var b := ease(_bascule, 0.4)
+	var r := lerpf(82.0, 46.0, b) - 8.0 * _enfonce
 	_disque(pf, r, ROUGE, 0.92)
 	var geste := h.geste()
 	if geste != "CASSER":  # Le bouton change de rôle : il bat pour qu'on le remarque.
 		_disque(pf, r + 4.0 * sin(Time.get_ticks_msec() * 0.012), JAUNE, 0.95)
-	_mot(pf, geste, 34, CREME, _titre_police)
+	_mot(pf, geste, int(lerpf(34, 21, b)), CREME, _titre_police)
 	if h.charge > 0.0:
 		_hud.draw_arc(pf, r + 14, -PI / 2, -PI / 2 + TAU * h.charge, 48, JAUNE if h.charge < 0.99 else Color.WHITE, 11, true)
 	var ps := _pos_saut()
@@ -1217,6 +1265,16 @@ func _dessine_planche() -> void:
 			_disque(a + Vector2(-24, -20), 13, ROUGE)
 			_mot(a + Vector2(-24, -20), str(pl.points), 18, CREME)
 	if _bascule > 0.0:
+		var pousse := ease(_bascule, 0.4)
+		var g := _pos_pouce()
+		var rg: float = (84.0 - 8.0 * _pedales[0]) * pousse
+		_disque(g, rg, Color(0.36, 0.72, 0.36).lightened(0.18 * _pedales[0]), 0.93)
+		_hud.draw_arc(g, rg + 9, -PI / 2, -PI / 2 + TAU * pl.gaz, 48, Color(0.75, 1.0, 0.6), 7, true)
+		var f := _pos_frein()
+		_disque(f, (56.0 - 6.0 * _pedales[1]) * pousse, ROUGE.lightened(0.15 * _pedales[1]), 0.93)
+		if _bascule > 0.7:
+			_mot(g, "GAZ", 46, CREME, _titre_police)
+			_mot(f, "FREIN", 28, CREME, _titre_police)
 		var t := _pos_turbo()
 		var r := 50.0 * ease(_bascule, 0.4)
 		var dispo := pl.turbo > 0.12

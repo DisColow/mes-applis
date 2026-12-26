@@ -15,6 +15,9 @@ var niveaux := [0, 0, 0, 0]
 var points := 0
 var turbo := 1.0
 var veut_turbo := false
+var veut_gaz := false
+var veut_frein := false
+var gaz := 0.0  ## Pédale réelle, de 0 à 1.
 var veut_bondir := false  ## Doigt sur SAUT : la planche se tasse, le relâcher la détend.
 var en_air := 0.0
 var derape := 0.0  ## Vitesse de côté, pour le son, les étincelles et l'affichage.
@@ -110,7 +113,7 @@ func accroche() -> float:
 
 func gagne_points(n: int) -> void:
 	points += n
-	h.monde.message.emit("Amélioration disponible ! Touche la clé, en haut à droite.")
+	h.monde.message.emit("Amélioration disponible ! Touche la clé.")
 
 
 func ameliore(quoi: int) -> bool:
@@ -128,6 +131,9 @@ func monte() -> void:
 	visible = true
 	veut_bondir = false
 	veut_turbo = false
+	veut_gaz = false
+	veut_frein = false
+	gaz = 0.0
 	_tasse = 0.0
 	_vrille = 0.0
 	rail = -1
@@ -161,9 +167,9 @@ func pilote(dt: float, libre: bool) -> void:
 	var depart := h.position
 	_choc = maxf(0.0, _choc - dt)
 	turbo = minf(1.0, turbo + dt * 0.03)
-	var dir := Vector2.ZERO
-	if libre and h.entree.length() > 0.12:
-		dir = h.entree.limit_length(1.0).rotated(-m.camera.lacet)
+	var volant := clampf(h.entree.x, -1.0, 1.0) if libre and absf(h.entree.x) > 0.08 else 0.0
+	# Le gaz retombe en douceur : le pouce a le temps d'aller sur SAUT ou TURBO et de revenir.
+	gaz = move_toward(gaz, 1.0 if libre and veut_gaz else 0.0, dt * (6.0 if veut_gaz else 1.4))
 	pousse = libre and veut_turbo and turbo > 0.0
 	if pousse:
 		turbo -= dt / (2.0 + 0.8 * niveaux[A.TURBO])
@@ -172,7 +178,7 @@ func pilote(dt: float, libre: bool) -> void:
 	if rail >= 0:
 		_glisse_sur_rail(dt)
 	else:
-		_conduit(dt, dir)
+		_conduit(dt, volant)
 	var avant_choc := h.velocity
 	h.move_and_slide()
 	_murs(avant_choc)
@@ -192,31 +198,32 @@ func pilote(dt: float, libre: bool) -> void:
 	_ambiance_sonore()
 
 
-func _conduit(dt: float, dir: Vector2) -> void:
+func _conduit(dt: float, volant: float) -> void:
 	var v := Vector2(h.velocity.x, h.velocity.z)
 	var sol := _palpe()
 	var au_sol := en_air <= 0.0
 	var vmax := vitesse_max()
 	var allure := clampf(v.length() / 25.0, 0.0, 1.0)
-	if dir != Vector2.ZERO:
-		var tour := lerpf(5.0, 2.7, allure) * (1.0 if au_sol else 0.55)
-		h._cap = rotate_toward(h._cap, atan2(-dir.x, -dir.y), tour * dir.length() * dt)
+	# Le manche ne fait que tourner. Au frein, elle pivote plus fort et accroche moins : ça part en travers.
+	var tour := lerpf(3.4, 2.5, allure) * (1.35 if veut_frein else 1.0) * (1.0 if au_sol else 0.6)
+	h._cap = wrapf(h._cap - volant * (0.5 + 0.5 * absf(volant)) * tour * dt, -PI, PI)
 	var a := Vector2(-sin(h._cap), -cos(h._cap))
 	var long := v.dot(a)
 	if au_sol:
-		var gaz := maxf(0.0, a.dot(dir)) if dir != Vector2.ZERO else 0.0
-		if pousse:
-			gaz = maxf(gaz, 0.6)
+		var pedale := maxf(gaz, 0.6) if pousse else gaz
 		if long < vmax:
-			v += a * gaz * (acceleration() + (16.0 if pousse else 0.0)) * (1.0 - 0.75 * clampf(long / vmax, 0.0, 1.0)) * dt
-		if dir != Vector2.ZERO and v.length() > 3.0 and v.normalized().dot(dir.normalized()) < -0.5:
-			v = v.move_toward(Vector2.ZERO, 14.0 * dt)  # Manche en arrière : il freine.
+			v += a * pedale * (acceleration() + (16.0 if pousse else 0.0)) * (1.0 - 0.75 * clampf(long / vmax, 0.0, 1.0)) * dt
+		if veut_frein:
+			if long > 1.0:
+				v = v.move_toward(Vector2.ZERO, 19.0 * dt)
+			elif gaz < 0.1:  # Presque arrêtée : elle recule doucement, pour se sortir d'un mur.
+				v = v.move_toward(-a * 5.0, 9.0 * dt)
 		v += Vector2(_normale.x, _normale.z) * 13.0 * dt
 		# Le cœur de la conduite : l'élan de côté ne s'efface que peu à peu, et repart en partie devant.
 		long = v.dot(a)
 		var cote := v - a * long
-		var reste := cote * exp(-accroche() * dt)
-		if long > 0.0:
+		var reste := cote * exp(-accroche() * (0.6 if veut_frein else 1.0) * dt)
+		if long > 0.0 and not veut_frein:
 			long += (cote.length() - reste.length()) * 0.55
 		v = a * long + reste
 		derape = reste.length()
@@ -224,8 +231,8 @@ func _conduit(dt: float, dir: Vector2) -> void:
 			turbo = minf(1.0, turbo + dt * 0.12)
 	else:
 		derape = 0.0
-		v += dir * 5.0 * dt
-	v *= exp(-(0.05 if dir != Vector2.ZERO else 0.2) * dt)
+		v += a * gaz * 4.0 * dt
+	v *= exp(-(0.05 if gaz > 0.1 else 0.2) * dt)
 	if v.length() > vmax:
 		v = v.limit_length(maxf(vmax, v.length() - 7.0 * dt))
 	v += Vector2(h.aspiration.x, h.aspiration.z) * dt * 2.0

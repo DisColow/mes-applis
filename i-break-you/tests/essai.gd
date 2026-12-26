@@ -712,6 +712,66 @@ func _sur_planche(x: float, z: float, vers: Vector2) -> void:
 	m.camera._sans_toucher = -999.0  # La caméra ne tourne pas : les directions du manche restent simples.
 
 
+## Vrais appuis sur l'écran : gaz, turbo en glissant, frein, saut.
+func _appuis() -> void:
+	var it: Interface = principal.interface
+	var pl := monde().heros.planche
+	it._menu.visible = false
+	it._hud.visible = true
+	_sur_planche(150, -110, Vector2.RIGHT)
+	await images(40)
+	_doigt(it._pos_pouce(), true)
+	await images(20)
+	verifie(pl.veut_gaz and pl.gaz > 0.9 and not monde().heros.bouton_frappe, "le pouce sur GAZ accélère")
+	var g := InputEventScreenDrag.new()
+	g.index = 3
+	g.position = it._pos_turbo()
+	it._input(g)
+	verifie(pl.veut_gaz and pl.veut_turbo, "glisser vers TURBO garde le gaz")
+	_doigt(it._pos_turbo(), false)
+	verifie(not pl.veut_gaz and not pl.veut_turbo, "lever le pouce relâche tout")
+	_doigt(it._pos_frein(), true)
+	verifie(pl.veut_frein, "FREIN freine")
+	_doigt(it._pos_frein(), false)
+	_doigt(it._pos_saut(), true)
+	verifie(pl.veut_bondir and not pl.veut_frein, "SAUT saute")
+	_doigt(it._pos_saut(), false)
+	_doigt(it._pos_frappe(), true)
+	verifie(monde().heros.bouton_frappe and not pl.veut_gaz, "CASSER casse toujours")
+	_doigt(it._pos_frappe(), false)
+	await images(60)
+
+
+func _doigt(p: Vector2, appuye: bool) -> void:
+	var t := InputEventScreenTouch.new()
+	t.index = 3
+	t.position = p
+	t.pressed = appuye
+	principal.interface._input(t)
+
+
+func _leve() -> void:
+	var h := monde().heros
+	h.entree = Vector2.ZERO
+	h.planche.veut_gaz = false
+	h.planche.veut_frein = false
+
+
+## Traduit une direction voulue en manche et pédales, comme le ferait un joueur.
+func _commande(vers: Vector2, frein := false) -> void:
+	var h := monde().heros
+	var ecart := wrapf(atan2(-vers.x, -vers.y) - h._cap, -PI, PI)
+	h.entree = Vector2(clampf(-ecart * 3.5, -1.0, 1.0), 0)
+	h.planche.veut_frein = frein
+	h.planche.veut_gaz = not frein and vers.length() > 0.1 and absf(ecart) < 1.9
+
+
+func _mene(vers: Vector2, n: int) -> void:
+	for k in n:
+		_commande(vers)
+		await images(1)
+
+
 ## Un pilote ordinaire : il vise un point devant lui sur le tracé, et lève le pied dans les virages.
 func _pilote(pts: PackedVector2Array, ferme: bool, vmax: float, avance: float, jusqua: Callable, limite: int, suivi := Callable()) -> int:
 	var h := monde().heros
@@ -724,7 +784,7 @@ func _pilote(pts: PackedVector2Array, ferme: bool, vmax: float, avance: float, j
 			k = i
 	for n in limite:
 		if jusqua.call():
-			h.entree = Vector2.ZERO
+			_leve()
 			return n
 		var p := Vector2(h.position.x, h.position.z)
 		var v := Vector2(h.velocity.x, h.velocity.z)
@@ -744,11 +804,15 @@ func _pilote(pts: PackedVector2Array, ferme: bool, vmax: float, avance: float, j
 		var d := (but - p).normalized()
 		var vise := d * vmax
 		var correction := vise - v
-		h.entree = correction.normalized() if correction.length() > 2.0 else d * 0.5
+		if v.length() > vmax + 3.0 or (v.length() > 8.0 and v.normalized().dot(d) < 0.2):
+			_commande(d, true)
+		else:
+			_commande(correction.normalized() if correction.length() > 2.0 else d)
+			h.planche.veut_gaz = h.planche.veut_gaz and v.length() < vmax + 1.0
 		if suivi.is_valid():
 			suivi.call(n)
 		await get_tree().physics_frame
-	h.entree = Vector2.ZERO
+	_leve()
 	return limite
 
 
@@ -770,29 +834,52 @@ func planche() -> void:
 	print("boucle : %d m, arbres : %d, boulons : %d" % [r.size() * 4, m.plaine.arbres.size(), m.plaine.boulons.size()])
 	# Passage du hameau à la plaine, sans mur.
 	_sur_planche(20, -40, Vector2.RIGHT)
-	h.entree = Vector2(1, 0)
-	await images(360)
+	await _mene(Vector2(1, 0), 360)
 	verifie(h.position.x > 100.0, "on passe du hameau à la plaine (x = %.0f)" % h.position.x)
 	# L'élan : lancé, il glisse longtemps ; en virage, la trajectoire suit avec du retard.
 	_sur_planche(150, -110, Vector2.RIGHT)
-	h.entree = Vector2(1, 0)
-	await images(170)
+	await _mene(Vector2(1, 0), 170)
 	var v := _allure()
 	verifie(v > 20.0 and v < 31.0, "vitesse après 3 s : %.0f m/s" % v)
-	h.entree = Vector2(0, 1)
-	await images(20)
+	await _mene(Vector2(0, 1), 20)
 	var ecart := absf(wrapf(atan2(-h.velocity.x, -h.velocity.z) - h._cap, -PI, PI))
 	verifie(ecart > 0.4, "virage : le nez devance la trajectoire de %.0f degrés" % rad_to_deg(ecart))
 	verifie(pl.derape > 6.0, "ça dérape (%.0f m/s de côté)" % pl.derape)
-	await images(110)
+	await _mene(Vector2(0, 1), 72)
 	ecart = absf(wrapf(atan2(-h.velocity.x, -h.velocity.z) - h._cap, -PI, PI))
 	verifie(ecart < 0.25 and _allure() > 12.0, "puis elle raccroche (%.0f degrés, %.0f m/s)" % [rad_to_deg(ecart), _allure()])
 	_sur_planche(150, -110, Vector2.RIGHT)
 	h.velocity = Vector3(25, 0, 0)
+	pl.veut_gaz = false
 	h.entree = Vector2.ZERO
 	var de := h.position
 	await images(120)
 	verifie(de.distance_to(h.position) > 25.0, "manche lâché : il glisse %.0f m en 2 s" % de.distance_to(h.position))
+	# Le frein arrête court, puis fait reculer ; freiner en tournant met en travers.
+	_sur_planche(150, -110, Vector2.RIGHT)
+	h.velocity = Vector3(24, 0, 0)
+	de = h.position
+	pl.veut_frein = true
+	var arret := 0
+	while _allure() > 1.0 and arret < 240:
+		await images(1)
+		arret += 1
+	verifie(arret < 110 and de.distance_to(h.position) < 24.0, "frein : arrêt en %.1f s et %.0f m" % [arret / 60.0, de.distance_to(h.position)])
+	await images(70)
+	verifie(h.velocity.x < -1.0, "puis elle recule doucement")
+	pl.veut_frein = false
+	var travers := []
+	for frein: bool in [false, true]:
+		_sur_planche(150, -110, Vector2.RIGHT)
+		h.velocity = Vector3(24, 0, 0)
+		pl.veut_frein = frein
+		h.entree = Vector2(1, 0)
+		await images(24)
+		travers.append(absf(wrapf(atan2(-h.velocity.x, -h.velocity.z) - h._cap, -PI, PI)))
+		pl.veut_frein = false
+	verifie(travers[1] > travers[0] * 1.2, "freiner en virage la met en travers (%.0f degrés contre %.0f)" % [rad_to_deg(travers[1]), rad_to_deg(travers[0])])
+	h.entree = Vector2.ZERO
+	await _appuis()
 	# Saut simple, saut chargé, et améliorations.
 	var sommets := []
 	for charge: int in [2, 40]:
@@ -815,10 +902,8 @@ func planche() -> void:
 	verifie(pl.niveaux == [3, 3, 3, 3] and pl.points == 1 and pl.acceleration() > avant, "améliorations limitées à trois par pièce")
 	# Tout amélioré, elle doit encore déraper.
 	_sur_planche(150, -110, Vector2.RIGHT)
-	h.entree = Vector2(1, 0)
-	await images(170)
-	h.entree = Vector2(0, 1)
-	await images(20)
+	await _mene(Vector2(1, 0), 170)
+	await _mene(Vector2(0, 1), 20)
 	verifie(pl.derape > 5.0 and _allure() < 35.0, "au maximum, encore de l'élan (%.0f m/s, %.0f de côté)" % [_allure(), pl.derape])
 	pl.niveaux = [0, 0, 0, 0]
 	# Chaque tremplin envoie vraiment en l'air. Et un tuyau.
@@ -826,9 +911,9 @@ func planche() -> void:
 		var cap := Vector2(-sin(deg_to_rad(t[2])), -cos(deg_to_rad(t[2])))
 		_sur_planche(t[0] - cap.x * 12, t[1] - cap.y * 12, cap)
 		h.velocity = Vector3(cap.x, 0, cap.y) * 24.0
-		h.entree = cap
 		var air := 0.0
 		for k in 150:
+			_commande(cap)
 			await images(1)
 			air = maxf(air, pl.en_air)
 		verifie(air > 0.7, "tremplin : %.1f s en l'air" % air)
@@ -851,8 +936,7 @@ func planche() -> void:
 			break
 	_sur_planche(botte.position.x - 6, botte.position.z, Vector2.RIGHT)
 	h.velocity = Vector3(20, 0, 0)
-	h.entree = Vector2(1, 0)
-	await images(30)
+	await _mene(Vector2(1, 0), 30)
 	verifie(not is_instance_valid(botte) and _allure() > 17.0, "une botte de foin éclate au passage (%.0f m/s après)" % _allure())
 	var a: Dictionary
 	for x in m.plaine.arbres:
@@ -861,8 +945,7 @@ func planche() -> void:
 			break
 	_sur_planche(a.p.x - 5, a.p.z, Vector2.RIGHT)
 	h.velocity = Vector3(20, 0, 0)
-	h.entree = Vector2(1, 0)
-	await images(17)
+	await _mene(Vector2(1, 0), 17)
 	verifie(not a.vivant and _allure() < 13.0, "un arbre arrête presque (%.0f m/s après)" % _allure())
 	# Un pilote ordinaire boucle la route, puis la forêt : lentement sans bosse, vite avec.
 	m._peuple_plaine()
@@ -913,9 +996,8 @@ func captures_planche() -> void:
 	var t := m.plaine.tremplins[0]
 	_sur_planche(t.x, t.z + 26, Vector2.UP)
 	h.velocity = Vector3(0, 0, -25)
-	h.entree = Vector2(0, -1)
 	pl.veut_turbo = true
-	await images(88)
+	await _mene(Vector2(0, -1), 88)
 	await photo("planche-tremplin")
 	pl.veut_turbo = false
 	# Forêt
@@ -955,9 +1037,7 @@ func captures_planche() -> void:
 func _filme(pts: PackedVector2Array, ferme: bool, v: float, avance: float, n: int) -> void:
 	var c := monde().camera
 	await _pilote(pts, ferme, v, avance, func() -> bool: return false, n, func(_k: int) -> void:
-		c._sans_toucher = 5.0
-		var h := monde().heros
-		h.entree = h.entree.rotated(c.lacet))
+		c._sans_toucher = 5.0)
 
 
 # --- Carrure et équipement ------------------------------------------------------

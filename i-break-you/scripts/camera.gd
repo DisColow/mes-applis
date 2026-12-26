@@ -44,10 +44,10 @@ func _process(dt: float) -> void:
 	if h.planche.active:  # Elle suit l'élan, pas le nez : on voit où on dérape vraiment.
 		var v := Vector2(h.velocity.x, h.velocity.z)
 		allure = clampf(v.length() / 25.0, 0.0, 1.5)
-		if not monde.visee.active and _sans_toucher > 0.9 and v.length() > 4.0:
+		if not monde.visee.active and _sans_toucher > 0.9:
 			var a := Vector2(-sin(h._cap), -cos(h._cap))
-			var vers := v.normalized().lerp(a, 0.35)
-			lacet = lerp_angle(lacet, atan2(-vers.x, -vers.y), minf(1.0, dt * 2.1 * minf(allure + 0.25, 1.0)))
+			var vers := v.normalized().lerp(a, lerpf(1.0, 0.4, minf(allure * 2.0, 1.0)))
+			lacet = lerp_angle(lacet, atan2(-vers.x, -vers.y), minf(1.0, dt * 2.1 * minf(allure + 0.5, 1.0)))
 			tangage = lerpf(tangage, -0.27, minf(1.0, dt * 1.2))
 	if monde.visee.active and _sans_toucher > 0.8:  # Garde la pièce verrouillée devant, sans tournoyer quand il est collé dessus.
 		var d := monde.visee.point() - h.position

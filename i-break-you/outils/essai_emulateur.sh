@@ -25,13 +25,13 @@ adb shell input swipe "$(pt 165)" "$(pt 560)" "$(pt 165)" "$(pt 460)" 4000
 for _ in 1 2 3; do adb shell input tap $((L - $(pt 140))) "$(pt 585)"; sleep 1; done
 sleep 3
 adb exec-out screencap -p > emulateur/coup.png
-# La planche volante, manche en avant.
+# La planche volante, le doigt sur GAZ.
 adb shell am force-stop "$P"
 adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1
 sleep 25
 adb shell input tap "$(pt 245)" "$(pt 411)"
 sleep 10
-adb shell input swipe "$(pt 165)" "$(pt 560)" "$(pt 165)" "$(pt 460)" 6000
+adb shell input swipe $((L - $(pt 140))) "$(pt 585)" $((L - $(pt 140))) "$(pt 580)" 6000
 adb exec-out screencap -p > emulateur/planche.png
 # Banc d'essai : l'émulateur est trop lent pour dépasser les premiers paliers, il finit donc vite.
 adb shell am force-stop "$P"
