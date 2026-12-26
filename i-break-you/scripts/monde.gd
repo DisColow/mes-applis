@@ -227,6 +227,7 @@ func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) ->
 	sol.creuse(pos.x, pos.z, rayon, profondeur)
 	plaine.creuse(pos.x, pos.z, rayon, profondeur)
 	destruction.plaques(pos, rayon, dir)
+	destruction.retire_gravats(pos, rayon)
 	for b in batiments:
 		if b.restants > 0 and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, 1, pos.z)):
 			b.mine(sol)
@@ -483,6 +484,8 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 			if o.encaisse(degats, impulsion, self):
 				n += 1
 	if vient_du_heros:
+		for m: Morceau in destruction.morceaux.duplicate():
+			n += m.frappe(centre, rayon)
 		n += machine.encaisse(centre, rayon, degats, impulsion)
 		n += plaine.frappe(centre, rayon, impulsion)
 		if armee:
@@ -491,15 +494,27 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 	return n
 
 
+## Ce qui tombe d'un bâtiment assomme ce qui se trouve dessous. Le héros, lui, a la tête dure.
+func ecrase(centre: Vector3, rayon: float, degats: float, vitesse: Vector3) -> void:
+	for e: Ennemi in ennemis.duplicate():
+		if not e.vole and e.position.distance_to(centre) < rayon + 0.5:
+			e.encaisse(degats, (e.position - centre).normalized() * 7.0 + Vector3.UP * 4.0)
+	for o: Objet in objets.duplicate():
+		if not o._parti and o.global_position.distance_to(centre) < rayon:
+			o.encaisse(degats, vitesse * 0.4, self)
+	if machine and machine.active:
+		machine.encaisse(centre, minf(rayon, 3.0), minf(degats, 10.0), Vector3.ZERO)
+
+
 func bloc_casse(pos: Vector3, coul: Color, impulsion: Vector3, gain: int) -> void:
 	blocs_casses += 1
 	destruction.debris(pos, coul, impulsion * randf_range(0.5, 1.0))
 	gagne_xp(gain)
 
 
-func ajoute_morceau(b: Batiment, indices: PackedInt32Array) -> void:
+func ajoute_morceau(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 	blocs_casses += indices.size()
-	destruction.ajoute_morceau(b, indices)
+	destruction.ajoute_morceau(b, indices, elan)
 
 
 func batiment_detruit(b: Batiment) -> void:

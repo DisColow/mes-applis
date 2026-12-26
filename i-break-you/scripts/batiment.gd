@@ -40,6 +40,7 @@ var _corps: RID
 var _appuis := 0
 var _sans_sol := {}
 var _a_verifier := false
+var _elan := Vector3.ZERO  ## Dernier coup reçu : le bâtiment tombe de ce côté.
 
 
 static func formes() -> Array[Mesh]:
@@ -206,6 +207,13 @@ func centre_local(i: int) -> Vector3:
 	return Vector3((c.x - (taille.x - 1) * 0.5) * T, (c.y + 0.5) * T, (c.z - (taille.z - 1) * 0.5) * T)
 
 
+## Le bloc encore debout à cet endroit (repère global), ou -1.
+func bloc_a(p: Vector3) -> int:
+	var l := p - global_position
+	var i: int = blocs.get(Vector3i(roundi(l.x / T + (taille.x - 1) * 0.5), roundi(l.y / T - 0.5), roundi(l.z / T + (taille.z - 1) * 0.5)), -1)
+	return i if i >= 0 and vivants[i] else -1
+
+
 func boite_englobante() -> AABB:
 	var s := Vector3(taille) * T
 	return AABB(global_position - Vector3(s.x * 0.5, 0, s.z * 0.5), s)
@@ -219,6 +227,8 @@ func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) ->
 	var o := Vector3(l.x / T + (taille.x - 1) * 0.5, l.y / T - 0.5, l.z / T + (taille.z - 1) * 0.5)
 	var r := rayon / T + 0.5
 	var touches := 0
+	if Vector2(impulsion.x, impulsion.z).length() > 1.0:
+		_elan = impulsion
 	for x in range(maxi(0, ceili(o.x - r)), mini(taille.x - 1, floori(o.x + r)) + 1):
 		for y in range(maxi(0, ceili(o.y - r)), mini(taille.y - 1, floori(o.y + r)) + 1):
 			for z in range(maxi(0, ceili(o.z - r)), mini(taille.z - 1, floori(o.z + r)) + 1):
@@ -326,7 +336,7 @@ func verifie() -> void:
 				n += 1
 			for i in groupe:
 				_retire(i)
-			monde.ajoute_morceau(self, groupe)
+			monde.ajoute_morceau(self, groupe, _elan)
 		_a_verifier = false
 	if not detruit and restants < total * 0.45:
 		detruit = true

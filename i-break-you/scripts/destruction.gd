@@ -3,7 +3,8 @@ extends Node3D
 ## Tout ce qui vole : débris physiques, éclats décoratifs, poussière, ondes de choc, onomatopées.
 ## Le nombre de débris est plafonné (réglage) : au-delà, les plus vieux sont recyclés.
 
-const MORCEAUX_MAX := 10
+const BLOCS_EN_CHUTE := 3600  ## Au-delà, ce qui tombe part directement en débris.
+const GRAVATS := 420
 const ECLATS_PAR_IMAGE := 26
 const PLAQUES_MAX := 90
 
@@ -19,8 +20,10 @@ var _multi: MultiMesh
 var _quota := 0
 var _nuages: Array[CPUParticles3D] = []
 var _nuage := 0
-var _file: Array[Morceau] = []
-var _nb_morceaux := 0
+var morceaux: Array[Morceau] = []
+var _multi_gravats := MultiMesh.new()
+var _places_gravats := PackedVector3Array()
+var _gravat := 0
 var _ondes: Array[Dictionary] = []
 var _textes := 0
 var _plaques: Array[Dictionary] = []
@@ -49,6 +52,18 @@ func _ready() -> void:
 	mp.material_override = Formes.materiau()
 	mp.custom_aabb = mi.custom_aabb
 	add_child(mp)
+	_multi_gravats.transform_format = MultiMesh.TRANSFORM_3D
+	_multi_gravats.use_colors = true
+	_multi_gravats.mesh = cube
+	_multi_gravats.instance_count = GRAVATS
+	_places_gravats.resize(GRAVATS)
+	for i in GRAVATS:
+		_multi_gravats.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	var mg := MultiMeshInstance3D.new()
+	mg.multimesh = _multi_gravats
+	mg.material_override = Formes.materiau()
+	mg.custom_aabb = mi.custom_aabb
+	add_child(mg)
 	dimensionne(Jeu.DEBRIS[Jeu.reglages.debris])
 	for i in 10:
 		var p := CPUParticles3D.new()
@@ -170,8 +185,6 @@ func _anime_plaques(dt: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	_anime_plaques(dt)
-	if not _file.is_empty():  # Un seul pan éclate par pas : l'effondrement s'étale au lieu de figer le jeu.
-		_eclate(_file.pop_front())
 	for k in range(_ondes.size() - 1, -1, -1):
 		var o := _ondes[k]
 		o.attente -= 1
@@ -240,8 +253,8 @@ func aspire(vers: Vector3, axe: Vector3, portee: float, dt: float) -> void:
 			_debris[i].linear_velocity = _debris[i].linear_velocity.move_toward(d / l * 16.0, dt * 50.0)
 
 
-func ajoute_morceau(b: Batiment, indices: PackedInt32Array) -> void:
-	if indices.size() <= 3 or _nb_morceaux >= MORCEAUX_MAX:
+func ajoute_morceau(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
+	if indices.size() <= 3 or _blocs_en_chute() + indices.size() > BLOCS_EN_CHUTE:
 		var gain := 0
 		for i in indices:
 			debris(b.global_position + b.centre_local(i), b.couleurs[i], Vector3.ZERO)
@@ -249,37 +262,49 @@ func ajoute_morceau(b: Batiment, indices: PackedInt32Array) -> void:
 		monde.gagne_xp(gain)
 		return
 	var m := Morceau.new()
-	m.prepare(b, indices)
-	_nb_morceaux += 1
-	add_child(m)
-	m.angular_velocity = Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5))
-	m.eclate.connect(func(x: Morceau) -> void: _file.append(x))
+	m.monde = monde
+	m.prepare(b, indices, elan)
+	suit_morceau(m)
 	if indices.size() > 40:
 		Jeu.son("casse", 2.0, 0.6)
 
 
-func _eclate(m: Morceau) -> void:
-	var t := m.global_transform
-	var n := m.blocs.size()
-	_nb_morceaux -= 1
-	monde.gagne_xp(m.xp)
-	var pas := maxi(1, n / ECLATS_PAR_IMAGE)
-	for k in range(0, n, pas):
-		debris(t * m.blocs[k], m.couleurs[k], m.vitesse * 0.35)
-	var r := clampf(pow(n, 0.36) * 0.95, 1.5, 7.5)
-	var bas := Vector3(t.origin.x, maxf(0.6, t.origin.y - r * 0.5), t.origin.z)
-	var c := m.couleurs[0].lightened(0.35)
-	poussiere(bas, r, c)
-	if n > 60:
-		poussiere(bas + Vector3(r, 0, 0), r * 0.8, c)
-		poussiere(bas - Vector3(r, 0, 0), r * 0.8, c)
-	# Ce qui tombe abîme ce qu'il y a dessous : les bâtiments peuvent se renverser en dominos.
-	monde.frappe_zone(bas, r, clampf(n * 0.12, 1.0, 16.0), Vector3.ZERO, false)
-	if monde.machine and monde.machine.active:
-		monde.machine.encaisse(bas, minf(r, 3.0), clampf(n * 0.12, 1.0, 10.0), Vector3.ZERO)
-	monde.secousse(bas, clampf(n * 0.006, 0.08, 1.0))
-	Jeu.son("boum" if n > 25 else "casse", clampf(n * 0.05 - 6.0, -6.0, 4.0))
+func suit_morceau(m: Morceau) -> void:
+	morceaux.append(m)
+	add_child(m)
+
+
+func morceau_fini(m: Morceau) -> void:
+	morceaux.erase(m)
 	m.queue_free()
+
+
+func _blocs_en_chute() -> int:
+	var n := 0
+	for m in morceaux:
+		n += m.restants
+	return n
+
+
+## Un tas de blocs cassés qui reste au sol, là où quelque chose s'est écroulé. Purement visuel.
+func gravat(pos: Vector3, coul: Color) -> void:
+	var y := monde.hauteur(pos.x, pos.z)
+	if pos.y > y + 3.0:
+		return
+	var t := randf_range(0.5, 1.5)
+	var p := Vector3(pos.x + randf_range(-1, 1), y + t * 0.12, pos.z + randf_range(-1, 1))
+	_multi_gravats.set_instance_transform(_gravat, Transform3D(Basis.from_euler(Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))).scaled_local(Vector3(t, t * 0.7, t * 0.9)), p))
+	_multi_gravats.set_instance_color(_gravat, coul.darkened(randf() * 0.2))
+	_places_gravats[_gravat] = p
+	_gravat = (_gravat + 1) % GRAVATS
+
+
+## Le sol s'est ouvert dessous.
+func retire_gravats(pos: Vector3, rayon: float) -> void:
+	for i in GRAVATS:
+		var p := _places_gravats[i]
+		if Vector2(p.x - pos.x, p.z - pos.z).length_squared() < rayon * rayon:
+			_multi_gravats.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 
 func poussiere(pos: Vector3, rayon: float, coul: Color) -> void:

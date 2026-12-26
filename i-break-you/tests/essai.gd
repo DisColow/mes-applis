@@ -41,6 +41,7 @@ func _ready() -> void:
 		"captures-carrure": await captures_carrure()
 		"armee": await armee()
 		"captures-armee": await captures_armee()
+		"captures-chute": await captures_chute()
 		"icone": await icone()
 	print("ÉCHECS : %d" % _echecs)
 	get_tree().paused = false
@@ -107,7 +108,7 @@ func logique() -> void:
 	await images(5)
 	verifie(ville.restants == 0, "sans rez-de-chaussée, tout s'écroule")
 	await images(240)
-	verifie(m.destruction._nb_morceaux == 0, "tous les pans ont fini par éclater (%d restants)" % m.destruction._nb_morceaux)
+	verifie(m.destruction.morceaux.is_empty(), "tous les pans ont fini par éclater (%d restants)" % m.destruction.morceaux.size())
 	# Les pouvoirs ne se rechargent qu'avec l'attaque de base.
 	var h := m.heros
 	h.fige = false
@@ -254,6 +255,30 @@ func captures() -> void:
 	await images(40)
 	await photo("cataclysme")
 	RenderingServer.render_loop_enabled = true
+
+
+## Une tour qui s'écroule, image par image.
+func captures_chute() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	await place(-6, -176, Vector3(-1, 0, 0.9), 40)
+	h.carrure.points = 0
+	principal.interface.visible = false
+	var b := m.batiments[16]
+	m.camera.set_process(false)
+	m.camera.position = b.position + Vector3(30, 13, 26)
+	m.camera.look_at(b.position + Vector3(0, 7, 0))
+	await images(5)
+	for i in b.total:
+		if b.cases[i].y <= 1 and b.cases[i].x >= 1:
+			b._retire(i)
+	b._elan = Vector3(6, 0, 2)
+	for k in 8:
+		await images(20)
+		await photo("/tmp/chute%d" % k)
 
 
 ## Image carrée pour l'icône de l'appli.

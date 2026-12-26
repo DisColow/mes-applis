@@ -1,59 +1,272 @@
 class_name Morceau
-extends RigidBody3D
-## Un pan de bâtiment qui tombe d'un seul tenant, puis éclate en touchant quelque chose.
+extends Node3D
+## Un pan de bâtiment qui s'écroule : il tombe avec la gravité, bascule, se casse en deux, et ses
+## blocs s'écrasent un par un en touchant le sol ou un autre bâtiment (qu'ils abîment au passage).
+##
+## Le mouvement est calculé ici plutôt que par Jolt : un vrai corps rigide se reposerait debout sur
+## ses gravats. Et un pan de 500 blocs ne coûte ainsi qu'une petite boucle par pas.
 
-signal eclate(morceau: Morceau)
+const GRAVITE := 17.0
+const FREIN := -7.0  ## Vitesse de chute tant qu'il s'écrase par le bas : on a le temps de regarder.
+const CASSE_MIN := 80  ## Nombre de blocs à partir duquel un pan se fend en tombant.
 
-var blocs: Array[Vector3] = []
-var couleurs := PackedColorArray()
-var xp := 0
+var monde: Monde
 var vitesse := Vector3.ZERO
-var _age := 0.0
-var _fini := false
+var axe := Vector3.RIGHT  ## Axe horizontal autour duquel il bascule.
+var tour := 0.0  ## Vitesse de bascule.
+var restants := 0
+var total := 0
+var blocs := PackedVector3Array()
+var genres := PackedByteArray()
+var couleurs := PackedColorArray()
+var gains := PackedByteArray()
+var vivants := PackedByteArray()
+var vitres := {}  ## Indice du bloc -> place de sa vitre par rapport à lui.
+var _places_vitres := {}
+var age := 0.0
+var _places := PackedInt32Array()
+var _multi: Array[MultiMesh] = []
+var _penche := 0.0
+var _haut := 1.0
+var _rayon := 1.0
+var _appui := 0.0  ## Temps restant pendant lequel il s'écrase encore sur quelque chose.
+var _pas := 0
+var _curseur := 0
+var _voisins: Array[Batiment] = []
+var _ecrases := PackedInt32Array()
+var _attente := 0  ## Pas avant le prochain nuage et le prochain bruit.
+var _fendu := false
 
 
-func prepare(b: Batiment, indices: PackedInt32Array) -> void:
+## elan : direction du coup qui l'a fait tomber. Le pan part de ce côté-là, comme un arbre.
+func prepare(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 	var centre := Vector3.ZERO
 	for i in indices:
 		centre += b.centre_local(i)
 	centre /= indices.size()
 	position = b.position + centre
-	var par_genre: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	for i in indices:
-		par_genre[b.genres[i]].append(i)
-		var o := b.centre_local(i) - centre
-		blocs.append(o)
+		blocs.append(b.centre_local(i) - centre)
+		genres.append(b.genres[i])
 		couleurs.append(b.couleurs[i])
-		xp += Batiment.XP[b.mats[i]]
-		PhysicsServer3D.body_add_shape(get_rid(), Batiment.boite(), Transform3D(Basis.from_scale(Vector3.ONE), o))
-	for g in 4:
-		if par_genre[g].is_empty():
-			continue
+		gains.append(Batiment.XP[b.mats[i]])
+		if b._vitre[i] >= 0:
+			var v := b._vitres[b._vitre[i]]
+			vitres[blocs.size() - 1] = Transform3D(v.basis, v.origin - b.centre_local(i))
+	elan.y = 0.0
+	if elan.length() < 1.0:
+		elan = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+	axe = Vector3.UP.cross(elan.normalized())
+	tour = randf_range(0.14, 0.26)
+
+
+func _ready() -> void:
+	total = blocs.size()
+	restants = total
+	vivants.resize(total)
+	vivants.fill(1)
+	_places.resize(total)
+	var comptes := [0, 0, 0, 0]
+	var bas := 1e9
+	var haut := -1e9
+	for i in total:
+		_places[i] = comptes[genres[i]]
+		comptes[genres[i]] += 1
+		bas = minf(bas, blocs[i].y)
+		haut = maxf(haut, blocs[i].y)
+		_rayon = maxf(_rayon, blocs[i].length())
+	_haut = haut - bas + Batiment.T
+	comptes.append(vitres.size())
+	for g in 5:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.mesh = Batiment.formes()[g]
-		mm.instance_count = par_genre[g].size()
-		for k in par_genre[g].size():
-			var i := par_genre[g][k]
-			mm.set_instance_transform(k, Transform3D(Basis(), b.centre_local(i) - centre))
-			mm.set_instance_color(k, b.couleurs[i])
+		mm.instance_count = comptes[g]
+		_multi.append(mm)
+		if comptes[g] == 0:
+			continue
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		n.material_override = Formes.materiau()
+		if g == Batiment.Genre.VITRE:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
-	mass = 20.0 * indices.size()
-	collision_layer = 64
-	collision_mask = 1 | 2 | 64
-	contact_monitor = true
-	max_contacts_reported = 4
+	for i: int in vitres:
+		var t: Transform3D = vitres[i]
+		_places_vitres[i] = _places_vitres.size()
+		_multi[4].set_instance_transform(_places_vitres[i], Transform3D(t.basis, t.origin + blocs[i]))
+		_multi[4].set_instance_color(_places_vitres[i], Color(0.35, 0.62, 0.78))
+	for i in total:
+		_multi[genres[i]].set_instance_transform(_places[i], Transform3D(Basis(), blocs[i]))
+		_multi[genres[i]].set_instance_color(_places[i], couleurs[i])
 
 
-func _integrate_forces(etat: PhysicsDirectBodyState3D) -> void:
-	_age += etat.step
-	var chute := vitesse.length()
-	if not _fini and ((etat.get_contact_count() > 0 and chute > 3.5 and _age > 0.12) or _age > 5.0):
-		_fini = true
-		eclate.emit.call_deferred(self)
-	if not _fini:
-		vitesse = etat.linear_velocity
+func _physics_process(dt: float) -> void:
+	age += dt
+	_pas += 1
+	_appui -= dt
+	_attente -= 1
+	vitesse.y -= GRAVITE * dt
+	if _appui > 0.0:  # Posé sur ses propres gravats, il bascule de plus en plus vite.
+		vitesse.y = maxf(vitesse.y, FREIN)
+		tour += 26.0 / maxf(_haut, 5.0) * maxf(sin(_penche), 0.16) * dt
+	tour = minf(tour, 1.7)
+	_penche += tour * dt
+	basis = (Basis(axe, tour * dt) * basis).orthonormalized()
+	position += vitesse * dt
+	if _pas % 10 == 1:
+		_voisins.clear()
+		for b in monde.batiments:
+			if b.restants > 0 and b.boite_englobante().grow(_rayon).has_point(position):
+				_voisins.append(b)
+	_ecrases.clear()
+	_heurte()
+	if _pas % 2 == 0:
+		_touche_sol()
+	if not _ecrases.is_empty():
+		_ecrase()
+	if restants <= maxi(3, total / 16) or age > 8.0:
+		for i in total:
+			if vivants[i]:
+				_ecrases.append(i)
+				vivants[i] = 0
+		restants = 0
+		if not _ecrases.is_empty():
+			_ecrase()
+		monde.destruction.morceau_fini(self)
+	elif not _fendu and restants > CASSE_MIN and _haut > 7.0 and (_penche > 0.3 or age > 0.9):
+		_fend()
+
+
+func _touche_sol() -> void:
+	var lim := monde.hauteur(position.x, position.z) + 0.45 - position.y
+	if lim < -_rayon:
+		return
+	var y := Vector3(basis.x.y, basis.y.y, basis.z.y)
+	for i in total:
+		if vivants[i] and y.dot(blocs[i]) < lim:
+			vivants[i] = 0
+			_ecrases.append(i)
+
+
+## Quelques blocs par pas, à tour de rôle, cherchent un bâtiment sur leur chemin.
+func _heurte() -> void:
+	if _voisins.is_empty():
+		return
+	for k in 26:
+		_curseur = (_curseur + 7) % total
+		if not vivants[_curseur]:
+			continue
+		var p := position + basis * blocs[_curseur]
+		for b in _voisins:
+			if b.bloc_a(p) < 0:
+				continue
+			b.frappe(p, 1.5, clampf(restants * 0.08, 2.0, 20.0), Vector3(vitesse.x, 0.0, vitesse.z) + _bascule_de(blocs[_curseur]) * 0.5)
+			vivants[_curseur] = 0
+			_ecrases.append(_curseur)
+			vitesse *= 0.975
+			break
+
+
+func _cache(i: int) -> void:
+	var nul := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
+	_multi[genres[i]].set_instance_transform(_places[i], nul)
+	if _places_vitres.has(i):
+		_multi[4].set_instance_transform(_places_vitres[i], nul)
+
+
+func _bascule_de(local: Vector3) -> Vector3:
+	return axe.cross(basis * local) * tour
+
+
+func _ecrase() -> void:
+	var d := monde.destruction
+	var n := _ecrases.size()
+	var gain := 0
+	var centre := Vector3.ZERO
+	var pas := maxi(2, n / 9)
+	for k in n:
+		var i := _ecrases[k]
+		_cache(i)
+		gain += gains[i]
+		var p := position + basis * blocs[i]
+		centre += p
+		if k % pas == 0:
+			var dehors := Vector3(p.x - position.x, 0, p.z - position.z).normalized()
+			d.debris(p + Vector3.UP * 0.6, couleurs[i], dehors * randf_range(2, 7) + Vector3.UP * randf_range(0, 4))
+		if randf() < 0.3:
+			d.gravat(p, couleurs[i])
+	centre /= n
+	restants = maxi(0, restants - n)
+	monde.gagne_xp(gain)
+	if _appui <= 0.0:
+		vitesse.y *= 0.6
+	_appui = 0.12
+	# Sa base accroche : le haut part en avant, le bas reste sur place.
+	var retenu := axe.cross(position - centre) * tour
+	vitesse.x = lerpf(vitesse.x, retenu.x, 0.15)
+	vitesse.z = lerpf(vitesse.z, retenu.z, 0.15)
+	if _attente > 0:
+		return
+	_attente = 7
+	var force := clampf(sqrt(restants + n) / 22.0, 0.15, 1.0)
+	var c := couleurs[_ecrases[0]].lightened(0.35)
+	d.poussiere(centre + Vector3.UP * 0.5, 1.2 + 5.5 * force, c)
+	monde.secousse(centre, 0.12 + 0.55 * force)
+	Jeu.son("boum" if force > 0.3 else "casse", lerpf(-9.0, 1.0, force), randf_range(0.75, 1.0) - 0.2 * force)
+	monde.ecrase(centre, 1.5 + 4.0 * force, 2.0 + 16.0 * force, vitesse)
+
+
+## Il se casse en travers : le haut continue de son côté, un peu plus vite.
+func _fend() -> void:
+	_fendu = true
+	var haut := Morceau.new()
+	var milieu := randf_range(-0.12, 0.12) * _haut
+	var pris := PackedInt32Array()
+	var centre := Vector3.ZERO
+	for i in total:
+		if vivants[i] and blocs[i].y > milieu + Batiment.T * 0.8 * sin(blocs[i].x * 1.9 + blocs[i].z * 1.3):
+			pris.append(i)
+			centre += blocs[i]
+	if pris.size() < 20 or pris.size() > restants - 12:
+		return
+	centre /= pris.size()
+	for i in pris:
+		haut.blocs.append(blocs[i] - centre)
+		haut.genres.append(genres[i])
+		haut.couleurs.append(couleurs[i])
+		haut.gains.append(gains[i])
+		if vitres.has(i):
+			haut.vitres[haut.blocs.size() - 1] = vitres[i]
+		vivants[i] = 0
+		_cache(i)
+	restants -= pris.size()
+	haut.monde = monde
+	haut.basis = basis
+	haut.position = position + basis * centre
+	haut.vitesse = vitesse + _bascule_de(centre) + Vector3.UP * 1.5
+	haut.axe = axe.rotated(Vector3.UP, randf_range(-0.35, 0.35))
+	haut.tour = tour * 1.3 + 0.15
+	haut._penche = _penche
+	haut.age = 0.2
+	haut._fendu = pris.size() < CASSE_MIN * 2
+	monde.destruction.poussiere(position + basis * Vector3(0, milieu, 0), 3.0, couleurs[pris[0]].lightened(0.35))
+	Jeu.son("casse", 0.0, 0.6)
+	monde.destruction.suit_morceau(haut)
+
+
+## Un coup du héros pendant la chute : on peut finir un immeuble au vol.
+func frappe(centre: Vector3, rayon: float) -> int:
+	if age < 0.35 or centre.distance_to(position) > rayon + _rayon:
+		return 0
+	var local := basis.inverse() * (centre - position)
+	_ecrases.clear()
+	for i in total:
+		if vivants[i] and blocs[i].distance_squared_to(local) < rayon * rayon:
+			vivants[i] = 0
+			_ecrases.append(i)
+	var n := _ecrases.size()
+	if n > 0:
+		_ecrase()
+	return n
