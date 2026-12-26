@@ -30,6 +30,8 @@ var _message_en_cours := false
 var _doigt_manche := -1
 var _doigt_vue := -1
 var _doigt_frappe := -1
+var _depart_frappe := Vector2.ZERO
+var _glisse_frappe := 0.0
 var _bat_visee := 0.0
 var _doigt_saut := -1
 var _doigt_turbo := -1
@@ -451,6 +453,14 @@ func fiche() -> void:
 	_popup_fiche()
 
 
+func _dit_force() -> String:
+	var f := monde.heros.force(monde.niveau)
+	var k := Puissance.fauchables(f)
+	if k == 4:
+		return "Puissance %d : il fauche tout d'un coup, même l'acier" % f
+	return "Puissance %d : il fauchera %s d'un coup à %d" % [f, Puissance.MATIERES[k], Puissance.FORCES[k]]
+
+
 func _popup_fiche() -> void:
 	var h := monde.heros
 	var c := h.carrure
@@ -481,7 +491,7 @@ func _popup_fiche() -> void:
 			if c.ajoute(k):
 				h.sculpte()
 				Jeu.son("pret", -2.0, 0.8 + 0.06 * c.part(k))
-				detail.text = c.replique(k)
+				detail.text = c.replique(k) if k != Carrure.C.FORCE else _dit_force()
 				maj.call()
 		var b := _petit("+", Carrure.COULEURS[k], 84, ajoute)
 		b.button_down.connect(func() -> void: _tient(b, ajoute))
@@ -527,7 +537,7 @@ func _popup_fiche() -> void:
 	maj.call()
 	var pied := _bouton("Retourner casser", JAUNE, _ferme_fiche)
 	pied.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	detail.text = "Touche une arme ou un objet pour l'essayer."
+	detail.text = _dit_force()
 	_ouvre_popup("LE COSTAUD", [reste, stats, armes, objets, detail, pied], CREME, 0.42, 0.0)
 
 
@@ -975,6 +985,8 @@ func _input(e: InputEvent) -> void:
 			monde.heros.planche.veut_frein = true
 		elif p.distance_to(_pos_frappe()) < (54 if monde.heros.planche.active else 96):
 			_doigt_frappe = e.index
+			_depart_frappe = p
+			monde.heros.fauche_sens = 0
 			monde.heros.bouton_frappe = true
 		elif _bascule < 0.5 and p.distance_to(_pos_roulade()) < 56:
 			_roulade = 1.0
@@ -1020,6 +1032,12 @@ func _input(e: InputEvent) -> void:
 		elif e.index == _doigt_gaz:  # Sans lever le pouce, glisser du gaz au turbo donne les deux.
 			if _doigt_turbo < 0:
 				monde.heros.planche.veut_turbo = e.position.distance_to(_pos_turbo()) < 66
+		elif e.index == _doigt_frappe:  # De côté : coup horizontal. Revenir au centre le remet vertical.
+			var d: Vector2 = e.position - _depart_frappe
+			if absf(d.x) > 40.0 and absf(d.x) > absf(d.y) * 0.8:
+				_choisit_fauche(1 if d.x > 0.0 else -1)
+			elif absf(d.x) < 22.0:
+				_choisit_fauche(0)
 		elif e.index == _doigt_vue:
 			monde.camera.tourne(e.relative)
 	elif e is InputEventKey and not e.echo:
@@ -1049,6 +1067,12 @@ func _input(e: InputEvent) -> void:
 				if e.pressed:
 					atelier()
 			KEY_J, KEY_ENTER:
+				if e.pressed:
+					monde.heros.fauche_sens = 0
+				monde.heros.bouton_frappe = e.pressed
+			KEY_H, KEY_G:
+				if e.pressed:
+					monde.heros.fauche_sens = 1 if e.physical_keycode == KEY_H else -1
 				monde.heros.bouton_frappe = e.pressed
 			KEY_1, KEY_2, KEY_3, KEY_4:
 				if e.pressed:
@@ -1062,6 +1086,13 @@ func _input(e: InputEvent) -> void:
 			KEY_ESCAPE:
 				if e.pressed:
 					pause()
+
+
+func _choisit_fauche(sens: int) -> void:
+	if monde.heros.fauche_sens != sens:
+		monde.heros.fauche_sens = sens
+		if sens:
+			Jeu.vibre(12)
 
 
 ## Toucher l'icône d'une pièce la verrouille, ou la lâche si elle l'était déjà.
@@ -1210,7 +1241,17 @@ func _dessine() -> void:
 	var geste := h.geste()
 	if geste != "CASSER":  # Le bouton change de rôle : il bat pour qu'on le remarque.
 		_disque(pf, r + 4.0 * sin(Time.get_ticks_msec() * 0.012), JAUNE, 0.95)
-	_mot(pf, geste, int(lerpf(34, 21, b)), CREME, _titre_police)
+	var sens := h.fauche_sens if _doigt_frappe >= 0 or h.bouton_frappe else 0
+	_glisse_frappe = lerpf(_glisse_frappe, sens, minf(1, get_process_delta_time() * 18))
+	if geste == "CASSER":  # Deux flèches : on peut aussi glisser de côté, pour faucher.
+		for x: float in [-1.0, 1.0]:
+			var vif := maxf(0.0, _glisse_frappe * x)
+			var o := pf + Vector2(x * (r * 0.8 + 9.0 * vif), 0)
+			var t := lerpf(9.0, 6.0, b) + 7.0 * vif
+			_hud.draw_colored_polygon(PackedVector2Array([o + Vector2(x * t, 0), o + Vector2(0, -t), o + Vector2(0, t)]), Color(CREME, 0.6).lerp(JAUNE, vif))
+		if sens:
+			geste = "FAUCHER"
+	_mot(pf + Vector2(10.0 * _glisse_frappe, 0), geste, int(lerpf(34 if not sens else 29, 21 if not sens else 17, b)), CREME, _titre_police)
 	if h.charge > 0.0:
 		_hud.draw_arc(pf, r + 14, -PI / 2, -PI / 2 + TAU * h.charge, 48, JAUNE if h.charge < 0.99 else Color.WHITE, 11, true)
 	_dessine_roulade()

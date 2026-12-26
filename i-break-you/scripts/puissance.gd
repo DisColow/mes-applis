@@ -33,6 +33,11 @@ const REPLIQUES := ["Moi taper. Monde sauvé.", "Plus gros marteau = plus gros g
 	"Camion garé. Mains suffire."]
 
 
+## Force à atteindre pour faucher d'un seul coup la base d'un bâtiment, selon sa matière (voir Batiment.Mat).
+const FORCES := [22, 60, 200, 500]
+const MATIERES := ["le bois", "la brique", "le béton", "l'acier"]
+
+
 ## Au niveau maximal, un coup chargé emporte le sol sur ce nombre de pas (8 m chacun environ).
 const PAS_TRANCHEE := 9
 
@@ -55,6 +60,14 @@ static func seuil(n: int) -> int:
 
 static func degats(n: int) -> float:
 	return _entre(DEGATS, n)
+
+
+## Nombre de matières que cette Force fauche d'un coup : le bois d'abord, l'acier en dernier.
+static func fauchables(force: int) -> int:
+	var k := 0
+	while k < FORCES.size() and force >= int(FORCES[k]):
+		k += 1
+	return k
 
 
 static func rayon(n: int) -> float:

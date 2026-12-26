@@ -43,6 +43,8 @@ var mur := Color.WHITE  ## Couleur des pignons, sous les tuiles.
 var _appuis := 0
 var _sans_sol := {}
 var _a_verifier := false
+var _entaille := Vector3.ZERO  ## Côté où sa base a été fauchée : il basculera par là.
+var souche := false  ## Abattu : seuls quelques blocs du bas restent plantés.
 var _elan := Vector3.ZERO  ## Dernier coup reçu : le bâtiment tombe de ce côté.
 
 
@@ -311,6 +313,107 @@ func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) ->
 	return touches
 
 
+## Coup horizontal au ras du sol, depuis `centre` : un éventail tourné vers `a`. Il entaille la base, et le
+## bâtiment finit par basculer du côté entaillé, comme un arbre. Avec assez de force pour sa matière,
+## un seul coup la traverse de part en part. Renvoie le nombre de blocs touchés.
+func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degats: float, force: int, couches: int, impulsion: Vector3) -> int:
+	if restants == 0 or not boite_englobante().grow(portee).has_point(centre):
+		return 0
+	var bas := floori((centre.y - global_position.y) / T)
+	var touches := PackedInt32Array()
+	for x in taille.x:
+		for z in taille.z:
+			var p := Vector2(global_position.x - centre.x + (x - (taille.x - 1) * 0.5) * T, global_position.z - centre.z + (z - (taille.z - 1) * 0.5) * T)
+			var l := p.length()
+			if l - T * 0.5 > portee or (l > T * 1.3 and absf(p.angle_to(Vector2(a.x, a.z))) > demi_angle):
+				continue
+			for y in range(maxi(bas, 0), bas + couches):
+				var i: int = blocs.get(Vector3i(x, y, z), -1)
+				if i >= 0 and vivants[i]:
+					touches.append(i)
+	if touches.is_empty():
+		return 0
+	var vers := Vector3(centre.x - global_position.x, 0, centre.z - global_position.z)
+	if vers.length() < 0.5:
+		vers = -a
+	_elan = vers.normalized() * 6.0
+	if bas <= 0:
+		_entaille = vers.normalized()
+	var dun_coup := bas <= 0 and not souche and force >= int(Puissance.FORCES[mats[touches[0]]])
+	if dun_coup:  # Tout le bas s'en va, sauf la rangée du fond : c'est la charnière.
+		var selon_x := absf(vers.x) / taille.x > absf(vers.z) / taille.z
+		var fond := (0 if vers.x > 0.0 else taille.x - 1) if selon_x else (0 if vers.z > 0.0 else taille.z - 1)
+		touches.clear()
+		for i in cases.size():
+			if vivants[i] and cases[i].y < couches and (cases[i].x if selon_x else cases[i].z) != fond:
+				touches.append(i)
+	for i in touches:
+		pv[i] -= degats
+		if pv[i] <= 0.0 or dun_coup:
+			_retire(i)
+			monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, XP[mats[i]])
+		else:
+			_multi[genres[i]].set_instance_color(_place[i], couleurs[i].darkened((1.0 - pv[i] / float(PV[mats[i]])) * 0.5))
+	return touches.size()
+
+
+## Direction dans laquelle un bâtiment entaillé perd l'équilibre, ou zéro s'il tient encore : son poids
+## doit rester au-dessus de ce qui le porte, à un demi-bloc près.
+func _desequilibre() -> Vector3:
+	var poids := Vector3.ZERO
+	var n := 0
+	var appuis: Array[Vector3] = []
+	for i in cases.size():
+		if not vivants[i]:
+			continue
+		if cases[i].y > 0:
+			poids += centre_local(i)
+			n += 1
+		elif not _sans_sol.has(i):
+			appuis.append(centre_local(i))
+	if n == 0:
+		return Vector3.ZERO
+	poids /= n
+	if appuis.is_empty():
+		return _entaille
+	var pire := -T * 0.6
+	var vers := Vector3.ZERO
+	for k in 16:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16.0)
+		var tient := -INF
+		for s in appuis:
+			tient = maxf(tient, d.dot(s - poids))
+		var vide := -(tient + T * 0.5)
+		if vide > pire:
+			pire = vide
+			vers = d
+	return vers
+
+
+## Il bascule d'un bloc autour de ses derniers appuis, qui restent plantés comme une souche.
+func _abat(vers: Vector3) -> void:
+	souche = true
+	_elan = vers * 6.0
+	var haut := PackedInt32Array()
+	var poids := Vector3.ZERO
+	var bord := -INF
+	for i in cases.size():
+		if not vivants[i]:
+			continue
+		if cases[i].y > 0:
+			haut.append(i)
+			poids += centre_local(i)
+		else:
+			bord = maxf(bord, vers.dot(centre_local(i)) + T * 0.5)
+	poids /= haut.size()
+	var charniere := Vector3(poids.x, T, poids.z)
+	if bord > -INF:
+		charniere += vers * (minf(bord, vers.dot(poids)) - vers.dot(poids))
+	for i in haut:
+		_retire(i)
+	monde.abat(self, haut, vers, global_position + charniere, bord == -INF)
+
+
 func _retire(i: int) -> void:
 	vivants[i] = 0
 	restants -= 1
@@ -341,7 +444,7 @@ func non_soutenus() -> PackedInt32Array:
 			au_sol += 1
 			cout[i] = 0
 			paliers[0].append(i)
-	if au_sol < _appuis * APPUI_MIN:
+	if not souche and au_sol < _appuis * APPUI_MIN:
 		cout.fill(99)
 		paliers[0].clear()
 	for k in PORTEE + 1:
@@ -380,6 +483,11 @@ func mine(sol: Sol) -> void:
 
 func verifie() -> void:
 	_a_verifier = false
+	if _entaille != Vector3.ZERO and not souche:
+		var vers := _desequilibre()
+		if vers != Vector3.ZERO:
+			_abat(vers)
+			_a_verifier = false
 	var chutes := non_soutenus()
 	if not chutes.is_empty():
 		var attente := {}

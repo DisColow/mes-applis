@@ -1,3 +1,9 @@
+**Les maisons du village ont du caractère** : portes, volets, balcons, cheminées, lucarnes, stores, enseignes, jardinières, boîtes aux lettres, lanternes et girouettes, différents d'une maison à l'autre. Tout s'arrache au premier coup et s'envole, et tombe avec la maison quand elle s'écroule. C'est un essai sur cette rue seulement.
+
+**Un coup horizontal** : glissez de côté sur CASSER, puis relâchez. Il fauche la base des bâtiments, qui basculent d'un bloc du côté entaillé, comme un arbre. Bien placé, on le fait tomber sur le voisin. La caméra se décale pour montrer la chute.
+
+**Un seul coup suffit** quand la puissance du héros dépasse le seuil de la matière : 22 pour le bois, 60 pour la brique, 200 pour le béton, 500 pour l'acier. La fiche du héros affiche sa puissance et le prochain seuil. Elle monte avec les niveaux, et plus vite avec des points de Force.
+
 **La planche volante est redessinée** : une porte d'entrée arrachée, avec son numéro 13, sa poignée et ses charnières, et deux réacteurs dont la flamme s'allonge avec la vitesse. Ils grossissent quand le moteur est amélioré. La conduite ne change pas.
 
 **Des maisons plus crédibles** : moins de fenêtres, bien alignées, une porte d'entrée, et des murs qui montent jusque sous le toit.

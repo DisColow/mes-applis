@@ -41,13 +41,14 @@ La seule autorisation est la vibration.
 - **Manche à gauche** : se déplacer. Il apparaît là où le pouce se pose.
 - **Glisser à droite** : tourner la caméra.
 - **CASSER** : un appui donne un coup ; un appui long le charge (plus large, plus fort).
+- **Glisser de côté sur CASSER** : coup horizontal, qui fauche la base des bâtiments (voir « Faucher »). Un appui long le charge aussi.
 - **SAUT** : sauter. Appuyer sur CASSER en l'air pour s'écraser au sol.
 - **ROULADE** : esquiver dans la direction du manche (voir plus bas). Le bouton compte les secondes avant la suivante.
 
 - **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, armes, équipement).
 - **Bouton rond avec une planche**, en haut à droite : monter sur la planche volante, ou en descendre.
 
-Sur ordinateur : flèches ou ZQSD, J pour casser, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
+Sur ordinateur : flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
 haut et bas pour le gaz et le frein, Maj pour le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
 
 ### Les dialogues
@@ -116,6 +117,43 @@ gravats. On peut aussi taper un pan pendant sa chute.
 | La tour bascule | Il ne reste qu'un tas |
 |---|---|
 | ![Chute](docs/chute.png) | ![Gravats](docs/gravats.png) |
+
+### Faucher
+
+Le coup de haut en bas écrase ; le coup horizontal **sectionne la base**. Le bâtiment tient tant que son poids reste
+au-dessus de ses derniers appuis, puis il **bascule d'un seul bloc du côté entaillé**, comme un arbre, et laisse une
+souche. Ce qu'il touche en tombant peut s'écrouler à son tour : en se plaçant entre deux immeubles, on fait tomber
+l'un sur l'autre. Le héros a la tête dure, rien de tout ça ne le blesse.
+
+En dessous du seuil de puissance, il faut plusieurs coups en avançant dans l'entaille. À partir du seuil, **un seul suffit**.
+La puissance vient du niveau et des points mis en Force ; la fiche du héros l'affiche.
+
+| Matière | Puissance | Niveau sans point de Force | Niveau en mettant tout en Force |
+|---|---|---|---|
+| Bois | 22 | 8 | 5 |
+| Brique | 60 | 23 | 16 |
+| Béton | 200 | 40 | 30 |
+| Acier | 500 | 49 | 42 |
+
+Contre les employés, il balaie tout ce qui est devant sur environ 140°, en faisant un peu moins mal que le coup vertical.
+
+| Glisser sur CASSER | La tour bascule |
+|---|---|
+| ![Coup horizontal](docs/fauche-charge.png) | ![La tour bascule](docs/fauche.png) |
+
+### Les détails des maisons
+
+La rue du village est habillée de douze sortes de pièces, modélisées en CAO : portes, volets, balcons, cheminées,
+lucarnes, stores, jardinières, boîtes aux lettres, lanternes, girouettes et deux enseignes. Couleurs et pièces changent
+d'une maison à l'autre, sans aucune fenêtre en plus. Elles **s'arrachent avant que le mur ne cède**, même au niveau 1,
+et quand une maison s'écroule elles tombent avec elle puis sautent en touchant le sol.
+
+Une pièce arrachée prend la place d'un débris : le réglage « Débris » reste le plafond. En vue de rue, elles ajoutent
+environ 110 000 triangles à 460 000 à 650 000, et 48 appels de dessin ; la fluidité n'a pas encore été mesurée sur téléphone.
+
+| La rue du village | Un coup dans la façade | La maison s'écroule |
+|---|---|---|
+| ![Rue](docs/maisons-rue.png) | ![Coup](docs/maisons-arrache.png) | ![Chute](docs/maisons-croule.png) |
 
 ### Les combats et les abris
 
@@ -370,7 +408,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 ## Développer
 
 Le jeu utilise **Godot 4.8** (rendu Compatibility, moteur physique Jolt). Tout est construit par le
-code : aucun modèle 3D importé.
+code, sauf la planche volante et les détails des maisons, dessinés dans 3D Builds (`modeles/`).
 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
@@ -378,6 +416,7 @@ code : aucun modèle 3D importé.
 | `carrure.gd` | les muscles, le caractère des armes, l'équipement et leurs effets |
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
+| `details.gd` | portes, volets, cheminées… : qui porte quoi, dans quelle couleur, et comment ça s'arrache |
 | `formes.gd` | les modèles, faits de formes simples, avec leur contour lissé pour le trait d'encre |
 | `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, pas des soldats |
 | `herbes.gd` | les touffes d'herbe, une petite grille qui suit le héros |
@@ -398,6 +437,7 @@ code : aucun modèle 3D importé.
 | `sol.gd` | le sol creusable, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
+| `balayage.gd` | trait de vitesse du coup horizontal |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
 
 ```bash
@@ -407,6 +447,8 @@ godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
+godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-fauche   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-panneaux  # les panneaux de signalisation
 godot --headless --path . --fixed-fps 60 -- carrure        # muscles, armes, équipement
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-carrure   # leurs images
@@ -418,6 +460,9 @@ godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près 
 python3 outils/modele_planche.py planche.json modeles/planche.glb   # refait le modèle depuis l'export de 3D Builds
+godot --headless --path . --fixed-fps 60 -- details        # les détails des maisons s'arrachent, dans le budget de débris
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-maisons   # leurs images
+python3 outils/modele_details.py kit.json modeles/details.glb   # refait les pièces depuis l'export de 3D Builds
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
 godot --headless --path . -- banc                           # banc d'essai en accéléré
 godot --path . --resolution 1280x720 -- banc               # pareil, et refait ses images

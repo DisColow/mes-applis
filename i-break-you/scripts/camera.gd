@@ -10,6 +10,8 @@ var _tremble := 0.0
 var _recul := 7.0
 var _cible := Vector3.ZERO
 var _sans_toucher := 0.0
+var _chute: Morceau  ## Bâtiment qui bascule sur le héros : elle recule et passe sur le côté pour tout montrer.
+var _spectacle := 0.0
 
 
 func _ready() -> void:
@@ -26,6 +28,29 @@ func tourne(d: Vector2) -> void:
 
 func secoue(force: float) -> void:
 	_tremble = minf(1.1, maxf(_tremble, force))
+
+
+func regarde_tomber(m: Morceau) -> void:
+	_chute = m
+
+
+func _suit_chute(dt: float) -> float:
+	var haut := 0.0
+	if is_instance_valid(_chute) and _chute.age < 3.5:
+		var h := monde.heros
+		var vers := _chute.axe.cross(Vector3.UP)  # Direction de la chute.
+		var d := h.position - _chute._charniere
+		var devant := d.dot(vers)
+		if devant > -3.0 and devant < _chute._haut + 6.0 and absf(d.dot(_chute.axe)) < 9.0:
+			haut = _chute._haut
+			if _sans_toucher > 0.4 and not monde.visee.active:
+				var profil := atan2(-_chute.axe.x, -_chute.axe.z)
+				if absf(angle_difference(lacet, profil)) > PI / 2:
+					profil += PI
+				lacet = lerp_angle(lacet, profil, minf(1.0, dt * 2.4))
+				tangage = lerpf(tangage, -0.24, minf(1.0, dt * 2.0))
+	_spectacle = lerpf(_spectacle, clampf(haut * 0.75, 0.0, 15.0), minf(1.0, dt * (3.0 if haut > 0.0 else 1.5)))
+	return _spectacle
 
 
 func _process(dt: float) -> void:
@@ -59,7 +84,7 @@ func _process(dt: float) -> void:
 	var e := Puissance.echelle(monde.niveau)
 	_cible = _cible.lerp(h.position + Vector3.UP * 1.9 * e, minf(1.0, dt * (12.0 + 10.0 * allure)))
 	var arriere := Basis.from_euler(Vector3(tangage, lacet, 0)) * Vector3(0, 0, 1)
-	var voulu := 6.4 + 0.62 * Puissance.cran(monde.niveau) + 1.6 * allure
+	var voulu := 6.4 + 0.62 * Puissance.cran(monde.niveau) + 1.6 * allure + _suit_chute(dt)
 	var q := PhysicsRayQueryParameters3D.create(_cible, _cible + arriere * (voulu + 0.4), 1 | 2)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if not r.is_empty():

@@ -307,6 +307,21 @@ func ajoute_morceau(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> vo
 		Jeu.son("casse", 2.0, 0.6)
 
 
+## Même chose, mais autour d'une charnière : ce qui a été fauché bascule sans s'écraser par le bas.
+func abat(b: Batiment, indices: PackedInt32Array, vers: Vector3, charniere: Vector3, sans_appui: bool) -> void:
+	if indices.size() <= 3 or _blocs_en_chute() + indices.size() > BLOCS_EN_CHUTE:
+		ajoute_morceau(b, indices, vers * 6.0)
+		return
+	var m := Morceau.new()
+	m.monde = monde
+	m.prepare(b, indices, vers * 6.0)
+	m.pivote_sur(b, charniere, sans_appui)
+	suit_morceau(m)
+	Jeu.son("casse", 3.0, 0.45)
+	if indices.size() > 30:
+		monde.camera.regarde_tomber(m)
+
+
 func suit_morceau(m: Morceau) -> void:
 	morceaux.append(m)
 	add_child(m)

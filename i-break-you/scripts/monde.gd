@@ -518,6 +518,36 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 	return n
 
 
+## Coup horizontal du héros : un éventail au ras du sol, large mais moins fort que le coup vertical.
+func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degats: float, force: int, couches: int, impulsion: Vector3) -> int:
+	var n := details.frappe(centre + a * minf(portee * 0.5, 2.5), minf(portee * 0.5, 2.5), degats, impulsion)
+	for b in batiments:
+		n += b.fauche(centre, a, portee, demi_angle, degats * 1.3, force, couches, impulsion)
+	if n > 0:
+		destruction.poussiere(centre + a * portee * 0.5, minf(portee * 0.5, 4.0), Color(0.88, 0.82, 0.72))
+		Jeu.son("casse", -2.0, 0.8)
+	var dedans := func(p: Vector3, gros: float) -> bool:
+		var d := Vector2(p.x - centre.x, p.z - centre.z)
+		return absf(p.y - centre.y) < 2.2 and d.length() < portee + gros and (d.length() < gros + 0.6 or absf(d.angle_to(Vector2(a.x, a.z))) < demi_angle + gros / maxf(d.length(), 1.0))
+	for e: Ennemi in ennemis.duplicate():
+		if not e.vole and dedans.call(e.position + Vector3.UP * 0.8, 1.6 if e.type == Ennemi.Type.CHAR else 0.4) and e.encaisse(degats * 0.8, impulsion):
+			n += 1
+	for o: Objet in objets.duplicate():
+		if dedans.call(o.global_position + Vector3.UP * 0.6, 0.6) and o.encaisse(degats * 0.8, impulsion, self):
+			n += 1
+	# Le reste ne connaît que des boules : une seule, qui tient dans l'éventail.
+	var r := portee * 0.5
+	var c := centre + a * r
+	for m: Morceau in destruction.morceaux.duplicate():
+		n += m.frappe(c, r)
+	n += machine.encaisse(c, r, degats * 0.8, impulsion)
+	n += plaine.frappe(c, r, impulsion)
+	if armee:
+		n += armee.frappe(c, r, impulsion)
+	destruction.souffle(c, r + 1.0, impulsion)
+	return n
+
+
 ## Ce qui tombe d'un bâtiment assomme ce qui se trouve dessous. Le héros, lui, a la tête dure.
 func ecrase(centre: Vector3, rayon: float, degats: float, vitesse: Vector3) -> void:
 	for e: Ennemi in ennemis.duplicate():
@@ -539,6 +569,14 @@ func bloc_casse(pos: Vector3, coul: Color, impulsion: Vector3, gain: int) -> voi
 func ajoute_morceau(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 	blocs_casses += indices.size()
 	destruction.ajoute_morceau(b, indices, elan)
+
+
+## Un bâtiment fauché à la base part d'un seul morceau, comme un arbre.
+func abat(b: Batiment, indices: PackedInt32Array, vers: Vector3, charniere: Vector3, sans_appui: bool) -> void:
+	blocs_casses += indices.size()
+	destruction.abat(b, indices, vers, charniere, sans_appui)
+	if indices.size() > 30:
+		destruction.texte(b.global_position + Vector3.UP * minf(b.taille.y * Batiment.T * 0.6, 8.0), ["ÇA TOMBE !", "BOIS !", "CHAUD DEVANT !", "ATTENTION LES DOIGTS !"].pick_random(), Color(1, 0.85, 0.2), 1.8)
 
 
 func batiment_detruit(b: Batiment) -> void:

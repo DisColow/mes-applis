@@ -9,6 +9,7 @@ const POIL := Color(0.36, 0.14, 0.12)
 const VIE_MAX := 100.0
 const CHARGE_MAX := 1.0
 const HANCHE := 0.55
+const DEMI_FAUCHE := 1.25  ## Demi-ouverture du coup horizontal, en radians.
 const ROULADE := 0.55  ## Durée, en secondes.
 const ROULADE_ABRI := 0.42  ## Pendant ce temps-là, rien ne le touche ; la fin de la roulade est vulnérable.
 const ROULADE_REPOS := 1.5
@@ -29,6 +30,11 @@ var _frappe := -1.0
 var _duree := 0.36
 var _puissante := false
 var _touche := false
+var fauche_sens := 0  ## Doigt glissé de côté sur CASSER : -1 vers la gauche, 1 vers la droite, 0 = coup vertical.
+var _fauche := 0  ## Sens du coup en cours.
+var _fauchables := -1
+var _verticaux := 0  ## Coups portés sans avoir jamais fauché : au bout de quelques-uns, on lui souffle l'idée.
+var _trait := Balayage.new()
 var _gauche := false
 var _ecrase := false
 var _au_sol := true
@@ -145,6 +151,7 @@ func _ready() -> void:
 	_modele.add_child(planche)
 	_prise.position.y = -0.78
 	_bras[1].add_child(_prise)
+	_modele.add_child(_trait)
 	_zzz.text = "Zzz… (petite sieste)"
 	_zzz.font = load("res://polices/LilitaOne.ttf")
 	_zzz.font_size = 64
@@ -324,6 +331,19 @@ func degats(n: int, avec_arme := false) -> float:
 func rayon(n: int, avec_arme := false) -> float:
 	var r: float = Puissance.rayon(n) * (1.0 + 0.015 * carrure.part(0))
 	return r * (Carrure.ARMES[_arme_actuelle].r * (1.15 if carnage(n) else 1.0) if avec_arme else 1.0)
+
+
+## La Force affichée au joueur : son niveau et ses points de Force, sans l'arme.
+func force(n: int) -> int:
+	return roundi(degats(n) * 10.0)
+
+
+## Prévient quand il devient assez fort pour faucher une nouvelle matière d'un coup.
+func _suit_force(n: int) -> void:
+	var k := Puissance.fauchables(force(n))
+	if _fauchables >= 0 and k > _fauchables and not fige:
+		monde.message.emit("Il fauche %s d'un coup !" % Puissance.MATIERES[k - 1])
+	_fauchables = k
 
 
 ## Force de la fin ET une arme en main.
@@ -518,6 +538,8 @@ func _physics_process(dt: float) -> void:
 	monde.visee.suit()
 	_cherche_abri(dt)
 	_montre_zones(n, dt)
+	if Engine.get_physics_frames() % 20 == 0:
+		_suit_force(n)
 	_sans_coup += dt
 	roulade_repos = maxf(0.0, roulade_repos - dt)
 	if sieste > 0.0:
@@ -621,11 +643,15 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 	else:
 		if _appui > 0.0 and (_frappe < 0.0 or _frappe > _duree * 0.75):
 			_puissante = charge > 0.45
+			_fauche = fauche_sens
 			_frappe = 0.0
 			_touche = false
 			_gauche = not _gauche
 			_duree = (0.5 if _puissante else 0.34) / (carrure.cadence() * float(Carrure.ARMES[_arme_actuelle].v))
 			_vise()
+			if _fauche:
+				_duree *= 1.15
+				_trait.part(_fauche, _portee(n, _puissante, true).rayon / _modele.scale.x, _duree)
 			Jeu.son("vent", -4.0, 1.3 - 0.05 * Puissance.cran(n))
 		charge = 0.0
 		_appui = 0.0
@@ -672,8 +698,10 @@ func _vise() -> void:
 
 
 ## Ce que touche un coup donné d'ici : la sphère, puis les pas de l'onde de choc.
-func _portee(n: int, puissante: bool) -> Dictionary:
+func _portee(n: int, puissante: bool, fauche := false) -> Dictionary:
 	var r := rayon(n, true) * (1.5 if puissante else 1.0)
+	if fauche:
+		return {"fauche": true, "centre": position + Vector3.UP * 0.8, "rayon": 1.6 + r * 1.65, "cap": _cap}
 	var pas: int = (Puissance.ondes(n) + (int(Carrure.ARMES[_arme_actuelle].o) if Puissance.cran(n) >= 5.0 else 0) + (2 if carnage(n) else 0)) * (2 if puissante else 1)
 	return {"centre": position + Vector3.UP * (0.5 + r * 0.65) + avant() * (0.7 + r * 0.6), "rayon": r, "pas": pas, "cap": _cap, "ultime": puissante and n >= Puissance.MAX, "ici": position}
 
@@ -695,7 +723,7 @@ func _montre_zones(n: int, dt: float) -> void:
 	_zone_t -= dt
 	if charge > 0.0:
 		var plein := charge >= 0.99 and int(Time.get_ticks_msec() / 110.0) % 2 == 0
-		_zone_du_coup(_portee(n, charge > 0.45), bleu.lightened(0.35) if plein else bleu, charge)
+		_zone_du_coup(_portee(n, charge > 0.45, fauche_sens != 0), bleu.lightened(0.35) if plein else bleu, charge)
 	elif _zone_t > 0.0:
 		_zone_du_coup(_zone, bleu, 1.0)
 	if _ecrase:
@@ -720,6 +748,9 @@ func _montre_zones(n: int, dt: float) -> void:
 
 func _zone_du_coup(p: Dictionary, coul: Color, part: float) -> void:
 	var r: float = p.rayon
+	if p.has("fauche"):
+		monde.zones.secteur("coup", p.centre, p.cap, DEMI_FAUCHE, r, coul, part)
+		return
 	if p.ultime:  # La tranchée.
 		monde.zones.couloir("coup", p.ici, p.cap, 1.5 + (Puissance.PAS_TRANCHEE * 0.9 + 1.0) * r * 0.82, r * 0.82, coul, part)
 	elif p.pas > 0:
@@ -731,6 +762,9 @@ func _zone_du_coup(p: Dictionary, coul: Color, part: float) -> void:
 func _impact(n: int) -> void:
 	var cran := Puissance.cran(n)
 	var f := 1.5 if _puissante else 1.0
+	if _fauche:
+		_impact_fauche(n)
+		return
 	_zone = _portee(n, _puissante)
 	_zone_t = 0.22
 	var r: float = _zone.rayon
@@ -744,6 +778,9 @@ func _impact(n: int) -> void:
 		monde.destruction.onde(c, a, pas, r, deg * 0.8, imp)
 	if touches > 0:
 		_recharge(2.0 if _puissante else 1.0)
+		_verticaux += 1
+		if _verticaux == 6:
+			monde.message.emit("Glisse de côté sur CASSER : il fauche !")
 	if n >= Puissance.MAX and _puissante:
 		_coup_ultime(c, a, r, deg, imp)
 		return
@@ -758,6 +795,26 @@ func _impact(n: int) -> void:
 		monde.destruction.texte(c + Vector3.UP * (1.0 + r * 0.4), mots.pick_random(), Color(1, 0.85, 0.2) if cran < 7.0 else Color(1, 0.45, 0.2), 0.9 + 0.13 * cran)
 	elif cran >= 8.0:
 		monde.secousse(c, 0.25)
+
+
+## Coup horizontal : moins fort, mais il balaie tout devant lui et entaille la base des bâtiments.
+func _impact_fauche(n: int) -> void:
+	var cran := Puissance.cran(n)
+	_verticaux = 99
+	_zone = _portee(n, _puissante, true)
+	_zone_t = 0.22
+	var a := avant()
+	var cote := Vector3(-a.z, 0, a.x) * _fauche
+	var elan: Vector3 = (a * 0.55 + cote * 0.85) * Puissance.impulsion(n) * (1.5 if _puissante else 1.0) + Vector3.UP * 2.0
+	var couches := 1 if cran < 6.0 else 2
+	if monde.fauche_zone(_zone.centre, a, _zone.rayon, DEMI_FAUCHE, degats(n, true) * (2.4 if _puissante else 1.0), force(n), couches, elan) == 0:
+		return
+	_recharge(2.0 if _puissante else 1.0)
+	Jeu.son("baffe", 0.0, 1.05 - 0.05 * cran)
+	Jeu.vibre(25 + int(7 * cran))
+	monde.secousse(position, 0.08 + 0.04 * cran)
+	monde.arret_sur_image(0.04 + 0.006 * cran)
+	monde.destruction.texte(_zone.centre + a * _zone.rayon * 0.5 + Vector3.UP * 1.6, ["TCHAC !", "SCHLAK !", "ZWIIIP !", "FAUCHÉ !"].pick_random(), Color(0.6, 0.95, 1.0), 0.9 + 0.12 * cran)
 
 
 func _atterrit(n: int) -> void:
@@ -932,9 +989,21 @@ func _process(dt: float) -> void:
 			d = 0.15 - _pas * 0.0 + charge * 22.0
 			g = -0.6
 		_corps.rotation.x += 0.18 * charge
+		if fauche_sens:  # Il arme son coup sur le côté.
+			d = lerpf(d if not arme else 1.0, 1.25, charge) + tr
+			g = d
+			prise = lerpf(1.75, 0.1, charge)
 	if _frappe >= 0.0:
 		var a := _frappe / _duree
-		if arme:
+		if _fauche:  # Tout le haut du corps tourne, l'arme à l'horizontale.
+			d = 1.25
+			g = 1.25 if arme else -0.7
+			prise = 0.1
+			_corps.rotation.y = -_fauche * lerpf(-1.7, 1.8, smoothstep(0.15, 0.7, a)) * (1.0 - smoothstep(0.8, 1.0, a))
+			_corps.rotation.z = -_fauche * 0.15 * sin(a * PI)
+			if not arme:
+				allonge[1] = 1.0 + 0.9 * sin(clampf(a * 1.1, 0, 1) * PI)
+		elif arme:
 			if a < 0.35:
 				d = lerpf(1.0, 3.2, a / 0.35)
 				prise = lerpf(1.75, 0.3, a / 0.35)
@@ -956,7 +1025,7 @@ func _process(dt: float) -> void:
 				d = 1.6 * minf(1.0, a * 4.0) * (1.0 if a < 0.8 else 0.6)
 			_corps.rotation.y = (-0.55 if k == 0 else 0.55) * e
 	if _frappe < 0.0:
-		_corps.rotation.y = 0.0
+		_corps.rotation.y = 1.7 * charge * fauche_sens
 	if not _au_sol and _frappe < 0.0 and charge <= 0.0:
 		g = 2.6
 		if not arme:
