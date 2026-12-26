@@ -44,10 +44,10 @@ class CapturesTest {
     /** Fait avancer les animations image par image : certaines ne s'arrêtent jamais, on ne peut pas attendre leur fin. */
     private fun run(frames: Int) = repeat(frames) { rule.runOnUiThread { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }; org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(32) }
 
-    private fun shot(name: String, dark: Boolean, start: List<String>, before: () -> Unit = {}, act: () -> Unit = {}) {
+    private fun shot(name: String, dark: Boolean, start: List<String>, before: () -> Unit = {}, act: () -> Unit = {}, screen: @androidx.compose.runtime.Composable () -> Unit = { Root(start) }) {
         File("build/captures").mkdirs(); File("build/captures/journal.txt").appendText("$name\n"); rule.mainClock.autoAdvance = false
         before()
-        rule.setContent { EchoTheme(dark) { Root(start) } }
+        rule.setContent { EchoTheme(dark) { screen() } }
         run(40); act(); run(60)
         val b = Bitmap.createBitmap(800, 1720, Bitmap.Config.ARGB_8888)
         rule.runOnUiThread {
@@ -65,6 +65,10 @@ class CapturesTest {
     @Test fun voixNuit() = shot("voix_sombre", true, listOf("voix"), full)
     @Test fun fiche() = shot("fiche", false, listOf("voix", "fiche:a"), full)
     @Test fun supprimer() = shot("supprimer", false, listOf("voix", "fiche:a"), full, { rule.onNodeWithContentDescription("Supprimer").performClick() })
+    @Test fun enregistrer() = shot("enregistrer", false, emptyList(), screen = {
+        val r = androidx.compose.runtime.remember { com.discolow.echo.audio.Recorder().apply { levels.value = wave(5, 48); seconds.value = 74f } }
+        androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column { RecordStage(r) {} } }
+    })
     @Test fun cloner() = shot("cloner", false, listOf("voix", "cloner"), {
         Pack.ready.value = true; Draft.takes.clear()
         Draft.takes += Take("1", "Enregistrement 1", 24f, FloatArray(0), 40f, false); Draft.takes += Take("2", "PTT-20261218-WA0003.opus", 11f, FloatArray(0), 14f, false); Draft.takes += Take("3", "Vacances.mp4", 0f, FloatArray(0), 0f, false, "Pas de son dans ce fichier")

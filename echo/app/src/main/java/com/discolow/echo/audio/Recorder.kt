@@ -14,7 +14,7 @@ class Recorder {
     val seconds = MutableStateFlow(0f)
     @Volatile private var on = false
     private var worker: Thread? = null
-    private var sound = FloatArray(RATE * 30); private var n = 0
+    private var sound = ShortArray(RATE * 60); private var n = 0
 
     @SuppressLint("MissingPermission") fun start(): Boolean {
         val size = maxOf(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE / 5 * 2)
@@ -29,7 +29,7 @@ class Recorder {
             while (on && n < RATE * MOST) {
                 val k = mic.read(b, 0, b.size); if (k <= 0) break
                 if (n + k > sound.size) sound = sound.copyOf(sound.size * 2)
-                var s = 0.0; for (i in 0 until k) { val v = b[i] / 32768f; sound[n++] = v; s += v * v }
+                var s = 0.0; for (i in 0 until k) { sound[n++] = b[i]; val v = b[i] / 32768f; s += v * v }
                 levels.value = (levels.value + sqrt(sqrt(s / k)).toFloat().coerceAtMost(1f)).takeLast(BARS); seconds.value = n / RATE.toFloat()
             }
             on = false; runCatching { mic.stop() }; mic.release()
@@ -37,7 +37,7 @@ class Recorder {
         return true
     }
 
-    fun stop(): Audio { on = false; worker?.join(1500); worker = null; return Audio(sound.copyOf(n), RATE) }
+    fun stop(): Audio { on = false; worker?.join(1500); worker = null; return Audio(FloatArray(n) { sound[it] / 32768f }, RATE).also { sound = ShortArray(RATE * 60); n = 0 } }
 
-    companion object { const val RATE = 44_100; const val MOST = 120; const val BARS = 48 }
+    companion object { const val RATE = 44_100; const val MOST = 360; const val BARS = 48 }
 }

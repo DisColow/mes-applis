@@ -1,6 +1,6 @@
 # Écho
 
-**Écho clone ta voix, puis la fait parler dans 43 langues.** Tu t'enregistres une vingtaine de secondes, ou tu choisis des
+**Écho clone ta voix, puis la fait parler dans 43 langues.** Tu lis un texte à voix haute, de 20 secondes à 4 minutes, ou tu choisis des
 fichiers où tu parles. Ensuite tu écris en français, l'appli traduit, et c'est ta voix qui le dit en anglais, en japonais ou en arabe.
 
 Tout se passe dans le téléphone : ni ta voix, ni tes fichiers, ni tes textes ne sont envoyés sur internet.
@@ -17,6 +17,10 @@ Tout se passe dans le téléphone : ni ta voix, ni tes fichiers, ni tes textes n
 | Fiche d'une voix | Faire parler | Choix de la langue |
 |---|---|---|
 | ![Fiche](docs/fiche.png) | ![Parler](docs/parler.png) | ![Langues](docs/langues.png) |
+
+| Texte à lire pendant l'enregistrement |
+|---|
+| <img src="docs/enregistrer.png" width="260" alt="Texte à lire"> |
 
 | Créations | Thème sombre, réglages de la parole | Confirmation |
 |---|---|---|
@@ -43,7 +47,8 @@ Aucun compte ni aucune clé ne sont nécessaires. Un téléphone récent avec 6 
 
 Touche **Cloner ma voix** (ou **Nouvelle voix**), puis ajoute une ou plusieurs sources :
 
-- **M'enregistrer** : un texte à lire t'est proposé, mais tu peux dire ce que tu veux. Vise 20 secondes ou plus.
+- **M'enregistrer** : un texte de 4 minutes en 6 petites histoires t'est proposé, à faire défiler à ton rythme. Tu peux t'arrêter
+  quand tu veux (20 secondes suffisent, une minute ou plus est mieux) ou dire autre chose. L'enregistrement dure 6 minutes au plus.
 - **Des fichiers** : MP3, WAV, M4A, OGG, message vocal, vidéo… tout ce que le téléphone sait lire. Tu peux en choisir plusieurs
   d'un coup. Seules les 5 premières minutes de chaque fichier sont lues.
 - **Partager vers Écho** depuis une autre appli (messagerie, galerie, dictaphone) marche aussi.
@@ -51,7 +56,9 @@ Touche **Cloner ma voix** (ou **Nouvelle voix**), puis ajoute une ou plusieurs s
 Écho retire les silences et signale un son saturé, bruyant ou trop court. Si un fichier contient plusieurs personnes, il garde la voix
 la plus présente dans l'ensemble des sources et ignore l'autre : la fiche de la voix le dit.
 
-Pour une bonne copie : 20 à 60 secondes, au calme, sans musique, en parlant naturellement. Sur la fiche d'une voix, tu peux
+Écho écoute jusqu'à 5 minutes de voix en tout, partagées entre les sources.
+
+Pour une bonne copie : une minute ou plus, au calme, sans musique, en parlant naturellement. Sur la fiche d'une voix, tu peux
 **ajouter** ou **retirer des sources**, **écouter l'original** pour comparer, la renommer ou la supprimer.
 
 ### La faire parler
@@ -103,7 +110,9 @@ D'une voix, Écho garde son empreinte et un extrait de 10 secondes, pour la comp
 
 Mesures faites sur ordinateur avec un second modèle de reconnaissance de locuteur (1 = même son, moins de 0,3 pour deux personnes différentes) et Whisper
 pour relire : sur 2 voix et 12 langues, ressemblance moyenne de 0,70 et 2,4 % de lettres fausses. En renforçant la ressemblance (8 langues) :
-0,75 et 5,7 %, surtout à cause du russe et de l'arabe. Dans les langues peu connues de Whisper (géorgien, kannada, bengali, odia…), la prononciation n'a pas pu être vérifiée.
+0,75 et 5,7 %, surtout à cause du russe et de l'arabe. Plus de voix aide un peu : sur 9 lecteurs,
+l'empreinte tirée de 20 secondes, 1 minute et 4 minutes ressemble à 0,91, 0,93 et 0,94 à celle d'un autre chapitre lu par la même personne.
+Dans les langues peu connues de Whisper (géorgien, kannada, bengali, odia…), la prononciation n'a pas pu être vérifiée.
 
 ## Développement
 

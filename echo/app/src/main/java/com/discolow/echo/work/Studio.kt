@@ -40,9 +40,9 @@ object Studio {
 
     /** Fabrique ou complète une voix. [step] reçoit l'avancement. */
     suspend fun clone(c: Context, old: Voice?, name: String, takes: List<Take>, step: (Float) -> Unit): Voice = lock.withLock { withContext(Dispatchers.Default) {
-        // 90 secondes de voix au plus, partagées entre les sources.
-        val share = (90f / takes.size).coerceAtLeast(6f)
-        val pieces = takes.map { t -> Sound.pieces(if (t.seconds > share) t.sound.copyOf((share * Prints.RATE).toInt()) else t.sound, Prints.RATE) }
+        // Cinq minutes de voix au plus : une lecture entière du texte proposé.
+        val shares = Sound.share(takes.map { it.sound.size }, 300 * Prints.RATE)
+        val pieces = takes.mapIndexed { i, t -> Sound.pieces(if (t.sound.size > shares[i]) t.sound.copyOf(shares[i]) else t.sound, Prints.RATE) }
         val total = pieces.sumOf { it.size }; var n = 0
         val fresh = Printer(File(Pack.dir(c), "empreinte.onnx")).use { p -> takes.mapIndexed { i, t -> Source(t.name, t.seconds, pieces[i].map { ensureActive(); p.print(it).toList().also { step(++n / total.toFloat()) } }) } }
         val sources = old?.sources.orEmpty() + fresh

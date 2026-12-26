@@ -6,8 +6,10 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.discolow.echo.audio.Audio
 import com.discolow.echo.audio.Files
 import com.discolow.echo.audio.Player
+import com.discolow.echo.audio.Recorder
 import com.discolow.echo.audio.Sound
 import com.discolow.echo.data.*
 import com.discolow.echo.ui.Draft
@@ -53,6 +55,16 @@ class EssaiCompletTest {
         val v = runBlocking { Studio.clone(c, null, "Essai", Draft.good) {} }
         log("clonage en ${System.currentTimeMillis() - t} ms, ${v.sources.sumOf { it.prints.size }} morceaux")
         assertTrue(Store.original(v.id).exists()); assertEquals(listOf(1f, 1f, 1f), Prints.blend(v.sources).shares)
+
+        // Le micro, puis la plus longue lecture possible : six minutes à 44 100 Hz tiennent en mémoire et servent toutes au clonage.
+        val r = Recorder(); assertTrue(r.start()); Thread.sleep(3000); val heard = r.stop(); log("micro : ${heard.seconds} s"); assertTrue(heard.seconds in 2f..4f)
+        t = System.currentTimeMillis()
+        val one = Sound.resample(Draft.good.first().sound, Prints.RATE, Recorder.RATE)
+        val long = Studio.listen("long", "Longue lecture", Audio(FloatArray(Recorder.RATE * Recorder.MOST) { one[it % one.size] }, Recorder.RATE))
+        log("longue lecture : ${long.seconds} s gardées en ${System.currentTimeMillis() - t} ms"); assertNull(long.error); t = System.currentTimeMillis()
+        val w = runBlocking { Studio.clone(c, null, "Longue", listOf(long)) {} }
+        log("clonage long en ${System.currentTimeMillis() - t} ms, ${w.sources.single().prints.size} morceaux"); assertEquals(50, w.sources.single().prints.size)
+        assertTrue(Prints.likeness(v.print, w.print) > 0.8f)
 
         assertEquals("quatorze heures trente", Numbers.spell("14h30", "fr"))
         assertEquals("tres millones doscientos mil", Numbers.spell("3200000", "es")); assertFalse(Numbers.spell("27", "ja").any { it.isDigit() })

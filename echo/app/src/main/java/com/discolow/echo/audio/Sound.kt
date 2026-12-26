@@ -66,6 +66,13 @@ object Sound {
         return List(k) { x.copyOfRange((x.size.toLong() * it / k).toInt(), (x.size.toLong() * (it + 1) / k).toInt()) }
     }
 
+    /** Partage [total] entre des sons de ces tailles : les courts sont gardés entiers, et leur reste va aux longs. */
+    fun share(sizes: List<Int>, total: Int): List<Int> {
+        val out = IntArray(sizes.size); var left = total
+        sizes.indices.sortedBy { sizes[it] }.forEachIndexed { k, i -> out[i] = minOf(sizes[i], left / (sizes.size - k)); left -= out[i] }
+        return out.toList()
+    }
+
     /** La forme du son en [n] barres, de 0 à 1. */
     fun shape(x: FloatArray, n: Int = 56): List<Float> {
         val e = FloatArray(n) { rms(x, (x.size.toLong() * it / n).toInt(), (x.size.toLong() * (it + 1) / n).toInt()) }

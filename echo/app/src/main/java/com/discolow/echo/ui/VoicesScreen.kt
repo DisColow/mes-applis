@@ -60,7 +60,7 @@ import com.discolow.echo.work.Studio
             Box(Modifier.padding(top = 12.dp).size(250.dp), Alignment.Center) { Ripples(250.dp, MaterialTheme.colorScheme.primary); Orb(emptyList(), 170.dp, alive = true, energy = 0.25f) }
             Text("Ta voix, dans 43 langues", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            Muted("Enregistre-toi une vingtaine de secondes ou choisis des fichiers où tu parles. Écho en tire une voix qui te ressemble.", align = TextAlign.Center)
+            Muted("Lis un texte à voix haute, 20 secondes ou plus, ou choisis des fichiers où tu parles. Écho en tire une voix qui te ressemble.", align = TextAlign.Center)
             Spacer(Modifier.height(20.dp)); GlowButton("Cloner ma voix", Icons.Rounded.Mic, Modifier.fillMaxWidth()) { nav.open("cloner") }
             Spacer(Modifier.height(16.dp)); EngineCard(); Spacer(Modifier.height(24.dp))
         } else Box(Modifier.fillMaxSize()) {

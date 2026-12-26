@@ -55,8 +55,6 @@ object Draft {
     val good get() = takes.filter { it.error == null && !it.loading }
 }
 
-private const val READ = "Ce matin, j'ai ouvert la fenêtre et l'air frais m'a réveillé d'un coup. Dans la rue, un chien courait après un vieux vélo rouge, pendant que la boulangère rangeait ses croissants. Tu imagines la scène ? J'ai éclaté de rire ! Puis j'ai bu mon café, sans me presser, en pensant au voyage que je ferai l'été prochain : la montagne, un grand lac, et beaucoup de silence."
-
 @Composable fun CloneScreen(nav: Nav, id: String?) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); val say = LocalSay.current
     val old = remember { Store.voice(id) }
@@ -89,16 +87,16 @@ private const val READ = "Ce matin, j'ai ouvert la fenêtre et l'air frais m'a r
             1 -> RecordStage(recorder) { finish() }
             else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BigChoice(Icons.Rounded.Mic, "M'enregistrer", "Un texte à lire t'est proposé", Glow, OnGlow, Modifier.weight(1f)) { if (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin() else mic.launch(Manifest.permission.RECORD_AUDIO) }
+                    BigChoice(Icons.Rounded.Mic, "M'enregistrer", "4 minutes de texte à lire, ou moins", Glow, OnGlow, Modifier.weight(1f)) { if (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin() else mic.launch(Manifest.permission.RECORD_AUDIO) }
                     BigChoice(Icons.Rounded.AudioFile, "Des fichiers", "Audio, vidéo, messages vocaux", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Modifier.weight(1f)) { files.launch(arrayOf("audio/*", "video/*", "application/ogg")) }
                 }
                 AnimatedVisibility(Draft.takes.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { Column { Section("Sources"); Panel(Modifier.animateContentSize()) {
                     val total = Draft.good.sumOf { it.seconds.toDouble() }.toFloat() + (old?.sources?.sumOf { it.seconds.toDouble() }?.toFloat() ?: 0f)
-                    Row { Text("${duration(total)} de voix", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(when { total < 8 -> "Il en faut un peu plus"; total < 20 -> "Suffisant"; else -> "Idéal" }, color = if (total < 8) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
-                    Spacer(Modifier.height(8.dp)); Meter(total / 20f)
+                    Row { Text("${duration(total)} de voix", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(when { total < 8 -> "Il en faut un peu plus"; total < 20 -> "Un peu court"; total < 60 -> "Suffisant"; else -> "Idéal" }, color = if (total < 8) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
+                    Spacer(Modifier.height(8.dp)); Meter(total / 60f)
                     for (t in Draft.takes) key(t.id) { TakeRow(t) { Draft.takes.remove(t) } }
                 } } }
-                if (Draft.takes.isEmpty()) Muted("Le mieux : 20 à 60 secondes, une seule personne, sans musique ni bruit. Tu peux mélanger enregistrements et fichiers, ou partager un message vocal vers Écho depuis une autre appli.", Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp))
+                if (Draft.takes.isEmpty()) Muted("Le mieux : une minute ou plus (20 secondes suffisent), une seule personne, sans musique ni bruit. Tu peux mélanger enregistrements et fichiers, ou partager un message vocal vers Écho depuis une autre appli.", Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp))
                 if (old == null) { Section("Nom"); OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Ma voix, Voix douce…") }, shape = MaterialTheme.shapes.medium) }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { agreed = !agreed }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(agreed, { agreed = it }); Text("C'est ma voix, ou j'ai l'accord de la personne", Modifier.weight(1f)) }
@@ -135,17 +133,28 @@ private const val READ = "Ce matin, j'ai ouvert la fenêtre et l'air frais m'a r
     IconButton(onDrop) { Icon(Icons.Rounded.Close, "Retirer ${t.name}") }
 }
 
-@Composable private fun RecordStage(r: Recorder, onStop: () -> Unit) {
+/** Le texte à lire, à faire défiler à son rythme. */
+@Composable private fun Reading(modifier: Modifier) = Surface(modifier.fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp)) {
+        READING.forEachIndexed { i, (title, text) ->
+            if (i > 0) Spacer(Modifier.height(30.dp))
+            Text("${i + 1}/${READING.size} · $title", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge); Spacer(Modifier.height(8.dp))
+            Text(text, fontSize = 22.sp, lineHeight = 33.sp)
+        }
+    }
+}
+
+@Composable internal fun RecordStage(r: Recorder, onStop: () -> Unit) {
     val levels by r.levels.collectAsState(); val s by r.seconds.collectAsState()
     LaunchedEffect(s >= Recorder.MOST - 0.1f) { if (s >= Recorder.MOST - 0.1f) onStop() }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Muted("Lis ce texte comme tu le raconterais à quelqu'un, ou dis ce que tu veux.", align = TextAlign.Center)
+        Muted("Lis comme tu le raconterais à quelqu'un. Le texte dure 4 minutes, arrête-toi quand tu veux.", align = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
-        Surface(Modifier.weight(1f).fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer) { Text(READ, Modifier.verticalScroll(rememberScrollState()).padding(22.dp), fontSize = 22.sp, lineHeight = 33.sp) }
+        Reading(Modifier.weight(1f))
         Spacer(Modifier.height(16.dp))
         Wave(List(Recorder.BARS) { levels.getOrElse(levels.size - Recorder.BARS + it) { 0f } }, 1f, Modifier.fillMaxWidth().height(56.dp))
         Text(clock(s), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.headlineMedium)
-        Muted(if (s < 20) "Vise 20 secondes ou plus" else "C'est idéal. Continue si tu veux, ou termine.")
+        Muted(when { s < 20 -> "Vise 20 secondes au moins"; s < 60 -> "C'est suffisant. À partir d'une minute, c'est mieux."; else -> "C'est idéal. Continue si tu veux, ou termine." })
         Spacer(Modifier.height(14.dp)); GlowButton("Terminer", Icons.Rounded.Stop, Modifier.fillMaxWidth(), s > 2) { onStop() }; Spacer(Modifier.height(28.dp))
     }
 }

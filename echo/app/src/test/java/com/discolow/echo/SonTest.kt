@@ -76,6 +76,12 @@ class SonTest {
         for (l in Langs.ALL) { assertTrue(l.code, l.rate in 6f..29.2f); assertTrue(l.sample.isNotBlank()) }
     }
 
+    @Test fun partageLeTempsDEcoute() {
+        assertEquals(listOf(240, 10), Sound.share(listOf(240, 10), 300))
+        assertEquals(listOf(270, 30), Sound.share(listOf(400, 30), 300))
+        assertEquals(listOf(140, 20, 140), Sound.share(listOf(500, 20, 500), 300))
+    }
+
     @Test fun vitesseGardeLaHauteur() {
         val rate = 44100; val x = FloatArray(rate * 2) { 0.5f * kotlin.math.sin(2 * Math.PI * 180 * it / rate).toFloat() }
         for (by in listOf(0.79f, 1.4f)) {
