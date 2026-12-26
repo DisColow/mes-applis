@@ -1,0 +1,298 @@
+class_name Batiment
+extends Node3D
+## Un bâtiment fait de blocs. Chaque bloc peut casser, et ce qui n'est plus soutenu s'effondre.
+##
+## Affichage : un MultiMesh par forme (cube, pentes du toit, faîtage, vitres), donc 5 appels de
+## dessin par bâtiment quel que soit le nombre de blocs.
+## Physique : un seul corps statique, une boîte partagée par bloc.
+
+const T := 1.6  ## Côté d'un bloc, en mètres.
+const PORTEE := 3  ## Porte-à-faux maximal, en blocs, avant que ça tombe.
+const APPUI_MIN := 0.42  ## Part du rez-de-chaussée sous laquelle tout le bâtiment s'écroule.
+const VOISINS: Array[Vector3i] = [Vector3i.UP, Vector3i.DOWN, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]
+
+enum Mat { BOIS, BRIQUE, BETON, ACIER }
+enum Genre { CUBE, PENTE_G, PENTE_D, FAITE, VITRE }
+const PV := [1.0, 4.0, 16.0, 40.0]
+const XP := [1, 2, 3, 4]
+
+static var _boite: RID
+
+var monde: Zone
+var style := 0
+var beton := false
+var nom := ""
+var taille := Vector3i.ZERO
+var total := 0
+var restants := 0
+var detruit := false
+var blocs := {}  ## Vector3i -> indice
+var cases: Array[Vector3i] = []
+var genres := PackedInt32Array()
+var mats := PackedInt32Array()
+var pv := PackedFloat32Array()
+var couleurs := PackedColorArray()
+var vivants := PackedByteArray()
+var _place := PackedInt32Array()  ## Rang du bloc dans le MultiMesh de sa forme.
+var _vitre := PackedInt32Array()
+var _vitres: Array[Transform3D] = []
+var _multi: Array[MultiMesh] = []
+var _corps: RID
+var _appuis := 0
+var _a_verifier := false
+
+
+static func boite() -> RID:
+	if not _boite.is_valid():
+		_boite = PhysicsServer3D.box_shape_create()
+		PhysicsServer3D.shape_set_data(_boite, Vector3.ONE * T * 0.49)
+	return _boite
+
+
+static func libere_boite() -> void:
+	if _boite.is_valid():
+		PhysicsServer3D.free_rid(_boite)
+		_boite = RID()
+
+
+func _case(c: Vector3i, genre: Genre, mat: Mat, coul: Color) -> int:
+	if blocs.has(c):
+		return blocs[c]
+	var i := cases.size()
+	blocs[c] = i
+	cases.append(c)
+	genres.append(genre)
+	mats.append(mat)
+	pv.append(PV[mat])
+	couleurs.append(coul)
+	vivants.append(1)
+	_vitre.append(-1)
+	return i
+
+
+## Construit une maison ou une tour de l x p blocs au sol et h blocs de haut.
+func genere(l: int, p: int, h: int, mat: Mat, coul: Color, coul_toit: Color, pignon: bool, rng: RandomNumberGenerator) -> void:
+	taille = Vector3i(l, h, p)
+	for y in h:
+		var plancher := y == h - 1 or y % 3 == 2
+		for x in l:
+			for z in p:
+				var bord := x == 0 or z == 0 or x == l - 1 or z == p - 1
+				if not bord and not plancher:
+					continue
+				var porte := y == 0 and z == p - 1 and x == l / 2
+				if porte and h > 2:
+					continue
+				beton = mat >= Mat.BETON
+				var bande := plancher and beton
+				var c := coul.darkened(0.16) if bande else coul
+				c = c.lightened(rng.randf() * 0.09).darkened(rng.randf() * 0.07)
+				var i := _case(Vector3i(x, y, z), Genre.CUBE, mat, c)
+				if bord and not bande and (y > 0 or (x + z) % 2 == 1) and (mat >= Mat.BETON or (x + z + y) % 2 == 1):
+					_pose_vitre(i, x, y, z, l, p)
+	if pignon:
+		var k := 0
+		while k * 2 < l:
+			var y := h + k
+			for z in p:
+				for x in range(k, l - k):
+					var g := Genre.CUBE
+					if l - 2 * k == 1:
+						g = Genre.FAITE
+					elif x == k:
+						g = Genre.PENTE_G
+					elif x == l - 1 - k:
+						g = Genre.PENTE_D
+					var c := coul if g == Genre.CUBE else coul_toit.lightened(rng.randf() * 0.12)
+					_case(Vector3i(x, y, z), g, mat, c)
+			k += 1
+		taille.y = h + k
+	else:
+		for x in l:  # Muret au bord du toit-terrasse.
+			for z in p:
+				if (x == 0 or z == 0 or x == l - 1 or z == p - 1) and (x + z) % 2 == 0:
+					_case(Vector3i(x, h, z), Genre.CUBE, mat, coul_toit)
+		taille.y = h + 1
+
+
+func _pose_vitre(i: int, x: int, _y: int, z: int, l: int, p: int) -> void:
+	var o := centre_local(i)
+	var d := T * 0.5
+	var t := Transform3D(Basis(), o + Vector3(0, 0, d))
+	if z == 0:
+		t.origin = o - Vector3(0, 0, d)
+	elif z != p - 1:
+		var s := -1.0 if x == 0 else 1.0
+		t = Transform3D(Basis(Vector3.UP, PI / 2), o + Vector3(d * s, 0, 0))
+	if l > 0:
+		_vitre[i] = _vitres.size()
+		_vitres.append(t)
+
+
+## À appeler une fois les blocs posés et le nœud placé dans la scène.
+func finalise() -> void:
+	total = cases.size()
+	restants = total
+	var comptes := PackedInt32Array([0, 0, 0, 0, _vitres.size()])
+	_place.resize(total)
+	for i in total:
+		_place[i] = comptes[genres[i]]
+		comptes[genres[i]] += 1
+		if cases[i].y == 0:
+			_appuis += 1
+	for g in 5:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = Modeles.bloc(style, g, beton)
+		mm.instance_count = comptes[g]
+		_multi.append(mm)
+		if comptes[g] == 0:
+			continue
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.material_override = Styles.matiere(style)
+		if g == Genre.VITRE:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+	_corps = PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(_corps, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_collision_layer(_corps, 2)
+	PhysicsServer3D.body_set_collision_mask(_corps, 0)
+	for i in total:
+		var o := centre_local(i)
+		_multi[genres[i]].set_instance_transform(_place[i], Transform3D(Basis(), o))
+		_multi[genres[i]].set_instance_color(_place[i], couleurs[i])
+		PhysicsServer3D.body_add_shape(_corps, boite(), Transform3D(Basis(), o))
+	for v in _vitres.size():
+		_multi[Genre.VITRE].set_instance_transform(v, _vitres[v])
+		_multi[Genre.VITRE].set_instance_color(v, Color.WHITE)
+	PhysicsServer3D.body_set_state(_corps, PhysicsServer3D.BODY_STATE_TRANSFORM, global_transform)
+	PhysicsServer3D.body_attach_object_instance_id(_corps, get_instance_id())
+	PhysicsServer3D.body_set_space(_corps, get_world_3d().space)
+
+
+func _exit_tree() -> void:
+	if _corps.is_valid():
+		PhysicsServer3D.free_rid(_corps)
+		_corps = RID()
+
+
+func centre_local(i: int) -> Vector3:
+	var c := cases[i]
+	return Vector3((c.x - (taille.x - 1) * 0.5) * T, (c.y + 0.5) * T, (c.z - (taille.z - 1) * 0.5) * T)
+
+
+func boite_englobante() -> AABB:
+	var s := Vector3(taille) * T
+	return AABB(global_position - Vector3(s.x * 0.5, 0, s.z * 0.5), s)
+
+
+## Abîme les blocs autour d'un point (repère global). Renvoie le nombre de blocs touchés.
+func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) -> int:
+	if restants == 0 or not boite_englobante().grow(rayon).has_point(centre):
+		return 0
+	var l := centre - global_position
+	var o := Vector3(l.x / T + (taille.x - 1) * 0.5, l.y / T - 0.5, l.z / T + (taille.z - 1) * 0.5)
+	var r := rayon / T + 0.5
+	var touches := 0
+	for x in range(maxi(0, ceili(o.x - r)), mini(taille.x - 1, floori(o.x + r)) + 1):
+		for y in range(maxi(0, ceili(o.y - r)), mini(taille.y - 1, floori(o.y + r)) + 1):
+			for z in range(maxi(0, ceili(o.z - r)), mini(taille.z - 1, floori(o.z + r)) + 1):
+				var i: int = blocs.get(Vector3i(x, y, z), -1)
+				if i < 0 or not vivants[i]:
+					continue
+				var d := Vector3(x, y, z).distance_to(o)
+				if d > r:
+					continue
+				touches += 1
+				pv[i] -= degats * (1.0 - 0.5 * d / r)
+				if pv[i] <= 0.0:
+					_retire(i)
+					monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, XP[mats[i]])
+				else:
+					var usure := 1.0 - pv[i] / float(PV[mats[i]])
+					_multi[genres[i]].set_instance_color(_place[i], couleurs[i].darkened(usure * 0.5))
+	return touches
+
+
+func _retire(i: int) -> void:
+	vivants[i] = 0
+	restants -= 1
+	var nul := Transform3D(Basis.from_scale(Vector3.ZERO), centre_local(i))
+	_multi[genres[i]].set_instance_transform(_place[i], nul)
+	if _vitre[i] >= 0:
+		_multi[Genre.VITRE].set_instance_transform(_vitre[i], nul)
+	PhysicsServer3D.body_set_shape_disabled(_corps, i, true)
+	if not _a_verifier:
+		_a_verifier = true
+		verifie.call_deferred()
+
+
+## Les blocs qui ne sont plus soutenus. Un appui se transmet gratuitement vers le haut ;
+## vers les côtés ou vers le bas il coûte 1, et au-delà de PORTEE le bloc tombe.
+func non_soutenus() -> PackedInt32Array:
+	var cout := PackedInt32Array()
+	cout.resize(cases.size())
+	cout.fill(99)
+	var paliers: Array[PackedInt32Array] = []
+	for k in PORTEE + 1:
+		paliers.append(PackedInt32Array())
+	var au_sol := 0
+	for i in cases.size():
+		if cases[i].y == 0 and vivants[i]:
+			au_sol += 1
+			cout[i] = 0
+			paliers[0].append(i)
+	if au_sol < _appuis * APPUI_MIN:
+		cout.fill(99)
+		paliers[0].clear()
+	for k in PORTEE + 1:
+		var n := 0
+		while n < paliers[k].size():
+			var i := paliers[k][n]
+			n += 1
+			if cout[i] < k:
+				continue
+			for v in VOISINS:
+				var j: int = blocs.get(cases[i] + v, -1)
+				if j < 0 or not vivants[j]:
+					continue
+				var c := k if v == Vector3i.UP else k + 1
+				if c <= PORTEE and c < cout[j]:
+					cout[j] = c
+					paliers[c].append(j)
+	var r := PackedInt32Array()
+	for i in cases.size():
+		if vivants[i] and cout[i] == 99:
+			r.append(i)
+	return r
+
+
+func verifie() -> void:
+	_a_verifier = false
+	var chutes := non_soutenus()
+	if not chutes.is_empty():
+		var attente := {}
+		for i in chutes:
+			attente[i] = true
+		for depart in chutes:
+			if not attente.has(depart):
+				continue
+			attente.erase(depart)
+			var groupe := PackedInt32Array([depart])
+			var n := 0
+			while n < groupe.size():
+				for v in VOISINS:
+					var j: int = blocs.get(cases[groupe[n]] + v, -1)
+					if j >= 0 and attente.has(j):
+						attente.erase(j)
+						groupe.append(j)
+				n += 1
+			for i in groupe:
+				_retire(i)
+			monde.ajoute_morceau(self, groupe)
+		_a_verifier = false
+	if not detruit and restants < total * 0.45:
+		detruit = true
+		monde.batiment_detruit(self)

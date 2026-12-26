@@ -1,0 +1,128 @@
+name: I break you styles APK
+
+# Essai de styles graphiques : teste, compile l'APK, vérifie qu'il démarre dans un émulateur, puis le publie dans une release.
+on:
+  push:
+    paths: ["i-break-you-styles/**", ".github/workflows/i-break-you-styles-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: i-break-you-styles-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT: "4.8"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: i-break-you-styles
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - name: Godot et ses modèles d'export
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT-stable
+          curl -sfLO "$base/Godot_v$GODOT-stable_linux.x86_64.zip"
+          curl -sfLO "$base/Godot_v$GODOT-stable_export_templates.tpz"
+          curl -sfLO "$base/SHA512-SUMS.txt"
+          sha512sum --check --ignore-missing SHA512-SUMS.txt
+          unzip -q "Godot_v$GODOT-stable_linux.x86_64.zip"
+          sudo install "Godot_v$GODOT-stable_linux.x86_64" /usr/local/bin/godot
+          d="$HOME/.local/share/godot/export_templates/$GODOT.stable"
+          mkdir -p "$d" "$HOME/.config/godot"
+          unzip -q -j "Godot_v$GODOT-stable_export_templates.tpz" 'templates/android_*' templates/version.txt -d "$d"
+          cat > "$HOME/.config/godot/editor_settings-$GODOT.tres" <<FIN
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          FIN
+      - name: Import
+        run: godot --headless --path . --import
+      - name: Un robot casse tout dans chaque style
+        run: |
+          timeout 300 godot --headless --path . --fixed-fps 60 -- logique 2>&1 | tee essais.txt
+          grep -q '^FIN' essais.txt
+          ! grep -E 'RATÉ|SCRIPT ERROR|SHADER ERROR' essais.txt
+      - name: Compilation de l'APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/i-break-you-styles/ibreakyou.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ibreakyou
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ibreakyou
+        run: |
+          sed -i "s#^version/code=.*#version/code=${{ github.run_number }}#" export_presets.cfg
+          godot --headless --path . --export-release "Android" IBreakYouStyles.apk
+          godot --headless --path . --export-release "Emulateur" essai.apk
+          ls -la *.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs IBreakYouStyles.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: i-break-you-styles/*.apk
+
+  emulateur:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: apk }
+      - name: Accélération matérielle pour l'émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Démarrage dans l'émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash i-break-you-styles/outils/essai_emulateur.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: emulateur, path: emulateur }
+
+  release:
+    needs: [apk, emulateur]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: apk }
+      # Contenu de la release : i-break-you-styles/NOUVEAUTES.md, à mettre à jour à chaque version.
+      - name: Résumé de la release
+        run: |
+          echo "VERSION=$(grep -oP 'config/version="\K[^"]+' i-break-you-styles/project.godot)" >> "$GITHUB_ENV"
+          {
+            echo "## Contenu de cette version"
+            echo
+            cat i-break-you-styles/NOUVEAUTES.md
+            echo
+            echo "---"
+            echo "Ouvrez **IBreakYouStyles.apk** sur votre téléphone Android (7 ou plus, 64 bits) pour l'installer."
+            echo "Compilé depuis \`${{ github.ref_name }}\` @ ${{ github.sha }}."
+          } > release-notes.md
+      - name: Publier une release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: i-break-you-styles-v${{ env.VERSION }}-${{ github.run_number }}
+          name: I break you, essai de styles ${{ env.VERSION }} (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          body_path: release-notes.md
+          files: IBreakYouStyles.apk
+          make_latest: false
