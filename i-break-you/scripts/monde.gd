@@ -7,6 +7,8 @@ signal niveau_monte(niveau: int, nouvelle_arme: bool)
 signal objectif_change(texte: String)
 signal message(texte: String)
 signal gagne
+signal machine_reveillee
+signal machine_vaincue
 
 const BORD_X := 58.0
 const DEBUT_Z := 14.0
@@ -31,7 +33,9 @@ var temps := 0.0
 var bulles := 0
 var fini := false
 var en_jeu := false
-var cible: Batiment  ## Prochain bâtiment à abattre (null tant qu'il faut juste devenir costaud).
+var machine: Machine
+var rencontre := false  ## Partie lancée directement sur la machine, depuis le menu.
+var cible: Node3D  ## Prochain bâtiment ou machine à abattre (null tant qu'il faut juste devenir costaud).
 var _antennes: Array[Batiment] = []
 var _chats: Array[Dictionary] = []
 var _renfort := 6.0
@@ -226,6 +230,12 @@ func _construit() -> void:
 	_objet("panneau", -6.2, -68.0, 0.3).ecris("VILLAGE\n0 dégât depuis 412 jours")
 	_objet("panneau", 6.2, -156.0, -0.3).ecris("VILLE\nMasses interdites")
 	_objet("panneau", -7.0, -254.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
+	machine = Machine.new()
+	machine.monde = self
+	machine.position = Machine.CHEZ_LUI
+	machine.reveillee.connect(func() -> void: machine_reveillee.emit())
+	machine.vaincue_par_heros.connect(_sur_machine_vaincue)
+	add_child(machine)
 	for k in [1, 4, 9, 12, 19, 24]:
 		_chat(batiments[k])
 	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 0],
@@ -282,6 +292,22 @@ func commence(niveau_depart := 1) -> void:
 	_maj_objectif()
 
 
+## Commence juste devant la machine, avec la première masse.
+func commence_rencontre() -> void:
+	rencontre = true
+	for e: Ennemi in ennemis.duplicate():  # Un duel, sans spectateurs.
+		if e.position.z > -95.0:
+			retire_ennemi(e)
+	heros.position = Vector3(0, 0.1, -30)
+	commence(3)
+
+
+func _sur_machine_vaincue() -> void:
+	_maj_objectif()
+	message.emit("Tamanorme démonté. Garantie annulée.")
+	machine_vaincue.emit()
+
+
 ## Frappe tout ce qui se trouve dans une sphère. Renvoie le nombre de choses touchées.
 func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector3, vient_du_heros := true) -> int:
 	var n := 0
@@ -302,6 +328,8 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 		if (o.global_position + Vector3.UP * 0.6).distance_to(centre) < rayon + 0.9:
 			if o.encaisse(degats, impulsion, self):
 				n += 1
+	if vient_du_heros:
+		n += machine.encaisse(centre, rayon, degats, impulsion)
 	destruction.souffle(centre, rayon + 1.0, impulsion)
 	return n
 
@@ -353,7 +381,11 @@ func _maj_objectif() -> void:
 			fini = true
 			_victoire()
 			return
-		t = "Démolis %s" % cible.nom
+		if not machine.vaincue and not _antennes[0].detruit:
+			cible = machine
+			t = "Démonte le Tamanorme, pièce par pièce"
+		else:
+			t = "Démolis %s" % cible.nom
 		if cible == _antennes[2] and niveau < 9:
 			t += " (reviens plus costaud : niveau 9)"
 	if t != _objectif:
@@ -408,7 +440,7 @@ func _process(dt: float) -> void:
 
 
 func _envoie_renfort() -> void:
-	if heros.position.z > -60.0:
+	if heros.position.z > -60.0 or machine.active:
 		return
 	var proches := 0
 	for e in ennemis:

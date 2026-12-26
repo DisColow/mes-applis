@@ -16,9 +16,9 @@ print(*struct.unpack(">II", d[16:24]))
 PY
 )
 echo "écran : ${L}x${H}"
-# Repère 720 points de haut ; « Jouer » est vers (315, 370).
+# Repère 720 points de haut ; « Jouer » est vers (315, 330).
 pt() { echo $((($1) * H / 720)); }
-adb shell input tap "$(pt 315)" "$(pt 370)"
+adb shell input tap "$(pt 315)" "$(pt 330)"
 sleep 12
 adb exec-out screencap -p > emulateur/partie.png
 adb shell input swipe "$(pt 165)" "$(pt 560)" "$(pt 165)" "$(pt 460)" 4000

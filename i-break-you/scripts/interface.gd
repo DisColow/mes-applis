@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Commandes tactiles, affichage en jeu, menu et popups.
 
 signal jouer(niveau: int)
+signal rencontre
 signal recommencer
 
 const ENCRE := Color(0.1, 0.07, 0.17)
@@ -74,6 +75,9 @@ func branche(m: Monde) -> void:
 	m.objectif_change.connect(_sur_objectif)
 	m.message.connect(_sur_message)
 	m.gagne.connect(_sur_victoire)
+	m.machine_reveillee.connect(_sur_machine)
+	m.machine.piece_perdue.connect(_sur_piece)
+	m.machine_vaincue.connect(_sur_machine_vaincue)
 
 
 # --- Petits outils d'habillage -------------------------------------------------
@@ -160,6 +164,7 @@ func _construit_menu() -> void:
 	_texte(s, 25, CREME)
 	v.add_child(s)
 	v.add_child(_bouton("Jouer", JAUNE, func() -> void: _lance(1)))
+	v.add_child(_bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0)))
 	v.add_child(_bouton("Cataclysme (niveau 10)", ROUGE, func() -> void: _lance(10)))
 	v.add_child(_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages))
 
@@ -189,7 +194,10 @@ func _lance(niveau: int) -> void:
 		_menu.visible = false
 		_hud.visible = true
 		_relache()
-		jouer.emit(niveau))
+		if niveau == 0:
+			rencontre.emit()
+		else:
+			jouer.emit(niveau))
 
 
 # --- Popups --------------------------------------------------------------------
@@ -344,7 +352,11 @@ func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
 	var sous: String = Puissance.TITRES[n - 1]
 	if nouvelle_arme:
 		sous = "%s\n« %s »" % [Puissance.NOMS_ARMES[a], Puissance.REPLIQUES[a]]
-	if _banniere:
+	_montre_banniere("NIVEAU %d !" % n, sous, 2.6 if nouvelle_arme else 1.4)
+
+
+func _montre_banniere(titre: String, sous: String, duree: float) -> void:
+	if is_instance_valid(_banniere):
 		_banniere.queue_free()
 	var c := VBoxContainer.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -352,7 +364,7 @@ func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
 	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	c.offset_top = 120
 	_banniere = c
-	for x: Array in [["NIVEAU %d !" % n, 84, JAUNE, true], [sous, 32, CREME, false]]:
+	for x: Array in [[titre, 84, JAUNE, true], [sous, 32, CREME, false]]:
 		var l := Label.new()
 		l.text = x[0]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -366,9 +378,37 @@ func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
 	c.scale = Vector2.ONE * 0.2
 	var tw := c.create_tween()
 	tw.tween_property(c, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(2.6 if nouvelle_arme else 1.4)
+	tw.tween_interval(duree)
 	tw.tween_property(c, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(c.queue_free)
+
+
+var _choc_piece := {}
+
+
+func _sur_machine() -> void:
+	_montre_banniere("LE TAMANORME", "Aspirateur municipal, 14 tonnes\n« Objet non conforme. Le slip aussi. »", 2.4)
+
+
+func _sur_piece(titre: String) -> void:
+	_choc_piece[titre] = 1.0
+
+
+func _sur_machine_vaincue() -> void:
+	if not monde.rencontre:
+		return
+	await get_tree().create_timer(1.6).timeout
+	if not is_instance_valid(monde) or not monde.machine.vaincue or get_tree().paused or _popup:
+		return
+	_relache()
+	get_tree().paused = true
+	var s := int(monde.machine.temps)
+	_ouvre_popup("DÉMONTÉ !", [
+		_ligne("Il ne reste que des pièces. Lui aussi, il est content."),
+		_ligne("Temps : %d min %02d s" % [s / 60, s % 60]),
+		_bouton("Continuer l'aventure", JAUNE, _reprend),
+		_bouton("Retour au menu", ROUGE, _quitte),
+	])
 
 
 func _sur_objectif(t: String) -> void:
@@ -579,13 +619,42 @@ func _dessine() -> void:
 	var pf := _pos_frappe()
 	var r := 82.0 - 8.0 * _enfonce
 	_disque(pf, r, ROUGE, 0.92)
-	_mot(pf, "CASSER", 34, CREME, _titre_police)
+	var geste := h.geste()
+	if geste != "CASSER":  # Le bouton change de rôle : il bat pour qu'on le remarque.
+		_disque(pf, r + 4.0 * sin(Time.get_ticks_msec() * 0.012), JAUNE, 0.95)
+	_mot(pf, geste, 34, CREME, _titre_police)
 	if h.charge > 0.0:
 		_hud.draw_arc(pf, r + 14, -PI / 2, -PI / 2 + TAU * h.charge, 48, JAUNE if h.charge < 0.99 else Color.WHITE, 11, true)
 	var ps := _pos_saut()
 	_disque(ps, 48 - 6 * _saut, Color(0.35, 0.68, 0.88), 0.9)
 	_mot(ps, "SAUT", 25, CREME, _titre_police)
 	_fleche_cible()
+	if monde.machine.active:
+		_etat_machine()
+
+
+## Une pastille par pièce : jauge d'usure, « ! » quand elle branle, barrée quand elle est partie.
+func _etat_machine() -> void:
+	var m := monde.machine
+	var larg := 132.0
+	var x0 := _hud.size.x / 2 - larg * 2.5
+	for i in m.parties.size():
+		var p := m.parties[i]
+		var c := Vector2(x0 + larg * (i + 0.5), 76)
+		var choc: float = _choc_piece.get(p.titre, 0.0)
+		_choc_piece[p.titre] = maxf(0.0, choc - get_process_delta_time() * 2.5)
+		var r := Rect2(c + Vector2(-52, 12 - 8 * choc), Vector2(104, 10))
+		if p.perdue:
+			_jauge(r, 0.0, ROUGE)
+			_mot(c + Vector2(0, -2 - 8 * choc), p.titre, 17, Color(0.62, 0.6, 0.66))
+			_hud.draw_line(c + Vector2(-50, -2), c + Vector2(50, -2), ROUGE, 4, true)
+		elif p.descellee:
+			var bat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.014)
+			_jauge(r, 1.0, JAUNE.lerp(CREME, bat))
+			_mot(c + Vector2(0, -2), p.titre + " !", 18, JAUNE)
+		else:
+			_jauge(r, clampf(p.pv / p.pv_max, 0.0, 1.0), Color(0.98, 0.6, 0.25))
+			_mot(c + Vector2(0, -2), p.titre, 17, CREME)
 
 
 ## Flèche au bord de l'écran (ou marqueur sur la cible) vers le prochain bâtiment à abattre.
@@ -593,7 +662,12 @@ func _fleche_cible() -> void:
 	if monde.cible == null or monde.fini:
 		return
 	var b := monde.cible
-	var but := b.global_position + Vector3.UP * (b.taille.y * Batiment.T + 3.0)
+	var haut := monde.machine.hauteur() + 0.6
+	if b is Batiment:
+		haut = b.taille.y * Batiment.T + 3.0
+	elif monde.machine.active and monde.machine.etat != Machine.Etat.NOYAU and monde.heros.position.distance_to(b.global_position) < 18.0:
+		return  # Assez près : on ne voit que lui.
+	var but := b.global_position + Vector3.UP * haut
 	var cam := monde.camera
 	var dist := int(monde.heros.position.distance_to(b.global_position))
 	var ecran := _hud.size

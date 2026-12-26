@@ -12,6 +12,7 @@ func _ready() -> void:
 	interface.monde = monde
 	add_child(interface)
 	interface.jouer.connect(_jouer)
+	interface.rencontre.connect(func() -> void: monde.commence_rencontre())
 	interface.recommencer.connect(_recommencer)
 	interface.branche(monde)
 	interface.montre_menu()

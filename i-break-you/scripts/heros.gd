@@ -29,6 +29,11 @@ var _au_sol := true
 var _sans_coup := 99.0
 var _arme_actuelle := -1
 var _tassement := 0.0
+var aspiration := Vector3.ZERO  ## Poussée de la trompe, remise à zéro à chaque pas.
+var porte: Piece  ## Pièce de machine tenue à bout de bras.
+var _arrachage := 0.0
+var _a_arracher: Machine.Partie
+var _bouscule := 0.0
 
 var _modele := Node3D.new()
 var _corps := Node3D.new()
@@ -41,7 +46,7 @@ var _zzz := Label3D.new()
 
 func _ready() -> void:
 	collision_layer = 4
-	collision_mask = 1 | 2
+	collision_mask = 1 | 2 | 128  # 128 : la machine
 	var f := CollisionShape3D.new()
 	var c := CapsuleShape3D.new()
 	c.radius = 0.55
@@ -176,9 +181,85 @@ func blesse(d: float) -> void:
 	if vie <= 0.0:
 		vie = 0.0
 		sieste = 3.0
+		lache_piece()
 		charge = 0.0
 		_frappe = -1.0
 		_zzz.visible = true
+
+
+## Un choc l'envoie valser : il ne contrôle plus grand-chose pendant un instant.
+func projette(elan: Vector3) -> void:
+	if _arrachage > 0.0:  # Quand il tire sur quelque chose, rien ne le fait lâcher.
+		return
+	velocity = elan
+	_bouscule = 0.55
+	charge = 0.0
+
+
+func lache_piece() -> void:
+	_arrachage = 0.0
+	if porte:
+		porte.part(Vector3.UP * 4.0, false)
+		porte = null
+
+
+## Ce que fera le prochain appui sur le gros bouton.
+func geste() -> String:
+	if porte:
+		return "LANCER"
+	if _arrachage > 0.0 or (monde.machine and monde.machine.a_arracher(position)):
+		return "ARRACHER"
+	return "CASSER"
+
+
+func _commence_arrachage() -> bool:
+	if porte or _arrachage > 0.0 or monde.machine == null:
+		return false
+	_a_arracher = monde.machine.a_arracher(position)
+	if _a_arracher == null:
+		return false
+	_arrachage = 0.5
+	_frappe = -1.0
+	charge = 0.0
+	var d := _a_arracher.centre_global() - position
+	tourne_vers(Vector3(d.x, 0, d.z))
+	Jeu.son("casse", -6.0, 1.8)
+	return true
+
+
+func _finit_arrachage() -> void:
+	var p := monde.machine.arrache(_a_arracher)
+	_a_arracher = null
+	if p == null:
+		return
+	porte = p
+	porte.portee = true
+	velocity = -avant() * 5.0 + Vector3.UP * 4.0
+	monde.arret_sur_image(0.07)
+
+
+## Lance la pièce vers la machine si elle est à peu près devant, sinon tout droit.
+func _lance_piece() -> void:
+	var p := porte
+	porte = null
+	var dir := avant()
+	var portee := 13.0
+	var m := monde.machine
+	if m and not m.vaincue:
+		var d := m.position - position
+		d.y = 0
+		if d.length() < 26.0 and d.normalized().dot(dir) > 0.1:
+			portee = d.length()
+			dir = d.normalized()
+			tourne_vers(dir)
+	p.global_position += dir * 0.9
+	var duree := clampf(portee / 24.0, 0.25, 1.0)
+	var chute := p.global_position.y - 1.6
+	p.part(dir * portee / duree + Vector3.UP * (8.0 * duree - chute / duree))
+	_frappe = 0.0
+	_touche = true
+	_duree = 0.34
+	Jeu.son("vent", 0.0, 0.7)
 
 
 func _physics_process(dt: float) -> void:
@@ -198,9 +279,12 @@ func _physics_process(dt: float) -> void:
 		var v := entree.limit_length(1.0)
 		dir = Vector3(v.x, 0, v.y).rotated(Vector3.UP, monde.camera.lacet)
 		_cap = lerp_angle(_cap, atan2(-dir.x, -dir.z), minf(1.0, dt * 12.0))
-	var vit := dir * (7.0 + 0.35 * n) * (0.55 if charge > 0.0 else 1.0)
-	velocity.x = move_toward(velocity.x, vit.x, dt * 60.0)
-	velocity.z = move_toward(velocity.z, vit.z, dt * 60.0)
+	var vit := dir * (7.0 + 0.35 * n) * (0.55 if charge > 0.0 else (0.8 if porte else 1.0)) * (0.0 if _arrachage > 0.0 else 1.0) + aspiration
+	aspiration = Vector3.ZERO
+	_bouscule -= dt
+	var reprise := 9.0 if _bouscule > 0.0 else 60.0
+	velocity.x = move_toward(velocity.x, vit.x, dt * reprise)
+	velocity.z = move_toward(velocity.z, vit.z, dt * reprise)
 	velocity.y -= (70.0 if _ecrase else 24.0) * dt
 	if veut_sauter and libre and is_on_floor():
 		velocity.y = 10.0 + 0.5 * n
@@ -224,6 +308,18 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 		_appui = 0.0
 		charge = 0.0
 		return
+	if _arrachage > 0.0:
+		_arrachage -= dt
+		_appui = -99.0
+		if _arrachage <= 0.0:
+			_finit_arrachage()
+		return
+	if bouton_frappe and _appui == 0.0 and (_frappe < 0.0 or _frappe > _duree * 0.5):
+		if porte:
+			_lance_piece()
+			_appui = -99.0  # Il faut relâcher avant le geste suivant.
+		elif _commence_arrachage():
+			return
 	if bouton_frappe:
 		if _appui == 0.0 and not _au_sol and not _ecrase:
 			_ecrase = true
@@ -266,6 +362,13 @@ func _vise() -> void:
 		if not e.vole and l < meilleur and l > 0.1 and d.normalized().dot(avant()) > 0.35:
 			meilleur = l
 			cible = d
+	if monde.machine and monde.machine.active:
+		for p in monde.machine.parties:
+			var d := p.centre_global() - position
+			d.y = 0
+			if not p.perdue and d.length() - p.rayon < meilleur and d.length() > 0.1 and d.normalized().dot(avant()) > 0.35:
+				meilleur = d.length() - p.rayon
+				cible = d
 	if cible != Vector3.ZERO:
 		tourne_vers(cible)
 
@@ -367,6 +470,15 @@ func _process(dt: float) -> void:
 		g = 2.6
 		if not arme:
 			d = 2.6
+	if _arrachage > 0.0:  # Il s'arc-boute et tire.
+		g = 1.6 + 0.12 * sin(Time.get_ticks_msec() * 0.06)
+		d = g
+		_corps.rotation.x = 0.45
+	elif porte:
+		g = 2.95
+		d = 2.95
+		porte.suit(position + Vector3.UP * (3.2 * Puissance.echelle(monde.niveau) + absf(s) * 0.12 * course), _modele.rotation.y)
+	_prise.visible = _arrachage <= 0.0 and porte == null
 	_bras[0].rotation.x = g
 	_bras[1].rotation.x = d
 	# Quand les poings sont énormes, il les porte écartés, comme un gorille.

@@ -1,6 +1,5 @@
-Premier prototype jouable :
-- quatre zones à démolir (hameau, village, ville, siège de NORMA), avec des bâtiments qui s'effondrent quand on casse ce qui les soutient ;
-- dix niveaux de puissance : maillet, masse, enclume, camionnette, et seulement à la fin les poings ;
-- soldats, lance-roquettes et chars qui font de leur mieux ;
-- mode « Cataclysme » pour essayer tout de suite le niveau 10 ;
-- réglages des ombres et du nombre de débris, et affichage des images par seconde.
+Première machine à démonter, le **Tamanorme**, tamanoir-aspirateur municipal :
+- cinq pièces à arracher une à une (trompe, queue-plumeau, cuve à colis, deux pattes), dans l'ordre qu'on veut ;
+- chaque pièce perdue lui retire une attaque et change sa façon de bouger ;
+- une pièce qui branle s'arrache à la main, puis se lance ;
+- il est sur la route du village, ou directement par le bouton « Démonter le Tamanorme » du menu.
