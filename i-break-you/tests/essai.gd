@@ -4,6 +4,8 @@ extends Node
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
 ##   captures-carrure  refait leurs images ;
+##   armee     un robot balaie l'armée géante ;
+##   captures-armee  refait ses images ;
 ##   captures-menu  refait les images du menu, des réglages et de la pause ;
 ##   parcours  un robot joue la partie du début à la fin ;
 ##   banc      déroule le banc d'essai en accéléré, et refait ses images si l'écran est disponible.
@@ -37,6 +39,8 @@ func _ready() -> void:
 		"captures-menu": await captures_menu()
 		"carrure": await carrure()
 		"captures-carrure": await captures_carrure()
+		"armee": await armee()
+		"captures-armee": await captures_armee()
 		"icone": await icone()
 	print("ÉCHECS : %d" % _echecs)
 	get_tree().paused = false
@@ -1086,3 +1090,102 @@ func captures_carrure() -> void:
 	await coup(60)
 	await images(24)
 	await photo("carnage")
+
+
+# --- Armée géante ---------------------------------------------------------------
+
+func armee() -> void:
+	principal.interface._lance(-2)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	var a := m.armee
+	m.sans_arret = true
+	verifie(a != null and a.total == Armee.REGIMENTS[1] * 120, "%d employés en rang" % a.total)
+	var compte := 0
+	for r in a.regiments:
+		for v in r.vivants:
+			compte += v
+	verifie(compte == a.restants, "le compteur dit vrai")
+	# Un coup de poing ordinaire n'atteint que ceux qu'il touche.
+	var avant := a.restants
+	m.frappe_zone(Vector3(a.regiments[0].pos.x, m.hauteur(a.regiments[0].pos.x, a.regiments[0].pos.y) + 1.0, a.regiments[0].pos.y), 3.0, 60.0, Vector3.FORWARD * 30.0)
+	verifie(avant - a.restants > 8 and avant - a.restants < 25, "un rayon de 3 m en envoie %d" % (avant - a.restants))
+	# Le sol de la plaine s'arrache aussi, et se remonte à pied.
+	h.position = Vector3(180, m.hauteur(180, -110) + 0.2, -110)
+	h.tourne_vers(Vector3.FORWARD)
+	await images(20)
+	await coup(70)
+	await images(100)
+	var fond := 0.0
+	for k in 60:
+		fond = maxf(fond, m.plaine.trou(180, -115.0 - k))
+	verifie(fond > 2.5, "coup chargé dans la plaine : trou de %.1f m" % fond)
+	verifie(Plaine._h != m.plaine.relief(), "le relief d'origine reste intact pour la partie suivante")
+	# Un robot simple : il va vers le régiment le plus proche et tape, avec un coup chargé de temps en temps.
+	var i := 0
+	var pire := 0.0
+	var lents := 0
+	var horloge := Time.get_ticks_usec()
+	while not a.finie and i < 60 * 150:
+		i += 1
+		var mieux := 1e9
+		var but := Vector2.ZERO
+		for r in a.regiments:
+			var d := r.pos.distance_to(Vector2(h.position.x, h.position.z))
+			if r.n > 0 and r.etat != Armee.Etat.FUITE and d < mieux:
+				mieux = d
+				but = r.pos
+		var u := (but - Vector2(h.position.x, h.position.z)).normalized()
+		m.camera.lacet = 0.0
+		h.entree = u if mieux < 1e8 else Vector2.ZERO
+		h.bouton_frappe = i % 200 < 70 or i % 26 < 5
+		if i % 240 == 0:
+			for p in 4:
+				if h.lance_pouvoir(p):
+					break
+		await get_tree().physics_frame
+		var ms := (Time.get_ticks_usec() - horloge) / 1000.0
+		horloge = Time.get_ticks_usec()
+		pire = maxf(pire, ms)
+		if ms > 16.0:
+			lents += 1
+	h.entree = Vector2.ZERO
+	h.bouton_frappe = false
+	print("armée : %.0f s, %d restants, plus beau coup %d, pire image %.0f ms, %d lentes sur %d" % [a.temps, a.restants, a.meilleur_coup, pire, lents, i])
+	verifie(a.finie and a.restants == 0, "l'armée est balayée")
+	verifie(a.meilleur_coup >= 80, "un coup en balaie plus de 80 (%d)" % a.meilleur_coup)
+	verifie(h.position.y > m.hauteur(h.position.x, h.position.z) - 1.0, "il est toujours sur le sol")
+	await images(260)
+	verifie(principal.interface._popup != null, "l'écran de fin s'affiche")
+
+
+func captures_armee() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(-2)
+	await images(70)
+	var m := monde()
+	var h := m.heros
+	await photo("armee-annonce")
+	await images(330)
+	h.carrure.points = 0
+	h.carrure.stats = [5, 2, 2]
+	h.sculpte()
+	h.equipe(Puissance.Arme.ENCLUME)
+	h.tourne_vers(Vector3.FORWARD)
+	m.camera.lacet = 0.12
+	m.camera.tangage = -0.22
+	await images(120)
+	await photo("armee")
+	h.tourne_vers(Vector3.FORWARD)
+	await coup(70)
+	await images(34)
+	await photo("armee-coup")
+	await images(26)
+	await photo("armee-balayee")
+	principal.interface.visible = false
+	m.camera.set_process(false)
+	m.camera.position = h.position + Vector3(-50, 60, 45)
+	m.camera.look_at(h.position + Vector3(0, 0, -40))
+	await images(3)
+	await photo("/tmp/armee-haut")

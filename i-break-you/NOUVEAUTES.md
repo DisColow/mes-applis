@@ -1,7 +1,5 @@
-**Des muscles à choisir** : chaque niveau donne un point de force, de résistance ou de vitesse, et le corps change à vue d'œil (gros bras, torse énorme, cuisses absurdes).
+**L'armée géante** : 2 400 employés de NORMA en régiments, étendards au vent, contre un seul héros au niveau 10. Bouton « Armée géante » dans le menu.
 
-**La fiche du héros** : touche le médaillon de ton niveau pour placer tes points, changer d'arme et t'habiller.
+**Tout se balaie** : un coup chargé en envoie des centaines, courir dans les rangs suffit, et les régiments décimés s'enfuient.
 
-**Les armes servent jusqu'au bout** : chacune a son caractère, et à partir du niveau 9 elles font encore plus de dégâts que les poings.
-
-**Six objets à trouver**, casques et chaussures, en sauvant des chatons, en démontant le Tamanorme ou en finissant un défi de planche.
+**Le sol de la Grande Plaine s'arrache aussi**, route comprise.

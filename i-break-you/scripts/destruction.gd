@@ -180,6 +180,8 @@ func _physics_process(dt: float) -> void:
 		o.attente = 3
 		o.pas -= 1
 		o.pos += o.dir * o.rayon * 0.9
+		if o.pos.x > Plaine.X0:  # Dans la plaine, l'onde épouse les collines.
+			o.pos.y = monde.hauteur(o.pos.x, o.pos.z) + minf(o.rayon * 0.6, 4.0)
 		monde.frappe_zone(o.pos, o.rayon, o.degats, o.dir * o.impulsion)
 		if o.sol:
 			# Tranchée de plus en plus large, qui remonte à la toute fin.
@@ -187,7 +189,7 @@ func _physics_process(dt: float) -> void:
 			monde.arrache_sol(o.pos, (5.5 + o.fait * 0.8) * (0.6 + 0.4 * fin), (4.2 + o.fait * 0.35) * fin, o.dir)
 			monde.secousse(monde.heros.position, 0.75)
 			o.fait += 1
-		poussiere(Vector3(o.pos.x, 0.5, o.pos.z), o.rayon * 0.7, Color(0.85, 0.78, 0.65))
+		poussiere(Vector3(o.pos.x, monde.hauteur(o.pos.x, o.pos.z) + 0.5, o.pos.z), o.rayon * 0.7, Color(0.85, 0.78, 0.65))
 		if o.pas <= 0:
 			_ondes.remove_at(k)
 

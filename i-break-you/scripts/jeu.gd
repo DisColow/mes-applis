@@ -24,7 +24,7 @@ func _ready() -> void:
 		meilleur_temps = f.get_value("scores", "temps", 0.0)
 		records = f.get_value("scores", "defis", {})
 	for n: String in ["baffe", "vent", "casse", "boum", "ting", "tir", "roquette", "saut", "clic", "miaou", "niveau", "envol",
-			"rot", "toupie", "pret", "sol",
+			"rot", "toupie", "pret", "sol", "foule",
 			"aspire", "arrache", "alarme"]:
 		_sons[n] = load("res://sons/%s.wav" % n)
 	for i in 14:

@@ -5,6 +5,7 @@ extends CanvasLayer
 signal jouer(niveau: int)
 signal rencontre
 signal glisser
+signal bataille
 signal recommencer
 signal mesurer
 
@@ -92,6 +93,7 @@ func branche(m: Monde) -> void:
 	m.machine_reveillee.connect(_sur_machine)
 	m.machine.piece_perdue.connect(_sur_piece)
 	m.machine_vaincue.connect(_sur_machine_vaincue)
+	m.armee_vaincue.connect(_sur_armee_vaincue)
 	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche ton niveau pour t'habiller)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
 	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
 
@@ -182,13 +184,13 @@ func _construit_menu() -> void:
 	v.add_child(_bouton("Jouer", JAUNE, func() -> void: _lance(1), 674.0))
 	for paire: Array in [
 		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
-		[_bouton("Cataclysme (niveau 10)", ROUGE, func() -> void: _lance(10)), _bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages)]]:
+		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau 10)", ROUGE, func() -> void: _lance(10))],
+		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages), _bouton("Mesurer mon téléphone", Color(0.6, 0.85, 0.5), _explique_mesure)]]:
 		var rang := HBoxContainer.new()
 		rang.add_theme_constant_override("separation", 14)
 		for c: Button in paire:
 			rang.add_child(c)
 		v.add_child(rang)
-	v.add_child(_bouton("Mesurer mon téléphone", Color(0.6, 0.85, 0.5), _explique_mesure))
 	for c: Control in v.get_children():
 		if c is Button:
 			c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -221,6 +223,8 @@ func _lance(niveau: int) -> void:
 		_relache()
 		if niveau == 0:
 			rencontre.emit()
+		elif niveau == -2:
+			bataille.emit()
 		elif niveau < 0:
 			glisser.emit()
 		else:
@@ -647,7 +651,7 @@ func _reglages() -> void:
 		Jeu.enregistre())
 	maj_d.call()
 	grille.add_child(d)
-	_ouvre_popup("RÉGLAGES", [grille, _ligne("Le nombre de débris change à la partie suivante.", 19),
+	_ouvre_popup("RÉGLAGES", [grille, _ligne("Le nombre de débris (et de soldats) change à la partie suivante.", 19),
 		_bouton("Fermer", JAUNE, func() -> void:
 			if get_tree().paused:
 				_popup_pause()
@@ -666,6 +670,22 @@ func _sur_victoire() -> void:
 		_ligne("Employés envolés : %d" % monde.ennemis_envoles),
 		_ligne("Chatons sauvés : %d/%d" % [monde.chats_sauves, monde.chats_total]),
 		_bouton("Retour au menu", JAUNE, _quitte),
+	])
+
+
+func _sur_armee_vaincue() -> void:
+	if not is_instance_valid(monde) or _popup or get_tree().paused:
+		return
+	_relache()
+	get_tree().paused = true
+	var a := monde.armee
+	_ouvre_popup("ARMÉE BALAYÉE !", [
+		_ligne("(Il croit que c'était l'échauffement.)", 21),
+		_ligne("%d employés renvoyés chez eux" % a.total),
+		_ligne("Temps : %d min %02d s" % [int(a.temps) / 60, int(a.temps) % 60]),
+		_ligne("Plus beau coup : %d d'un seul geste" % a.meilleur_coup),
+		_bouton("Rester dans la plaine", JAUNE, _reprend),
+		_bouton("Retour au menu", ROUGE, _quitte),
 	])
 
 
@@ -1085,6 +1105,7 @@ func _dessine() -> void:
 			_dessine_pouvoir(p)
 	_dessine_planche()
 	_dessine_cartes()
+	_compte_armee()
 	_fleche_cible()
 	_dessine_visee()
 	if monde.machine.active:
@@ -1166,6 +1187,15 @@ func _dessine_visee() -> void:
 		_hud.draw_arc(c, r, a0 + 0.04, a0 + 0.91, 12, coul, 6, true)
 	if v.piece:
 		_mot(c + Vector2(0, r + 20), v.piece.titre, 22, coul.lightened(0.35))
+
+
+func _compte_armee() -> void:
+	var a := monde.armee
+	if a == null or a.finie or is_instance_valid(_banniere):
+		return
+	var m := Vector2(_hud.size.x / 2, lerpf(74.0, 146.0, ease(_cartes, 0.3)))
+	_mot(m, "%d" % maxi(a.restants, 0), 46, JAUNE, _titre_police)
+	_jauge(Rect2(m.x - 150, m.y + 26, 300, 14), float(a.restants) / a.total, ROUGE)
 
 
 ## Boutons de la planche, vitesse, et déroulé du défi en cours.

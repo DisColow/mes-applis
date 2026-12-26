@@ -44,8 +44,17 @@ var _t := 0.0
 ## Relief et maillages, gardés d'une partie à l'autre : ils ne changent jamais.
 static var _h := PackedFloat32Array()
 static var _mailles: Array[ArrayMesh] = []
-static var _collision: ConcavePolygonShape3D
-static var _ruban: ArrayMesh
+static var _collisions: Array[ConcavePolygonShape3D] = []
+static var _rubans: Array[ArrayMesh] = []
+
+const LOTS := 4  ## Le terrain est découpé en 4 x 4 morceaux, refaits un par un quand on creuse.
+const BANDE := 26  ## Longueur d'un morceau de route, en pas de 4 m.
+var _sol := PackedFloat32Array()  ## Relief de cette partie, trous compris.
+var _noeuds: Array[MeshInstance3D] = []
+var _formes: Array[CollisionShape3D] = []
+var _noeuds_route: Array[MeshInstance3D] = []
+var _lots_a_refaire: Array[int] = []
+var _routes_a_refaire: Array[int] = []
 
 
 class Defi:
@@ -82,9 +91,15 @@ func _init() -> void:
 	_rng.seed = 512
 	route_boucle = spline(BOUCLE, true, 4.0)
 	sentier = spline(SENTIER, false, 2.5)
-	if _h.is_empty():
+	var neuf := _h.is_empty()
+	if neuf:
 		_releve()
-		_maille()
+	_sol = _h.duplicate()
+	if neuf:
+		for b in LOTS * LOTS:
+			_maille_lot(b, _mailles, _collisions)
+		for k in _nb_rubans():
+			_rubans.append(_maille_ruban(k))
 
 
 func dedans(x: float) -> bool:
@@ -165,13 +180,73 @@ func hauteur(x: float, z: float) -> float:
 	var u := i - floorf(i)
 	var v := j - floorf(j)
 	var k := int(j) * (N + 1) + int(i)
-	var a := _h[k]
-	var c := _h[k + N + 2]
+	var a := _sol[k]
+	var c := _sol[k + N + 2]
 	if u > v:
-		var b := _h[k + 1]
+		var b := _sol[k + 1]
 		return a + (b - a) * u + (c - b) * v
-	var e := _h[k + N + 1]
+	var e := _sol[k + N + 1]
 	return a + (e - a) * v + (c - e) * u
+
+
+func relief() -> PackedFloat32Array:
+	return _sol
+
+
+## De combien le sol a été creusé à cet endroit.
+func trou(x: float, z: float) -> float:
+	var i := clampi(roundi((x - X0) / PAS), 0, N)
+	var j := clampi(roundi((Z0 - z) / PAS), 0, N)
+	return _h[j * (N + 1) + i] - _sol[j * (N + 1) + i]
+
+
+## Même principe que Sol.creuse, sur une grille plus grosse : les cratères ont de grandes facettes.
+func creuse(x: float, z: float, rayon: float, profondeur: float) -> void:
+	if x + rayon < X0 + 6.0:
+		return
+	var large := maxf(rayon, 6.0) * 1.3
+	var touche := false
+	for j in range(maxi(1, ceili((Z0 - z - large) / PAS)), mini(N - 1, floori((Z0 - z + large) / PAS)) + 1):
+		for i in range(maxi(2, ceili((x - large - X0) / PAS)), mini(N - 1, floori((x + large - X0) / PAS)) + 1):
+			var t := Vector2(X0 + i * PAS, Z0 - j * PAS).distance_to(Vector2(x, z)) / maxf(rayon, 6.0)
+			var k := j * (N + 1) + i
+			var bosse := 0.5 + 0.5 * sin(i * 2.3 + j * 3.7)
+			var h := _sol[k]
+			if t < 1.0:
+				h = minf(h, _h[k] - profondeur * (1.0 - t * t) * (0.85 + 0.3 * bosse))
+			elif t < 1.3 and h >= _h[k]:
+				h = maxf(h, _h[k] + 0.9 * bosse)
+			if h == _sol[k]:
+				continue
+			_sol[k] = h
+			touche = true
+			for bi: int in [(i - 1) / (N / LOTS), mini(i, N - 1) / (N / LOTS)]:
+				for bj: int in [(j - 1) / (N / LOTS), mini(j, N - 1) / (N / LOTS)]:
+					if not bj * LOTS + bi in _lots_a_refaire:
+						_lots_a_refaire.append(bj * LOTS + bi)
+	if not touche:
+		return
+	for k in route_boucle.size():
+		if route_boucle[k].distance_squared_to(Vector2(x, z)) < (large + 12.0) * (large + 12.0) and not k / BANDE + 1 in _routes_a_refaire:
+			_routes_a_refaire.append(k / BANDE + 1)
+	if x < 150.0 and not 0 in _routes_a_refaire:
+		_routes_a_refaire.append(0)
+
+
+## Un seul morceau par pas : le sol s'ouvre sans figer le jeu.
+func _physics_process(_dt: float) -> void:
+	if not _lots_a_refaire.is_empty():
+		var b: int = _lots_a_refaire.pop_front()
+		var m: Array[ArrayMesh] = []
+		var c: Array[ConcavePolygonShape3D] = []
+		_maille_lot(b, m, c)
+		_noeuds[b].mesh = m[0]
+		_formes[b].shape = c[0]
+		if _lots_a_refaire.is_empty() and monde.armee:
+			monde.armee.refait_relief()
+	elif not _routes_a_refaire.is_empty():
+		var k: int = _routes_a_refaire.pop_front()
+		_noeuds_route[k].mesh = _maille_ruban(k)
 
 
 func normale(x: float, z: float) -> Vector3:
@@ -192,37 +267,55 @@ func couleur(x: float, y: float, z: float) -> Color:
 	return c
 
 
-func _maille() -> void:
+func _maille_lot(b: int, mailles: Array[ArrayMesh], collisions: Array[ConcavePolygonShape3D]) -> void:
 	var points := PackedVector3Array()
-	var lot := N / 4
-	for bj in 4:
-		for bi in 4:
-			var f := Formes.new()
-			for j in range(bj * lot, (bj + 1) * lot):
-				for i in range(bi * lot, (bi + 1) * lot):
-					var k := j * (N + 1) + i
-					var x := X0 + i * PAS
-					var z := Z0 - j * PAS
-					var a := Vector3(x, _h[k], z)
-					var b := Vector3(x + PAS, _h[k + 1], z)
-					var c := Vector3(x + PAS, _h[k + N + 2], z - PAS)
-					var e := Vector3(x, _h[k + N + 1], z - PAS)
-					var m := (a + c) * 0.5
-					var coul := couleur(m.x, m.y, m.z)
-					f.triangle(a, e, c, coul.lightened(_rng.randf() * 0.08))
-					f.triangle(a, c, b, coul.darkened(_rng.randf() * 0.07))
-					points.append_array(PackedVector3Array([a, e, c, a, c, b]))
-			_mailles.append(f.maillage())
-	_collision = ConcavePolygonShape3D.new()
-	_collision.backface_collision = true
-	_collision.set_faces(points)
+	var lot := N / LOTS
+	var bi := b % LOTS
+	var bj := b / LOTS
+	var f := Formes.new()
+	for j in range(bj * lot, (bj + 1) * lot):
+		for i in range(bi * lot, (bi + 1) * lot):
+			var k := j * (N + 1) + i
+			var x := X0 + i * PAS
+			var z := Z0 - j * PAS
+			var a := Vector3(x, _sol[k], z)
+			var q := Vector3(x + PAS, _sol[k + 1], z)
+			var c := Vector3(x + PAS, _sol[k + N + 2], z - PAS)
+			var e := Vector3(x, _sol[k + N + 1], z - PAS)
+			var m := (a + c) * 0.5
+			var coul := couleur(m.x, m.y, m.z)
+			var fond := maxf(maxf(_h[k] - _sol[k], _h[k + 1] - _sol[k + 1]), maxf(_h[k + N + 2] - _sol[k + N + 2], _h[k + N + 1] - _sol[k + N + 1]))
+			if fond > 3.0:
+				coul = Sol.ROCHE
+			elif fond > 0.25:
+				coul = Sol.TERRE
+			f.triangle(a, e, c, coul.lightened(fposmod(sin(k * 12.9898) * 43758.5, 1.0) * 0.08))
+			f.triangle(a, c, q, coul.darkened(fposmod(sin(k * 78.233) * 43758.5, 1.0) * 0.07))
+			points.append_array(PackedVector3Array([a, e, c, a, c, q]))
+	mailles.append(f.maillage())
+	var s := ConcavePolygonShape3D.new()
+	s.backface_collision = true
+	s.set_faces(points)
+	collisions.append(s)
+
+
+## Morceau 0 : la route du hameau ; les suivants : la boucle.
+func _nb_rubans() -> int:
+	return 1 + ceili(float(route_boucle.size()) / BANDE)
+
+
+func _maille_ruban(k: int) -> ArrayMesh:
 	var r := Formes.new()
-	_pose_ruban(r, _acces(), false, 3.6)
-	_pose_ruban(r, route_boucle, true, 5.5)
-	_ruban = r.maillage()
+	if k == 0:
+		var a := _acces()
+		_pose_ruban(r, a, false, 3.6, 0, a.size() - 1)
+	else:
+		_pose_ruban(r, route_boucle, true, 5.5, (k - 1) * BANDE, mini(k * BANDE, route_boucle.size()))
+	r.triangle(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Color.BLACK)  # Jamais vide, même toute arrachée.
+	return r.maillage()
 
 
-func _pose_ruban(f: Formes, pts: PackedVector2Array, ferme: bool, demi: float) -> void:
+func _pose_ruban(f: Formes, pts: PackedVector2Array, ferme: bool, demi: float, de: int, a_: int) -> void:
 	var n := pts.size()
 	var bande := func(k0: int, larg0: float, larg1: float, y: float, coul: Color) -> void:
 		for moitie in 2:  # Deux morceaux par pas, pour épouser les facettes du terrain.
@@ -241,7 +334,9 @@ func _pose_ruban(f: Formes, pts: PackedVector2Array, ferme: bool, demi: float) -
 					p.append(Vector3(q.x, hauteur(q.x, q.y) + y, q.y))
 			f.triangle(p[0], p[2], p[3], coul)
 			f.triangle(p[0], p[3], p[1], coul)
-	for k in (n if ferme else n - 1):
+	for k in range(de, a_):
+		if trou(pts[k].x, pts[k].y) > 0.4 or trou(pts[(k + 1) % n].x, pts[(k + 1) % n].y) > 0.4:
+			continue  # Cette partie de la route est partie avec le sol.
 		var c := GOUDRON.lightened(0.03 * (k % 3))
 		for s in 4:
 			bande.call(k, -demi + demi * 0.5 * s, -demi + demi * 0.5 * (s + 1), 0.1, c)
@@ -253,13 +348,15 @@ func _pose_ruban(f: Formes, pts: PackedVector2Array, ferme: bool, demi: float) -
 
 
 func _ready() -> void:
-	for m in _mailles:
-		_pose(m)
-	_pose(_ruban)
 	var corps := _corps()
-	var c := CollisionShape3D.new()
-	c.shape = _collision
-	corps.add_child(c)
+	for b in LOTS * LOTS:
+		_noeuds.append(_pose(_mailles[b]))
+		var c := CollisionShape3D.new()
+		c.shape = _collisions[b]
+		corps.add_child(c)
+		_formes.append(c)
+	for m in _rubans:
+		_noeuds_route.append(_pose(m))
 	_tremplins()
 	_rails()
 	_quenottes()

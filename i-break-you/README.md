@@ -21,6 +21,8 @@ monde de bâtiments tristes et d'antennes. Il va donc sauver le monde de la seul
 | ![Sol arraché](docs/sol-arrache.png) | ![Tranchée](docs/tranchee.png) |
 | **Tout en bras** | **Tout en torse** |
 | ![Bras](docs/fiche-bras.png) | ![Torse](docs/fiche-torse.png) |
+| **L'armée de NORMA** | **Un seul coup** |
+| ![Armée](docs/armee.png) | ![Coup](docs/armee-coup.png) |
 | **Pause** | **Réglages** |
 | ![Pause](docs/pause.png) | ![Réglages](docs/reglages.png) |
 
@@ -193,6 +195,18 @@ pendant qu'il aspire fait plus mal ; lui faire avaler une de ses pièces, encore
 rien, son noyau s'enfuit : un seul coup suffit, et sa batterie faiblit. À partir du niveau 7, les pièces
 partent toutes seules, et au niveau 10 il ne dure que quelques secondes.
 
+### L'armée géante
+
+Le bouton **Armée géante** du menu met le héros, au niveau 10, face à toute l'armée de NORMA dans la
+Grande Plaine : 20 régiments de 120 employés, chacun derrière l'étendard de son service, et 6 chars.
+
+- Un coup chargé en envoie des centaines ; courir dans les rangs, à pied ou sur la planche, suffit aussi.
+- Un régiment réduit à moins d'un tiers s'enfuit.
+- Le sol de la plaine s'arrache, route comprise. Les trous restent jusqu'à la fin de la partie.
+- L'effectif suit le réglage des débris : 1 440, 2 400 ou 3 600 employés.
+
+![Le résultat](docs/armee-balayee.png)
+
 ### Le but
 
 Devenir niveau 3, démonter le Tamanorme, puis abattre l'antenne du village, celle de la ville, et le siège de NORMA. Une
@@ -250,8 +264,9 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - Le banc d'essai ne compte ni les combats ni les pans de mur qui tombent : une partie coûte un peu plus.
 - La planche n'a été pilotée que par un robot, qui fait l'or sur les deux défis : les temps à battre restent à régler
   avec de vrais doigts.
-- Dans la plaine, le coup chargé du niveau 10 n'arrache pas encore le sol.
-- Le Poco F7 a été mesuré avant l'ajout des pouvoirs, du sol arraché et de la plaine.
+- L'armée géante n'a jamais tourné sur un vrai téléphone : si elle saccade, baisser les débris réduit aussi l'effectif.
+- Les soldats traversent les tremplins, les rochers et les arbres.
+- Le Poco F7 a été mesuré avant l'ajout des pouvoirs, du sol arraché, de la plaine et de l'armée.
 - L'équilibre entre force, résistance et vitesse n'a été essayé que par des robots.
 - Les ennemis ne contournent pas les bâtiments.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
@@ -275,6 +290,7 @@ code : aucun modèle 3D importé.
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
+| `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
 | `sol.gd` | le sol creusable, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
@@ -287,6 +303,8 @@ godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --headless --path . --fixed-fps 60 -- carrure        # muscles, armes, équipement
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-carrure   # leurs images
+godot --headless --path . --fixed-fps 60 -- armee          # un robot balaie l'armée
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-armee   # ses images
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière

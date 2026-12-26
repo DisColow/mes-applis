@@ -11,6 +11,7 @@ signal machine_reveillee
 signal machine_vaincue
 signal defi_annonce(titre: String, sous: String)
 signal objet_trouve(o: int)
+signal armee_vaincue
 
 const BORD_X := 58.0
 const DEBUT_Z := 14.0
@@ -23,6 +24,7 @@ var destruction := Destruction.new()
 var projectiles := Projectiles.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
+var armee: Armee  ## Seulement dans le mode « Armée géante ».
 var nuages: Array[MeshInstance3D] = []
 var batiments: Array[Batiment] = []
 var ennemis: Array[Ennemi] = []
@@ -221,12 +223,13 @@ func ecarte_nuages(pos: Vector3, dir: Vector3) -> void:
 ## Arrache le sol : cuvette, plaques de terre qui volent, et tout ce qui était posé dessus tombe.
 func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) -> void:
 	sol.creuse(pos.x, pos.z, rayon, profondeur)
+	plaine.creuse(pos.x, pos.z, rayon, profondeur)
 	destruction.plaques(pos, rayon, dir)
 	for b in batiments:
 		if b.restants > 0 and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, 1, pos.z)):
 			b.mine(sol)
 	for o: Objet in objets.duplicate():
-		if not o._parti and o.position.x < Plaine.X0 and sol.hauteur(o.position.x, o.position.z) < -0.6:
+		if not o._parti and (sol.hauteur(o.position.x, o.position.z) < -0.6 if o.position.x < Plaine.X0 else plaine.trou(o.position.x, o.position.z) > 0.6):
 			o.encaisse(999.0, dir * 8.0 + Vector3.UP * 6.0, self)
 
 
@@ -410,6 +413,25 @@ func commence_rencontre() -> void:
 	commence(3)
 
 
+## Toute l'armée de NORMA, dans la plaine, contre un seul héros au sommet de sa forme.
+func commence_armee() -> void:
+	for e: Ennemi in ennemis.duplicate():
+		retire_ennemi(e)
+	heros.position = Vector3(200, plaine.hauteur(200, -44) + 0.2, -44)
+	armee = Armee.new()
+	armee.monde = self
+	add_child(armee)
+	armee.vaincue.connect(func() -> void:
+		objectif_change.emit("Plus personne au bureau.")
+		await get_tree().create_timer(3.2).timeout
+		armee_vaincue.emit())
+	for k in 6:
+		var p := Vector2(200 + (k - 2.5) * 24.0, -100.0 - absf(k - 2.5) * 6.0)
+		ajoute_ennemi(Vector3(p.x, plaine.hauteur(p.x, p.y) + 0.3, p.y), Ennemi.Type.CHAR)
+	commence(Puissance.MAX)
+	defi_annonce.emit("L'ARMÉE DE NORMA", "%d employés contre un slip" % armee.total)
+
+
 ## Commence sur la planche, à l'entrée de la plaine.
 func commence_planche() -> void:
 	heros.position = Vector3(104, hauteur(104, Plaine.PASSAGE) + 0.7, Plaine.PASSAGE)
@@ -461,6 +483,8 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 	if vient_du_heros:
 		n += machine.encaisse(centre, rayon, degats, impulsion)
 		n += plaine.frappe(centre, rayon, impulsion)
+		if armee:
+			n += armee.frappe(centre, rayon, impulsion)
 	destruction.souffle(centre, rayon + 1.0, impulsion)
 	return n
 
@@ -506,6 +530,9 @@ func _maj_objectif() -> void:
 	if fini or not en_jeu:
 		return
 	cible = null
+	if armee:
+		objectif_change.emit("Renvoie-les tous chez eux")
+		return
 	var t := "Casse tout pour devenir costaud (niveau 3)"
 	if niveau >= 3 or _antennes[0].detruit:
 		for a in _antennes:

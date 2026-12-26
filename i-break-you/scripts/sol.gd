@@ -55,7 +55,7 @@ func _ready() -> void:
 	# Autour de la zone de jeu, et tout au fond par sécurité.
 	var zc := Z0 - RANGEES * COTE * 0.5
 	for s: float in [-1.0, 1.0]:
-		_boite(corps, Vector3(300, 6, 900), Vector3(s * (150 - X0), -3, zc))
+		_boite(corps, Vector3(300, 6, 900), Vector3(s * (150 - X0), -3 if s < 0.0 else -24, zc))  # Bien plus bas sous la plaine, qui se creuse.
 		_boite(corps, Vector3(-X0 * 2, 6, 300), Vector3(0, -3, zc + s * (150 + RANGEES * COTE * 0.5)))
 	_boite(corps, Vector3(900, 4, 900), Vector3(0, -12, zc))
 	_refait_intact()

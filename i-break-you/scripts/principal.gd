@@ -15,6 +15,7 @@ func _ready() -> void:
 	interface.jouer.connect(_jouer)
 	interface.rencontre.connect(func() -> void: monde.commence_rencontre())
 	interface.glisser.connect(func() -> void: monde.commence_planche())
+	interface.bataille.connect(func() -> void: monde.commence_armee())
 	interface.recommencer.connect(_recommencer)
 	interface.mesurer.connect(_mesurer)
 	interface.branche(monde)

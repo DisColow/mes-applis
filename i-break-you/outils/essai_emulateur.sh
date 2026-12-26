@@ -16,7 +16,7 @@ print(*struct.unpack(">II", d[16:24]))
 PY
 )
 echo "écran : ${L}x${H}"
-# Repère 720 points de haut ; « Jouer » est vers (315, 330), « Planche volante » vers (245, 411) et « Mesurer mon téléphone » vers (245, 574).
+# Repère 720 points de haut ; « Jouer » est vers (315, 330), « Planche volante » vers (245, 411) et « Mesurer mon téléphone » vers (590, 574).
 pt() { echo $((($1) * H / 720)); }
 adb shell input tap "$(pt 315)" "$(pt 330)"
 sleep 12
@@ -37,7 +37,7 @@ adb exec-out screencap -p > emulateur/planche.png
 adb shell am force-stop "$P"
 adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1
 sleep 25
-adb shell input tap "$(pt 245)" "$(pt 574)"
+adb shell input tap "$(pt 590)" "$(pt 574)"
 sleep 4
 adb shell input tap $((L / 2)) "$(pt 440)"
 sleep 15
