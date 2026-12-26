@@ -1,4 +1,4 @@
-Première version.
+Première version, avec une correction : un court passage d'une autre personne était parfois pris pour la bonne voix. Chaque passage est maintenant réécouté seul.
 
 - Montre la voix d'une personne dans un extrait (son ou vidéo). S'il y a plusieurs voix, coche la bonne ou montre un passage.
 - Donne autant de fichiers audio et vidéo que tu veux : l'appli retire la musique et retrouve chaque moment où la personne parle ou chante.

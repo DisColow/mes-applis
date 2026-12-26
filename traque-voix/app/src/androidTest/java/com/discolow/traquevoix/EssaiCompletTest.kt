@@ -57,7 +57,7 @@ class EssaiCompletTest {
         for (m in h.medias) { assertNull(m.name, m.error); for (j in Judge.judge(h, m, p)) log("${m.name} ${"%.1f".format(j.turn.start)}-${"%.1f".format(j.turn.end)} voix ${j.turn.voice} ${"%.2f".format(j.score)} ${j.level}") }
         val v = h.medias.first { it.name == "video.mp4" }; assertEquals(45.8f, v.seconds, 0.4f); val yes = Judge.judge(h, v, p).filter { it.level == Level.YES }.map { it.turn }
         fun at(s: Float) = yes.any { s >= it.start && s <= it.end }
-        for (s in listOf(3f, 6f, 9f, 22f, 25f, 28f, 40f, 43f)) assertTrue("à $s s, c'est la personne", at(s)); for (s in listOf(13f, 15f, 17f, 32f, 34f, 36f)) assertFalse("à $s s, c'est quelqu'un d'autre", at(s))
+        for (s in listOf(3f, 6f, 9f, 22f, 25f, 28f, 40f, 43f)) assertTrue("à $s s, c'est la personne", at(s)); for (s in listOf(13f, 14.5f, 16f, 18f, 19f, 32f, 34f, 36f)) assertFalse("à $s s, c'est quelqu'un d'autre", at(s))
         Thread.sleep(1500); shot("9_traque")
 
         tap("video.mp4"); Thread.sleep(1200); shot("10_piste"); tap("Écouter 0:0"); wait("lecture", 10) { Player.now.value?.playing == true }; log("lecture d'un passage"); ins.runOnMainSync { Player.stop() }; tap("Retour")

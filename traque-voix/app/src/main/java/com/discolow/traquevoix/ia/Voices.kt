@@ -20,6 +20,8 @@ object Voices {
     const val PER_SECOND = RATE / STEP.toFloat()
     /** En dessous, deux groupes de passages ne sont pas réunis. */
     private const val SAME = 0.5f
+    /** Un passage change de voix si une autre lui ressemble plus, avec cette marge. */
+    private const val CLOSER = 0.1f
 
     private class Bit(val window: Int, val on: BooleanArray, val print: FloatArray?, val seconds: Float)
 
@@ -27,8 +29,26 @@ object Voices {
         val volume = volume(sound); val active = active(volume)
         val windows = if (sound.size > WINDOW) ceil((sound.size - WINDOW) / HOP.toDouble()).toInt() + 1 else 1
         val bits = ArrayList<Bit>()
-        for (k in 0 until windows) { cut(m, sound, active, k, bits); progress((k + 1f) / windows) }
-        return gather(bits, volume.size, windows, volume)
+        for (k in 0 until windows) { cut(m, sound, active, k, bits); progress(0.7f * (k + 1) / windows) }
+        return recheck(m, sound, gather(bits, volume.size, windows, volume)) { progress(0.7f + 0.3f * it) }
+    }
+
+    /**
+     * Le modèle confond parfois deux personnes d'une même fenêtre, et un court passage de l'une hérite alors de l'empreinte de l'autre.
+     * Chaque passage est donc réécouté seul, et rendu à la voix dont il est nettement plus proche.
+     */
+    private fun recheck(m: Models, sound: Pcm, h: Heard, progress: (Float) -> Unit): Heard {
+        val heard = h.passages.mapIndexed { i, p ->
+            progress((i + 1f) / h.passages.size)
+            if (p.end - p.start < 1f || p.shared > 0.3f) return@mapIndexed p
+            val from = (p.start * RATE).toLong(); val size = ((p.end - p.start) * RATE).toInt(); val k = maxOf(1, size / (6 * RATE)); val sum = FloatArray(p.print.size)
+            for (part in 0 until k) m.print(sound.read(from + size / k * part, size / k)).forEachIndexed { j, z -> sum[j] += z }
+            val own = Models.unit(sum); val near = h.voices.map { Models.likeness(own, it.print) }; val best = near.indices.maxBy { near[it] }
+            Passage(p.start, p.end, if (near[best] > near[p.voice] + CLOSER) best else p.voice, own, p.shared)
+        }
+        val kept = h.voices.indices.filter { v -> heard.any { it.voice == v } }
+        return Heard(kept.map { v -> Found(h.voices[v].print, heard.filter { it.voice == v }.sumOf { (it.end - it.start).toDouble() }.toFloat()) },
+            heard.map { Passage(it.start, it.end, kept.indexOf(it.voice), it.print, it.shared) }, h.volume)
     }
 
     private fun volume(s: Pcm): FloatArray {

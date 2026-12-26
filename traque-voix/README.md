@@ -81,7 +81,8 @@ Dans les réglages de la traque : l'exigence (plus de passages ou moins d'erreur
 1. **Séparation** : le son est lu en 44 100 Hz, par tranches de 6 secondes, et un modèle MDX-Net n'en garde que la voix.
 2. **Activité** : la musique partie, le volume suffit à dire quand il y a de la voix.
 3. **Qui** : dans chaque fenêtre de 10 secondes, pyannote distingue jusqu'à trois personnes. Les fenêtres se recouvrent et votent.
-4. **Empreinte** : WeSpeaker résume chaque voix en 256 nombres. Les morceaux qui se ressemblent sont réunis.
+4. **Empreinte** : WeSpeaker résume chaque voix en 256 nombres. Les morceaux qui se ressemblent sont réunis, puis chaque passage est
+   réécouté seul et change de voix s'il ressemble nettement plus à une autre.
 5. **Comparaison** : la ressemblance d'un passage avec les extraits compte pour 60 % sa voix entière et pour 40 % le passage lui-même. À partir de 0,5 il est
    retenu, entre 0,3 et 0,5 il est à vérifier.
 6. **Assemblage** : passages dans l'ordre, volume égalisé, débuts et fins adoucis.
@@ -91,10 +92,10 @@ aussi forte que la voix) :
 
 | Extraits donnés | Précision de ce qui est retenu | Voix retrouvée toute seule | Voix retrouvée, avec les « à vérifier » |
 |---|---|---|---|
-| Un parlé et un chanté | 92 % | 88 % | 95 % |
-| Un parlé seulement | 84 % | 75 % | 85 % |
+| Un parlé et un chanté | 95 % | 88 % | 95 % |
+| Un parlé seulement | 88 % | 77 % | 83 % |
 
-Le résultat varie d'une scène à l'autre : avec les deux extraits, la précision dépasse 95 % sur sept scènes, mais tombe à 53 % sur une où deux ténors se ressemblent ;
+Le résultat varie d'une scène à l'autre : avec les deux extraits, la précision dépasse 95 % sur huit scènes, mais tombe à 58 % sur une où deux ténors se ressemblent ;
 avec un extrait seulement parlé, un chanteur a été manqué. Ce sont des voix propres, mélangées par ordinateur : de vrais films ou concerts seront plus difficiles.
 
 ## Développement
