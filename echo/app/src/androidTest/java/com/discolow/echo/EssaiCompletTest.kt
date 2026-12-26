@@ -17,6 +17,8 @@ import com.discolow.echo.ui.MainActivity
 import com.discolow.echo.voice.Numbers
 import com.discolow.echo.voice.Printer
 import com.discolow.echo.voice.Prints
+import com.discolow.echo.voice.Song
+import com.discolow.echo.voice.Tone
 import com.discolow.echo.work.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -82,6 +84,19 @@ class EssaiCompletTest {
             val x = Sound.loadWav(Store.sound(k)).let { s -> FloatArray(s.size) { s[it] / 32768f } }
             val same = Printer(File(Pack.dir(c), "empreinte.onnx")).use { Prints.likeness(it.print(Sound.resample(x, Studio.RATE, Prints.RATE)).toList(), v.print) }
             log("$lang : ressemblance $same"); assertTrue("$same", same > 0.55f)
+        }
+        // Compléter la voix : un passage en colère et un passage chanté, rangés à part de la voix ordinaire.
+        val some = Draft.good.first()
+        val more = runBlocking { Studio.clone(c, v, v.name, listOf(some.on("colere"), some.on(SUNG))) {} }
+        assertEquals(v.id, more.id); assertEquals(v.sources.size + 2, more.sources.size); assertEquals(v.print, more.print); assertTrue("${more.sources.last().pitch}", more.sources.last().pitch in 65f..500f)
+        assertEquals(1, Store.voices.value.count { it.id == v.id })
+        for ((what, tone, song) in listOf(Triple("colère", Tone.ANGRY, null), Triple("chant", Tone.PLAIN, Song["jacques"]))) {
+            t = System.currentTimeMillis(); val before = Store.clips.value.size
+            ins.runOnMainSync { Studio.speak(c, more, Langs["fr"], if (song != null) song.lyrics("fr")!! else "Mais qui a mangé mon gâteau ?", 1f, false, tone, 1f, song) }
+            if (song != null) { wait("chant en route", 200) { (Studio.job.value?.part ?: 0f) > 0.3f }; ins.uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close(); Thread.sleep(2000); shot("notification_chant"); ins.uiAutomation.executeShellCommand("cmd statusbar collapse").close() }
+            wait(what, 600) { assertNull(Studio.error.value); Store.clips.value.size > before && Studio.job.value == null }
+            val k = Store.clips.value.first(); log("$what : ${k.seconds} s en ${System.currentTimeMillis() - t} ms"); assertTrue(k.seconds in if (song != null) 16f..24f else 0.8f..8f)
+            assertEquals(song?.name, k.song)
         }
         val k = Store.clips.value.first(); val m = File(dir, "essai.m4a"); Files.m4a(Store.sound(k), m, Studio.RATE, "essai"); Files.publish(c, m, "essai.m4a")
         val back = Files.open(c, FileProvider.getUriForFile(c, "com.discolow.echo.sons", m)); log("m4a relu : ${back.seconds} s"); assertEquals(k.seconds, back.seconds, 0.2f)

@@ -9,11 +9,13 @@ import java.io.File
 import java.util.UUID
 
 /** Ce qu'un enregistrement a donné : une empreinte (192 nombres) par morceau de quelques secondes. */
-@Serializable data class Source(val name: String, val seconds: Float, val prints: List<List<Float>>)
+@Serializable data class Source(val name: String, val seconds: Float, val prints: List<List<Float>>, /** Le ton de l'enregistrement (Tone.id, ou [SUNG]), ou rien pour une voix ordinaire. */ val tone: String? = null, /** La hauteur habituelle, en hertz. */ val pitch: Float = 0f)
+
+const val SUNG = "chant"
 
 @Serializable data class Voice(val id: String, val name: String, val created: Long, val sources: List<Source>, /** Empreinte retenue. */ val print: List<Float>)
 
-@Serializable data class Clip(val id: String, val voice: String, val voiceName: String, val lang: String, val text: String, val seconds: Float, val created: Long, /** Forme du son, de 0 à 1, pour le dessiner. */ val shape: List<Float>)
+@Serializable data class Clip(val id: String, val voice: String, val voiceName: String, val lang: String, val text: String, val seconds: Float, val created: Long, /** Forme du son, de 0 à 1, pour le dessiner. */ val shape: List<Float>, val tone: String? = null, val song: String? = null)
 
 /** Les voix et les créations, dans la mémoire privée de l'appli. */
 object Store {
@@ -57,6 +59,15 @@ class Settings(c: Context) {
     var speed: Float get() = p.getFloat("vitesse", 1f); set(v) = p.edit().putFloat("vitesse", v).apply()
     /** Deux fois plus lent, un peu plus ressemblant. */
     var strong: Boolean get() = p.getBoolean("renfort", false); set(v) = p.edit().putBoolean("renfort", v).apply()
+    var tone: String get() = p.getString("ton", "neutre")!!; set(v) = p.edit().putString("ton", v).apply()
+    /** De 0,6 (léger) à 1,4 (fort). */
+    var force: Float get() = p.getFloat("force", 1f); set(v) = p.edit().putFloat("force", v).apply()
+    /** L'écran « Parler » est en mode chant. */
+    var sings: Boolean get() = p.getBoolean("chante", false); set(v) = p.edit().putBoolean("chante", v).apply()
+    /** Les paroles modifiées, par chanson et par langue. */
+    fun lyrics(song: String, lang: String) = p.getString("paroles_${song}_$lang", null)
+    fun lyrics(song: String, lang: String, text: String?) = p.edit().putString("paroles_${song}_$lang", text).apply()
+    var song: String get() = p.getString("chanson", "jacques")!!; set(v) = p.edit().putString("chanson", v).apply()
     /** Les langues choisies récemment, en tête de liste. */
     var recent: List<String> get() = p.getString("recentes", "")!!.split(',').filter { it.isNotEmpty() }; set(v) = p.edit().putString("recentes", v.take(5).joinToString(",")).apply()
 }

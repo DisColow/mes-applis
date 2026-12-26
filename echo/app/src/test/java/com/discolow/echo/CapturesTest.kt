@@ -35,7 +35,7 @@ class CapturesTest {
         val a = someone(4); val b = someone(12); val c = someone(21)
         fun v(id: String, name: String, vararg s: Source) = Voice(id, name, 1, s.toList(), Prints.blend(s.toList()).print)
         Store.save(v("c", "Papi André", Source("Repas de Noël.mp4", 48f, List(4) { c }))); Store.save(v("b", "Voix du matin", Source("Enregistrement 1", 22f, listOf(b))))
-        Store.save(v("a", "Ma voix", Source("Enregistrement 1", 31f, List(3) { a }), Source("PTT-20261218-WA0003.opus", 14f, listOf(a, a)), Source("Entretien podcast.mp3", 26f, listOf(a, a, b))))
+        Store.save(v("a", "Ma voix", Source("Ta voix de tous les jours", 171f, List(3) { a }), Source("En colère", 48f, listOf(a), "colere", 210f), Source("Une chanson", 52f, listOf(a), SUNG, 190f), Source("PTT-20261218-WA0003.opus", 14f, listOf(a, a)), Source("Entretien podcast.mp3", 26f, listOf(a, a, b))))
         Sound.saveWav(Store.original("a"), FloatArray(16000), 16000)
         for ((i, l) in listOf("ja", "de", "es", "en").withIndex()) { Sound.saveWav(Store.sound("k$i"), FloatArray(4410), 44100); Store.save(Clip("k$i", "a", if (i == 1) "Papi André" else "Ma voix", l, Langs[l].sample, 5.4f + i * 2, 1, wave(i))) }
         App.settings.voice = "a"; check(ctx != null)
@@ -65,19 +65,26 @@ class CapturesTest {
     @Test fun voixNuit() = shot("voix_sombre", true, listOf("voix"), full)
     @Test fun fiche() = shot("fiche", false, listOf("voix", "fiche:a"), full)
     @Test fun supprimer() = shot("supprimer", false, listOf("voix", "fiche:a"), full, { rule.onNodeWithContentDescription("Supprimer").performClick() })
-    @Test fun enregistrer() = shot("enregistrer", false, emptyList(), screen = {
-        val r = androidx.compose.runtime.remember { com.discolow.echo.audio.Recorder().apply { levels.value = wave(5, 48); seconds.value = 74f } }
-        androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column { RecordStage(r) {} } }
+    @Test fun enregistrer() = record("enregistrer", null, 74f, 1)
+    @Test fun enregistrerColere() = record("enregistrer_colere", "colere", 18f, 4)
+    @Test fun enregistrerChanson() = record("enregistrer_chanson", SUNG, 21f, null)
+    private fun record(name: String, tone: String?, at: Float, next: Int?) = shot(name, tone == SUNG, emptyList(), screen = {
+        val r = androidx.compose.runtime.remember { com.discolow.echo.audio.Recorder().apply { levels.value = wave(5, 48); seconds.value = at } }
+        androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column { RecordStage(r, READING.first { it.tone == tone }, next?.let { READING[it] }) {} } }
     })
     @Test fun cloner() = shot("cloner", false, listOf("voix", "cloner"), {
         Pack.ready.value = true; Draft.takes.clear()
-        Draft.takes += Take("1", "Enregistrement 1", 24f, FloatArray(0), 40f, false); Draft.takes += Take("2", "PTT-20261218-WA0003.opus", 11f, FloatArray(0), 14f, false); Draft.takes += Take("3", "Vacances.mp4", 0f, FloatArray(0), 0f, false, "Pas de son dans ce fichier")
-    }, { rule.onNodeWithText("C'est ma voix", substring = true).performClick() })
+        Draft.takes += Take("1", "Ta voix de tous les jours", 24f, FloatArray(0), 40f, false); Draft.takes += Take("2", "PTT-20261218-WA0003.opus", 11f, FloatArray(0), 14f, false); Draft.takes += Take("3", "Vacances.mp4", 0f, FloatArray(0), 0f, false, error = "Pas de son dans ce fichier")
+    })
+    @Test fun completer() = shot("completer", false, listOf("voix", "fiche:a", "cloner:a"), full)
+    @Test fun chanter() = shot("chanter", false, listOf("parler"), { fill(); App.settings.sings = true; App.settings.song = "jacques"; App.settings.voice = "b" })
+    @Test fun chanterNuit() = shot("chanter_sombre", true, listOf("parler"), { fill(); App.settings.sings = true; App.settings.song = "marseillaise"; Store.save(Clip("k0", "a", "Ma voix", "fr", "Allons enfants de la Patrie,\nle jour de gloire est arrivé !", 26f, 1, wave(3), song = "La Marseillaise")); Studio.last.value = "k0" })
+    @Test fun intonation() = shot("intonation", false, listOf("parler"), { speak(); App.settings.to = "fr"; App.settings.tone = "colere" })
     private fun speak() { fill(); App.settings.text = Langs["fr"].sample; App.settings.to = "es" }
     @Test fun parler() = shot("parler", false, listOf("parler"), { fill(); App.settings.to = "es"; Studio.last.value = "k2" }, { rule.onNodeWithText("Essayer avec", substring = true).performClick() })
     @Test fun parlerNuit() = shot("parler_sombre", true, listOf("parler"), { speak(); Studio.job.value = Studio.Job("Espagnol", 0.46f) }, { rule.onNodeWithText("Vitesse", substring = true).performClick() })
     @Test fun langues() = shot("langues", false, listOf("parler"), { speak(); App.settings.recent = listOf("es", "ja") }, { rule.onNodeWithText("Elle parle en").performClick() })
     @Test fun creations() = shot("creations", false, listOf("sons"), full)
     @Test fun reglages() = shot("reglages", false, listOf("voix", "reglages"), full)
-    @After fun reset() { Studio.job.value = null; Studio.last.value = null; Pack.ready.value = false; Draft.takes.clear(); Store.voices.value = emptyList(); Store.clips.value = emptyList() }
+    @After fun reset() { Studio.job.value = null; Studio.last.value = null; Pack.ready.value = false; App.settings.sings = false; App.settings.tone = "neutre"; Draft.takes.clear(); Store.voices.value = emptyList(); Store.clips.value = emptyList() }
 }

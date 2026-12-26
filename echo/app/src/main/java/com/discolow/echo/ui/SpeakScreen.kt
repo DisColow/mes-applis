@@ -34,6 +34,8 @@ import com.discolow.echo.App
 import com.discolow.echo.audio.Files
 import com.discolow.echo.audio.Player
 import com.discolow.echo.data.*
+import com.discolow.echo.voice.Song
+import com.discolow.echo.voice.Tone
 import com.discolow.echo.work.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +53,7 @@ private const val MOST = 5000
         AnimatedContent(l.name, transitionSpec = { (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut()) }, label = "langue") { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun SpeakScreen(nav: Nav) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); val focus = LocalFocusManager.current; val set = App.settings
     val voices by Store.voices.collectAsState(); val ready by Pack.ready.collectAsState()
@@ -61,6 +64,10 @@ private const val MOST = 5000
     var text by remember { mutableStateOf(set.text) }
     var done by remember { mutableStateOf<String?>(null) }  // la traduction, modifiable
     var speed by remember { mutableFloatStateOf(set.speed) }; var strong by remember { mutableStateOf(set.strong) }
+    var tone by remember { mutableStateOf(Tone[set.tone]) }; var force by remember { mutableFloatStateOf(set.force) }
+    var sings by remember { mutableStateOf(set.sings) }; var song by remember { mutableStateOf(Song[set.song]) }
+    var lang by remember(song) { mutableStateOf(if (from.code in song.langs) from.code else if (to.code in song.langs) to.code else song.langs.first()) }
+    var words by remember(song, lang) { mutableStateOf(set.lyrics(song.id, lang) ?: song.lyrics(lang).orEmpty()) }
     var pick by remember { mutableStateOf(0) }; var busy by remember { mutableStateOf(false) }; var oops by remember { mutableStateOf<String?>(null) }; var more by remember { mutableStateOf(false) }
     val same = from.code == to.code; val can = from.translates && to.translates
     fun changed() { done = null; oops = null }
@@ -70,12 +77,14 @@ private const val MOST = 5000
         scope.launch {
             var said = if (same) text else done
             if (said == null) { busy = true; try { said = Translate.run(text, from, to); done = said } catch (e: CancellationException) { throw e } catch (e: Exception) { oops = e.message ?: "$e" } finally { busy = false } }
-            if (speak && !said.isNullOrBlank()) { Studio.last.value = null; Studio.speak(c, v, to, said, speed, strong) }
+            if (speak && !said.isNullOrBlank()) { Studio.last.value = null; Studio.speak(c, v, to, said, speed, strong, tone, force) }
         }
     }
 
+    fun sing() { val v = voice ?: return; focus.clearFocus(); oops = null; Studio.last.value = null; Studio.speak(c, v, Langs[lang], words, speed, strong, song = song) }
+
     Column(Modifier.fillMaxSize().imePadding()) {
-        Bar("Parler", nav)
+        Bar(if (sings) "Chanter" else "Parler", nav)
         if (voice == null) { Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
             Orb(emptyList(), 130.dp, alive = true); Spacer(Modifier.height(18.dp)); Text("Il faut d'abord une voix", style = MaterialTheme.typography.headlineSmall); Spacer(Modifier.height(18.dp)); GlowButton("Cloner ma voix", Icons.Rounded.Mic) { nav.open("cloner") } }
             return@Column }
@@ -88,7 +97,19 @@ private const val MOST = 5000
                     Text(v.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
                 }
             } }
+            Spacer(Modifier.height(12.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) { listOf(Triple(false, "Parler", Icons.Rounded.RecordVoiceOver), Triple(true, "Chanter", Icons.Rounded.MusicNote)).forEachIndexed { i, (s, name, icon) -> SegmentedButton(sings == s, { sings = s; set.sings = s; focus.clearFocus() }, SegmentedButtonDefaults.itemShape(i, 2), icon = { Icon(icon, null, Modifier.size(18.dp)) }) { Text(name) } } }
             Spacer(Modifier.height(14.dp))
+            AnimatedContent(sings, transitionSpec = { val way = if (targetState) 1 else -1; (slideInHorizontally { way * it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -way * it / 4 } + fadeOut()) using SizeTransform(false) }, label = "mode") { singing -> Column {
+            if (singing) {
+                SongPicker(song) { song = it; set.song = it.id }
+                if (song.langs.size > 1) { Spacer(Modifier.height(8.dp)); LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(song.langs.toList()) { l -> FilterChip(l == lang, { lang = l }, { Text(Langs[l].name) }, shape = MaterialTheme.shapes.medium) } } }
+                Spacer(Modifier.height(12.dp))
+                Field(words, { words = it; set.lyrics(song.id, lang, it.takeIf { it != song.lyrics(lang) }) }, "Les paroles, une ligne par ligne de musique", 4)
+                val own = words != song.lyrics(lang)
+                Row(verticalAlignment = Alignment.CenterVertically) { Muted(if (own) "Tes paroles, sur le même air. Garde à peu près autant de syllabes par ligne." else "Tu peux changer les paroles : une ligne de texte par ligne de musique.", Modifier.weight(1f).padding(start = 4.dp, top = 6.dp)); AnimatedVisibility(own) { TextButton({ words = song.lyrics(lang).orEmpty(); set.lyrics(song.id, lang, null) }) { Text("Rétablir") } } }
+                if (voice.sources.none { it.tone == SUNG }) Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(MaterialTheme.shapes.medium).clickable { nav.open("cloner:${voice.id}/$SUNG") }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { ToneBadge(SUNG, 40.dp, false); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text("Chante un peu toi-même"); Muted("Écho prendra ton timbre et ta hauteur de chant") }; Icon(Icons.Rounded.Mic, null) }
+            } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LangButton(from, "J'écris en", Modifier.weight(1f)) { pick = 1 }
                 var turns by remember { mutableIntStateOf(0) }; val angle by animateFloatAsState(turns * 180f, label = "échange")
@@ -105,6 +126,9 @@ private const val MOST = 5000
                     else TextButton({ go(false) }, enabled = text.isNotBlank() && !busy) { Icon(Icons.Rounded.Translate, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (busy) "Traduction…" else "Voir la traduction d'abord") }
                 }
             } }
+            Text("Intonation", Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp), style = MaterialTheme.typography.titleMedium)
+            TonePicker(tone, force, voice.sources, { tone = it; set.tone = it.id }) { force = it; set.force = it }
+            } } }
             Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { more = !more }.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Tune, null, Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)); Text("Vitesse ×%.2f".format(java.util.Locale.FRANCE, speed) + if (strong) ", ressemblance renforcée" else "", Modifier.weight(1f))
                 val a by animateFloatAsState(if (more) 180f else 0f, label = "flèche"); Icon(Icons.Rounded.ExpandMore, if (more) "Replier" else "Déplier", Modifier.rotate(a))
@@ -117,6 +141,7 @@ private const val MOST = 5000
             val j = job
             AnimatedContent(j != null, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.95f)) togetherWith fadeOut() }, label = "action") { working ->
                 if (working) Panel { Row(verticalAlignment = Alignment.CenterVertically) { Text(if ((j?.part ?: 0f) == 0f) "Réveil de la voix…" else "Préparation de la voix, ${((j?.part ?: 1f) * 100).toInt()} %", Modifier.weight(1f)); TextButton({ Studio.cancel(c) }) { Text("Annuler") } }; Spacer(Modifier.height(4.dp)); Meter(j?.part ?: 1f) }
+                else if (sings) GlowButton("Faire chanter", Icons.Rounded.MusicNote, Modifier.fillMaxWidth(), ready && words.isNotBlank()) { sing() }
                 else GlowButton(if (busy) "Traduction…" else "Faire parler", Icons.Rounded.RecordVoiceOver, Modifier.fillMaxWidth(), ready && !busy && (if (same || can) text.isNotBlank() else !done.isNullOrBlank())) { go(true) }
             }
             (oops ?: error)?.let { Text("Échec : $it", Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.error) }
@@ -149,7 +174,7 @@ private suspend fun export(c: Context, k: Clip): File = withContext(Dispatchers.
         Spacer(Modifier.height(10.dp))
         Text(k.text, Modifier.fillMaxWidth().clickable { open = !open }, maxLines = if (open) 60 else 2, overflow = TextOverflow.Ellipsis, style = LocalTextStyle.current.copy(textDirection = TextDirection.Content, textAlign = TextAlign.Start))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Muted("${k.voiceName}, ${Langs[k.lang].name.lowercase()}, ${clock(k.seconds)}", Modifier.weight(1f))
+            Muted(listOfNotNull(k.voiceName, k.song?.let { "chante « $it »" } ?: Langs[k.lang].name.lowercase(), k.tone?.let { Tone[it].label.lowercase() }, clock(k.seconds)).joinToString(", "), Modifier.weight(1f))
             IconButton({ with { f -> c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("audio/mp4").putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(c, "com.discolow.echo.sons", f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Partager")) } }) { Icon(Icons.Rounded.Share, "Partager") }
             IconButton({ with { f -> withContext(Dispatchers.IO) { Files.publish(c, f, f.name) }; say("Enregistré dans Musique/Écho") } }) { Icon(Icons.Rounded.Download, "Enregistrer dans le téléphone") }
             IconButton({ delete = true }) { Icon(Icons.Rounded.Delete, "Supprimer") }

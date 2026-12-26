@@ -33,7 +33,7 @@ import com.discolow.echo.work.Studio
                 Info(Icons.Rounded.VerifiedUser, "Avec accord", "Ne clone que ta voix, ou celle de quelqu'un qui est d'accord, et dis à ceux qui écoutent que c'est une voix de synthèse.")
             }
             Section("À propos")
-            Panel { Text("Écho ${remember { runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull().orEmpty() }}", style = MaterialTheme.typography.titleMedium); Muted("Voix : ZONOS3-Mini et ZAC-1, de Zyphra (licence Apache 2.0), exécutés par ONNX Runtime (MIT). Nombres : ICU (licence Unicode).") }
+            Panel { Text("Écho ${remember { runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull().orEmpty() }}", style = MaterialTheme.typography.titleMedium); Muted("Voix : ZONOS3-Mini et ZAC-1, de Zyphra (licence Apache 2.0), avec ses réglages de ton, exécutés par ONNX Runtime (MIT). Nombres : ICU (licence Unicode).") }
             Spacer(Modifier.height(32.dp))
         }
     }

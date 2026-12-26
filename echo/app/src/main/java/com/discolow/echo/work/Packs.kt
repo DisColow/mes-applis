@@ -28,6 +28,8 @@ object Pack {
     val ready = MutableStateFlow(false)
 
     fun dir(c: Context) = File(c.getExternalFilesDir(null) ?: c.filesDir, "moteur").apply { mkdirs() }
+    /** Le graphe qui accepte un ton : livré avec l'appli, il se sert des poids téléchargés (pas.bin). */
+    fun dress(c: Context) { val f = File(dir(c), "pas-ton.onnx"); val b = c.assets.open("pas-ton.onnx").use { it.readBytes() }; if (f.length() != b.size.toLong()) f.writeBytes(b) }
     fun check(c: Context) { val d = dir(c); ready.value = FILES.all { File(d, it.name).length() == it.size } }
     fun done(c: Context): Long { val d = dir(c); return FILES.sumOf { f -> File(d, f.name).let { if (it.exists()) it.length() else File(it.path + ".part").length() } } }
 

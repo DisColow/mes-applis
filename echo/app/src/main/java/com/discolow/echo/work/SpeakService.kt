@@ -32,11 +32,11 @@ class SpeakService : Service() {
             try {
                 val clip = Studio.make(this@SpeakService, r) { p ->
                     val now = System.currentTimeMillis()
-                    if (now - last > 120) { Studio.job.value = Studio.Job(r.lang.name, p); if (now - last > 600 || last == 0L) nm.notify(ID, progress(r.voice.name + " en " + r.lang.name.lowercase(), p)); last = now }
+                    if (now - last > 120) { Studio.job.value = Studio.Job(r.lang.name, p); if (now - last > 600 || last == 0L) nm.notify(ID, progress(r.voice.name + if (r.song != null) " chante « ${r.song.name} »" else " en " + r.lang.name.lowercase(), p)); last = now }
                 }
                 Studio.last.value = clip.id
                 if (MainActivity.visible) Player.play(clip.id, Store.sound(clip))
-                else nm.notify(ID + 1, note(App.CH_DONE, "${clip.voiceName} a parlé en ${r.lang.name.lowercase()}", clip.text).setAutoCancel(true).build())
+                else nm.notify(ID + 1, note(App.CH_DONE, if (r.song != null) "${clip.voiceName} a chanté « ${r.song.name} »" else "${clip.voiceName} a parlé en ${r.lang.name.lowercase()}", clip.text).setAutoCancel(true).build())
             } catch (e: CancellationException) { throw e
             } catch (e: Throwable) { Log.w("Echo", "parole", e); Studio.error.value = if (e is OutOfMemoryError) "pas assez de mémoire libre. Ferme d'autres applis et réessaie." else e.message ?: "$e"
             } finally { runCatching { lock.release() } }
