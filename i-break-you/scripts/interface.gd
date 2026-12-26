@@ -47,6 +47,8 @@ var _centre_manche := Vector2.ZERO
 var _pos_manche := Vector2.ZERO
 var _enfonce := 0.0
 var _saut := 0.0
+var _roulade := 0.0  ## Enfoncement du bouton.
+var _roulade_prete := 1.0  ## Éclat quand elle revient.
 var _xp_vue := 0.0
 var _vie_vue := 1.0
 var _touches := false
@@ -877,6 +879,10 @@ func _pos_saut() -> Vector2:
 	return _pos_pouce() + Vector2(-160, 45).lerp(Vector2(-146, -92), ease(_bascule, 0.4))
 
 
+func _pos_roulade() -> Vector2:
+	return _pos_pouce() + Vector2(-274, 58)
+
+
 ## Les pouvoirs sont en arc au-dessus du gros bouton, sous le pouce.
 func _pos_pouvoir(p: int) -> Vector2:
 	return _pos_pouce() + [Vector2(-172, -62), Vector2(-120, -152), Vector2(-24, -190), Vector2(76, -166)][p]
@@ -970,6 +976,9 @@ func _input(e: InputEvent) -> void:
 		elif p.distance_to(_pos_frappe()) < (54 if monde.heros.planche.active else 96):
 			_doigt_frappe = e.index
 			monde.heros.bouton_frappe = true
+		elif _bascule < 0.5 and p.distance_to(_pos_roulade()) < 56:
+			_roulade = 1.0
+			monde.heros.roule()
 		elif p.distance_to(_pos_saut()) < 62:
 			_saut = 1.0
 			if monde.heros.planche.active:
@@ -1026,6 +1035,10 @@ func _input(e: InputEvent) -> void:
 				monde.heros.planche.veut_frein = e.pressed
 			KEY_SHIFT:
 				monde.heros.planche.veut_turbo = e.pressed
+			KEY_K, KEY_ALT:
+				if e.pressed:
+					_roulade = 1.0
+					monde.heros.roule()
 			KEY_E:
 				if e.pressed:
 					monde.heros.monte_descend()
@@ -1200,6 +1213,7 @@ func _dessine() -> void:
 	_mot(pf, geste, int(lerpf(34, 21, b)), CREME, _titre_police)
 	if h.charge > 0.0:
 		_hud.draw_arc(pf, r + 14, -PI / 2, -PI / 2 + TAU * h.charge, 48, JAUNE if h.charge < 0.99 else Color.WHITE, 11, true)
+	_dessine_roulade()
 	var ps := _pos_saut()
 	_disque(ps, 48 - 6 * _saut, Color(0.35, 0.68, 0.88), 0.9)
 	_mot(ps, "SAUT", 25, CREME, _titre_police)
@@ -1389,6 +1403,34 @@ func _dessine_planche() -> void:
 		var m := Vector2(_hud.size.x / 2, 82)
 		_mot(m, "%.1f s" % defi.temps, 44, JAUNE if defi.temps <= defi.or_ else (CREME if defi.temps <= defi.argent else Color(0.95, 0.65, 0.4)), _titre_police)
 		_mot(m + Vector2(0, 34), "Porte %d/%d" % [defi.prochaine, defi.portes.size() - 1], 20, CREME)
+
+
+## Sombre pendant la recharge, avec un anneau qui se remplit et le temps qui reste ; un éclat quand elle revient.
+func _dessine_roulade() -> void:
+	var dt := get_process_delta_time()
+	_roulade = maxf(0.0, _roulade - dt * 5)
+	var h := monde.heros
+	var repos := h.roulade_repos
+	if repos > 0.0:
+		_roulade_prete = 0.0
+	else:
+		_roulade_prete = minf(1.0, _roulade_prete + dt * 3.0)
+	var ouvert := 1.0 - ease(_bascule, 0.4)
+	if ouvert < 0.05:
+		return
+	var c := _pos_roulade()
+	var coul := Color(0.3, 0.78, 0.68)
+	var r := (43.0 - 6.0 * _roulade + 9.0 * sin(_roulade_prete * PI)) * ouvert
+	_disque(c, r, coul if repos <= 0.0 else coul.darkened(0.55), 0.92 if repos <= 0.0 else 0.75)
+	if repos > 0.0:
+		var part := 1.0 - repos / (Heros.ROULADE + Heros.ROULADE_REPOS)
+		_hud.draw_arc(c, r + 1, -PI / 2, -PI / 2 + TAU * part, 40, coul.lightened(0.2), 8, true)
+	if ouvert < 0.6:
+		return
+	if repos > 0.0:
+		_mot(c, "%.1f" % repos, 26, Color(CREME, 0.8), _titre_police)
+	else:
+		_mot(c, "ROULADE", 20, CREME, _titre_police)
 
 
 func _dessine_pouvoir(p: int) -> void:

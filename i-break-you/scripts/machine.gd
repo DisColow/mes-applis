@@ -723,6 +723,9 @@ func _tourne(u: Vector3, dt: float, vit := -1.0) -> void:
 
 
 func _cogne(h: Heros, degats: float, elan: Vector3) -> void:
+	if h.intouchable():  # Il a roulé dessous : l'attaque continue, elle peut encore le toucher ensuite.
+		h.blesse(degats)
+		return
 	_touche = true
 	if h.fige or h.sieste > 0.0:
 		return

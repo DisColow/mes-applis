@@ -164,7 +164,7 @@ func _avance(a: Dictionary, dt: float) -> bool:
 				if a.tir <= 0.0:
 					a.tir = 0.07
 					var d := (sens + Vector3.UP * vers.y).normalized() + Vector3(randf_range(-1, 1), randf_range(-0.35, 0.35), randf_range(-1, 1)) * 0.1  # Dans le cône, pas ailleurs.
-					monde.projectiles.tire(e.canon(), d.normalized() * 38.0, false, 5.0 * force(), (PORTEE - 2.0) / 38.0)
+					monde.projectiles.tire(e.canon(), d.normalized() * 38.0, false, 6.5 * force(), (PORTEE - 2.0) / 38.0)
 					Jeu.son("tir", -7.0, 0.8)
 			return a.t < annonce + TIR_RAFALE
 		BOMBES:

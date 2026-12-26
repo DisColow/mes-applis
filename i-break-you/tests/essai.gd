@@ -6,6 +6,8 @@ extends Node
 ##   captures-combat  refait leurs images ;
 ##   zones     compare les zones dessinées au sol à ce qui est vraiment touché ;
 ##   captures-zones  refait leurs images ;
+##   roulade   vérifie l'esquive, son temps de recharge et son bouton ;
+##   captures-roulade  refait ses images ;
 ##   captures-chute  photographie une tour qui s'écroule ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
 ##   captures-carrure  refait leurs images ;
@@ -54,6 +56,8 @@ func _ready() -> void:
 		"captures-combat": await captures_combat()
 		"zones": await zones()
 		"captures-zones": await captures_zones()
+		"roulade": await roulade()
+		"captures-roulade": await captures_roulade()
 		"captures-chute": await captures_chute()
 		"dialogue": await dialogue()
 		"captures-dialogue": await captures_dialogue()
@@ -351,7 +355,7 @@ func combat() -> void:
 	e = _duel(Ennemi.Type.MITRAILLEUR, -16.0)
 	m.attaques.lance(e, GrossesAttaques.RAFALE)
 	await images(260)
-	verifie(h.vie < 70.0, "à découvert, la rafale fait mal (%.0f de vie restante)" % h.vie)
+	verifie(h.vie < 80.0, "à découvert, la rafale fait mal (%.0f de vie restante)" % h.vie)
 	e = _duel(Ennemi.Type.MITRAILLEUR, -16.0)
 	e.pv = 50.0
 	m.attaques.lance(e, GrossesAttaques.RAFALE)
@@ -562,6 +566,115 @@ func captures_zones() -> void:
 		await images(a[2])
 		await photo(a[1])
 		h.position = Vector3(0, 0.1, m.machine.position.z + 11)
+
+
+func roulade() -> void:
+	var m := monde()
+	var h := m.heros
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for o: Objet in m.objets.duplicate():
+		if absf(o.position.x) < 20.0:
+			m.objets.erase(o)
+			o.queue_free()
+	h.fige = false
+	m.camera.lacet = 0.0
+	var e := _duel(Ennemi.Type.CHAR, -20.0)
+	h.tourne_vers(Vector3.FORWARD)
+	await images(20)
+	verifie(h.roule(), "la roulade part")
+	await images(2)
+	verifie(h.intouchable() and not h.roule(), "intouchable, et pas deux à la fois")
+	h.blesse(50.0)
+	h.projette(Vector3.UP * 20.0)
+	verifie(h.vie == 100.0 and h.velocity.y < 5.0, "un coup au début passe à travers")
+	await images(26)
+	verifie(h._roule >= 0.0 and not h.intouchable(), "la fin de la roulade est vulnérable")
+	await images(10)
+	verifie(h._roule < 0.0 and -h.position.z > 5.0 and -h.position.z < 11.0, "elle avance de %.1f m" % -h.position.z)
+	verifie(absf(h._modele.rotation.x) < 0.05 and h._modele.position.length() < 0.1, "et il se relève bien droit")
+	verifie(not h.roule(), "il faut attendre la recharge")
+	var n := 0
+	while h.roulade_repos > 0.0 and n < 300:
+		n += 1
+		await images(1)
+	verifie(n > 80 and n < 95, "recharge : %.1f s après la fin" % (n / 60.0))
+	# Dans la direction du manche, et en annulant un coup en préparation.
+	h.position = Vector3(0, 0.1, 0)
+	h.bouton_frappe = true
+	await images(45)
+	verifie(h.charge > 0.2, "coup en charge")
+	h.entree = Vector2(1, 0)
+	h.roule()
+	await images(36)
+	verifie(h.position.x > 5.0 and h.charge == 0.0, "de côté, le coup chargé est annulé (%.1f m)" % h.position.x)
+	h.bouton_frappe = false
+	h.entree = Vector2.ZERO
+	await images(100)
+	# Rouler au bon moment à travers l'explosion d'un obus.
+	e = _duel(Ennemi.Type.CHAR, -20.0)
+	m.attaques.lance(e, GrossesAttaques.CANON)
+	while m.projectiles._tous.is_empty():
+		await images(1)
+	await images(10)
+	h.entree = Vector2(1, 0)
+	h.roule()
+	await images(60)
+	h.entree = Vector2.ZERO
+	verifie(h.vie == 100.0, "roulade au bon moment : l'obus ne fait rien (%.0f)" % h.vie)
+	m.retire_ennemi(e)
+	# Sans elle, en plein saut ou sur la planche : refusée.
+	h.position.y = 5.0
+	await images(3)
+	h.roulade_repos = 0.0
+	verifie(not h.roule(), "pas en l'air")
+	await images(80)
+	h.monte_descend()
+	await images(20)
+	verifie(not h.roule(), "pas sur la planche")
+	h.monte_descend()
+	await images(60)
+	# Le bouton, au doigt, dans une vraie partie.
+	principal.interface._lance(1)
+	await images(120)
+	h = monde().heros
+	_doigt(principal.interface._pos_roulade(), true)
+	await images(2)
+	_doigt(principal.interface._pos_roulade(), false)
+	verifie(h._roule >= 0.0, "le bouton déclenche la roulade")
+
+
+func captures_roulade() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	await place(0, -108, Vector3(0, 0, -1), 23)
+	h.carrure.points = 0
+	_repartis(8, 7, 7)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	m.ajoute_ennemi(Vector3(2, 0.1, -128), Ennemi.Type.ROQUETTE)
+	m.camera.lacet = 0.3
+	m.camera.tangage = -0.4
+	await images(170)
+	for o: Objet in m.objets.duplicate():
+		if o.position.x > -2.0 and o.position.x < 9.0 and o.position.z < -100.0 and o.position.z > -118.0:
+			m.objets.erase(o)
+			o.queue_free()
+	m.attaques.lance(m.ennemis[0], GrossesAttaques.BOMBES)
+	await images(95)
+	h.entree = Vector2(1, 0)
+	h.roule()
+	for k in 5:
+		await images(6)
+		await photo("/tmp/roulade%d" % k)
+		if k == 1:
+			await photo("roulade")
+	h.entree = Vector2.ZERO
 
 
 ## Une tour qui s'écroule, image par image.

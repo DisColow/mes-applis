@@ -9,6 +9,9 @@ const POIL := Color(0.36, 0.14, 0.12)
 const VIE_MAX := 100.0
 const CHARGE_MAX := 1.0
 const HANCHE := 0.55
+const ROULADE := 0.55  ## Durée, en secondes.
+const ROULADE_ABRI := 0.42  ## Pendant ce temps-là, rien ne le touche ; la fin de la roulade est vulnérable.
+const ROULADE_REPOS := 1.5
 
 var monde: Monde
 var entree := Vector2.ZERO  ## Joystick, y négatif = vers l'avant de la caméra.
@@ -47,6 +50,10 @@ var _arrachage := 0.0
 var _zone_t := 0.0  ## Temps pendant lequel la zone du coup donné reste au sol.
 var _zone := {}
 var _depart_boule := Vector3.ZERO
+var roulade_repos := 0.0  ## Temps avant de pouvoir rouler à nouveau.
+var _roule := -1.0  ## Temps écoulé dans la roulade, -1 sinon.
+var _roule_dir := Vector3.FORWARD
+var _esquive := false
 var a_couvert := false  ## Accroupi derrière un abri.
 var _accroupi := 0.0
 var _a_arracher: Machine.Partie
@@ -355,14 +362,50 @@ func _cherche_abri(dt: float) -> void:
 				return
 
 
+## Esquive : il part en boule dans la direction du manche, ou droit devant lui.
+func roule() -> bool:
+	if fige or sieste > 0.0 or planche.active or roulade_repos > 0.0 or _roule >= 0.0 or _pouvoir >= 0 or _arrachage > 0.0 or _bouscule > 0.0 or not _au_sol:
+		return false
+	_roule_dir = avant()
+	if entree.length() > 0.12:
+		_roule_dir = Vector3(entree.x, 0, entree.y).normalized().rotated(Vector3.UP, monde.camera.lacet)
+	lache_piece()
+	_roule = 0.0
+	roulade_repos = ROULADE + ROULADE_REPOS
+	_esquive = false
+	charge = 0.0
+	_frappe = -1.0
+	_appui = -99.0 if bouton_frappe else 0.0  # Un coup en préparation est annulé.
+	Jeu.son("vent", 0.0, 0.7)
+	Jeu.vibre(25)
+	monde.destruction.poussiere(position + Vector3.UP * 0.2, 0.8, Color(0.85, 0.78, 0.62))
+	return true
+
+
+func intouchable() -> bool:
+	return _pouvoir >= 0 or (_roule >= 0.0 and _roule < ROULADE_ABRI)
+
+
+## Une attaque qui aurait dû faire mal : on le dit une fois par roulade.
+func _annonce_esquive() -> void:
+	if _roule >= 0.0 and not _esquive:
+		_esquive = true
+		monde.destruction.texte(position + Vector3.UP * 3.0, "ESQUIVÉ !", Color(0.6, 0.95, 1.0), 1.3)
+		Jeu.son("ting", -4.0, 1.3)
+
+
 func blesse(d: float) -> void:
-	if fige or sieste > 0.0 or _pouvoir >= 0:
+	if fige or sieste > 0.0:
+		return
+	if intouchable():
+		_annonce_esquive()
 		return
 	_sans_coup = 0.0
 	vie -= d / (1.0 + 0.45 * (Puissance.cran(monde.niveau) - 1.0)) / carrure.protection()
 	if vie <= 0.0:
 		vie = 0.0
 		sieste = 3.0
+		_roule = -1.0
 		_range_planche()
 		lache_piece()
 		charge = 0.0
@@ -372,12 +415,13 @@ func blesse(d: float) -> void:
 
 ## Un choc l'envoie valser : il ne contrôle plus grand-chose pendant un instant.
 func projette(elan: Vector3) -> void:
-	if _pouvoir >= 0:
+	if intouchable():
 		return
 	if _arrachage > 0.0:  # Quand il tire sur quelque chose, rien ne le fait lâcher.
 		return
 	velocity = elan
 	_bouscule = 0.55
+	_roule = -1.0
 	charge = 0.0
 
 
@@ -385,7 +429,7 @@ func projette(elan: Vector3) -> void:
 func monte_descend() -> void:
 	if planche.active:
 		_range_planche()
-	elif not fige and sieste <= 0.0 and _pouvoir < 0 and _arrachage <= 0.0 and not _ecrase:
+	elif not fige and sieste <= 0.0 and _pouvoir < 0 and _roule < 0.0 and _arrachage <= 0.0 and not _ecrase:
 		lache_piece()
 		charge = 0.0
 		planche.monte()
@@ -475,6 +519,7 @@ func _physics_process(dt: float) -> void:
 	_cherche_abri(dt)
 	_montre_zones(n, dt)
 	_sans_coup += dt
+	roulade_repos = maxf(0.0, roulade_repos - dt)
 	if sieste > 0.0:
 		sieste -= dt
 		vie = minf(VIE_MAX, vie + dt * 34.0)
@@ -514,7 +559,16 @@ func _physics_process(dt: float) -> void:
 		velocity.z = avant().z * (30.0 + cran)
 	elif _pouvoir == Pouvoirs.P.PLAT and not _plongeon and velocity.y < 1.0 and _pt > 0.2:
 		_plongeon = true
-	if veut_sauter and libre and is_on_floor():
+	if _roule >= 0.0:
+		_roule += dt
+		var vif := (15.0 + 0.6 * cran) * sqrt(carrure.allure()) * lerpf(1.0, 0.45, smoothstep(0.55, 1.0, _roule / ROULADE))
+		velocity.x = _roule_dir.x * vif
+		velocity.z = _roule_dir.z * vif
+		_cap = atan2(-_roule_dir.x, -_roule_dir.z)
+		if _roule >= ROULADE:
+			_roule = -1.0
+			_tassement = 0.2
+	if veut_sauter and libre and is_on_floor() and _roule < 0.0:
 		velocity.y = (10.0 + 0.5 * cran) * (1.18 if carrure.pieds == Carrure.Objets.CHAUSSONS else 1.0) * (1.0 + 0.015 * carrure.part(2))
 		Jeu.son("saut", -4.0)
 		_tassement = -0.25
@@ -533,7 +587,7 @@ func _physics_process(dt: float) -> void:
 			_atterrit(n)
 	_au_sol = is_on_floor()
 	_gere_pouvoir(dt, n)
-	_gere_frappe(dt, libre and _pouvoir < 0, n)
+	_gere_frappe(dt, libre and _pouvoir < 0 and _roule < 0.0, n)
 
 
 func _gere_frappe(dt: float, libre: bool, n: int) -> void:
@@ -741,7 +795,7 @@ func _coup_ultime(c: Vector3, a: Vector3, r: float, deg: float, imp: float) -> v
 
 func lance_pouvoir(p: int) -> bool:
 	var n := monde.niveau
-	if fige or planche.active or sieste > 0.0 or _pouvoir >= 0 or _ecrase or _arrachage > 0.0 or not pouvoirs.pret(p, n):
+	if fige or planche.active or sieste > 0.0 or _pouvoir >= 0 or _ecrase or _arrachage > 0.0 or _roule >= 0.0 or not pouvoirs.pret(p, n):
 		return false
 	lache_piece()
 	pouvoirs.vide(p)
@@ -951,5 +1005,23 @@ func _process(dt: float) -> void:
 			_bras[1].rotation = Vector3(0.3, 0, 1.7)
 	_modele.rotation.x = lerpf(_modele.rotation.x, couche, minf(1.0, dt * 12.0))
 	_modele.position.y = lerpf(_modele.position.y, leve, minf(1.0, dt * 12.0))
+	_modele.position.x = 0.0
+	_modele.position.z = 0.0
+	if _roule >= 0.0:  # En boule : un tour complet autour du ventre, genoux et bras ramenés.
+		var k := clampf(_roule / (ROULADE * 0.9), 0.0, 1.0)
+		var boule := sin(minf(1.0, k * 1.15) * PI)
+		var milieu := 0.85 * _modele.scale.y
+		_modele.rotation = Vector3(-TAU * smoothstep(0.0, 1.0, k), _cap, 0)
+		_modele.position = Vector3.UP * milieu * (1.0 - 0.3 * boule) - Basis.from_euler(_modele.rotation) * Vector3.UP * milieu
+		_corps.rotation = Vector3(-0.5 * boule, 0, 0)
+		_corps.scale = Vector3(1.0 + 0.12 * boule, 1.0 - 0.25 * boule, 1.0 + 0.12 * boule)
+		for j in _jambes:
+			j.rotation.x = 1.9 * boule
+		_bras[0].rotation = Vector3(1.5 * boule, 0, 0.4 * boule)
+		_bras[1].rotation = Vector3(1.5 * boule, 0, -0.4 * boule)
+		_prise.rotation.x = 1.2
+		if k >= 1.0:
+			_modele.rotation.x = 0.0
+			_modele.position = Vector3.ZERO
 	if planche.active:
 		planche.pose(dt)
