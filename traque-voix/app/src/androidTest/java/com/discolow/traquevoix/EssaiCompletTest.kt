@@ -23,8 +23,10 @@ class EssaiCompletTest {
     private val ins = InstrumentationRegistry.getInstrumentation(); private val c = ins.targetContext; private val ui = ins.uiAutomation
     private fun log(s: String) { Log.i("ESSAI", s) }
     private fun shot(name: String) { val b = ui.takeScreenshot() ?: return; File(c.getExternalFilesDir(null), "captures").apply { mkdirs() }.resolve("$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-    private fun wait(what: String, seconds: Int, ok: () -> Boolean) { val end = System.currentTimeMillis() + seconds * 1000; while (!ok()) { if (System.currentTimeMillis() > end) { shot("bloque"); fail("trop long : $what") }; Thread.sleep(100) } }
+    private fun wait(what: String, seconds: Int, ok: () -> Boolean) { val end = System.currentTimeMillis() + seconds * 1000; while (!ok()) { if (System.currentTimeMillis() > end) { shot("bloque"); fail("trop long : $what") }; calm(); Thread.sleep(150) } }
     private fun all(n: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> = if (n == null) emptyList() else listOf(n) + (0 until n.childCount).flatMap { all(n.getChild(it)) }
+    /** Une alerte du téléphone virtuel (« Pixel Launcher isn't responding ») peut couvrir l'appli : on la ferme. */
+    private fun calm() { val l = all(ui.rootInActiveWindow); if (l.any { it.packageName == "android" && it.text?.contains("responding") == true }) { log("alerte du système fermée"); var n = l.firstOrNull { it.text?.toString() == "Wait" }; while (n != null && !n.isClickable) n = n.parent; n?.performAction(AccessibilityNodeInfo.ACTION_CLICK); Thread.sleep(1500) } }
     private fun find(t: String) = all(ui.rootInActiveWindow).firstOrNull { it.text?.contains(t) == true || it.contentDescription?.contains(t) == true }
     private fun tap(t: String) { var n: AccessibilityNodeInfo? = null; wait("« $t »", 20) { n = find(t); n != null }; while (n != null && !n!!.isClickable) n = n!!.parent; assertNotNull("« $t » ne se touche pas", n); n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK); Thread.sleep(900) }
     private fun share(vararg names: String) {
@@ -36,7 +38,7 @@ class EssaiCompletTest {
 
     @Test fun toutLeParcours() {
         ui.grantRuntimePermission(c.packageName, "android.permission.POST_NOTIFICATIONS")
-        c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(2500); shot("1_accueil")
+        c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(2500); calm(); shot("1_accueil")
 
         // Un extrait partagé vers l'appli.
         share("extrait.mp3"); wait("question", 20) { find("Que faire de ce fichier") != null }; Thread.sleep(600); shot("2_partage"); tap("Extrait d'une voix"); var t = System.currentTimeMillis()
