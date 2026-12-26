@@ -52,4 +52,5 @@ adb exec-out screencap -p > emulateur/mesure.png
 sleep 60
 adb exec-out screencap -p > emulateur/mesure-resultats.png
 adb shell pidof "$P" || { echo "Le jeu s'est arrêté"; exit 1; }
-if adb logcat -d | grep -E "SCRIPT ERROR|FATAL EXCEPTION|Fatal signal"; then echo "Erreur dans le journal"; exit 1; fi
+# Seulement nos plantages : les applis de Google plantent parfois toutes seules dans l'émulateur.
+if adb logcat -d | grep -E "SCRIPT ERROR|Fatal signal.*ibreakyou|Process: $P"; then echo "Erreur dans le journal"; exit 1; fi
