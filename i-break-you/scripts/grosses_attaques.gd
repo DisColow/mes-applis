@@ -11,6 +11,7 @@ const ANNONCES := [2.1, 1.5, 1.9]
 const FIGE := 0.5  ## Le canon ne vise plus pendant cette durée : on peut encore se jeter de côté.
 const TIR_RAFALE := 2.4
 const PORTEE := 26.0
+const DEMI_CONE := 0.16
 const CRIS := [["Obus réglementaire !", "Reculez de 200 mètres !"], ["Rafale homologuée !", "Je vide le budget munitions !"], ["Livraison par le haut !", "Signez ici… et là… et là !"]]
 const ROUGE := Color(1.0, 0.16, 0.12)
 
@@ -18,9 +19,10 @@ var monde: Monde
 var en_cours: Array[Dictionary] = []
 var bombes: Array[Dictionary] = []
 var _repos := 2.0
+var _numero := 0
 
 
-## Toutes les formes au sol sont dessinées sans lumière et un peu transparentes.
+## La ligne de visée du canon, sans lumière et un peu transparente.
 static func _marque(m: Mesh) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	var mat := StandardMaterial3D.new()
@@ -32,25 +34,6 @@ static func _marque(m: Mesh) -> MeshInstance3D:
 	n.material_override = mat
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
-
-
-static func _disque(rayon: float) -> Mesh:
-	var c := CylinderMesh.new()
-	c.top_radius = rayon
-	c.bottom_radius = rayon
-	c.height = 0.04
-	c.radial_segments = 24
-	c.rings = 0
-	return c
-
-
-static func _eventail() -> Mesh:
-	var f := Formes.new()
-	for k in 6:
-		var a := deg_to_rad(-9.0 + k * 3.0)
-		var b := deg_to_rad(-6.0 + k * 3.0)
-		f.triangle(Vector3.ZERO, Vector3(sin(a), 0, -cos(a)) * PORTEE, Vector3(sin(b), 0, -cos(b)) * PORTEE, Color.WHITE)
-	return f.maillage()
 
 
 ## Plus le héros est fort, plus ça cogne : ses muscles l'aident, mais l'abri reste une bonne idée.
@@ -77,7 +60,6 @@ func lance(e: Ennemi, genre: int) -> void:
 		a.marque = _marque(b)
 		Jeu.son("alarme", -3.0, 1.2)
 	elif genre == RAFALE:
-		a.marque = _marque(_eventail())
 		Jeu.son("toupie", 0.0, 1.5)
 	else:
 		Jeu.son("envol", -2.0, 0.6)
@@ -96,15 +78,13 @@ func lance(e: Ennemi, genre: int) -> void:
 
 func bombarde(p: Vector3, delai: float, rayon := 3.0) -> void:
 	p.y = monde.hauteur(p.x, p.z)
-	var cercle := _marque(_disque(rayon))
-	var plein := _marque(_disque(rayon))
 	var obus := MeshInstance3D.new()
 	obus.mesh = Formes.new().boite(Vector3(1.0, 1.3, 0.35), Vector3.ZERO, Color(0.85, 0.2, 0.2)) \
 		.boite(Vector3(1.05, 0.3, 0.37), Vector3(0, 0.2, 0), Color.WHITE).maillage()  # Un gros classeur.
-	for n: MeshInstance3D in [cercle, plein, obus]:
-		add_child(n)
-		n.position = p + Vector3.UP * 0.12
-	bombes.append({"p": p, "t": 0.0, "delai": delai, "rayon": rayon, "noeuds": [cercle, plein, obus]})
+	add_child(obus)
+	obus.position = p
+	_numero += 1
+	bombes.append({"p": p, "t": 0.0, "delai": delai, "rayon": rayon, "obus": obus, "cle": "bombe%d" % _numero})
 
 
 func _vers_heros(e: Ennemi) -> Vector3:
@@ -125,14 +105,11 @@ func _physics_process(dt: float) -> void:
 		var b := bombes[k]
 		b.t += dt
 		var part := clampf(b.t / b.delai, 0.0, 1.0)
-		b.noeuds[1].scale = Vector3(part, 1, part)
-		b.noeuds[1].position.y = b.p.y + 0.17
-		b.noeuds[0].scale = Vector3.ONE * minf(1.0, b.t * 6.0)
-		b.noeuds[2].position.y = b.p.y + 1.0 + (b.delai - b.t) * 32.0
-		b.noeuds[2].rotation = Vector3(b.t * 5.0, b.t * 3.0, 0)
+		monde.zones.disque(b.cle, b.p, b.rayon, Zones.DANGER, part)
+		b.obus.position.y = b.p.y + 1.0 + (b.delai - b.t) * 32.0
+		b.obus.rotation = Vector3(b.t * 5.0, b.t * 3.0, 0)
 		if b.t >= b.delai:
-			for n: Node in b.noeuds:
-				n.queue_free()
+			b.obus.queue_free()
 			bombes.remove_at(k)
 			monde.projectiles.explose(b.p + Vector3.UP * 0.4, b.rayon, 7.0, 32.0 * force(), true)
 
@@ -159,6 +136,7 @@ func _avance(a: Dictionary, dt: float) -> bool:
 			var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(de, fin, 1 | 2 | 32))
 			if not r.is_empty():  # La ligne s'arrête sur l'abri : on voit qu'on est protégé.
 				fin = r.position
+				monde.zones.disque("obus%d" % e.get_instance_id(), fin - a.sens * 0.3, Projectiles.SOUFFLE_OBUS, Zones.DANGER, part)
 			var fige: bool = a.t >= annonce - FIGE
 			var gros := lerpf(0.05, 0.2, part) * (1.7 if fige else 1.0)
 			a.marque.visible = true
@@ -180,16 +158,13 @@ func _avance(a: Dictionary, dt: float) -> bool:
 			sens = sens.rotated(Vector3.UP, clampf(ecart, -vif * dt, vif * dt))
 			a.sens = sens
 			e.regarde(sens)
-			a.marque.visible = true
-			a.marque.position = Vector3(e.position.x, monde.hauteur(e.position.x, e.position.z) + 0.13, e.position.z)
-			a.marque.rotation.y = atan2(-sens.x, -sens.z)
-			a.marque.material_override.albedo_color = Color(ROUGE, (0.12 + 0.3 * part) if a.t < annonce else 0.36 + 0.1 * sin(a.t * 40.0))
+			monde.zones.secteur("rafale%d" % e.get_instance_id(), e.position, atan2(-sens.x, -sens.z), DEMI_CONE, PORTEE, Zones.DANGER, part)
 			if a.t >= annonce:
 				a.tir -= dt
 				if a.tir <= 0.0:
 					a.tir = 0.07
-					var d := (sens + Vector3.UP * vers.y).normalized() + Vector3(randf_range(-1, 1), randf_range(-0.35, 0.35), randf_range(-1, 1)) * 0.1
-					monde.projectiles.tire(e.canon(), d.normalized() * 38.0, false, 5.0 * force())
+					var d := (sens + Vector3.UP * vers.y).normalized() + Vector3(randf_range(-1, 1), randf_range(-0.35, 0.35), randf_range(-1, 1)) * 0.1  # Dans le cône, pas ailleurs.
+					monde.projectiles.tire(e.canon(), d.normalized() * 38.0, false, 5.0 * force(), (PORTEE - 2.0) / 38.0)
 					Jeu.son("tir", -7.0, 0.8)
 			return a.t < annonce + TIR_RAFALE
 		BOMBES:

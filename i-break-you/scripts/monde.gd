@@ -23,6 +23,7 @@ var camera := CameraSuivi.new()
 var destruction := Destruction.new()
 var projectiles := Projectiles.new()
 var attaques := GrossesAttaques.new()
+var zones := Zones.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
 var armee: Armee  ## Seulement dans le mode « Armée géante ».
@@ -65,6 +66,8 @@ func _ready() -> void:
 	add_child(destruction)
 	projectiles.monde = self
 	add_child(projectiles)
+	zones.monde = self
+	add_child(zones)
 	attaques.monde = self
 	add_child(attaques)
 	heros.monde = self

@@ -4,6 +4,8 @@ extends Node
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
 ##   combat    vérifie les abris et les grosses attaques ;
 ##   captures-combat  refait leurs images ;
+##   zones     compare les zones dessinées au sol à ce qui est vraiment touché ;
+##   captures-zones  refait leurs images ;
 ##   captures-chute  photographie une tour qui s'écroule ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
 ##   captures-carrure  refait leurs images ;
@@ -50,6 +52,8 @@ func _ready() -> void:
 		"captures-armee": await captures_armee()
 		"combat": await combat()
 		"captures-combat": await captures_combat()
+		"zones": await zones()
+		"captures-zones": await captures_zones()
 		"captures-chute": await captures_chute()
 		"dialogue": await dialogue()
 		"captures-dialogue": await captures_dialogue()
@@ -423,6 +427,140 @@ func captures_combat() -> void:
 	m.attaques.lance(m.ennemis[0], GrossesAttaques.BOMBES)
 	await images(80)
 	await photo("combat-bombes")
+
+
+## Pose des témoins (des ennemis) tout autour et vérifie que ceux qui prennent le coup sont dans la zone.
+func zones() -> void:
+	var m := monde()
+	var h := m.heros
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	h.fige = false
+	for niv: int in [1, 23, 40]:
+		m.niveau = niv
+		h.change_niveau(niv)
+		for charge: bool in [false, true]:
+			var e := _duel(Ennemi.Type.FUSIL)
+			m.retire_ennemi(e)
+			var poses: Array[Ennemi] = []
+			h.tourne_vers(Vector3.FORWARD)
+			await images(5)
+			for x in range(-16, 17, 2):
+				for z in range(-60, 9, 2):
+					m.ajoute_ennemi(Vector3(x, 0.1, z), Ennemi.Type.FUSIL)
+					var t: Ennemi = m.ennemis[-1]
+					t.set_physics_process(false)
+					poses.append(t)
+			for o: Objet in m.objets.duplicate():
+				if absf(o.position.x) < 18.0:
+					m.objets.erase(o)
+					o.queue_free()
+			var p := h._portee(niv, charge)
+			h._puissante = charge
+			h._impact(niv)
+			await images(2)
+			verifie("coup" in m.zones.visibles(), "niveau %d%s : la zone du coup est au sol" % [niv, ", chargé" if charge else ""])
+			await images(60)
+			var dehors := 0
+			var dedans := 0
+			for t in poses:
+				if is_instance_valid(t) and t.vole or not is_instance_valid(t):
+					dedans += 1
+			var long: float = 0.7 + p.rayon * 0.6 + (p.pas * 0.9 + 1.0) * p.rayon
+			for x in range(-16, 17, 2):
+				for z in range(-60, 9, 2):
+					var k := (x + 16) / 2 * 35 + (z + 60) / 2
+					var touche: bool = not is_instance_valid(poses[k]) or poses[k].vole
+					var ecart: float = maxf(absf(x) - p.rayon, maxf(-z - long, z - p.rayon)) if p.pas > 0 else Vector2(x, z - p.centre.z).length() - p.rayon
+					if touche and ecart > 1.0:
+						dehors += 1
+			verifie(dedans > 0 and dehors == 0, "niveau %d%s : %d touchés, %d hors de la zone" % [niv, ", chargé" if charge else "", dedans, dehors])
+			for t in m.ennemis.duplicate():
+				m.retire_ennemi(t)
+	# Les pouvoirs et les menaces ont tous leur zone.
+	m.niveau = 40
+	for p in 4:
+		h.position = Vector3(0, 0.1, 0)
+		h.pouvoirs.remplis(p)
+		h.lance_pouvoir(p)
+		await images(6)
+		verifie(["rot", "boule", "toupie", "plat"][p] in m.zones.visibles(), "%s : zone visible" % Pouvoirs.NOMS[p])
+		await images(240)
+	verifie(m.zones.visibles().is_empty() and m.zones.get_child_count() == 0, "et tout s'efface ensuite")
+	for x: Array in [[Ennemi.Type.CHAR, 0, "obus"], [Ennemi.Type.MITRAILLEUR, 1, "rafale"], [Ennemi.Type.ROQUETTE, 2, "bombe"]]:
+		var e := _duel(x[0], -16.0)
+		m.attaques.lance(e, x[1])
+		await images(40)
+		verifie(m.zones.visibles().any(func(c: String) -> bool: return c.begins_with(x[2])), "%s : zone visible" % x[2])
+		await images(260)
+	var e := _duel(Ennemi.Type.ROQUETTE)
+	e._tire(h)
+	await images(10)
+	verifie(m.zones.visibles().any(func(c: String) -> bool: return c.begins_with("tir")), "une roquette ordinaire annonce où elle éclate")
+	m.retire_ennemi(e)
+	await images(120)
+	m.niveau = 12
+	h.position = Vector3(0, 0.1, 0)
+	m.machine.position = Vector3(0, 0.1, -9)
+	m.machine._cap = PI
+	m.machine.active = true
+	m.machine.set_physics_process(true)
+	for a: int in [Machine.Etat.ASPIRE, Machine.Etat.CHARGE, Machine.Etat.BALAIE, Machine.Etat.PIETINE, Machine.Etat.BOUSCULE]:
+		m.machine._prepare(a)
+		await images(12)
+		verifie("machine" in m.zones.visibles(), "Tamanorme, %s : zone visible" % Machine.Etat.keys()[a])
+
+
+func captures_zones() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	m._renfort = 999.0
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	await place(0, -98, Vector3(0, 0, -1), 34)
+	h.carrure.points = 0
+	_repartis(12, 11, 10)
+	h.equipe(Puissance.Arme.ENCLUME)
+	m.camera.lacet = 0.4
+	m.camera.tangage = -0.6
+	await images(170)
+	h.bouton_frappe = true
+	await images(62)
+	await photo("zone-coup")
+	h.bouton_frappe = false
+	await images(200)
+	await place(-3, -108, Vector3(0, 0, -1), 40)
+	m.camera.lacet = 0.4
+	m.camera.tangage = -0.55
+	await images(170)
+	h.pouvoirs.remplis(3)
+	h.lance_pouvoir(3)
+	await images(48)
+	await photo("zone-plat")
+	await images(200)
+	h.carrure.stats = [4, 4, 3]
+	h.sculpte()
+	await place(0, -38, Vector3(0, 0, -1), 12)
+	m.machine.position = Vector3(0, 0.1, -52)
+	m.machine._cap = PI
+	m.machine.active = true
+	m.camera.lacet = 0.35
+	m.camera.tangage = -0.5
+	await images(170)
+	h.position = Vector3(0, 0.1, m.machine.position.z + 13)
+	h.vie = 100
+	for a: Array in [[Machine.Etat.CHARGE, "zone-charge", 45], [Machine.Etat.ASPIRE, "zone-aspire", 50]]:
+		m.machine._cap = atan2(m.machine.position.x - h.position.x, m.machine.position.z - h.position.z)
+		m.machine._prepare(a[0])
+		m.camera.lacet = 0.35
+		m.camera.tangage = -0.5
+		await images(a[2])
+		await photo(a[1])
+		h.position = Vector3(0, 0.1, m.machine.position.z + 11)
 
 
 ## Une tour qui s'écroule, image par image.

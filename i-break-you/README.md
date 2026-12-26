@@ -135,6 +135,23 @@ nouveaux par les airs quand il n'en reste plus.
 |---|---|---|
 | ![Obus](docs/combat-canon.png) | ![Rafale](docs/combat-rafale.png) | ![Classeurs](docs/combat-bombes.png) |
 
+### Les zones d'effet
+
+Toute attaque dessine au sol ce qu'elle va toucher, collines comprises : en **bleu** celles du héros, en
+**rouge** celles des autres. Une teinte plus forte avance jusqu'au bord ; quand elle y arrive, ça part.
+
+- **Héros** : le coup simple (un éclair), le coup chargé avec son onde de choc, l'écrasement au sol, les quatre
+  pouvoirs et la pièce de machine lancée. La bande bleue clignote quand la charge est pleine.
+- **NORMA** : obus, rafale, classeurs, et l'endroit où va éclater chaque roquette. Les simples balles n'ont pas
+  de zone : on voit leur trajet.
+- **Tamanorme** : aspiration, charge (courbée quand il lui manque une patte), queue, tampon, coup de boule, colis.
+
+| Coup chargé | Plat du ventre |
+|---|---|
+| ![Coup chargé](docs/zone-coup.png) | ![Plat du ventre](docs/zone-plat.png) |
+| **Charge du Tamanorme** | **Aspiration** |
+| ![Charge](docs/zone-charge.png) | ![Aspiration](docs/zone-aspire.png) |
+
 ### Les muscles
 
 Chaque niveau donne un point à placer, avec 25 points au plus par caractéristique : sur 49, il faut choisir. Trois cartes apparaissent en haut de l'écran, sans arrêter la
@@ -345,6 +362,7 @@ code : aucun modèle 3D importé.
 | `carrure.gd` | les muscles, le caractère des armes, l'équipement et leurs effets |
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
+| `zones.gd` | zones d'effet dessinées au sol |
 | `grosses_attaques.gd` | obus, rafales et bombardements : annonces, durées, dégâts |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
 | `dialogue/repliques.gd` | les textes des scènes, les mines, les gros plans et les choix : c'est ici qu'on écrit |
@@ -368,6 +386,7 @@ godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
+godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
 godot --headless --path . --fixed-fps 60 -- carrure        # muscles, armes, équipement
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-carrure   # leurs images

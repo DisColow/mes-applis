@@ -42,6 +42,9 @@ var _etourdi := 0.0
 var aspiration := Vector3.ZERO  ## Poussée de la trompe, remise à zéro à chaque pas.
 var porte: Piece  ## Pièce de machine tenue à bout de bras.
 var _arrachage := 0.0
+var _zone_t := 0.0  ## Temps pendant lequel la zone du coup donné reste au sol.
+var _zone := {}
+var _depart_boule := Vector3.ZERO
 var a_couvert := false  ## Accroupi derrière un abri.
 var _accroupi := 0.0
 var _a_arracher: Machine.Partie
@@ -451,6 +454,7 @@ func _physics_process(dt: float) -> void:
 	var cran := Puissance.cran(n)
 	monde.visee.suit()
 	_cherche_abri(dt)
+	_montre_zones(n, dt)
 	_sans_coup += dt
 	if sieste > 0.0:
 		sieste -= dt
@@ -594,16 +598,75 @@ func _vise() -> void:
 		tourne_vers(cible)
 
 
+## Ce que touche un coup donné d'ici : la sphère, puis les pas de l'onde de choc.
+func _portee(n: int, puissante: bool) -> Dictionary:
+	var r := rayon(n, true) * (1.5 if puissante else 1.0)
+	var pas: int = (Puissance.ondes(n) + (int(Carrure.ARMES[_arme_actuelle].o) if Puissance.cran(n) >= 5.0 else 0) + (2 if carnage(n) else 0)) * (2 if puissante else 1)
+	return {"centre": position + Vector3.UP * (0.5 + r * 0.65) + avant() * (0.7 + r * 0.6), "rayon": r, "pas": pas, "cap": _cap, "ultime": puissante and n >= Puissance.MAX, "ici": position}
+
+
+func _rayon_chute(n: int) -> float:
+	return rayon(n) * (3.2 if carrure.pieds == Carrure.Objets.BOTTES else 1.6)
+
+
+## Rayon total d'un choc au sol, ondes comprises.
+func _etendue(n: int, r: float, large: float) -> float:
+	var pas := roundi(Puissance.cran(n)) - 6
+	return r if Puissance.cran(n) < 7.0 else maxf(r, r * 0.5 + (pas * 0.9 + 1.0) * large)
+
+
+## Montre au sol, en bleu, ce que l'attaque en cours va toucher.
+func _montre_zones(n: int, dt: float) -> void:
+	var z := monde.zones
+	var bleu := Zones.HEROS
+	_zone_t -= dt
+	if charge > 0.0:
+		var plein := charge >= 0.99 and int(Time.get_ticks_msec() / 110.0) % 2 == 0
+		_zone_du_coup(_portee(n, charge > 0.45), bleu.lightened(0.35) if plein else bleu, charge)
+	elif _zone_t > 0.0:
+		_zone_du_coup(_zone, bleu, 1.0)
+	if _ecrase:
+		var r := _rayon_chute(n)
+		z.disque("chute", position, _etendue(n, r, rayon(n) * 0.7), bleu, 1.0)
+	match _pouvoir:
+		Pouvoirs.P.ROT:
+			if _pt < 0.6:
+				var r := rayon(n)
+				var loin := 0.8 + r * 0.7
+				var pas := 3 + int(Puissance.cran(n) / 2.0)
+				z.couloir("rot", position, _cap, loin + r * 1.15 * (0.9 * pas + 1.0), r * 1.2, bleu, _pt / 0.35)
+		Pouvoirs.P.BOULE:
+			var r := rayon(n)
+			z.couloir("boule", _depart_boule, _cap, (30.0 + Puissance.cran(n)) * 0.62 + 0.8 + r * 1.45, r * 0.95, bleu, _pt / 0.62)
+		Pouvoirs.P.TOUPIE:
+			z.disque("toupie", position, rayon(n) * 1.25 + 0.8, bleu, 1.0 - _pt / 2.3)
+		Pouvoirs.P.PLAT:
+			var r := rayon(n) * 1.9
+			z.disque("plat", position, _etendue(n, r, rayon(n) * 0.75), bleu, 1.0 if _plongeon else _pt * 0.8)
+
+
+func _zone_du_coup(p: Dictionary, coul: Color, part: float) -> void:
+	var r: float = p.rayon
+	if p.ultime:  # La tranchée.
+		monde.zones.couloir("coup", p.ici, p.cap, 1.5 + (Puissance.PAS_TRANCHEE * 0.9 + 1.0) * r * 0.82, r * 0.82, coul, part)
+	elif p.pas > 0:
+		monde.zones.couloir("coup", p.ici, p.cap, 0.7 + r * 0.6 + (p.pas * 0.9 + 1.0) * r, r, coul, part)
+	else:
+		monde.zones.disque("coup", p.centre, r, coul, part)
+
+
 func _impact(n: int) -> void:
 	var cran := Puissance.cran(n)
 	var f := 1.5 if _puissante else 1.0
-	var r := rayon(n, true) * f
+	_zone = _portee(n, _puissante)
+	_zone_t = 0.22
+	var r: float = _zone.rayon
 	var deg := degats(n, true) * (2.4 if _puissante else 1.0)
 	var imp: float = Puissance.impulsion(n) * f
 	var a := avant()
-	var c := position + Vector3.UP * (0.5 + r * 0.65) + a * (0.7 + r * 0.6)
+	var c: Vector3 = _zone.centre
 	var touches := monde.frappe_zone(c, r, deg, a * imp)
-	var pas: int = (Puissance.ondes(n) + (int(Carrure.ARMES[_arme_actuelle].o) if cran >= 5.0 else 0) + (2 if carnage(n) else 0)) * (2 if _puissante else 1)
+	var pas: int = _zone.pas
 	if pas > 0 and not (n >= Puissance.MAX and _puissante):
 		monde.destruction.onde(c, a, pas, r, deg * 0.8, imp)
 	if touches > 0:
@@ -626,7 +689,7 @@ func _impact(n: int) -> void:
 
 func _atterrit(n: int) -> void:
 	var cran := Puissance.cran(n)
-	var r: float = rayon(n) * (3.2 if carrure.pieds == Carrure.Objets.BOTTES else 1.6)
+	var r := _rayon_chute(n)
 	if monde.frappe_zone(position + Vector3.UP * 0.6, r, degats(n) * 1.3, Vector3.UP * Puissance.impulsion(n) * 0.7) > 0:
 		_recharge(1.0)
 	monde.destruction.poussiere(position + Vector3.UP * 0.3, r * 0.8, Color(0.85, 0.78, 0.62))
@@ -664,6 +727,7 @@ func lance_pouvoir(p: int) -> bool:
 	lache_piece()
 	pouvoirs.vide(p)
 	_pouvoir = p
+	_depart_boule = position
 	_pt = 0.0
 	_coup_pt = 0
 	_frappe = -1.0

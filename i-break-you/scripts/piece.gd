@@ -61,6 +61,7 @@ func _choc(_corps: Node) -> void:
 	_lancee = false
 	var v := _vitesse
 	set_deferred("collision_mask", 1 | 2)
+	monde.zones.disque("piece", global_position, 2.3, Zones.HEROS)
 	monde.frappe_zone(global_position, 2.3, 9.0 + monde.heros.degats(monde.niveau), v * 0.5)
 	if monde.machine:
 		monde.machine.recoit_piece(global_position)

@@ -17,6 +17,8 @@ const ORANGE := Color(0.98, 0.55, 0.15)
 const PLUMEAU := Color(0.93, 0.35, 0.6)
 const CHEZ_LUI := Vector3(0, 0, -64)
 const VUE := 25.0
+const RAYON_COLIS := 2.3
+const DUREE_CHARGE := 1.5
 
 ## Secondes de préparation : c'est le temps qu'a le joueur pour réagir.
 const PREPARATION := {Etat.ASPIRE: 0.9, Etat.CHARGE: 1.0, Etat.BALAIE: 0.55, Etat.PIETINE: 0.65, Etat.TIRE: 0.7, Etat.BOUSCULE: 0.5}
@@ -618,9 +620,9 @@ func _physics_process(dt: float) -> void:
 			if _t > 2.6 and etat == Etat.ASPIRE:
 				_repos(1.1)
 		Etat.CHARGE:
-			but = avant() * (14.0 if pattes() == 2 else 10.0)
+			but = avant() * _elan_charge()
 			if pattes() == 1:  # Une seule patte : il tire vers le côté qui manque.
-				_cap += (0.95 if reste("patte_d") else -0.95) * dt
+				_cap += _virage() * dt
 			_charge(h, dist)
 		Etat.BALAIE:
 			_cap += TAU / 0.55 * dt
@@ -664,6 +666,7 @@ func _physics_process(dt: float) -> void:
 			but = _fuit(d, dist, dt)
 	if etat != Etat.TIRE:
 		_tirs = 0
+	_montre_zone()
 	rotation.y = _cap
 	var accel := 60.0 if etat in [Etat.CHARGE, Etat.NOYAU] else 14.0
 	velocity.x = move_toward(velocity.x, but.x, dt * accel)
@@ -672,6 +675,35 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	position.x = clampf(position.x, -Monde.BORD_X, Monde.BORD_X)
 	position.z = clampf(position.z, Monde.FOND_Z, Monde.DEBUT_Z)
+
+
+func _elan_charge() -> float:
+	return 14.0 if pattes() == 2 else 10.0
+
+
+func _virage() -> float:
+	return 0.0 if pattes() != 1 else (0.95 if reste("patte_d") else -0.95)
+
+
+## En rouge au sol, ce que son attaque va balayer : dès qu'il la prépare, puis tant qu'elle dure.
+func _montre_zone() -> void:
+	var prepare := etat == Etat.PREPARE
+	var e := _prochaine if prepare else etat
+	var part := clampf(_t / PREPARATION[e], 0.0, 1.0) if prepare else 1.0
+	var z := monde.zones
+	match e:
+		Etat.ASPIRE:
+			z.secteur("machine", position, _cap, acos(0.75), 17.0, Zones.DANGER, part)
+		Etat.CHARGE:
+			var v := _elan_charge()
+			var reste_t := DUREE_CHARGE if prepare else maxf(0.0, DUREE_CHARGE - _t)
+			z.couloir("machine", position, _cap, v * reste_t + 3.4, 3.4, Zones.DANGER, part, _virage() / v)
+		Etat.BALAIE:
+			z.disque("machine", position, 6.2, Zones.DANGER, part)
+		Etat.PIETINE:
+			z.disque("machine", position + avant() * 3.0, 3.6, Zones.DANGER, part)
+		Etat.BOUSCULE:
+			z.secteur("machine", position, _cap, acos(0.2), 3.8 + (1.2 if prepare else 0.0), Zones.DANGER, part)
 
 
 func _repos(duree: float) -> void:
@@ -739,7 +771,7 @@ func _charge(h: Heros, dist: float) -> void:
 		velocity = -avant() * 6.0
 		dit("Mur non signalé !", 2.4)
 		_sonne(2.8)
-	elif _t > 1.5:
+	elif _t > DUREE_CHARGE:
 		if reste("queue"):
 			_repos(1.1)
 		else:  # Plus de queue, plus d'équilibre : il s'étale.
@@ -760,22 +792,7 @@ func _lance_colis(h: Heros) -> void:
 		.boite(Vector3(1.14, 1.14, 0.2), Vector3.ZERO, ORANGE).boite(Vector3(0.5, 0.36, 0.02), Vector3(0, 0.1, 0.57), CREME).noeud()
 	monde.add_child(n)
 	n.global_position = de
-	var o := MeshInstance3D.new()  # Rond rouge là où ça va tomber.
-	var t := TorusMesh.new()
-	t.inner_radius = 1.75
-	t.outer_radius = 2.1
-	t.rings = 20
-	t.ring_segments = 3
-	o.mesh = t
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1, 0.25, 0.2)
-	o.material_override = mat
-	o.scale = Vector3(0.2, 0.1, 0.2)
-	monde.add_child(o)
-	o.global_position = vers
-	o.create_tween().tween_property(o, "scale", Vector3(1, 0.1, 1), duree * 0.9)
-	_colis.append({"noeud": n, "ombre": o, "de": de, "vers": vers, "t": 0.0, "duree": duree})
+	_colis.append({"noeud": n, "de": de, "vers": vers, "t": 0.0, "duree": duree})
 	Jeu.son("roquette", -8.0, 1.4)
 
 
@@ -786,18 +803,18 @@ func _colis_volent(dt: float) -> void:
 		var p: float = c.t / c.duree
 		c.noeud.position = (c.de as Vector3).lerp(c.vers, p) + Vector3.UP * 5.0 * sin(p * PI)
 		c.noeud.rotation += Vector3(5, 3, 2) * dt
+		monde.zones.disque("colis%d" % c.noeud.get_instance_id(), c.vers, RAYON_COLIS, Zones.DANGER, p)
 		if p < 1.0:
 			continue
 		var ou: Vector3 = c.vers
 		c.noeud.queue_free()
-		c.ombre.queue_free()
 		_colis.remove_at(k)
 		monde.frappe_zone(ou + Vector3.UP * 0.5, 1.8, 3.0, Vector3.UP * 5.0, false)
 		monde.destruction.poussiere(ou, 1.7, Color(0.8, 0.65, 0.45))
 		for i in 4:
 			monde.destruction.debris(ou + Vector3.UP * 0.5, Color(0.72, 0.52, 0.34), Vector3.UP * 4.0)
 		Jeu.son("boum", -7.0, 1.5)
-		if not vaincue and monde.heros.position.distance_to(ou) < 2.3:
+		if not vaincue and monde.heros.position.distance_to(ou) < RAYON_COLIS:
 			_cogne(monde.heros, 11.0, (monde.heros.position - ou).normalized() * 6.0 + Vector3.UP * 5.0)
 
 

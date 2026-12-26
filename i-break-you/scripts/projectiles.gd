@@ -4,8 +4,11 @@ extends Node3D
 ## Les roquettes cassent aussi les bâtiments, y compris ceux de NORMA.
 
 const MAX := 64
+const SOUFFLE := 3.4
+const SOUFFLE_OBUS := 4.4
 
 var monde: Monde
+var _numero := 0
 var _tous: Array[Dictionary] = []
 var _balles := MultiMesh.new()
 var _roquettes := MultiMesh.new()
@@ -38,14 +41,29 @@ func _prepare(mm: MultiMesh, m: Mesh) -> void:
 	add_child(n)
 
 
-func tire(pos: Vector3, vitesse: Vector3, roquette: bool, degats := 4.0) -> void:
+func tire(pos: Vector3, vitesse: Vector3, roquette: bool, degats := 4.0, vie := 2.6) -> void:
 	if _tous.size() < MAX:
-		_tous.append({"pos": pos, "vit": vitesse, "roquette": roquette, "vie": 2.6, "ricochet": false, "degats": degats, "obus": false})
+		_tous.append({"pos": pos, "vit": vitesse, "roquette": roquette, "vie": vie, "ricochet": false, "degats": degats, "obus": false, "cle": _cle()})
+
+
+func _cle() -> String:
+	_numero += 1
+	return "tir%d" % _numero
+
+
+## Où va éclater cette roquette si rien ne bouge : un cercle rouge l'annonce au sol.
+func _annonce(p: Dictionary) -> void:
+	var fin: Vector3 = p.pos + p.vit * p.vie
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p.pos, fin, 1 | 2 | 4 | 32))
+	if r.is_empty():
+		return
+	var reste: float = p.pos.distance_to(r.position) / p.vit.length()
+	monde.zones.disque(p.cle, r.position - p.vit.normalized() * 0.3, SOUFFLE_OBUS if p.obus else SOUFFLE, Zones.DANGER, 1.0 - reste / 1.5)
 
 
 ## Le gros obus du char : il emporte un abri entier, ou presque un immeuble.
 func tire_obus(pos: Vector3, vitesse: Vector3, degats: float) -> void:
-	_tous.append({"pos": pos, "vit": vitesse, "roquette": true, "vie": 2.0, "ricochet": false, "degats": degats, "obus": true})
+	_tous.append({"pos": pos, "vit": vitesse, "roquette": true, "vie": 2.0, "ricochet": false, "degats": degats, "obus": true, "cle": _cle()})
 
 
 func _physics_process(dt: float) -> void:
@@ -66,9 +84,9 @@ func _physics_process(dt: float) -> void:
 				var ici: Vector3 = r.position - p.vit.normalized() * 0.3
 				var direct: bool = r.collider == monde.heros
 				if p.obus:
-					explose(ici, 4.4, 18.0, p.degats, false, direct)
+					explose(ici, SOUFFLE_OBUS, 18.0, p.degats, false, direct)
 				else:
-					explose(ici, 3.4, 5.0, p.degats, false, direct)
+					explose(ici, SOUFFLE, 5.0, p.degats, false, direct)
 			elif r.collider is Objet:
 				r.collider.use(1.0, p.vit * 0.2, monde)
 				if randf() < 0.3:
@@ -90,6 +108,7 @@ func _physics_process(dt: float) -> void:
 		if p.obus:
 			t.basis = t.basis.scaled(Vector3.ONE * 3.2)
 		if p.roquette:
+			_annonce(p)
 			_roquettes.set_instance_transform(nr, t)
 			nr += 1
 		else:

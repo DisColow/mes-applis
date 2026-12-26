@@ -1,3 +1,5 @@
+**Les zones d'effet se voient au sol**, pour toutes les attaques : en bleu ce que le héros va toucher (coups, pouvoirs, chute), en rouge ce qui le menace (NORMA et Tamanorme). La couleur avance jusqu'au bord : quand elle y est, ça part.
+
 **Des dialogues façon visual novel** : trois personnages dessinés en 2D, animés, avec 18 grimaces très exagérées chacun, des gros plans et un choix de réponse. La scène s'ouvre à la première partie, et le bouton « Dialogue » du menu la relance.
 
 **Les bâtiments s'écroulent pour de vrai** : ils basculent, tombent avec la gravité, se cassent en deux, démolissent leurs voisins et laissent des gravats.
