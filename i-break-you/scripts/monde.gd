@@ -9,6 +9,7 @@ signal message(texte: String)
 signal gagne
 signal machine_reveillee
 signal machine_vaincue
+signal defi_annonce(titre: String, sous: String)
 
 const BORD_X := 58.0
 const DEBUT_Z := 14.0
@@ -20,6 +21,7 @@ var camera := CameraSuivi.new()
 var destruction := Destruction.new()
 var projectiles := Projectiles.new()
 var sol := Sol.new()
+var plaine := Plaine.new()
 var nuages: Array[MeshInstance3D] = []
 var batiments: Array[Batiment] = []
 var ennemis: Array[Ennemi] = []
@@ -128,6 +130,8 @@ func _terrain() -> void:
 			var z := 100.0 - j * pas
 			if i >= 7 and i < 17 and j >= 6 and j < 32:
 				continue  # La zone de jeu, gérée par Sol.
+			if i >= 17 and j >= 3:
+				continue  # La Grande Plaine, avec ses propres collines.
 			var p: Array[Vector3] = []
 			for d: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, -1), Vector2(0, -1)]:
 				var px := x + d.x * pas
@@ -151,6 +155,7 @@ func _terrain() -> void:
 	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.4, 0.41, 0.46))
 	for z: float in [-104.0, -178.0, -201.0, -224.0]:
 		sol.route(-54.0, 54.0, z + 3.0, z - 3.0, 0.05, Color(0.42, 0.43, 0.48))
+	sol.route(3.5, 65.0, Plaine.PASSAGE + 3.6, Plaine.PASSAGE - 3.6, 0.05, Plaine.GOUDRON)
 	sol.route(-24.0, 24.0, -262.0, -308.0, 0.05, Color(0.5, 0.52, 0.58))
 	for k in 34:
 		sol.route(-0.2, 0.2, -68.0 - k * 6.0, -71.0 - k * 6.0, 0.07, Color(0.95, 0.92, 0.8))
@@ -159,17 +164,38 @@ func _terrain() -> void:
 	add_child(n)
 	sol.monde = self
 	add_child(sol)
+	plaine.monde = self
+	add_child(plaine)
 	_nuages_ciel()
 
 
+func hauteur(x: float, z: float) -> float:
+	return plaine.hauteur(x, z) if x > Plaine.X0 else sol.hauteur(x, z)
+
+
+## Ramène une position dans le monde : la carte du départ, plus la plaine à l'est.
+func borne(avant: Vector3, p: Vector3) -> Vector3:
+	p.x = clampf(p.x, -BORD_X, Plaine.X1 - 12.0)
+	if p.x > BORD_X:
+		p.z = clampf(p.z, Plaine.Z1 + 12.0, Plaine.Z0 - 12.0)
+	elif p.z != clampf(p.z, FOND_Z, DEBUT_Z):
+		if avant.x > BORD_X:  # Il revient de la plaine par la crête : la crête s'arrête là.
+			p.x = BORD_X + 0.01
+		else:
+			p.z = clampf(p.z, FOND_Z, DEBUT_Z)
+	return p
+
+
 func _nuages_ciel() -> void:
-	for k in 16:
+	for k in 26:
 		var f := Formes.new()
 		for j in 4:
 			f.boule(Vector3(9, 4.5, 6) * _rng.randf_range(0.6, 1.1), Vector3(j * 8.0 - 12, _rng.randf_range(-1, 2), _rng.randf_range(-3, 3)), Color(0.97, 0.96, 1.0), 7, 4)
 		var n := f.noeud()
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.position = Vector3(_rng.randf_range(-150, 150), _rng.randf_range(62, 88), 40.0 - k * 26.0)
+		if k >= 16:
+			n.position = Vector3(110.0 + (k - 16) * 38.0, n.position.y, _rng.randf_range(-360, 40))
 		add_child(n)
 		nuages.append(n)
 
@@ -199,7 +225,7 @@ func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) ->
 		if b.restants > 0 and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, 1, pos.z)):
 			b.mine(sol)
 	for o: Objet in objets.duplicate():
-		if not o._parti and sol.hauteur(o.position.x, o.position.z) < -0.6:
+		if not o._parti and o.position.x < Plaine.X0 and sol.hauteur(o.position.x, o.position.z) < -0.6:
 			o.encaisse(999.0, dir * 8.0 + Vector3.UP * 6.0, self)
 
 
@@ -220,7 +246,7 @@ func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, co
 
 func _objet(quoi: String, x: float, z: float, rot := 0.0) -> Objet:
 	var o := Objet.cree(quoi)
-	o.position = Vector3(x, 0, z)
+	o.position = Vector3(x, hauteur(x, z), z)
 	o.rotation.y = rot
 	add_child(o)
 	objets.append(o)
@@ -259,7 +285,10 @@ func _construit() -> void:
 	for k in 46:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var z := 8.0 - k * 3.3
-		_objet("sapin" if k % 3 else "arbre", s * _rng.randf_range(42 if z < -66 else 22, 55), z, _rng.randf() * TAU)
+		var x := s * _rng.randf_range(42 if z < -66 else 22, 55)
+		var rot := _rng.randf() * TAU
+		if x < 0.0 or absf(z - Plaine.PASSAGE) > 7.0:  # Rien sur la route de la plaine.
+			_objet("sapin" if k % 3 else "arbre", x, z, rot)
 	for k in 16:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		_objet("lampadaire", s * 5.2, -72.0 - k * 12.0, PI / 2 * s)
@@ -270,6 +299,7 @@ func _construit() -> void:
 	_objet("panneau", -6.2, -68.0, 0.3).ecris("VILLAGE\n0 dégât depuis 412 jours")
 	_objet("panneau", 6.2, -156.0, -0.3).ecris("VILLE\nMasses interdites")
 	_objet("panneau", -7.0, -254.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
+	_peuple_plaine()
 	machine = Machine.new()
 	machine.monde = self
 	machine.position = Machine.CHEZ_LUI
@@ -282,6 +312,36 @@ func _construit() -> void:
 			[8, -160, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 0], [7, -212, 1], [0, -224, 2],
 			[-9, -262, 0], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
 		ajoute_ennemi(Vector3(p[0], 0.1, p[1]), p[2])
+
+
+## De quoi percuter dans la plaine : bottes de foin, caisses, barrages de NORMA et quelques voitures.
+func _peuple_plaine() -> void:
+	_objet("panneau", 9.0, Plaine.PASSAGE + 6.0, -0.5).ecris("LA GRANDE PLAINE  >\nPlanches interdites")
+	var r := plaine.route_boucle
+	for k in 9:
+		var i := (k * r.size() / 9 + 22) % r.size()
+		var t := (r[(i + 1) % r.size()] - r[i]).normalized()
+		var cote := Vector2(-t.y, t.x)
+		var rot := atan2(t.x, t.y)
+		if k % 3 == 0:  # Un barrage, qui ne barrera pas longtemps.
+			for c in 4:
+				var p := r[i] + cote * (-3.9 + 2.6 * c)
+				_objet("cloture", p.x, p.y, rot)
+			for s: float in [-1.0, 1.0]:
+				var p := r[i] + cote * s * 2.5 + t * 3.0
+				ajoute_ennemi(Vector3(p.x, hauteur(p.x, p.y) + 0.2, p.y), 0)
+		elif k % 3 == 1:
+			for c in 3:
+				var p := r[i] + cote * (2.4 + 0.6 * c) + t * (c * 1.5)
+				_objet("caisse", p.x, p.y, rot + c)
+		else:
+			var p := r[i] + cote * 2.8
+			_objet("voiture", p.x, p.y, rot)
+	for k in 22:
+		var a := k * 2.399963
+		var p := Vector2(225, -120) + Vector2(cos(a), sin(a) * 0.9) * 13.0 * sqrt(k + 1.0)
+		if plaine._loin(p, r, 9.0):
+			_objet("botte", p.x, p.y, _rng.randf() * TAU)
 
 
 func _chat(b: Batiment) -> void:
@@ -345,6 +405,15 @@ func commence_rencontre() -> void:
 	commence(3)
 
 
+## Commence sur la planche, à l'entrée de la plaine.
+func commence_planche() -> void:
+	heros.position = Vector3(104, hauteur(104, Plaine.PASSAGE) + 0.7, Plaine.PASSAGE)
+	commence(3)
+	heros.tourne_vers(Vector3.RIGHT)
+	camera.lacet = -PI / 2
+	heros.monte_descend()
+
+
 func _sur_machine_vaincue() -> void:
 	_maj_objectif()
 	message.emit("Tamanorme démonté. Garantie annulée.")
@@ -373,6 +442,7 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 				n += 1
 	if vient_du_heros:
 		n += machine.encaisse(centre, rayon, degats, impulsion)
+		n += plaine.frappe(centre, rayon, impulsion)
 	destruction.souffle(centre, rayon + 1.0, impulsion)
 	return n
 
@@ -486,7 +556,7 @@ func _process(dt: float) -> void:
 
 
 func _envoie_renfort() -> void:
-	if heros.position.z > -60.0 or machine.active:
+	if heros.position.z > -60.0 or heros.position.x > BORD_X or machine.active:
 		return
 	var proches := 0
 	for e in ennemis:

@@ -16,20 +16,28 @@ print(*struct.unpack(">II", d[16:24]))
 PY
 )
 echo "écran : ${L}x${H}"
-# Repère 720 points de haut ; « Jouer » est vers (315, 288) et « Mesurer mon téléphone » vers (315, 616).
+# Repère 720 points de haut ; « Jouer » est vers (315, 330), « Planche volante » vers (245, 411) et « Mesurer mon téléphone » vers (245, 574).
 pt() { echo $((($1) * H / 720)); }
-adb shell input tap "$(pt 315)" "$(pt 288)"
+adb shell input tap "$(pt 315)" "$(pt 330)"
 sleep 12
 adb exec-out screencap -p > emulateur/partie.png
 adb shell input swipe "$(pt 165)" "$(pt 560)" "$(pt 165)" "$(pt 460)" 4000
 for _ in 1 2 3; do adb shell input tap $((L - $(pt 140))) "$(pt 585)"; sleep 1; done
 sleep 3
 adb exec-out screencap -p > emulateur/coup.png
+# La planche volante, manche en avant.
+adb shell am force-stop "$P"
+adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1
+sleep 25
+adb shell input tap "$(pt 245)" "$(pt 411)"
+sleep 10
+adb shell input swipe "$(pt 165)" "$(pt 560)" "$(pt 165)" "$(pt 460)" 6000
+adb exec-out screencap -p > emulateur/planche.png
 # Banc d'essai : l'émulateur est trop lent pour dépasser les premiers paliers, il finit donc vite.
 adb shell am force-stop "$P"
 adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1
 sleep 25
-adb shell input tap "$(pt 315)" "$(pt 616)"
+adb shell input tap "$(pt 245)" "$(pt 574)"
 sleep 4
 adb shell input tap $((L / 2)) "$(pt 440)"
 sleep 15

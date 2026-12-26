@@ -1,6 +1,3 @@
-**Des pouvoirs**, à recharger en cognant avec l'attaque de base :
-- rot tonitruant (niveau 2), coup de boule (4), toupie (6) et plat du ventre (8).
+**Verrouillage des pièces du Tamanorme** : pendant le combat, cinq icônes à gauche montrent chaque pièce avec sa vie. Toucher une icône verrouille la pièce : la caméra, les coups et les lancers la suivent. Toucher une autre icône change de cible, retoucher la même lâche le verrou.
 
-**Le sol s'arrache** : au niveau 10, un coup chargé ouvre une longue tranchée, fait voler des plaques de terre et écarte les nuages. Les bâtiments au-dessus du trou s'écroulent.
-
-**Aussi dans cette version** : le Tamanorme, première machine à démonter pièce par pièce, et le banc d'essai « Mesurer mon téléphone ».
+**Rappel de la 0.3** : planche volante, Grande Plaine à l'est du hameau, améliorations de la planche et davantage de débris.

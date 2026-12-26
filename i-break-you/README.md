@@ -15,8 +15,8 @@ monde de bâtiments tristes et d'antennes. Il va donc sauver le monde de la seul
 | ![Enclume](docs/enclume.png) | ![Camionnette](docs/camionnette.png) |
 | **Une tour s'effondre** | **La fin : les poings** |
 | ![Effondrement](docs/effondrement.png) | ![Cataclysme](docs/cataclysme.png) |
-| **Le Tamanorme** | |
-| ![Le Tamanorme](docs/machine.png) | |
+| **Le Tamanorme** | **La planche volante** |
+| ![Le Tamanorme](docs/machine.png) | ![La planche sur la route](docs/planche-route.png) |
 | **Le sol s'arrache** | **La tranchée reste** |
 | ![Sol arraché](docs/sol-arrache.png) | ![Tranchée](docs/tranchee.png) |
 | **Pause** | **Réglages** |
@@ -37,7 +37,10 @@ La seule autorisation est la vibration.
 - **CASSER** : un appui donne un coup ; un appui long le charge (plus large, plus fort).
 - **SAUT** : sauter. Appuyer sur CASSER en l'air pour s'écraser au sol.
 
-Sur ordinateur : flèches ou ZQSD, J pour casser, Espace pour sauter, 1 à 4 pour les pouvoirs, Échap pour la pause.
+- **Bouton rond avec une planche**, en haut à droite : monter sur la planche volante, ou en descendre.
+
+Sur ordinateur : flèches ou ZQSD, J pour casser, Espace pour sauter, 1 à 4 pour les pouvoirs, E pour la planche,
+Maj pour le turbo, U pour l'améliorer, Échap pour la pause.
 
 ### La montée en puissance
 
@@ -72,6 +75,38 @@ on le débloque. Pendant un pouvoir, le héros ne craint rien.
 |---|---|---|
 | ![Rot](docs/pouvoir-rot.png) | ![Toupie](docs/pouvoir-toupie.png) | ![Plat du ventre](docs/pouvoir-plat.png) |
 
+### La planche volante
+
+Elle est disponible dès le début, partout. Une route part du hameau vers l'est et mène à la **Grande
+Plaine**, faite pour elle. Le bouton **Planche volante** du menu y mène tout droit.
+
+| Le tremplin | Le Bois aux Mille Bosses |
+|---|---|
+| ![Tremplin](docs/planche-tremplin.png) | ![Forêt](docs/planche-foret.png) |
+| **Un tuyau au-dessus des Quenottes** | **L'atelier** |
+| ![Tuyau](docs/planche-tuyau.png) | ![Atelier](docs/planche-atelier.png) |
+
+Elle a beaucoup d'élan : le nez tourne vite, la trajectoire suit avec du retard. Il faut donc tourner
+avant le virage et laisser glisser. Manche lâché, elle plane longtemps ; manche en arrière, elle freine.
+
+- **SAUT** : maintenir pour se tasser, relâcher pour bondir. Pencher le manche en l'air fait tourner.
+- **TURBO** : maintenir. La jauge remonte en dérapant, en sautant, en frôlant des arbres, en percutant
+  des choses et en glissant sur les tuyaux rouges et blancs (il suffit de retomber dessus).
+- **CASSER** marche aussi en roulant. Les pouvoirs attendent qu'il redescende.
+- Caisses, clôtures, bottes de foin et employés s'envolent sans ralentir la planche. Un arbre part aussi,
+  mais coûte plus de la moitié de la vitesse. Les rochers, eux, ne cassent pas. À partir du niveau 6, on peut
+  traverser un bâtiment.
+
+| Défi | Où | Argent | Or |
+|---|---|---|---|
+| Tour de la plaine | la route, 1,2 km, facile | 72 s | 55 s |
+| Bois aux Mille Bosses | une ligne étroite entre les arbres, difficile | 30 s | 20 s |
+
+Passer sous un portique jaune lance le défi. Cinq **boulons dorés** (il y en a 43) donnent un point
+d'amélioration, un défi terminé en donne deux, l'or un de plus. La clé en haut à droite ouvre l'atelier :
+moteur, ressorts, accroche, turbo, trois crans chacun. Même au maximum, elle continue de déraper.
+Les améliorations durent le temps d'une partie ; les records des défis sont gardés.
+
 ### Le Tamanorme
 
 Entre le hameau et le village, un tamanoir-aspirateur de 14 tonnes nettoie la route. On le démonte
@@ -85,7 +120,14 @@ pièce par pièce, dans l'ordre qu'on veut. Le bouton **Démonter le Tamanorme**
 | **Ce qu'il y avait dedans** | **Fin du combat** |
 | ![Noyau](docs/machine-noyau.png) | ![Démonté](docs/machine-fin.png) |
 
-1. Taper une pièce jusqu'à ce qu'elle brille et branle (les jauges en haut montrent l'usure).
+**Verrouiller une pièce.** Pendant le combat, cinq icônes à gauche de l'écran, disposées comme son corps,
+montrent chaque pièce et sa vie (l'anneau autour). Toucher une icône verrouille la pièce : la caméra la
+garde en vue, le héros tourne autour en lui faisant face, et ses coups comme ses lancers partent vers elle.
+Toucher une autre icône change de cible, retoucher la même lâche le verrou. Quand une pièce est arrachée, le
+verrou passe à la plus proche. Le verrou reste facultatif : sans lui, les coups vont à la pièce la plus
+proche. Au clavier : A et E pour changer de pièce, V pour lâcher.
+
+1. Taper une pièce jusqu'à ce qu'elle brille et branle : son icône devient jaune.
 2. S'approcher et appuyer sur **ARRACHER**.
 3. Appuyer sur **LANCER** pour la lui renvoyer : ça abîme une autre pièce, et ça l'assomme s'il ne l'a pas été juste avant.
 
@@ -112,7 +154,7 @@ Quand il n'a plus de vie, il fait une petite sieste de trois secondes et repart.
 
 ### Réglages
 
-Musique, bruitages, vibrations, ombres, nombre de débris (60, 140 ou 260 à la fois) et affichage
+Musique, bruitages, vibrations, ombres, nombre de débris (140, 400 ou 600 à la fois) et affichage
 des images par seconde. Si le jeu saccade : couper les ombres d'abord, puis réduire les débris.
 
 ### Mesurer mon téléphone
@@ -135,11 +177,32 @@ images : s'il est bas alors que la moyenne est bonne, le jeu a des à-coups.
 
 Ces images viennent d'un ordinateur sans carte graphique : leurs chiffres ne disent rien d'un téléphone.
 
+#### Mesures sur un Poco F7 (26 décembre 2026, écran à 60 Hz)
+
+| Débris | Avec ombres : moyenne (creux) | Sans ombres : moyenne (creux) |
+|---|---|---|
+| 0 | 60 (50) | 60 (49) |
+| 60 | 60 (50) | 60 (49) |
+| 140 | 60 (50) | 60 (48) |
+| 260 | 60 (46) | 60 (50) |
+| 400 | 60 (49) | 60 (50) |
+| 600 | 60 (46) | 60 (48) |
+| 800 | 58 (39) | 60 (45) |
+| 1 100 | 57 (40) | 60 (49) |
+| 1 500 | 41 (28) | 46 (31) |
+| 2 000 | 19 (11) | 19 (14) |
+
+D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément », 140 en « peu ».
+
 ## Limites connues
 
-- C'est un prototype : une seule carte, une partie courte.
-- La fluidité n'a pas encore été mesurée sur un vrai téléphone (le banc d'essai est là pour ça).
+- C'est un prototype : une seule carte et une plaine, une partie courte.
+- La fluidité n'a été mesurée que sur un téléphone, un Poco F7 (voir le banc d'essai).
 - Le banc d'essai ne compte ni les combats ni les pans de mur qui tombent : une partie coûte un peu plus.
+- La planche n'a été pilotée que par un robot, qui fait l'or sur les deux défis : les temps à battre restent à régler
+  avec de vrais doigts.
+- Dans la plaine, le coup chargé du niveau 10 n'arrache pas encore le sol.
+- Le Poco F7 a été mesuré avant l'ajout des pouvoirs, du sol arraché et de la plaine.
 - Les ennemis ne contournent pas les bâtiments.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
   hésiter. Sa difficulté pour une vraie personne reste à vérifier.
@@ -156,8 +219,11 @@ code : aucun modèle 3D importé.
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
+| `visee.gd` | le verrouillage d'une pièce |
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
+| `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
+| `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `sol.gd` | le sol creusable, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
@@ -168,6 +234,8 @@ godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
+godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
 godot --headless --path . -- banc                           # banc d'essai en accéléré
 godot --path . --resolution 1280x720 -- banc               # pareil, et refait ses images

@@ -6,8 +6,25 @@ var pv := 1.0
 var xp := 2
 var fragile := true  ## Éclate en débris ; sinon, s'envole en entier.
 var couleur := Color(0.7, 0.5, 0.3)
+var rayon := 0.8  ## Encombrement, pour la planche volante.
+var frein := 0.96  ## Part de vitesse que garde la planche quand elle le percute.
 var _parti := false
 var _age := 0.0
+
+
+static func maillage_arbre(quoi: String) -> ArrayMesh:
+	return _arbre(Formes.new(), quoi).maillage()
+
+
+static func _arbre(f: Formes, quoi: String) -> Formes:
+	f.cylindre(0.24, 0.16, 1.6, Vector3(0, 0.8, 0), Color(0.45, 0.3, 0.2), Vector3.ZERO, 6)
+	if quoi == "sapin":
+		for k in 3:
+			f.cylindre(1.35 - k * 0.35, 0.05, 1.5, Vector3(0, 1.9 + k * 0.85, 0), Color(0.2, 0.5, 0.38).lightened(k * 0.06), Vector3(0, k * 0.5, 0), 7)
+	else:
+		f.boule(Vector3(1.3, 1.1, 1.25), Vector3(0, 2.6, 0), Color(0.45, 0.68, 0.3), 7, 4)
+		f.boule(Vector3(0.8, 0.75, 0.85), Vector3(0.6, 3.3, 0.2), Color(0.55, 0.75, 0.35), 6, 3)
+	return f
 
 
 static func cree(quoi: String) -> Objet:
@@ -28,15 +45,17 @@ static func cree(quoi: String) -> Objet:
 			for y: float in [0.35, 0.8]:
 				f.boite(Vector3(2.4, 0.13, 0.07), Vector3(0, y, 0.05), Color(0.85, 0.8, 0.7))
 			o.couleur = Color(0.93, 0.9, 0.82)
+			o.rayon = 1.1
+		"botte":
+			t = Vector3(1.6, 1.6, 1.4)
+			o.couleur = Color(0.93, 0.78, 0.38)
+			f.cylindre(0.85, 0.85, 1.4, Vector3(0, 0.85, 0), o.couleur, Vector3(PI / 2, 0, 0), 9)
+			f.cylindre(0.45, 0.45, 1.44, Vector3(0, 0.85, 0), o.couleur.darkened(0.15), Vector3(PI / 2, 0, 0), 9)
 		"arbre", "sapin":
 			t = Vector3(0.8, 3.4, 0.8)
-			f.cylindre(0.24, 0.16, 1.6, Vector3(0, 0.8, 0), Color(0.45, 0.3, 0.2), Vector3.ZERO, 6)
-			if quoi == "sapin":
-				for k in 3:
-					f.cylindre(1.35 - k * 0.35, 0.05, 1.5, Vector3(0, 1.9 + k * 0.85, 0), Color(0.2, 0.5, 0.38).lightened(k * 0.06), Vector3(0, k * 0.5, 0), 7)
-			else:
-				f.boule(Vector3(1.3, 1.1, 1.25), Vector3(0, 2.6, 0), Color(0.45, 0.68, 0.3), 7, 4)
-				f.boule(Vector3(0.8, 0.75, 0.85), Vector3(0.6, 3.3, 0.2), Color(0.55, 0.75, 0.35), 6, 3)
+			_arbre(f, quoi)
+			o.rayon = 0.35
+			o.frein = 0.5
 			o.fragile = false
 			o.pv = 2.0
 			o.xp = 3
@@ -51,6 +70,8 @@ static func cree(quoi: String) -> Objet:
 				for z: float in [-1.15, 1.15]:
 					f.cylindre(0.36, 0.36, 0.25, Vector3(x, 0.36, z), Color(0.13, 0.13, 0.15), Vector3(0, 0, PI / 2), 8)
 			o.fragile = false
+			o.rayon = 1.7
+			o.frein = 0.7
 			o.pv = 4.0
 			o.xp = 12
 		"lampadaire":
@@ -59,6 +80,8 @@ static func cree(quoi: String) -> Objet:
 			f.boite(Vector3(0.25, 0.15, 1.1), Vector3(0, 4.55, -0.4), Color(0.3, 0.33, 0.4))
 			f.boite(Vector3(0.2, 0.08, 0.5), Vector3(0, 4.45, -0.6), Color(1, 0.92, 0.6))
 			o.fragile = false
+			o.rayon = 0.3
+			o.frein = 0.85
 			o.pv = 3.0
 			o.xp = 5
 		"panneau":

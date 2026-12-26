@@ -30,6 +30,7 @@ var _sans_coup := 99.0
 var _arme_actuelle := -1
 var _tassement := 0.0
 var pouvoirs := Pouvoirs.new()
+var planche := Planche.new()
 var _pouvoir := -1  ## Pouvoir en cours, -1 sinon.
 var _pt := 0.0
 var _coup_pt := 0
@@ -109,6 +110,8 @@ func _ready() -> void:
 		mj.mesh = jambe
 		j.add_child(mj)
 		_jambes.append(j)
+	planche.h = self
+	_modele.add_child(planche)
 	_prise.position.y = -0.7
 	_bras[1].add_child(_prise)
 	_zzz.text = "Zzz… (petite sieste)"
@@ -189,6 +192,7 @@ func blesse(d: float) -> void:
 	if vie <= 0.0:
 		vie = 0.0
 		sieste = 3.0
+		_range_planche()
 		lache_piece()
 		charge = 0.0
 		_frappe = -1.0
@@ -206,6 +210,27 @@ func projette(elan: Vector3) -> void:
 	charge = 0.0
 
 
+## Bouton PLANCHE : il saute dessus ou en descend.
+func monte_descend() -> void:
+	if planche.active:
+		_range_planche()
+	elif not fige and sieste <= 0.0 and _pouvoir < 0 and _arrachage <= 0.0 and not _ecrase:
+		lache_piece()
+		charge = 0.0
+		planche.monte()
+
+
+func _range_planche() -> void:
+	if not planche.active:
+		return
+	planche.descend()
+	for k in 2:
+		var s := -1.0 if k == 0 else 1.0
+		_jambes[k].position = Vector3(0.23 * s, 0.55, 0)
+		_jambes[k].rotation = Vector3.ZERO
+		_bras[k].rotation = Vector3.ZERO
+
+
 func lache_piece() -> void:
 	_arrachage = 0.0
 	if porte:
@@ -217,13 +242,13 @@ func lache_piece() -> void:
 func geste() -> String:
 	if porte:
 		return "LANCER"
-	if _arrachage > 0.0 or (monde.machine and monde.machine.a_arracher(position)):
+	if _arrachage > 0.0 or (not planche.active and monde.machine and monde.machine.a_arracher(position)):
 		return "ARRACHER"
 	return "CASSER"
 
 
 func _commence_arrachage() -> bool:
-	if porte or _arrachage > 0.0 or monde.machine == null:
+	if planche.active or porte or _arrachage > 0.0 or monde.machine == null:
 		return false
 	_a_arracher = monde.machine.a_arracher(position)
 	if _a_arracher == null:
@@ -285,6 +310,15 @@ func _physics_process(dt: float) -> void:
 	elif _sans_coup > 4.0:
 		vie = minf(VIE_MAX, vie + dt * 15.0)
 	var libre := not fige and sieste <= 0.0
+	if planche.active:
+		if _bouscule > 0.0:
+			_bouscule -= dt
+		planche.pilote(dt, libre)
+		aspiration = Vector3.ZERO
+		_au_sol = true  # Pas d'écrasement au sol depuis la planche.
+		veut_sauter = false
+		_gere_frappe(dt, libre, n)
+		return
 	var dir := Vector3.ZERO
 	if libre and entree.length() > 0.12:
 		var v := entree.limit_length(1.0)
@@ -311,9 +345,9 @@ func _physics_process(dt: float) -> void:
 		Jeu.son("saut", -4.0)
 		_tassement = -0.25
 	veut_sauter = false
+	var avant_ := position
 	move_and_slide()
-	position.x = clampf(position.x, -Monde.BORD_X, Monde.BORD_X)
-	position.z = clampf(position.z, Monde.FOND_Z, Monde.DEBUT_Z)
+	position = monde.borne(avant_, position)
 	if is_on_floor() and not _au_sol:
 		_tassement = 0.35
 		if _plongeon:
@@ -382,10 +416,11 @@ func _vise() -> void:
 		var v := monde.visee.point() - position
 		v.y = 0
 		var l := v.length()
-		if l < 11.0 and l > 0.1:
+		# Sur la planche, un coup ne la retourne pas : il faut déjà foncer à peu près vers la pièce.
+		if l < 11.0 and l > 0.1 and (not planche.active or v.normalized().dot(avant()) > 0.35):
 			tourne_vers(v)
 			var ecart: float = l - (monde.visee.piece.rayon if monde.visee.piece else 0.5) - Puissance.RAYONS[monde.niveau - 1]
-			if ecart > 0.6 and ecart < 4.0 and _au_sol:  # Un petit bond pour arriver à portée.
+			if ecart > 0.6 and ecart < 4.0 and _au_sol and not planche.active:  # Un petit bond pour arriver à portée.
 				velocity += v / l * (4.0 + ecart * 3.0)
 			return
 	var meilleur := 7.0
@@ -471,7 +506,7 @@ func _coup_ultime(c: Vector3, a: Vector3, r: float, deg: float, imp: float) -> v
 
 func lance_pouvoir(p: int) -> bool:
 	var n := monde.niveau
-	if fige or sieste > 0.0 or _pouvoir >= 0 or _ecrase or _arrachage > 0.0 or not pouvoirs.pret(p, n):
+	if fige or planche.active or sieste > 0.0 or _pouvoir >= 0 or _ecrase or _arrachage > 0.0 or not pouvoirs.pret(p, n):
 		return false
 	lache_piece()
 	pouvoirs.vide(p)
@@ -677,3 +712,5 @@ func _process(dt: float) -> void:
 			_bras[1].rotation = Vector3(0.3, 0, 1.7)
 	_modele.rotation.x = lerpf(_modele.rotation.x, couche, minf(1.0, dt * 12.0))
 	_modele.position.y = lerpf(_modele.position.y, leve, minf(1.0, dt * 12.0))
+	if planche.active:
+		planche.pose(dt)

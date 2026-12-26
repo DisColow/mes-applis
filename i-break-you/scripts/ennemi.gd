@@ -174,7 +174,7 @@ func _physics_process(dt: float) -> void:
 	if _parachute:
 		velocity = Vector3(0, -4.0, 0)
 		move_and_slide()
-		if is_on_floor() or position.y < monde.sol.hauteur(position.x, position.z) + 0.1:
+		if is_on_floor() or position.y < monde.hauteur(position.x, position.z) + 0.1:
 			_parachute.queue_free()
 			_parachute = null
 		return
@@ -233,7 +233,7 @@ func _physique_envol(dt: float) -> void:
 	_elan.y -= 15.0 * dt
 	position += _elan * dt
 	_modele.rotation += _tour * dt
-	var bas := monde.sol.hauteur(position.x, position.z) + 0.2
+	var bas := monde.hauteur(position.x, position.z) + 0.2
 	if position.y < bas and _elan.y < 0.0:
 		if _elan.length() > 9.0:
 			_elan = Vector3(_elan.x * 0.5, -_elan.y * 0.4, _elan.z * 0.5)

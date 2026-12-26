@@ -142,7 +142,7 @@ func plaques(pos: Vector3, rayon: float, dir: Vector3) -> void:
 	for k in mini(11, PLAQUES_MAX - _plaques.size()):
 		var a := randf() * TAU
 		var o := Vector3(cos(a), 0, sin(a)) * rayon * sqrt(randf()) * 0.9
-		var dessus := monde.sol._surface(pos.x + o.x, pos.z + o.z)
+		var dessus := monde.sol._surface(pos.x + o.x, pos.z + o.z) if pos.x + o.x < Plaine.X0 else Plaine.PALE
 		_plaques.append({"pos": Vector3(pos.x, 0, pos.z) + o,
 			"vit": dir * randf_range(6, 20) + o * 0.9 + Vector3.UP * randf_range(9, 24),
 			"rot": Basis.from_euler(Vector3(randf(), randf(), randf())), "axe": Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized(),
@@ -157,7 +157,7 @@ func _anime_plaques(dt: float) -> void:
 		p.vit.y -= 20.0 * dt
 		p.pos += p.vit * dt
 		p.rot = p.rot.rotated(p.axe, p.tour * dt)
-		if p.vit.y < 0.0 and p.pos.y < monde.sol.hauteur(p.pos.x, p.pos.z) - 0.4 or p.age > 6.0:
+		if p.vit.y < 0.0 and p.pos.y < monde.hauteur(p.pos.x, p.pos.z) - 0.4 or p.age > 6.0:
 			if randf() < 0.4:
 				poussiere(p.pos + Vector3.UP * 0.6, p.taille * 0.6, Color(0.72, 0.6, 0.48))
 			_plaques.remove_at(k)

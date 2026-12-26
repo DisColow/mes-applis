@@ -55,6 +55,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- machine
       - name: Un robot joue la partie entière
         run: timeout 600 godot --headless --path . --fixed-fps 60 -- parcours
+      - name: La planche volante
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- planche
       - name: Banc d'essai en accéléré
         run: timeout 300 godot --headless --path . -- banc
       - name: Compilation de l'APK
