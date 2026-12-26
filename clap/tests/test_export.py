@@ -239,6 +239,7 @@ def test_effet_camescope(samples, tmp_path):
     p["cam"] = {"on": True, "jour": "1996-08-14", "heure": "15:42", "usure": 0.5}
     out = tmp_path / "cam.mp4"
     args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    assert "lavfi" not in args  # absent du FFmpeg d'Android
     r = subprocess.run(args, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-2000:]
     assert abs(duration_of(out) - 3) < 0.2
@@ -255,3 +256,10 @@ def test_effet_camescope(samples, tmp_path):
     assert r2 < 170 and abs(r2 - g2) < 40, (r2, g2)
     heure = (tmp_path / "w" / "cam_heure.txt").read_text(encoding="utf-8")
     assert heure == "%{pts:gmtime:56520:%H\\:%M\\:%S}"
+
+
+def test_pas_de_lavfi():
+    """Le FFmpeg d'Android n'a pas libavdevice : aucune entrée « -f lavfi » (sources dans le graphe)."""
+    from pathlib import Path
+    for f in Path(export.__file__).parent.glob("*.py"):
+        assert '"-f", "lavfi"' not in f.read_text(encoding="utf-8"), f.name

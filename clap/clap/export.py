@@ -307,10 +307,10 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
     cam = cam_settings(project)
     aout = "[aout]"
     if cam and cam["son"]:
-        args += ["-f", "lavfi", "-t", _f(total + 1), "-i", f"anoisesrc=r={SR}:c=pink:a=0.012"]
-        graph.append(f"[{n_in}:a]aformat=sample_fmts=fltp:channel_layouts=stereo,highpass=f=300,lowpass=f=6000,"
+        # Source dans le graphe (pas « -f lavfi » : absent du FFmpeg d'Android).
+        graph.append(f"anoisesrc=r={SR}:c=pink:a=0.012:d={_f(total + 1)},"
+                     f"aformat=sample_fmts=fltp:channel_layouts=stereo,highpass=f=300,lowpass=f=6000,"
                      f"volume={0.15 + 0.25 * cam['usure']:.2f}[camhiss]")
-        n_in += 1
         graph.append(f"[aout]{cam_audio_filter()}[acamf]")
         graph.append("[acamf][camhiss]amix=inputs=2:duration=first:normalize=0[acam]")
         aout = "[acam]"
@@ -377,10 +377,7 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
         # Effet caméscope : sur toute l'image (superpositions comprises), sous les textes.
         if cam:
             graph.append(f"{vout}{cam_image_filter(cam, W, H)}[camv]")
-            extra, g, vout = cam_overlay(cam, "[camv]", W, H, default_font(), wd, n_in, fps, total)
-            if extra:
-                args += extra
-                n_in += 1
+            _, g, vout = cam_overlay(cam, "[camv]", W, H, default_font(), wd, n_in, fps, total)
             graph.extend(g)
         # « off » : texte lié à un moment de vidéo qui a été coupé du montage.
         texts = [t for t in project.get("texts", []) if str(t.get("text", "")).strip() and not t.get("off")]
@@ -552,8 +549,7 @@ def cam_overlay(cam: dict, vin: str, W: int, H: int, font: str | None, wd: Path,
         # Point rouge rond, dessiné (pas de police nécessaire), clignotant une seconde sur deux.
         d = max(8, round(size * 0.8)) // 2 * 2
         r = d / 2
-        args += ["-f", "lavfi", "-t", _f(total + 1), "-i", f"color=c=black@0:s={d}x{d}:r={fps:g},format=rgba"]
-        graph.append(f"[{n_in}:v]geq=r=235:g=30:b=30:a='if(lte(hypot(X-{r - 0.5:.1f},Y-{r - 0.5:.1f}),{r - 0.6:.1f}),255,0)'[camdot]")
+        graph.append(f"color=c=black@0:s={d}x{d}:r={fps:g}:d={_f(total + 1)},format=rgba,geq=r=235:g=30:b=30:a='if(lte(hypot(X-{r - 0.5:.1f},Y-{r - 0.5:.1f}),{r - 0.6:.1f}),255,0)'[camdot]")
         graph.append(f"{out}[camdot]overlay=x={m}:y={m + round((size - d) / 2)}:shortest=0:eof_action=pass"
                      f":enable='lt(mod(t,1),0.6)'[camr]")
         out = "[camr]"

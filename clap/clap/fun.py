@@ -262,17 +262,26 @@ def wav_duration(path: Path) -> float:
         return 0.0
 
 
+def _sources(sources: list[str], fc: str) -> list[str]:
+    """Sources sonores (aevalsrc, anoisesrc) placées dans le graphe de filtres au lieu d'entrées
+    « -f lavfi » : le FFmpeg d'Android est compilé sans libavdevice, donc sans « lavfi »."""
+    pre = "".join(f"{src}[s{k}];" for k, src in enumerate(sources))
+    for k in range(len(sources)):
+        fc = fc.replace(f"[{k}:a]", f"[s{k}]")
+    return ["-filter_complex", pre + fc]
+
+
 def _render_music(D: str, expr: str, noise: str | None, post: str, out: Path) -> None:
-    inputs = ["-f", "lavfi", "-i", f"aevalsrc='{expr}':s=48000:d={D}"]
+    srcs = [f"aevalsrc='{expr}':s=48000:d={D}"]
     if noise:
-        inputs += ["-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude=0.04:d={D}:r=48000"]
+        srcs.append(f"anoisesrc=color=pink:amplitude=0.04:d={D}:r=48000")
         fc = f"[1:a]{noise}[n];[0:a][n]amix=inputs=2:normalize=0,{post}"
     else:
         fc = f"[0:a]{post}"
     d = float(D)
     fc += (f",afade=t=in:d=0.8,afade=t=out:st={max(0.0, d - 2.0):.2f}:d=2,"
            f"loudnorm=I=-19:TP=-2:LRA=9,atrim=duration={D}")
-    r = tools.run([tools.ffmpeg(), "-v", "error", "-y", *inputs, "-filter_complex", fc,
+    r = tools.run([tools.ffmpeg(), "-v", "error", "-y", *_sources(srcs, fc),
                    "-ar", "48000", "-ac", "2", str(out)], timeout=300)
     if r.returncode != 0:
         raise FunError("Musique impossible à fabriquer.")
@@ -341,11 +350,10 @@ def make_scratch(out: Path) -> None:
     tone = "+".join(chirp(*c) for c in ((1200, 180, 0, 0.13), (180, 1600, 0.13, 0.26), (1600, 90, 0.26, 0.5)))
     env = "(1-exp(-400*t))*if(gt(t,0.5),exp(-35*(t-0.5)),1)"
     r = tools.run([tools.ffmpeg(), "-v", "error", "-y",
-                   "-f", "lavfi", "-i", f"aevalsrc='0.55*({tone})*{env}':s=48000:d=1.2",
-                   "-f", "lavfi", "-i", "anoisesrc=color=white:amplitude=0.5:d=1.2:r=48000",
-                   "-filter_complex",
-                   "[1:a]highpass=f=1200,lowpass=f=6000,volume='if(lt(t,0.5),0.5,0.5*exp(-30*(t-0.5)))':eval=frame[n];"
-                   "[0:a][n]amix=inputs=2:normalize=0,asoftclip=type=tanh,loudnorm=I=-14:TP=-1.5,atrim=duration=1.2",
+                   *_sources([f"aevalsrc='0.55*({tone})*{env}':s=48000:d=1.2",
+                               "anoisesrc=color=white:amplitude=0.5:d=1.2:r=48000"],
+                              "[1:a]highpass=f=1200,lowpass=f=6000,volume='if(lt(t,0.5),0.5,0.5*exp(-30*(t-0.5)))':eval=frame[n];"
+                              "[0:a][n]amix=inputs=2:normalize=0,asoftclip=type=tanh,loudnorm=I=-14:TP=-1.5,atrim=duration=1.2"),
                    "-ar", "48000", "-ac", "2", str(out)], timeout=60)
     if r.returncode != 0:
         raise FunError("Bruit de disque rayé impossible à fabriquer.")
@@ -368,13 +376,12 @@ def make_ambiance(duration: float, out: Path) -> None:
             "*(sin(2*PI*82*t)+0.6*sin(2*PI*164*t))")
     expr = f"({pad})*{swell}+{tension}+{beat}"
     r = tools.run([tools.ffmpeg(), "-v", "error", "-y",
-                   "-f", "lavfi", "-i", f"aevalsrc='{expr}':s=48000:d={D}",
-                   "-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude=0.04:d={D}:r=48000",
-                   "-filter_complex",
-                   "[1:a]highpass=f=300,lowpass=f=3000[n];[0:a][n]amix=inputs=2:normalize=0,"
-                   "aecho=0.8:0.6:420|700:0.3|0.2,lowpass=f=7000,"
-                   f"afade=t=in:d=1.5,afade=t=out:st={max(0.0, d - 2.5):.2f}:d=2.5,"
-                   f"loudnorm=I=-19:TP=-2:LRA=7,atrim=duration={D}",
+                   *_sources([f"aevalsrc='{expr}':s=48000:d={D}",
+                               f"anoisesrc=color=pink:amplitude=0.04:d={D}:r=48000"],
+                              "[1:a]highpass=f=300,lowpass=f=3000[n];[0:a][n]amix=inputs=2:normalize=0,"
+                              "aecho=0.8:0.6:420|700:0.3|0.2,lowpass=f=7000,"
+                              f"afade=t=in:d=1.5,afade=t=out:st={max(0.0, d - 2.5):.2f}:d=2.5,"
+                              f"loudnorm=I=-19:TP=-2:LRA=7,atrim=duration={D}"),
                    "-ar", "48000", "-ac", "2", str(out)], timeout=300)
     if r.returncode != 0:
         raise FunError("Ambiance impossible à fabriquer.")

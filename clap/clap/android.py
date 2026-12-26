@@ -156,6 +156,30 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
                 **({} if ok else {"stderr": r.stderr.decode("utf-8", "replace")[-800:]})}
     check("visages", visages)
 
+    def camescope_et_musiques():  # sources générées dans FFmpeg (sans « lavfi » sur Android)
+        from . import fun
+        info = media.probe(str(src / "visage.mp4"))
+        p = project.empty()
+        p["media"] = [info]
+        p["clips"] = [{"id": "1", "media": info["id"], "in": 0, "out": min(3.0, info["duration"])}]
+        p["cam"] = {"on": True, "jour": "1996-08-14", "heure": "15:42"}
+        dest = Path(files_dir) / "selftest-camescope.mp4"
+        args, _ = export.build_command(p, str(dest), quality="rapide", workdir=str(Path(files_dir) / "selftest-w"))
+        r = tools.run(args, timeout=None)
+        cam = r.returncode == 0 and dest.exists() and dest.stat().st_size > 1000
+        res = {"camescope": cam, **({} if cam else {"stderr": r.stderr.decode("utf-8", "replace")[-800:]})}
+        for genre in ("sordide", "docu", "scratch"):
+            out = Path(files_dir) / f"selftest-musique-{genre}.wav"
+            try:
+                fun.make_music(genre, 4, out)
+                res[genre] = out.exists() and out.stat().st_size > 1000
+            except Exception as e:  # noqa: BLE001
+                res[genre] = False
+                res[genre + "_erreur"] = str(e)
+        res["ok"] = all(res[k] for k in ("camescope", "sordide", "docu", "scratch"))
+        return res
+    check("camescope_et_musiques", camescope_et_musiques)
+
     def detourage():
         img = Path(files_dir) / "selftest-image.png"
         tools.run([tools.ffmpeg(), "-v", "error", "-y", "-ss", "1", "-i", str(src / "visage.mp4"),
@@ -250,7 +274,7 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
         return {"duree": d, "ok": d > 0.5}
     check("voix_en_ligne", voix_en_ligne)
 
-    res["ok"] = all(isinstance(res.get(k), dict) and res[k].get("ok") for k in ("outils", "visages", "detourage", "sous_titres", "travaux"))
+    res["ok"] = all(isinstance(res.get(k), dict) and res[k].get("ok") for k in ("outils", "visages", "camescope_et_musiques", "detourage", "sous_titres", "travaux"))
     out.write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
     return 0 if res["ok"] else 1
 
