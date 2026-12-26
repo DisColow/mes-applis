@@ -14,6 +14,7 @@ func _ready() -> void:
 	add_child(interface)
 	interface.jouer.connect(_jouer)
 	interface.rencontre.connect(func() -> void: monde.commence_rencontre())
+	interface.glisser.connect(func() -> void: monde.commence_planche())
 	interface.recommencer.connect(_recommencer)
 	interface.mesurer.connect(_mesurer)
 	interface.branche(monde)

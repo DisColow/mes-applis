@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal jouer(niveau: int)
 signal rencontre
+signal glisser
 signal recommencer
 signal mesurer
 
@@ -28,6 +29,11 @@ var _message_en_cours := false
 var _doigt_manche := -1
 var _doigt_vue := -1
 var _doigt_frappe := -1
+var _doigt_saut := -1
+var _doigt_turbo := -1
+var _bascule := 0.0  ## Passage des boutons de marche à ceux de la planche, de 0 à 1.
+var _presse_planche := 0.0
+var _turbo_vu := 1.0
 var _centre_manche := Vector2.ZERO
 var _pos_manche := Vector2.ZERO
 var _enfonce := 0.0
@@ -81,6 +87,7 @@ func branche(m: Monde) -> void:
 	m.machine_reveillee.connect(_sur_machine)
 	m.machine.piece_perdue.connect(_sur_piece)
 	m.machine_vaincue.connect(_sur_machine_vaincue)
+	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
 
 
 # --- Petits outils d'habillage -------------------------------------------------
@@ -166,11 +173,19 @@ func _construit_menu() -> void:
 	s.text = "Il ne sait que casser. Il va sauver le monde."
 	_texte(s, 25, CREME)
 	v.add_child(s)
-	v.add_child(_bouton("Jouer", JAUNE, func() -> void: _lance(1)))
-	v.add_child(_bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0)))
-	v.add_child(_bouton("Cataclysme (niveau 10)", ROUGE, func() -> void: _lance(10)))
-	v.add_child(_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages))
+	v.add_child(_bouton("Jouer", JAUNE, func() -> void: _lance(1), 674.0))
+	for paire: Array in [
+		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
+		[_bouton("Cataclysme (niveau 10)", ROUGE, func() -> void: _lance(10)), _bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages)]]:
+		var rang := HBoxContainer.new()
+		rang.add_theme_constant_override("separation", 14)
+		for c: Button in paire:
+			rang.add_child(c)
+		v.add_child(rang)
 	v.add_child(_bouton("Mesurer mon téléphone", Color(0.6, 0.85, 0.5), _explique_mesure))
+	for c: Control in v.get_children():
+		if c is Button:
+			c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 
 func montre_menu() -> void:
@@ -200,6 +215,8 @@ func _lance(niveau: int) -> void:
 		_relache()
 		if niveau == 0:
 			rencontre.emit()
+		elif niveau < 0:
+			glisser.emit()
 		else:
 			jouer.emit(niveau))
 
@@ -342,6 +359,66 @@ func _popup_pause() -> void:
 		_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages),
 		_bouton("Retour au menu", ROUGE, _quitte),
 	])
+
+
+## Atelier : chaque point gagné sur la planche s'y dépense.
+func atelier() -> void:
+	if not _joue():
+		return
+	_relache()
+	get_tree().paused = true
+	_popup_atelier()
+
+
+func _popup_atelier() -> void:
+	var pl := monde.heros.planche
+	var reste := _ligne("", 25)
+	var grille := GridContainer.new()
+	grille.columns = 3
+	grille.add_theme_constant_override("h_separation", 26)
+	grille.add_theme_constant_override("v_separation", 8)
+	var boutons: Array[Button] = []
+	var jauges: Array[Control] = []
+	var maj := func() -> void:
+		reste.text = "Rien à dépenser : boulons dorés et défis en donnent." if pl.points == 0 else ("1 point à dépenser" if pl.points == 1 else "%d points à dépenser" % pl.points)
+		for k in 4:
+			var plein: bool = pl.niveaux[k] >= Planche.MAX
+			boutons[k].text = "Au max" if plein else "Améliorer"
+			boutons[k].disabled = plein or pl.points == 0
+			jauges[k].queue_redraw()
+	for k in 4:
+		var textes := VBoxContainer.new()
+		textes.add_theme_constant_override("separation", -4)
+		for t: Array in [[Planche.NOMS[k], 28], [Planche.EFFETS[k], 20]]:
+			var l := _ligne(t[0], t[1])
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			textes.add_child(l)
+		grille.add_child(textes)
+		var j := Control.new()
+		j.custom_minimum_size = Vector2(150, 60)
+		j.draw.connect(func() -> void:
+			for i in Planche.MAX:
+				var c := Vector2(25 + i * 50, 30)
+				j.draw_circle(c, 21, ENCRE, true, -1, true)
+				j.draw_circle(c, 15, JAUNE if i < pl.niveaux[k] else Color(0.8, 0.77, 0.72), true, -1, true))
+		jauges.append(j)
+		grille.add_child(j)
+		var b := _bouton("", JAUNE, Callable(), 200)
+		b.add_theme_font_size_override("font_size", 24)
+		b.add_theme_stylebox_override("disabled", _cadre(Color(0.8, 0.77, 0.72)))
+		b.add_theme_color_override("font_disabled_color", Color(ENCRE, 0.55))
+		b.pressed.connect(func() -> void:
+			if pl.ameliore(k):
+				Jeu.son("pret", -2.0, 1.0 + 0.15 * pl.niveaux[k])
+				j.pivot_offset = j.size / 2
+				j.create_tween().tween_property(j, "scale", Vector2.ONE, 0.4).from(Vector2.ONE * 1.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+				maj.call())
+		boutons.append(b)
+		grille.add_child(b)
+	maj.call()
+	var pied := _bouton("Repartir", Color(0.4, 0.82, 0.95), _reprend)
+	pied.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_ouvre_popup("MA PLANCHE", [reste, grille, pied])
 
 
 func _reprend() -> void:
@@ -529,6 +606,22 @@ func _pos_pouvoir(p: int) -> Vector2:
 	return _pos_frappe() + [Vector2(-172, -62), Vector2(-120, -152), Vector2(-24, -190), Vector2(76, -166)][p]
 
 
+func _pos_planche() -> Vector2:
+	return Vector2(_hud.size.x - 56, 126)
+
+
+func _pos_atelier() -> Vector2:
+	return Vector2(_hud.size.x - 56, 200)
+
+
+func _pos_turbo() -> Vector2:
+	return _pos_frappe() + Vector2(-150, -128)
+
+
+func _atelier_visible() -> bool:
+	return monde.heros.planche.active or monde.heros.planche.points > 0
+
+
 func _pos_pause() -> Vector2:
 	return Vector2(_hud.size.x - 56, 52)
 
@@ -537,7 +630,11 @@ func _relache() -> void:
 	_doigt_manche = -1
 	_doigt_vue = -1
 	_doigt_frappe = -1
+	_doigt_saut = -1
+	_doigt_turbo = -1
 	if monde:
+		monde.heros.planche.veut_turbo = false
+		monde.heros.planche.veut_bondir = false
 		monde.heros.entree = Vector2.ZERO
 		monde.heros.bouton_frappe = false
 
@@ -561,6 +658,12 @@ func _input(e: InputEvent) -> void:
 			if e.index == _doigt_frappe:
 				_doigt_frappe = -1
 				monde.heros.bouton_frappe = false
+			if e.index == _doigt_saut:
+				_doigt_saut = -1
+				monde.heros.planche.veut_bondir = false
+			if e.index == _doigt_turbo:
+				_doigt_turbo = -1
+				monde.heros.planche.veut_turbo = false
 		elif p.distance_to(_pos_pause()) < 48:
 			Jeu.son("clic")
 			pause()
@@ -569,7 +672,20 @@ func _input(e: InputEvent) -> void:
 			monde.heros.bouton_frappe = true
 		elif p.distance_to(_pos_saut()) < 62:
 			_saut = 1.0
-			monde.heros.veut_sauter = true
+			if monde.heros.planche.active:
+				_doigt_saut = e.index
+				monde.heros.planche.veut_bondir = true
+			else:
+				monde.heros.veut_sauter = true
+		elif p.distance_to(_pos_planche()) < 42:
+			_presse_planche = 1.0
+			monde.heros.monte_descend()
+		elif _atelier_visible() and p.distance_to(_pos_atelier()) < 40:
+			Jeu.son("clic")
+			atelier()
+		elif monde.heros.planche.active and p.distance_to(_pos_turbo()) < 62:
+			_doigt_turbo = e.index
+			monde.heros.planche.veut_turbo = true
 		elif _touche_pouvoir(p):
 			pass
 		elif p.x < _hud.size.x * 0.45:
@@ -591,8 +707,17 @@ func _input(e: InputEvent) -> void:
 		_touches = false
 		match e.physical_keycode:
 			KEY_SPACE:
-				if e.pressed:
+				monde.heros.planche.veut_bondir = e.pressed and monde.heros.planche.active
+				if e.pressed and not monde.heros.planche.active:
 					monde.heros.veut_sauter = true
+			KEY_SHIFT:
+				monde.heros.planche.veut_turbo = e.pressed
+			KEY_E:
+				if e.pressed:
+					monde.heros.monte_descend()
+			KEY_U:
+				if e.pressed:
+					atelier()
 			KEY_J, KEY_ENTER:
 				monde.heros.bouton_frappe = e.pressed
 			KEY_1, KEY_2, KEY_3, KEY_4:
@@ -604,6 +729,8 @@ func _input(e: InputEvent) -> void:
 
 
 func _touche_pouvoir(pos: Vector2) -> bool:
+	if monde.heros.planche.active:
+		return false
 	for p in 4:
 		if Pouvoirs.debloque(p, monde.niveau) and pos.distance_to(_pos_pouvoir(p)) < 50:
 			_lance_pouvoir(p)
@@ -634,7 +761,10 @@ func _process(dt: float) -> void:
 		elif _doigt_manche < 0 and monde.heros.entree != Vector2.ZERO:
 			monde.heros.entree = Vector2.ZERO
 	_enfonce = lerpf(_enfonce, 1.0 if monde.heros.bouton_frappe else 0.0, minf(1, dt * 20))
-	_saut = maxf(0.0, _saut - dt * 5)
+	_saut = 1.0 if monde.heros.planche.veut_bondir else maxf(0.0, _saut - dt * 5)
+	_presse_planche = maxf(0.0, _presse_planche - dt * 4)
+	_bascule = move_toward(_bascule, 1.0 if monde.heros.planche.active else 0.0, dt * 5)
+	_turbo_vu = lerpf(_turbo_vu, monde.heros.planche.turbo, minf(1, dt * 14))
 	_vie_vue = lerpf(_vie_vue, monde.heros.vie / Heros.VIE_MAX, minf(1, dt * 8))
 	_xp_vue = lerpf(_xp_vue, _fraction_xp(), minf(1, dt * 8))
 	_fps.visible = Jeu.reglages.fps
@@ -719,8 +849,10 @@ func _dessine() -> void:
 	var ps := _pos_saut()
 	_disque(ps, 48 - 6 * _saut, Color(0.35, 0.68, 0.88), 0.9)
 	_mot(ps, "SAUT", 25, CREME, _titre_police)
-	for p in 4:
-		_dessine_pouvoir(p)
+	if _bascule < 1.0:
+		for p in 4:
+			_dessine_pouvoir(p)
+	_dessine_planche()
 	_fleche_cible()
 	if monde.machine.active:
 		_etat_machine()
@@ -750,6 +882,49 @@ func _etat_machine() -> void:
 			_mot(c + Vector2(0, -2), p.titre, 17, CREME)
 
 
+## Boutons de la planche, vitesse, et déroulé du défi en cours.
+func _dessine_planche() -> void:
+	var pl := monde.heros.planche
+	var c := _pos_planche()
+	_disque(c, 32 + 6 * _presse_planche, Color(0.4, 0.82, 0.95) if not pl.active else CREME, 0.95)
+	# Petite planche de profil ; une flèche vers le bas quand il s'agit d'en descendre.
+	_hud.draw_polyline(PackedVector2Array([c + Vector2(-21, -7), c + Vector2(-14, 0), c + Vector2(14, 0), c + Vector2(21, -7)]), ENCRE, 6, true)
+	for x: float in [-10.0, 10.0]:
+		_hud.draw_line(c + Vector2(x, 7), c + Vector2(x, 14), ENCRE if not pl.active else Color(0.2, 0.6, 0.9), 5, true)
+	if _atelier_visible():
+		var a := _pos_atelier()
+		var bat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+		_disque(a, 29 + (4 * bat if pl.points > 0 else 0.0), JAUNE if pl.points > 0 else Color(0.8, 0.77, 0.72), 0.95)
+		_hud.draw_line(a + Vector2(-11, 11), a + Vector2(6, -6), ENCRE, 7, true)  # Clé
+		_hud.draw_arc(a + Vector2(9, -9), 7, -0.2, 4.9, 16, ENCRE, 6, true)
+		if pl.points > 0:
+			_disque(a + Vector2(-24, -20), 13, ROUGE)
+			_mot(a + Vector2(-24, -20), str(pl.points), 18, CREME)
+	if _bascule > 0.0:
+		var t := _pos_turbo()
+		var r := 50.0 * ease(_bascule, 0.4)
+		var dispo := pl.turbo > 0.12
+		_disque(t, r - (5.0 if pl.pousse else 0.0), Color(1.0, 0.6, 0.2) if dispo else Color(0.45, 0.32, 0.28), 0.93)
+		_hud.draw_arc(t, r + 7, -PI / 2, -PI / 2 + TAU * _turbo_vu, 48, Color(1.0, 0.85, 0.35), 8, true)
+		if _bascule > 0.7:
+			_mot(t, "TURBO", 25, CREME, _titre_police)
+		var v := Vector2(monde.heros.velocity.x, monde.heros.velocity.z).length()
+		var bas := Vector2(_hud.size.x / 2, _hud.size.y - 46 + 90 * (1.0 - _bascule))
+		_mot(bas, "%d km/h" % int(v * 3.6), 40, CREME.lerp(Color(1.0, 0.6, 0.2), clampf(v / 25.0 - 0.7, 0, 1)), _titre_police)
+		_mot(bas - Vector2(0, 34), "Boulons : %d/%d" % [monde.plaine.boulons_pris, monde.plaine.boulons.size()], 20, JAUNE)
+		if v > 24.0:  # Traits de vitesse sur les bords.
+			var milieu := _hud.size / 2
+			for k in 14:
+				var ang := k * 2.399963 + int(Time.get_ticks_msec() / 60) * 0.7
+				var d := Vector2(cos(ang), sin(ang) * 0.6)
+				_hud.draw_line(milieu + d * 560, milieu + d * (610 + (v - 24.0) * 14), Color(1, 1, 1, clampf((v - 24.0) * 0.04, 0, 0.4)), 3, true)
+	var defi := monde.plaine.defi
+	if defi:
+		var m := Vector2(_hud.size.x / 2, 82)
+		_mot(m, "%.1f s" % defi.temps, 44, JAUNE if defi.temps <= defi.or_ else (CREME if defi.temps <= defi.argent else Color(0.95, 0.65, 0.4)), _titre_police)
+		_mot(m + Vector2(0, 34), "Porte %d/%d" % [defi.prochaine, defi.portes.size() - 1], 20, CREME)
+
+
 func _dessine_pouvoir(p: int) -> void:
 	if not Pouvoirs.debloque(p, monde.niveau):
 		return
@@ -758,18 +933,22 @@ func _dessine_pouvoir(p: int) -> void:
 	if _eclat[p] < 0.0:
 		c.x += sin(_eclat[p] * 30.0) * 7.0 * -_eclat[p]
 	var bat := sin(Time.get_ticks_msec() * 0.007 + p) * 0.5 + 0.5
-	var r := 38.0 + (2.5 * bat if pret else -2.0) + 14.0 * maxf(_eclat[p], 0.0)
+	var r := (38.0 + (2.5 * bat if pret else -2.0) + 14.0 * maxf(_eclat[p], 0.0)) * (1.0 - _bascule)
 	var coul: Color = Pouvoirs.COULEURS[p]
 	_disque(c, r, coul if pret else coul.darkened(0.55), 0.95 if pret else 0.75)
 	if pret:
 		_hud.draw_arc(c, r + 5, 0, TAU, 40, Color(CREME, 0.5 + 0.5 * bat), 4, true)
 	else:
 		_hud.draw_arc(c, r + 1, -PI / 2, -PI / 2 + TAU * _charge_vue[p], 40, coul, 8, true)
-	_mot(c, Pouvoirs.COURTS[p], 21, CREME if pret else Color(CREME, 0.7), _titre_police)
+	if _bascule < 0.4:
+		_mot(c, Pouvoirs.COURTS[p], 21, CREME if pret else Color(CREME, 0.7), _titre_police)
 
 
 ## Flèche au bord de l'écran (ou marqueur sur la cible) vers le prochain bâtiment à abattre.
 func _fleche_cible() -> void:
+	if monde.plaine.defi:
+		_fleche_vers(monde.plaine.vise(), int(monde.heros.position.distance_to(monde.plaine.vise())))
+		return
 	if monde.cible == null or monde.fini:
 		return
 	var b := monde.cible
@@ -778,9 +957,11 @@ func _fleche_cible() -> void:
 		haut = b.taille.y * Batiment.T + 3.0
 	elif monde.machine.active and monde.machine.etat != Machine.Etat.NOYAU and monde.heros.position.distance_to(b.global_position) < 18.0:
 		return  # Assez près : on ne voit que lui.
-	var but := b.global_position + Vector3.UP * haut
+	_fleche_vers(b.global_position + Vector3.UP * haut, int(monde.heros.position.distance_to(b.global_position)))
+
+
+func _fleche_vers(but: Vector3, dist: int) -> void:
 	var cam := monde.camera
-	var dist := int(monde.heros.position.distance_to(b.global_position))
 	var ecran := _hud.size
 	var p := cam.unproject_position(but)
 	var derriere := cam.is_position_behind(but)

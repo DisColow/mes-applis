@@ -42,6 +42,10 @@ x = np.zeros(int(F * .5))
 for i, n in enumerate([784, 1175]):
     a = int(i * .1 * F); s = t(.35); x[a:a + len(s)] += np.sin(2 * np.pi * n * s) * np.exp(-s * 10)
 ecrit("pret", x, .5)
+x = sum(np.sign(np.sin(2 * np.pi * f * t(1.0))) / k for k, f in enumerate([70, 105, 141], 1))   # Moteur de la planche, en boucle
+x = grave(x, .12) + .35 * np.sin(2 * np.pi * 420 * t(1.0)) * (1 + .5 * np.sin(2 * np.pi * 8 * t(1.0)))
+with wave.open(str(D / "planche.wav"), "wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(F); w.writeframes((x / np.abs(x).max() * 20000).astype("<i2").tobytes())
 ecrit("sol", glisse(2.6, 70, 18) * np.exp(-t(2.6) * 1.3) + 1.6 * grave(bruit(2.6), .035) * np.exp(-t(2.6) * 1.2) + .4 * grave(bruit(2.6), .2) * np.exp(-t(2.6) * 3))
 f = 620 + 330 * np.sin(np.pi * t(.5) / .5)
 p = 2 * np.pi * np.cumsum(f) / F

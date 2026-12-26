@@ -14,7 +14,7 @@ var _sans_toucher := 0.0
 
 func _ready() -> void:
 	fov = 62.0
-	far = 330.0
+	far = 420.0
 	near = 0.15
 
 
@@ -38,12 +38,21 @@ func _process(dt: float) -> void:
 		return
 	_sans_toucher += dt
 	# Revient doucement derrière lui quand il avance et que le doigt ne règle pas la vue.
-	if _sans_toucher > 1.2 and h.entree.length() > 0.3 and h.entree.y < 0.35:
+	if _sans_toucher > 1.2 and not h.planche.active and h.entree.length() > 0.3 and h.entree.y < 0.35:
 		lacet -= h.entree.x * dt * 1.1
+	var allure := 0.0
+	if h.planche.active:  # Elle suit l'élan, pas le nez : on voit où on dérape vraiment.
+		var v := Vector2(h.velocity.x, h.velocity.z)
+		allure = clampf(v.length() / 25.0, 0.0, 1.5)
+		if _sans_toucher > 0.9 and v.length() > 4.0:
+			var a := Vector2(-sin(h._cap), -cos(h._cap))
+			var vers := v.normalized().lerp(a, 0.35)
+			lacet = lerp_angle(lacet, atan2(-vers.x, -vers.y), minf(1.0, dt * 2.1 * minf(allure + 0.25, 1.0)))
+			tangage = lerpf(tangage, -0.27, minf(1.0, dt * 1.2))
 	var e := Puissance.echelle(monde.niveau)
-	_cible = _cible.lerp(h.position + Vector3.UP * 1.9 * e, minf(1.0, dt * 12.0))
+	_cible = _cible.lerp(h.position + Vector3.UP * 1.9 * e, minf(1.0, dt * (12.0 + 10.0 * allure)))
 	var arriere := Basis.from_euler(Vector3(tangage, lacet, 0)) * Vector3(0, 0, 1)
-	var voulu := 6.4 + 0.62 * monde.niveau
+	var voulu := 6.4 + 0.62 * monde.niveau + 1.6 * allure
 	var q := PhysicsRayQueryParameters3D.create(_cible, _cible + arriere * (voulu + 0.4), 1 | 2)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if not r.is_empty():
@@ -55,7 +64,7 @@ func _process(dt: float) -> void:
 	var a := _tremble * _tremble
 	h_offset = randf_range(-1, 1) * a * 0.55
 	v_offset = randf_range(-1, 1) * a * 0.55
-	fov = lerpf(fov, 62.0 + 10.0 * h.charge, minf(1.0, dt * 6.0))
+	fov = lerpf(fov, 62.0 + 10.0 * h.charge + 11.0 * allure + (9.0 if h.planche.pousse else 0.0), minf(1.0, dt * 6.0))
 
 
 func debut() -> void:
