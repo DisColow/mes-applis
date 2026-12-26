@@ -20,7 +20,7 @@ extends Node
 ##   machine   vérifie ce que change chaque pièce arrachée, puis un robot fait tout le combat ;
 ##   planche   vérifie l'élan et les chocs, puis un pilote fait la route et la forêt ;
 ##   captures-planche  refait les images de la planche ;
-##   captures-modele  photographie la planche de près, l'ancienne avec « ancienne » à la suite ;
+##   captures-modele  photographie la planche de près ;
 ##   dialogue  vérifie les textes et les grimaces, puis joue la scène avec chacun des choix ;
 ##   captures-dialogue  refait les images des dialogues ;
 ##   film-dialogue  joue la scène au rythme d'un lecteur, à filmer avec --write-movie ;
@@ -1457,15 +1457,6 @@ func captures_modele() -> void:
 	var m := monde()
 	var h := m.heros
 	var pl := h.planche
-	var suf := "-avant" if "ancienne" in OS.get_cmdline_user_args() else ""
-	if suf:
-		Planche.ancienne = true
-		for c in pl.get_children():
-			if c is MeshInstance3D:
-				c.free()
-		pl._reacteurs.clear()
-		pl._flammes.clear()
-		pl._dessine_ancienne()
 	RenderingServer.render_loop_enabled = false
 	principal.interface._lance(-1)
 	await images(90)
@@ -1484,7 +1475,7 @@ func captures_modele() -> void:
 			m.camera.position = o + v.rotated(Vector3.UP, h._cap)
 			m.camera.look_at(o)
 			await images(2)
-			await photo("modele-%s%s%s" % [vue[0], "-seule" if seule else "", suf])
+			await photo("modele-%s%s" % [vue[0], "-seule" if seule else ""])
 	for c in h._modele.get_children():
 		c.visible = c != pl or pl.active
 	principal.interface.visible = true
@@ -1494,13 +1485,13 @@ func captures_modele() -> void:
 	_sur_planche(dep.x, dep.z, Vector2(-tour.portes[0].basis.z.x, -tour.portes[0].basis.z.z))
 	m.camera.lacet = atan2(tour.portes[0].basis.z.x, tour.portes[0].basis.z.z)
 	await _filme(m.plaine.route_boucle, true, 24.0, 7.0, 420)
-	await photo("modele-route" + suf)
+	await photo("modele-route")
 	pl.points = 3
 	for k in 3:
 		pl.ameliore(Planche.A.MOTEUR)
 	pl.veut_turbo = true
 	await _filme(m.plaine.route_boucle, true, 30.0, 7.0, 40)
-	await photo("modele-moteur3" + suf)
+	await photo("modele-moteur3")
 
 
 func captures_planche() -> void:

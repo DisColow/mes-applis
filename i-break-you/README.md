@@ -229,7 +229,7 @@ avant le virage et laisser glisser.
 - **Manche** : seulement tourner, à gauche ou à droite.
 - **GAZ**, à la place de CASSER : accélérer. Il retombe en douceur quand on lève le pouce.
 - La planche est une porte d'entrée arrachée, avec son numéro de rue, sa poignée et ses charnières, plus deux réacteurs qui
-  grossissent quand le moteur est amélioré. [L'ancienne et la nouvelle](docs/planche-modele.png).
+  grossissent quand le moteur est amélioré. [Avant et après](docs/planche-modele.png).
 - **FREIN** : ralentir, puis reculer une fois à l'arrêt. Freiner en tournant met la planche en travers.
 - **SAUT** : maintenir pour se tasser, relâcher pour bondir. Pencher le manche en l'air fait tourner.
 - **TURBO** : maintenir, ou y glisser le pouce depuis GAZ. La jauge remonte en dérapant, en sautant, en frôlant des arbres, en percutant
@@ -416,7 +416,7 @@ godot --headless --path . --fixed-fps 60 -- dialogue       # la scène de dialog
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses images
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
-godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près (« ancienne » à la suite : l'ancien modèle)
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près 
 python3 outils/modele_planche.py planche.json modeles/planche.glb   # refait le modèle depuis l'export de 3D Builds
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
 godot --headless --path . -- banc                           # banc d'essai en accéléré

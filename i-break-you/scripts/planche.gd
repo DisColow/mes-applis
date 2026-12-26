@@ -11,7 +11,6 @@ const MAX := 3
 const MODELE := "res://modeles/planche.glb"
 const VOL := 0.6  ## Hauteur au-dessus du sol.
 
-static var ancienne := false  ## L'ancien modèle, le temps de comparer les deux.
 var h: Heros
 var active := false
 var niveaux := [0, 0, 0, 0]
@@ -46,10 +45,7 @@ var _lueur := StandardMaterial3D.new()
 func _ready() -> void:
 	_lueur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_lueur.albedo_color = Color(0.45, 0.9, 1.0)
-	if ancienne:
-		_dessine_ancienne()
-	else:
-		_dessine()
+	_dessine()
 	for p: CPUParticles3D in [_feu, _etincelles]:
 		var b := BoxMesh.new()
 		b.size = Vector3.ONE * (0.24 if p == _feu else 0.12)
@@ -125,33 +121,6 @@ func _flamme(tuyere: MeshInstance3D) -> MeshInstance3D:
 	return m
 
 
-func _dessine_ancienne() -> void:
-	var rouge := Color(0.9, 0.28, 0.25)
-	var f := Formes.new() \
-		.boite(Vector3(0.74, 0.1, 1.5), Vector3(0, -0.06, 0), rouge) \
-		.boite(Vector3(0.62, 0.1, 0.45), Vector3(0, 0.03, -0.9), rouge, Vector3(0.45, 0, 0)) \
-		.boite(Vector3(0.62, 0.1, 0.4), Vector3(0, 0.02, 0.88), rouge, Vector3(-0.42, 0, 0)) \
-		.boite(Vector3(0.2, 0.02, 1.5), Vector3(0, 0.0, 0), Color(1.0, 0.82, 0.25)) \
-		.boite(Vector3(0.78, 0.05, 0.2), Vector3(0, -0.12, -0.55), Color(0.3, 0.32, 0.4)) \
-		.boite(Vector3(0.78, 0.05, 0.2), Vector3(0, -0.12, 0.55), Color(0.3, 0.32, 0.4)) \
-		.cylindre(0.05, 0.05, 0.16, Vector3(0.25, 0.04, -0.5), Color(0.9, 0.85, 0.5))  # Une poignée de porte. Pourquoi pas.
-	add_child(f.noeud())
-	for x: float in [-0.32, 0.32]:
-		var c := MeshInstance3D.new()
-		var m := CylinderMesh.new()
-		m.top_radius = 0.17
-		m.bottom_radius = 0.12
-		m.height = 0.7
-		m.radial_segments = 8
-		m.rings = 0
-		c.mesh = m
-		c.material_override = _lueur
-		c.rotation.x = PI / 2
-		c.position = Vector3(x, -0.17, 0.62)
-		add_child(c)
-		_reacteurs.append(c)
-
-
 func acceleration() -> float:
 	return 15.0 + 3.0 * niveaux[A.MOTEUR]
 
@@ -182,7 +151,7 @@ func ameliore(quoi: int) -> bool:
 func _grossit_reacteurs() -> void:
 	var n: int = niveaux[A.MOTEUR]
 	for r in _reacteurs:
-		r.scale = Vector3.ONE * (1.0 + 0.22 * n) if ancienne else Vector3(1.0 + 0.2 * n, 1.0 + 0.2 * n, 1.0 + 0.12 * n)
+		r.scale = Vector3(1.0 + 0.2 * n, 1.0 + 0.2 * n, 1.0 + 0.12 * n)
 
 
 func monte() -> void:
