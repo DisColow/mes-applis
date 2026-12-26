@@ -53,6 +53,17 @@ class WorkService : Service() {
             }
         }
 
+        /** Retour dans Clap : si un travail tourne sans son service (démarrage refusé), on le relance. */
+        fun resume(ctx: Context) {
+            if (running != null || synchronized(lock) { jobs.isEmpty() }) return
+            channels(ctx)
+            try {
+                ctx.startForegroundService(Intent(ctx, WorkService::class.java))
+            } catch (e: Exception) {
+                Log.w(TAG, "service refusé au retour", e)
+            }
+        }
+
         /** Le service tourne (pour l'auto-test). */
         fun active(): Boolean = running != null
 

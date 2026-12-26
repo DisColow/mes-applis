@@ -307,12 +307,12 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
             pv["cam"] = {"on": True}
             pa["media"] = [media.probe(str(wav))]
             pa["music"] = [{"id": "m", "media": pa["media"][0]["id"], "start": 0}]
-            print("CLAP ARRIERE PLAN DEBUT", flush=True)
-            time.sleep(8)  # le temps pour la CI de mettre Clap en arrière-plan
+            # Comme un vrai clic : travaux lancés Clap à l'écran, puis la CI le met en arrière-plan.
             t0 = time.time()
             r1 = a.export_start(pv, str(fd / "selftest-arriere-plan.mp4"), {"quality": "normale", "resolution": "720"})
             r2 = a.subtitles_start(pa, "tiny", "fr", True)
-            log(f"travaux lancés : {r1} {r2}")
+            log(f"travaux lancés : {r1} {r2}, service {host().workActive()}")
+            print("CLAP ARRIERE PLAN DEBUT", flush=True)
             if not (r1.get("ok") and r2.get("ok")):
                 return {"ok": False, "export": r1, "sous_titres": r2}
             service = False
@@ -402,6 +402,20 @@ class WorkNotifier:
 
     def __init__(self):
         self._last: dict = {}
+
+    def begin(self, event: str) -> None:
+        """Au clic (Clap encore à l'écran) : lance tout de suite le service et sa notification.
+        Android refuse de le démarrer plus tard si l'on a déjà quitté Clap."""
+        title = WORK_TITLES.get(event)
+        if title:
+            self._last[event] = ((0, "Démarrage…"), time.time())
+            host().workProgress(event, title, "Démarrage…", -1.0)
+
+    def abort(self, event: str) -> None:
+        """Le travail n'a pas pu démarrer : on retire sa notification."""
+        self._last.pop(event, None)
+        if event in WORK_TITLES:
+            host().workDone(event, WORK_TITLES[event], "", False)
 
     def update(self, event: str, data: dict) -> None:
         title = WORK_TITLES.get(event)
@@ -524,6 +538,37 @@ def _make_api_class():
 
         def open_file(self, path: str) -> None:
             host().openFile(path)
+
+        # Travaux longs : service de premier plan démarré dès le clic (voir WorkNotifier.begin).
+        def _with_service(self, event: str, start):
+            try:
+                _work.begin(event)
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                res = start()
+            except Exception:
+                _work.abort(event)
+                raise
+            if isinstance(res, dict) and not res.get("ok"):
+                _work.abort(event)
+            return res
+
+        def export_start(self, proj, out_path, opts):
+            base = super()
+            return self._with_service("export", lambda: base.export_start(proj, out_path, opts))
+
+        def subtitles_start(self, proj, model, language, with_music):
+            base = super()
+            return self._with_service("subs", lambda: base.subtitles_start(proj, model, language, with_music))
+
+        def fun_generate(self, text, voice, ambiance, genre="sordide"):
+            base = super()
+            return self._with_service("fun", lambda: base.fun_generate(text, voice, ambiance, genre))
+
+        def faces_analyse(self, media_id):
+            base = super()
+            return self._with_service("faces", lambda: base.faces_analyse(media_id))
 
         def background_status(self) -> dict:
             """Travail interrompu au dernier lancement (et pourquoi), réglages d'arrière-plan."""

@@ -238,6 +238,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         Host.visible = true
+        WorkService.resume(applicationContext)
     }
 
     override fun onPause() {
