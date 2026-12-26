@@ -36,7 +36,9 @@ class EssaiCompletTest {
         c.startActivity(if (uris.size == 1) i.setAction(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0]) else i.setAction(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris)))
     }
 
-    @Test fun toutLeParcours() {
+    @Test fun toutLeParcours() = try { parcours() } catch (e: Throwable) { shot("echec"); throw e }
+
+    private fun parcours() {
         ui.grantRuntimePermission(c.packageName, "android.permission.POST_NOTIFICATIONS")
         c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(2500); calm(); shot("1_accueil")
 
@@ -44,7 +46,7 @@ class EssaiCompletTest {
         share("extrait.mp3"); wait("question", 20) { find("Que faire de ce fichier") != null }; Thread.sleep(600); shot("2_partage"); tap("Extrait d'une voix"); var t = System.currentTimeMillis()
         Thread.sleep(800); shot("3_ecoute_extrait"); wait("écoute de l'extrait", 240) { Extract.state.let { it?.heard != null || it?.error != null } }
         assertNull(Extract.state!!.error); log("extrait : ${Extract.state!!.heard!!.voices.size} voix, ${Extract.state!!.seconds} s, en ${System.currentTimeMillis() - t} ms"); assertEquals(1, Extract.state!!.heard!!.voices.size); assertEquals(12.5f, Extract.state!!.seconds, 0.3f)
-        Thread.sleep(1200); val field = all(ui.rootInActiveWindow).first { it.isEditable }; field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Nath") }); Thread.sleep(600); shot("4_extrait")
+        var field: AccessibilityNodeInfo? = null; wait("champ du prénom", 20) { field = all(ui.rootInActiveWindow).firstOrNull { it.isEditable }; field != null }; Thread.sleep(600); field!!.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Nath") }); Thread.sleep(600); shot("4_extrait")
         tap("Suivre cette voix"); wait("voix enregistrée", 20) { Store.people.value.size == 1 }; Thread.sleep(1200); shot("5_personne"); assertTrue(Store.clip(Store.people.value[0].samples[0]).length() > 50_000)
 
         // Une vidéo avec de la musique et une autre personne, plus un message vocal.
