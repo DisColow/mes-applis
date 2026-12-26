@@ -10,6 +10,8 @@ extends Node
 ##   captures-roulade  refait ses images ;
 ##   fauche    vérifie le coup horizontal, la bascule et les seuils de Force ;
 ##   captures-fauche  refait ses images ;
+##   explosifs vérifie les caisses explosives et leurs réactions en chaîne ;
+##   captures-explosifs  refait leurs images ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
 ##   captures-chute  photographie une tour qui s'écroule ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
@@ -65,6 +67,8 @@ func _ready() -> void:
 		"captures-roulade": await captures_roulade()
 		"fauche": await fauche()
 		"captures-fauche": await captures_fauche()
+		"explosifs": await explosifs()
+		"captures-explosifs": await captures_explosifs()
 		"captures-panneaux": await captures_panneaux()
 		"captures-chute": await captures_chute()
 		"dialogue": await dialogue()
@@ -799,6 +803,100 @@ func captures_fauche() -> void:
 		await photo("/tmp/fauche%02d" % k)
 		if k == 6:
 			await photo("fauche")
+
+
+func explosifs() -> void:
+	var m := monde()
+	var h := m.heros
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	h.fige = false
+	# Aucune n'est dans un mur, et chacune touche son bâtiment.
+	var caisses: Array = m.objets.filter(func(o: Objet) -> bool: return o.explosif)
+	var dedans := 0
+	for o: Objet in caisses:
+		for b in m.batiments:
+			dedans += int(b.bloc_a(o.position + Vector3.UP * 0.6) >= 0)
+	verifie(caisses.size() == 22 and dedans == 0, "%d caisses, %d dans un mur" % [caisses.size(), dedans])
+	# Au niveau 1, une seule caisse abat une tour en béton, de son côté.
+	h.position = Vector3(0, 0.1, 0)
+	var tour := m.batiments[15]
+	var c: Objet = caisses.filter(func(o: Objet) -> bool: return absf(o.position.x - tour.position.x) < 2.0 and absf(o.position.z - tour.position.z) < 6.0)[0]
+	c.encaisse(1.0, Vector3.ZERO, m)
+	await images(40)
+	verifie(m.explosions.total == 0 and "caisse%d" % c.get_instance_id() in m.zones.visibles(), "la mèche brûle, la zone rouge prévient")
+	await images(40)
+	verifie(m.explosions.total == 1 and not is_instance_valid(c), "puis elle explose")
+	verifie(tour.souche and tour._elan.z < -1.0, "une tour en béton bascule du côté de la caisse")
+	await images(420)
+	verifie(tour.detruit, "et elle est détruite (%d/%d)" % [tour.restants, tour.total])
+	# Une rangée de caisses : la première allume les autres.
+	var avant := m.explosions.total
+	h.position = Vector3(0, 0.1, -12)
+	for k in 5:
+		m._objet("explosif", -20.0 + k * 7.0, 13.0)
+	m.objets[-5].encaisse(1.0, Vector3.ZERO, m)
+	await images(68)
+	verifie(m.explosions.total - avant < 5, "elles ne partent pas toutes en même temps")
+	await images(110)
+	verifie(m.explosions.total - avant == 5 and m.explosions.chaine == 5, "réaction en chaîne : %d" % (m.explosions.total - avant))
+	# Le héros : blessé s'il reste, pas s'il roule au bon moment, et un coup pousse la caisse au loin.
+	for roule: bool in [false, true]:
+		h.vie = 100.0
+		h._sans_coup = 0.0
+		h.position = Vector3(0, 0.1, 4)
+		m._objet("explosif", 1.8, 4.0)
+		m.objets[-1].encaisse(1.0, Vector3.ZERO, m)
+		await images(56)
+		if roule:
+			h.entree = Vector2(-1, 0)
+			h.roule()
+		await images(14)
+		verifie((h.vie == 100.0) == roule, "%s : %.0f de vie" % ["roulade au bon moment" if roule else "resté à côté", h.vie])
+		h.entree = Vector2.ZERO
+		await images(120)
+	h.position = Vector3(0, 0.1, 4)
+	h.tourne_vers(Vector3.FORWARD)
+	h.vie = 100.0
+	m._objet("explosif", 0.0, 2.2)
+	c = m.objets[-1]
+	h._fauche = 0
+	h._impact(1)
+	await images(60)
+	verifie(c.position.z < 0.5, "un coup la pousse de %.1f m" % (2.2 - c.position.z))
+	await images(100)
+
+
+func captures_explosifs() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	await place(1, -207, Vector3(-0.85, 0, -0.5), 20)
+	h.carrure.points = 0
+	m.camera.tangage = -0.12
+	m.camera.lacet = 1.35
+	await images(170)
+	for o in m.objets:
+		if o.explosif and o.position.distance_to(m.batiments[23].position) < 7.0:
+			o.encaisse(1.0, Vector3.ZERO, m)
+	await images(50)
+	await photo("/tmp/explo00")
+	for k in range(1, 12):
+		await images(5 if k < 7 else 16)
+		await photo("/tmp/explo%02d" % k)
+		if k in [4, 9]:
+			await photo("explosif" if k == 4 else "explosion")
 
 
 func captures_panneaux() -> void:

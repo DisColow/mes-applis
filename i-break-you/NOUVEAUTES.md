@@ -1,3 +1,5 @@
+**Des caisses explosives**, rouges, au pied des murs. Un coup les allume et les pousse ; une seconde plus tard, tout saute, et le bâtiment bascule de ce côté, même en béton et même au niveau 1. Elles s'allument entre elles, et un immeuble qui tombe sur une caisse la fait partir aussi. Le cercle rouge dit où ne pas rester ; une roulade au bon moment suffit.
+
 **Un coup horizontal** : glissez de côté sur CASSER, puis relâchez. Il fauche la base des bâtiments, qui basculent d'un bloc du côté entaillé, comme un arbre. Bien placé, on le fait tomber sur le voisin. La caméra se décale pour montrer la chute.
 
 **Un seul coup suffit** quand la puissance du héros dépasse le seuil de la matière : 22 pour le bois, 60 pour la brique, 200 pour le béton, 500 pour l'acier. La fiche du héros affiche sa puissance et le prochain seuil. Elle monte avec les niveaux, et plus vite avec des points de Force.

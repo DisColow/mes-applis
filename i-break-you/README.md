@@ -141,6 +141,20 @@ Contre les employés, il balaie tout ce qui est devant sur environ 140°, en fai
 |---|---|
 | ![Coup horizontal](docs/fauche-charge.png) | ![La tour bascule](docs/fauche.png) |
 
+### Les caisses explosives
+
+Vingt-deux caisses rouges attendent au pied des murs, dans la rue et devant le siège de NORMA. **Un coup l'allume et la
+pousse** : on peut donc l'envoyer contre un mur ou dans un groupe d'employés. La mèche dure 1,1 seconde, un cercle rouge
+de 5,6 m montre ce qui va sauter. L'explosion creuse la base des bâtiments proches, qui **basculent de son côté** : bois,
+brique et béton ne résistent pas, l'acier seulement s'il est tout près. Elle allume les caisses voisines, et un
+bâtiment qui s'écroule sur une caisse l'allume aussi. Les balles perdues de NORMA également.
+
+Le héros y laisse un tiers de sa vie, sauf derrière un abri ou en pleine roulade.
+
+| La seconde caisse va partir | La tour bascule sur la rue |
+|---|---|
+| ![Caisse explosive](docs/explosif.png) | ![Explosion](docs/explosion.png) |
+
 ### Les combats et les abris
 
 Les employés de NORMA tirent plus juste et plus fort, et trois d'entre eux ont une **grosse attaque, toujours
@@ -422,6 +436,7 @@ code : aucun modèle 3D importé.
 | `sol.gd` | le sol creusable, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
+| `explosions.gd` | caisses explosives, mèches et réactions en chaîne |
 | `balayage.gd` | trait de vitesse du coup horizontal |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
 
@@ -432,6 +447,8 @@ godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
+godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-explosifs # leurs images
 godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-fauche   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-panneaux  # les panneaux de signalisation

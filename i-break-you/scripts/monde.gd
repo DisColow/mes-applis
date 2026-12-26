@@ -26,6 +26,7 @@ var destruction := Destruction.new()
 var projectiles := Projectiles.new()
 var attaques := GrossesAttaques.new()
 var zones := Zones.new()
+var explosions := Explosions.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
 var herbes := Herbes.new()
@@ -73,6 +74,8 @@ func _ready() -> void:
 	add_child(zones)
 	attaques.monde = self
 	add_child(attaques)
+	explosions.monde = self
+	add_child(explosions)
 	heros.monde = self
 	heros.fige = true
 	heros.position = Vector3(0, 0.1, 6)
@@ -320,6 +323,7 @@ func _construit() -> void:
 	_objet("agglo", -6.2, -68.0, 0.3).ecris("0 dégât depuis 412 jours", "VILLAGE")
 	_objet("agglo", 6.6, -152.5, -0.3).ecris("Masses interdites", "VILLE")
 	_objet("danger", -7.0, -254.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
+	_pose_explosifs()
 	_peuple_plaine()
 	machine = Machine.new()
 	machine.monde = self
@@ -336,6 +340,24 @@ func _construit() -> void:
 
 
 ## De quoi percuter dans la plaine : bottes de foin, caisses, barrages de NORMA et quelques voitures.
+## Des caisses explosives au pied des murs. Un bâtiment tombe du côté de sa caisse : elles sont donc placées
+## face au voisin, à la caisse suivante ou à la rue.
+func _pose_explosifs() -> void:
+	const AVANT := Vector3(0, 0, -1)
+	const ARRIERE := Vector3(0, 0, 1)
+	var rue := func(b: Batiment) -> Vector3: return Vector3(-signf(b.position.x), 0, 0)
+	for p: Array in [[3, "rue"], [6, AVANT], [7, "rue"], [10, ARRIERE], [11, AVANT], [15, AVANT], [16, "dehors"],
+			[19, "dehors"], [20, AVANT], [23, "rue"], [24, "dehors"], [29, "rue"], [30, "rue"], [31, AVANT], [32, "rue"]]:
+		var b := batiments[p[0]]
+		var d: Vector3 = p[1] if p[1] is Vector3 else (rue.call(b) if p[1] == "rue" else -rue.call(b))
+		var loin: float = (b.taille.x if d.x else b.taille.z) * Batiment.T * 0.5 + 0.9
+		_objet("explosif", b.position.x + d.x * loin, b.position.z + d.z * loin, 0.2)
+	for p: Vector2 in [Vector2(-4, -106), Vector2(4.5, -133), Vector2(4, -183), Vector2(-4.5, -208),
+			Vector2(-3.6, -279.4), Vector2(0, -279.4), Vector2(3.6, -279.4)]:
+		_objet("explosif", p.x, p.y, 0.2)
+	_objet("danger", 6.8, -27.6, -0.4).ecris("CAISSES ROUGES\nNe pas taper. Vraiment.")
+
+
 func _peuple_plaine() -> void:
 	_objet("direction", 7.4, Plaine.PASSAGE + 4.5, -0.2).ecris("Planches interdites", "La Grande Plaine")
 	var r := plaine.route_boucle
