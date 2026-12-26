@@ -18,6 +18,9 @@ var monde: Monde
 var entree := Vector2.ZERO  ## Joystick, y négatif = vers l'avant de la caméra.
 var bouton_frappe := false
 var veut_sauter := false
+var saut_tenu := false
+var acro := Acrobaties.new()
+var _depart_chute := 0.0  ## Hauteur d'où il a commencé à s'écraser.
 var vie := VIE_MAX
 var charge := 0.0
 var sieste := 0.0
@@ -148,6 +151,7 @@ func _ready() -> void:
 	_gab = carrure.gabarit()
 	_sculpte(_gab)
 	planche.h = self
+	acro.h = self
 	_modele.add_child(planche)
 	_prise.position.y = -0.78
 	_bras[1].add_child(_prise)
@@ -382,6 +386,17 @@ func _cherche_abri(dt: float) -> void:
 				return
 
 
+func elan_saut() -> float:
+	return (10.0 + 0.5 * Puissance.cran(monde.niveau)) * (1.18 if carrure.pieds == Carrure.Objets.CHAUSSONS else 1.0) * (1.0 + 0.015 * carrure.part(2))
+
+
+## Plongeon : de 1 (petit saut) à 3 (une quinzaine de mètres de chute).
+func plongeon() -> float:
+	if not acro.sait(Acrobaties.A.PLONGEON):
+		return 1.0
+	return clampf(1.0 + (_depart_chute - monde.hauteur(position.x, position.z) - 3.5) / 6.0, 1.0, 3.0)
+
+
 ## Esquive : il part en boule dans la direction du manche, ou droit devant lui.
 func roule() -> bool:
 	if fige or sieste > 0.0 or planche.active or roulade_repos > 0.0 or _roule >= 0.0 or _pouvoir >= 0 or _arrachage > 0.0 or _bouscule > 0.0 or not _au_sol:
@@ -554,6 +569,7 @@ func _physics_process(dt: float) -> void:
 	if planche.active:
 		if _bouscule > 0.0:
 			_bouscule -= dt
+		acro.arrete()
 		planche.pilote(dt, libre)
 		aspiration = Vector3.ZERO
 		_au_sol = true  # Pas d'écrasement au sol depuis la planche.
@@ -590,11 +606,15 @@ func _physics_process(dt: float) -> void:
 		if _roule >= ROULADE:
 			_roule = -1.0
 			_tassement = 0.2
-	if veut_sauter and libre and is_on_floor() and _roule < 0.0:
-		velocity.y = (10.0 + 0.5 * cran) * (1.18 if carrure.pieds == Carrure.Objets.CHAUSSONS else 1.0) * (1.0 + 0.015 * carrure.part(2))
-		Jeu.son("saut", -4.0)
-		_tassement = -0.25
+	if veut_sauter and libre and _roule < 0.0:
+		if is_on_floor():
+			velocity.y = elan_saut()
+			Jeu.son("saut", -4.0)
+			_tassement = -0.25
+		else:
+			acro.saute()
 	veut_sauter = false
+	acro.avance(dt, libre)
 	var avant_ := position
 	move_and_slide()
 	position = monde.borne(avant_, position)
@@ -632,6 +652,7 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 	if bouton_frappe:
 		if _appui == 0.0 and not _au_sol and not _ecrase:
 			_ecrase = true
+			_depart_chute = position.y
 			velocity.y = minf(velocity.y, -6.0)
 			_appui = -99.0  # Ce geste-là ne sert qu'à s'écraser au sol.
 		if _appui >= 0.0:
@@ -707,7 +728,7 @@ func _portee(n: int, puissante: bool, fauche := false) -> Dictionary:
 
 
 func _rayon_chute(n: int) -> float:
-	return rayon(n) * (3.2 if carrure.pieds == Carrure.Objets.BOTTES else 1.6)
+	return rayon(n) * (3.2 if carrure.pieds == Carrure.Objets.BOTTES else 1.6) * (0.55 + 0.45 * plongeon())
 
 
 ## Rayon total d'un choc au sol, ondes comprises.
@@ -820,11 +841,16 @@ func _impact_fauche(n: int) -> void:
 func _atterrit(n: int) -> void:
 	var cran := Puissance.cran(n)
 	var r := _rayon_chute(n)
-	if monde.frappe_zone(position + Vector3.UP * 0.6, r, degats(n) * 1.3, Vector3.UP * Puissance.impulsion(n) * 0.7) > 0:
+	var fort := plongeon()
+	if monde.frappe_zone(position + Vector3.UP * 0.6, r, degats(n) * 1.3 * fort, Vector3.UP * Puissance.impulsion(n) * 0.7) > 0:
 		_recharge(1.0)
 	monde.destruction.poussiere(position + Vector3.UP * 0.3, r * 0.8, Color(0.85, 0.78, 0.62))
-	monde.secousse(position, 0.15 + 0.05 * cran)
-	Jeu.son("boum", -8.0 + cran, 1.4 - 0.05 * cran)
+	monde.secousse(position, 0.15 + 0.05 * cran + 0.3 * (fort - 1.0))
+	Jeu.son("boum", -8.0 + cran + 3.0 * (fort - 1.0), 1.4 - 0.05 * cran - 0.15 * (fort - 1.0))
+	if fort > 1.4:  # Le sol se fissure autour de lui.
+		monde.fissure(position, r)
+		monde.arret_sur_image(0.05 * fort)
+		monde.destruction.texte(position + Vector3.UP * 3.0, ["SPLOTCH !", "PLAF !", "BOMBE HUMAINE !"].pick_random(), Color(1, 0.7, 0.3), 0.8 + 0.25 * fort)
 	Jeu.vibre(40 + int(6 * cran))
 	if cran >= 7.0:
 		for k in 8:
@@ -1072,6 +1098,11 @@ func _process(dt: float) -> void:
 			leve = 0.6 if _plongeon else 0.0
 			_bras[0].rotation = Vector3(0.3, 0, -1.7)
 			_bras[1].rotation = Vector3(0.3, 0, 1.7)
+	if acro.plane:
+		couche = -1.3
+		leve = 0.6
+	elif acro.mur >= 0.0 and acro.grimpe:
+		couche = 0.35
 	_modele.rotation.x = lerpf(_modele.rotation.x, couche, minf(1.0, dt * 12.0))
 	_modele.position.y = lerpf(_modele.position.y, leve, minf(1.0, dt * 12.0))
 	_modele.position.x = 0.0
@@ -1092,5 +1123,6 @@ func _process(dt: float) -> void:
 		if k >= 1.0:
 			_modele.rotation.x = 0.0
 			_modele.position = Vector3.ZERO
+	acro.pose(dt)
 	if planche.active:
 		planche.pose(dt)

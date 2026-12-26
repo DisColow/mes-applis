@@ -577,6 +577,15 @@ func ecrase(centre: Vector3, rayon: float, degats: float, vitesse: Vector3) -> v
 		machine.encaisse(centre, minf(rayon, 3.0), minf(degats, 10.0), Vector3.ZERO)
 
 
+## Des plaques de sol sautent autour d'un atterrissage brutal.
+func fissure(pos: Vector3, rayon: float) -> void:
+	destruction.plaques(pos, minf(rayon, 7.0), Vector3.ZERO)
+	for k in 10:
+		var a := k * TAU / 10.0
+		var p := pos + Vector3(cos(a), 0, sin(a)) * rayon * randf_range(0.45, 0.9)
+		destruction.gravat(p, Sol.ROCHE)
+
+
 func bloc_casse(pos: Vector3, coul: Color, impulsion: Vector3, gain: int) -> void:
 	blocs_casses += 1
 	destruction.debris(pos, coul, impulsion * randf_range(0.5, 1.0))

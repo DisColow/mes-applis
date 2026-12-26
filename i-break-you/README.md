@@ -42,7 +42,7 @@ La seule autorisation est la vibration.
 - **Glisser à droite** : tourner la caméra.
 - **CASSER** : un appui donne un coup ; un appui long le charge (plus large, plus fort).
 - **Glisser de côté sur CASSER** : coup horizontal, qui fauche la base des bâtiments (voir « Faucher »). Un appui long le charge aussi.
-- **SAUT** : sauter. Appuyer sur CASSER en l'air pour s'écraser au sol.
+- **SAUT** : sauter. En l'air, selon les compétences apprises : sauter encore, ou garder appuyé pour planer. Appuyer sur CASSER en l'air pour s'écraser au sol.
 - **ROULADE** : esquiver dans la direction du manche (voir plus bas). Le bouton compte les secondes avant la suivante.
 
 - **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, armes, équipement).
@@ -232,6 +232,29 @@ place est libre ; sinon il attend dans la fiche. Le mode Cataclysme les donne to
 | Bottes | 4 chatons sauvés | s'écraser au sol touche deux fois plus large |
 | Cuve | Tamanorme démonté | les pouvoirs se rechargent deux fois plus vite |
 | Palmes | un défi de planche terminé | court 15 % plus vite |
+
+### Les compétences passives
+
+Elles s'apprennent toutes seules avec les niveaux et ne se rechargent pas. La fiche du héros les liste (bouton
+**Compétences**), et le bouton SAUT change de nom en l'air pour dire ce qu'il va faire.
+
+| Niveau | Compétence | Effet |
+|---|---|---|
+| 3 | **Double saut** | SAUT une seconde fois en l'air : deux fois plus haut, et on peut changer de direction |
+| 9 | **Vol plané** | garder SAUT appuyé : il file à plat ventre, 5 m parcourus pour 1 m perdu. Au niveau 32, moitié plus vite et deux fois plus loin |
+| 14 | **Course murale** | sauter contre un bâtiment en poussant le manche : il grimpe s'il est face au mur, il le longe sinon. Deux courses par envol ; SAUT rebondit loin du mur |
+| 20 | **Plongeon** | CASSER en l'air : jusqu'à 3 fois plus de dégâts et presque 2 fois plus large, à partir de 15 m de haut. Le sol se fissure |
+| 26 | **Tête dure** | après 0,7 s de course à fond, il traverse les murs sans ralentir, si sa puissance suffit pour la matière (voir « Faucher ») |
+
+Tomber de haut ne fait jamais mal.
+
+| Vol plané | Course murale |
+|---|---|
+| ![Vol plané](docs/vol-plane.png) | ![Course murale](docs/course-murale.png) |
+| **Plongeon** | **Tête dure** |
+| ![Plongeon](docs/plongeon.png) | ![Tête dure](docs/tete-dure.png) |
+
+![La liste des compétences](docs/competences.png)
 
 ### Les pouvoirs
 
@@ -437,6 +460,7 @@ code : aucun modèle 3D importé.
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
 | `explosions.gd` | caisses explosives, mèches et réactions en chaîne |
+| `acrobaties.gd` | compétences passives |
 | `balayage.gd` | trait de vitesse du coup horizontal |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
 
@@ -447,6 +471,8 @@ godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
+godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passives
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-acrobaties # leurs images
 godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-explosifs # leurs images
 godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance

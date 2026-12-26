@@ -12,6 +12,8 @@ extends Node
 ##   captures-fauche  refait ses images ;
 ##   explosifs vérifie les caisses explosives et leurs réactions en chaîne ;
 ##   captures-explosifs  refait leurs images ;
+##   acrobaties  vérifie le double saut, le vol plané, la course murale, le plongeon et la tête dure ;
+##   captures-acrobaties  refait leurs images ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
 ##   captures-chute  photographie une tour qui s'écroule ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
@@ -69,6 +71,8 @@ func _ready() -> void:
 		"captures-fauche": await captures_fauche()
 		"explosifs": await explosifs()
 		"captures-explosifs": await captures_explosifs()
+		"acrobaties": await acrobaties()
+		"captures-acrobaties": await captures_acrobaties()
 		"captures-panneaux": await captures_panneaux()
 		"captures-chute": await captures_chute()
 		"dialogue": await dialogue()
@@ -897,6 +901,226 @@ func captures_explosifs() -> void:
 		await photo("/tmp/explo%02d" % k)
 		if k in [4, 9]:
 			await photo("explosif" if k == 4 else "explosion")
+
+
+func _pose_heros(p: Vector3, vers: Vector3, niveau: int) -> void:
+	var h := monde().heros
+	monde().niveau = niveau
+	h.change_niveau(niveau)
+	h.acro.arrete()
+	h.entree = Vector2.ZERO
+	h.saut_tenu = false
+	h.position = p
+	h.velocity = Vector3.ZERO
+	h.tourne_vers(vers)
+	await images(20)
+
+
+func _saute(tenu := false) -> void:
+	monde().heros.veut_sauter = true
+	monde().heros.saut_tenu = tenu
+
+
+func _au_sol(limite := 900) -> int:
+	var n := 0
+	while not monde().heros.is_on_floor() and n < limite:
+		n += 1
+		await images(1)
+	return n
+
+
+func acrobaties() -> void:
+	var m := monde()
+	var h := m.heros
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	for o: Objet in m.objets.duplicate():
+		m.objets.erase(o)
+		o.queue_free()
+	h.fige = false
+	m.camera.lacet = 0.0
+	# Double saut : refusé avant son niveau, une seule fois par envol ensuite.
+	var hauts: Array[float] = []
+	for niv: int in [2, 3]:
+		await _pose_heros(Vector3(0, 0.1, 5), Vector3.FORWARD, niv)
+		_saute()
+		var haut := 0.0
+		for i in 120:
+			await images(1)
+			if i in [22, 40]:
+				_saute()
+			haut = maxf(haut, h.position.y)
+		hauts.append(haut)
+		await _au_sol()
+	verifie(hauts[1] > hauts[0] * 1.6 and hauts[1] < hauts[0] * 2.3, "double saut : %.1f m au lieu de %.1f" % [hauts[1], hauts[0]])
+	# Vol plané, du haut de 12 m.
+	var loin: Array[float] = []
+	for niv: int in [8, 9, 32]:
+		await _pose_heros(Vector3(0, 0.1, 5), Vector3.FORWARD, niv)
+		h.position.y = 12.0
+		h.saut_tenu = true
+		await images(2)
+		var n := await _au_sol()
+		loin.append(5.0 - h.position.z)
+		h.saut_tenu = false
+		print("  niveau %d : %.0f m en %.1f s" % [niv, loin[-1], n / 60.0])
+	verifie(loin[0] < 3.0, "avant le niveau 9, il tombe comme une pierre")
+	verifie(loin[1] > 45.0 and loin[1] < 90.0, "il plane sur %.0f m" % loin[1])
+	verifie(loin[2] > loin[1] * 1.5, "bien plus loin au niveau 32 (%.0f m)" % loin[2])
+	await _pose_heros(Vector3(0, 0.1, 5), Vector3.FORWARD, 9)
+	h.position.y = 12.0
+	h.saut_tenu = true
+	await images(40)
+	h.entree = Vector2(1, 0)
+	await images(60)
+	verifie(h.acro.plane and h.avant().x > 0.9, "il tourne en planant")
+	h.saut_tenu = false
+	await images(2)
+	verifie(not h.acro.plane, "relâcher SAUT le fait tomber")
+	h.entree = Vector2.ZERO
+	await _au_sol()
+	# Course murale : grimper jusqu'au toit d'une maison en brique, puis longer un mur.
+	var b := m.batiments[7]
+	var pied := b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 1.0)
+	await _pose_heros(pied, Vector3.FORWARD, 13)
+	h.entree = Vector2(0, -0.8)
+	_saute()
+	await images(60)
+	verifie(h.acro.mur < 0.0 and h.position.y < 2.5, "pas de course murale avant le niveau 14")
+	await _pose_heros(pied, Vector3.FORWARD, 14)
+	h.entree = Vector2(0, -0.8)
+	_saute()
+	var haut := 0.0
+	for i in 130:
+		await images(1)
+		if i == 20:
+			_saute()
+		haut = maxf(haut, h.position.y)
+	print("  monté à %.1f m, mur de %.1f m, fini à %s" % [haut, 4 * 1.6, h.position - b.position])
+	verifie(haut > 6.4 and h.position.y > 5.0, "il grimpe sur le toit")
+	await _pose_heros(b.position + Vector3(b.taille.x * 0.8 + 0.62, 0.1, 5.0), Vector3.FORWARD, 14)
+	h.entree = Vector2(-0.5, -0.8)
+	_saute()
+	var temps := 0
+	var de := h.position.z
+	for i in 60:
+		await images(1)
+		temps += int(h.acro.mur >= 0.0 and not h.acro.grimpe)
+	verifie(temps > 20, "il longe le mur (%d images, %.1f m)" % [temps, de - h.position.z])
+	await _pose_heros(b.position + Vector3(b.taille.x * 0.8 + 0.62, 0.1, 4.0), Vector3.FORWARD, 14)
+	h.entree = Vector2(-0.8, -0.1)
+	_saute()
+	for i in 40:
+		await images(1)
+		if h.acro.mur > 0.2:
+			break
+	_saute()
+	await images(3)
+	verifie(h.velocity.x > 4.0 and h.velocity.y > 5.0, "SAUT le fait rebondir loin du mur")
+	h.entree = Vector2.ZERO
+	await _au_sol()
+	# Plongeon : la hauteur compte.
+	var force: Array[float] = []
+	for y: float in [2.5, 9.0, 25.0]:
+		await _pose_heros(Vector3(0, 0.1, -40), Vector3.FORWARD, 20)
+		h.position.y = y
+		await images(1)
+		await coup()
+		force.append(h.plongeon())
+		await _au_sol()
+	await images(3)
+	verifie(force[0] < 1.05 and force[1] > 1.6 and force[1] < 2.2 and force[2] == 3.0, "plongeon : x%.1f, x%.1f, x%.1f" % force)
+	# Tête dure : il traverse une maison en brique lancé, mais pas une tour en béton, ni au pas.
+	for essai: Array in [[9, 26, 1.0, true, "la brique cède"], [8, 26, 0.5, false, "au pas, il s'arrête"], [17, 26, 1.0, false, "le béton tient"], [10, 25, 1.0, false, "pas avant le niveau 26"]]:
+		b = m.batiments[essai[0]]
+		await _pose_heros(b.position + Vector3(0.8, 0.1, b.taille.z * 0.8 + 9.0), Vector3.FORWARD, essai[1])
+		var avant := b.restants
+		h.entree = Vector2(0, -essai[2])
+		await images(170)
+		h.entree = Vector2.ZERO
+		var passe: bool = b.restants < avant and h.position.z < b.position.z - 3.0
+		verifie(passe == essai[3], "tête dure, %s (%d blocs, z %.1f)" % [essai[4], avant - b.restants, h.position.z - b.position.z])
+		if essai[3]:
+			verifie(not b.detruit, "la maison reste debout, avec un trou")
+	# Au doigt : garder SAUT appuyé.
+	principal.interface._lance(9)
+	await images(120)
+	h = monde().heros
+	h.position.y = 9.0
+	_doigt(principal.interface._pos_saut(), true)
+	await images(30)
+	verifie(h.saut_tenu and h.acro.plane, "le bouton SAUT gardé appuyé fait planer")
+	_doigt(principal.interface._pos_saut(), false)
+	verifie(not h.saut_tenu, "et le relâcher arrête")
+
+
+func captures_acrobaties() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	principal.interface._touches = true  # Sinon, le clavier au repos remet le manche à zéro.
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	await place(3, -150, Vector3(0, 0, -1), 26)
+	h.carrure.points = 0
+	_repartis(9, 8, 8)
+	m.camera.lacet = 0.0
+	await images(170)
+	h.position = Vector3(3, 19, -150)
+	h.saut_tenu = true
+	m.camera.tangage = -0.35
+	await images(55)
+	h.entree = Vector2(-0.6, -0.8)
+	await images(12)
+	await photo("vol-plane")
+	h.saut_tenu = false
+	h.entree = Vector2.ZERO
+	await coup()
+	await _au_sol()
+	await images(9)
+	await photo("plongeon")
+	await images(120)
+	var b := m.batiments[17]
+	h.position = b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 1.0)
+	h.velocity = Vector3.ZERO
+	h.tourne_vers(Vector3.FORWARD)
+	m.camera.lacet = 0.75
+	m.camera.tangage = 0.02
+	await images(40)
+	h.entree = Vector2(0, -0.8).rotated(0.75)
+	h.veut_sauter = true
+	await images(30)
+	await photo("course-murale")
+	h.entree = Vector2.ZERO
+	b = m.batiments[7]
+	m.camera.tangage = -0.2
+	h.position = b.position + Vector3(0.8, 0.1, b.taille.z * 0.8 + 9.0)
+	h.tourne_vers(Vector3.FORWARD)
+	m.camera.lacet = 0.6
+	await images(100)
+	h.entree = Vector2(0, -1).rotated(0.6)
+	for k in 150:
+		await images(1)
+		if b.restants < b.total:
+			break
+	await images(6)
+	await photo("tete-dure")
+	h.entree = Vector2.ZERO
+	await images(60)
+	principal.interface.fiche()
+	await images(40)
+	principal.interface._popup_competences()
+	await images(50)
+	await photo("competences")
 
 
 func captures_panneaux() -> void:

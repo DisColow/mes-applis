@@ -1,3 +1,5 @@
+**Cinq compétences passives**, apprises en montant de niveau : **double saut** (3), **vol plané** en gardant SAUT appuyé (9, bien plus rapide au 32), **course murale** pour grimper aux façades (14), **plongeon** qui casse d'autant plus qu'il tombe de haut (20) et **tête dure** pour traverser les murs en courant (26). La fiche du héros a un bouton « Compétences » qui les explique.
+
 **Des caisses explosives**, rouges, au pied des murs. Un coup les allume et les pousse ; une seconde plus tard, tout saute, et le bâtiment bascule de ce côté, même en béton et même au niveau 1. Elles s'allument entre elles, et un immeuble qui tombe sur une caisse la fait partir aussi. Le cercle rouge dit où ne pas rester ; une roulade au bon moment suffit.
 
 **Un coup horizontal** : glissez de côté sur CASSER, puis relâchez. Il fauche la base des bâtiments, qui basculent d'un bloc du côté entaillé, comme un arbre. Bien placé, on le fait tomber sur le voisin. La caméra se décale pour montrer la chute.

@@ -31,6 +31,7 @@ var _doigt_manche := -1
 var _doigt_vue := -1
 var _doigt_frappe := -1
 var _depart_frappe := Vector2.ZERO
+var _niveau_vu := 1  ## Pour annoncer chaque compétence une seule fois.
 var _glisse_frappe := 0.0
 var _bat_visee := 0.0
 var _doigt_saut := -1
@@ -535,10 +536,35 @@ func _popup_fiche() -> void:
 		majs.append(func() -> void: _coche(b, c.tete == o or c.pieds == o, Color(0.6, 0.85, 0.5)))
 		objets.add_child(b)
 	maj.call()
-	var pied := _bouton("Retourner casser", JAUNE, _ferme_fiche)
+	var pied := HBoxContainer.new()
+	pied.add_theme_constant_override("separation", 14)
+	pied.add_child(_bouton("Compétences", Color(0.45, 0.75, 0.9), _popup_competences, 270))
+	pied.add_child(_bouton("Retourner casser", JAUNE, _ferme_fiche, 310))
 	pied.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	detail.text = _dit_force()
 	_ouvre_popup("LE COSTAUD", [reste, stats, armes, objets, detail, pied], CREME, 0.42, 0.0)
+
+
+## Ce qu'il sait faire sans y penser, et à quel niveau il apprend le reste.
+func _popup_competences() -> void:
+	var liste := VBoxContainer.new()
+	liste.add_theme_constant_override("separation", 9)
+	for k in 5:
+		var su := monde.niveau >= int(Acrobaties.NIVEAUX[k])
+		var carte := PanelContainer.new()
+		carte.custom_minimum_size = Vector2(620, 0)
+		carte.add_theme_stylebox_override("panel", _cadre(Color(0.72, 0.9, 0.62) if su else Color(0.85, 0.82, 0.77), 16, 4))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", -3)
+		v.add_child(_ligne(Acrobaties.NOMS[k] if su else "%s : niveau %d" % [Acrobaties.NOMS[k], Acrobaties.NIVEAUX[k]], 25))
+		v.add_child(_ligne(Acrobaties.EFFETS[k] if su else "« %s »" % Acrobaties.REPLIQUES[k], 19))
+		carte.add_child(v)
+		liste.add_child(carte)
+		carte.modulate.a = 0.0  # Les cartes arrivent l'une après l'autre.
+		carte.create_tween().tween_property(carte, "modulate:a", 1.0, 0.18).set_delay(0.08 + 0.05 * k)
+	var retour := _bouton("Retour", JAUNE, _popup_fiche)
+	retour.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_ouvre_popup("IL SAIT FAIRE", [liste, retour], CREME, 0.42, 0.0)
 
 
 ## Un appui long répète l'action de plus en plus vite.
@@ -765,6 +791,14 @@ func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
 		if Pouvoirs.NIVEAUX[p] == n:
 			sous += "\nNouveau pouvoir : %s\n« %s »" % [Pouvoirs.NOMS[p], Pouvoirs.REPLIQUES[p]]
 			nouvelle_arme = true  # Laisse le temps de lire.
+	for k in 5:  # Plusieurs niveaux peuvent passer d'un coup.
+		if Acrobaties.NIVEAUX[k] <= n and Acrobaties.NIVEAUX[k] > _niveau_vu:
+			sous += "\nNouvelle compétence : %s\n%s" % [Acrobaties.NOMS[k], Acrobaties.EFFETS[k]]
+			nouvelle_arme = true
+	if _niveau_vu < Acrobaties.NIVEAU_FUSEE and n >= Acrobaties.NIVEAU_FUSEE:
+		sous += "\nIl plane bien plus vite"
+		nouvelle_arme = true
+	_niveau_vu = n
 	if Puissance.arme(n) != Puissance.arme(maxi(1, n - 1)):
 		sous = "%s\n« %s »" % [Puissance.NOMS_ARMES[a], Puissance.REPLIQUES[a]]
 	if nouvelle_arme or Puissance.grand_niveau(n):
@@ -939,6 +973,7 @@ func _relache() -> void:
 		monde.heros.planche.veut_bondir = false
 		monde.heros.entree = Vector2.ZERO
 		monde.heros.bouton_frappe = false
+		monde.heros.saut_tenu = false
 
 
 func _joue() -> bool:
@@ -962,6 +997,7 @@ func _input(e: InputEvent) -> void:
 				monde.heros.bouton_frappe = false
 			if e.index == _doigt_saut:
 				_doigt_saut = -1
+				monde.heros.saut_tenu = false
 				monde.heros.planche.veut_bondir = false
 			if e.index == _doigt_gaz:
 				_doigt_gaz = -1
@@ -993,10 +1029,11 @@ func _input(e: InputEvent) -> void:
 			monde.heros.roule()
 		elif p.distance_to(_pos_saut()) < 62:
 			_saut = 1.0
+			_doigt_saut = e.index
 			if monde.heros.planche.active:
-				_doigt_saut = e.index
 				monde.heros.planche.veut_bondir = true
 			else:
+				monde.heros.saut_tenu = true
 				monde.heros.veut_sauter = true
 		elif p.distance_to(Vector2(62, 54)) < 48:
 			Jeu.son("clic")
@@ -1045,6 +1082,7 @@ func _input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_SPACE:
 				monde.heros.planche.veut_bondir = e.pressed and monde.heros.planche.active
+				monde.heros.saut_tenu = e.pressed and not monde.heros.planche.active
 				if e.pressed and not monde.heros.planche.active:
 					monde.heros.veut_sauter = true
 			KEY_UP, KEY_W:
@@ -1135,6 +1173,8 @@ func _process(dt: float) -> void:
 		t.rotation = sin(Time.get_ticks_msec() * 0.0016) * 0.012
 	if not _hud.visible or monde == null:
 		return
+	if monde.temps < 0.2:
+		_niveau_vu = monde.niveau
 	if not _touches and _joue():  # Clavier, pour essayer sur ordinateur (ZQSD, WASD ou flèches).
 		var k := func(a: Key) -> float: return 1.0 if Input.is_physical_key_pressed(a) else 0.0
 		var v := Vector2(maxf(k.call(KEY_D), k.call(KEY_RIGHT)) - maxf(k.call(KEY_A), k.call(KEY_LEFT)),
@@ -1257,7 +1297,13 @@ func _dessine() -> void:
 	_dessine_roulade()
 	var ps := _pos_saut()
 	_disque(ps, 48 - 6 * _saut, Color(0.35, 0.68, 0.88), 0.9)
-	_mot(ps, "SAUT", 25, CREME, _titre_police)
+	var dit := "SAUT"
+	if not h.planche.active and not h.is_on_floor() and not h.fige:
+		if h.acro.mur < 0.0 and h.acro.sauts > 0 and h.acro.sait(Acrobaties.A.DOUBLE) and not h.acro.plane:
+			dit = "ENCORE"
+		elif h.acro.sait(Acrobaties.A.PLANE) and h.acro.mur < 0.0:
+			dit = "PLANER"
+	_mot(ps, dit, 25 if dit == "SAUT" else 20, CREME, _titre_police)
 	if _bascule < 1.0:
 		for p in 4:
 			_dessine_pouvoir(p)

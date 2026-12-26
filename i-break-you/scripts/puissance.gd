@@ -104,7 +104,7 @@ static func arme(n: int) -> Arme:
 
 ## Vrai aux niveaux qui apportent une arme ou un pouvoir : on les fête en grand.
 static func grand_niveau(n: int) -> bool:
-	return n in DEBLOCAGES or n in Pouvoirs.NIVEAUX or n == MAX
+	return n in DEBLOCAGES or n in Pouvoirs.NIVEAUX or n in Acrobaties.NIVEAUX or n == MAX
 
 
 static func echelle(n: int) -> float:
