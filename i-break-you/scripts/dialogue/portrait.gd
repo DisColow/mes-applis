@@ -52,6 +52,13 @@ func prends(nouvelle: String, gros := false, sec := false) -> void:
 	if sec:
 		_vals = _but.duplicate()
 	mine = nouvelle
+	if sec and is_inside_tree():  # Coupe franche : le nouveau visage doit être là dès la première image.
+		if _tache >= 0:
+			WorkerThreadPool.wait_for_task_completion(_tache)
+			_tache = -1
+		_prepare_dessin()
+		_fais_dessin()
+		queue_redraw()
 
 
 func _process(dt: float) -> void:
@@ -76,9 +83,13 @@ func _process(dt: float) -> void:
 		_prochain = PAS
 		_dessin = (_dessin + 1) % 4 if _rng.randf() < 0.75 else (_dessin + 2) % 4
 		_bouche = _rng.randf_range(0.15, 1.0) if parle else 0.0
-		m = _vals.duplicate()
-		_e.commence(_dessin, maxf(get_global_transform_with_canvas().get_scale().x, 0.1))
+		_prepare_dessin()
 		_tache = WorkerThreadPool.add_task(_fais_dessin)
+
+
+func _prepare_dessin() -> void:
+	m = _vals.duplicate()
+	_e.commence(_dessin, maxf(get_global_transform_with_canvas().get_scale().x, 0.1))
 
 
 func _fais_dessin() -> void:

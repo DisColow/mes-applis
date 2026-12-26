@@ -156,7 +156,7 @@ func _suivante() -> void:
 	_attente = 0.18
 	_verrou = 0.15
 	_elan_boite = 1.0
-	_boite.visible = true
+	_boite.queue_redraw()
 
 
 func _met_decor(nom: String) -> void:

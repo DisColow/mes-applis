@@ -1585,6 +1585,9 @@ func captures_dialogue() -> void:
 func film_dialogue() -> void:
 	Jeu.reglages.merge({"son": true, "ombres": false}, true)
 	monde().regle_ombres()
+	principal.interface._menu.visible = false
+	principal.interface._lance(1)
+	await images(30)
 	principal.interface.dialogue("intro")
 	var d := _scene_ouverte()
 	while is_instance_valid(d) and not d._fin:
