@@ -1,0 +1,93 @@
+name: Traque-voix APK
+
+# Teste l'appli (y compris de bout en bout dans un émulateur), compile l'APK et le publie dans une release GitHub.
+on:
+  push:
+    paths: ["traque-voix/**", ".github/workflows/traque-voix-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: traque-voix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: traque-voix
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - name: Tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Compilation de l'APK
+        run: ./gradlew --no-daemon assembleRelease
+      - run: cp app/build/outputs/apk/release/app-release.apk TraqueVoix.apk && ls -la TraqueVoix.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: TraqueVoix-apk, path: traque-voix/TraqueVoix.apk }
+
+  # Tout le parcours, avec l'appli réduite par R8 comme dans la release et les vrais modèles.
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - name: Accélération matérielle pour l'émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Compilation
+        working-directory: traque-voix
+        run: ./gradlew --no-daemon -PessaiEmulateur assembleRelease assembleReleaseAndroidTest
+      - name: Essai dans l'émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 6144M
+          disk-size: 10G
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash traque-voix/outils/essai_emulateur.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: essai, path: essai }
+
+  release:
+    needs: [apk, essai]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: TraqueVoix-apk }
+      # Contenu de la release : traque-voix/NOUVEAUTES.md, à mettre à jour à chaque version.
+      - name: Résumé de la release
+        run: |
+          echo "VERSION=$(grep -oP 'versionName = "\K[^"]+' traque-voix/app/build.gradle.kts)" >> "$GITHUB_ENV"
+          {
+            echo "## Contenu de cette version"
+            echo
+            cat traque-voix/NOUVEAUTES.md
+            echo
+            echo "---"
+            echo "Ouvrez **TraqueVoix.apk** sur votre téléphone Android (10 ou plus, 64 bits) pour l'installer."
+            echo "Compilé depuis \`${{ github.ref_name }}\` @ ${{ github.sha }}."
+          } > release-notes.md
+          cat release-notes.md
+      - name: Publier une release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: traque-voix-v${{ env.VERSION }}-${{ github.run_number }}
+          name: Traque-voix ${{ env.VERSION }} (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          body_path: release-notes.md
+          files: TraqueVoix.apk
