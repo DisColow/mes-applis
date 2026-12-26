@@ -60,10 +60,31 @@ Quand il n'a plus de vie, il fait une petite sieste de trois secondes et repart.
 Musique, bruitages, vibrations, ombres, nombre de débris (60, 140 ou 260 à la fois) et affichage
 des images par seconde. Si le jeu saccade : couper les ombres d'abord, puis réduire les débris.
 
+### Mesurer mon téléphone
+
+Le bouton vert du menu lance un banc d'essai de 3 minutes environ au plus. Il sert à choisir combien de
+débris le jeu peut se permettre.
+
+1. Couper l'économie d'énergie, puis toucher **Mesurer mon téléphone** et **Lancer la mesure**.
+2. Ne plus toucher à rien. Les débris tombent en ville par paliers : 0, 60, 140, 260, 400, 600, 800,
+   1 100, 1 500, 2 000. Chaque palier dure 9 secondes, dont 6 mesurées.
+3. Le jeu recommence sans les ombres. Une série s'arrête dès que la moyenne passe sous 20 images par seconde.
+4. Dans le tableau final, **Copier les chiffres** met tout dans le presse-papiers, avec le modèle du téléphone.
+
+La **moyenne** est le nombre d'images par seconde. Le **creux** est la cadence tenue par 95 % des
+images : s'il est bas alors que la moyenne est bonne, le jeu a des à-coups.
+
+| Avant de lancer | Pendant | À la fin |
+|---|---|---|
+| ![Explication](docs/mesure-avant.png) | ![Mesure](docs/mesure.png) | ![Résultats](docs/mesure-resultats.png) |
+
+Ces images viennent d'un ordinateur sans carte graphique : leurs chiffres ne disent rien d'un téléphone.
+
 ## Limites connues
 
 - C'est un prototype : une seule carte, une partie courte.
-- La fluidité n'a pas encore été mesurée sur un vrai téléphone.
+- La fluidité n'a pas encore été mesurée sur un vrai téléphone (le banc d'essai est là pour ça).
+- Le banc d'essai ne compte ni les combats ni les pans de mur qui tombent : une partie coûte un peu plus.
 - Les ennemis ne contournent pas les bâtiments.
 - Le nombre de débris choisi s'applique à la partie suivante.
 
@@ -79,12 +100,15 @@ code : aucun modèle 3D importé.
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
+| `banc.gd` | le banc d'essai : paliers, mesures, rapport |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
 
 ```bash
 godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
+godot --headless --path . -- banc                           # banc d'essai en accéléré
+godot --path . --resolution 1280x720 -- banc               # pareil, et refait ses images
 godot --path . --resolution 1280x720 --fixed-fps 30 -- captures   # refait les images de docs/
 python3 outils/sons.py                                     # refabrique les sons
 ```

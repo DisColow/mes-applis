@@ -2,7 +2,8 @@ extends Node
 ## Essais du jeu, lancés avec :  godot --path . -- <mode>
 ##   logique   vérifie la solidité des bâtiments, l'effondrement et la progression ;
 ##   captures  joue tout seul et enregistre des images dans docs/ ;
-##   parcours  un robot joue la partie du début à la fin.
+##   parcours  un robot joue la partie du début à la fin ;
+##   banc      déroule le banc d'essai en accéléré, et refait ses images si l'écran est disponible.
 
 var principal: Node
 var mode := ""
@@ -20,6 +21,7 @@ func _ready() -> void:
 		"logique": await logique()
 		"captures": await captures()
 		"parcours": await parcours()
+		"banc": await banc()
 		"icone": await icone()
 	print("ÉCHECS : %d" % _echecs)
 	get_tree().paused = false
@@ -253,3 +255,52 @@ func parcours() -> void:
 	h.entree = Vector2.ZERO
 	print("fin à %.0f s, niveau %d, %d blocs, %d envolés, chatons %d/%d" % [m.temps, m.niveau, m.blocs_casses, m.ennemis_envoles, m.chats_sauves, m.chats_total])
 	verifie(m.fini, "le robot finit la partie")
+
+
+## Vérifie que chaque palier contient le bon nombre de débris et que la mesure va au bout.
+func banc() -> void:
+	var r := Banc.resume(5, PackedFloat32Array([10, 10, 10, 10, 10, 10, 10, 10, 10, 110]))
+	verifie(is_equal_approx(r.ips, 50.0) and r.creux < 10.0, "moyenne et creux calculés sur la durée des images")
+	var vue := DisplayServer.get_name() != "headless"
+	var ecran: Interface = principal.interface
+	if vue:
+		await images(90)
+		await photo("menu")
+	ecran._explique_mesure()
+	await images(40)
+	if vue:
+		await photo("mesure-avant")
+	ecran._ferme_popup(false)
+	ecran._menu.visible = false
+	principal._mesurer()
+	var b: Banc = principal.banc
+	b.paliers = [0, 60, 260, 600]
+	b.chauffe = 1.5
+	b.mesure = 1.0
+	b.plancher = 0.0  # Tous les paliers, même sur une machine lente.
+	var fini := [false]
+	b.termine.connect(func(_s: Array, _r: String) -> void: fini[0] = true)
+	var vus := {}
+	var limite := Time.get_ticks_msec() + 200000
+	while not fini[0] and Time.get_ticks_msec() < limite:
+		await get_tree().process_frame
+		var n: int = b.paliers[b._palier]
+		if b._temps > b.chauffe and b._a_placer == n:
+			vus[n] = maxi(int(vus.get(n, 0)), monde().destruction.actifs)
+			if vue and n == 260 and b._serie == 0 and b._temps < b.chauffe + 0.4:
+				await photo("mesure")
+	verifie(fini[0], "le banc va jusqu'au bout des deux séries")
+	for n: int in vus:
+		verifie(vus[n] == n, "palier %d : %d débris actifs" % [n, vus[n]])
+	print(b.rapport())
+	verifie(b.series[0].size() > 0 and b.series[1].size() > 0, "chaque série a des résultats")
+	await images(40)
+	if vue:
+		await photo("mesure-resultats")
+	principal._recommencer()
+	await images(10)
+	verifie(monde().destruction.nombre() == Jeu.DEBRIS[1] and principal.banc == null, "retour au menu avec un monde neuf")
+	principal._mesurer()
+	await images(10)
+	principal.notification(NOTIFICATION_APPLICATION_PAUSED)
+	verifie(principal.banc._fini, "quitter le jeu arrête la mesure")

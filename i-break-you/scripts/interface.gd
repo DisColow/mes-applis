@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal jouer(niveau: int)
 signal recommencer
+signal mesurer
 
 const ENCRE := Color(0.1, 0.07, 0.17)
 const JAUNE := Color(1.0, 0.8, 0.2)
@@ -162,6 +163,7 @@ func _construit_menu() -> void:
 	v.add_child(_bouton("Jouer", JAUNE, func() -> void: _lance(1)))
 	v.add_child(_bouton("Cataclysme (niveau 10)", ROUGE, func() -> void: _lance(10)))
 	v.add_child(_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages))
+	v.add_child(_bouton("Mesurer mon téléphone", Color(0.6, 0.85, 0.5), _explique_mesure))
 
 
 func montre_menu() -> void:
@@ -190,6 +192,63 @@ func _lance(niveau: int) -> void:
 		_hud.visible = true
 		_relache()
 		jouer.emit(niveau))
+
+
+# --- Banc d'essai --------------------------------------------------------------
+
+func _explique_mesure() -> void:
+	_ouvre_popup("COMBIEN DE DÉBRIS ?", [
+		_ligne("Des débris tombent, de plus en plus nombreux,\net le jeu mesure la fluidité."),
+		_ligne("Environ 3 minutes au plus. Ça va finir par saccader : c'est voulu.\nNe touche à rien et ne quitte pas le jeu.\nCoupe l'économie d'énergie avant de commencer.", 21),
+		_bouton("Lancer la mesure", JAUNE, func() -> void:
+			_ferme_popup()
+			_rideau(func() -> void:
+				_menu.visible = false
+				mesurer.emit())),
+		_bouton("Plus tard", Color(0.8, 0.77, 0.72), _ferme_popup),
+	])
+
+
+func montre_mesures(series: Array, rapport: String) -> void:
+	var grille := GridContainer.new()
+	grille.columns = 5
+	grille.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grille.add_theme_constant_override("h_separation", 34)
+	grille.add_theme_constant_override("v_separation", 1)
+	for t: String in ["débris", "ombres", "creux", "sans ombres", "creux"]:
+		grille.add_child(_ligne(t, 20))
+	for k in maxi(series[0].size(), series[1].size()):
+		var n: int = (series[0] if k < series[0].size() else series[1])[k].debris
+		grille.add_child(_ligne(str(n), 24))
+		for s: Array in series:
+			for c: String in ["ips", "creux"]:
+				var l := _ligne("%.0f" % s[k][c] if k < s.size() else "-", 24)
+				if k < s.size():
+					l.add_theme_color_override("font_color", _teinte_ips(s[k][c]))
+				grille.add_child(l)
+	var copier := _bouton("Copier les chiffres", JAUNE, Callable())
+	copier.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(rapport)
+		copier.text = "Copié !")
+	var bas := HBoxContainer.new()
+	bas.alignment = BoxContainer.ALIGNMENT_CENTER
+	bas.add_theme_constant_override("separation", 14)
+	bas.add_child(copier)
+	bas.add_child(_bouton("Retour au menu", ROUGE, _quitte))
+	_ouvre_popup("RÉSULTATS", [_ligne("Images par seconde : moyenne, puis creux", 20), grille, bas])
+
+
+func mesure_interrompue() -> void:
+	_ouvre_popup("MESURE ARRÊTÉE", [
+		_ligne("Elle ne compte que si elle va jusqu'au bout\nsans quitter le jeu."),
+		_bouton("Retour au menu", JAUNE, _quitte),
+	])
+
+
+func _teinte_ips(v: float) -> Color:
+	if v >= 55.0:
+		return Color(0.1, 0.45, 0.2)
+	return Color(0.62, 0.38, 0.0) if v >= 30.0 else Color(0.75, 0.12, 0.12)
 
 
 # --- Popups --------------------------------------------------------------------

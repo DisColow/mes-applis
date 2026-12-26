@@ -99,8 +99,8 @@ func _ambiance() -> void:
 	regle_ombres()
 
 
-func regle_ombres() -> void:
-	_soleil.shadow_enabled = Jeu.reglages.ombres
+func regle_ombres(actives: bool = Jeu.reglages.ombres) -> void:
+	_soleil.shadow_enabled = actives
 
 
 func _terrain() -> void:
