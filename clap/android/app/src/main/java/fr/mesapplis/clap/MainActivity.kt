@@ -43,6 +43,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         Host.activity = this
         Host.app = applicationContext
+        if (processStarted.compareAndSet(false, true)) Host.checkInterrupted(applicationContext)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         root = FrameLayout(this)
@@ -254,6 +255,7 @@ class MainActivity : Activity() {
     companion object {
         const val FOND = 0xFF111318.toInt()
         private val selftestStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val processStarted = java.util.concurrent.atomic.AtomicBoolean(false)
         private const val SPLASH = """<html><body style="margin:0;background:#111318;color:#8b93a5;font:16px sans-serif;
             display:flex;align-items:center;justify-content:center;height:100vh">
             <div style="text-align:center"><div style="font-size:42px">🎬</div>Clap démarre…</div></body></html>"""

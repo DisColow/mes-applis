@@ -75,3 +75,11 @@ def popen(args: list[str], stdin_pipe: bool = False, **kw) -> subprocess.Popen:
         kw.setdefault("stderr", subprocess.PIPE)
     return subprocess.Popen(args, creationflags=NO_WINDOW,
                             stdin=subprocess.PIPE if stdin_pipe else subprocess.DEVNULL, **kw)
+
+
+def killed_message(prog: str, returncode: int) -> str | None:
+    """Message clair si « prog » a été tué par le système (code de retour négatif = signal)."""
+    if returncode is None or returncode >= 0:
+        return None
+    return (f"{prog} a été arrêté par le téléphone (signal {-returncode}) : il a fermé ce travail "
+            "en arrière-plan. Garde Clap ouvert ou vois « Travail en arrière-plan » dans le panneau Montage.")

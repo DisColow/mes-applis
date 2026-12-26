@@ -998,7 +998,8 @@ class Exporter:
                 self._notify("export", {"state": "done", "path": str(tmp),
                                         "size": tmp.stat().st_size})
             else:
-                msg = next((ln for ln in reversed(err_lines) if ln.strip()), "erreur inconnue")
+                msg = tools.killed_message("FFmpeg", proc.returncode) \
+                    or next((ln for ln in reversed(err_lines) if ln.strip()), "erreur inconnue")
                 self._notify("export", {"state": "error", "message": msg})
         except Exception as e:  # noqa: BLE001
             self._notify("export", {"state": "error", "message": str(e)})

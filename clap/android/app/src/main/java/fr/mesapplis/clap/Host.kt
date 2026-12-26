@@ -62,6 +62,94 @@ object Host {
     @JvmStatic
     fun workActive(): Boolean = WorkService.active()
 
+    /** Travail interrompu au lancement précédent (rempli une fois par processus, au démarrage). */
+    @Volatile
+    var interrupted: String = ""
+
+    @Volatile
+    var interruptedReason: String = ""
+
+    /** Au premier démarrage du processus : un travail était-il en cours quand Clap a été fermé ? */
+    fun checkInterrupted(c: Context) {
+        val prefs = c.getSharedPreferences("travaux", Context.MODE_PRIVATE)
+        val was = prefs.getString("en_cours", "") ?: ""
+        prefs.edit().putString("en_cours", "").commit()
+        if (was.isEmpty()) return
+        interrupted = was
+        interruptedReason = try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val am = c.getSystemService(android.app.ActivityManager::class.java)
+                am.getHistoricalProcessExitReasons(c.packageName, 0, 1).firstOrNull()?.let { e ->
+                    val why = when (e.reason) {
+                        android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "le téléphone manquait de mémoire"
+                        android.app.ApplicationExitInfo.REASON_SIGNALED -> "le système l'a arrêté (souvent le gestionnaire de batterie du fabricant)"
+                        android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "trop de calcul en arrière-plan selon Android"
+                        android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "Clap a été fermé (applis récentes, nettoyage ou réglages)"
+                        android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "Clap a été arrêté de force"
+                        android.app.ApplicationExitInfo.REASON_CRASH, android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "Clap a planté"
+                        android.app.ApplicationExitInfo.REASON_ANR -> "Clap ne répondait plus"
+                        else -> "raison n° ${e.reason}"
+                    }
+                    if (e.description.isNullOrBlank()) why else "$why — ${e.description}"
+                } ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+        Log.w(TAG, "travail interrompu : $was ($interruptedReason)")
+    }
+
+    /** JSON : travail interrompu, raison, optimisation de batterie, fabricant. */
+    @JvmStatic
+    fun backgroundStatus(): String {
+        val c = ctx
+        val pm = c.getSystemService(android.os.PowerManager::class.java)
+        return org.json.JSONObject()
+            .put("interrompu", interrupted)
+            .put("raison", interruptedReason)
+            .put("batterie_libre", pm.isIgnoringBatteryOptimizations(c.packageName))
+            .put("fabricant", android.os.Build.MANUFACTURER ?: "")
+            .toString()
+    }
+
+    /**
+     * Ouvre le bon réglage pour laisser Clap travailler en arrière-plan : d'abord la demande
+     * « ne pas optimiser la batterie », puis chez Xiaomi / Huawei / Oppo… la page « démarrage
+     * automatique », sinon la fiche de l'appli dans les réglages.
+     */
+    @JvmStatic
+    fun openBackgroundSettings() {
+        val act = activity ?: return
+        val pm = act.getSystemService(android.os.PowerManager::class.java)
+        val pkg = Uri.parse("package:" + act.packageName)
+        val tries = mutableListOf<Intent>()
+        if (!pm.isIgnoringBatteryOptimizations(act.packageName)) {
+            tries.add(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
+        }
+        val brand = (android.os.Build.MANUFACTURER ?: "").lowercase(Locale.ROOT)
+        val auto = mapOf(
+            "xiaomi" to listOf("com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            "redmi" to listOf("com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            "poco" to listOf("com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            "huawei" to listOf("com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            "honor" to listOf("com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            "oppo" to listOf("com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+            "vivo" to listOf("com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+        )
+        auto[brand]?.forEach { (p, cls) -> tries.add(Intent().setClassName(p, cls)) }
+        tries.add(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+        main.post {
+            for (i in tries) {
+                try {
+                    act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    return@post
+                } catch (e: Exception) {
+                    Log.w(TAG, "réglage indisponible : $i", e)
+                }
+            }
+        }
+    }
+
     @JvmStatic
     fun workDone(kind: String, title: String, text: String, ok: Boolean) =
         WorkService.done(ctx, kind, title, text, ok)

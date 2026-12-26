@@ -37,7 +37,8 @@ class WorkService : Service() {
 
         /** Un travail avance (frac de 0 à 1, ou négatif si on ne sait pas). */
         fun progress(ctx: Context, kind: String, title: String, text: String, frac: Double) {
-            synchronized(lock) { jobs[kind] = Job(title, text, frac) }
+            val first = synchronized(lock) { val f = kind !in jobs; jobs[kind] = Job(title, text, frac); f }
+            if (first) mark(ctx)
             val s = running
             if (s != null) {
                 s.refresh()
@@ -58,9 +59,20 @@ class WorkService : Service() {
         /** Un travail est fini (ok), a échoué ou a été annulé (texte vide : rien à dire). */
         fun done(ctx: Context, kind: String, title: String, text: String, ok: Boolean) {
             val empty = synchronized(lock) { jobs.remove(kind); jobs.isEmpty() }
+            mark(ctx)
             if (text.isNotEmpty() && !Host.visible) notifyDone(ctx, kind, title, text, ok)
             val s = running ?: return
             if (empty) s.finish() else s.refresh()
+        }
+
+        /**
+         * Note les travaux en cours (fichier de préférences) : si le processus est tué pendant un
+         * travail, Clap le voit au lancement suivant et explique pourquoi (Host.backgroundStatus).
+         */
+        private fun mark(ctx: Context) {
+            val titles = synchronized(lock) { jobs.values.joinToString(", ") { it.title } }
+            ctx.getSharedPreferences("travaux", Context.MODE_PRIVATE).edit()
+                .putString("en_cours", titles).putLong("depuis", System.currentTimeMillis()).commit()
         }
 
         private fun channels(ctx: Context) {

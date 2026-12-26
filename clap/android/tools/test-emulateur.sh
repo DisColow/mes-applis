@@ -23,12 +23,29 @@ adb shell am start -W -n $PKG/.MainActivity --es selftest /sdcard/Download/clap-
     sleep 1
   done ) &
 NOTIF_PID=$!
+# Pendant le test « arrière-plan » : Accueil, écran éteint, veille profonde forcée (Doze).
+( for i in $(seq 1 1500); do
+    if adb logcat -d -s python.stdout:I | grep -q "CLAP ARRIERE PLAN DEBUT"; then
+      adb shell input keyevent KEYCODE_HOME; sleep 2
+      adb shell input keyevent KEYCODE_SLEEP; sleep 2
+      adb shell dumpsys battery unplug
+      adb shell dumpsys deviceidle force-idle
+      echo "--- Clap en arrière-plan, écran éteint, veille forcée"
+      break
+    fi
+    sleep 1
+  done ) &
+BG_PID=$!
 ok=0
-for i in $(seq 1 240); do   # 20 minutes au plus
+for i in $(seq 1 360); do   # 30 minutes au plus
   sleep 5
   if adb logcat -d -s ClapTest:I | grep -q "FIN code="; then ok=1; break; fi
 done
-kill $NOTIF_PID 2>/dev/null
+kill $NOTIF_PID $BG_PID 2>/dev/null
+adb shell dumpsys deviceidle unforce; adb shell dumpsys battery reset
+adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
+echo "--- Arrêts de processus par Android pendant le test"
+adb logcat -d | grep -iE "phantom|excessive cpu|Killing [0-9]+:fr\.mesapplis|fr\.mesapplis.*(died|has died)|lowmemorykiller|freez" | grep -v uiautomator | tail -30
 adb shell cmd statusbar collapse   # le volet ne doit pas rester ouvert pour la suite
 adb shell run-as $PKG cat files/selftest.json > "$OUT/selftest.json" 2>/dev/null
 cat "$OUT/selftest.json"

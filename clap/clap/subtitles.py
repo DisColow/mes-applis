@@ -420,7 +420,7 @@ class Transcriber:
             if self._cancel:
                 raise SubtitleError("Annulé.")
             if r.returncode != 0 or not wav.exists():
-                raise SubtitleError("Impossible d'extraire le son : "
+                raise SubtitleError(tools.killed_message("FFmpeg", r.returncode) or "Impossible d'extraire le son : "
                                     + r.stderr.decode("utf-8", "replace").strip()[-300:])
             # 2. Whisper. Chemins relatifs (sans accents) : whisper-cli lit mal les chemins
             #    Windows contenant des caractères non ASCII (nom d'utilisateur accentué…).
@@ -438,6 +438,8 @@ class Transcriber:
             self.info = {"threads": threads, "vad": use_vad, "model": model_path(model).name}
             proc, tail = self._whisper(cmd + vad if use_vad else cmd)
             res = wd / "resultat.json"
+            if not self._cancel and tools.killed_message("Whisper", proc.returncode):
+                raise SubtitleError(tools.killed_message("Whisper", proc.returncode))
             if use_vad and (proc.returncode != 0 or not res.exists()) and not self._cancel:
                 # Détecteur de voix en panne : on recommence en écoutant tout.
                 self.info["vad"] = False
@@ -445,7 +447,8 @@ class Transcriber:
             if self._cancel:
                 raise SubtitleError("Annulé.")
             if proc.returncode != 0 or not res.exists():
-                raise SubtitleError("Whisper a échoué : " + " ".join(tail[-3:]))
+                raise SubtitleError(tools.killed_message("Whisper", proc.returncode)
+                                    or "Whisper a échoué : " + " ".join(tail[-3:]))
             data = json.loads(res.read_text(encoding="utf-8", errors="replace"))
             words = parse_words(data)
             lang = (data.get("result") or {}).get("language", language)

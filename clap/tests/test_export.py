@@ -263,3 +263,9 @@ def test_pas_de_lavfi():
     from pathlib import Path
     for f in Path(export.__file__).parent.glob("*.py"):
         assert '"-f", "lavfi"' not in f.read_text(encoding="utf-8"), f.name
+
+
+def test_message_processus_tue():
+    from clap import tools
+    assert tools.killed_message("FFmpeg", 0) is None and tools.killed_message("FFmpeg", 1) is None
+    assert "signal 9" in tools.killed_message("FFmpeg", -9)

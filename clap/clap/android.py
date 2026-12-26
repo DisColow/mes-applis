@@ -269,12 +269,65 @@ def selftest(input_dir: str, files_dir: str, native_dir: str) -> int:
         return {"demarre": demarre, "arrete": arrete, "ok": demarre and arrete}
     check("travaux", travaux)
 
+    def arriere_plan():
+        """Long export et longue transcription pendant que Clap est en arrière-plan, écran éteint
+        et téléphone en veille profonde (la CI appuie sur Accueil, éteint l'écran et force la veille
+        dès qu'elle voit « CLAP ARRIERE PLAN DEBUT »)."""
+        a = AndroidApi()
+        seen: list = []
+        orig = _work.update
+
+        def spy(event, data):
+            seen.append((event, data.get("state")))
+            orig(event, data)
+        _work.update = spy
+        try:
+            fd = Path(files_dir)
+            vid, wav = fd / "selftest-long.mp4", fd / "selftest-long.wav"
+            mk = tools.run([tools.ffmpeg(), "-v", "error", "-y", "-filter_complex",
+                            "testsrc2=s=1280x720:r=30:d=120[v];sine=f=330:d=120:r=48000[a]",
+                            "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "ultrafast",
+                            "-c:a", "aac", str(vid)], timeout=600)
+            mk2 = tools.run([tools.ffmpeg(), "-v", "error", "-y", "-stream_loop", "17", "-i",
+                             str(src / "parole.wav"), "-ar", "16000", "-ac", "1", str(wav)], timeout=120)
+            if mk.returncode or mk2.returncode:
+                return {"ok": False, "message": "fichiers de test impossibles à créer"}
+            pv, pa = project.empty(), project.empty()
+            pv["media"] = [media.probe(str(vid))]
+            pv["clips"] = [{"id": "1", "media": pv["media"][0]["id"], "in": 0, "out": 120}]
+            pv["cam"] = {"on": True}
+            pa["media"] = [media.probe(str(wav))]
+            pa["music"] = [{"id": "m", "media": pa["media"][0]["id"], "start": 0}]
+            print("CLAP ARRIERE PLAN DEBUT", flush=True)
+            time.sleep(8)  # le temps pour la CI de mettre Clap en arrière-plan
+            t0 = time.time()
+            r1 = a.export_start(pv, str(fd / "selftest-arriere-plan.mp4"), {"quality": "normale", "resolution": "1080"})
+            r2 = a.subtitles_start(pa, "tiny", "fr", True)
+            if not (r1.get("ok") and r2.get("ok")):
+                return {"ok": False, "export": r1, "sous_titres": r2}
+            service = False
+            fin: dict = {}
+            while len(fin) < 2 and time.time() - t0 < 900:
+                time.sleep(2)
+                service = service or bool(host().workActive())
+                for ev, st in seen:
+                    if ev in ("export", "subs") and st in ("done", "error", "cancelled") and ev not in fin:
+                        fin[ev] = (st, round(time.time() - t0, 1))
+            print("CLAP ARRIERE PLAN FIN", flush=True)
+            ok = fin.get("export", ("",))[0] == "done" and fin.get("subs", ("",))[0] == "done"
+            return {"ok": ok and service, "service_vu": service, "fin": fin,
+                    "evenements": len(seen)}
+        finally:
+            _work.update = orig
+    check("arriere_plan", arriere_plan)
+
     def voix_en_ligne():  # facultatif : dépend du réseau de l'émulateur
         d = fun.synthesize("Bonjour, ceci est un essai.", "henri", Path(files_dir) / "selftest-voix.wav")
         return {"duree": d, "ok": d > 0.5}
     check("voix_en_ligne", voix_en_ligne)
 
-    res["ok"] = all(isinstance(res.get(k), dict) and res[k].get("ok") for k in ("outils", "visages", "camescope_et_musiques", "detourage", "sous_titres", "travaux"))
+    res["ok"] = all(isinstance(res.get(k), dict) and res[k].get("ok") for k in ("outils", "visages", "camescope_et_musiques", "detourage", "sous_titres", "travaux",
+                                    "arriere_plan"))
     out.write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
     return 0 if res["ok"] else 1
 
@@ -458,6 +511,14 @@ def _make_api_class():
 
         def open_file(self, path: str) -> None:
             host().openFile(path)
+
+        def background_status(self) -> dict:
+            """Travail interrompu au dernier lancement (et pourquoi), réglages d'arrière-plan."""
+            import json as _json
+            return _json.loads(str(host().backgroundStatus()))
+
+        def background_settings(self) -> None:
+            host().openBackgroundSettings()
 
         def install_ffmpeg(self) -> bool:
             return True

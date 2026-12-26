@@ -2179,6 +2179,15 @@ function renderProjectInfo(box) {
   fmtField.style.marginTop = "12px";
   box.appendChild(fmtField);
   box.appendChild(el("p", "help", "Astuce : sélectionne une vidéo ou une photo pour donner au montage exactement sa taille."));
+  if (S.android) {
+    const bg = field("Travail en arrière-plan", btn("🔋 Réglages du téléphone…", () => api.background_settings(),
+      "Laisser Clap travailler quand il n'est pas à l'écran"));
+    bg.style.marginTop = "12px";
+    box.appendChild(bg);
+    box.appendChild(el("p", "help", "Si un export ou des sous-titres s'arrêtent quand tu quittes Clap : autorise Clap "
+      + "à ignorer l'optimisation de la batterie et, chez Xiaomi, Huawei, Oppo ou Vivo, son « démarrage automatique ». "
+      + "Évite aussi de fermer Clap depuis les applis récentes (sur Xiaomi, verrouille-le : appui long → 🔒)."));
+  }
   box.appendChild(el("div", "help", `
     <p style="margin-top:16px"><b>En 3 étapes</b></p>
     <ul>
@@ -2629,8 +2638,18 @@ window.clapBack = () => {
   }
   return closeSheets();
 };
+async function checkBackground() {
+  let st;
+  try { st = await api.background_status(); } catch (e) { return; }
+  if (!st || !st.interrompu) return;
+  const why = st.raison ? `\nRaison donnée par Android : ${st.raison}.` : "";
+  const fix = st.batterie_libre ? "Autorise aussi son démarrage automatique (Xiaomi, Huawei, Oppo, Vivo…) et ne le ferme pas depuis les applis récentes."
+    : "Le téléphone limite Clap pour économiser la batterie.";
+  if (confirm(`Le téléphone a fermé Clap pendant : ${st.interrompu}.${why}\n\n${fix}\n\nOuvrir les réglages du téléphone pour Clap ?`)) api.background_settings();
+}
 function setupAndroid() {
   document.body.classList.add("android");
+  setTimeout(checkBackground, 1500);
   if (document.fonts) document.fonts.load('700 20px "Clap Texte"').then(() => { renderTexts(); }).catch(() => {});
   // Textes : « ordinateur » → « téléphone », emplacement d'export automatique.
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
