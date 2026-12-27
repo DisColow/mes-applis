@@ -46,13 +46,14 @@ La seule autorisation est la vibration.
 - **ROULADE** : esquiver dans la direction du manche (voir plus bas). Le bouton compte les secondes avant la suivante.
 - **SPRINT** : courir 75 % plus vite. En vol, il devient **TURBO** : près de 400 km/h. Un appui l'enclenche, un autre le coupe ; il se coupe
   aussi après une seconde à l'arrêt. Préparer un coup chargé fait ralentir.
+  Courir ne casse rien. En sprint, une **aura** apparaît devant lui : tant qu'elle est là, il emporte caisses, clôtures et lampadaires.
 
 - **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, armes, équipement).
 - **PLANCHE**, à droite sous la pause : monter sur la planche volante, partout et à tout moment, même en chute ou en vol. **RANGER** pour en descendre.
 
-| Le sprint | Le turbo |
-|---|---|
-| ![Sprint](docs/sprint.png) | ![Turbo](docs/turbo.png) |
+| Le sprint et son aura | L'aura dorée, qui perce les murs | Le turbo |
+|---|---|---|
+| ![Sprint](docs/sprint.png) | ![Aura dorée](docs/aura-doree.png) | ![Turbo](docs/turbo.png) |
 
 Sur ordinateur : flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
 haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
@@ -366,7 +367,7 @@ Elles s'apprennent toutes seules avec les niveaux et ne se rechargent pas. La fi
 | 3 | **Double saut** | SAUT une seconde fois en l'air : deux fois plus haut, et on peut changer de direction |
 | 9 | **Vol plané** | garder SAUT appuyé : il file à plat ventre, 5 m parcourus pour 1 m perdu. Au niveau 32, moitié plus vite et deux fois plus loin |
 | 20 | **Plongeon** | CASSER en l'air : jusqu'à 3 fois plus de dégâts et presque 2 fois plus large, à partir de 15 m de haut. Le sol se fissure |
-| 26 | **Tête dure** | après 0,7 s de course à fond, il traverse les murs sans ralentir, si sa puissance suffit pour la matière (voir « Faucher ») |
+| 26 | **Tête dure** | en SPRINT, l'aura devient dorée : il traverse aussi les murs, si sa puissance suffit pour la matière (voir « Faucher ») |
 
 Les trois dernières, au 52, 55 et 58, sont décrites dans « La démesure ». Une fois qu'il sait voler, garder SAUT
 appuyé remplace le vol plané.
@@ -482,7 +483,7 @@ partent toutes seules, et au niveau 50 il ne dure que quelques secondes.
 Le bouton **Armée géante** du menu met le héros, au niveau 60, face à toute l'armée de NORMA dans la
 Grande Plaine : 20 régiments de 120 employés, chacun derrière l'étendard de son service, et 6 chars.
 
-- Un coup chargé en envoie des centaines ; courir dans les rangs, à pied ou sur la planche, suffit aussi.
+- Un coup chargé en envoie des centaines ; sprinter dans les rangs, ou les traverser sur la planche, suffit aussi.
 - Un régiment réduit à moins d'un tiers s'enfuit.
 - Le sol de la plaine s'arrache, route comprise. Les trous restent jusqu'à la fin de la partie.
 - L'effectif suit le réglage des débris : 1 440, 2 400 ou 3 600 employés.
@@ -623,6 +624,7 @@ godot --headless --path . --fixed-fps 60 -- demesure       # vol, météorite, b
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-demesure  # leurs images
 godot --headless --path . --fixed-fps 90 -- regularite     # l'image avance sans à-coups en vol
 godot --path . --resolution 1280x720 --fixed-fps 60 -- mesure-vol         # ce que l'écran dessine selon l'altitude
+godot --headless --path . --fixed-fps 60 -- aura           # seul le sprint casse le décor
 godot --headless --path . --fixed-fps 60 -- turbo          # sprint au sol, turbo en vol
 godot --headless --path . --fixed-fps 60 -- planche-partout # la planche se sort partout
 godot --headless --path . --fixed-fps 60 -- objets         # voitures, caisses et mobilier perdent leurs pièces

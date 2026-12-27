@@ -25,6 +25,7 @@ extends Node
 ##   regularite  vérifie que l'image avance sans à-coups en vol (avec --fixed-fps 90) ;
 ##   turbo     vérifie le sprint au sol et le turbo en vol ;
 ##   planche-partout  sort et range la planche partout dans une partie normale ;
+##   aura      vérifie que seul le sprint casse le décor ;
 ##   captures-turbo  refait leurs images ;
 ##   mesure-vol  compte ce que l'écran dessine selon l'altitude (il faut un écran) ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
@@ -104,6 +105,7 @@ func _ready() -> void:
 		"regularite": await regularite()
 		"turbo": await turbo()
 		"planche-partout": await planche_partout()
+		"aura": await aura()
 		"captures-turbo": await captures_turbo()
 		"mesure-vol": await mesure_vol()
 		"captures-demesure": await captures_demesure()
@@ -1172,13 +1174,16 @@ func acrobaties() -> void:
 		await _au_sol()
 	await images(3)
 	verifie(force[0] < 1.05 and force[1] > 1.6 and force[1] < 2.2 and force[2] == 3.0, "plongeon : x%.1f, x%.1f, x%.1f" % force)
-	# Tête dure : il traverse une maison en brique lancé, mais pas une tour en béton, ni au pas.
-	for essai: Array in [[9, 26, 1.0, true, "la brique cède"], [8, 26, 0.5, false, "au pas, il s'arrête"], [17, 26, 1.0, false, "le béton tient"], [10, 25, 1.0, false, "pas avant le niveau 26"]]:
+	# Tête dure : en sprint, il traverse une maison en brique, mais pas une tour en béton. En courant, il ne casse rien.
+	for essai: Array in [[9, 26, true, true, "la brique cède au sprint"], [8, 60, false, false, "en courant, il s'arrête"], [17, 26, true, false, "le béton tient"], [10, 25, true, false, "pas avant le niveau 26"]]:
 		b = m.batiments[essai[0]]
 		await _pose_heros(b.position + Vector3(0.8, 0.1, b.taille.z * 0.8 + 9.0), Vector3.FORWARD, essai[1])
 		var avant := b.restants
-		h.entree = Vector2(0, -essai[2])
-		await images(170)
+		h.entree = Vector2(0, -1)
+		if essai[2]:
+			h.bascule_turbo()
+		await images(150)
+		h.turbo = false
 		h.entree = Vector2.ZERO
 		var passe: bool = b.restants < avant and h.position.z < b.position.z - 3.0
 		verifie(passe == essai[3], "tête dure, %s (%d blocs, z %.1f)" % [essai[4], avant - b.restants, h.position.z - b.position.z])
@@ -1234,6 +1239,7 @@ func captures_acrobaties() -> void:
 	m.camera.lacet = 0.6
 	await images(100)
 	h.entree = Vector2(0, -1).rotated(0.6)
+	h.bascule_turbo()
 	for k in 150:
 		await images(1)
 		if b.restants < b.total:
@@ -1867,6 +1873,51 @@ func planche_partout() -> void:
 		verifie(not h.planche.active and h.is_on_floor(), "%s : et il en redescend" % cas)
 
 
+## Seul le sprint casse le décor, et l'aura le dit.
+func aura() -> void:
+	var m := monde()
+	var h := m.heros
+	_calme()
+	m.camera.lacet = 0.0
+	for o: Objet in m.objets.duplicate():
+		m.objets.erase(o)
+		o.queue_free()
+	var casses: Array[int] = []
+	for sprinte: bool in [false, true]:
+		var poses: Array[Objet] = []
+		for k in 5:
+			poses.append(m._objet("caisse", 0.0, 2.0 - k * 4.0, 0.0))
+		await _pose_heros(au_sol(0, 16), Vector3.FORWARD, 1)
+		h.entree = Vector2(0, -1)
+		if sprinte:
+			h.bascule_turbo()
+		var vue := 0
+		for i in 270 if not sprinte else 150:
+			await images(1)
+			vue += int(h.aura.visible)
+		h.entree = Vector2.ZERO
+		h.turbo = false
+		var n := 0
+		for o in poses:
+			if not is_instance_valid(o) or o._parti:
+				n += 1
+			else:
+				m.objets.erase(o)
+				o.queue_free()
+		casses.append(n)
+		verifie(h.position.z < -14.0, "il a parcouru toute la rangée (z %.1f)" % h.position.z)
+		verifie((vue > 60) == sprinte, "aura %s (%d images)" % ["visible en sprint" if sprinte else "absente en courant", vue])
+	verifie(casses[0] == 0, "en courant, aucune caisse cassée (%d)" % casses[0])
+	verifie(casses[1] == 5, "en sprint, les cinq caisses volent (%d)" % casses[1])
+	await _pose_heros(au_sol(0, 16), Vector3.FORWARD, 1)
+	h.entree = Vector2(0, -1)
+	h.bascule_turbo()
+	await images(60)
+	h.entree = Vector2.ZERO
+	await images(30)
+	verifie(not h.aura.active, "à l'arrêt, l'aura s'éteint")
+
+
 func captures_turbo() -> void:
 	RenderingServer.render_loop_enabled = false
 	principal.interface._lance(1)
@@ -1882,6 +1933,24 @@ func captures_turbo() -> void:
 	h.bascule_turbo()
 	await images(75)
 	await photo("sprint")
+	h.entree = Vector2.ZERO
+	await images(90)
+	await place(4, 40, Vector3.FORWARD, 30)
+	h.carrure.points = 0
+	_repartis(9, 9, 9)
+	var bm := m.batiments[7]
+	h.position = bm.position + Vector3(0.8, 0.1, bm.taille.z * 0.8 + 12.0)
+	h.tourne_vers(Vector3.FORWARD)
+	m.camera._sans_toucher = -99.0
+	m.camera.lacet = 0.9
+	await images(200)
+	h.entree = Vector2(0, -1).rotated(0.9)
+	h.bascule_turbo()
+	for k in 150:
+		await images(1)
+		if h.position.z < bm.position.z + bm.taille.z * 0.8 + 4.5:
+			break
+	await photo("aura-doree")
 	await place(20, -20, Vector3.FORWARD, 60)
 	h.carrure.points = 0
 	_repartis(20, 20, 19)
@@ -3287,6 +3356,7 @@ func armee() -> void:
 		var u := (but - Vector2(h.position.x, h.position.z)).normalized()
 		m.camera.lacet = 0.0
 		h.entree = u if mieux < 1e8 else Vector2.ZERO
+		h.turbo = true
 		h.bouton_frappe = i % 200 < 70 or i % 26 < 5
 		if i % 240 == 0:
 			for p in 4:

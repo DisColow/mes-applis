@@ -8,20 +8,18 @@ const NIVEAUX := [3, 9, 20, 26, 52, 55, 58]
 const NIVEAU_FUSEE := 32  ## Vol plané plus rapide.
 const NOMS := ["Double saut", "Vol plané", "Plongeon", "Tête dure", "Vol, le vrai", "Déménagement", "Météorite"]
 const EFFETS := ["SAUT une deuxième fois, en l'air", "Garde SAUT appuyé en l'air pour planer",
-	"CASSER en l'air : plus il tombe de haut, plus ça casse", "Lancé à fond, il traverse les murs sans ralentir",
+	"CASSER en l'air : plus il tombe de haut, plus ça casse", "En SPRINT, son aura devient dorée : il traverse aussi les murs",
 	"Garde SAUT en l'air : il vole, et monte tant que tu appuies", "SOULEVER près d'un bâtiment, puis JETER", "PIQUER de très haut : plus il tombe de haut, plus le cratère est grand"]
 const REPLIQUES := ["Sauter sur l'air. Facile.", "Moi oiseau. Gros oiseau.", "Tomber exprès. Malin.", "Porte ? Mur pareil.",
 	"Tomber, mais vers le haut.", "Maison pas lourde. Locataires oui.", "Moi être la météo."]
 
 const APPUI_VOL := 0.16  ## SAUT tenu depuis ce temps-là : il veut planer.
-const ELAN_TETE := 0.7  ## Temps de course à fond avant de traverser les murs.
 
 var h: Heros
 var sauts := 0  ## Sauts en l'air encore possibles.
 var plane := false
 var _tenu := 0.0
 var _salto := -1.0
-var _lancee := 0.0
 var _mot := 0.0
 var _vol := Vector3.ZERO  ## Vitesse à plat pendant le vol plané.
 
@@ -33,7 +31,6 @@ func sait(a: int) -> bool:
 func arrete() -> void:
 	plane = false
 	_salto = -1.0
-	_lancee = 0.0
 
 
 func _direction() -> Vector3:
@@ -72,7 +69,6 @@ func avance(dt: float, libre: bool) -> void:
 		sauts = 1
 	var occupe := not libre or h._pouvoir >= 0 or h._roule >= 0.0 or h._ecrase or h._bouscule > 0.0 or h._arrachage > 0.0
 	_plane(dt, occupe)
-	_fonce(dt, occupe)
 
 
 ## Façon chauve-souris obèse : il file droit devant et descend à peine.
@@ -95,23 +91,14 @@ func _plane(dt: float, occupe: bool) -> void:
 	h.velocity.y = move_toward(h.velocity.y, -1.7 if fusee else -2.3, dt * 60.0)
 
 
-## Lancé depuis un moment, il ouvre un trou dans le mur juste avant de le toucher.
-func _fonce(dt: float, occupe: bool) -> void:
-	var vite := Vector2(h.velocity.x, h.velocity.z).length()
-	if occupe or not h.is_on_floor() or h.charge > 0.0 or h.porte or not sait(A.TETE) or h.entree.length() < 0.85 or vite < 6.0:
-		_lancee = maxf(0.0, _lancee - dt * 4.0)
-		return
-	_lancee += dt
-	if _lancee < ELAN_TETE:
-		return
-	var d := Vector3(h.velocity.x, 0, h.velocity.z).normalized()
+## En sprint, il ouvre un trou dans le mur juste avant de le toucher (voir Aura).
+func enfonce(d: Vector3, vite: float) -> void:
 	var devant := h.position + d * (1.1 + vite * 0.05) + Vector3.UP * 0.8
 	for b in h.monde.batiments:
 		if b.restants == 0 or not b.boite_englobante().has_point(devant):
 			continue
 		for cote: float in [0.0, 0.6, -0.6]:  # Les épaules aussi : une porte est trop étroite pour lui.
-			var p := devant + d.cross(Vector3.UP) * cote
-			var i := b.bloc_a(p)
+			var i := b.bloc_a(devant + d.cross(Vector3.UP) * cote)
 			if i >= 0 and h.force(h.monde.niveau) >= int(Puissance.FORCES[b.mats[i]]):
 				_perce(b, devant, d)
 				return

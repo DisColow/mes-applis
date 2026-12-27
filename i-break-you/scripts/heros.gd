@@ -30,6 +30,7 @@ var acro := Acrobaties.new()
 var grimpe := Grimpe.new()
 var envol := Envol.new()
 var fardeau := Fardeau.new()
+var aura := Aura.new()
 var automate: Automate  ## Le corps articulé, dessiné à la place de l'ancien selon le réglage.
 var _depart_chute := 0.0  ## Hauteur d'où il a commencé à s'écraser.
 var vie := VIE_MAX
@@ -166,6 +167,8 @@ func _ready() -> void:
 	grimpe.h = self
 	envol.h = self
 	fardeau.h = self
+	aura.h = self
+	add_child(aura)
 	grimpe._dos.position = Vector3(-0.35, 1.35, 0.6)
 	grimpe._dos.rotation = Vector3(0, 0, 0.55)
 	_corps.add_child(grimpe._dos)
@@ -628,6 +631,7 @@ func _physics_process(dt: float) -> void:
 		vie = minf(VIE_MAX, vie + dt * 15.0)
 	var libre := not fige and sieste <= 0.0
 	_tient_turbo(dt)
+	aura.avance(dt)
 	if planche.active:
 		if _bouscule > 0.0:
 			_bouscule -= dt
