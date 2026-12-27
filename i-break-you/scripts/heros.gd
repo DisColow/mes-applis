@@ -857,7 +857,9 @@ func _atterrit(n: int) -> void:
 	var fort := plongeon()
 	if monde.frappe_zone(position + Vector3.UP * 0.6, r, degats(n) * 1.3 * fort, Vector3.UP * (Puissance.impulsion(n) * carrure.elan()) * 0.7) > 0:
 		_recharge(1.0)
-	monde.destruction.poussiere(position + Vector3.UP * 0.3, r * 0.8, Color(0.85, 0.78, 0.62))
+	for k in 6:  # En anneau : au milieu, on doit voir le héros planté dans le sol.
+		var d := Vector3.FORWARD.rotated(Vector3.UP, (k + 0.5) * TAU / 6)
+		monde.destruction.poussiere(position + d * maxf(r * 0.8, 2.6) + Vector3.UP * 0.2, r * 0.3, Color(0.85, 0.78, 0.62))
 	monde.secousse(position, 0.15 + 0.05 * cran + 0.3 * (fort - 1.0))
 	Jeu.son("boum", -8.0 + cran + 3.0 * (fort - 1.0), 1.4 - 0.05 * cran - 0.15 * (fort - 1.0))
 	if fort > 1.4:  # Le sol se fissure autour de lui.
