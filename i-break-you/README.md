@@ -166,10 +166,10 @@ La puissance vient du niveau et des points mis en Force ; la fiche du héros l'a
 
 | Matière | Puissance | Niveau sans point de Force | Niveau en mettant tout en Force |
 |---|---|---|---|
-| Bois | 22 | 8 | 5 |
-| Brique | 60 | 23 | 16 |
-| Béton | 200 | 40 | 30 |
-| Acier | 500 | 49 | 42 |
+| Bois | 22 | 9 | 4 |
+| Brique | 60 | 25 | 14 |
+| Béton | 200 | 42 | 26 |
+| Acier | 500 | 50 | 40 |
 
 Contre les employés, il balaie tout ce qui est devant sur environ 140°, en faisant un peu moins mal que le coup vertical.
 
@@ -347,9 +347,11 @@ partie ; on peut aussi les garder pour plus tard et les placer dans la fiche, o�
 
 | Caractéristique | À 25 points | Sur le corps |
 |---|---|---|
-| **Force** | dégâts doublés, coups plus larges | bras et poings énormes |
-| **Résistance** | perd trois fois moins de vie | torse énorme |
-| **Vitesse** | court 54 % plus vite, tape 45 % plus vite, saute un peu plus haut | cuisses absurdes |
+| **Force** | dégâts triplés, coups 30 % plus larges, ce qu'il frappe part plus loin | bras et poings énormes |
+| **Résistance** | perd 4,5 fois moins de vie, récupère plus vite, se laisse moins bousculer, barre de vie plus longue | torse énorme |
+| **Vitesse** | court 85 % plus vite, tape et charge 80 % plus vite, saute plus haut, roulade rechargée plus vite | cuisses absurdes |
+
+Chaque point compte autant que le premier. Les cartes et la fiche affichent l'effet en chiffres.
 
 | Tout en cuisses | Un peu de tout |
 |---|---|
@@ -369,28 +371,64 @@ place est libre ; sinon il attend dans la fiche. Le mode Cataclysme les donne to
 | Cuve | Tamanorme démonté | les pouvoirs se rechargent deux fois plus vite |
 | Palmes | un défi de planche terminé | court 15 % plus vite |
 
-### Les compétences passives
+### L'arbre de compétences
 
-Elles s'apprennent toutes seules avec les niveaux et ne se rechargent pas. La fiche du héros les liste (bouton
-**Compétences**), et le bouton SAUT change de nom en l'air pour dire ce qu'il va faire.
+Rien ne s'apprend tout seul. Chaque niveau donne un **point de compétence**, en plus du point de muscle, à dépenser dans
+l'arbre : bouton bleu sous le médaillon du niveau, qui apparaît quand une compétence est à portée, ou bouton
+**Compétences** de la fiche. Une compétence demande un niveau, un prix et parfois celle d'avant. Au niveau 60, on a de
+quoi tout apprendre : ce qui se choisit, c'est l'ordre. Les modes qui commencent tout en haut donnent tout d'office.
 
-| Niveau | Compétence | Effet |
-|---|---|---|
-| 3 | **Double saut** | SAUT une seconde fois en l'air : deux fois plus haut, et on peut changer de direction |
-| 9 | **Vol plané** | garder SAUT appuyé : il file à plat ventre, 5 m parcourus pour 1 m perdu. Au niveau 32, moitié plus vite et deux fois plus loin |
-| 20 | **Plongeon** | CASSER en l'air : jusqu'à 3 fois plus de dégâts et presque 2 fois plus large, à partir de 15 m de haut. Le sol se fissure |
-| 26 | **Tête dure** | en SPRINT, l'aura devient dorée : il traverse aussi les murs, si sa puissance suffit pour la matière (voir « Faucher ») |
+![L'arbre de compétences](docs/arbre.png)
 
-Les trois dernières, au 52, 55 et 58, sont décrites dans « La démesure ». Une fois qu'il sait voler, garder SAUT
-appuyé remplace le vol plané.
+| Le bouton dans le jeu | Une compétence apprise |
+|---|---|
+| ![Le bouton](docs/arbre-bouton.png) | ![Appris](docs/arbre-appris.png) |
+
+**Destruction**
+
+| Compétence | Niveau | Points | Après | Effet |
+|---|---|---|---|---|
+| **Rot tonitruant** | 3 | 1 |  | Pouvoir : un souffle qui renverse tout devant lui. |
+| **Gros élan** | 4 | 1 |  | Les coups chargés se préparent 40 % plus vite. |
+| **Plongeon** | 10 | 2 | Gros élan | CASSER en l'air : plus il tombe de haut, plus ça casse. |
+| **Coup de boule** | 12 | 2 | Rot tonitruant | Pouvoir : il fonce tête la première à travers ce qui se présente. |
+| **Onde de choc** | 18 | 4 | Gros élan | Ses coups continuent tout seuls droit devant, sur deux pas de plus. |
+| **Tête dure** | 20 | 3 | Coup de boule | En SPRINT, son aura devient dorée : il traverse aussi les murs. |
+| **Toupie** | 22 | 3 | Coup de boule | Pouvoir : il tourne, et tout ce qui est autour s'en va. |
+| **Plat du ventre** | 32 | 5 | Toupie | Pouvoir : il saute très haut et s'écrase sur le quartier. |
+
+**Mouvement**
+
+| Compétence | Niveau | Points | Après | Effet |
+|---|---|---|---|---|
+| **Double saut** | 2 | 1 |  | SAUT une deuxième fois, en l'air. |
+| **Roulade éclair** | 5 | 2 |  | La roulade se recharge deux fois plus vite. |
+| **Vol plané** | 7 | 2 | Double saut | Garde SAUT appuyé en l'air pour planer. |
+| **Grande roulade** | 14 | 2 | Roulade éclair | Il roule 40 % plus loin, intouchable jusqu'au bout. |
+| **Triple saut** | 16 | 4 | Double saut | Encore un saut de plus en l'air. |
+| **Sprint fulgurant** | 24 | 4 | Grande roulade | Le sprint va encore un quart plus vite. |
+| **Vol plané fusée** | 26 | 4 | Vol plané | Il plane moitié plus vite et deux fois plus loin. |
+
+**Cataclysme**
+
+| Compétence | Niveau | Points | Après | Effet |
+|---|---|---|---|---|
+| **Vol, le vrai** | 52 | 1 |  | Garde SAUT en l'air : il vole, et monte tant que tu appuies. |
+| **Turbo max** | 53 | 4 | Vol, le vrai | Le turbo passe de 400 à 550 km/h. |
+| **Déménagement** | 55 | 1 | Vol, le vrai | SOULEVER près d'un bâtiment, puis JETER. |
+| **Livraison express** | 56 | 4 | Déménagement | Les bâtiments jetés vont plus loin et font plus de dégâts. |
+| **Météorite** | 58 | 1 | Vol, le vrai | PIQUER de très haut : plus il tombe de haut, plus le cratère est grand. |
+| **Comète** | 59 | 5 | Météorite | Des cratères un quart plus grands. |
+
+Le détail des pouvoirs est plus bas, celui du Cataclysme dans « La démesure ». Une fois qu'il sait voler, garder SAUT
+appuyé remplace le vol plané. Le vol plané parcourt 5 m pour 1 m perdu. Le plongeon va jusqu'à 3 fois plus de dégâts,
+à partir de 15 m de haut. La tête dure ne perce que les matières à la portée de sa puissance (voir « Faucher »).
 
 Tomber de haut ne fait jamais mal.
 
 | Vol plané | Plongeon | Tête dure |
 |---|---|---|
 | ![Vol plané](docs/vol-plane.png) | ![Plongeon](docs/plongeon.png) | ![Tête dure](docs/tete-dure.png) |
-
-![La liste des compétences](docs/competences.png)
 
 ### Les pouvoirs
 
@@ -400,10 +438,10 @@ on le débloque. Pendant un pouvoir, le héros ne craint rien.
 
 | Pouvoir | Niveau | Recharge | Effet |
 |---|---|---|---|
-| **Rot tonitruant** | 5 | 6 | un cône de vent vert qui souffle tout devant lui |
-| **Coup de boule** | 17 | 8 | il fonce tête la première, à travers les murs |
-| **Toupie** | 28 | 11 | il tourne deux secondes, arme tendue, en se déplaçant |
-| **Plat du ventre** | 39 | 15 | il saute très haut et s'écrase ; au niveau 50, il laisse un cratère |
+| **Rot tonitruant** | 3 | 6 | un cône de vent vert qui souffle tout devant lui |
+| **Coup de boule** | 12 | 8 | il fonce tête la première, à travers les murs |
+| **Toupie** | 22 | 11 | il tourne deux secondes, arme tendue, en se déplaçant |
+| **Plat du ventre** | 32 | 15 | il saute très haut et s'écrase ; au niveau 50, il laisse un cratère |
 
 | Rot | Toupie | Plat du ventre |
 |---|---|---|
@@ -616,6 +654,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `epaves.gd` | les pièces arrachées, qui volent et rebondissent |
 | `explosions.gd` | caisses explosives, mèches et réactions en chaîne |
 | `acrobaties.gd` | compétences passives |
+| `competences.gd`, `arbre.gd` | l'arbre de compétences : contenu et règles, puis dessin |
 | `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
 | `balayage.gd` | trait de vitesse du coup horizontal |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
@@ -629,6 +668,7 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la m
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
 godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passives
+godot --headless --path . --fixed-fps 60 -- arbre          # arbre de compétences
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-acrobaties # leurs images
 godot --headless --path . --fixed-fps 60 -- chantier       # un robot grimpe partout et lance des bombes
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chantier  # leurs images

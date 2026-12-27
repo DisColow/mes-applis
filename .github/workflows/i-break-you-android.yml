@@ -55,6 +55,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- machine
       - name: Un robot joue la partie entière
         run: timeout 600 godot --headless --path . --fixed-fps 60 -- parcours
+      - name: Arbre de compétences
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- arbre
       - name: Muscles, armes et équipement
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- carrure
       - name: Abris et grosses attaques

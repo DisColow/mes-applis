@@ -1382,11 +1382,6 @@ func captures_acrobaties() -> void:
 	await photo("tete-dure")
 	h.entree = Vector2.ZERO
 	await images(60)
-	principal.interface.fiche()
-	await images(40)
-	principal.interface._popup_competences()
-	await images(50)
-	await photo("competences")
 
 
 ## Marche puis saute jusqu'à un point, avec un double saut si besoin. Vrai s'il y prend pied.
@@ -2159,11 +2154,6 @@ func captures_arbre() -> void:
 			b.pressed.emit()
 	await images(14)
 	await photo("arbre-appris")
-	ui._reprend()
-	await images(20)
-	ui.fiche()
-	await images(60)
-	await photo("fiche-stats")
 
 
 func captures_turbo() -> void:
@@ -2303,11 +2293,6 @@ func captures_demesure() -> void:
 	await images(80)
 	await photo("cratere")
 	await images(120)
-	principal.interface.fiche()
-	await images(40)
-	principal.interface._popup_competences()
-	await images(50)
-	await photo("competences")
 
 
 func captures_montagne() -> void:
