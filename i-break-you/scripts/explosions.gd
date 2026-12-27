@@ -39,7 +39,7 @@ func _physics_process(dt: float) -> void:
 		m.reste -= dt
 		var o: Objet = m.objet
 		var part: float = 1.0 - m.reste / m.delai
-		monde.zones.disque("caisse%d" % o.get_instance_id(), o.position, RAYON, Zones.DANGER, part)
+		monde.zones.disque("caisse%d" % o.get_instance_id(), o.position + Vector3.UP * 0.6, RAYON, Zones.DANGER, part)
 		o.get_child(0).scale = Vector3.ONE * (1.0 + 0.14 * absf(sin(part * part * 26.0)))
 		if m.reste <= 0.0:
 			pretes.append(m)

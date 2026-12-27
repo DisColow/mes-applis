@@ -39,8 +39,8 @@ func _noeud(p: Vector3) -> MeshInstance3D:
 
 
 ## p : la surface où elle est posée.
-func pose(p: Vector3) -> void:
-	places.append({"pos": p + Vector3.UP * 0.75, "noeud": _noeud(p + Vector3.UP * 0.75), "attente": 0.0})
+func pose(p: Vector3, sur_roche := false) -> void:
+	places.append({"roche": sur_roche, "pos": p + Vector3.UP * 0.75, "noeud": _noeud(p + Vector3.UP * 0.75), "attente": 0.0})
 
 
 func _porte(p: Vector3) -> bool:
@@ -59,7 +59,7 @@ func _physics_process(dt: float) -> void:
 		if n == null:
 			l.attente -= dt
 			if l.attente <= 0.0:
-				if _porte(l.pos):
+				if l.roche or _porte(l.pos):
 					l.noeud = _noeud(l.pos)
 					l.noeud.create_tween().tween_property(l.noeud, "scale", Vector3.ONE, 0.5).from(Vector3.ONE * 0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 				else:
@@ -69,7 +69,7 @@ func _physics_process(dt: float) -> void:
 		n.position.y = l.pos.y + 0.12 * sin(_temps * 3.0 + k)
 		if stock < MAX and not h.fige and (h.position + Vector3.UP * 0.9).distance_to(l.pos) < 1.9:
 			_ramasse(l)
-		elif (images + k) % 12 == 0 and not _porte(l.pos):
+		elif (images + k) % 12 == 0 and not l.roche and not _porte(l.pos):
 			places.remove_at(k)
 			_vol.append({"noeud": n, "vit": Vector3.UP * 2.0, "cle": "bombe%d" % n.get_instance_id()})
 	for k in range(_vol.size() - 1, -1, -1):

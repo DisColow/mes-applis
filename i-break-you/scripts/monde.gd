@@ -30,6 +30,8 @@ var zones := Zones.new()
 var explosions := Explosions.new()
 var bombes := Bombes.new()
 var structures: Array[Structure] = []
+var prises := Prises.new()
+var montagne := Montagne.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
 var herbes := Herbes.new()
@@ -83,6 +85,10 @@ func _ready() -> void:
 	add_child(explosions)
 	bombes.monde = self
 	add_child(bombes)
+	prises.monde = self
+	add_child(prises)
+	montagne.monde = self
+	add_child(montagne)
 	heros.monde = self
 	heros.fige = true
 	heros.position = Vector3(0, 0.1, 6)
@@ -141,7 +147,9 @@ func _terrain() -> void:
 		var dehors := maxf(absf(x) - BORD_X - 8.0, maxf(z - DEBUT_Z - 14.0, FOND_Z - 10.0 - z))
 		if dehors <= 0.0:
 			return 0.0
-		return (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
+		# Le vallon du mont Bobo, plat, avec ses propres rochers.
+		var vallon := Vector2(maxf(Montagne.X0 - x, x - Montagne.X1), maxf(z - Montagne.Z0, Montagne.Z1 - z)).max(Vector2.ZERO).length()
+		return smoothstep(0.0, 20.0, vallon) * (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
 	var g := Formes.new()
 	for i in 24:
 		for j in 40:
@@ -172,6 +180,7 @@ func _terrain() -> void:
 				g.triangle(p[t[0]], p[t[1]], p[t[2]], c.lightened(_rng.randf() * 0.09).darkened(_rng.randf() * 0.05) if m.y > 0.1 else c)
 	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.98, 0.83, 0.52))
 	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.5, 0.52, 0.62))
+	sol.route(-65.0, -3.5, Montagne.PASSAGE + 2.4, Montagne.PASSAGE - 2.4, 0.045, Color(0.98, 0.83, 0.52))
 	for z: float in [-104.0, -178.0, -201.0, -224.0]:
 		sol.route(-54.0, 54.0, z + 3.0, z - 3.0, 0.05, Color(0.53, 0.55, 0.65))
 	sol.route(3.5, 65.0, Plaine.PASSAGE + 3.6, Plaine.PASSAGE - 3.6, 0.05, Plaine.GOUDRON)
@@ -191,11 +200,26 @@ func _terrain() -> void:
 
 
 func hauteur(x: float, z: float) -> float:
-	return plaine.hauteur(x, z) if x > Plaine.X0 else sol.hauteur(x, z)
+	return plaine.hauteur(x, z) if x > Plaine.X0 else (sol.hauteur(x, z) if x > Montagne.X1 else 0.0)
+
+
+## Hauteur du sol sous un point. Au mont Bobo, il y a plusieurs étages les uns au-dessus des autres.
+func sol_sous(p: Vector3) -> float:
+	if p.x > Montagne.X1:
+		return hauteur(p.x, p.z)
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2, Vector3(p.x, -1, p.z), 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return 0.0 if r.is_empty() else r.position.y
 
 
 ## Ramène une position dans le monde : la carte du départ, plus la plaine à l'est.
 func borne(avant: Vector3, p: Vector3) -> Vector3:
+	if p.x < -BORD_X and p.z < Montagne.Z0 - 1.5 and p.z > Montagne.Z1 + 1.5:
+		p.x = maxf(p.x, Montagne.X0 + 0.6)
+		return p
+	if avant.x < -BORD_X - 1.0:  # Il longe le bord du vallon.
+		p.z = clampf(p.z, Montagne.Z1 + 1.51, Montagne.Z0 - 1.51)
+		return p
 	p.x = clampf(p.x, -BORD_X, Plaine.X1 - 12.0)
 	if p.x > BORD_X:
 		p.z = clampf(p.z, Plaine.Z1 + 12.0, Plaine.Z0 - 12.0)
@@ -313,7 +337,7 @@ func _construit() -> void:
 		var z := 8.0 - k * 3.3
 		var x := s * _rng.randf_range(42 if z < -66 else 22, 55)
 		var rot := _rng.randf() * TAU
-		if x < 0.0 or absf(z - Plaine.PASSAGE) > 7.0:  # Rien sur la route de la plaine.
+		if absf(z - Plaine.PASSAGE) > 7.0:  # Rien sur la route de la plaine, ni sur le chemin du mont Bobo.
 			_objet("sapin" if k % 3 else "arbre", x, z, rot)
 	for k in 16:
 		var s := -1.0 if k % 2 == 0 else 1.0
@@ -335,6 +359,7 @@ func _construit() -> void:
 	_pose_explosifs()
 	_peuple_plaine()
 	_pose_chantier()
+	montagne.meuble()
 	machine = Machine.new()
 	machine.monde = self
 	machine.position = Machine.CHEZ_LUI
@@ -568,6 +593,7 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 			n += armee.frappe(centre, rayon, impulsion)
 	for s: Structure in structures.duplicate():
 		n += s.frappe(centre, rayon, degats, impulsion)
+	n += montagne.frappe(centre, rayon, impulsion)
 	destruction.souffle(centre, rayon + 1.0, impulsion)
 	return n
 
@@ -600,6 +626,7 @@ func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, 
 		n += armee.frappe(c, r, impulsion)
 	for s: Structure in structures.duplicate():
 		n += s.frappe(c, r, degats, impulsion)
+	n += montagne.frappe(c, r, impulsion)
 	destruction.souffle(c, r + 1.0, impulsion)
 	return n
 
@@ -748,7 +775,7 @@ func _process(dt: float) -> void:
 
 
 func _envoie_renfort() -> void:
-	if heros.position.z > -60.0 or heros.position.x > BORD_X or machine.active:
+	if heros.position.z > -60.0 or absf(heros.position.x) > BORD_X or machine.active:
 		return
 	var proches := 0
 	for e in ennemis:

@@ -341,7 +341,7 @@ func _blocs_en_chute() -> int:
 
 ## Un tas de blocs cassés qui reste au sol, là où quelque chose s'est écroulé. Purement visuel.
 func gravat(pos: Vector3, coul: Color) -> void:
-	var y := monde.hauteur(pos.x, pos.z)
+	var y := monde.sol_sous(pos)
 	if pos.y > y + 3.0:
 		return
 	var t := randf_range(0.5, 1.5)

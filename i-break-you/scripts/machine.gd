@@ -677,6 +677,10 @@ func _physics_process(dt: float) -> void:
 	position.z = clampf(position.z, Monde.FOND_Z, Monde.DEBUT_Z)
 
 
+## Jusqu'où montent ses attaques : planer ou sauter par-dessus les évite.
+const HAUTEUR := 4.0
+
+
 func _elan_charge() -> float:
 	return 14.0 if pattes() == 2 else 10.0
 
@@ -693,17 +697,17 @@ func _montre_zone() -> void:
 	var z := monde.zones
 	match e:
 		Etat.ASPIRE:
-			z.secteur("machine", position, _cap, acos(0.75), 17.0, Zones.DANGER, part)
+			z.secteur("machine", position, _cap, acos(0.75), 17.0, Zones.DANGER, part, HAUTEUR)
 		Etat.CHARGE:
 			var v := _elan_charge()
 			var reste_t := DUREE_CHARGE if prepare else maxf(0.0, DUREE_CHARGE - _t)
-			z.couloir("machine", position, _cap, v * reste_t + 3.4, 3.4, Zones.DANGER, part, _virage() / v)
+			z.couloir("machine", position, _cap, v * reste_t + 3.4, 3.4, Zones.DANGER, part, _virage() / v, INF, HAUTEUR)
 		Etat.BALAIE:
-			z.disque("machine", position, 6.2, Zones.DANGER, part)
+			z.secteur("machine", position, 0.0, PI, 6.2, Zones.DANGER, part, HAUTEUR)
 		Etat.PIETINE:
-			z.disque("machine", position + avant() * 3.0, 3.6, Zones.DANGER, part)
+			z.secteur("machine", position + avant() * 3.0, 0.0, PI, 3.6, Zones.DANGER, part, 1.0)
 		Etat.BOUSCULE:
-			z.secteur("machine", position, _cap, acos(0.2), 3.8 + (1.2 if prepare else 0.0), Zones.DANGER, part)
+			z.secteur("machine", position, _cap, acos(0.2), 3.8 + (1.2 if prepare else 0.0), Zones.DANGER, part, HAUTEUR)
 
 
 func _repos(duree: float) -> void:
@@ -723,6 +727,8 @@ func _tourne(u: Vector3, dt: float, vit := -1.0) -> void:
 
 
 func _cogne(h: Heros, degats: float, elan: Vector3) -> void:
+	if h.position.y > position.y + HAUTEUR:
+		return
 	if h.intouchable():  # Il a roulé dessous : l'attaque continue, elle peut encore le toucher ensuite.
 		h.blesse(degats)
 		return
@@ -742,7 +748,7 @@ func _aspire(h: Heros, dist: float, u: Vector3, devant: float, dt: float) -> voi
 	for o: Objet in monde.objets.duplicate():
 		if o.fragile and o.global_position.distance_to(b) < 4.0:
 			o.encaisse(5.0, -avant() * 6.0, monde)
-	if h.sieste > 0.0 or h.fige or devant < 0.75 or dist > 17.0:
+	if h.sieste > 0.0 or h.fige or devant < 0.75 or dist > 17.0 or h.position.y > position.y + HAUTEUR:
 		return
 	h.aspiration = -u * 10.5 * (1.0 - dist / 24.0)
 	if h.position.y < position.y + 2.5 and Vector2(h.position.x - b.x, h.position.z - b.z).length() < 1.5:

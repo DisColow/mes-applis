@@ -37,6 +37,9 @@ var _niveau_vu := 1  ## Pour annoncer chaque compétence une seule fois.
 var _glisse_frappe := 0.0
 var _bat_visee := 0.0
 var _doigt_saut := -1
+var _doigts_vire := {}  ## Doigts posés sur les flèches de la planche : -1 à gauche, 1 à droite.
+var _virages := [0.0, 0.0]
+var _virait := false
 var _doigt_turbo := -1
 var _doigt_gaz := -1
 var _doigt_frein := -1
@@ -914,6 +917,15 @@ func _pos_pouce() -> Vector2:
 	return _hud.size - Vector2(140, 135)
 
 
+## Les deux flèches qui font tourner la planche, sous le pouce gauche.
+func _pos_vire(k: int) -> Vector2:
+	return Vector2(108 + 172 * k, _hud.size.y - 132)
+
+
+func _cote_vire(p: Vector2) -> int:
+	return -1 if p.x < (_pos_vire(0).x + _pos_vire(1).x) * 0.5 else 1
+
+
 func _pos_frein() -> Vector2:
 	return _pos_pouce() + Vector2(-164, 42)
 
@@ -971,6 +983,7 @@ func _relache() -> void:
 	_doigt_vue = -1
 	_doigt_frappe = -1
 	_doigt_saut = -1
+	_doigts_vire.clear()
 	_doigt_bombe = -1
 	_doigt_turbo = -1
 	_doigt_gaz = -1
@@ -1000,6 +1013,7 @@ func _input(e: InputEvent) -> void:
 			if e.index == _doigt_manche:
 				_doigt_manche = -1
 				monde.heros.entree = Vector2.ZERO
+			_doigts_vire.erase(e.index)
 			if e.index == _doigt_vue:
 				_doigt_vue = -1
 			if e.index == _doigt_frappe:
@@ -1070,14 +1084,19 @@ func _input(e: InputEvent) -> void:
 			pass
 		elif _touche_piece(p):
 			pass
-		elif p.x < _hud.size.x * 0.45:
+		elif monde.heros.planche.active and p.x < _hud.size.x * 0.45 and p.y > _hud.size.y - 270:
+			_doigts_vire[e.index] = _cote_vire(p)
+			Jeu.vibre(8)
+		elif p.x < _hud.size.x * 0.45 and not monde.heros.planche.active:
 			_doigt_manche = e.index
 			_centre_manche = p
 			_pos_manche = p
 		else:
 			_doigt_vue = e.index
 	elif e is InputEventScreenDrag:
-		if e.index == _doigt_manche:
+		if _doigts_vire.has(e.index):  # On peut glisser d'une flèche à l'autre.
+			_doigts_vire[e.index] = _cote_vire(e.position)
+		elif e.index == _doigt_manche:
 			_pos_manche = e.position
 			var d: Vector2 = _pos_manche - _centre_manche
 			if d.length() > 85:  # Le manche suit le pouce au lieu de le perdre.
@@ -1205,6 +1224,7 @@ func _process(dt: float) -> void:
 			monde.heros.entree = v
 		elif _doigt_manche < 0 and monde.heros.entree != Vector2.ZERO:
 			monde.heros.entree = Vector2.ZERO
+	_vire(dt)
 	for k in 2:
 		var appuye: bool = monde.heros.planche.veut_gaz if k == 0 else monde.heros.planche.veut_frein
 		_pedales[k] = lerpf(_pedales[k], 1.0 if appuye else 0.0, minf(1, dt * 20))
@@ -1223,6 +1243,30 @@ func _process(dt: float) -> void:
 		_fps.text = "%d i/s · %d débris · %d dessins" % [Engine.get_frames_per_second(), monde.destruction.actifs,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)]
 	_hud.queue_redraw()
+
+
+## Planche : tout ou rien sous le doigt, mais le virage s'installe en un septième de seconde, pour pouvoir doser.
+func _vire(dt: float) -> void:
+	if monde.heros.planche.active and _doigt_manche >= 0:  # Il monte dessus sans lever le pouce du manche.
+		_doigts_vire[_doigt_manche] = _cote_vire(_pos_manche)
+		_doigt_manche = -1
+		monde.heros.entree = Vector2.ZERO
+	var sens := 0.0
+	for d: int in _doigts_vire.values():
+		sens += d
+	sens = clampf(sens, -1.0, 1.0)
+	if not monde.heros.planche.active:
+		_doigts_vire.clear()
+		if _virait:
+			monde.heros.entree = Vector2.ZERO
+		_virait = false
+	elif not _doigts_vire.is_empty() or _virait:
+		var x := move_toward(monde.heros.entree.x, sens, dt * 7.0)
+		monde.heros.entree = Vector2(x, 0)
+		_virait = not _doigts_vire.is_empty() or x != 0.0
+	for k in 2:
+		var cote := k * 2 - 1
+		_virages[k] = lerpf(_virages[k], maxf(0.0, signf(monde.heros.entree.x) * cote) if monde.heros.planche.active else 0.0, minf(1, dt * 20))
 
 
 func _fraction_xp() -> float:
@@ -1287,14 +1331,21 @@ func _dessine() -> void:
 	# Manche.
 	var actif := _doigt_manche >= 0
 	var c := _centre_manche if actif else Vector2(165, _hud.size.y - 150)
-	_hud.draw_circle(c, 85, Color(ENCRE, 0.28 if actif else 0.18), true, -1, true)
-	_hud.draw_arc(c, 85, 0, TAU, 48, Color(CREME, 0.55 if actif else 0.3), 4, true)
-	var levier := h.entree.limit_length(1.0)
-	if _bascule > 0.0:  # Sur la planche, seul le côté compte.
-		levier.y *= 1.0 - _bascule
-		for x: float in [-1.0, 1.0]:
-			_hud.draw_colored_polygon(PackedVector2Array([c + Vector2(x * 74, 0), c + Vector2(x * 52, -15), c + Vector2(x * 52, 15)]), Color(CREME, 0.7 * _bascule))
-	_disque(c + levier * 85, 36, CREME, 0.85 if actif else 0.45)
+	var reste := 1.0 - ease(_bascule, 0.4)
+	if reste > 0.02:
+		_hud.draw_circle(c, 85 * reste, Color(ENCRE, 0.28 if actif else 0.18), true, -1, true)
+		_hud.draw_arc(c, 85 * reste, 0, TAU, 48, Color(CREME, 0.55 if actif else 0.3), 4, true)
+		_disque(c + h.entree.limit_length(1.0) * 85 * reste, 36 * reste, CREME, 0.85 if actif else 0.45)
+	if reste < 0.98:  # Sur la planche : deux flèches, pas de manche.
+		var g := 1.0 - reste
+		for k in 2:
+			var x := k * 2.0 - 1.0
+			var o := _pos_vire(k)
+			var v: float = _virages[k]
+			_disque(o, (76.0 - 7.0 * v) * g, Color(0.35, 0.68, 0.88).lightened(0.25 * v), 0.93)
+			var t := (34.0 + 5.0 * v) * g
+			o.x += x * 5.0 * v
+			_hud.draw_colored_polygon(PackedVector2Array([o + Vector2(x * t, 0), o + Vector2(-x * t * 0.62, -t), o + Vector2(-x * t * 0.62, t)]), CREME)
 	# Bouton pour casser, avec la charge autour.
 	var pf := _pos_frappe()
 	var b := ease(_bascule, 0.4)
@@ -1321,7 +1372,9 @@ func _dessine() -> void:
 	var ps := _pos_saut()
 	_disque(ps, 48 - 6 * _saut, Color(0.35, 0.68, 0.88), 0.9)
 	var dit := "SAUT"
-	if not h.planche.active and not h.is_on_floor() and not h.fige:
+	if h.grimpe.accroche():
+		dit = "LÂCHER" if h.grimpe.etat == Grimpe.E.CORDE else "BONDIR"
+	elif not h.planche.active and not h.is_on_floor() and not h.fige:
 		if h.acro.mur < 0.0 and h.acro.sauts > 0 and h.acro.sait(Acrobaties.A.DOUBLE) and not h.acro.plane:
 			dit = "ENCORE"
 		elif h.acro.sait(Acrobaties.A.PLANE) and h.acro.mur < 0.0:

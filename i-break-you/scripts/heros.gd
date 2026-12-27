@@ -20,6 +20,7 @@ var bouton_frappe := false
 var veut_sauter := false
 var saut_tenu := false
 var acro := Acrobaties.new()
+var grimpe := Grimpe.new()
 var _depart_chute := 0.0  ## Hauteur d'où il a commencé à s'écraser.
 var vie := VIE_MAX
 var charge := 0.0
@@ -152,6 +153,10 @@ func _ready() -> void:
 	_sculpte(_gab)
 	planche.h = self
 	acro.h = self
+	grimpe.h = self
+	grimpe._dos.position = Vector3(-0.35, 1.35, 0.6)
+	grimpe._dos.rotation = Vector3(0, 0, 0.55)
+	_corps.add_child(grimpe._dos)
 	_modele.add_child(planche)
 	_prise.position.y = -0.78
 	_bras[1].add_child(_prise)
@@ -394,7 +399,7 @@ func elan_saut() -> float:
 func plongeon() -> float:
 	if not acro.sait(Acrobaties.A.PLONGEON):
 		return 1.0
-	return clampf(1.0 + (_depart_chute - monde.hauteur(position.x, position.z) - 3.5) / 6.0, 1.0, 3.0)
+	return clampf(1.0 + (_depart_chute - monde.sol_sous(position) - 3.5) / 6.0, 1.0, 3.0)
 
 
 ## Esquive : il part en boule dans la direction du manche, ou droit devant lui.
@@ -570,11 +575,17 @@ func _physics_process(dt: float) -> void:
 		if _bouscule > 0.0:
 			_bouscule -= dt
 		acro.arrete()
+		grimpe.lache()
 		planche.pilote(dt, libre)
 		aspiration = Vector3.ZERO
 		_au_sol = true  # Pas d'écrasement au sol depuis la planche.
 		veut_sauter = false
 		_gere_frappe(dt, libre, n)
+		return
+	if grimpe.avance(dt, libre):
+		aspiration = Vector3.ZERO
+		_au_sol = false
+		_gere_frappe(dt, true, n)
 		return
 	var dir := Vector3.ZERO
 	if libre and entree.length() > 0.12:
@@ -749,22 +760,22 @@ func _montre_zones(n: int, dt: float) -> void:
 		_zone_du_coup(_zone, bleu, 1.0)
 	if _ecrase:
 		var r := _rayon_chute(n)
-		z.disque("chute", position, _etendue(n, r, rayon(n) * 0.7), bleu, 1.0)
+		z.disque("chute", position, _etendue(n, r, rayon(n) * 0.7), bleu, 1.0, r, monde.sol_sous(position) + 0.6)
 	match _pouvoir:
 		Pouvoirs.P.ROT:
 			if _pt < 0.6:
 				var r := rayon(n)
 				var loin := 0.8 + r * 0.7
 				var pas := 3 + int(Puissance.cran(n) / 2.0)
-				z.couloir("rot", position, _cap, loin + r * 1.15 * (0.9 * pas + 1.0), r * 1.2, bleu, _pt / 0.35)
+				z.couloir("rot", position, _cap, loin + r * 1.15 * (0.9 * pas + 1.0), r * 1.2, bleu, _pt / 0.35, 0.0, position.y + 0.9 + r * 0.4)
 		Pouvoirs.P.BOULE:
 			var r := rayon(n)
-			z.couloir("boule", _depart_boule, _cap, (30.0 + Puissance.cran(n)) * 0.62 + 0.8 + r * 1.45, r * 0.95, bleu, _pt / 0.62)
+			z.couloir("boule", _depart_boule, _cap, (30.0 + Puissance.cran(n)) * 0.62 + 0.8 + r * 1.45, r * 0.95, bleu, _pt / 0.62, 0.0, _depart_boule.y + 0.4 + r * 0.6)
 		Pouvoirs.P.TOUPIE:
-			z.disque("toupie", position, rayon(n) * 1.25 + 0.8, bleu, 1.0 - _pt / 2.3)
+			z.disque("toupie", position, rayon(n) * 1.25 + 0.8, bleu, 1.0, rayon(n) * 1.25 + 0.8, position.y + 0.5 + rayon(n) * 0.6)
 		Pouvoirs.P.PLAT:
 			var r := rayon(n) * 1.9
-			z.disque("plat", position, _etendue(n, r, rayon(n) * 0.75), bleu, 1.0 if _plongeon else _pt * 0.8)
+			z.disque("plat", position, _etendue(n, r, rayon(n) * 0.75), bleu, 1.0 if _plongeon else _pt * 0.8, r, monde.sol_sous(position) + r * 0.4)
 
 
 func _zone_du_coup(p: Dictionary, coul: Color, part: float) -> void:
@@ -773,9 +784,9 @@ func _zone_du_coup(p: Dictionary, coul: Color, part: float) -> void:
 		monde.zones.secteur("coup", p.centre, p.cap, DEMI_FAUCHE, r, coul, part)
 		return
 	if p.ultime:  # La tranchée.
-		monde.zones.couloir("coup", p.ici, p.cap, 1.5 + (Puissance.PAS_TRANCHEE * 0.9 + 1.0) * r * 0.82, r * 0.82, coul, part)
+		monde.zones.couloir("coup", p.ici, p.cap, 1.5 + (Puissance.PAS_TRANCHEE * 0.9 + 1.0) * r * 0.82, r * 0.82, coul, part, 0.0, p.centre.y)
 	elif p.pas > 0:
-		monde.zones.couloir("coup", p.ici, p.cap, 0.7 + r * 0.6 + (p.pas * 0.9 + 1.0) * r, r, coul, part)
+		monde.zones.couloir("coup", p.ici, p.cap, 0.7 + r * 0.6 + (p.pas * 0.9 + 1.0) * r, r, coul, part, 0.0, p.centre.y)
 	else:
 		monde.zones.disque("coup", p.centre, r, coul, part)
 
@@ -1124,5 +1135,6 @@ func _process(dt: float) -> void:
 			_modele.rotation.x = 0.0
 			_modele.position = Vector3.ZERO
 	acro.pose(dt)
+	grimpe.pose()
 	if planche.active:
 		planche.pose(dt)

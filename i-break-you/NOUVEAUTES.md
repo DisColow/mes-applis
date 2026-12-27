@@ -1,3 +1,9 @@
+**Le mont Bobo**, une montagne à grimper à gauche du hameau, avec de larges plateaux : on **s'accroche aux rebords**, on grimpe aux **échelles, grilles et lianes**, on se balance de **corde** en corde façon Tarzan. Tout se fait dès le niveau 1, et tomber ne coûte que quelques mètres. Tout en haut : des bombes, et le Caillou, qui n'attend qu'un coup pour dévaler jusqu'au hameau. Les rebords s'attrapent partout, toits de la ville compris.
+
+**La planche se dirige avec deux boutons**, gauche et droite. Plus de manche.
+
+**Les zones d'effet montrent la hauteur touchée** : une bulle, un tunnel ou un muret dit jusqu'où monte chaque attaque. Au-dessus du muret du Tamanorme, on ne risque plus rien.
+
 **Un chantier à grimper**, entre le village et la ville : un échafaudage, un monte-charge et une grue de 20 m. Tout en haut, et sur quatre toits de la ville, des **bombes** à ramasser (trois au plus dans les poches). Tenez le bouton de la bombe pour viser, relâchez pour lancer : même l'acier n'y résiste pas. Si vous cassez ce qui la porte, la bombe tombe et explose en bas. La grue aussi peut tomber sur la ville.
 
 **Cinq compétences passives**, apprises en montant de niveau : **double saut** (3), **vol plané** en gardant SAUT appuyé (9, bien plus rapide au 32), **course murale** pour grimper aux façades (14), **plongeon** qui casse d'autant plus qu'il tombe de haut (20) et **tête dure** pour traverser les murs en courant (26). La fiche du héros a un bouton « Compétences » qui les explique.

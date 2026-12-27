@@ -65,6 +65,9 @@ func _process(dt: float) -> void:
 	# Revient doucement derrière lui quand il avance et que le doigt ne règle pas la vue.
 	if _sans_toucher > 1.2 and not h.planche.active and not monde.visee.active and h.entree.length() > 0.3 and h.entree.y < 0.35:
 		lacet -= h.entree.x * dt * 1.1
+	if h.grimpe.etat in [Grimpe.E.REBORD, Grimpe.E.PRISE] and _sans_toucher > 0.8:  # Face au mur : le manche vers le haut fait monter.
+		lacet = lerp_angle(lacet, atan2(h.grimpe.n.x, h.grimpe.n.z), minf(1.0, dt * 3.0))
+		tangage = lerpf(tangage, -0.12, minf(1.0, dt * 1.5))
 	var allure := 0.0
 	if h.planche.active:  # Elle suit l'élan, pas le nez : on voit où on dérape vraiment.
 		var v := Vector2(h.velocity.x, h.velocity.z)
@@ -84,7 +87,7 @@ func _process(dt: float) -> void:
 	var e := Puissance.echelle(monde.niveau)
 	_cible = _cible.lerp(h.position + Vector3.UP * 1.9 * e, minf(1.0, dt * (12.0 + 10.0 * allure)))
 	var arriere := Basis.from_euler(Vector3(tangage, lacet, 0)) * Vector3(0, 0, 1)
-	var voulu := 6.4 + 0.62 * Puissance.cran(monde.niveau) + 1.6 * allure + _suit_chute(dt)
+	var voulu := 6.4 + 0.62 * Puissance.cran(monde.niveau) + 1.6 * allure + _suit_chute(dt) + (2.5 if h.grimpe.accroche() else 0.0)
 	var q := PhysicsRayQueryParameters3D.create(_cible, _cible + arriere * (voulu + 0.4), 1 | 2)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if not r.is_empty():

@@ -189,6 +189,27 @@ la grue bascule d'un bloc dans le sens du coup, en cassant ce qu'elle touche.
 |---|---|---|
 | ![Chantier](docs/chantier.png) | ![Grue](docs/grue.png) | ![Bombe](docs/bombe.png) |
 
+### Le mont Bobo
+
+À gauche du hameau, au bout du chemin : 36 m de haut, avec des plateaux de 10 à 18 m de profondeur pour prendre son élan.
+Tout s'attrape **en sautant ou en poussant le manche vers la prise** ; il n'y a pas de bouton de plus.
+
+- **Rebords** : il s'y pend, les longe de côté, monte en poussant vers le mur, lâche en tirant en arrière. Tout ce qui est solide
+  en a : la roche, mais aussi les toits et les trous des bâtiments. Si le bord casse, il tombe.
+- **Échelles, grilles et lianes** : le manche fait grimper dans tous les sens, SAUT donne un coup de reins vers le haut, ou
+  fait bondir de côté vers la prise suivante.
+- **Cordes** : le manche balance, SAUT lâche avec l'élan.
+
+Tout le parcours se fait au niveau 1 ; un robot le vérifie à chaque version. En tombant, on se retrouve un plateau plus bas. Il y a
+souvent deux chemins : cordes et lianes au sud, corniches au nord. Deux bombes attendent au sommet, deux autres en route. Et
+**le Caillou** : un coup, il dévale toute la montagne et traverse le hameau. Un autre pousse au bout d'une minute.
+
+| Le mont Bobo | De corde en corde | Les lianes |
+|---|---|---|
+| ![Montagne](docs/montagne.png) | ![Cordes](docs/tarzan.png) | ![Lianes](docs/lianes.png) |
+| **Pendu à un rebord** | **Le sommet** | |
+| ![Rebord](docs/rebord.png) | ![Sommet](docs/sommet.png) | |
+
 ### Les combats et les abris
 
 Les employés de NORMA tirent plus juste et plus fort, et trois d'entre eux ont une **grosse attaque, toujours
@@ -224,6 +245,9 @@ l'air, sur la planche ou pendant un pouvoir.
 Toute attaque dessine au sol ce qu'elle va toucher, collines comprises : en **bleu** celles du héros, en
 **rouge** celles des autres. Une teinte plus forte avance jusqu'au bord ; quand elle y arrive, ça part.
 
+La **hauteur touchée** se voit aussi : une bulle pour ce qui frappe tout autour, un tunnel pour ce qui avance, un muret pour ce
+qui balaie à plat. Ce qui dépasse n'est pas touché : les attaques au corps du Tamanorme s'arrêtent à 4 m, son tampon à 1 m.
+
 - **Héros** : le coup simple (un éclair), le coup chargé avec son onde de choc, l'écrasement au sol, les quatre
   pouvoirs et la pièce de machine lancée. La bande bleue clignote quand la charge est pleine.
 - **NORMA** : obus, rafale, classeurs, et l'endroit où va éclater chaque roquette. Les simples balles n'ont pas
@@ -235,6 +259,8 @@ Toute attaque dessine au sol ce qu'elle va toucher, collines comprises : en **bl
 | ![Coup chargé](docs/zone-coup.png) | ![Plat du ventre](docs/zone-plat.png) |
 | **Charge du Tamanorme** | **Aspiration** |
 | ![Charge](docs/zone-charge.png) | ![Aspiration](docs/zone-aspire.png) |
+| **Jusqu'au toit** | |
+| ![Hauteur](docs/zone-hauteur.png) | |
 
 ### Les muscles
 
@@ -321,12 +347,12 @@ Plaine**, faite pour elle. Le bouton **Planche volante** du menu y mène tout dr
 Elle a beaucoup d'élan : le nez tourne vite, la trajectoire suit avec du retard. Il faut donc tourner
 avant le virage et laisser glisser.
 
-- **Manche** : seulement tourner, à gauche ou à droite.
+- **◄ et ►** (pouce gauche) : tourner. Le virage s'installe en un septième de seconde, donc une petite pression corrige à peine ; on peut glisser d'une flèche à l'autre. Il n'y a pas de manche.
 - **GAZ**, à la place de CASSER : accélérer. Il retombe en douceur quand on lève le pouce.
 - La planche est une porte d'entrée arrachée, avec son numéro de rue, sa poignée et ses charnières, plus deux réacteurs qui
   grossissent quand le moteur est amélioré. [Avant et après](docs/planche-modele.png).
 - **FREIN** : ralentir, puis reculer une fois à l'arrêt. Freiner en tournant met la planche en travers.
-- **SAUT** : maintenir pour se tasser, relâcher pour bondir. Pencher le manche en l'air fait tourner.
+- **SAUT** : maintenir pour se tasser, relâcher pour bondir. Une flèche tenue en l'air fait tourner.
 - **TURBO** : maintenir, ou y glisser le pouce depuis GAZ. La jauge remonte en dérapant, en sautant, en frôlant des arbres, en percutant
   des choses et en glissant sur les tuyaux rouges et blancs (il suffit de retomber dessus).
 - **CASSER**, plus petit, marche aussi en roulant. Les pouvoirs attendent qu'il redescende.
@@ -477,7 +503,9 @@ code, sauf la planche volante et les détails des maisons, dessinés dans 3D Bui
 | `formes.gd` | les modèles, faits de formes simples, avec leur contour lissé pour le trait d'encre |
 | `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, pas des soldats |
 | `herbes.gd` | les touffes d'herbe, une petite grille qui suit le héros |
-| `zones.gd` | zones d'effet dessinées au sol |
+| `zones.gd` | zones d'effet : dessin au sol et volume touché |
+| `montagne.gd` | le mont Bobo : plateaux, parcours, Caillou |
+| `prises.gd`, `grimpe.gd` | échelles, grilles, lianes et cordes ; s'accrocher, grimper, se balancer |
 | `grosses_attaques.gd` | obus, rafales et bombardements : annonces, durées, dégâts |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
 | `dialogue/repliques.gd` | les textes des scènes, les mines, les gros plans et les choix : c'est ici qu'on écrit |
@@ -511,6 +539,8 @@ godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passiv
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-acrobaties # leurs images
 godot --headless --path . --fixed-fps 60 -- chantier       # un robot grimpe partout et lance des bombes
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chantier  # leurs images
+godot --headless --path . --fixed-fps 60 -- montagne       # un robot de niveau 1 grimpe jusqu'au sommet
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-montagne  # ses images
 godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-explosifs # leurs images
 godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance

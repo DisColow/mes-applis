@@ -115,3 +115,8 @@ def syllabe(nom, f0, formants, d, chute, souffle=.05):
 syllabe("voix_ibrek", 92, [(620, 5, 1), (1050, 6, .7), (2300, 7, .2)], .12, .25, .2)
 syllabe("voix_odile", 265, [(480, 6, 1), (2100, 8, .8), (2900, 9, .3)], .075, -.12)
 syllabe("voix_plinthe", 150, [(330, 7, 1), (1500, 14, 1), (2600, 12, .5)], .085, 0)
+d = 1.5; s = t(d)                                                  # Le cri de Tarzan, en beaucoup moins bien
+f = np.interp(s, [0, .3, .42, .55, .7, .85, 1.0, 1.15, 1.5], [330, 340, 520, 380, 560, 400, 540, 360, 300]) * (1 + .03 * np.sin(2 * np.pi * 11 * s))
+p = 2 * np.pi * np.cumsum(f) / F
+x = (np.sin(p) + .7 * np.sin(2 * p) + .5 * np.sin(3 * p) + .25 * np.sin(5 * p)) * (1 + .3 * np.sin(2 * np.pi * 7 * s))
+ecrit("tarzan", np.tanh(x) * np.minimum(1, s * 14) * np.minimum(1, (d - s) * 5), .55)

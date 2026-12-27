@@ -16,6 +16,8 @@ extends Node
 ##   captures-acrobaties  refait leurs images ;
 ##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
 ##   captures-chantier  refait leurs images ;
+##   montagne  un robot de niveau 1 grimpe tout le mont Bobo, puis pousse le Caillou ;
+##   captures-montagne  refait ses images ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
 ##   details   vérifie que les détails des maisons s'arrachent, tombent et restent dans le budget de débris ;
 ##   captures-maisons  photographie la rue du village et ses détails ;
@@ -79,6 +81,8 @@ func _ready() -> void:
 		"captures-acrobaties": await captures_acrobaties()
 		"chantier": await chantier()
 		"captures-chantier": await captures_chantier()
+		"montagne": await montagne()
+		"captures-montagne": await captures_montagne()
 		"captures-panneaux": await captures_panneaux()
 		"details": await details()
 		"captures-maisons": await captures_maisons()
@@ -507,6 +511,27 @@ func zones() -> void:
 			verifie(dedans > 0 and dehors == 0, "niveau %d%s : %d touchés, %d hors de la zone" % [niv, ", chargé" if charge else "", dedans, dehors])
 			for t in m.ennemis.duplicate():
 				m.retire_ennemi(t)
+	# La hauteur : un témoin juste sous le sommet affiché est touché, un autre juste au-dessus ne l'est pas.
+	for niv: int in [1, 23, 40]:
+		m.niveau = niv
+		h.change_niveau(niv)
+		_duel(Ennemi.Type.FUSIL)
+		for t in m.ennemis.duplicate():
+			m.retire_ennemi(t)
+		h.tourne_vers(Vector3.FORWARD)
+		var p := h._portee(niv, false)
+		h._zone_du_coup(p, Zones.HEROS, 1.0)
+		var haut: float = m.zones.sommet("coup")
+		var temoins: Array[Ennemi] = []
+		for y: float in [haut - 1.4, haut + 0.6]:
+			m.ajoute_ennemi(Vector3(p.centre.x, y, p.centre.z), Ennemi.Type.FUSIL)
+			temoins.append(m.ennemis[-1])
+			temoins[-1].set_physics_process(false)
+		h._puissante = false
+		h._impact(niv)
+		verifie(temoins[0].vole and not temoins[1].vole, "niveau %d : la zone monte à %.1f m, et le coup aussi" % [niv, haut])
+		for t in temoins:
+			m.retire_ennemi(t)
 	# Les pouvoirs et les menaces ont tous leur zone.
 	m.niveau = 40
 	for p in 4:
@@ -562,6 +587,18 @@ func captures_zones() -> void:
 	await photo("zone-coup")
 	h.bouton_frappe = false
 	await images(200)
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	await place(8.2, -79, Vector3(1, 0, 0), 34)
+	m.camera.lacet = -1.15
+	m.camera.tangage = -0.12
+	await images(150)
+	h.bouton_frappe = true
+	await images(62)
+	await photo("zone-hauteur")
+	h.bouton_frappe = false
+	await images(200)
+	m.machine.set_physics_process(true)
 	await place(-3, -108, Vector3(0, 0, -1), 40)
 	m.camera.lacet = 0.4
 	m.camera.tangage = -0.55
@@ -916,6 +953,7 @@ func _pose_heros(p: Vector3, vers: Vector3, niveau: int) -> void:
 	monde().niveau = niveau
 	h.change_niveau(niveau)
 	h.acro.arrete()
+	h.grimpe.lache()
 	h.entree = Vector2.ZERO
 	h.saut_tenu = false
 	h.position = p
@@ -1181,7 +1219,7 @@ func chantier() -> void:
 	var m := monde()
 	var h := m.heros
 	_calme()
-	verifie(m.structures.size() == 2 and m.bombes.places.size() == 6, "un échafaudage, une grue, six bombes")
+	verifie(m.structures.size() == 2 and m.bombes.places.size() == 10, "un échafaudage, une grue, dix bombes avec celles du mont Bobo")
 	await images(30)
 	verifie(m.bombes.places.all(func(l: Dictionary) -> bool: return l.noeud != null) and m.bombes._vol.is_empty(), "les bombes tiennent en place")
 	# L'échafaudage : un saut simple par étage, dès le niveau 1.
@@ -1281,6 +1319,233 @@ func chantier() -> void:
 	verifie(m.bombes.vise and "visee_bombe" in m.zones.visibles(), "tenir le bouton montre le point de chute")
 	_doigt(p, false)
 	verifie(m.bombes.stock == 0 and m.bombes._vol.size() == 1, "le relâcher lance la bombe")
+
+
+## Pousse le manche vers un point du monde, quelle que soit la vue.
+func _pousse(d: Vector3) -> void:
+	var v := Vector3(d.x, 0, d.z).rotated(Vector3.UP, -monde().camera.lacet)
+	monde().heros.entree = Vector2(v.x, v.z).limit_length(1.0)
+
+
+## Pousse dans une direction jusqu'à ce que la condition soit vraie.
+func _pousse_jusque(d: Vector3, fini: Callable, n := 400) -> bool:
+	for i in n:
+		_pousse(d)
+		await images(1)
+		if fini.call():
+			monde().heros.entree = Vector2.ZERO
+			return true
+	monde().heros.entree = Vector2.ZERO
+	return false
+
+
+func _marche(x: float, z: float, n := 400) -> bool:
+	var h := monde().heros
+	for i in n:
+		var d := Vector3(x - h.position.x, 0, z - h.position.z)
+		if d.length() < 0.4:
+			h.entree = Vector2.ZERO
+			await images(8)
+			return true
+		_pousse(d.limit_length(1.0) if d.length() > 1.0 else d.normalized() * 0.5)
+		await images(1)
+	h.entree = Vector2.ZERO
+	return false
+
+
+## Se balance dans l'axe jusqu'à être lancé vers l'avant, puis lâche.
+func _tarzan(axe: Vector3, elan: float, n := 900) -> bool:
+	var h := monde().heros
+	for i in n:
+		if h.grimpe.etat != Grimpe.E.CORDE:
+			return false
+		var c := h.grimpe.corde
+		var v := h.velocity.dot(axe)
+		_pousse(axe * signf(v if absf(v) > 0.3 else 1.0))
+		if v > elan and c.dir.dot(axe) > 0.35:
+			_pousse(axe)
+			_saute()
+			await images(2)
+			return true
+		await images(1)
+	return false
+
+
+func montagne() -> void:
+	var m := monde()
+	var h := m.heros
+	var g := h.grimpe
+	_calme()
+	await images(30)
+	var ouest := Vector3.LEFT
+	var nord := Vector3.FORWARD
+	var sud := Vector3.BACK
+	verifie(m.bombes.places.size() == 10 and m.bombes._vol.is_empty(), "les bombes du sommet tiennent en place")
+	# Tout au niveau 1 : rien ne doit demander une compétence.
+	await _pose_heros(Vector3(-50, 0.1, Montagne.PASSAGE), ouest, 1)
+	verifie(await _marche(-81.5, Montagne.PASSAGE), "il entre dans le vallon à pied (%s)" % h.position)
+	await _pousse_jusque(ouest, func() -> bool: return g.etat == Grimpe.E.PRISE, 60)
+	verifie(g.etat == Grimpe.E.PRISE, "il attrape l'échelle")
+	verifie(await _pousse_jusque(ouest, func() -> bool: return h.is_on_floor() and h.position.y > 4.9, 200), "et prend pied à 5 m (%s)" % h.position)
+	# Un rebord, 3,8 m plus haut.
+	await _marche(-90, -48.5)
+	_pousse(nord)
+	_saute()
+	verifie(await _pousse_jusque(nord, func() -> bool: return g.etat == Grimpe.E.REBORD, 90), "il s'accroche au rebord")
+	verifie(await _pousse_jusque(nord, func() -> bool: return h.is_on_floor() and h.position.y > 8.7, 90), "et se hisse (%s)" % h.position)
+	# Les deux cordes.
+	await _marche(-89.5, -54)
+	h.tourne_vers(sud)
+	await _pousse_jusque(sud, func() -> bool: return h.position.z > -51.4, 90)
+	_saute()
+	verifie(await _pousse_jusque(sud, func() -> bool: return g.etat == Grimpe.E.CORDE, 90), "il attrape la première corde (%s)" % h.position)
+	verifie(await _tarzan(sud, 6.0), "il se balance et lâche (%s)" % h.position)
+	verifie(await _pousse_jusque(sud, func() -> bool: return g.etat == Grimpe.E.CORDE, 90), "il attrape la seconde au vol (%s)" % h.position)
+	await _tarzan(sud, 6.0)
+	verifie(await _pousse_jusque(sud, func() -> bool: return (h.is_on_floor() or g.etat == Grimpe.E.REBORD) and h.position.y > 7.0, 90), "il arrive de l'autre côté (%s)" % h.position)
+	await _pousse_jusque(sud, func() -> bool: return h.is_on_floor(), 60)
+	# Les lianes : monter, bondir de l'une à l'autre.
+	await _marche(-93.5, -23.4)
+	await _pousse_jusque(ouest, func() -> bool: return g.etat == Grimpe.E.PRISE and h.position.y > 14.0, 300)
+	await _pousse_jusque(sud, func() -> bool: return h.position.z > -21.6, 90)
+	_pousse(sud)
+	_saute()
+	verifie(await _pousse_jusque(sud, func() -> bool: return g.prise == m.prises.prises[2], 60), "il bondit d'une liane à l'autre (%s)" % h.position)
+	verifie(await _pousse_jusque(ouest, func() -> bool: return h.is_on_floor() and h.position.y > 20.9, 300), "l'alpage, à 21 m (%s)" % h.position)
+	# L'autre chemin : les trois corniches.
+	h.position = Vector3(-90, 8.9, -66)
+	await images(10)
+	for c: Array in [[-66.0, -90.0, 12.2], [-60.0, -94.4, 15.4], [-52.0, -94.4, 18.3], [-48.0, -94.4, 21.0]]:
+		await _marche(c[1], c[0] - (3.4 if c[2] > 13.0 and c[2] < 20.0 else 0.0))
+		var vers := ouest if c[2] < 13.0 or c[2] > 20.0 else sud
+		_pousse(vers)
+		_saute()
+		var ok: bool = await _pousse_jusque(vers, func() -> bool: return h.is_on_floor() and h.position.y > c[2] - 0.1, 200)
+		verifie(ok, "corniche à %.1f m (%s)" % [c[2], h.position])
+	# La grille, puis la corde au-dessus du creux.
+	await _marche(-111.5, -27, 600)
+	verifie(await _pousse_jusque(ouest, func() -> bool: return h.is_on_floor() and h.position.y > 27.9, 400), "la grille mène au replat (%s)" % h.position)
+	await _marche(-119.5, -38)
+	await _pousse_jusque(nord, func() -> bool: return h.position.z < -41.6, 90)
+	_saute()
+	verifie(await _pousse_jusque(nord, func() -> bool: return g.etat == Grimpe.E.CORDE, 90), "la corde du creux (%s)" % h.position)
+	await _tarzan(nord, 7.0)
+	await _pousse_jusque(nord, func() -> bool: return h.is_on_floor(), 120)
+	verifie(h.position.y > 28.9, "il se pose sur l'épaule, à 29 m (%s)" % h.position)
+	for y: float in [32.6, 36.0]:
+		await _marche(-116.5 if y < 33.0 else -119.5, -73.0)
+		_pousse(ouest)
+		_saute()
+		verifie(await _pousse_jusque(ouest, func() -> bool: return h.is_on_floor() and h.position.y > y - 0.1, 200), "il monte à %.1f m (%s)" % [y, h.position])
+	await images(5)
+	verifie(m.montagne.sommet_atteint, "le sommet est fêté")
+	await _marche(-126.5, -74)
+	await _marche(-126.5, -64)
+	verifie(m.bombes.stock == 3, "poches pleines : une bombe en route, deux au sommet (%d)" % m.bombes.stock)
+	# Suspendu : on longe, on lâche, on ne passe pas à travers le sol.
+	h.position = Vector3(-82.2, 3.1, -48)
+	h.velocity = Vector3.ZERO
+	await _pousse_jusque(ouest, func() -> bool: return g.etat == Grimpe.E.REBORD, 30)
+	var z0 := h.position.z
+	await _pousse_jusque(nord, func() -> bool: return h.position.z < z0 - 3.0, 120)
+	verifie(g.etat == Grimpe.E.REBORD and h.position.z < z0 - 2.9, "accroché, il longe le rebord de %.1f m" % (z0 - h.position.z))
+	await _pousse_jusque(Vector3.RIGHT, func() -> bool: return h.is_on_floor(), 90)
+	verifie(h.is_on_floor() and h.position.y < 0.3, "tirer en arrière le fait lâcher (%s)" % h.position)
+	# Une maison aussi a des rebords.
+	var b := m.batiments[17]
+	h.position = b.position + Vector3(0.4, b.taille.y * Batiment.T - 1.9, b.taille.z * 0.8 + 0.7)
+	h.velocity = Vector3.ZERO
+	verifie(await _pousse_jusque(nord, func() -> bool: return g.accroche(), 30), "il s'accroche aussi au bord d'un toit de la ville")
+	b.frappe(h.position + Vector3.UP * 2.0, 4.0, 999.0, Vector3.ZERO)
+	await images(6)
+	verifie(not g.accroche(), "si le bord casse, il tombe")
+	# Le Caillou.
+	await _pose_heros(Montagne.CAILLOU + Vector3(-3.6, 0.1, 0), Vector3.RIGHT, 1)
+	var avant := 0
+	for k in 6:
+		avant += m.batiments[k].restants
+	await coup()
+	await images(25)
+	verifie(m.montagne.roule >= 0.0, "un coup, et le Caillou part")
+	var loin := -200.0
+	for i in 960:
+		await images(1)
+		if m.montagne.caillou:
+			loin = maxf(loin, m.montagne.caillou.position.x)
+	var apres := 0
+	for k in 6:
+		apres += m.batiments[k].restants
+	verifie(apres < avant - 30, "il dévale jusqu'au hameau (x %.0f) et casse %d blocs" % [loin, avant - apres])
+
+
+func captures_montagne() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	principal.interface._touches = true
+	_calme()
+	await place(-52, -40, Vector3.LEFT, 5)
+	m.camera.lacet = PI / 2
+	m.camera.tangage = 0.02
+	await images(150)
+	await photo("montagne")
+	h.position = Vector3(-94.6, 12.0, -23)
+	await images(4)
+	await _pousse_jusque(Vector3.LEFT, func() -> bool: return h.position.y > 14.0, 90)
+	_pousse(Vector3(-1, 0, 1))
+	m.camera.lacet = PI / 2 - 0.5
+	m.camera._sans_toucher = -5.0
+	await images(12)
+	await photo("lianes")
+	h.entree = Vector2.ZERO
+	h.position = Vector3(-90, 8.9, -53)
+	h.grimpe.lache()
+	await images(30)
+	await _pousse_jusque(Vector3.BACK, func() -> bool: return h.position.z > -51.4, 90)
+	_saute()
+	await _pousse_jusque(Vector3.BACK, func() -> bool: return h.grimpe.etat == Grimpe.E.CORDE, 90)
+	m.camera.lacet = PI / 2 - 0.45
+	m.camera.tangage = -0.1
+	m.camera._sans_toucher = -9.0
+	for i in 400:
+		var v := h.velocity.z
+		_pousse(Vector3.BACK * signf(v))
+		await images(1)
+		if v > 4.0 and h.grimpe.corde.dir.z > 0.45:
+			break
+	await photo("tarzan")
+	h.grimpe.lache()
+	h.entree = Vector2.ZERO
+	h.grimpe._repos = 0.0
+	h.position = Vector3(-112.2, 27.4, -61)
+	h.velocity = Vector3.ZERO
+	m.camera.lacet = PI / 2 + 0.5
+	await _pousse_jusque(Vector3.LEFT, func() -> bool: return h.grimpe.etat == Grimpe.E.REBORD, 40)
+	h.entree = Vector2.ZERO
+	m.camera._sans_toucher = -9.0
+	await images(40)
+	await photo("rebord")
+	h.grimpe.lache()
+	h.position = Vector3(-109, 23, -29)
+	await images(30)
+	await _pousse_jusque(Vector3.LEFT, func() -> bool: return h.position.y > 23.0, 200)
+	await photo("/tmp/grille")
+	h.grimpe.lache()
+	h.entree = Vector2.ZERO
+	h.position = Vector3(-126.8, 36.1, -72)
+	h.tourne_vers(Vector3.RIGHT)
+	m.camera.lacet = -PI / 2 + 0.25
+	m.camera.tangage = -0.3
+	m.camera._sans_toucher = -9.0
+	await images(170)
+	await photo("sommet")
+	await coup()
+	m.camera.tangage = -0.45
+	for k in 9:
+		await images(35)
+		await photo("/tmp/caillou%d" % k)
 
 
 func captures_chantier() -> void:
@@ -2009,6 +2274,20 @@ func _appuis() -> void:
 	_doigt(it._pos_frappe(), true)
 	verifie(monde().heros.bouton_frappe and not pl.veut_gaz, "CASSER casse toujours")
 	_doigt(it._pos_frappe(), false)
+	it._touches = true
+	for k in 2:
+		_doigt(it._pos_vire(k), true)
+		await images(3)
+		var leger: float = absf(monde().heros.entree.x)
+		await images(15)
+		verifie(leger < 0.6 and monde().heros.entree.x == k * 2.0 - 1.0, "la flèche %s tourne, en douceur (%.2f puis %.0f)" % [["gauche", "droite"][k], leger, monde().heros.entree.x])
+		_doigt(it._pos_vire(k), false)
+		await images(20)
+		verifie(monde().heros.entree == Vector2.ZERO, "la lâcher remet droit")
+	_doigt(Vector2(300, 200), true)
+	verifie(it._doigt_manche == -1 and it._doigts_vire.is_empty(), "plus de manche sur la planche")
+	_doigt(Vector2(300, 200), false)
+	it._touches = false
 	await images(60)
 
 

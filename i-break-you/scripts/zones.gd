@@ -4,6 +4,8 @@ extends Node3D
 ## Celui qui attaque redemande sa zone à chaque pas ; dès qu'il arrête, elle s'efface.
 ## Chaque zone épouse le relief, et une teinte plus forte avance du départ vers le bord à mesure
 ## que l'attaque se prépare (`part`, de 0 à 1).
+## Le volume touché se voit aussi : une bulle pour ce qui frappe tout autour, un tunnel pour ce qui avance,
+## un muret pour ce qui balaie à plat. Son sommet dit jusqu'où ça monte.
 
 const HEROS := Color(0.1, 0.72, 1.0)
 const DANGER := Color(1.0, 0.16, 0.12)
@@ -24,17 +26,19 @@ func _ready() -> void:
 
 
 ## Part de camembert. demi_angle = PI donne un disque entier.
-func secteur(cle: String, centre: Vector3, cap: float, demi_angle: float, rayon: float, coul: Color, part := 1.0) -> void:
-	_pose(cle, {"centre": centre, "cap": cap, "angle": demi_angle, "long": rayon, "large": 0.0, "courbe": 0.0, "coul": coul, "part": part})
+func secteur(cle: String, centre: Vector3, cap: float, demi_angle: float, rayon: float, coul: Color, part := 1.0, muret := 2.2) -> void:
+	_pose(cle, {"muret": muret, "bulle": 0.0, "axe": centre.y, "centre": centre, "cap": cap, "angle": demi_angle, "long": rayon, "large": 0.0, "courbe": 0.0, "coul": coul, "part": part})
 
 
-func disque(cle: String, centre: Vector3, rayon: float, coul: Color, part := 1.0) -> void:
-	secteur(cle, centre, 0.0, PI, rayon, coul, part)
+## Une boule centrée sur `centre`. `bulle` : son rayon, s'il est plus petit que la zone au sol ; `axe` : hauteur de son centre.
+func disque(cle: String, centre: Vector3, rayon: float, coul: Color, part := 1.0, bulle := -1.0, axe := INF) -> void:
+	_pose(cle, {"muret": 0.0, "bulle": rayon if bulle < 0.0 else bulle, "axe": centre.y if axe == INF else axe,
+		"centre": centre, "cap": 0.0, "angle": PI, "long": rayon, "large": 0.0, "courbe": 0.0, "coul": coul, "part": part})
 
 
 ## Bande droite, ou courbée de `courbe` radians par mètre.
-func couloir(cle: String, depart: Vector3, cap: float, longueur: float, demi_largeur: float, coul: Color, part := 1.0, courbe := 0.0) -> void:
-	_pose(cle, {"centre": depart, "cap": cap, "angle": 0.0, "long": longueur, "large": demi_largeur, "courbe": courbe, "coul": coul, "part": part})
+func couloir(cle: String, depart: Vector3, cap: float, longueur: float, demi_largeur: float, coul: Color, part := 1.0, courbe := 0.0, axe := INF, muret := 0.0) -> void:
+	_pose(cle, {"muret": muret, "bulle": 0.0 if muret > 0.0 else demi_largeur, "axe": depart.y + demi_largeur * 0.5 if axe == INF else axe, "centre": depart, "cap": cap, "angle": 0.0, "long": longueur, "large": demi_largeur, "courbe": courbe, "coul": coul, "part": part})
 
 
 func _pose(cle: String, z: Dictionary) -> void:
@@ -58,6 +62,14 @@ func visibles() -> Array:
 
 func zone(cle: String) -> Dictionary:
 	return _zones.get(cle, {})
+
+
+## Jusqu'où monte la zone, dans le monde.
+func sommet(cle: String) -> float:
+	var z := zone(cle)
+	if z.is_empty():
+		return 0.0
+	return z.axe + z.bulle if z.bulle > 0.0 else monde.sol_sous(z.centre) + z.muret
 
 
 func _process(dt: float) -> void:
@@ -85,7 +97,7 @@ func _point(z: Dictionary, a: float, b: float) -> Vector3:
 	else:
 		var cap: float = z.cap + b * z.angle
 		p += Vector3(-sin(cap), 0, -cos(cap)) * a * z.long
-	p.y = monde.hauteur(p.x, p.z) + DESSUS
+	p.y = monde.sol_sous(Vector3(p.x, z.centre.y, p.z)) + DESSUS
 	return p
 
 
@@ -135,7 +147,108 @@ func _dessine(z: Dictionary) -> void:
 				var e0: float = BORD / z.large if z.large > 0.0 else minf(1.0, BORD / maxf(0.01, z.long * z.angle * i / na))
 				var e1: float = BORD / z.large if z.large > 0.0 else minf(1.0, BORD / (z.long * z.angle * (i + 1) / na))
 				_quad(m, grille[i][cote], _point(z, float(i) / na, s * (1.0 - e0)), _point(z, float(i + 1) / na, s * (1.0 - e1)), grille[i + 1][cote], vif)
+	if z.bulle > 0.0:
+		if z.large > 0.0:
+			_tunnel(m, z)
+		else:
+			_bulle(m, z)
+	else:
+		_muret(m, z, grille)
 	m.surface_end()
+
+
+func _voile(z: Dictionary) -> Color:
+	return Color(z.coul, 0.15 * z.force)
+
+
+func _arete(z: Dictionary) -> Color:
+	return Color((z.coul as Color).lightened(0.35), 0.85 * z.force)
+
+
+## Elle gonfle avec l'attaque : à `part` = 1, elle a sa vraie taille.
+func _bulle(m: ImmediateMesh, z: Dictionary) -> void:
+	var r: float = z.bulle * lerpf(0.55, 1.0, clampf(z.part, 0.0, 1.0)) * minf(1.0, 0.6 + 0.4 * z.force)
+	var o := Vector3(z.centre.x, z.axe, z.centre.z)
+	var sol := monde.sol_sous(o)
+	var phi0 := asin(clampf((sol + DESSUS - o.y) / r, -0.95, 0.95))
+	var p := func(k: float, a: float) -> Vector3:
+		var phi := lerpf(phi0, PI / 2, k)
+		return o + Vector3(cos(a) * cos(phi), sin(phi), sin(a) * cos(phi)) * r
+	var voile := _voile(z)
+	var arete := _arete(z)
+	const COTES := 16
+	const ETAGES := 5
+	for j in COTES:
+		var a0 := TAU * j / COTES
+		var a1 := TAU * (j + 1) / COTES
+		for i in ETAGES:
+			var k0 := float(i) / ETAGES
+			var k1 := float(i + 1) / ETAGES
+			_quad(m, p.call(k0, a0), p.call(k0, a1), p.call(k1, a1), p.call(k1, a0), voile)
+		# Deux anneaux : à mi-hauteur, et tout près du sommet.
+		for k: float in [0.5, 0.86]:
+			var e := clampf(0.055 / r, 0.004, 0.03)
+			_quad(m, p.call(k - e, a0), p.call(k - e, a1), p.call(k + e, a1), p.call(k + e, a0), arete)
+	for q in 4:  # Et quatre arêtes, du sol au sommet.
+		var a := PI / 4 + q * PI / 2
+		for i in 8:
+			var k0 := i / 8.0
+			var k1 := (i + 1) / 8.0
+			var e0 := 0.055 / (r * maxf(0.05, cos(lerpf(phi0, PI / 2, k0))))
+			var e1 := 0.055 / (r * maxf(0.05, cos(lerpf(phi0, PI / 2, k1))))
+			_quad(m, p.call(k0, a - e0), p.call(k0, a + e0), p.call(k1, a + e1), p.call(k1, a - e1), arete)
+
+
+## Une voûte tout le long de la bande, avec des arceaux.
+func _tunnel(m: ImmediateMesh, z: Dictionary) -> void:
+	var r: float = z.bulle
+	var part := clampf(z.part, 0.0, 1.0)
+	var sol := monde.sol_sous(z.centre)
+	var th0 := asin(clampf((sol + DESSUS - z.axe) / r, -0.95, 0.95))
+	var p := func(a: float, k: float) -> Vector3:
+		var th := lerpf(th0, PI - th0, k)
+		var q := _point(z, a, cos(th))
+		q.y += z.axe - sol - DESSUS + sin(th) * r
+		return q
+	var na := clampi(ceili(z.long / 3.5), 2, 10)
+	var voile := _voile(z)
+	var arete := _arete(z)
+	const COTES := 8
+	for i in na:
+		var a0 := part * i / na
+		var a1 := part * (i + 1) / na
+		for j in COTES:
+			_quad(m, p.call(a0, float(j) / COTES), p.call(a0, float(j + 1) / COTES), p.call(a1, float(j + 1) / COTES), p.call(a1, float(j) / COTES), voile)
+		var f := 0.04 / (PI * r)
+		_quad(m, p.call(a0, 0.5 - f), p.call(a0, 0.5 + f), p.call(a1, 0.5 + f), p.call(a1, 0.5 - f), arete)
+	var e := minf(0.2, 0.045 / z.long)
+	for i in 4:
+		var a := lerpf(e, part - e, i / 3.0)
+		for j in 12:
+			_quad(m, p.call(a - e, j / 12.0), p.call(a - e, (j + 1) / 12.0), p.call(a + e, (j + 1) / 12.0), p.call(a + e, j / 12.0), arete)
+
+
+## Un muret au bord de l'éventail, plus transparent vers le haut, avec un trait net au sommet.
+func _muret(m: ImmediateMesh, z: Dictionary, grille: Array[PackedVector3Array]) -> void:
+	var haut: Vector3 = Vector3.UP * float(z.muret) * lerpf(0.4, 1.0, clampf(z.part, 0.0, 1.0)) * z.force
+	var bord: Array[Vector3] = []
+	var ferme: bool = z.angle > PI - 0.01
+	if not ferme:
+		for rang in grille:
+			bord.append(rang[0])
+	for q in grille[-1]:
+		bord.append(q)
+	if not ferme:
+		for i in range(grille.size() - 1, -1, -1):
+			bord.append(grille[i][-1])
+	var arete := _arete(z)
+	for k in bord.size() - 1:
+		var a := bord[k]
+		var b := bord[k + 1]
+		if a.distance_squared_to(b) < 0.0001:
+			continue
+		_quad(m, a, b, b + haut, a + haut, _voile(z) * Color(1, 1, 1, 1.5))
+		_quad(m, a + haut * 0.95, b + haut * 0.95, b + haut, a + haut, arete)
 
 
 func _quad(m: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, d: Vector3, coul: Color) -> void:
