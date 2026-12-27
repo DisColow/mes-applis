@@ -18,28 +18,19 @@ internal fun luma(c: Int): Float = 0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c
 
 /**
  * Empreinte d'une image de la vidéo : luminosité moyenne de [GX]×[GY] cases, prise au centre de
- * l'écran (sans les boutons de droite, le titre et la barre du bas), centrée et normalisée pour
- * ne pas dépendre de la luminosité. Deux images identiques ont une corrélation de 1.
+ * l'écran (sans les boutons de droite ni la barre du bas).
  */
-class Fingerprint(private val v: FloatArray, val flat: Boolean) {
-
-    /** Corrélation entre -1 et 1. */
-    fun corr(o: Fingerprint): Float {
-        if (flat || o.flat) return 0f
-        var s = 0f
-        for (i in v.indices) s += v[i] * o.v[i]
-        return s / v.size
-    }
+class Fingerprint(val cells: FloatArray, val flat: Boolean) {
 
     companion object {
         const val GX = 18
-        const val GY = 24
+        const val GY = 28
 
         fun of(p: Pixels): Fingerprint {
-            val x0 = (p.w * 0.05f).toInt()
-            val x1 = (p.w * 0.78f).toInt()
-            val y0 = (p.h * 0.16f).toInt()
-            val y1 = (p.h * 0.70f).toInt()
+            val x0 = (p.w * 0.04f).toInt()
+            val x1 = (p.w * 0.80f).toInt()
+            val y0 = (p.h * 0.12f).toInt()
+            val y1 = (p.h * 0.72f).toInt()
             val sums = FloatArray(GX * GY)
             val counts = IntArray(GX * GY)
             for (y in y0 until y1) {
@@ -53,11 +44,32 @@ class Fingerprint(private val v: FloatArray, val flat: Boolean) {
             for (i in sums.indices) sums[i] /= max(1, counts[i])
             val mean = sums.average().toFloat()
             var varSum = 0f
-            for (i in sums.indices) { sums[i] -= mean; varSum += sums[i] * sums[i] }
-            val std = sqrt(varSum / sums.size)
-            if (std < 4f) return Fingerprint(sums, flat = true) // écran noir ou uni : inutilisable
-            for (i in sums.indices) sums[i] /= std
-            return Fingerprint(sums, flat = false)
+            for (v in sums) varSum += (v - mean) * (v - mean)
+            // Écran noir ou uni : inutilisable.
+            return Fingerprint(sums, flat = sqrt(varSum / sums.size) < 4f)
+        }
+
+        /**
+         * Corrélation (entre -1 et 1) de deux empreintes, sur les seules cases [mask] : celles où
+         * la vidéo bouge. Le titre fixe, les bandes noires et les boutons ne comptent pas.
+         */
+        fun corr(a: Fingerprint, b: Fingerprint, mask: BooleanArray): Float {
+            var n = 0
+            var ma = 0f
+            var mb = 0f
+            for (i in mask.indices) if (mask[i]) { n++; ma += a.cells[i]; mb += b.cells[i] }
+            if (n == 0) return 0f
+            ma /= n; mb /= n
+            var sab = 0f
+            var saa = 0f
+            var sbb = 0f
+            for (i in mask.indices) if (mask[i]) {
+                val da = a.cells[i] - ma
+                val db = b.cells[i] - mb
+                sab += da * db; saa += da * da; sbb += db * db
+            }
+            if (saa / n < 9f || sbb / n < 9f) return 0f // presque uni sur ces cases
+            return sab / sqrt(saa * sbb)
         }
     }
 }
@@ -68,9 +80,14 @@ class Fingerprint(private val v: FloatArray, val flat: Boolean) {
  * On mémorise les images du début de la vidéo (de [REF_FROM] à [REF_TO] ms). Plus tard, si la vidéo
  * a bougé entre-temps (elle n'est pas une image fixe) et qu'on retrouve ces images du début, à la
  * suite et au même rythme, [MATCHES] fois d'affilée, c'est qu'elle a bouclé.
+ *
+ * Les comparaisons ne portent que sur les cases qui ont changé depuis le début de la vidéo : dans
+ * un Short au format paysage, seule la bande du milieu bouge, le reste (titre, fond) est fixe.
  */
 class LoopDetector {
     private val refs = ArrayList<Pair<Long, Fingerprint>>()
+    private val lo = FloatArray(Fingerprint.GX * Fingerprint.GY)
+    private val hi = FloatArray(Fingerprint.GX * Fingerprint.GY)
     private var start = -1L
     private var diverged = false
     private var chain = 0
@@ -79,7 +96,10 @@ class LoopDetector {
 
     fun reset() {
         refs.clear(); start = -1L; diverged = false; chain = 0
+        lo.fill(Float.MAX_VALUE); hi.fill(-Float.MAX_VALUE)
     }
+
+    init { reset() }
 
     /** @param t heure de l'image (ms). @return vrai si la vidéo vient de recommencer. */
     fun feed(t: Long, fp: Fingerprint): Boolean {
@@ -87,12 +107,18 @@ class LoopDetector {
         val e = t - start
         if (fp.flat) return false
         if (e < REF_FROM) return false
+        for (i in fp.cells.indices) {
+            if (fp.cells[i] < lo[i]) lo[i] = fp.cells[i]
+            if (fp.cells[i] > hi[i]) hi[i] = fp.cells[i]
+        }
         if (e <= REF_TO) { refs.add(e to fp); return false }
         if (refs.size < 3) return false
+        val mask = BooleanArray(lo.size) { hi[it] - lo[it] >= ACTIVE }
+        if (mask.count { it } < MIN_ACTIVE) { chain = 0; return false } // presque rien ne bouge
         var best = -1
         var bestC = -2f
         for (i in refs.indices) {
-            val c = fp.corr(refs[i].second)
+            val c = Fingerprint.corr(fp, refs[i].second, mask)
             if (c > bestC) { bestC = c; best = i }
         }
         if (bestC < DIVERGE) diverged = true
@@ -112,11 +138,14 @@ class LoopDetector {
     val moving get() = diverged
 
     companion object {
-        const val REF_FROM = 500L
+        const val REF_FROM = 300L
         const val REF_TO = 4500L
         const val MIN_ELAPSED = 5500L
+        /** Écart de luminosité (0-255) à partir duquel une case « bouge ». */
+        const val ACTIVE = 14f
+        const val MIN_ACTIVE = 12
         const val DIVERGE = 0.70f
-        const val MATCH = 0.95f
+        const val MATCH = 0.93f
         const val MATCHES = 3
         const val SLACK = 450L
     }
@@ -127,8 +156,10 @@ class LoopDetector {
  * depuis le bord gauche (la partie déjà vue), puis d'une autre couleur jusqu'au bord droit.
  */
 object BarScanner {
-    /** Écart toléré à l'intérieur de la partie vue (unie). */
-    private const val TOL_IN = 22
+    /** Partie vue : écart toléré d'un pixel au suivant (YouTube fait un dégradé rouge → rose). */
+    private const val STEP = 20
+    /** Partie vue : écart maximal avec la couleur du bord gauche. */
+    private const val DRIFT = 90
     /** Écart minimal entre partie vue et partie restante. */
     private const val TOL = 34
 
@@ -146,25 +177,30 @@ object BarScanner {
     fun rowFraction(p: Pixels, y: Int, xStep: Int = 2): Float? {
         val w = p.w
         val c1 = p.at(1, y)
-        // Partie vue : strictement unie depuis la gauche.
+        // Partie vue : unie ou en léger dégradé depuis la gauche, jusqu'à une cassure nette.
         var b = -1
         var x = 0
+        var prev = c1
         while (x < w) {
-            if (colorDiff(p.at(x, y), c1) > TOL_IN) { b = x; break }
+            val c = p.at(x, y)
+            if (colorDiff(c, prev) > STEP || colorDiff(c, c1) > DRIFT) { b = x; break }
+            prev = c
             x += xStep
         }
         // Partie vue trop courte : impossible de la distinguer d'un bout de vidéo uni (début de vidéo).
         if (b < 0 || b < max(8 * xStep, (w * 0.015f).toInt()) || b > w * 0.995f) return null
         // Partie restante : d'une autre couleur presque partout jusqu'au bord droit.
+        // (On saute le petit rond qui marque la position, quand il est affiché.)
         var diff = 0
         var n = 0
-        x = b
+        x = b + (w * 0.03f).toInt()
         while (x < w) {
             n++
-            if (colorDiff(p.at(x, y), c1) > TOL) diff++
+            val c = p.at(x, y)
+            if (colorDiff(c, prev) > TOL && colorDiff(c, c1) > TOL) diff++
             x += xStep
         }
-        if (diff < n * 0.85f) return null
+        if (n > 0 && diff < n * 0.8f) return null
         // Barre fine : au-dessus et au-dessous, ce n'est plus la même couleur (sinon c'est un aplat).
         val gap = max(6, p.h / 120)
         for (yy in intArrayOf(y - gap, y + gap)) {
@@ -201,9 +237,11 @@ class ProgressTracker {
     private var bar: Int? = null
     private var lastF = 0f
     private var missing = 0
+    private var lastT = 0L
+    private var lastEta: Long? = null
 
     fun reset() {
-        hist.clear(); bar = null; lastF = 0f; missing = 0
+        hist.clear(); bar = null; lastF = 0f; missing = 0; lastEta = null
     }
 
     val following get() = bar != null
@@ -227,13 +265,18 @@ class ProgressTracker {
             bar = hist.entries.filter { regular(it.value) }.maxByOrNull { it.value.size }?.key
             val k = bar ?: return null
             lastF = hist[k]!!.last().f
+            lastT = t
+            lastEta = eta(hist[k]!!)
             missing = 0
-            return Event.Progress(lastF, eta(hist[k]!!))
+            return Event.Progress(lastF, lastEta)
         }
         val f = seen[current]
         if (f == null) {
             missing++
-            if (lastF >= 0.85f && missing >= 2) return Event.Ended.also { reset() }
+            // Barre disparue juste avant la fin prévue : la vidéo est finie (elle est repartie de 0).
+            val left = lastEta?.let { it - (t - lastT) }
+            val nearEnd = lastF >= 0.985f || (left != null && left <= 2500)
+            if (nearEnd && missing >= 2) return Event.Ended.also { reset() }
             if (missing >= 6) reset()
             return null
         }
@@ -242,7 +285,9 @@ class ProgressTracker {
         if (f >= 0.995f) return Event.Ended.also { reset() }
         if (f + 0.15f < lastF) { reset(); return null } // retour en arrière (l'utilisateur a déplacé la barre)
         lastF = f
-        return Event.Progress(f, hist[current]?.let { eta(it) })
+        lastT = t
+        lastEta = hist[current]?.let { eta(it) }
+        return Event.Progress(f, lastEta)
     }
 
     /** Barre crédible : au moins 3 mesures, qui avancent sans reculer ni sauter. */

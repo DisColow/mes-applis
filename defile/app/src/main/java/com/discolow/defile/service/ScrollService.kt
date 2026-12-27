@@ -94,7 +94,13 @@ class ScrollService : AccessibilityService() {
         if (root == null || target == null) return leave("En attente d'une vidéo (YouTube Shorts, Instagram Reels, TikTok)")
         if (!prefs.appOn(target)) return leave("${target.label} : désactivé dans Défile")
         val insp = inspect(root, target)
-        if (!insp.player) return leave("${target.label} ouvert, mais pas sur le lecteur de vidéos")
+        if (!insp.player) {
+            // Diagnostic : une fois par appli, noter les grandes vues affichées, pour corriger la reconnaissance.
+            if (diagDone.add(target) && insp.bigIds.isNotEmpty()) {
+                Journal.log("${target.label} : écran sans lecteur reconnu (vues : ${insp.bigIds.take(6).joinToString()})")
+            }
+            return leave("${target.label} ouvert, mais pas sur le lecteur de vidéos")
+        }
         if (session != target) {
             session = target
             newVideo()
@@ -131,7 +137,9 @@ class ScrollService : AccessibilityService() {
         }
     }
 
-    private class Inspection(val player: Boolean, val range: Float?)
+    private class Inspection(val player: Boolean, val range: Float?, val bigIds: List<String>)
+
+    private val diagDone = HashSet<Target>()
 
     /** Le lecteur plein écran est-il affiché ? L'appli donne-t-elle l'avancement (barre accessible) ? */
     private fun inspect(root: AccessibilityNodeInfo, target: Target): Inspection {
@@ -141,6 +149,7 @@ class ScrollService : AccessibilityService() {
         val wh = win.height().coerceAtLeast(1)
         var player = target.viewIdParts == null
         var range: Float? = null
+        val bigIds = ArrayList<String>()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         var seen = 0
@@ -150,9 +159,11 @@ class ScrollService : AccessibilityService() {
             seen++
             if (!player) {
                 val id = n.viewIdResourceName
-                if (id != null && target.viewIdParts!!.any { id.contains(it, ignoreCase = true) } && n.isVisibleToUser) {
+                if (id != null && n.isVisibleToUser) {
                     n.getBoundsInScreen(r)
-                    if (r.height() >= wh * 0.6f && r.width() >= ww * 0.85f) player = true
+                    val big = r.height() >= wh * 0.6f && r.width() >= ww * 0.85f
+                    if (big && target.viewIdParts!!.any { id.contains(it, ignoreCase = true) }) player = true
+                    if (big && bigIds.size < 12) bigIds.add(id.substringAfter(":id/"))
                 }
             }
             val ri = n.rangeInfo
@@ -164,7 +175,7 @@ class ScrollService : AccessibilityService() {
             }
             for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
         }
-        return Inspection(player, range)
+        return Inspection(player, range, bigIds)
     }
 
     // --- Analyse de l'image ------------------------------------------------------------------

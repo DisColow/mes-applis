@@ -64,16 +64,25 @@ Environ 2,5 fois par seconde, Défile vérifie que le lecteur plein écran est a
 d'écran et cherche, dans l'ordre :
 
 1. **La barre de progression**, quand l'appli l'expose à l'accessibilité (avancement exact).
-2. **La barre de progression dessinée** en bas de la vidéo : une ligne fine, unie depuis le bord gauche
-   (partie vue), d'une autre couleur jusqu'au bord droit. Elle n'est retenue que si elle **avance
-   régulièrement** sur plusieurs captures (ce qui écarte les lignes du décor). Défile en déduit l'heure
-   de fin et glisse au bon moment ; si la barre revient au début, c'est fini aussi.
+2. **La barre de progression dessinée** en bas de la vidéo : une ligne fine, unie (ou en léger
+   dégradé) depuis le bord gauche pour la partie vue, puis d'une autre couleur jusqu'au bord droit.
+   - YouTube Shorts : ligne rouge qui vire au rose vers son bout, sur fond gris, juste au-dessus des
+     onglets du bas ;
+   - Instagram Reels : ligne claire sur fond sombre, juste au-dessus de « Ajoutez un commentaire… ».
+
+   Elle n'est retenue que si elle **avance régulièrement** sur plusieurs captures (ce qui écarte les
+   lignes du décor). Défile en déduit l'heure de fin et glisse au bon moment ; si la barre repart de 0,
+   c'est fini aussi.
 3. **Le retour au début** : les Shorts, Reels et TikTok tournent en boucle. Défile mémorise une
-   empreinte des 4 premières secondes (luminosité de 18 × 24 cases du centre de l'écran, sans les
-   boutons ni le texte) ; quand ces mêmes images repassent **dans le même ordre et au même rythme**,
-   3 fois de suite, la vidéo a bouclé → vidéo suivante (environ 1,5 s après le retour au début).
-   Une vidéo presque immobile (image fixe, pause) ne déclenche jamais ce cas, pour ne pas passer une
-   vidéo trop tôt : c'est à ça que sert la « durée maximale ».
+   empreinte des 4 premières secondes (luminosité de 18 × 28 cases du centre de l'écran) ; quand ces
+   mêmes images repassent **dans le même ordre et au même rythme**, 3 fois de suite, la vidéo a
+   bouclé → vidéo suivante (environ 1,5 s après le retour au début). Seules les cases **qui bougent**
+   comptent : dans un Short au format paysage (bande au milieu, titre fixe au-dessus), le titre et le
+   fond sont ignorés. Une vidéo presque immobile (image fixe, pause) ne déclenche jamais ce cas, pour
+   ne pas passer une vidéo trop tôt : c'est à ça que sert la « durée maximale ».
+
+Les réglages ont été vérifiés sur de **vraies captures vidéo** de YouTube Shorts et d'Instagram Reels
+(avec un filtre d'écran rouge, type confort des yeux), rejouées dans les tests.
 
 Pour passer à la suivante : un glissement vers le haut de 70 % à 28 % de la hauteur de l'écran, en
 0,22 s, un peu à gauche du centre (loin des boutons j'aime / commentaires).
@@ -83,7 +92,9 @@ Pour passer à la suivante : un glissement vers le haut de 70 % à 28 % de la ha
 - **Reconnaissance du lecteur** : YouTube et Instagram sont reconnus par les identifiants de leurs vues
   (`reel_…`/`shorts…` pour YouTube, `clips_…` pour Instagram) qui occupent tout l'écran. Si une mise à
   jour de ces applis les renomme, l'état affiche « … ouvert, mais pas sur le lecteur de vidéos » :
-  il faudra mettre Défile à jour. Pour TikTok, toute l'appli est considérée comme un fil de vidéos.
+  il faudra mettre Défile à jour. Le journal note alors une fois les noms des vues affichées
+  (« écran sans lecteur reconnu (vues : …) ») : les envoyer suffit pour corriger. Pour TikTok, toute
+  l'appli est considérée comme un fil de vidéos.
 - **Vidéos sans barre de progression** : la fin est repérée au retour au début, donc avec ~1,5 s de
   la vidéo qui recommence.
 - **Images fixes** (diaporama sans mouvement, texte sur fond uni) : pas de fin repérable, sauf avec
@@ -100,10 +111,13 @@ Projet Gradle dans ce dossier (Kotlin, sans bibliothèque) :
   `LoopDetector` (retour au début), `BarScanner` et `ProgressTracker` (barre de progression) ;
 - `service/ScrollService.kt` : le service d'accessibilité (reconnaissance du lecteur, captures, geste) ;
 - `service/ToggleTile.kt` : la tuile des réglages rapides ; `service/Prefs.kt` : réglages et journal ;
-- `ui/` : l'écran principal.
+- `ui/` : l'écran principal ;
+- `app/src/test/resources/shorts` et `reels` : images de vraies captures vidéo (YouTube Shorts,
+  Instagram Reels) à 2,5 images par seconde, comme le service, utilisées par `RealShortsTest` et
+  `RealReelsTest`.
 
 ```sh
-./gradlew testDebugUnitTest            # tests : fausses vidéos qui bouclent, barres qui avancent…
+./gradlew testDebugUnitTest            # tests : vraies captures de Shorts et de Reels, fausses vidéos…
 ./gradlew assembleRelease              # APK signé avec app/defile.keystore (clé fixe, versionnée)
 PREVIEW=1 ./gradlew testDebugUnitTest  # captures d'écran du README dans app/build/preview (Robolectric)
 ```
