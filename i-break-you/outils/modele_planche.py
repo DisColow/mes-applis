@@ -111,4 +111,5 @@ def main(entree, sortie):
     print({g: sum(len(t) for l in c.values() for t in l) for g, c in noeuds.items()}, "total", total)
 
 
-main(*sys.argv[1:3])
+if __name__ == "__main__":
+    main(*sys.argv[1:3])

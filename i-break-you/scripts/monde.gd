@@ -14,6 +14,8 @@ signal objet_trouve(o: int)
 signal armee_vaincue
 
 const BORD_X := 58.0
+## Où se tiennent les mamies du village, avec la couleur de leur robe et de leur gilet.
+const PLACES_HABITANTS := [[5.5, -8.0, [Color("8a4fb5"), Color("19a3a3")]], [-6.0, -36.0, [Color("d9512c"), Color("f2b632")]], [6.5, -52.0, [Color("2f7fc4"), Color("e0669a")]]]
 const DEBUT_Z := 14.0
 const FOND_Z := -312.0
 const VILLE_Z := -155.0  ## Au-delà, le sol est pavé.
@@ -59,6 +61,7 @@ var rencontre := false  ## Partie lancée directement sur la machine, depuis le 
 var cible: Node3D  ## Prochain bâtiment ou machine à abattre (null tant qu'il faut juste devenir costaud).
 var _antennes: Array[Batiment] = []
 var _chats: Array[Dictionary] = []
+var habitants: Array[Habitant] = []
 var _renfort := 6.0
 var _rng := RandomNumberGenerator.new()
 var _soleil := DirectionalLight3D.new()
@@ -401,6 +404,7 @@ func _construit() -> void:
 	add_child(machine)
 	for k in [1, 4, 9, 12, 19, 24]:
 		_chat(batiments[k])
+	_installe_habitants()
 	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 3],
 			[8, -160, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
 			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
@@ -499,6 +503,32 @@ func _chat(b: Batiment) -> void:
 	n.add_child(o)
 	_chats.append({"noeud": n, "ombrelle": o, "batiment": b, "tombe": false, "sauve": false})
 	chats_total += 1
+
+
+## Trois mamies au village. Sans figurines, il n'y a personne : elles n'existent que sous cette forme.
+func _installe_habitants() -> void:
+	if not Figurine.active():
+		return
+	for p: Array in PLACES_HABITANTS:
+		var n := Habitant.new()
+		n.monde = self
+		n.teintes = p[2]
+		n.position = Vector3(p[0], 0, p[1])
+		add_child(n)
+		habitants.append(n)
+
+
+## Le réglage « Figurines » s'applique tout de suite, pour comparer.
+func regle_figurines() -> void:
+	for h in habitants:
+		h.queue_free()
+	habitants.clear()
+	_installe_habitants()
+	for e in ennemis:
+		if not e.vole:
+			e.habille()
+	if armee:
+		armee.habille()
 
 
 func ajoute_ennemi(pos: Vector3, type: int) -> void:
@@ -611,6 +641,9 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 				elan = (e.position - centre).normalized() * 7.0 + Vector3.UP * 4.0
 			if e.encaisse(degats, elan):
 				n += 1
+	for x in habitants:
+		if (x.position + Vector3.UP).distance_to(centre) < rayon + 0.8:
+			x.bouscule()
 	for o: Objet in objets.duplicate():
 		if (o.global_position + Vector3.UP * 0.6).distance_to(centre) < rayon + 0.9:
 			if not vient_du_heros:
@@ -645,6 +678,9 @@ func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, 
 	for e: Ennemi in ennemis.duplicate():
 		if not e.vole and dedans.call(e.position + Vector3.UP * 0.8, 1.6 if e.type == Ennemi.Type.CHAR else 0.4) and e.encaisse(degats * 0.8, impulsion):
 			n += 1
+	for x in habitants:
+		if dedans.call(x.position + Vector3.UP * 0.8, 0.4):
+			x.bouscule()
 	for o: Objet in objets.duplicate():
 		if dedans.call(o.global_position + Vector3.UP * 0.6, 0.6) and o.encaisse(degats * 0.8, impulsion, self):
 			n += 1

@@ -31,6 +31,9 @@ var occupe := false  ## En pleine grosse attaque.
 var _grosse := 0.0  ## Temps avant d'en demander une autre.
 var _errance := Vector3.ZERO
 var _pas := 0.0
+var _figurine := false
+var _culbuto := Figurine.Culbuto.new()
+var _couche := false
 
 static var _maillages := {}
 
@@ -56,17 +59,18 @@ static func maillage(quoi: String) -> ArrayMesh:
 			f.boite(Vector3(0.34, 0.07, 0.05), Vector3(0, 1.52, -0.22), Color(0.1, 0.1, 0.14))
 			f.cylindre(0.09, 0.09, 0.6, Vector3(0.38, 1.0, -0.2), tenue, Vector3(PI / 2.4, 0, 0))
 			f.cylindre(0.09, 0.09, 0.6, Vector3(-0.3, 1.0, -0.24), tenue, Vector3(PI / 2.4, 0, -0.4))
-			if quoi == "FUSIL":
-				f.boite(Vector3(0.09, 0.14, 0.95), Vector3(0.24, 1.08, -0.6), Color(0.14, 0.15, 0.18))
-				f.boite(Vector3(0.07, 0.24, 0.1), Vector3(0.24, 0.92, -0.5), Color(0.2, 0.2, 0.24))
-			elif quoi == "MITRAILLEUR":
-				f.boite(Vector3(0.3, 0.32, 0.55), Vector3(0.2, 0.95, -0.55), Color(0.3, 0.32, 0.38))
-				for k in 5:
-					f.cylindre(0.05, 0.05, 0.95, Vector3(0.2 + 0.11 * cos(k * TAU / 5), 0.95 + 0.11 * sin(k * TAU / 5), -1.2), Color(0.15, 0.16, 0.2), Vector3(PI / 2, 0, 0), 5)
-				f.cylindre(0.19, 0.19, 0.08, Vector3(0.2, 0.95, -1.45), Color(0.9, 0.3, 0.2), Vector3(PI / 2, 0, 0), 8)
-			else:
-				f.cylindre(0.15, 0.15, 1.5, Vector3(0.34, 1.5, -0.2), Color(0.3, 0.42, 0.25), Vector3(PI / 2, 0, 0))
-				f.cylindre(0.2, 0.05, 0.35, Vector3(0.34, 1.5, -1.05), Color(0.85, 0.25, 0.15), Vector3(-PI / 2, 0, 0))
+			_arme(f, quoi, Vector3.ZERO)
+		"FIGURINE_FUSIL", "FIGURINE_ROQUETTE", "FIGURINE_MITRAILLEUR":
+			var genre := quoi.trim_prefix("FIGURINE_")
+			if genre == "ROQUETTE":
+				tenue = Color(0.66, 0.34, 0.62)
+			elif genre == "MITRAILLEUR":
+				tenue = Color(0.36, 0.33, 0.52)
+				f.cylindre(0.26, 0.26, 0.5, Vector3(0, 0.95, 0.44), Color(0.75, 0.6, 0.2), Vector3(0, 0, PI / 2), 8)
+			Figurine.ajoute(f, "norma", tenue, tenue.darkened(0.3))
+			if genre == "FUSIL":
+				Figurine.ajoute(f, "norma_formulaire")
+			_arme(f, genre, {"FUSIL": Vector3(0.156, -0.17, 0), "ROQUETTE": Vector3(0.2, -0.17, 0), "MITRAILLEUR": Vector3(0.18, -0.06, 0)}[genre])
 		"JAMBE":
 			f.boite(Vector3(0.22, 0.55, 0.26), Vector3(0, -0.28, 0), Color(0.25, 0.25, 0.55))
 			f.boite(Vector3(0.24, 0.14, 0.38), Vector3(0, -0.55, -0.05), Color(0.12, 0.12, 0.14))
@@ -90,6 +94,20 @@ static func maillage(quoi: String) -> ArrayMesh:
 	return _maillages[quoi]
 
 
+static func _arme(f: Formes, quoi: String, d: Vector3) -> void:
+	if quoi == "FUSIL":
+		f.boite(Vector3(0.09, 0.14, 0.95), d + Vector3(0.24, 1.08, -0.6), Color(0.14, 0.15, 0.18))
+		f.boite(Vector3(0.07, 0.24, 0.1), d + Vector3(0.24, 0.92, -0.5), Color(0.2, 0.2, 0.24))
+	elif quoi == "MITRAILLEUR":
+		f.boite(Vector3(0.3, 0.32, 0.55), d + Vector3(0.2, 0.95, -0.55), Color(0.3, 0.32, 0.38))
+		for k in 5:
+			f.cylindre(0.05, 0.05, 0.95, d + Vector3(0.2 + 0.11 * cos(k * TAU / 5), 0.95 + 0.11 * sin(k * TAU / 5), -1.2), Color(0.15, 0.16, 0.2), Vector3(PI / 2, 0, 0), 5)
+		f.cylindre(0.19, 0.19, 0.08, d + Vector3(0.2, 0.95, -1.45), Color(0.9, 0.3, 0.2), Vector3(PI / 2, 0, 0), 8)
+	else:
+		f.cylindre(0.15, 0.15, 1.5, d + Vector3(0.34, 1.5, -0.2), Color(0.3, 0.42, 0.25), Vector3(PI / 2, 0, 0))
+		f.cylindre(0.2, 0.05, 0.35, d + Vector3(0.34, 1.5, -1.05), Color(0.85, 0.25, 0.15), Vector3(-PI / 2, 0, 0))
+
+
 func _ready() -> void:
 	collision_layer = 8
 	collision_mask = 1 | 2 | 256
@@ -106,16 +124,7 @@ func _ready() -> void:
 		_modele.scale = Vector3.ONE * 1.55
 	_grosse = randf_range(1.5, 4.0)
 	add_child(_modele)
-	var m := MeshInstance3D.new()
-	m.mesh = maillage(Type.keys()[type])
-	_modele.add_child(m)
-	if not gros:
-		for s: float in [-1.0, 1.0]:
-			var j := MeshInstance3D.new()
-			j.mesh = maillage("JAMBE")
-			j.position = Vector3(0.17 * s, 0.62, 0)
-			_modele.add_child(j)
-			_jambes.append(j)
+	habille()
 	if position.y > 3.0:
 		_parachute = MeshInstance3D.new()
 		_parachute.mesh = maillage("PARACHUTE")
@@ -130,6 +139,27 @@ func _ready() -> void:
 	_bulle.visible = false
 	add_child(_bulle)
 	_tir = randf_range(1.0, 2.5)
+
+
+## Son apparence, selon le réglage « Figurines ». Le char reste un char.
+func habille() -> void:
+	for c in _modele.get_children():
+		c.queue_free()
+	_jambes.clear()
+	var genre: String = Type.keys()[type]
+	_figurine = Figurine.active() and type != Type.CHAR
+	var m := MeshInstance3D.new()
+	m.mesh = maillage("FIGURINE_" + genre if _figurine else genre)
+	_modele.add_child(m)
+	_modele.position.y = 0.0
+	if _figurine or type == Type.CHAR:
+		return
+	for s: float in [-1.0, 1.0]:
+		var j := MeshInstance3D.new()
+		j.mesh = maillage("JAMBE")
+		j.position = Vector3(0.17 * s, 0.62, 0)
+		_modele.add_child(j)
+		_jambes.append(j)
 
 
 func dit(t: String, important := false) -> void:
@@ -157,6 +187,7 @@ func encaisse(degats: float, elan: Vector3) -> bool:
 		return false
 	pv -= degats
 	if pv > 0.0:
+		_culbuto.pousse(8.0)
 		velocity += elan * 0.15
 		if type == Type.MITRAILLEUR:
 			velocity += elan * 0.5
@@ -236,6 +267,9 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	_pas += dt * 9.0
 	var v := clampf(Vector2(velocity.x, velocity.z).length() / 3.0, 0, 1)
+	if _figurine:
+		_culbuto.avance(dt)
+		Figurine.pose(_modele, _pas, v, _culbuto)
 	for i in _jambes.size():
 		_jambes[i].rotation.x = sin(_pas + i * PI) * 0.7 * v
 
@@ -262,6 +296,7 @@ func canon() -> Vector3:
 
 
 func _tire(h: Heros) -> void:
+	_culbuto.pousse(1.2 if type == Type.FUSIL or type == Type.MITRAILLEUR else 4.0)
 	var o := canon()
 	var vise := (h.position + Vector3.UP * h.hauteur_visee() - o).normalized()
 	if type == Type.FUSIL or type == Type.MITRAILLEUR:
@@ -291,6 +326,14 @@ func _physique_envol(dt: float) -> void:
 			_elan = Vector3.ZERO
 			_tour = Vector3.ZERO
 			position.y = bas
+			if _figurine and not _couche:  # Un pion renversé finit couché sur le flanc.
+				_couche = true
+				var r := _modele.rotation
+				r.x = (roundf(r.x / PI - 0.5) + 0.5) * PI
+				r.z = roundf(r.z / TAU) * TAU
+				var tw := create_tween().set_parallel()
+				tw.tween_property(_modele, "rotation", r, 0.18)
+				tw.tween_property(_modele, "position:y", 0.25 * _modele.scale.y, 0.18)
 	# Parti très loin : une petite étoile, et on n'en parle plus.
 	if position.y > 30.0 or _temps_vol > 3.4:
 		if position.y > 8.0:
