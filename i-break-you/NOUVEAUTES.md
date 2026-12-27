@@ -1,3 +1,7 @@
+**Sprint et turbo** : un bouton à gauche de ROULADE. Au sol, **SPRINT** fait courir 75 % plus vite, dès le niveau 1. En vol, il devient **TURBO** : près de 400 km/h, et une montée bien plus rapide. Un appui l'enclenche, un autre le coupe, et il se coupe tout seul à l'arrêt.
+
+**La planche quand on veut** : le bouton **PLANCHE**, à droite sous la pause, est plus gros et porte son nom. Il marche partout et à tout moment dans une partie normale : au hameau, en ville, sur la montagne, en courant, en chute ou en plein vol. Un second appui la range.
+
 **Les maisons du village redeviennent simples** : les portes, volets, balcons et autres détails ajoutés en 0.16 sont retirés.
 
 **Le vol est fluide** : le héros ne tremble plus quand il monte ou qu'il file. L'image avance maintenant d'autant à chaque affichage, à pied et sur la planche aussi. Il prend ses virages en courbe et se penche dedans, son corps s'aligne sur sa trajectoire, et la caméra l'accompagne. Lancé, il traverse les immeubles au lieu de s'arrêter net dessus, et passe tout seul par-dessus les crêtes.

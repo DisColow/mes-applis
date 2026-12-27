@@ -44,12 +44,18 @@ La seule autorisation est la vibration.
 - **Glisser de côté sur CASSER** : coup horizontal, qui fauche la base des bâtiments (voir « Faucher »). Un appui long le charge aussi.
 - **SAUT** : sauter. En l'air, selon les compétences apprises : sauter encore, ou garder appuyé pour planer. Appuyer sur CASSER en l'air pour s'écraser au sol.
 - **ROULADE** : esquiver dans la direction du manche (voir plus bas). Le bouton compte les secondes avant la suivante.
+- **SPRINT** : courir 75 % plus vite. En vol, il devient **TURBO** : près de 400 km/h. Un appui l'enclenche, un autre le coupe ; il se coupe
+  aussi après une seconde à l'arrêt. Préparer un coup chargé fait ralentir.
 
 - **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, armes, équipement).
-- **Bouton rond avec une planche**, en haut à droite : monter sur la planche volante, ou en descendre.
+- **PLANCHE**, à droite sous la pause : monter sur la planche volante, partout et à tout moment, même en chute ou en vol. **RANGER** pour en descendre.
+
+| Le sprint | Le turbo |
+|---|---|
+| ![Sprint](docs/sprint.png) | ![Turbo](docs/turbo.png) |
 
 Sur ordinateur : flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
-haut et bas pour le gaz et le frein, Maj pour le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
+haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
 
 ### Les dialogues
 
@@ -562,6 +568,8 @@ godot --headless --path . --fixed-fps 60 -- demesure       # vol, météorite, b
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-demesure  # leurs images
 godot --headless --path . --fixed-fps 90 -- regularite     # l'image avance sans à-coups en vol
 godot --path . --resolution 1280x720 --fixed-fps 60 -- mesure-vol         # ce que l'écran dessine selon l'altitude
+godot --headless --path . --fixed-fps 60 -- turbo          # sprint au sol, turbo en vol
+godot --headless --path . --fixed-fps 60 -- planche-partout # la planche se sort partout
 godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-explosifs # leurs images
 godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance
