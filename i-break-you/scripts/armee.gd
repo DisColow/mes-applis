@@ -30,6 +30,8 @@ var _mm_vols := MultiMesh.new()
 var _matiere := ShaderMaterial.new()
 var _trait := ShaderMaterial.new()
 var _relief: ImageTexture
+var _pres: ArrayMesh
+var _loin: ArrayMesh
 var _coup := 0  ## Soldats envolés par le coup en cours.
 var _coup_t := 0.0
 var _coup_pos := Vector3.ZERO
@@ -51,7 +53,13 @@ class Regiment:
 	var fuite := 0.0
 
 
-static func maillage() -> ArrayMesh:
+## De loin, la figurine perd sa moustache, ses lunettes et sa cravate : autant de triangles que l'ancien soldat.
+static func maillage(figurine := false, loin := false) -> ArrayMesh:
+	if figurine:
+		var f := Figurine.ajoute(Formes.new(), "recrue")
+		if not loin:
+			Figurine.ajoute(f, "recrue_visage")
+		return f.boite(Vector3(0.1, 0.13, 1.0), Vector3(0.38, 0.95, -0.4), Color(0.14, 0.15, 0.18)).maillage()
 	var tenue := Color(0.3, 0.36, 0.76)
 	return Formes.new() \
 		.boite(Vector3(0.62, 0.66, 0.4), Vector3(0, 0.95, 0), tenue) \
@@ -73,7 +81,8 @@ func _ready() -> void:
 		m.set_shader_parameter("cases", float(Plaine.N))
 	regle_trait()
 	refait_relief()
-	var m := maillage()
+	_choisit_maillage()
+	var m := _pres
 	var n: int = REGIMENTS[Jeu.reglages.debris]
 	for k in n:
 		# En arc de cercle face au héros, sur plusieurs lignes.
@@ -94,6 +103,22 @@ func _ready() -> void:
 	v.multimesh = _mm_vols
 	v.custom_aabb = AABB(Vector3(-100, -20, -500), Vector3(800, 300, 700))
 	add_child(v)
+
+
+func _choisit_maillage() -> void:
+	var f := Figurine.active()
+	_pres = maillage(f)
+	_loin = maillage(f, true) if f else _pres
+	for m: ShaderMaterial in [_matiere, _trait]:
+		m.set_shader_parameter("figurine", 1.0 if f else 0.0)
+
+
+## Le réglage « Figurines » a changé en pleine bataille.
+func habille() -> void:
+	_choisit_maillage()
+	_mm_vols.mesh = _pres
+	for r in regiments:
+		r.noeud.multimesh.mesh = _pres
 
 
 func regle_trait() -> void:
@@ -271,6 +296,9 @@ func _physics_process(dt: float) -> void:
 				_salve(r, h)
 		r.pos.x = clampf(r.pos.x, Plaine.X0 + 45, Plaine.X1 - 40)
 		r.pos.y = clampf(r.pos.y, Plaine.Z1 + 40, Plaine.Z0 - 40)
+		var modele := _loin if dist > 62.0 else _pres
+		if r.noeud.multimesh.mesh != modele:
+			r.noeud.multimesh.mesh = modele
 		r.noeud.position = Vector3(r.pos.x, 0, r.pos.y)
 		r.noeud.rotation.y = r.cap
 		r.noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if dist < 45.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

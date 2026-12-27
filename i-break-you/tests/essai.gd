@@ -44,6 +44,9 @@ extends Node
 ##   captures-dialogue  refait les images des dialogues ;
 ##   film-dialogue  joue la scène au rythme d'un lecteur, à filmer avec --write-movie ;
 ##   captures-machine  refait les images du combat ;
+##   figurines  vérifie les figurines : sauts, balancement, chute, réglage et mamies du village ;
+##   captures-figurines  refait leurs images, avant et après ;
+##   film-figurines  enregistre leur marche image par image, dans un dossier donné en plus ;
 
 signal fin_image  ## Tout est en place, juste avant le dessin.
 
@@ -110,6 +113,9 @@ func _ready() -> void:
 		"captures-dialogue": await captures_dialogue()
 		"film-dialogue": await film_dialogue()
 		"icone": await icone()
+		"figurines": await figurines()
+		"captures-figurines": await captures_figurines()
+		"film-figurines": await film_figurines()
 	print("ÉCHECS : %d" % _echecs)
 	get_tree().paused = false
 	get_tree().quit(1 if _echecs else 0)
@@ -1027,7 +1033,8 @@ func explosifs() -> void:
 	h._fauche = 0
 	h._impact(1)
 	await images(60)
-	verifie(c.position.z < 0.5, "un coup la pousse de %.1f m" % (2.2 - c.position.z))
+	# L'élan est tiré au hasard (0,9 à 1,3 fois, voir objet.gd) : de 1,3 à 2,3 m selon le tirage.
+	verifie(c.position.z < 1.2, "un coup la pousse de %.1f m" % (2.2 - c.position.z))
 	await images(100)
 
 
@@ -3587,3 +3594,144 @@ func captures_automate() -> void:
 		planche_.save_png("/tmp/vues/%s%s.png" % [nom, "" if Jeu.reglages.automate else "-ancien"])
 		print("planche ", nom)
 	h.entree = Vector2.ZERO
+
+
+func figurines() -> void:
+	var m := monde()
+	var h := m.heros
+	principal.interface._lance(1)
+	await images(60)
+	m._renfort = 999.0
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	verifie(m.habitants.size() == 3, "trois mamies au village")
+	var mamie := m.habitants[0]
+	await place(mamie.position.x - 5.0, mamie.position.z, Vector3.RIGHT, 5)
+	await images(30)
+	verifie(mamie._vu, "la mamie salue le héros")
+	m.frappe_zone(mamie.position + Vector3.UP, 1.5, 50.0, Vector3(20, 5, 0))
+	var penche := 0.0
+	for i in 40:
+		await images(1)
+		penche = maxf(penche, absf(mamie._modele.rotation.x))
+	verifie(mamie.touches == 1 and penche > 0.2, "un coup la fait balancer (%.2f rad)" % penche)
+	await images(200)
+	verifie(absf(mamie._modele.rotation.x) < 0.02, "puis elle revient d'aplomb")
+	await place(0, -108, Vector3(0, 0, -1), 23)
+	h.vie = 100.0
+	for t: int in [Ennemi.Type.FUSIL, Ennemi.Type.ROQUETTE, Ennemi.Type.MITRAILLEUR]:
+		m.ajoute_ennemi(au_sol(3, -132), t)
+		var e: Ennemi = m.ennemis[-1]
+		var saut := 0.0
+		for i in 90:
+			h.vie = 100.0
+			await images(1)
+			saut = maxf(saut, e._modele.position.y)
+		verifie(e._figurine and e._jambes.is_empty() and saut > 0.15, "%s avance en sautillant (%.2f m)" % [Ennemi.Type.keys()[t], saut])
+		e.encaisse(9999.0, Vector3(2, 2, -4))
+		var couche := false
+		for i in 200:
+			await images(1)
+			if not is_instance_valid(e):
+				break
+			couche = couche or (e._couche and absf(absf(wrapf(e._modele.rotation.x, -PI, PI)) - PI / 2) < 0.05)
+		verifie(couche, "touché, il finit couché d'un bloc")
+	m.ajoute_ennemi(au_sol(3, -132), Ennemi.Type.FUSIL)
+	Jeu.reglages.figurines = false
+	m.regle_figurines()
+	await images(3)
+	verifie(not m.ennemis[-1]._figurine and m.ennemis[-1]._jambes.size() == 2 and m.habitants.is_empty(), "le réglage rend les anciens personnages")
+	Jeu.reglages.figurines = true
+	m.regle_figurines()
+	await images(3)
+	verifie(m.ennemis[-1]._figurine and m.habitants.size() == 3, "et remet les figurines")
+	for loin: bool in [false, true]:
+		var n := Armee.maillage(true, loin).surface_get_array_len(0) / 3
+		verifie(n <= (95 if loin else 130), "un soldat de l'armée tient en %d triangles%s" % [n, " de loin" if loin else ""])
+
+
+func captures_figurines() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	m._renfort = 999.0
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	for o: Objet in m.objets.duplicate():  # La rue vide, pour qu'on ne voie qu'eux.
+		if absf(o.position.x) < 6.0 and o.position.z < -84.0 and o.position.z > -125.0:
+			m.objets.erase(o)
+			o.queue_free()
+	principal.interface.visible = false
+	var oeil := Camera3D.new()
+	oeil.fov = 38.0
+	m.add_child(oeil)
+	oeil.make_current()
+	await place(0, -96, Vector3.FORWARD, 5)
+	h.fige = true
+	h.position = au_sol(0, -80)
+	for k in 4:
+		m.ajoute_ennemi(au_sol(-3.6 + 2.3 * k, -100), [0, 1, 3, 0][k])
+		m.ennemis[-1].set_physics_process(false)
+		m.ennemis[-1]._modele.rotation.y = PI + 0.25 - 0.12 * k
+	oeil.position = au_sol(0.2, -92.5) + Vector3.UP * 2.0
+	oeil.look_at(au_sol(0, -100) + Vector3.UP)
+	for figu: bool in [false, true]:
+		Jeu.reglages.figurines = figu
+		m.regle_figurines()
+		await images(5)
+		await photo("personnages-apres" if figu else "personnages-avant")
+	# En pleine marche, penchées.
+	for k in 4:
+		Figurine.pose(m.ennemis[k]._modele, 0.7 + k * 1.3, 1.0, m.ennemis[k]._culbuto)
+	await photo("figurines-marche")
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	var x := m.habitants[1]
+	h.position = au_sol(x.position.x + 2.7, x.position.z + 0.9)
+	h.fige = false
+	h.tourne_vers(Vector3(-1, 0, -0.3))
+	oeil.position = x.position + Vector3(2.4, 2.1, 6.0)
+	oeil.look_at(x.position + Vector3(1.0, 1.4, 0))
+	await images(24)
+	await photo("mamie")
+
+
+## Quelques secondes de marche et une bonne claque, image par image, dans le dossier donné en plus.
+func film_figurines() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	m._renfort = 999.0
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	for o: Objet in m.objets.duplicate():  # La rue vide, pour qu'on ne voie qu'eux.
+		if absf(o.position.x) < 6.0 and o.position.z < -84.0 and o.position.z > -125.0:
+			m.objets.erase(o)
+			o.queue_free()
+	principal.interface.visible = false
+	await place(0, -96, Vector3.FORWARD, 14)
+	h.carrure.points = 0
+	for k in 5:
+		m.ajoute_ennemi(au_sol(-3.6 + 1.8 * k, -121 - (k % 2) * 2.0), [0, 1, 0, 3, 0][k])
+		m.ennemis[-1]._grosse = 99.0
+	m.bulles = 2  # Une seule bulle à la fois.
+	var oeil := Camera3D.new()
+	oeil.fov = 42.0
+	m.add_child(oeil)
+	oeil.make_current()
+	oeil.position = au_sol(1.6, -103.5) + Vector3.UP * 1.8
+	oeil.look_at(au_sol(-0.2, -113) + Vector3.UP * 1.4)
+	for i in 130:
+		h.vie = 100.0
+		if i == 85:
+			h.tourne_vers(Vector3.FORWARD)
+			m.frappe_zone(au_sol(0, -112) + Vector3.UP, 7.0, 9999.0, Vector3(1, 3, -7))
+		await images(2)
+		RenderingServer.render_loop_enabled = true
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("%s/%03d.jpg" % [OS.get_cmdline_user_args()[1], i], 0.9)
+		RenderingServer.render_loop_enabled = false

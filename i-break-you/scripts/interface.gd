@@ -726,7 +726,7 @@ func _quitte() -> void:
 
 
 func _reglages() -> void:
-	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "herbe": "Herbe épaisse", "automate": "Héros mécanique (essai)", "fps": "Afficher les images par seconde"}
+	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "figurines": "Figurines", "herbe": "Herbe épaisse", "automate": "Héros mécanique (essai)", "fps": "Afficher les images par seconde"}
 	var grille := GridContainer.new()
 	grille.columns = 2
 	grille.add_theme_constant_override("h_separation", 12)
@@ -745,6 +745,8 @@ func _reglages() -> void:
 			monde.regle_ombres()
 			Formes.regle_trait()
 			monde.heros.automate.regle()
+			if k == "figurines":
+				monde.regle_figurines()
 			if monde.armee:
 				monde.armee.regle_trait()
 			Jeu.enregistre())

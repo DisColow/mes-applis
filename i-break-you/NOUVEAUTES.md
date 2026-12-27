@@ -1,3 +1,9 @@
+**Un héros mécanique, à l'essai** : Ibrek devient un automate articulé, avec des coudes, des genoux, des vérins, une mâchoire de casse-noix, une cape qui flotte et une clé dans le dos. Toutes ses animations sont refaites : il court en posant vraiment les pieds, arme ses coups avec tout le corps, porte sa masse sur l'épaule, s'accroche à deux mains, pédale dans le vide. Trop longtemps immobile, son ressort se détend. L'ancien héros revient avec **Réglages > Héros mécanique**, même en pleine partie.
+
+**Des figurines à la place des personnages** (essai) : les employés de NORMA deviennent des figurines sur socle, avec casque de chantier, moustache réglementaire et formulaire 12-B. Elles avancent en sautillant, se balancent quand on les bouscule et tombent d'un bloc. L'armée géante aussi. Pour comparer avec les anciens personnages : **Réglages > Figurines**, même en pleine partie.
+
+**Trois mamies au village**, sur socle vert, avec leur cabas. Elles saluent le héros, commentent la casse, et rien ne les renverse.
+
 **Un paysage vallonné** : la rue monte et descend, de petites collines bordent le hameau, le village et la ville, et chaque bâtiment a son replat. Le sol s'arrache et les immeubles s'écroulent toujours pareil. En vol à ras du sol, le héros suit le relief.
 
 **Un monde plus beau** : ciel peint avec de gros nuages, montagnes dans la brume, ombres bleutées, ombres de nuages qui glissent sur les collines, prairie aux teintes variées, herbe épaisse et fleurs qui ondulent au vent et s'écartent sous les pieds du héros. Si le téléphone peine, l'herbe se coupe dans les réglages.

@@ -261,6 +261,23 @@ nouveaux par les airs quand il n'en reste plus.
 |---|---|---|
 | ![Obus](docs/combat-canon.png) | ![Rafale](docs/combat-rafale.png) | ![Classeurs](docs/combat-bombes.png) |
 
+### Les figurines
+
+Tous les personnages, sauf le héros et le Tamanorme, sont des **figurines sur socle**. Rien ne se plie : elles sautillent pour
+avancer, reculent d'un cran quand elles tirent, se balancent quand on les bouscule et finissent couchées d'un bloc.
+
+| Avant | Après |
+|---|---|
+| ![Avant](docs/personnages-avant.png) | ![Après](docs/personnages-apres.png) |
+
+- **Socle sombre** : un employé de NORMA. La couleur du costume dit lequel : bleu pour le fusil, violet pour les
+  roquettes, presque noir et bien plus grand pour la mitrailleuse.
+- **Socle vert** : une mamie du village. Il y en a trois. Elles saluent, commentent la casse et ne tombent jamais.
+
+![Une mamie du village](docs/mamie.png)
+
+C'est un essai : **Réglages > Figurines** rend les anciens personnages, même en pleine partie.
+
 ### La roulade
 
 Il part en boule sur 7 à 8 m, dans la direction du manche, ou droit devant lui si on n'y touche pas. Pendant les
@@ -536,7 +553,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 ## Développer
 
 Le jeu utilise **Godot 4.8** (rendu Compatibility, moteur physique Jolt). Tout est construit par le
-code, sauf la planche volante, les voitures et le mobilier de rue, dessinés dans 3D Builds (`modeles/`).
+code, sauf la planche volante, les voitures, le mobilier de rue et les figurines, dessinés dans 3D Builds (`modeles/`).
 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
@@ -569,6 +586,7 @@ code, sauf la planche volante, les voitures et le mobilier de rue, dessinés dan
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
 | `modeles.gd` | voitures, caisses et mobilier venus de 3D Builds, pièce par pièce |
+| `figurine.gd`, `habitant.gd` | les figurines sur socle, leurs sauts et leur balancement ; les mamies du village |
 | `epaves.gd` | les pièces arrachées, qui volent et rebondissent |
 | `explosions.gd` | caisses explosives, mèches et réactions en chaîne |
 | `acrobaties.gd` | compétences passives |
@@ -596,6 +614,8 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- mesure-vol         # ce q
 godot --headless --path . --fixed-fps 60 -- turbo          # sprint au sol, turbo en vol
 godot --headless --path . --fixed-fps 60 -- planche-partout # la planche se sort partout
 godot --headless --path . --fixed-fps 60 -- objets         # voitures, caisses et mobilier perdent leurs pièces
+godot --headless --path . --fixed-fps 60 -- figurines      # sauts, balancement, chute, réglage
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-figurines # leurs images
 godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-explosifs # leurs images
 godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance
