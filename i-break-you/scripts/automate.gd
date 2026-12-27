@@ -488,17 +488,6 @@ func _en_l_air(v: Vector3) -> void:
 		_moulinets(chute)
 	bouche = lerpf(0.75, 0.25, monte)
 	sourcil = lerpf(0.9, 0.2, monte)
-	if h._ecrase:  # Les deux poings vers le sol.
-		_jambe_angles(0, 1.7, 2.1, 0.15)
-		_jambe_angles(1, 1.5, 2.0, 0.15)
-		torse_r.x = -0.5
-		tete_r.x = 0.35
-		for k in 2:
-			mains[k] = _epaule(k) + Vector3(-0.25 * _cote(k), -0.62, -0.28)
-			coudes[k] = Vector3(_cote(k), 0.2, 0.4)
-		bouche = 1.0
-		sourcil = -1.0
-		vif = 24.0
 
 
 func _boule() -> void:
@@ -523,13 +512,19 @@ func _boule() -> void:
 func _vole(v: Vector3) -> void:
 	_repos = 0.0
 	if h.envol.meteore >= 0.0:
+		var part := smoothstep(0.2, 0.42, h.envol.meteore)  # Il se ramasse, puis se détend d'un coup.
+		var bat := 0.16 * sin(_t * 30.0) * part
 		for k in 2:
-			_bras_angles(k, Vector3(3.0, 0, 0.1 * _cote(k)), 0.08)
-			_jambe_angles(k, 0.12 * sin(_t * 30.0 + k * PI), 0.15, 0.05)
-		tete_r.x = 0.5
-		bouche = 1.0
-		sourcil = 1.0
-		cle = 6.0
+			var s := _cote(k)
+			_bras_angles(k, Vector3(lerpf(0.5, 3.0, part), 0, 0.1 * s), lerpf(2.2, 0.08, part))
+			_jambe_angles(k, lerpf(1.9, bat * s, part), lerpf(2.1, 0.2, part), 0.05)
+		bassin_r = Vector3(0.3 * (1.0 - part), 0, bat * 0.6)
+		torse_r.x = lerpf(-0.9, 0.12, part)
+		tete_r.x = lerpf(-0.5, 0.5, part)
+		vif = 26.0
+		bouche = 0.1 + 0.9 * part
+		sourcil = lerpf(-1.0, 1.0, part)
+		cle = lerpf(-4.0, 6.0, part)
 		return
 	var file := clampf(v.length() * h._modele.scale.y / 30.0, 0.0, 1.0)
 	torse_r = Vector3(0.12 * file, _vire * 0.05, 0)
@@ -748,7 +743,9 @@ func _haut_du_corps() -> void:
 		return
 	if occupe:
 		return
-	if h._frappe >= 0.0:
+	if h._ecrase and not h.envol.vole and h.envol.meteore < 0.0:
+		_pique(arme)
+	elif h._frappe >= 0.0:
 		_repos = 0.0
 		var a := clampf(h._frappe / h._duree, 0.0, 1.0)
 		if h._fauche:
@@ -759,6 +756,63 @@ func _haut_du_corps() -> void:
 			_poing(a)
 	elif h.charge > 0.0:
 		_arme_le_coup(arme)
+	elif h._plante >= 0.0:
+		_se_plante(arme)
+
+
+## Le plongeon : il se ramasse, tourne sur lui-même, s'ouvre, puis abat tout ce qu'il a juste avant le sol.
+func _pique(arme: bool) -> void:
+	var haut := h.position.y - h.monde.sol_sous(h.position)
+	var arrive := 1.0 - smoothstep(0.03, 0.1, haut / maxf(-h.velocity.y, 1.0)) if h.velocity.y < 0.0 else 0.0
+	var boule := smoothstep(0.0, 0.08, h._pique) * (1.0 - smoothstep(0.16, 0.3, h._pique)) * (1.0 - arrive)
+	var leve := smoothstep(0.0, 0.13, h._pique)
+	for k in 2:
+		_jambe_angles(k, lerpf(0.75 if k == 0 else -0.35, 1.9, boule), lerpf(1.2 if k == 0 else 1.0, 2.2, boule), 0.12)
+	bassin_r = Vector3(0.3 * boule - 0.3 * arrive, 0, 0)
+	torse_r = Vector3(-0.9 * boule + 0.4 * leve * (1.0 - boule), 0, 0)
+	tete_r = Vector3(0.3 - 0.8 * boule, 0, 0)
+	if arme:
+		_abat(lerpf(0.3 * leve, 0.46, arrive))
+	else:  # Les deux poings au-dessus de la tête.
+		torse_r.x -= 0.9 * arrive
+		for k in 2:
+			_bras_angles(k, Vector3(lerpf(3.3 * leve, 1.2, arrive), 0, -0.12 * _cote(k)), lerpf(0.7, 0.1, arrive))
+	vif = 45.0
+	vif_pieds = 26.0
+	bouche = 1.0 - boule
+	sourcil = -1.0
+	cle = 5.0
+
+
+## Fiché dans le sol, un genou à terre, avant de se relever.
+func _se_plante(arme: bool) -> void:
+	_repos = 0.0
+	var t := h._plante / h._plante_duree
+	var w := 1.0 - smoothstep(0.42, 0.95, t)
+	bassin.y -= (0.1 if arme else 0.3) * w
+	if arme:
+		_abat(lerpf(0.5, 1.0, smoothstep(0.35, 1.0, t)))
+		torse_r.x += 0.22 * w
+		arme_dir = arme_dir.lerp(Vector3(0, 0.75, -1), w)  # La tête de la masse reste posée devant lui, pas sous terre.
+	else:
+		pieds[0] = pieds[0].lerp(Vector3(-_ecart() - 0.12, CHEVILLE, -0.3), w)
+		pieds[1] = pieds[1].lerp(Vector3(_ecart() + 0.04, CHEVILLE, 0.36), w)
+		plie[1] = 0.75 * w
+		orteil[1] = 0.7 * w
+		bassin_r = Vector3(-0.3, 0.25, 0) * w
+		torse_r = Vector3(-0.62, 0.3, 0) * w
+		# Le poing droit s'enfonce dans le sol, l'autre bras part en arrière.
+		var bas := Basis(Vector3.RIGHT, 1.05 * w) * Vector3.DOWN
+		mains[1] = mains[1].lerp(_epaule(1) + bas * 0.6 * _long() + Vector3(-0.12, 0, 0), w)
+		coudes[1] = Vector3(1, 0.1, 0.3)
+		mains[0] = mains[0].lerp(_epaule(0) + Vector3(-0.35, -0.1, 0.55), w)
+		coudes[0] = Vector3(-0.6, 0.6, 0.3)
+		vif = 45.0
+	# Il garde la tête basse, puis relève les yeux.
+	tete_r = Vector3(lerpf(-0.35, 0.75, smoothstep(0.2, 0.45, t)) * w, 0, 0)
+	bouche = 0.1 + 0.5 * w * smoothstep(0.2, 0.45, t)
+	sourcil = -w
+	cle = -5.0 * w
 
 
 ## Avance d'un coup : l'élan jusqu'à « de », le coup jusqu'à « a », puis il revient.

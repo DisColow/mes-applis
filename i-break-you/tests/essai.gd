@@ -3989,6 +3989,28 @@ func automate() -> void:
 	verifie(pire < 0.01 and fous == 0, "bras et cuisses gardent leur longueur (écart %.4f, %d pièces folles)" % [pire, fous])
 	if h.planche.active:
 		h.monte_descend()
+	# L'attaque piquée : un tour en l'air, les bras levés, puis le poing dans le sol, et il se relève.
+	for arme_: int in [Puissance.Arme.POINGS, Puissance.Arme.MASSE]:
+		await place(2, 30, Vector3(0, 0, -1), 30)
+		h.equipe(arme_)
+		await images(30)
+		var debout: float = a._os.torse.position.y
+		h.veut_sauter = true
+		await images(20)
+		await coup()
+		var renverse := false
+		var leve := false
+		for i in 90:
+			await images(1)
+			renverse = renverse or h._modele.global_basis.y.y < -0.5 * h._modele.scale.y
+			leve = leve or a._cotes[1].main.position.y > a._os.torse.position.y + 0.8
+			if h._plante >= 0.0:
+				break
+		await images(12)
+		var tasse: float = a._os.torse.position.y
+		var droit := absf(h._modele.rotation.x) < 0.2
+		await images(80)
+		verifie(renverse and leve and droit and tasse < debout - 0.15 and a._os.torse.position.y > debout - 0.08, "attaque piquée, %s : il tourne, frappe, se ramasse (%.2f m) et se relève" % [Carrure.ARMES[arme_].court, debout - tasse])
 
 
 ## Planches de mouvement : chaque ligne montre un geste image par image.
@@ -4023,6 +4045,12 @@ func captures_automate() -> void:
 		"sprint": [func() -> void: arme.call(4); h.entree = Vector2(0, -1); h.turbo = true, 60, 3, func() -> void: pass],
 		"saut": [func() -> void: arme.call(4), 60, 6, func() -> void: h.veut_sauter = true],
 		"roulade": [func() -> void: arme.call(4), 60, 3, func() -> void: h.roule()],
+		"pique": [func() -> void: arme.call(4), 60, 5, func() -> void: h.veut_sauter = true; await images(20); frappe_.call(true); await images(2); frappe_.call(false)],
+		"pique-masse": [func() -> void: arme.call(1), 60, 5, func() -> void: h.veut_sauter = true; await images(20); frappe_.call(true); await images(2); frappe_.call(false)],
+		"meteorite": [func() -> void: m.niveau = 60; h.change_niveau(60); h.position.y += 130.0; h._ecrase = true, 1, 9, func() -> void: pass],
+		"meteorite-fin": [func() -> void: arme.call(4), 60, 9, func() -> void: h._se_plante(1.3); h._etourdi = 0.9],
+		"plante": [func() -> void: arme.call(4), 60, 5, func() -> void: h._se_plante(0.75); h._tassement = 0.35],  # Sans la poussière.
+		"plante-masse": [func() -> void: arme.call(1), 60, 5, func() -> void: h._se_plante(0.75); h._tassement = 0.35],
 		"rot": [func() -> void: h.pouvoirs.remplis(0); h.pouvoirs.remplis(2), 60, 6, func() -> void: h.lance_pouvoir(0)],
 		"toupie": [func() -> void: h.pouvoirs.remplis(0); h.pouvoirs.remplis(2), 60, 6, func() -> void: h.lance_pouvoir(2)],
 	}

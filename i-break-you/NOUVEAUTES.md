@@ -1,3 +1,5 @@
+**Une vraie attaque piquée** : CASSER en plein saut, et Ibrek se ramasse, tourne sur lui-même, lève les poings ou sa masse et les abat dans le sol. Il reste planté un genou à terre, puis se relève. La météorite se termine pareil, en plus long.
+
 **Le sprint fatigue.** Un anneau vert à côté du héros montre l'endurance. À sec, il doit souffler. Les points de Vitesse et les rangs du sprint l'allongent.
 
 **Du butin à ramasser** : le décor cassé et les ennemis lâchent des **pièces** et des **burgers** qui rendent 20 de vie. Passer à côté suffit. Les pièces ne servent pas encore.

@@ -336,6 +336,11 @@ les épaules quand il cogne, encaisse les atterrissages. Quand Ibrek s'ennuie, i
 
 ![Le bassin pendant la marche, de face et de dos](docs/automate-bassin.png)
 
+En l'air, CASSER déclenche l'attaque piquée : il se ramasse, fait un tour complet, lève les poings ou sa masse, les
+abat dans le sol, reste un genou à terre, puis se relève (plus vite si on bouge). La météorite a la même fin, en plus long.
+
+![L'attaque piquée, aux poings puis à la masse](docs/attaque-piquee.png)
+
 ![Course, coup de poing, coup de masse, saut et roulade](docs/automate-gestes.png)
 
 ### Les muscles
