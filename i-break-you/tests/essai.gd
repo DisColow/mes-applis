@@ -96,6 +96,7 @@ func _ready() -> void:
 		"captures-demesure": await captures_demesure()
 		"captures-panneaux": await captures_panneaux()
 		"details": await details()
+		"captures-automate": await captures_automate()
 		"captures-maisons": await captures_maisons()
 		"captures-chute": await captures_chute()
 		"dialogue": await dialogue()
@@ -3307,3 +3308,71 @@ func film_dialogue() -> void:
 			d.avance()
 		await get_tree().process_frame
 	await get_tree().create_timer(0.6).timeout
+
+
+# --- Le héros mécanique ---------------------------------------------------------
+
+## Planches de mouvement : chaque ligne montre un geste image par image, de l'automate ou de l'ancien corps.
+## Usage : -- captures-automate [geste,geste…] [ancien]
+func captures_automate() -> void:
+	var m := monde()
+	var h := m.heros
+	var args := OS.get_cmdline_user_args()
+	var voulus := args[1].split(",") if args.size() > 1 else PackedStringArray()
+	Jeu.reglages.automate = not "ancien" in args
+	h.automate.regle()
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(12)
+	await images(60)
+	m.en_jeu = true
+	m.sans_arret = true
+	principal.interface.visible = false
+	principal.interface.set_process(false)  # Sinon le clavier remet le manche à zéro.
+	m.camera.set_process(false)
+	var arme := func(a: int) -> void: h.equipe(a)
+	var frappe_ := func(oui: bool) -> void: h.bouton_frappe = oui
+	# nom : [préparation, images avant, images entre deux vues, geste lancé juste avant]
+	var gestes := {
+		"repos": [func() -> void: arme.call(4), 60, 25, func() -> void: pass],
+		"panne": [func() -> void: arme.call(4), 390, 34, func() -> void: pass],
+		"marche": [func() -> void: h.entree = Vector2(0, -0.25), 60, 5, func() -> void: pass],
+		"course": [func() -> void: h.entree = Vector2(0, -1), 90, 3, func() -> void: pass],
+		"course-arme": [func() -> void: arme.call(1); h.entree = Vector2(0, -1), 90, 3, func() -> void: pass],
+		"poing": [func() -> void: arme.call(4), 60, 3, func() -> void: frappe_.call(true); await images(3); frappe_.call(false)],
+		"masse": [func() -> void: arme.call(1), 60, 3, func() -> void: frappe_.call(true); await images(3); frappe_.call(false)],
+		"charge": [func() -> void: arme.call(4), 60, 7, func() -> void: frappe_.call(true); get_tree().create_timer(1.0).timeout.connect(func() -> void: frappe_.call(false))],
+		"charge-masse": [func() -> void: arme.call(1), 60, 7, func() -> void: frappe_.call(true); get_tree().create_timer(1.0).timeout.connect(func() -> void: frappe_.call(false))],
+		"saut": [func() -> void: arme.call(4), 60, 6, func() -> void: h.veut_sauter = true],
+		"roulade": [func() -> void: arme.call(4), 60, 3, func() -> void: h.roule()],
+		"rot": [func() -> void: h.pouvoirs.remplis(0); h.pouvoirs.remplis(2), 60, 6, func() -> void: h.lance_pouvoir(0)],
+		"toupie": [func() -> void: h.pouvoirs.remplis(0); h.pouvoirs.remplis(2), 60, 6, func() -> void: h.lance_pouvoir(2)],
+	}
+	for nom: String in gestes:
+		if voulus.size() and voulus[0] != "tout" and not nom in voulus:
+			continue
+		var g: Array = gestes[nom]
+		h.entree = Vector2.ZERO
+		await place(2, 30, Vector3(0, 0, -1), 12)
+		m.camera.lacet = 0.0
+		g[0].call()
+		await images(g[1])
+		await g[3].call()
+		var planche_ := Image.create(10 * 250, 330, false, Image.FORMAT_RGB8)
+		for i in 10:
+			var haut := h.position + Vector3.UP * 1.15
+			m.camera.position = haut + Vector3(3.6, 0.5, -2.4)
+			m.camera.look_at(haut)
+			RenderingServer.render_loop_enabled = true
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			RenderingServer.render_loop_enabled = false
+			im.convert(Image.FORMAT_RGB8)
+			var l := im.get_height() * 0.8
+			im = im.get_region(Rect2i(int((im.get_width() - l * 0.76) / 2), int(im.get_height() * 0.1), int(l * 0.76), int(l)))
+			im.resize(250, 330)
+			planche_.blit_rect(im, Rect2i(0, 0, 250, 330), Vector2i(250 * i, 0))
+			await images(maxi(g[2] - 1, 1))
+		planche_.save_png("/tmp/vues/%s%s.png" % [nom, "" if Jeu.reglages.automate else "-ancien"])
+		print("planche ", nom)
+	h.entree = Vector2.ZERO

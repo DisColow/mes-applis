@@ -69,9 +69,12 @@ def ecrit(noeuds, sortie, places={}):
     for g, couleurs in noeuds.items():
         prims = []
         for coul, ts in couleurs.items():
-            t = np.concatenate(ts)
-            n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-            n = np.repeat(n / np.linalg.norm(n, axis=1, keepdims=True), 3, 0)
+            if isinstance(ts[0], tuple):  # Avec ses normales : une surface lissée.
+                t, n = (np.concatenate(x) for x in zip(*ts))
+            else:
+                t = np.concatenate(ts)
+                n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                n = np.repeat(n / np.linalg.norm(n, axis=1, keepdims=True), 3, 0)
             for a in (t.reshape(-1, 3), n):
                 a = a.astype("<f4")
                 acces.append({"bufferView": len(vues), "componentType": 5126, "count": len(a), "type": "VEC3",
@@ -97,8 +100,8 @@ def ecrit(noeuds, sortie, places={}):
     with open(sortie, "wb") as f:
         f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(bloc)))
         f.write(struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(bloc), b"BIN\0") + bloc)
-    print({g: sum(len(t) for l in c.values() for t in l) for g, c in noeuds.items()},
-          "total", sum(len(t) for c in noeuds.values() for l in c.values() for t in l))
+    compte = {g: sum(len(t[0] if isinstance(t, tuple) else t) for l in c.values() for t in l) for g, c in noeuds.items()}
+    print(compte, "total", sum(compte.values()))
 
 
 def main(entree, sortie):

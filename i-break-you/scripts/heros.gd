@@ -26,6 +26,7 @@ var acro := Acrobaties.new()
 var grimpe := Grimpe.new()
 var envol := Envol.new()
 var fardeau := Fardeau.new()
+var automate: Automate  ## Le corps articulé, dessiné à la place de l'ancien selon le réglage.
 var _depart_chute := 0.0  ## Hauteur d'où il a commencé à s'écraser.
 var vie := VIE_MAX
 var charge := 0.0
@@ -177,6 +178,8 @@ func _ready() -> void:
 	_zzz.position.y = 2.6
 	_zzz.visible = false
 	add_child(_zzz)
+	automate = Automate.new(self)
+	_modele.add_child(automate)
 
 
 ## Torse en V, mâchoire en tiroir, front minuscule, serviette en guise de cape. Tout ce qui grossit
@@ -1180,3 +1183,4 @@ func _process(dt: float) -> void:
 		planche.pose(dt)
 	_decalage = vue() - position
 	_modele.position += _decalage
+	automate.pose(dt)
