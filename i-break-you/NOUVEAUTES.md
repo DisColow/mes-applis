@@ -1,3 +1,17 @@
+**Un paysage vallonné** : la rue monte et descend, de petites collines bordent le hameau, le village et la ville, et chaque bâtiment a son replat. Le sol s'arrache et les immeubles s'écroulent toujours pareil. En vol à ras du sol, le héros suit le relief.
+
+**Un monde plus beau** : ciel peint avec de gros nuages, montagnes dans la brume, ombres bleutées, ombres de nuages qui glissent sur les collines, prairie aux teintes variées, herbe épaisse et fleurs qui ondulent au vent et s'écartent sous les pieds du héros. Si le téléphone peine, l'herbe se coupe dans les réglages.
+
+**De vraies voitures** : une petite citadine, un tacot de campagne chargé de paille et un fourgon de livraison de NORMA remplacent les boîtes à roues. Au premier coup, une portière, une roue ou le capot saute et la tôle se tasse ; à la fin, il ne reste que la carcasse.
+
+**Caisses, lampadaires, barrières et bennes redessinés** : les caisses volent en panneaux de planches, les barrières se fendent en blocs de béton, les bennes se vident de leurs gravats et les lampadaires perdent la tête.
+
+**Sprint et turbo** : un bouton à gauche de ROULADE. Au sol, **SPRINT** fait courir 75 % plus vite, dès le niveau 1. En vol, il devient **TURBO** : près de 400 km/h, et une montée bien plus rapide. Un appui l'enclenche, un autre le coupe, et il se coupe tout seul à l'arrêt.
+
+**La planche quand on veut** : le bouton **PLANCHE**, à droite sous la pause, est plus gros et porte son nom. Il marche partout et à tout moment dans une partie normale : au hameau, en ville, sur la montagne, en courant, en chute ou en plein vol. Un second appui la range.
+
+**Les maisons du village redeviennent simples** : les portes, volets, balcons et autres détails ajoutés en 0.16 sont retirés.
+
 **Le vol est fluide** : le héros ne tremble plus quand il monte ou qu'il file. L'image avance maintenant d'autant à chaque affichage, à pied et sur la planche aussi. Il prend ses virages en courbe et se penche dedans, son corps s'aligne sur sa trajectoire, et la caméra l'accompagne. Lancé, il traverse les immeubles au lieu de s'arrêter net dessus, et passe tout seul par-dessus les crêtes.
 
 **La démesure**, dans les dix nouveaux niveaux (60 au lieu de 50) :
@@ -16,8 +30,6 @@ Pour essayer tout de suite : bouton **Cataclysme** du menu.
 **Un chantier à grimper**, entre le village et la ville : un échafaudage, un monte-charge et une grue de 20 m. Tout en haut, et sur quatre toits de la ville, des **bombes** à ramasser (trois au plus dans les poches). Tenez le bouton de la bombe pour viser, relâchez pour lancer : même l'acier n'y résiste pas. Si vous cassez ce qui la porte, la bombe tombe et explose en bas. La grue aussi peut tomber sur la ville.
 
 **Cinq compétences passives**, apprises en montant de niveau : **double saut** (3), **vol plané** en gardant SAUT appuyé (9, bien plus rapide au 32), **course murale** pour grimper aux façades (14), **plongeon** qui casse d'autant plus qu'il tombe de haut (20) et **tête dure** pour traverser les murs en courant (26). La fiche du héros a un bouton « Compétences » qui les explique.
-
-**Les maisons du village ont du caractère** : portes, volets, balcons, cheminées, lucarnes, stores, enseignes, jardinières, boîtes aux lettres, lanternes et girouettes, différents d'une maison à l'autre. Tout s'arrache au premier coup et s'envole, et tombe avec la maison quand elle s'écroule. C'est un essai sur cette rue seulement.
 
 **Des caisses explosives**, rouges, au pied des murs. Un coup les allume et les pousse ; une seconde plus tard, tout saute, et le bâtiment bascule de ce côté, même en béton et même au niveau 1. Elles s'allument entre elles, et un immeuble qui tombe sur une caisse la fait partir aussi. Le cercle rouge dit où ne pas rester ; une roulade au bon moment suffit.
 

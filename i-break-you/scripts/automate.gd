@@ -321,7 +321,9 @@ func _marche(v: Vector3, poids: float, au_mur := false) -> void:
 	var recul := dir.z > 0.35  # À reculons, face à une cible.
 	var jambe: float = _gab.jambe
 	var pas := lerpf(0.5, 0.98, course) * jambe  # Chemin d'un pied posé.
-	var pose_ := lerpf(0.58, 0.27, course)  # Part du temps où il touche le sol.
+	var fonce := h.sprint * course
+	var pose_ := lerpf(lerpf(0.58, 0.27, course), 0.17, fonce)  # Part du temps où il touche le sol.
+	pas *= 1.0 + 0.1 * fonce
 	_phase = fposmod(_phase + dt * maxf(allure, 0.8) * pose_ / pas, 1.0)
 	for k in 2:
 		var s := _cote(k)
@@ -363,6 +365,8 @@ func _marche(v: Vector3, poids: float, au_mur := false) -> void:
 	bassin_r = Vector3(-0.12 * course, -vrille * lerpf(0.16, 0.3, course), cos(bal - pose_ * PI) * lerpf(0.06, 0.04, course)) * Vector3(poids, 1, poids)
 	torse_r = Vector3(lerpf(-0.05, -0.2, course) * poids * (-0.5 if recul else 1.0) + rebond * 0.045 * course, vrille * lerpf(0.3, 0.62, course), -bassin_r.z * 1.5)
 	torse_r.x -= clampf(-_pousse.z * 0.012, -0.35, 0.3)
+	torse_r.x -= 0.3 * fonce  # En sprint, il fonce tête en avant.
+	bassin_r.x -= 0.12 * fonce
 	var penche := clampf(_vire * allure * 0.008, -0.38, 0.38)
 	bassin_r.z += penche * 0.7
 	torse_r.z += penche * 0.5
@@ -371,7 +375,8 @@ func _marche(v: Vector3, poids: float, au_mur := false) -> void:
 		var s := _cote(k)
 		var a := vrille * s  # Le bras part à l'opposé de la jambe.
 		_bras_angles(k, Vector3(lerpf(0.1, 0.25, course) + a * lerpf(0.5, 1.15, course), 0, (0.2 + 0.12 * course) * s), lerpf(0.5, 1.45 + 0.35 * a, course))
-	bouche = 0.12 + 0.22 * course * (0.5 + 0.5 * rebond)
+	bouche = 0.12 + 0.22 * course * (0.5 + 0.5 * rebond) + 0.5 * fonce
+	sourcil = -0.8 * fonce
 	cle = 0.4 + allure * 0.14
 	if au_mur:
 		sourcil = 0.8
@@ -821,8 +826,8 @@ func _arme_le_coup(arme: bool) -> void:
 			arme_dir = arme_dir.lerp(Vector3(0, 0.05, -1), c)
 			mains[0] = mains[0].lerp(mains[1] - arme_dir.normalized() * 0.2 + Vector3(-0.2, 0, 0), c)
 	elif arme:
-		mains[1] = mains[1].lerp(Vector3(0.12, 0.9, 0.16) + tremble, smoothstep(0.0, 0.6, c))
-		arme_dir = arme_dir.lerp(Vector3(0, -0.15, 1), smoothstep(0.0, 0.6, c))
+		mains[1] = mains[1].lerp(Vector3(0.12, 1.1, 0.14) + tremble, smoothstep(0.0, 0.6, c))
+		arme_dir = arme_dir.lerp(Vector3(0, 0.15, 1), smoothstep(0.0, 0.6, c))
 		mains[0] = mains[0].lerp(mains[1] - arme_dir.normalized() * 0.2 + Vector3(-0.2, 0, 0), smoothstep(0.1, 0.6, c))
 		coudes = [Vector3(-1, -0.1, 0.2), Vector3(1, -0.1, 0.2)]
 		torse_r.x += 0.34 * c

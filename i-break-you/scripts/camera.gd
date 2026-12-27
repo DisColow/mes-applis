@@ -91,13 +91,15 @@ func _process(dt: float) -> void:
 		tangage = lerpf(tangage, -1.05, minf(1.0, dt * 5.0))
 		envol = 9.0
 	elif h.envol.vole:
-		envol = 3.0 + 4.0 * h.envol.elan
+		envol = 3.0 + 4.0 * h.envol.elan + 3.0 * h.envol.turbo
 		var calme := smoothstep(0.4, 1.4, _sans_toucher)  # Elle accompagne le vol, sauf si le doigt règle la vue.
 		_tourne = lerpf(_tourne, h.entree.x * 1.5 * h.envol.elan * calme, 1.0 - exp(-4.0 * dt))
 		lacet -= _tourne * dt
 		var pente := clampf(h.velocity.y / 46.0, -1.0, 1.0)
 		if absf(pente) > 0.15:
 			tangage = lerpf(tangage, -0.28 + (0.3 if pente > 0.0 else 0.5) * pente, (1.0 - exp(-1.3 * dt)) * calme)
+	else:
+		envol = 1.6 * h.sprint
 	if h.fardeau.tient():
 		envol += h.fardeau.hauteur() * 1.0 + 4.0
 	_dessus = lerpf(_dessus, h.fardeau.hauteur() * 0.45, minf(1.0, dt * 2.5))  # Le bâtiment qu'il porte doit tenir dans l'image.
@@ -144,7 +146,7 @@ func _process(dt: float) -> void:
 	var a := _tremble * _tremble
 	h_offset = randf_range(-1, 1) * a * 0.55
 	v_offset = randf_range(-1, 1) * a * 0.55
-	fov = lerpf(fov, 62.0 + 10.0 * h.charge + 11.0 * allure + (9.0 if h.planche.pousse else 0.0) + 14.0 * h.envol.elan + (16.0 if h.envol.meteore > 0.35 else 0.0), minf(1.0, dt * 6.0))
+	fov = lerpf(fov, 62.0 + 10.0 * h.charge + 11.0 * allure + (9.0 if h.planche.pousse else 0.0) + 14.0 * h.envol.elan + 12.0 * h.envol.turbo + 9.0 * h.sprint + (16.0 if h.envol.meteore > 0.35 else 0.0), minf(1.0, dt * 6.0))
 
 
 func debut() -> void:

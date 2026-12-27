@@ -12,10 +12,12 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = COLOR.rgb;
-	EMISSION = ALBEDO * ombre;
+	EMISSION = ALBEDO * teinte_ombre(NORMAL, INV_VIEW_MATRIX);
 }
 
 void light() {
 	float l = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION;
-	DIFFUSE_LIGHT += aplat(l, FRAGCOORD.xy, VIEWPORT_SIZE.y) * LIGHT_COLOR / PI;
+	// Liseré de lumière sur les contours tournés vers le soleil : il détache les formes du décor.
+	float bord = smoothstep(0.62, 0.74, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)) * smoothstep(0.1, 0.5, l);
+	DIFFUSE_LIGHT += (aplat(l, FRAGCOORD.xy, VIEWPORT_SIZE.y) + 0.45 * bord) * LIGHT_COLOR / PI;
 }

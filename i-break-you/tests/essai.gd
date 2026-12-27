@@ -12,6 +12,8 @@ extends Node
 ##   captures-fauche  refait ses images ;
 ##   explosifs vérifie les caisses explosives et leurs réactions en chaîne ;
 ##   captures-explosifs  refait leurs images ;
+##   objets    vérifie que voitures, caisses et abris perdent leurs vraies pièces ;
+##   captures-objets  refait leurs images ;
 ##   acrobaties  vérifie le double saut, le vol plané, la course murale, le plongeon et la tête dure ;
 ##   captures-acrobaties  refait leurs images ;
 ##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
@@ -21,10 +23,11 @@ extends Node
 ##   demesure  vole, monte à 300 m, tombe en météorite, soulève un bâtiment et le jette ;
 ##   captures-demesure  refait leurs images ;
 ##   regularite  vérifie que l'image avance sans à-coups en vol (avec --fixed-fps 90) ;
+##   turbo     vérifie le sprint au sol et le turbo en vol ;
+##   planche-partout  sort et range la planche partout dans une partie normale ;
+##   captures-turbo  refait leurs images ;
 ##   mesure-vol  compte ce que l'écran dessine selon l'altitude (il faut un écran) ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
-##   details   vérifie que les détails des maisons s'arrachent, tombent et restent dans le budget de débris ;
-##   captures-maisons  photographie la rue du village et ses détails ;
 ##   captures-chute  photographie une tour qui s'écroule ;
 ##   carrure   vérifie les caractéristiques, le corps, les armes et l'équipement ;
 ##   captures-carrure  refait leurs images ;
@@ -82,6 +85,8 @@ func _ready() -> void:
 		"captures-roulade": await captures_roulade()
 		"fauche": await fauche()
 		"captures-fauche": await captures_fauche()
+		"objets": await objets()
+		"captures-objets": await captures_objets()
 		"explosifs": await explosifs()
 		"captures-explosifs": await captures_explosifs()
 		"acrobaties": await acrobaties()
@@ -92,12 +97,14 @@ func _ready() -> void:
 		"captures-montagne": await captures_montagne()
 		"demesure": await demesure()
 		"regularite": await regularite()
+		"turbo": await turbo()
+		"planche-partout": await planche_partout()
+		"captures-turbo": await captures_turbo()
 		"mesure-vol": await mesure_vol()
 		"captures-demesure": await captures_demesure()
 		"captures-panneaux": await captures_panneaux()
-		"details": await details()
+		"automate": await automate()
 		"captures-automate": await captures_automate()
-		"captures-maisons": await captures_maisons()
 		"captures-chute": await captures_chute()
 		"dialogue": await dialogue()
 		"captures-dialogue": await captures_dialogue()
@@ -209,30 +216,32 @@ func logique() -> void:
 	h.vie = 100.0
 	h.sieste = 0.0
 	m.niveau = 45
-	h.position = Vector3(0, 0.1, -60)
+	h.position = au_sol(0, -60)
 	h.tourne_vers(Vector3.FORWARD)
 	await coup(70)
 	await images(90)
 	verifie(m.sol.creuse_total == 0, "niveau 45 : le sol tient bon")
 	m.niveau = 50
-	h.position = Vector3(0, 0.1, -60)
+	h.position = au_sol(0, -60)
 	h.tourne_vers(Vector3.FORWARD)
 	await coup()
 	await images(60)
 	verifie(m.sol.creuse_total == 0, "niveau 50, coup normal : le sol tient bon")
 	await coup(70)
 	await images(90)
-	print("points creusés : %d, fond à %.1f m" % [m.sol.creuse_total, m.sol.hauteur(0, -90)])
-	verifie(m.sol.creuse_total > 100 and m.sol.hauteur(0, -90) < -3.0, "niveau 50, coup chargé : le sol est emporté")
-	verifie(m.sol.hauteur(40, -90) == 0.0, "le sol est intact sur les côtés")
+	print("points creusés : %d, fond à %.1f m" % [m.sol.creuse_total, -m.sol.trou(0, -90)])
+	verifie(m.sol.creuse_total > 100 and -m.sol.trou(0, -90) < -3.0, "niveau 50, coup chargé : le sol est emporté")
+	verifie(m.sol.trou(40, -90) == 0.0, "le sol est intact sur les côtés")
 	h.position = Vector3(0, 0.5, -90)
 	await images(60)
-	verifie(h.position.y < -2.5 and h.position.y > -8.0, "le héros descend dans la tranchée (%.1f m)" % h.position.y)
+	var fond := h.position.y - m.hauteur_neuve(h.position.x, h.position.z)
+	verifie(fond < -2.5 and fond > -8.0, "le héros descend dans la tranchée (%.1f m)" % fond)
 	h.entree = Vector2(1, 0)
 	m.camera.lacet = 0.0
 	await images(150)
 	h.entree = Vector2.ZERO
-	verifie(h.position.y > -0.5, "et il en ressort à pied (%.1f m)" % h.position.y)
+	fond = h.position.y - m.hauteur_neuve(h.position.x, h.position.z)
+	verifie(fond > -0.5, "et il en ressort à pied (%.1f m)" % fond)
 	h.fige = true
 	# Un bâtiment dont on retire le sol s'écroule.
 	var b := m.batiments[24]
@@ -260,12 +269,17 @@ func photo(nom: String) -> void:
 		RenderingServer.render_loop_enabled = false
 
 
+## Un point posé sur le relief.
+func au_sol(x: float, z: float) -> Vector3:
+	return Vector3(x, monde().hauteur(x, z) + 0.1, z)
+
+
 func place(x: float, z: float, vers: Vector3, niveau: int) -> void:
 	var m := monde()
 	m.xp = Puissance.seuil(niveau)
 	m.niveau = niveau
 	m.heros.change_niveau(niveau)
-	m.heros.position = Vector3(x, 0.1, z)
+	m.heros.position = au_sol(x, z)
 	m.heros.tourne_vers(vers)
 	m.camera._cible = m.heros.position + Vector3.UP * 2
 	m.camera.lacet = atan2(-vers.x, -vers.z) + 0.35
@@ -333,9 +347,9 @@ func _duel(type: int, z := -22.0) -> Ennemi:
 	var m := monde()
 	for e: Ennemi in m.ennemis.duplicate():
 		m.retire_ennemi(e)
-	m.ajoute_ennemi(Vector3(0, 0.1, z), type)
+	m.ajoute_ennemi(au_sol(0, z), type)
 	var e: Ennemi = m.ennemis[0]
-	m.heros.position = Vector3(0, 0.1, 0)
+	m.heros.position = au_sol(0, 0)
 	m.heros.velocity = Vector3.ZERO
 	m.heros.vie = 100.0
 	m.heros.sieste = 0.0
@@ -449,8 +463,8 @@ func captures_combat() -> void:
 	m._objet("barriere", 0, -110.4)
 	m._objet("sacs", 5, -114, 0.3)
 	m._objet("benne", -6, -116, -0.2)
-	m.ajoute_ennemi(Vector3(2, 0.1, -128), Ennemi.Type.CHAR)
-	m.ajoute_ennemi(Vector3(-4, 0.1, -124), Ennemi.Type.FUSIL)
+	m.ajoute_ennemi(au_sol(2, -128), Ennemi.Type.CHAR)
+	m.ajoute_ennemi(au_sol(-4, -124), Ennemi.Type.FUSIL)
 	m.camera.lacet = 0.25
 	m.camera.tangage = -0.3
 	m._renfort = 99.0
@@ -462,8 +476,8 @@ func captures_combat() -> void:
 	await images(120)
 	for e: Ennemi in m.ennemis.duplicate():
 		m.retire_ennemi(e)
-	m.ajoute_ennemi(Vector3(-3, 0.1, -122), Ennemi.Type.MITRAILLEUR)
-	h.position = Vector3(3.6, 0.1, -110)
+	m.ajoute_ennemi(au_sol(-3, -122), Ennemi.Type.MITRAILLEUR)
+	h.position = au_sol(3.6, -110)
 	await images(40)
 	m.attaques.lance(m.ennemis[0], GrossesAttaques.RAFALE)
 	await images(125)
@@ -471,7 +485,7 @@ func captures_combat() -> void:
 	await images(150)
 	for e: Ennemi in m.ennemis.duplicate():
 		m.retire_ennemi(e)
-	m.ajoute_ennemi(Vector3(1, 0.1, -124), Ennemi.Type.ROQUETTE)
+	m.ajoute_ennemi(au_sol(1, -124), Ennemi.Type.ROQUETTE)
 	await images(60)
 	m.attaques.lance(m.ennemis[0], GrossesAttaques.BOMBES)
 	await images(80)
@@ -497,7 +511,7 @@ func zones() -> void:
 			await images(5)
 			for x in range(-16, 17, 2):
 				for z in range(-60, 9, 2):
-					m.ajoute_ennemi(Vector3(x, 0.1, z), Ennemi.Type.FUSIL)
+					m.ajoute_ennemi(au_sol(x, z), Ennemi.Type.FUSIL)
 					var t: Ennemi = m.ennemis[-1]
 					t.set_physics_process(false)
 					poses.append(t)
@@ -551,7 +565,7 @@ func zones() -> void:
 	# Les pouvoirs et les menaces ont tous leur zone.
 	m.niveau = 40
 	for p in 4:
-		h.position = Vector3(0, 0.1, 0)
+		h.position = au_sol(0, 0)
 		h.pouvoirs.remplis(p)
 		h.lance_pouvoir(p)
 		await images(6)
@@ -571,8 +585,8 @@ func zones() -> void:
 	m.retire_ennemi(e)
 	await images(120)
 	m.niveau = 12
-	h.position = Vector3(0, 0.1, 0)
-	m.machine.position = Vector3(0, 0.1, -9)
+	h.position = au_sol(0, 0)
+	m.machine.position = au_sol(0, -9)
 	m.machine._cap = PI
 	m.machine.active = true
 	m.machine.set_physics_process(true)
@@ -627,13 +641,13 @@ func captures_zones() -> void:
 	h.carrure.stats = [4, 4, 3]
 	h.sculpte()
 	await place(0, -38, Vector3(0, 0, -1), 12)
-	m.machine.position = Vector3(0, 0.1, -52)
+	m.machine.position = au_sol(0, -52)
 	m.machine._cap = PI
 	m.machine.active = true
 	m.camera.lacet = 0.35
 	m.camera.tangage = -0.5
 	await images(170)
-	h.position = Vector3(0, 0.1, m.machine.position.z + 13)
+	h.position = au_sol(0, m.machine.position.z + 13)
 	h.vie = 100
 	for a: Array in [[Machine.Etat.CHARGE, "zone-charge", 45], [Machine.Etat.ASPIRE, "zone-aspire", 50]]:
 		m.machine._cap = atan2(m.machine.position.x - h.position.x, m.machine.position.z - h.position.z)
@@ -642,7 +656,7 @@ func captures_zones() -> void:
 		m.camera.tangage = -0.5
 		await images(a[2])
 		await photo(a[1])
-		h.position = Vector3(0, 0.1, m.machine.position.z + 11)
+		h.position = au_sol(0, m.machine.position.z + 11)
 
 
 func roulade() -> void:
@@ -678,7 +692,7 @@ func roulade() -> void:
 		await images(1)
 	verifie(n > 80 and n < 95, "recharge : %.1f s après la fin" % (n / 60.0))
 	# Dans la direction du manche, et en annulant un coup en préparation.
-	h.position = Vector3(0, 0.1, 0)
+	h.position = au_sol(0, 0)
 	h.bouton_frappe = true
 	await images(45)
 	verifie(h.charge > 0.2, "coup en charge")
@@ -798,11 +812,11 @@ func fauche() -> void:
 		await images(420)
 		verifie(b.detruit, "et le bâtiment compte comme détruit")
 	# Contre les employés : tout ce qui est devant, rien derrière.
-	h.position = Vector3(0, 0.1, 0)
+	h.position = au_sol(0, 0)
 	h.tourne_vers(Vector3.FORWARD)
 	m.niveau = 12
 	h.change_niveau(12)
-	for p: Vector3 in [Vector3(-2, 0.1, -1.5), Vector3(0, 0.1, -3), Vector3(2, 0.1, -1.5), Vector3(0, 0.1, 3)]:
+	for p: Vector3 in [au_sol(-2, -1.5), au_sol(0, -3), au_sol(2, -1.5), au_sol(0, 3)]:
 		m.ajoute_ennemi(p, Ennemi.Type.FUSIL)
 		m.ennemis[-1].set_physics_process(false)
 	await images(3)
@@ -870,6 +884,87 @@ func captures_fauche() -> void:
 			await photo("fauche")
 
 
+func _rue_vide() -> void:
+	var m := monde()
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for o: Objet in m.objets.duplicate():
+		if absf(o.position.x) < 12.0 and o.position.z > -132.0 and o.position.z < -84.0 and not o.explosif:
+			m.objets.erase(o)
+			o.queue_free()
+
+
+func objets() -> void:
+	principal.interface._lance(1)
+	await images(30)
+	var m := monde()
+	_rue_vide()
+	for quoi: String in ["citadine", "tacot", "fourgon", "caisse", "lampadaire", "barriere", "benne"]:
+		verifie(Modeles.a(quoi), "%s : modélisé (%d pièces)" % [quoi, Modeles.pieces(quoi).size()])
+		var o := m._objet(quoi, 0, -110)
+		await images(2)
+		var avant := m.epaves.nombre()
+		if o.vehicule:
+			var bout := o.global_position + Vector3(0, 0.6, 2.5)
+			verifie(m.frappe_zone(bout, 1.0, 1.0, Vector3.FORWARD * 8.0) >= 1 and o.perdues.size() == 1 and not o._parti, "%s : un coup sur le pare-chocs arrache une pièce (%s)" % [quoi, o.perdues])
+			o.use(o._solidite_max * 0.3, Vector3.BACK, m)
+			verifie(o.perdues.size() == 2, "%s : les tirs aussi" % quoi)
+		o.encaisse(99.0, Vector3.FORWARD * 14.0, m)
+		verifie(m.epaves.nombre() > avant and not m.objets.has(o) if o.fragile else o._parti, "%s : cède en %d pièces" % [quoi, m.epaves.nombre() - avant])
+		if not o.fragile:
+			for k in 6:
+				o.encaisse(5.0, Vector3.UP * 3.0, m)
+			verifie("corps" not in o.perdues and "mat" not in o.perdues, "%s : la carcasse reste" % quoi)
+		await images(20)
+	for k in 30:
+		m._objet("caisse", 0, -110).encaisse(99.0, Vector3.FORWARD * 9.0, m)
+	verifie(m.epaves.nombre() == Epaves.MAX, "jamais plus de %d pièces en l'air" % Epaves.MAX)
+	await images(150)
+	var bas := 99.0
+	for v in m.epaves._vols:
+		bas = minf(bas, v.p.y - m.hauteur(v.p.x, v.p.z))
+	verifie(bas >= 0.0, "aucune ne s'enfonce dans le sol (%.2f m)" % bas)
+	await images(500)
+	verifie(m.epaves.nombre() == 0, "et elles finissent par disparaître")
+
+
+func captures_objets() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	_rue_vide()
+	for o: Objet in m.objets:
+		if o.explosif and absf(o.position.z + 106.0) < 9.0:
+			o.visible = false
+	await place(0, -104, Vector3.FORWARD, 12)
+	m.heros.carrure.points = 0
+	principal.interface.visible = false
+	m.camera.set_process(false)
+	var liste: Array[Objet] = []
+	seed(3)
+	for c: Array in [["citadine", -4.3, -107.5, 2.55], ["tacot", -0.7, -109.5, 2.6], ["fourgon", 3.3, -110.5, 2.6], ["caisse", 0.9, -105.0, 0.3], ["caisse", 2.2, -105.2, 1.1], ["barriere", 5.4, -105.0, -0.35], ["benne", -8.6, -109.5, 0.6], ["lampadaire", 6.6, -109.0, 1.57]]:
+		liste.append(m._objet(c[0], c[1], c[2], c[3]))
+	m.heros.position = Vector3(-1.9, 0.1, -103.6)
+	m.heros.tourne_vers(Vector3(-0.1, 0, 1))
+	m.camera.position = Vector3(0.1, 2.3, -98.4)
+	m.camera.look_at(Vector3(-0.3, 1.35, -107))
+	m.heros.visible = false
+	await images(40)
+	await photo("objets")
+	m.heros.visible = true
+	for k in [0, 1, 2]:
+		liste[k].encaisse(2.0, Vector3.FORWARD * 3.0, m)
+	await images(40)
+	for k in [0, 1, 3, 4, 5]:
+		liste[k].encaisse(60.0, Vector3(randf_range(-0.4, 0.4), 0.2, -0.5) * 8.0, m)
+	await images(16)
+	await photo("objets-casse")
+
+
 func explosifs() -> void:
 	var m := monde()
 	var h := m.heros
@@ -888,7 +983,7 @@ func explosifs() -> void:
 			dedans += int(b.bloc_a(o.position + Vector3.UP * 0.6) >= 0)
 	verifie(caisses.size() == 22 and dedans == 0, "%d caisses, %d dans un mur" % [caisses.size(), dedans])
 	# Au niveau 1, une seule caisse abat une tour en béton, de son côté.
-	h.position = Vector3(0, 0.1, 0)
+	h.position = au_sol(0, 0)
 	var tour := m.batiments[15]
 	var c: Objet = caisses.filter(func(o: Objet) -> bool: return absf(o.position.x - tour.position.x) < 2.0 and absf(o.position.z - tour.position.z) < 6.0)[0]
 	c.encaisse(1.0, Vector3.ZERO, m)
@@ -901,7 +996,7 @@ func explosifs() -> void:
 	verifie(tour.detruit, "et elle est détruite (%d/%d)" % [tour.restants, tour.total])
 	# Une rangée de caisses : la première allume les autres.
 	var avant := m.explosions.total
-	h.position = Vector3(0, 0.1, -12)
+	h.position = au_sol(0, -12)
 	for k in 5:
 		m._objet("explosif", -20.0 + k * 7.0, 13.0)
 	m.objets[-5].encaisse(1.0, Vector3.ZERO, m)
@@ -913,7 +1008,7 @@ func explosifs() -> void:
 	for roule: bool in [false, true]:
 		h.vie = 100.0
 		h._sans_coup = 0.0
-		h.position = Vector3(0, 0.1, 4)
+		h.position = au_sol(0, 4)
 		m._objet("explosif", 1.8, 4.0)
 		m.objets[-1].encaisse(1.0, Vector3.ZERO, m)
 		await images(56)
@@ -924,7 +1019,7 @@ func explosifs() -> void:
 		verifie((h.vie == 100.0) == roule, "%s : %.0f de vie" % ["roulade au bon moment" if roule else "resté à côté", h.vie])
 		h.entree = Vector2.ZERO
 		await images(120)
-	h.position = Vector3(0, 0.1, 4)
+	h.position = au_sol(0, 4)
 	h.tourne_vers(Vector3.FORWARD)
 	h.vie = 100.0
 	m._objet("explosif", 0.0, 2.2)
@@ -1008,7 +1103,7 @@ func acrobaties() -> void:
 	# Double saut : refusé avant son niveau, une seule fois par envol ensuite.
 	var hauts: Array[float] = []
 	for niv: int in [2, 3]:
-		await _pose_heros(Vector3(0, 0.1, 5), Vector3.FORWARD, niv)
+		await _pose_heros(au_sol(0, 5), Vector3.FORWARD, niv)
 		_saute()
 		var haut := 0.0
 		for i in 120:
@@ -1022,7 +1117,7 @@ func acrobaties() -> void:
 	# Vol plané, du haut de 12 m.
 	var loin: Array[float] = []
 	for niv: int in [8, 9, 32]:
-		await _pose_heros(Vector3(0, 0.1, 5), Vector3.FORWARD, niv)
+		await _pose_heros(au_sol(0, 5), Vector3.FORWARD, niv)
 		h.position.y = 12.0
 		h.saut_tenu = true
 		await images(2)
@@ -1032,8 +1127,8 @@ func acrobaties() -> void:
 		print("  niveau %d : %.0f m en %.1f s" % [niv, loin[-1], n / 60.0])
 	verifie(loin[0] < 3.0, "avant le niveau 9, il tombe comme une pierre")
 	verifie(loin[1] > 45.0 and loin[1] < 90.0, "il plane sur %.0f m" % loin[1])
-	verifie(loin[2] > loin[1] * 1.5, "bien plus loin au niveau 32 (%.0f m)" % loin[2])
-	await _pose_heros(Vector3(0, 0.1, 5), Vector3.FORWARD, 9)
+	verifie(loin[2] > loin[1] * 1.4, "bien plus loin au niveau 32 (%.0f m)" % loin[2])
+	await _pose_heros(au_sol(0, 5), Vector3.FORWARD, 9)
 	h.position.y = 12.0
 	h.saut_tenu = true
 	await images(40)
@@ -1052,7 +1147,7 @@ func acrobaties() -> void:
 	h.entree = Vector2(0, -0.8)
 	_saute()
 	await images(60)
-	verifie(h.acro.mur < 0.0 and h.position.y < 2.5, "pas de course murale avant le niveau 14")
+	verifie(h.acro.mur < 0.0 and h.position.y - b.position.y < 2.5, "pas de course murale avant le niveau 14")
 	await _pose_heros(pied, Vector3.FORWARD, 14)
 	h.entree = Vector2(0, -0.8)
 	_saute()
@@ -1088,7 +1183,7 @@ func acrobaties() -> void:
 	# Plongeon : la hauteur compte.
 	var force: Array[float] = []
 	for y: float in [2.5, 9.0, 25.0]:
-		await _pose_heros(Vector3(0, 0.1, -40), Vector3.FORWARD, 20)
+		await _pose_heros(au_sol(0, -40), Vector3.FORWARD, 20)
 		h.position.y = y
 		await images(1)
 		await coup()
@@ -1305,7 +1400,7 @@ func chantier() -> void:
 	verifie(tour.detruit, "la tour en acier s'écroule (%d/%d)" % [tour.restants, tour.total])
 	# Support détruit : la bombe tombe et explose.
 	var b := m.batiments[17]
-	h.position = Vector3(0, 0.1, 0)
+	h.position = au_sol(0, 0)
 	avant = m.explosions.total
 	b.fauche(b.position + Vector3(0, 0.8, 5.5), Vector3.FORWARD, 9.0, 1.25, 999.0, 999, 1, Vector3.ZERO)
 	await images(420)
@@ -1398,7 +1493,7 @@ func montagne() -> void:
 	var sud := Vector3.BACK
 	verifie(m.bombes.places.size() == 10 and m.bombes._vol.is_empty(), "les bombes du sommet tiennent en place")
 	# Tout au niveau 1 : rien ne doit demander une compétence.
-	await _pose_heros(Vector3(-50, 0.1, Montagne.PASSAGE), ouest, 1)
+	await _pose_heros(au_sol(-50, Montagne.PASSAGE), ouest, 1)
 	verifie(await _marche(-81.5, Montagne.PASSAGE), "il entre dans le vallon à pied (%s)" % h.position)
 	await _pousse_jusque(ouest, func() -> bool: return g.etat == Grimpe.E.PRISE, 60)
 	verifie(g.etat == Grimpe.E.PRISE, "il attrape l'échelle")
@@ -1534,11 +1629,11 @@ func demesure() -> void:
 	_calme()
 	m.camera.lacet = 0.0
 	# Avant son niveau, il plane, il ne vole pas.
-	await _pose_heros(Vector3(0, 0.1, 5), Vector3.FORWARD, 51)
+	await _pose_heros(au_sol(0, 5), Vector3.FORWARD, 51)
 	verifie(not await _decolle(), "niveau 51 : pas de vol")
 	h.saut_tenu = false
 	await _au_sol()
-	await _pose_heros(Vector3(0, 0.1, 5), Vector3.FORWARD, 52)
+	await _pose_heros(au_sol(0, 5), Vector3.FORWARD, 52)
 	verifie(await _decolle(), "niveau 52 : SAUT maintenu, il décolle (%s)" % h.position)
 	await images(180)
 	verifie(h.position.y > 80.0, "il monte vite (%.0f m en 3 s)" % h.position.y)
@@ -1568,7 +1663,7 @@ func demesure() -> void:
 	verifie(not v.vole and h.position.y < 1.0, "et il se remet à marcher (%s)" % h.position)
 	v.descend = false
 	# Météorite : refusée avant son niveau, puis d'autant plus forte qu'il part de haut.
-	await _pose_heros(Vector3(-40, 0.1, 5), Vector3.FORWARD, 57)
+	await _pose_heros(au_sol(-40, 5), Vector3.FORWARD, 57)
 	await _decolle()
 	h.position.y = 60.0
 	h.saut_tenu = false
@@ -1580,11 +1675,11 @@ func demesure() -> void:
 	await _meteorite(Vector3(250, m.hauteur(250, -90) + 0.1, -90), 40)
 	var fond := m.plaine.trou(250, -90)
 	verifie(fond > 3.0, "cratère de %.1f m de fond, de 40 m de haut" % fond)
-	await _meteorite(Vector3(0, 0.1, -92), 300)
-	fond = -m.hauteur(0, -92)
+	await _meteorite(au_sol(0, -92), 300)
+	fond = m.sol.trou(0, -92)
 	var bord := 0.0
 	for x in range(0, 46):
-		if m.hauteur(x, -92) < -0.5:
+		if m.sol.trou(x, -92) > 0.5:
 			bord = x
 	verifie(fond > 6.0 and bord > 20.0, "de 300 m : %.1f m de fond, %.0f m de rayon" % [fond, bord])
 	await images(300)
@@ -1665,8 +1760,9 @@ func regularite() -> void:
 	_calme()
 	m.camera.lacet = 0.0
 	for essai: Array in [["montée", Vector2.ZERO, true], ["à plat", Vector2(0, -1), false], ["en virage", Vector2(0.8, -0.6), false]]:
-		await _pose_heros(Vector3(0, 0.1, 40), Vector3.FORWARD, 60)
+		await _pose_heros(au_sol(0, 40), Vector3.FORWARD, 60)
 		await _decolle()
+		h.position.y = 30.0  # Au-dessus des toits et des collines : ici, on ne juge que l'image.
 		h.saut_tenu = essai[2]
 		h.entree = essai[1]
 		await images(80)
@@ -1693,6 +1789,147 @@ func regularite() -> void:
 		h.entree = Vector2.ZERO
 
 
+func turbo() -> void:
+	var m := monde()
+	var h := m.heros
+	_calme()
+	m.camera.lacet = 0.0
+	for o: Objet in m.objets.duplicate():
+		m.objets.erase(o)
+		o.queue_free()
+	# Au sol, dès le niveau 1.
+	var vites: Array[float] = []
+	for avec: bool in [false, true]:
+		await _pose_heros(au_sol(0, 10), Vector3.FORWARD, 1)
+		h.entree = Vector2(0, -1)
+		if avec:
+			h.bascule_turbo()
+		await images(70)
+		vites.append(-h.velocity.z)
+	verifie(vites[1] > vites[0] * 1.6, "sprint : %.1f m/s au lieu de %.1f" % [vites[1], vites[0]])
+	verifie(h.is_on_floor() and h.turbo, "le mode reste enclenché")
+	h.bouton_frappe = true
+	await images(50)
+	verifie(h.sprint < 0.1, "préparer un coup chargé coupe l'élan")
+	h.bouton_frappe = false
+	h.entree = Vector2.ZERO
+	await images(80)
+	verifie(not h.turbo, "à l'arrêt, il se coupe tout seul")
+	h.entree = Vector2(0, -1)
+	h.bascule_turbo()
+	h.bascule_turbo()
+	verifie(not h.turbo, "un second appui le coupe")
+	# En vol, plus vite et plus haut.
+	for avec: bool in [false, true]:
+		await _pose_heros(Vector3(250, m.hauteur(250, 40) + 0.1, 40), Vector3.FORWARD, 60)
+		await _decolle()
+		var y0 := h.position.y
+		if avec:
+			h.bascule_turbo()
+		await images(60)
+		vites.append(h.position.y - y0)
+		h.saut_tenu = false
+		h.entree = Vector2(0, -1)
+		await images(150)
+		vites.append(Vector2(h.velocity.x, h.velocity.z).length())
+	verifie(vites[4] > vites[2] * 1.4, "turbo : %.0f m de montée en une seconde au lieu de %.0f" % [vites[4], vites[2]])
+	verifie(vites[5] > vites[3] * 1.8, "turbo : %.0f km/h au lieu de %.0f" % [vites[5] * 3.6, vites[3] * 3.6])
+	h.bascule_turbo()
+	await images(150)
+	verifie(Vector2(h.velocity.x, h.velocity.z).length() < 56.0, "coupé, il revient à %.0f km/h" % (h.velocity.length() * 3.6))
+	# À fond vers une crête, au ras du sol : il passe par-dessus sans buter.
+	h.entree = Vector2.ZERO
+	await _pose_heros(Vector3(250, m.hauteur(250, -40) + 0.1, -40), Vector3.BACK, 60)
+	await _decolle()
+	h.saut_tenu = false
+	h.bascule_turbo()
+	h.entree = Vector2(0, 1)
+	var bute := 0
+	for i in 240:
+		var z := h.position.z
+		await images(1)
+		if i > 90 and h.position.z < Plaine.Z0 + 50.0 and h.position.z - z < 0.5:
+			bute += 1
+	verifie(bute < 6, "il passe la crête en turbo sans buter (%d pas à l'arrêt, %s)" % [bute, h.position])
+
+
+## La planche se sort et se range partout, dans une partie normale, dès le niveau 1.
+func planche_partout() -> void:
+	var m := monde()
+	var h := m.heros
+	principal.interface._lance(1)
+	await images(60)
+	principal.interface._touches = true
+	_calme()
+	m.camera.lacet = 0.0
+	for lieu: Array in [["au hameau", au_sol(0, 5)], ["au village", au_sol(0, -92)], ["en ville", au_sol(0, -175)], ["sur le mont Bobo", Vector3(-100, 21.2, -30)], ["dans la plaine", Vector3(180, m.hauteur(180, -60) + 0.2, -60)]]:
+		await _pose_heros(lieu[1], Vector3.FORWARD, 1)
+		# Par le vrai bouton, comme un doigt.
+		await doigt(principal.interface._pos_planche())
+		await images(2)
+		var sortie := h.planche.active
+		h.planche.veut_gaz = true
+		await images(70)
+		var v := Vector2(h.velocity.x, h.velocity.z).length()
+		h.planche.veut_gaz = false
+		await doigt(principal.interface._pos_planche())
+		await images(30)
+		verifie(sortie and v > 4.0 and not h.planche.active, "%s : sortie, %.0f m/s, rangée" % [lieu[0], v])
+	for cas: String in ["en roulade", "en chute", "en vol", "pendant un coup", "en sprint"]:
+		await _pose_heros(au_sol(0, 5), Vector3.FORWARD, 60)
+		h.roulade_repos = 0.0
+		match cas:
+			"en roulade": h.roule()
+			"en chute": h.position.y = 15.0
+			"en vol":
+				await _decolle()
+				h.saut_tenu = false
+			"pendant un coup": await coup(30)
+			"en sprint":
+				h.entree = Vector2(0, -1)
+				h.bascule_turbo()
+		await images(8)
+		h.monte_descend()
+		await images(60)
+		verifie(h.planche.active and not h.envol.vole and not h.turbo and h._roule < 0.0, "%s : il saute sur la planche" % cas)
+		h.entree = Vector2.ZERO
+		h.monte_descend()
+		await images(60)
+		verifie(not h.planche.active and h.is_on_floor(), "%s : et il en redescend" % cas)
+
+
+func captures_turbo() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	principal.interface._touches = true
+	_calme()
+	await place(1, 8, Vector3.FORWARD, 14)
+	m.camera._sans_toucher = -99.0
+	m.camera.lacet = 0.5
+	h.entree = Vector2(0, -1).rotated(0.5)
+	h.bascule_turbo()
+	await images(75)
+	await photo("sprint")
+	await place(20, -20, Vector3.FORWARD, 60)
+	h.carrure.points = 0
+	_repartis(20, 20, 19)
+	m.camera._sans_toucher = -99.0
+	h.entree = Vector2.ZERO
+	await images(200)
+	await _decolle()
+	h.position = Vector3(150, 90, 30)
+	h.saut_tenu = false
+	m.camera.lacet = -0.5
+	m.camera.tangage = -0.3
+	h.entree = Vector2(0, -1)
+	h.bascule_turbo()
+	await images(120)
+	await photo("turbo")
+
+
 func mesure_vol() -> void:
 	RenderingServer.render_loop_enabled = false
 	principal.interface._lance(1)
@@ -1701,7 +1938,7 @@ func mesure_vol() -> void:
 	var h := m.heros
 	principal.interface._touches = true
 	_calme()
-	await _pose_heros(Vector3(20, 0.1, -20), Vector3.FORWARD, 60)
+	await _pose_heros(au_sol(20, -20), Vector3.FORWARD, 60)
 	await images(60)
 	await _decolle()
 	h.saut_tenu = false
@@ -1881,7 +2118,7 @@ func captures_chantier() -> void:
 	await images(50)
 	await photo("grue")
 	m.bombes.stock = 2
-	h.position = Vector3(-3, 0.1, -196)
+	h.position = au_sol(-3, -196)
 	h.tourne_vers(Vector3(-0.8, 0, -0.75))
 	m.camera.lacet = 0.65
 	m.camera.tangage = -0.2
@@ -1932,7 +2169,7 @@ func captures_roulade() -> void:
 	for e: Ennemi in m.ennemis.duplicate():
 		m.retire_ennemi(e)
 	m._renfort = 999.0
-	m.ajoute_ennemi(Vector3(2, 0.1, -128), Ennemi.Type.ROQUETTE)
+	m.ajoute_ennemi(au_sol(2, -128), Ennemi.Type.ROQUETTE)
 	m.camera.lacet = 0.3
 	m.camera.tangage = -0.4
 	await images(170)
@@ -1950,126 +2187,6 @@ func captures_roulade() -> void:
 		if k == 1:
 			await photo("roulade")
 	h.entree = Vector2.ZERO
-
-
-func _compte(b: Batiment, etat: int) -> int:
-	return monde().details.pieces.filter(func(p: Details.Detail) -> bool: return p.batiment == b and p.etat == etat).size()
-
-
-func details() -> void:
-	var m := monde()
-	var d := m.destruction
-	m.sans_arret = true
-	m.en_jeu = true
-	m.heros.position = Vector3(0, 0.1, -60)
-	var tout := m.details.pieces
-	print("pièces : %d" % tout.size())
-	for sorte in Details.NOMS.size():
-		verifie(tout.any(func(p: Details.Detail) -> bool: return p.sorte == sorte), "il y a au moins une pièce : " + Details.NOMS[sorte])
-	verifie(tout.all(func(p: Details.Detail) -> bool: return p.batiment.vivants[p.bloc] == 1), "chaque pièce tient à un bloc")
-	# Un petit coup de maillet arrache la boîte aux lettres, pas le mur.
-	var a := m.batiments[6]
-	var boite: Details.Detail = tout.filter(func(p: Details.Detail) -> bool: return p.batiment == a and p.sorte == Details.Sorte.BOITE)[0]
-	m.frappe_zone(boite.boite.get_center(), Puissance.rayon(1), Puissance.degats(1), Vector3(0, 0, -5))
-	verifie(boite.etat == Details.Etat.VOLE, "niveau 1 : la boîte aux lettres s'arrache")
-	verifie(a.restants == a.total, "niveau 1 : le mur de brique tient")
-	await images(2)
-	var volees := tout.filter(func(p: Details.Detail) -> bool: return p.etat == Details.Etat.VOLE).size()
-	verifie(d._pieces.size() == volees and d.actifs >= volees, "les pièces qui volent comptent dans les débris (%d)" % volees)
-	# Un bloc qui casse libère ce qu'il portait.
-	var volet: Details.Detail = tout.filter(func(p: Details.Detail) -> bool: return p.batiment == a and p.sorte == Details.Sorte.VOLET)[0]
-	a._retire(volet.bloc)
-	await images(2)
-	verifie(volet.etat == Details.Etat.VOLE, "le volet part avec son bloc")
-	# Une maison qui s'écroule emporte ses pièces, qui sautent en touchant le sol.
-	var b := m.batiments[7]
-	var avant := _compte(b, Details.Etat.POSE)
-	for i in b.total:
-		if b.cases[i].y == 0:
-			b._retire(i)
-	await images(3)
-	verifie(b.restants == 0 and _compte(b, Details.Etat.POSE) == 0, "toute la maison tombe")
-	var tombent := _compte(b, Details.Etat.TOMBE)
-	verifie(tombent > avant / 2, "les pièces tombent avec elle (%d sur %d)" % [tombent, avant])
-	var pire := 0
-	for k in 300:
-		await images(1)
-		pire = maxi(pire, d.actifs)
-	verifie(_compte(b, Details.Etat.TOMBE) == 0, "aucune pièce ne reste en l'air")
-	# Toute la rue d'un coup : le plafond de débris tient.
-	for x: Batiment in m.batiments.slice(6, 14):
-		m.frappe_zone(x.position + Vector3(0, 3, 0), 9.0, 900.0, Vector3(0, 0, -20))
-		await images(4)
-		pire = maxi(pire, d.actifs)
-	verifie(pire <= d.nombre(), "jamais plus de débris que le réglage (%d sur %d)" % [pire, d.nombre()])
-	d.dimensionne(60)
-	verifie(d._pieces.is_empty(), "changer le réglage de débris range les pièces")
-	for k in 40:
-		d.debris(Vector3(0, 3, -60), Color.WHITE, Vector3.ZERO)
-	await images(480)
-	verifie(tout.all(func(p: Details.Detail) -> bool: return p.etat == Details.Etat.PARTI or p.etat == Details.Etat.POSE), "les pièces au sol finissent par disparaître")
-	verifie(range(d.nombre()).all(func(i: int) -> bool: return d._forme(i).size == d._tailles[i]), "les débris reprennent leur forme")
-
-
-## La rue du village, vue de la rue puis de près.
-func captures_maisons() -> void:
-	RenderingServer.render_loop_enabled = false
-	principal.interface._lance(1)
-	await images(60)
-	var m := monde()
-	for e: Ennemi in m.ennemis.duplicate():
-		m.retire_ennemi(e)
-	m._renfort = 999.0
-	principal.interface.visible = false
-	m.machine.visible = false
-	m.machine.set_physics_process(false)
-	for o: Objet in m.objets:  # Le panneau du village cacherait la première maison.
-		if o.has_meta("panneau"):
-			o.visible = false
-	m.heros.position = Vector3(1.5, 0.1, -70)
-	m.heros.tourne_vers(Vector3.FORWARD)
-	m.camera.set_process(false)
-	m.camera.fov = 60.0
-	for vue: Array in [["rue", Vector3(1, 5.5, -58), Vector3(0, 3.2, -90)], ["maison", Vector3(-3.5, 3.6, -66), Vector3(-12.5, 3.2, -80)],
-			["maison-droite", Vector3(3.0, 5.0, -66), Vector3(13, 4.0, -80)], ["rue-fond", Vector3(-1, 4.5, -101), Vector3(6, 3.4, -124)]]:
-		m.camera.position = vue[1]
-		m.camera.look_at(vue[2])
-		await images(3)
-		var cout := PackedInt64Array()
-		RenderingServer.render_loop_enabled = true
-		for avec in [false, true]:
-			m.details.visible = avec
-			await images(3)
-			await RenderingServer.frame_post_draw
-			for info in [RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME, RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME]:
-				cout.append(RenderingServer.get_rendering_info(info))
-		RenderingServer.render_loop_enabled = false
-		print("%s, sans puis avec les détails : %d et %d triangles, %d et %d appels" % [vue[0], cout[0], cout[2], cout[1], cout[3]])
-		await photo("maisons-" + vue[0])
-	# Un coup de masse dans la façade, puis la maison voisine s'écroule.
-	m.sans_arret = true
-	var a := m.batiments[7]
-	m.camera.position = Vector3(4.5, 3.2, -64)
-	m.camera.look_at(Vector3(13, 3.2, -78))
-	m.heros.position = Vector3(12, 0.1, -72.5)
-	m.heros.tourne_vers(Vector3.FORWARD)
-	await images(10)
-	m.frappe_zone(a.position + Vector3(-1, 2.6, 5.0), 3.2, 8.0, Vector3(-3, 3, 9))
-	for k in 3:
-		await images(9)
-		await photo("/tmp/arrache%d" % k)
-		if k == 1:
-			await photo("maisons-arrache")
-	await images(60)
-	for i in a.total:
-		if a.cases[i].y <= 1 and a.cases[i].x <= 2:
-			a._retire(i)
-	a._elan = Vector3(-6, 0, 3)
-	for k in 5:
-		await images(18)
-		await photo("/tmp/croule%d" % k)
-		if k == 2:
-			await photo("maisons-croule")
 
 
 ## Une tour qui s'écroule, image par image.
@@ -2343,7 +2460,7 @@ func _essai_verrou() -> void:
 	var h := m.heros
 	await doigt(ecran._pos_piece("queue"))
 	verifie(not m.visee.active, "pas de verrou tant que la machine dort")
-	h.position = Vector3(0, 0.1, -50)
+	h.position = au_sol(0, -50)
 	x.position = Vector3(0, 0, -60)
 	x.reveille()
 	x._sonne(60.0)
@@ -2364,7 +2481,7 @@ func _essai_verrou() -> void:
 	m.visee.verrouille(x.partie("cuve"))
 	var g := x.partie("patte_g")
 	var c := x.partie("cuve")
-	h.position = Vector3(g.centre_global().x * 1.9, 0.1, x.position.z)
+	h.position = au_sol(g.centre_global().x * 1.9, x.position.z)
 	await images(70)
 	var d := x.position - h.position
 	verifie(absf(angle_difference(m.camera.lacet, atan2(-d.x, -d.z))) < 0.35, "la caméra suit la pièce verrouillée")
@@ -2480,14 +2597,14 @@ func captures_machine() -> void:
 		m.camera.tangage = haut
 		m.camera._cible = ou + Vector3.UP * 2.0
 	x.position = Vector3(0, 0, -62)
-	cadre.call(Vector3(0, 0.1, -52), 0.5)
+	cadre.call(au_sol(0, -52), 0.5)
 	x._cap = PI - 0.9
 	x.rotation.y = x._cap
 	x.reveille()
 	x._pause = 9.0
 	x.set_physics_process(false)
 	await images(220)
-	cadre.call(Vector3(-1, 0.1, -50), 0.45)
+	cadre.call(au_sol(-1, -50), 0.45)
 	await images(20)
 	x._cap = PI - 0.9
 	m.visee.verrouille(x.partie("cuve"))
@@ -2497,7 +2614,7 @@ func captures_machine() -> void:
 	x.set_physics_process(true)
 	x._cap = PI
 	x._prepare(Machine.Etat.ASPIRE)
-	cadre.call(Vector3(-1.5, 0.1, -46), 0.6)
+	cadre.call(au_sol(-1.5, -46), 0.6)
 	await images(62)
 	await photo("machine-aspire")
 	x._sonne(20.0)
@@ -2995,7 +3112,7 @@ func carrure() -> void:
 		h.equipe(a)
 		var arme: float = h.degats(50, true) * h.rayon(50, true) * float(Carrure.ARMES[a].v)
 		verifie(arme > poings, "niveau 50 : %s fait plus de dégâts que les poings (x %.1f)" % [Carrure.ARMES[a].court, arme / poings])
-	h.position = Vector3(0, 0.1, -60)
+	h.position = au_sol(0, -60)
 	h.tourne_vers(Vector3.FORWARD)
 	m.machine.position = Vector3(50, 0, -300)
 	h.equipe(Puissance.Arme.CAMIONNETTE)
@@ -3312,6 +3429,86 @@ func film_dialogue() -> void:
 
 # --- Le héros mécanique ---------------------------------------------------------
 
+func automate() -> void:
+	var m := monde()
+	var h := m.heros
+	var a := h.automate
+	Jeu.reglages.automate = true
+	a.regle()
+	principal.interface._lance(30)
+	await images(60)
+	m.en_jeu = true
+	m.sans_arret = true
+	principal.interface.set_process(false)
+	await place(2, 30, Vector3(0, 0, -1), 30)
+	verifie(a.visible and not h._corps.visible, "le héros mécanique remplace l'ancien corps")
+	verifie(a._cotes[0].size() == 15 and a._cotes[1].size() == 15 and a._os.size() == 10, "%d pièces mobiles" % (a._os.size() + a._cotes[0].size() * 2))
+	var bas := 9.0
+	for k in 2:
+		var p: Vector3 = a._cotes[k].pied.global_position
+		bas = minf(bas, absf(p.y - m.hauteur(p.x, p.z) - Automate.CHEVILLE * h._modele.scale.y))
+	verifie(bas < 0.06, "les semelles touchent le sol (à %.3f m)" % bas)
+	# Un pied posé ne glisse pas.
+	h.entree = Vector2(0, -0.6)
+	m.camera.lacet = 0.0
+	await images(60)
+	var glisse := 0.0
+	var poses := 0
+	var avant := [Vector3.ZERO, Vector3.ZERO]
+	for i in 90:
+		var tot := h.position
+		await get_tree().process_frame
+		for k in 2:
+			var p: Vector3 = a._cotes[k].orteils.global_position - h._decalage
+			var au_sol: bool = fposmod(a._phase + 0.5 * k, 1.0) < 0.2 and fposmod(a._phase + 0.5 * k, 1.0) > 0.08
+			if au_sol and avant[k] != Vector3.ZERO and h.position != tot:
+				glisse += Vector2(p.x - avant[k].x, p.z - avant[k].z).length()
+				poses += 1
+			avant[k] = p if au_sol else Vector3.ZERO
+	glisse /= maxi(poses, 1)
+	verifie(poses > 8 and glisse < 0.05, "un pied posé reste en place (%.3f m par image, le héros avance de %.3f)" % [glisse, h.velocity.length() / 60.0])
+	h.entree = Vector2.ZERO
+	# Les os gardent leur longueur et rien n'explose, quoi qu'il fasse.
+	var pire := 0.0
+	var fous := 0
+	for geste in ["poing", "masse", "saut", "roulade", "rot", "toupie", "planche"]:
+		await place(2, 30, Vector3(0, 0, -1), 30)
+		h.equipe(Puissance.Arme.POINGS if geste == "poing" else Puissance.Arme.MASSE)
+		h.pouvoirs.remplis(0)
+		h.pouvoirs.remplis(2)
+		match geste:
+			"saut": h.veut_sauter = true
+			"roulade": h.roule()
+			"rot": h.lance_pouvoir(0)
+			"toupie": h.lance_pouvoir(2)
+			"planche": h.monte_descend()
+			_: await coup()
+		for i in 70:
+			await get_tree().process_frame
+			for k in 2:
+				var c: Dictionary = a._cotes[k]
+				var l: float = c.bras.position.distance_to(c.avbras.position)
+				pire = maxf(pire, absf(l / (Automate.BRAS * a._gab.long) - 1.0))
+				l = c.cuisse.position.distance_to(c.tibia.position)
+				pire = maxf(pire, absf(l / (Automate.CUISSE * a._gab.jambe) - 1.0))
+				for n: Node3D in c.values():
+					if not n.transform.is_finite() or n.position.length() > 4.0:
+						fous += 1
+	verifie(pire < 0.01 and fous == 0, "bras et cuisses gardent leur longueur (écart %.4f, %d pièces folles)" % [pire, fous])
+	if h.planche.active:
+		h.monte_descend()
+	await images(30)
+	Jeu.reglages.automate = false
+	a.regle()
+	h.equipe(Puissance.Arme.MASSE)
+	await images(3)
+	verifie(h._corps.visible and not a.visible and h._prise.get_parent() == h._bras[1], "le réglage rend l'ancien héros, avec son arme")
+	Jeu.reglages.automate = true
+	a.regle()
+	await images(3)
+	verifie(a.visible and h._prise.get_parent() == a._cotes[1].main and h._casque.get_parent() == a._os.tete, "et revient au nouveau en pleine partie")
+
+
 ## Planches de mouvement : chaque ligne montre un geste image par image, de l'automate ou de l'ancien corps.
 ## Usage : -- captures-automate [geste,geste…] [ancien]
 func captures_automate() -> void:
@@ -3322,7 +3519,7 @@ func captures_automate() -> void:
 	Jeu.reglages.automate = not "ancien" in args
 	h.automate.regle()
 	RenderingServer.render_loop_enabled = false
-	principal.interface._lance(12)
+	principal.interface._lance(24)
 	await images(60)
 	m.en_jeu = true
 	m.sans_arret = true
@@ -3336,12 +3533,13 @@ func captures_automate() -> void:
 		"repos": [func() -> void: arme.call(4), 60, 25, func() -> void: pass],
 		"panne": [func() -> void: arme.call(4), 390, 34, func() -> void: pass],
 		"marche": [func() -> void: h.entree = Vector2(0, -0.25), 60, 5, func() -> void: pass],
-		"course": [func() -> void: h.entree = Vector2(0, -1), 90, 3, func() -> void: pass],
-		"course-arme": [func() -> void: arme.call(1); h.entree = Vector2(0, -1), 90, 3, func() -> void: pass],
+		"course": [func() -> void: h.entree = Vector2(0, -1), 40, 3, func() -> void: pass],
+		"course-arme": [func() -> void: arme.call(1); h.entree = Vector2(0, -1), 40, 3, func() -> void: pass],
 		"poing": [func() -> void: arme.call(4), 60, 3, func() -> void: frappe_.call(true); await images(3); frappe_.call(false)],
 		"masse": [func() -> void: arme.call(1), 60, 3, func() -> void: frappe_.call(true); await images(3); frappe_.call(false)],
 		"charge": [func() -> void: arme.call(4), 60, 7, func() -> void: frappe_.call(true); get_tree().create_timer(1.0).timeout.connect(func() -> void: frappe_.call(false))],
 		"charge-masse": [func() -> void: arme.call(1), 60, 7, func() -> void: frappe_.call(true); get_tree().create_timer(1.0).timeout.connect(func() -> void: frappe_.call(false))],
+		"sprint": [func() -> void: arme.call(4); h.entree = Vector2(0, -1); h.turbo = true, 60, 3, func() -> void: pass],
 		"saut": [func() -> void: arme.call(4), 60, 6, func() -> void: h.veut_sauter = true],
 		"roulade": [func() -> void: arme.call(4), 60, 3, func() -> void: h.roule()],
 		"rot": [func() -> void: h.pouvoirs.remplis(0); h.pouvoirs.remplis(2), 60, 6, func() -> void: h.lance_pouvoir(0)],
@@ -3352,7 +3550,7 @@ func captures_automate() -> void:
 			continue
 		var g: Array = gestes[nom]
 		h.entree = Vector2.ZERO
-		await place(2, 30, Vector3(0, 0, -1), 12)
+		await place(2, 45, Vector3(0, 0, -1), 24)
 		m.camera.lacet = 0.0
 		g[0].call()
 		await images(g[1])

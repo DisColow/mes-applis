@@ -44,12 +44,18 @@ La seule autorisation est la vibration.
 - **Glisser de côté sur CASSER** : coup horizontal, qui fauche la base des bâtiments (voir « Faucher »). Un appui long le charge aussi.
 - **SAUT** : sauter. En l'air, selon les compétences apprises : sauter encore, ou garder appuyé pour planer. Appuyer sur CASSER en l'air pour s'écraser au sol.
 - **ROULADE** : esquiver dans la direction du manche (voir plus bas). Le bouton compte les secondes avant la suivante.
+- **SPRINT** : courir 75 % plus vite. En vol, il devient **TURBO** : près de 400 km/h. Un appui l'enclenche, un autre le coupe ; il se coupe
+  aussi après une seconde à l'arrêt. Préparer un coup chargé fait ralentir.
 
 - **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, armes, équipement).
-- **Bouton rond avec une planche**, en haut à droite : monter sur la planche volante, ou en descendre.
+- **PLANCHE**, à droite sous la pause : monter sur la planche volante, partout et à tout moment, même en chute ou en vol. **RANGER** pour en descendre.
+
+| Le sprint | Le turbo |
+|---|---|
+| ![Sprint](docs/sprint.png) | ![Turbo](docs/turbo.png) |
 
 Sur ordinateur : flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
-haut et bas pour le gaz et le frein, Maj pour le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
+haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
 
 ### Les dialogues
 
@@ -168,19 +174,16 @@ Contre les employés, il balaie tout ce qui est devant sur environ 140°, en fai
 |---|---|
 | ![Coup horizontal](docs/fauche-charge.png) | ![La tour bascule](docs/fauche.png) |
 
-### Les détails des maisons
+### Les voitures et le mobilier
 
-La rue du village est habillée de douze sortes de pièces, modélisées en CAO : portes, volets, balcons, cheminées,
-lucarnes, stores, jardinières, boîtes aux lettres, lanternes, girouettes et deux enseignes. Couleurs et pièces changent
-d'une maison à l'autre, sans aucune fenêtre en plus. Elles **s'arrachent avant que le mur ne cède**, même au niveau 1,
-et quand une maison s'écroule elles tombent avec elle puis sautent en touchant le sol.
+| La rue | Après un coup de masse |
+|---|---|
+| ![Voitures, caisses, barrière et benne](docs/objets.png) | ![Tout vole en pièces](docs/objets-casse.png) |
 
-Une pièce arrachée prend la place d'un débris : le réglage « Débris » reste le plafond. En vue de rue, elles ajoutent
-environ 110 000 triangles (il y en a de 480 000 à 680 000 sans elles), et 48 appels de dessin ; la fluidité n'a pas encore été mesurée sur téléphone.
-
-| La rue du village | Un coup dans la façade | La maison s'écroule |
-|---|---|---|
-| ![Rue](docs/maisons-rue.png) | ![Coup](docs/maisons-arrache.png) | ![Chute](docs/maisons-croule.png) |
+Trois véhicules : une **citadine**, un **tacot** chargé de paille (village et plaine) et un **fourgon** de NORMA (ville).
+Chaque coup arrache une vraie pièce (portière, roue, capot, pare-chocs, botte de paille) et tasse la tôle ; les tirs
+ennemis aussi. Les **caisses** partent en panneaux, les **barrières** en blocs de béton, les **bennes** se vident et les
+**lampadaires** perdent leur lanterne. Au plus 48 pièces volent à la fois, sans moteur physique.
 
 ### Les caisses explosives
 
@@ -459,8 +462,8 @@ Quand il n'a plus de vie, il fait une petite sieste de trois secondes et repart.
 
 ### Réglages
 
-Musique, bruitages, vibrations, ombres, trait d'encre, nombre de débris (140, 400 ou 600 à la fois) et
-affichage des images par seconde. Si le jeu saccade : couper le trait d'encre d'abord (il fait dessiner
+Musique, bruitages, vibrations, ombres, trait d'encre, herbe épaisse, nombre de débris (140, 400 ou 600 à la fois) et
+affichage des images par seconde. Si le jeu saccade : couper l'herbe épaisse, puis le trait d'encre (il fait dessiner
 les objets deux fois), puis les ombres, puis réduire les débris.
 
 ### Mesurer mon téléphone
@@ -522,7 +525,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 ## Développer
 
 Le jeu utilise **Godot 4.8** (rendu Compatibility, moteur physique Jolt). Tout est construit par le
-code, sauf la planche volante et les détails des maisons, dessinés dans 3D Builds (`modeles/`).
+code, sauf la planche volante, les voitures et le mobilier de rue, dessinés dans 3D Builds (`modeles/`).
 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
@@ -530,10 +533,9 @@ code, sauf la planche volante et les détails des maisons, dessinés dans 3D Bui
 | `carrure.gd` | les muscles, le caractère des armes, l'équipement et leurs effets |
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
-| `details.gd` | portes, volets, cheminées… : qui porte quoi, dans quelle couleur, et comment ça s'arrache |
 | `formes.gd` | les modèles, faits de formes simples, avec leur contour lissé pour le trait d'encre |
-| `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, pas des soldats |
-| `herbes.gd` | les touffes d'herbe, une petite grille qui suit le héros |
+| `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, prairie et ombres de nuages, pas des soldats |
+| `herbes.gd` | le gazon, les touffes et les fleurs : deux petites grilles qui suivent le héros |
 | `zones.gd` | zones d'effet : dessin au sol et volume touché |
 | `montagne.gd` | le mont Bobo : plateaux, parcours, Caillou |
 | `envol.gd`, `fardeau.gd` | voler et tomber en météorite ; soulever et jeter un bâtiment |
@@ -551,9 +553,11 @@ code, sauf la planche volante et les détails des maisons, dessinés dans 3D Bui
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
-| `sol.gd` | le sol creusable, découpé en dalles de 26 m refaites seulement si on les creuse |
+| `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
+| `modeles.gd` | voitures, caisses et mobilier venus de 3D Builds, pièce par pièce |
+| `epaves.gd` | les pièces arrachées, qui volent et rebondissent |
 | `explosions.gd` | caisses explosives, mèches et réactions en chaîne |
 | `acrobaties.gd` | compétences passives |
 | `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
@@ -577,6 +581,9 @@ godot --headless --path . --fixed-fps 60 -- demesure       # vol, météorite, b
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-demesure  # leurs images
 godot --headless --path . --fixed-fps 90 -- regularite     # l'image avance sans à-coups en vol
 godot --path . --resolution 1280x720 --fixed-fps 60 -- mesure-vol         # ce que l'écran dessine selon l'altitude
+godot --headless --path . --fixed-fps 60 -- turbo          # sprint au sol, turbo en vol
+godot --headless --path . --fixed-fps 60 -- planche-partout # la planche se sort partout
+godot --headless --path . --fixed-fps 60 -- objets         # voitures, caisses et mobilier perdent leurs pièces
 godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-explosifs # leurs images
 godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance
@@ -592,9 +599,8 @@ godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près 
 python3 outils/modele_planche.py planche.json modeles/planche.glb   # refait le modèle depuis l'export de 3D Builds
-godot --headless --path . --fixed-fps 60 -- details        # les détails des maisons s'arrachent, dans le budget de débris
-godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-maisons   # leurs images
-python3 outils/modele_details.py kit.json modeles/details.glb   # refait les pièces depuis l'export de 3D Builds
+python3 outils/dessin_objets.py DOSSIER                             # redessine les objets de rue, à exporter depuis 3D Builds
+python3 outils/modele_objets.py objets.json modeles/objets.glb      # puis refait leur modèle
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
 godot --headless --path . -- banc                           # banc d'essai en accéléré
 godot --path . --resolution 1280x720 -- banc               # pareil, et refait ses images

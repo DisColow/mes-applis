@@ -16,7 +16,6 @@ var _ages := PackedFloat32Array()
 var _tailles: Array[Vector3] = []
 var _couleurs := PackedColorArray()
 var _suivant := 0
-var _pieces := {}  ## Indice du débris -> pièce de maison (Details.Detail) qui vole à sa place.
 var _multi: MultiMesh
 var _quota := 0
 var _nuages: Array[CPUParticles3D] = []
@@ -95,8 +94,6 @@ func _ready() -> void:
 
 ## Change le nombre maximal de débris, en gardant ceux qui volent déjà.
 func dimensionne(n: int) -> void:
-	for i: int in _pieces.keys():
-		_libere(i)
 	while _debris.size() > n:
 		_debris.pop_back().queue_free()
 	_ages.resize(n)
@@ -143,17 +140,11 @@ func _process(dt: float) -> void:
 			renouvelle.call(i)
 		elif a > 7.0:
 			_ages[i] = -1.0
-			_libere(i)
 			_debris[i].process_mode = PROCESS_MODE_DISABLED
 			_multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			continue
 		actifs += 1
 		var t := _debris[i].transform
-		if _pieces.has(i):
-			var p: Details.Detail = _pieces[i]
-			t.basis = t.basis.scaled_local(Vector3.ONE * clampf((7.0 - _ages[i]) * 1.5, 0.01, 1.0))
-			monde.details.montre(p, t.translated_local(-Details.gabarit(p.sorte).get_center()))
-			continue
 		t.basis = t.basis.scaled_local(_tailles[i] * clampf((7.0 - _ages[i]) * 1.5, 0.01, 1.0))
 		_multi.set_instance_transform(i, t)
 
@@ -164,7 +155,7 @@ func plaques(pos: Vector3, rayon: float, dir: Vector3) -> void:
 		var a := randf() * TAU
 		var o := Vector3(cos(a), 0, sin(a)) * rayon * sqrt(randf()) * 0.9
 		var dessus := monde.sol._surface(pos.x + o.x, pos.z + o.z) if pos.x + o.x < Plaine.X0 else Plaine.PALE
-		_plaques.append({"pos": Vector3(pos.x, 0, pos.z) + o,
+		_plaques.append({"pos": Vector3(pos.x, monde.hauteur_neuve(pos.x, pos.z), pos.z) + o,
 			"vit": dir * randf_range(6, 20) + o * 0.9 + Vector3.UP * randf_range(9, 24),
 			"rot": Basis.from_euler(Vector3(randf(), randf(), randf())), "axe": Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized(),
 			"tour": randf_range(1.5, 6.0), "taille": randf_range(1.2, 3.6) * clampf(rayon / 8.0, 0.6, 1.3),
@@ -198,9 +189,12 @@ func _physics_process(dt: float) -> void:
 			continue
 		o.attente = 3
 		o.pas -= 1
+		var avant := monde.sol.hauteur_neuve(o.pos.x, o.pos.z)
 		o.pos += o.dir * o.rayon * 0.9
 		if o.pos.x > Plaine.X0:  # Dans la plaine, l'onde épouse les collines.
 			o.pos.y = monde.hauteur(o.pos.x, o.pos.z) + minf(o.rayon * 0.6, 4.0)
+		elif o.pos.x > Montagne.X1:  # Et ailleurs, elle suit la pente.
+			o.pos.y += monde.sol.hauteur_neuve(o.pos.x, o.pos.z) - avant
 		monde.frappe_zone(o.pos, o.rayon, o.degats, o.dir * o.impulsion)
 		if o.sol:
 			# Tranchée de plus en plus large, qui remonte à la toute fin.
@@ -227,7 +221,6 @@ func debris(pos: Vector3, coul: Color, vitesse: Vector3) -> void:
 
 ## Fait partir le débris i. Sans âge précisé, il vit entre 5,5 et 7 secondes.
 func lance(i: int, pos: Vector3, coul: Color, vitesse: Vector3, age := -1.0) -> void:
-	_libere(i)
 	var c := _debris[i]
 	c.process_mode = PROCESS_MODE_INHERIT
 	c.global_transform = Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), pos)
@@ -237,37 +230,6 @@ func lance(i: int, pos: Vector3, coul: Color, vitesse: Vector3, age := -1.0) -> 
 	_ages[i] = age if age >= 0.0 else randf() * 1.5
 	_couleurs[i] = coul
 	_multi.set_instance_color(i, coul)
-
-
-## Une pièce arrachée à une maison prend la place d'un débris : même budget, mêmes règles.
-func lance_piece(p: Details.Detail, vitesse: Vector3) -> bool:
-	if _quota <= 0 or _debris.is_empty():
-		return false
-	_quota -= 1
-	var i := _suivant
-	_suivant = (_suivant + 1) % _debris.size()
-	var g := Details.gabarit(p.sorte)
-	lance(i, p.place * g.get_center(), Color.WHITE, vitesse)
-	var c := _debris[i]
-	c.global_basis = p.place.basis.orthonormalized()
-	c.angular_velocity *= 0.6
-	c.reset_physics_interpolation()
-	_forme(i).size = g.size.max(Vector3.ONE * 0.12)
-	_pieces[i] = p
-	_multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-	return true
-
-
-func _forme(i: int) -> BoxShape3D:
-	return (_debris[i].get_child(0) as CollisionShape3D).shape
-
-
-## Le débris i redevient un simple bloc.
-func _libere(i: int) -> void:
-	if _pieces.has(i):
-		monde.details.cache(_pieces[i])
-		_pieces.erase(i)
-		_forme(i).size = _tailles[i]
 
 
 func souffle(centre: Vector3, rayon: float, impulsion: Vector3) -> void:

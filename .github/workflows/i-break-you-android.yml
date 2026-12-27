@@ -63,6 +63,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- roulade
       - name: Essai du coup horizontal
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- fauche
+      - name: Voitures, caisses et mobilier
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- objets
       - name: Caisses explosives
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- explosifs
       - name: Compétences passives
@@ -75,6 +77,10 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- demesure
       - name: L'image avance sans à-coups en vol
         run: timeout 300 godot --headless --path . --fixed-fps 90 -- regularite
+      - name: Sprint et turbo
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- turbo
+      - name: La planche se sort partout
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- planche-partout
       - name: Zones d'effet
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- zones
       - name: Un robot balaie l'armée géante
@@ -83,8 +89,6 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- dialogue
       - name: La planche volante
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- planche
-      - name: Détails des maisons
-        run: timeout 300 godot --headless --path . --fixed-fps 60 -- details
       - name: Banc d'essai en accéléré
         run: timeout 300 godot --headless --path . -- banc
       - name: Compilation de l'APK

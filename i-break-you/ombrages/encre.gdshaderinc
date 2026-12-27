@@ -1,6 +1,13 @@
 // Le look bande dessinée, partagé par tout ce qui est en 3D : aplats, trame de points, couleurs denses.
 uniform float densite = 0.6;  // 0 : pastel, 1 : couleurs très denses
-uniform vec3 ombre : source_color = vec3(0.53, 0.5, 0.7);
+uniform vec3 ombre : source_color = vec3(0.5, 0.54, 0.78);
+
+uniform vec3 ombre_basse : source_color = vec3(0.6, 0.46, 0.6);
+
+// L'ombre n'est pas grise : bleue vers le ciel, plus chaude vers le sol.
+vec3 teinte_ombre(vec3 normale, mat4 vers_monde) {
+	return mix(ombre_basse, ombre, clamp((vers_monde * vec4(normale, 0.0)).y * 0.6 + 0.6, 0.0, 1.0));
+}
 
 vec3 dense(vec3 c) {
 	vec3 l = mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
