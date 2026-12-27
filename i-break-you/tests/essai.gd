@@ -19,6 +19,7 @@ extends Node
 ##   arbres    vérifie que sapins et arbres se déracinent et perdent peu de pièces, forêt comprise ;
 ##   captures-arbres  refait leurs images, et compte les triangles de la forêt ;
 ##   acrobaties  vérifie le double saut, le vol plané, le plongeon et la tête dure ;
+##   butin     vérifie l'endurance, les pièces et les burgers ; captures-butin refait leurs images ;
 ##   arbre     vérifie l'arbre de compétences : points, prix, ordre, panneau ; captures-arbre refait ses images ;
 ##   captures-acrobaties  refait leurs images ;
 ##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
@@ -2180,6 +2181,7 @@ func captures_butin() -> void:
 	h.competences.apprises = {Competences.S.FULGURANT: 3}
 	Competences.automatique = false
 	h.endurance = 0.75
+	h.vie = 100.0
 	h.entree = Vector2(0, -1)
 	h.bascule_turbo()
 	await images(55)

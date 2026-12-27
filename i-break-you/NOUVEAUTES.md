@@ -1,6 +1,12 @@
+**Le sprint fatigue.** Un anneau vert à côté du héros montre l'endurance. À sec, il doit souffler. Les points de Vitesse et les rangs du sprint l'allongent.
+
+**Du butin à ramasser** : le décor cassé et les ennemis lâchent des **pièces** et des **burgers** qui rendent 20 de vie. Passer à côté suffit. Les pièces ne servent pas encore.
+
+**Trois rangs par compétence.** Chacune s'améliore deux fois dans l'arbre. Au rang 3, le **sprint fulgurant** traverse n'importe quel bâtiment, même en acier, avec une aura rouge. Les niveaux donnent plus de points : 2 à partir du 21, 3 à partir du 41.
+
 **Un équipement tout neuf pour Ibrek** : les six objets à trouver sont redessinés. La casserole a gardé l'œuf du matin, le cône sa lampe de chantier, et la cuve du Tamanorme son manomètre et son tuyau. Les chaussons sont de vrais lapins, les palmes ont une voile en patte de canard, et les bottes une coque en acier. Les chaussures plient avec les orteils et grandissent avec les jambes.
 
-**Un arbre de compétences.** Plus rien ne s'apprend tout seul : chaque niveau donne un **point de compétence**, en plus du point de muscle. Vingt et une compétences dans trois branches, **Destruction**, **Mouvement** et **Cataclysme** (vol, immeubles à jeter, météorite, pour la fin du jeu). Un bouton bleu bat sous le médaillon du niveau quand une compétence est à portée.
+**Un arbre de compétences.** Plus rien ne s'apprend tout seul : chaque niveau donne des **points de compétence**, en plus du point de muscle. Vingt et une compétences dans trois branches, **Destruction**, **Mouvement** et **Cataclysme** (vol, immeubles à jeter, météorite, pour la fin du jeu). Un bouton bleu bat sous le médaillon du niveau quand une compétence est à portée.
 
 **Des compétences nouvelles** : charge plus rapide, onde de choc, roulade éclair, grande roulade, triple saut, sprint fulgurant, turbo max, livraison express et comète.
 

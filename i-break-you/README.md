@@ -357,6 +357,22 @@ Chaque point compte autant que le premier. Les cartes et la fiche affichent l'ef
 |---|---|
 | ![Cuisses](docs/fiche-cuisses.png) | ![Mélange](docs/fiche-melange.png) |
 
+### L'endurance et le butin
+
+**Le sprint fatigue.** Un anneau vert apparaît à côté du héros : six secondes de sprint au départ, puis il est
+essoufflé et doit récupérer un tiers de son souffle avant de repartir. Les points de Vitesse (deux fois plus à 25) et les rangs du sprint l'allongent. Le turbo en vol ne coûte rien.
+
+**Ce qu'il casse laisse quelque chose.** Il suffit de passer à côté pour ramasser.
+
+| | D'où | Effet |
+|---|---|---|
+| **Pièces** | caisses, clôtures, voitures, murs, ennemis (8 pour un char, 40 pour le Tamanorme) | comptées en haut à droite ; elles ne servent pas encore |
+| **Burgers** | parfois dans le décor, plus souvent sur les ennemis, toujours sur un char ; plus fréquents sous 50 de vie | rendent 20 de vie, et restent au sol s'il est en pleine forme |
+
+| Le butin | L'endurance, et l'aura rouge du sprint au rang 3 |
+|---|---|
+| ![Pièces et burgers](docs/butin.png) | ![Anneau d'endurance](docs/endurance.png) |
+
 ### L'équipement
 
 Un casque et une paire de chaussures à la fois, visibles sur lui. Un objet trouvé est enfilé tout de suite si la
@@ -379,10 +395,14 @@ Les chaussures sont en deux morceaux : le bout plie avec les orteils quand il co
 
 ### L'arbre de compétences
 
-Rien ne s'apprend tout seul. Chaque niveau donne un **point de compétence**, en plus du point de muscle, à dépenser dans
-l'arbre : bouton bleu sous le médaillon du niveau, qui apparaît quand une compétence est à portée, ou bouton
-**Compétences** de la fiche. Une compétence demande un niveau, un prix et parfois celle d'avant. Au niveau 60, on a de
-quoi tout apprendre : ce qui se choisit, c'est l'ordre. Les modes qui commencent tout en haut donnent tout d'office.
+Rien ne s'apprend tout seul. Chaque niveau donne des **points de compétence**, en plus du point de muscle, à dépenser
+dans l'arbre : bouton bleu sous le médaillon du niveau, qui apparaît quand une compétence est à portée, ou bouton
+**Compétences** de la fiche. Une compétence demande un niveau, un prix et parfois celle d'avant.
+
+Chacune a **trois rangs**, montrés par les trois points au-dessus de la pastille. Le rang 2 coûte 1 point, le rang 3 en
+coûte 2, et ils arrivent en général 10 et 20 niveaux après la compétence. On gagne 1 point par niveau, puis 2 à partir du 21 et 3 à
+partir du 41 : au niveau 60, de quoi tout avoir au maximum. Ce qui se choisit, c'est l'ordre. Les modes qui commencent
+tout en haut donnent tout d'office.
 
 ![L'arbre de compétences](docs/arbre.png)
 
@@ -392,39 +412,39 @@ quoi tout apprendre : ce qui se choisit, c'est l'ordre. Les modes qui commencent
 
 **Destruction**
 
-| Compétence | Niveau | Points | Après | Effet |
-|---|---|---|---|---|
-| **Rot tonitruant** | 3 | 1 |  | Pouvoir : un souffle qui renverse tout devant lui. |
-| **Gros élan** | 4 | 1 |  | Les coups chargés se préparent 40 % plus vite. |
-| **Plongeon** | 10 | 2 | Gros élan | CASSER en l'air : plus il tombe de haut, plus ça casse. |
-| **Coup de boule** | 12 | 2 | Rot tonitruant | Pouvoir : il fonce tête la première à travers ce qui se présente. |
-| **Onde de choc** | 18 | 4 | Gros élan | Ses coups continuent tout seuls droit devant, sur deux pas de plus. |
-| **Tête dure** | 20 | 3 | Coup de boule | En SPRINT, son aura devient dorée : il traverse aussi les murs. |
-| **Toupie** | 22 | 3 | Coup de boule | Pouvoir : il tourne, et tout ce qui est autour s'en va. |
-| **Plat du ventre** | 32 | 5 | Toupie | Pouvoir : il saute très haut et s'écrase sur le quartier. |
+| Compétence | Niveau | Points | Après | Rang 1 | Rang 2 | Rang 3 |
+|---|---|---|---|---|---|---|
+| **Rot tonitruant** | 3 | 1 |  | Pouvoir : un souffle qui renverse tout devant lui. | Le souffle est un quart plus large et plus long. | Moitié plus large et plus long que le premier rot. |
+| **Gros élan** | 4 | 1 |  | Les coups chargés se préparent 40 % plus vite. | Charge 70 % plus vite. | Charge plus de deux fois plus vite. |
+| **Plongeon** | 10 | 2 | Gros élan | CASSER en l'air : plus il tombe de haut, plus ça casse. | La hauteur compte un tiers de plus. | La hauteur compte 70 % de plus. |
+| **Coup de boule** | 12 | 2 | Rot tonitruant | Pouvoir : il fonce tête la première à travers ce qui se présente. | Il fonce un tiers plus loin. | Il fonce 70 % plus loin. |
+| **Onde de choc** | 18 | 4 | Gros élan | Ses coups continuent tout seuls droit devant, sur deux pas de plus. | Quatre pas de plus. | Six pas de plus. |
+| **Tête dure** | 20 | 3 | Coup de boule | En SPRINT, son aura devient dorée : il traverse aussi les murs. | Il traverse aussi la matière juste au-dessus de sa puissance. | Il ouvre des trous deux fois plus larges. |
+| **Toupie** | 22 | 3 | Coup de boule | Pouvoir : il tourne, et tout ce qui est autour s'en va. | Un quart plus large. | Moitié plus large. |
+| **Plat du ventre** | 32 | 5 | Toupie | Pouvoir : il saute très haut et s'écrase sur le quartier. | Écrase 20 % plus large. | Écrase 40 % plus large. |
 
 **Mouvement**
 
-| Compétence | Niveau | Points | Après | Effet |
-|---|---|---|---|---|
-| **Double saut** | 2 | 1 |  | SAUT une deuxième fois, en l'air. |
-| **Roulade éclair** | 5 | 2 |  | La roulade se recharge deux fois plus vite. |
-| **Vol plané** | 7 | 2 | Double saut | Garde SAUT appuyé en l'air pour planer. |
-| **Grande roulade** | 14 | 2 | Roulade éclair | Il roule 40 % plus loin, intouchable jusqu'au bout. |
-| **Triple saut** | 16 | 4 | Double saut | Encore un saut de plus en l'air. |
-| **Sprint fulgurant** | 24 | 4 | Grande roulade | Le sprint va encore un quart plus vite. |
-| **Vol plané fusée** | 26 | 4 | Vol plané | Il plane moitié plus vite et deux fois plus loin. |
+| Compétence | Niveau | Points | Après | Rang 1 | Rang 2 | Rang 3 |
+|---|---|---|---|---|---|---|
+| **Double saut** | 2 | 1 |  | SAUT une deuxième fois, en l'air. | Le deuxième saut monte plus haut. | Le deuxième saut monte beaucoup plus haut. |
+| **Roulade éclair** | 5 | 2 |  | La roulade se recharge deux fois plus vite. | Recharge trois fois plus vite. | Recharge cinq fois plus vite. |
+| **Vol plané** | 7 | 2 | Double saut | Garde SAUT appuyé en l'air pour planer. | Il plane 15 % plus vite. | Il plane 30 % plus vite. |
+| **Grande roulade** | 14 | 2 | Roulade éclair | Il roule 40 % plus loin, intouchable jusqu'au bout. | Il roule 65 % plus loin. | Il roule presque deux fois plus loin. |
+| **Triple saut** | 16 | 4 | Double saut | Encore un saut de plus en l'air. | Quatre sauts en tout. | Cinq sauts en tout. |
+| **Sprint fulgurant** | 16 | 4 | Grande roulade | Le sprint va encore un quart plus vite. | Encore plus vite, et deux tiers de l'endurance suffisent. | Il traverse N'IMPORTE QUEL bâtiment, même en acier, et se fatigue deux fois moins. |
+| **Vol plané fusée** | 26 | 4 | Vol plané | Il plane moitié plus vite et deux fois plus loin. | Il descend moins vite. | Il ne descend presque plus. |
 
 **Cataclysme**
 
-| Compétence | Niveau | Points | Après | Effet |
-|---|---|---|---|---|
-| **Vol, le vrai** | 52 | 1 |  | Garde SAUT en l'air : il vole, et monte tant que tu appuies. |
-| **Turbo max** | 53 | 4 | Vol, le vrai | Le turbo passe de 400 à 550 km/h. |
-| **Déménagement** | 55 | 1 | Vol, le vrai | SOULEVER près d'un bâtiment, puis JETER. |
-| **Livraison express** | 56 | 4 | Déménagement | Les bâtiments jetés vont plus loin et font plus de dégâts. |
-| **Météorite** | 58 | 1 | Vol, le vrai | PIQUER de très haut : plus il tombe de haut, plus le cratère est grand. |
-| **Comète** | 59 | 5 | Météorite | Des cratères un quart plus grands. |
+| Compétence | Niveau | Points | Après | Rang 1 | Rang 2 | Rang 3 |
+|---|---|---|---|---|---|---|
+| **Vol, le vrai** | 52 | 1 |  | Garde SAUT en l'air : il vole, et monte tant que tu appuies. | Il vole 10 % plus vite. | Il vole 20 % plus vite. |
+| **Turbo max** | 53 | 4 | Vol, le vrai | Le turbo passe de 400 à 550 km/h. | Le turbo va encore plus vite. | Le turbo va beaucoup trop vite. |
+| **Déménagement** | 55 | 1 | Vol, le vrai | SOULEVER près d'un bâtiment, puis JETER. | Il soulève presque deux fois plus vite. | Il soulève d'un seul coup de reins. |
+| **Livraison express** | 56 | 4 | Déménagement | Les bâtiments jetés vont plus loin et font plus de dégâts. | Il jette encore plus loin et plus fort. | Il jette presque deux fois plus loin. |
+| **Météorite** | 58 | 1 | Vol, le vrai | PIQUER de très haut : plus il tombe de haut, plus le cratère est grand. | Il lui suffit de 15 m de haut. | Il lui suffit de 9 m de haut. |
+| **Comète** | 59 | 5 | Météorite | Des cratères un quart plus grands. | Des cratères un tiers plus grands. | Des cratères presque moitié plus grands. |
 
 Le détail des pouvoirs est plus bas, celui du Cataclysme dans « La démesure ». Une fois qu'il sait voler, garder SAUT
 appuyé remplace le vol plané. Le vol plané parcourt 5 m pour 1 m perdu. Le plongeon va jusqu'à 3 fois plus de dégâts,
@@ -660,6 +680,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `epaves.gd` | les pièces arrachées, qui volent et rebondissent |
 | `explosions.gd` | caisses explosives, mèches et réactions en chaîne |
 | `acrobaties.gd` | compétences passives |
+| `butin.gd` | pièces et burgers |
 | `competences.gd`, `arbre.gd` | l'arbre de compétences : contenu et règles, puis dessin |
 | `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
 | `balayage.gd` | trait de vitesse du coup horizontal |
@@ -674,7 +695,8 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la m
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
 godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passives
-godot --headless --path . --fixed-fps 60 -- arbre          # arbre de compétences
+godot --headless --path . --fixed-fps 60 -- arbre          # arbre de compétences, sprint à travers l'acier
+godot --headless --path . --fixed-fps 60 -- butin          # endurance, pièces et burgers
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-acrobaties # leurs images
 godot --headless --path . --fixed-fps 60 -- chantier       # un robot grimpe partout et lance des bombes
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chantier  # leurs images

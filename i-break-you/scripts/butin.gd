@@ -147,7 +147,8 @@ func _ramasse(q: int, ou: Vector3) -> void:
 	monde.heros.vie = minf(Heros.VIE_MAX, monde.heros.vie + SOIN)
 	Jeu.son("pret", 0.0, 1.25)
 	Jeu.vibre(25)
-	monde.destruction.texte(ou + Vector3.UP * 1.6, ["MIAM ! +%d", "SCROUNCH ! +%d", "BURGER ! +%d"].pick_random() % int(SOIN), Color(0.55, 0.95, 0.45), 1.1)
+	# Devant lui : en sprint, le mot resterait sinon dans l'objectif de la caméra.
+	monde.destruction.texte(ou + monde.heros.velocity * 0.7 + Vector3.UP * 2.6, ["MIAM ! +%d", "SCROUNCH ! +%d", "BURGER ! +%d"].pick_random() % int(SOIN), Color(0.55, 0.95, 0.45), 0.9)
 
 
 func _process(_dt: float) -> void:
