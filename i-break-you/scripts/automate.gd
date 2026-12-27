@@ -14,7 +14,7 @@ const EPAULE := Vector3(0.512, 0.54, 0)  ## Depuis la taille, côté droit.
 const TAILLE := 0.162  ## Au-dessus des hanches.
 const HANCHES := 0.168
 const PANS := [0.225, 0.225, 0.215]  ## Longueur des pans mobiles de la cape.
-const SONNE := 11.0  ## Au repos, le ressort se détend puis se remonte.
+const SONNE := 18.0  ## Au repos, le ressort se détend puis se remonte.
 
 var h: Heros
 var _gab := {}
@@ -199,8 +199,8 @@ func _jambe_angles(k: int, avant: float, genou: float, cote := 0.0) -> void:
 ## Les mesures de l'ancien corps, forcées : une brute aux gros bras, même au niveau 1.
 func _carre() -> void:
 	var g := h._gab
-	_gab = {"bras": g.bras * 1.25, "long": g.long * 1.06, "poing": g.poing * 1.25,
-		"torse": g.torse * Vector3(1.2, 1.05, 1.15), "cuisse": g.cuisse * 1.2, "jambe": g.jambe}
+	_gab = {"bras": 1.45 * pow(g.bras, 0.9), "long": g.long * 1.06, "poing": 1.4 * pow(h._grosseur * g.poing, 0.6),  # Gros, sans cacher tout le reste au niveau maximum.
+		"torse": g.torse * Vector3(1.33, 1.08, 1.25), "cuisse": g.cuisse * 1.35, "jambe": g.jambe}
 
 
 func _long() -> float:
@@ -221,7 +221,7 @@ func _hanche(k: int) -> Vector3:
 
 
 func _ecart() -> float:
-	return HANCHES + 0.075 * (_gab.cuisse - 1.0)
+	return HANCHES + 0.1 * (_gab.cuisse - 1.0)
 
 
 ## Hauteur du sol sous un point voisin, sur une pente.
@@ -948,7 +948,7 @@ func _place(dt: float) -> void:
 	var clin := 0.12 if fposmod(_t, 3.7) < 0.1 else 1.0
 	_met(_os.sourcil, tete * Transform3D(Basis(Vector3.RIGHT, 0.25 * minf(_sourcil, 0.0)), Vector3(0, 0.372 + (0.055 if _sourcil > 0.0 else 0.045) * _sourcil, -0.245)))
 	_met(_os.pupilles, tete * Transform3D(Basis(), Vector3(_regard.x * 0.026, 0.29 + _regard.y * 0.022, -0.262)), Vector3(1, clin, 1))
-	_met(_os.cle, t * Transform3D(Basis(Vector3.BACK, _cle), Vector3(0, 0.4, 0.335) * gt))
+	_met(_os.cle, t * Transform3D(Basis(Vector3.BACK, _cle), Vector3(0, 0.4, 0.335) * gt), Vector3(1.5, 1.5, 1.25))  # Grosse : c'est de dos qu'on le voit.
 
 	var long := _long()
 	var bras: float = g.bras
@@ -959,6 +959,9 @@ func _place(dt: float) -> void:
 		# Bras
 		var ep := t * (_epaule(k) * Vector3(1.0 + tas * 0.35, mou.y, 1))
 		var poignet: Vector3 = t * (_m[k] as Vector3)
+		var gros: float = g.poing
+		if h._au_sol and h._frappe < 0.0 and h._roule < 0.0 and not h.planche.active:
+			poignet.y = maxf(poignet.y, 0.3 * gros)  # Les gros poings ne rentrent pas dans le sol.
 		var pole: Vector3 = t.basis * (_c[k] as Vector3)
 		var coude := _plie(ep, poignet, BRAS * long, AVBRAS * long, pole)
 		var lim := ep + (poignet - ep).limit_length((BRAS + AVBRAS) * long * 0.998)
@@ -975,7 +978,6 @@ func _place(dt: float) -> void:
 		_verin(c.verin_bras, c.tige_bras, haut * (Vector3(0.11 * s, -0.105, 0.118) * Vector3(os_, long, os_)), bas * (Vector3(0.11 * s, 0.008, 0.108) * Vector3(os_, long, os_)), haut.basis.x, os_, 0.23 * long)
 		var main := bas
 		main.origin = bas * Vector3(0, -(AVBRAS * long + _al[k]), 0)
-		var gros: float = h._grosseur * g.poing
 		_met(c.main, main, Vector3.ONE * gros * (1.0 + 0.45 * _al[k]))
 		_rallonge[k].visible = _al[k] > 0.03
 		_rallonge[k].transform = Transform3D(bas.basis * Basis.from_scale(Vector3(os_, maxf(_al[k], 0.01) / 0.9 + 0.08, os_)), bas * Vector3(0, -AVBRAS * long + 0.02, 0))
@@ -992,11 +994,11 @@ func _place(dt: float) -> void:
 		var cu := _pend(hanche, genou, axe_g)
 		var ti := _pend(genou, cheville, axe_g)
 		var osc := 0.8 + 0.2 * cuisse
-		var gc := 0.35 + 0.65 * cuisse
+		var gc := 0.9 * cuisse
 		_met(c.cuisse, cu, Vector3(osc, l, osc))
 		_met(c.muscle_cuisse, cu, Vector3(gc, l * (0.9 + 0.1 * cuisse), gc))
 		_met(c.tibia, ti, Vector3(osc, l, osc))
-		_met(c.muscle_tibia, ti, Vector3(0.6 + 0.4 * cuisse, l, 0.6 + 0.4 * cuisse))
+		_met(c.muscle_tibia, ti, Vector3(0.45 + 0.55 * cuisse, l, 0.45 + 0.55 * cuisse))
 		_verin(c.verin_jambe, c.tige_jambe, cu * (Vector3(0.118 * s, -0.118, -0.112) * Vector3(osc, l, osc)), ti * (Vector3(0.118 * s, -0.062, -0.104) * Vector3(osc, l, osc)), cu.basis.x, osc, 0.27 * l)
 		var pied := Transform3D(Basis(Vector3.UP, _to[k]) * Basis(Vector3.RIGHT, -float(_pl[k])), cheville)
 		var gp := Vector3(0.75 + 0.25 * cuisse, 1.0, 0.85 + 0.15 * cuisse)

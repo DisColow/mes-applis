@@ -292,6 +292,16 @@ qui balaie à plat. Ce qui dépasse n'est pas touché : les attaques au corps du
 | **Jusqu'au toit** | |
 | ![Hauteur](docs/zone-hauteur.png) | |
 
+### Le héros mécanique (essai)
+
+Ibrek est aussi un automate de 55 pièces dessinées dans 3D Builds : os en acier, rotules en laiton, vérins aux
+coudes et aux genoux, mâchoire de casse-noix, cape en pans articulés et une clé de remontoir dans le dos.
+Ses mains et ses pieds visent un point, les coudes et les genoux suivent : un pied posé ne glisse pas. La clé se
+remonte quand il charge un coup et se détend quand il cogne ; laissé tranquille, il finit par piquer du nez
+avant de se remonter tout seul. Le réglage **Héros mécanique** permet de revenir à l'ancien pour comparer.
+
+![Course, coup de poing, coup de masse, saut et roulade](docs/automate-gestes.png)
+
 ### Les muscles
 
 Chaque niveau donne un point à placer, avec 25 points au plus par caractéristique : sur 59, il faut choisir. Trois cartes apparaissent en haut de l'écran, sans arrêter la
@@ -520,6 +530,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - Les ennemis ne contournent pas les bâtiments.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
   hésiter. Sa difficulté pour une vraie personne reste à vérifier.
+- Le héros mécanique (environ 20 000 triangles) n'a pas encore été mesuré sur un vrai téléphone.
 - Le nombre de débris choisi s'applique à la partie suivante.
 
 ## Développer
@@ -536,6 +547,7 @@ code, sauf la planche volante, les voitures et le mobilier de rue, dessinés dan
 | `formes.gd` | les modèles, faits de formes simples, avec leur contour lissé pour le trait d'encre |
 | `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, prairie et ombres de nuages, pas des soldats |
 | `herbes.gd` | le gazon, les touffes et les fleurs : deux petites grilles qui suivent le héros |
+| `automate.gd` | le héros mécanique : toutes ses poses, coudes et genoux, vérins, cape. `heros.gd` décide, lui dessine |
 | `zones.gd` | zones d'effet : dessin au sol et volume touché |
 | `montagne.gd` | le mont Bobo : plateaux, parcours, Caillou |
 | `envol.gd`, `fardeau.gd` | voler et tomber en météorite ; soulever et jeter un bâtiment |

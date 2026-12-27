@@ -3510,7 +3510,7 @@ func automate() -> void:
 
 
 ## Planches de mouvement : chaque ligne montre un geste image par image, de l'automate ou de l'ancien corps.
-## Usage : -- captures-automate [geste,geste…] [ancien]
+## Usage : -- captures-automate [geste,geste…] [ancien] [film]
 func captures_automate() -> void:
 	var m := monde()
 	var h := m.heros
@@ -3533,7 +3533,7 @@ func captures_automate() -> void:
 		"repos": [func() -> void: arme.call(4), 60, 25, func() -> void: pass],
 		"panne": [func() -> void: arme.call(4), 390, 34, func() -> void: pass],
 		"marche": [func() -> void: h.entree = Vector2(0, -0.25), 60, 5, func() -> void: pass],
-		"course": [func() -> void: h.entree = Vector2(0, -1), 40, 3, func() -> void: pass],
+		"course": [func() -> void: arme.call(4); h.entree = Vector2(0, -1), 40, 3, func() -> void: pass],
 		"course-arme": [func() -> void: arme.call(1); h.entree = Vector2(0, -1), 40, 3, func() -> void: pass],
 		"poing": [func() -> void: arme.call(4), 60, 3, func() -> void: frappe_.call(true); await images(3); frappe_.call(false)],
 		"masse": [func() -> void: arme.call(1), 60, 3, func() -> void: frappe_.call(true); await images(3); frappe_.call(false)],
@@ -3550,11 +3550,24 @@ func captures_automate() -> void:
 			continue
 		var g: Array = gestes[nom]
 		h.entree = Vector2.ZERO
-		await place(2, 45, Vector3(0, 0, -1), 24)
+		await place(-1, 45, Vector3(0, 0, -1), 24)
 		m.camera.lacet = 0.0
 		g[0].call()
 		await images(g[1])
 		await g[3].call()
+		if "film" in args:  # Une image sur deux, pour un film à 30 images par seconde.
+			for i in 66:
+				var haut := h.position + Vector3.UP * 1.25
+				m.camera.position = haut + Vector3(3.9, 0.5, -2.8)
+				m.camera.look_at(haut)
+				RenderingServer.render_loop_enabled = true
+				await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var im := get_viewport().get_texture().get_image()
+				RenderingServer.render_loop_enabled = false
+				im.save_jpg("/tmp/film/%s-%s-%03d.jpg" % ["nouveau" if Jeu.reglages.automate else "ancien", nom, i], 0.92)
+				await images(1)
+			continue
 		var planche_ := Image.create(10 * 250, 330, false, Image.FORMAT_RGB8)
 		for i in 10:
 			var haut := h.position + Vector3.UP * 1.15
