@@ -150,7 +150,18 @@ func cylindre(bas: float, haut: float, h: float, pos: Vector3, coul: Color, rot 
 	return ajoute(m, Transform3D(Basis.from_euler(rot), pos), coul)
 
 
+func nombre() -> int:
+	return _sommets.size()
+
+
 func maillage(contour := true) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux(contour))
+	m.surface_set_material(0, materiau() if contour else materiau_sans_trait())
+	return m
+
+
+func tableaux(contour := true) -> Array:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = _sommets
@@ -158,10 +169,7 @@ func maillage(contour := true) -> ArrayMesh:
 	a[Mesh.ARRAY_COLOR] = _couleurs
 	if contour:
 		_range_contour(a)
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	m.surface_set_material(0, materiau() if contour else materiau_sans_trait())
-	return m
+	return a
 
 
 ## Le trait d'encre gonfle chaque coin dans une seule direction, sinon il se déchire entre les facettes.
