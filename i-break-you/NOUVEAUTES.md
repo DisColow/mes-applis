@@ -1,3 +1,5 @@
+**Les maisons du village redeviennent simples** : les portes, volets, balcons et autres détails ajoutés en 0.16 sont retirés.
+
 **Le vol est fluide** : le héros ne tremble plus quand il monte ou qu'il file. L'image avance maintenant d'autant à chaque affichage, à pied et sur la planche aussi. Il prend ses virages en courbe et se penche dedans, son corps s'aligne sur sa trajectoire, et la caméra l'accompagne. Lancé, il traverse les immeubles au lieu de s'arrêter net dessus, et passe tout seul par-dessus les crêtes.
 
 **La démesure**, dans les dix nouveaux niveaux (60 au lieu de 50) :
@@ -16,8 +18,6 @@ Pour essayer tout de suite : bouton **Cataclysme** du menu.
 **Un chantier à grimper**, entre le village et la ville : un échafaudage, un monte-charge et une grue de 20 m. Tout en haut, et sur quatre toits de la ville, des **bombes** à ramasser (trois au plus dans les poches). Tenez le bouton de la bombe pour viser, relâchez pour lancer : même l'acier n'y résiste pas. Si vous cassez ce qui la porte, la bombe tombe et explose en bas. La grue aussi peut tomber sur la ville.
 
 **Cinq compétences passives**, apprises en montant de niveau : **double saut** (3), **vol plané** en gardant SAUT appuyé (9, bien plus rapide au 32), **course murale** pour grimper aux façades (14), **plongeon** qui casse d'autant plus qu'il tombe de haut (20) et **tête dure** pour traverser les murs en courant (26). La fiche du héros a un bouton « Compétences » qui les explique.
-
-**Les maisons du village ont du caractère** : portes, volets, balcons, cheminées, lucarnes, stores, enseignes, jardinières, boîtes aux lettres, lanternes et girouettes, différents d'une maison à l'autre. Tout s'arrache au premier coup et s'envole, et tombe avec la maison quand elle s'écroule. C'est un essai sur cette rue seulement.
 
 **Des caisses explosives**, rouges, au pied des murs. Un coup les allume et les pousse ; une seconde plus tard, tout saute, et le bâtiment bascule de ce côté, même en béton et même au niveau 1. Elles s'allument entre elles, et un immeuble qui tombe sur une caisse la fait partir aussi. Le cercle rouge dit où ne pas rester ; une roulade au bon moment suffit.
 
