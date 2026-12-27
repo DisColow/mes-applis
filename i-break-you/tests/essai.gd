@@ -1025,7 +1025,8 @@ func explosifs() -> void:
 	h._fauche = 0
 	h._impact(1)
 	await images(60)
-	verifie(c.position.z < 0.5, "un coup la pousse de %.1f m" % (2.2 - c.position.z))
+	# L'élan est tiré au hasard (0,9 à 1,3 fois, voir objet.gd) : de 1,3 à 2,3 m selon le tirage.
+	verifie(c.position.z < 1.2, "un coup la pousse de %.1f m" % (2.2 - c.position.z))
 	await images(100)
 
 
