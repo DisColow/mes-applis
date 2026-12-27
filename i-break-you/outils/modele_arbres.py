@@ -3,6 +3,8 @@
     python3 outils/dessin_arbres.py DOSSIER          # écrit les fichiers à ouvrir dans 3D Builds
     python3 outils/modele_arbres.py arbres.json modeles/arbres.glb
 
+Sert aussi pour dessin_engins.py, vers modeles/engins.glb.
+
 Comme modele_objets.py, mais il refond d'abord les pans plats : 3D Builds les découpe en dizaines de
 triangles, et il y a 400 arbres dans la forêt.
 """

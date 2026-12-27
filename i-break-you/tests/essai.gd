@@ -14,6 +14,7 @@ extends Node
 ##   captures-explosifs  refait leurs images ;
 ##   objets    vérifie que voitures, caisses et abris perdent leurs vraies pièces ;
 ##   captures-objets  refait leurs images ;
+##   engins    vérifie le char mécanique ; captures-engins fait les images du char, de l'enclume et de la camionnette ;
 ##   arbres    vérifie que sapins et arbres se déracinent et perdent peu de pièces, forêt comprise ;
 ##   captures-arbres  refait leurs images, et compte les triangles de la forêt ;
 ##   acrobaties  vérifie le double saut, le vol plané, la course murale, le plongeon et la tête dure ;
@@ -95,6 +96,8 @@ func _ready() -> void:
 		"objets": await objets()
 		"captures-objets": await captures_objets()
 		"arbres": await arbres()
+		"engins": await engins()
+		"captures-engins": await captures_engins()
 		"captures-arbres": await captures_arbres()
 		"explosifs": await explosifs()
 		"captures-explosifs": await captures_explosifs()
@@ -1040,6 +1043,64 @@ func captures_arbres() -> void:
 	m.plaine.frappe(au_sol(Plaine.BOIS.x - Plaine.BOIS_R + 8.0, ou.y), 13.0, Vector3(9, 3, 0))
 	await images(24)
 	await photo("arbres-couches")
+
+
+func engins() -> void:
+	principal.interface._lance(1)
+	await images(30)
+	var m := monde()
+	_rue_vide()
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.niveau = 23
+	m.heros.position = au_sol(0, -108)
+	m.ajoute_ennemi(au_sol(0, -124), Ennemi.Type.CHAR)
+	var c: Ennemi = m.ennemis[-1]
+	var cle := c._cle.rotation.z
+	await images(20)
+	verifie(c._cle.rotation.z > cle, "char : sa clé tourne dans son dos")
+	c.regarde(Vector3.FORWARD)
+	var bout := c._modele.to_local(c.canon())
+	var devant := Ennemi.maillage("CHAR").get_aabb()
+	verifie(absf(bout.x) < 0.05 and bout.z < -1.1 and bout.y < devant.end.y, "char : les tirs partent du bout du canon (%s)" % bout)
+	verifie(c.encaisse(999.0, Vector3.FORWARD * 9.0), "char : un gros coup l'envoie valser")
+	for a: Puissance.Arme in [Puissance.Arme.ENCLUME, Puissance.Arme.CAMIONNETTE]:
+		var b := Heros.maillage_arme(a).get_aabb()
+		verifie(b.position.y < -1.9 and absf(b.get_center().x) < 0.1, "%s : au bout du manche (%s)" % [Puissance.NOMS_ARMES[a], b])
+
+
+func captures_engins() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	_rue_vide()
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	principal.interface.visible = false
+	m.camera.set_process(false)
+	m.heros.visible = false
+	for o: Objet in m.objets:
+		o.visible = not o.explosif
+	m.camera.position = au_sol(-3.6, -103) + Vector3.UP * 3.0
+	m.camera.look_at(au_sol(0, -110) + Vector3.UP * 1.2)
+	for x: Array in [[-2.0, -109.5, 0.35], [2.6, -111.0, 2.6]]:
+		m.ajoute_ennemi(au_sol(x[0], x[1]), Ennemi.Type.CHAR)
+		m.ennemis[-1].set_physics_process(false)
+		m.ennemis[-1]._modele.rotation.y = x[2] + PI
+	await images(20)
+	await photo("char")
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	for k in 2:
+		var n := MeshInstance3D.new()
+		n.mesh = Heros.maillage_arme([Puissance.Arme.ENCLUME, Puissance.Arme.CAMIONNETTE][k])
+		m.add_child(n)
+		n.position = au_sol(-2.2 + 3.4 * k, -108.5 - k) + Vector3.UP * (2.4 + 1.5 * k)
+		n.rotation = Vector3(0, 2.4 + 0.4 * k, 0.12)
+	await images(5)
+	await photo("engins")
 
 
 func explosifs() -> void:

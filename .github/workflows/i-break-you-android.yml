@@ -69,6 +69,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- automate
       - name: Voitures, caisses et mobilier
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- objets
+      - name: Char, enclume et camionnette
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- engins
       - name: Arbres et forêt
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- arbres
       - name: Caisses explosives

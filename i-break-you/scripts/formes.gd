@@ -108,6 +108,16 @@ func surface(m: Mesh, rang: int, coul: Color) -> void:
 		_couleurs.append(coul)
 
 
+## Un maillage déjà coloré, à placer.
+func tableau(a: Array, t: Transform3D) -> void:
+	var b := t.basis.orthonormalized()
+	for v in a[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+		_sommets.append(t * v)
+	for n in a[Mesh.ARRAY_NORMAL] as PackedVector3Array:
+		_normales.append(b * n)
+	_couleurs.append_array(a[Mesh.ARRAY_COLOR])
+
+
 ## Triangle libre, dont la face visible est celle d'où l'on voit a, b, c dans le sens horaire.
 func triangle(a: Vector3, b: Vector3, c: Vector3, coul: Color) -> void:
 	var n := (c - a).cross(b - a).normalized()
