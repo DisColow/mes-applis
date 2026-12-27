@@ -136,7 +136,7 @@ func _cherche() -> bool:
 		n = p.n
 		_tient(E.PRISE)
 		return true
-	if vole and h.velocity.y < 3.0 and h.acro.mur < 0.0 and _repos <= 0.0 and not h.acro.plane:
+	if vole and h.velocity.y < 3.0 and _repos <= 0.0 and not h.acro.plane:
 		var vers := d.normalized() if d != Vector3.ZERO else h.avant()
 		var b := _rebord(h.position, vers)
 		if not b.is_empty() and vers.dot(-b.n) > 0.7:

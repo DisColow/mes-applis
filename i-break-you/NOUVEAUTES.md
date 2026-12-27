@@ -1,3 +1,5 @@
+**La course murale est retirée.** Le double saut, le vol plané, le plongeon et la tête dure restent.
+
 **Un bassin articulé pour Ibrek** : chaque hanche monte et descend avec sa jambe, le dos plie en deux endroits et deux vérins travaillent sur les flancs. Il roule des hanches en marchant, les lance avant les épaules quand il cogne, encaisse les atterrissages, et se les dérouille quand il s'ennuie. Sa cape est plus courte, pour qu'on voie tout ça de dos.
 
 **Un nouveau Tamanorme, à l'essai** : le tamanoir-aspirateur est entièrement redessiné, avec une trompe en soufflet, des yeux fatigués, des griffes montées sur vérins, une cuve à colis avec son manomètre et une queue-plumeau bien plus touffue. Le combat ne change pas : mêmes pièces à arracher, même verrouillage par icônes. L'ancien revient avec **Réglages > Nouveau Tamanorme**, même en plein combat.
@@ -39,7 +41,7 @@ Pour essayer tout de suite : bouton **Cataclysme** du menu.
 
 **Un chantier à grimper**, entre le village et la ville : un échafaudage, un monte-charge et une grue de 20 m. Tout en haut, et sur quatre toits de la ville, des **bombes** à ramasser (trois au plus dans les poches). Tenez le bouton de la bombe pour viser, relâchez pour lancer : même l'acier n'y résiste pas. Si vous cassez ce qui la porte, la bombe tombe et explose en bas. La grue aussi peut tomber sur la ville.
 
-**Cinq compétences passives**, apprises en montant de niveau : **double saut** (3), **vol plané** en gardant SAUT appuyé (9, bien plus rapide au 32), **course murale** pour grimper aux façades (14), **plongeon** qui casse d'autant plus qu'il tombe de haut (20) et **tête dure** pour traverser les murs en courant (26). La fiche du héros a un bouton « Compétences » qui les explique.
+**Quatre compétences passives**, apprises en montant de niveau : **double saut** (3), **vol plané** en gardant SAUT appuyé (9, bien plus rapide au 32), **plongeon** qui casse d'autant plus qu'il tombe de haut (20) et **tête dure** pour traverser les murs en courant (26). La fiche du héros a un bouton « Compétences » qui les explique.
 
 **Des caisses explosives**, rouges, au pied des murs. Un coup les allume et les pousse ; une seconde plus tard, tout saute, et le bâtiment bascule de ce côté, même en béton et même au niveau 1. Elles s'allument entre elles, et un immeuble qui tombe sur une caisse la fait partir aussi. Le cercle rouge dit où ne pas rester ; une roulade au bon moment suffit.
 

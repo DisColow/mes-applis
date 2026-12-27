@@ -1190,8 +1190,6 @@ func _process(dt: float) -> void:
 	if acro.plane:
 		couche = -1.3
 		leve = 0.6
-	elif acro.mur >= 0.0 and acro.grimpe:
-		couche = 0.35
 	_modele.rotation.x = lerpf(_modele.rotation.x, couche, minf(1.0, dt * 12.0))
 	_modele.position.y = lerpf(_modele.position.y, leve, minf(1.0, dt * 12.0))
 	_modele.position.x = 0.0

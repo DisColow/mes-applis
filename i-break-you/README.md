@@ -365,7 +365,6 @@ Elles s'apprennent toutes seules avec les niveaux et ne se rechargent pas. La fi
 |---|---|---|
 | 3 | **Double saut** | SAUT une seconde fois en l'air : deux fois plus haut, et on peut changer de direction |
 | 9 | **Vol plané** | garder SAUT appuyé : il file à plat ventre, 5 m parcourus pour 1 m perdu. Au niveau 32, moitié plus vite et deux fois plus loin |
-| 14 | **Course murale** | sauter contre un bâtiment en poussant le manche : il grimpe s'il est face au mur, il le longe sinon. Deux courses par envol ; SAUT rebondit loin du mur |
 | 20 | **Plongeon** | CASSER en l'air : jusqu'à 3 fois plus de dégâts et presque 2 fois plus large, à partir de 15 m de haut. Le sol se fissure |
 | 26 | **Tête dure** | après 0,7 s de course à fond, il traverse les murs sans ralentir, si sa puissance suffit pour la matière (voir « Faucher ») |
 
@@ -374,11 +373,9 @@ appuyé remplace le vol plané.
 
 Tomber de haut ne fait jamais mal.
 
-| Vol plané | Course murale |
-|---|---|
-| ![Vol plané](docs/vol-plane.png) | ![Course murale](docs/course-murale.png) |
-| **Plongeon** | **Tête dure** |
-| ![Plongeon](docs/plongeon.png) | ![Tête dure](docs/tete-dure.png) |
+| Vol plané | Plongeon | Tête dure |
+|---|---|---|
+| ![Vol plané](docs/vol-plane.png) | ![Plongeon](docs/plongeon.png) | ![Tête dure](docs/tete-dure.png) |
 
 ![La liste des compétences](docs/competences.png)
 

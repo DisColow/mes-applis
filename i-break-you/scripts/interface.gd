@@ -1421,11 +1421,11 @@ func _dessine() -> void:
 	elif h.grimpe.accroche():
 		dit = "LÂCHER" if h.grimpe.etat == Grimpe.E.CORDE else "BONDIR"
 	elif not h.planche.active and not h.is_on_floor() and not h.fige:
-		if h.acro.mur < 0.0 and h.acro.sauts > 0 and h.acro.sait(Acrobaties.A.DOUBLE) and not h.acro.plane:
+		if h.acro.sauts > 0 and h.acro.sait(Acrobaties.A.DOUBLE) and not h.acro.plane:
 			dit = "ENCORE"
 		elif h.acro.sait(Acrobaties.A.VOL):
 			dit = "VOLER"
-		elif h.acro.sait(Acrobaties.A.PLANE) and h.acro.mur < 0.0:
+		elif h.acro.sait(Acrobaties.A.PLANE):
 			dit = "PLANER"
 	_mot(ps, dit, 25 if dit == "SAUT" else 20, CREME, _titre_police)
 	if _bascule < 1.0:

@@ -14,7 +14,7 @@ extends Node
 ##   captures-explosifs  refait leurs images ;
 ##   objets    vérifie que voitures, caisses et abris perdent leurs vraies pièces ;
 ##   captures-objets  refait leurs images ;
-##   acrobaties  vérifie le double saut, le vol plané, la course murale, le plongeon et la tête dure ;
+##   acrobaties  vérifie le double saut, le vol plané, le plongeon et la tête dure ;
 ##   captures-acrobaties  refait leurs images ;
 ##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
 ##   captures-chantier  refait leurs images ;
@@ -1149,44 +1149,16 @@ func acrobaties() -> void:
 	verifie(not h.acro.plane, "relâcher SAUT le fait tomber")
 	h.entree = Vector2.ZERO
 	await _au_sol()
-	# Course murale : grimper jusqu'au toit d'une maison en brique, puis longer un mur.
+	# Contre un mur, il saute et retombe : pas de course murale.
 	var b := m.batiments[7]
-	var pied := b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 1.0)
-	await _pose_heros(pied, Vector3.FORWARD, 13)
-	h.entree = Vector2(0, -0.8)
-	_saute()
-	await images(60)
-	verifie(h.acro.mur < 0.0 and h.position.y - b.position.y < 2.5, "pas de course murale avant le niveau 14")
-	await _pose_heros(pied, Vector3.FORWARD, 14)
+	await _pose_heros(b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 1.0), Vector3.FORWARD, 14)
 	h.entree = Vector2(0, -0.8)
 	_saute()
 	var haut := 0.0
-	for i in 130:
+	for i in 90:
 		await images(1)
-		if i == 20:
-			_saute()
-		haut = maxf(haut, h.position.y)
-	print("  monté à %.1f m, mur de %.1f m, fini à %s" % [haut, 4 * 1.6, h.position - b.position])
-	verifie(haut > 6.4 and h.position.y > 5.0, "il grimpe sur le toit")
-	await _pose_heros(b.position + Vector3(b.taille.x * 0.8 + 0.62, 0.1, 5.0), Vector3.FORWARD, 14)
-	h.entree = Vector2(-0.5, -0.8)
-	_saute()
-	var temps := 0
-	var de := h.position.z
-	for i in 60:
-		await images(1)
-		temps += int(h.acro.mur >= 0.0 and not h.acro.grimpe)
-	verifie(temps > 20, "il longe le mur (%d images, %.1f m)" % [temps, de - h.position.z])
-	await _pose_heros(b.position + Vector3(b.taille.x * 0.8 + 0.62, 0.1, 4.0), Vector3.FORWARD, 14)
-	h.entree = Vector2(-0.8, -0.1)
-	_saute()
-	for i in 40:
-		await images(1)
-		if h.acro.mur > 0.2:
-			break
-	_saute()
-	await images(3)
-	verifie(h.velocity.x > 4.0 and h.velocity.y > 5.0, "SAUT le fait rebondir loin du mur")
+		haut = maxf(haut, h.position.y - b.position.y)
+	verifie(haut < 4.0 and h.is_on_floor(), "il ne court pas sur les murs (%.1f m)" % haut)
 	h.entree = Vector2.ZERO
 	await _au_sol()
 	# Plongeon : la hauteur compte.
@@ -1255,19 +1227,7 @@ func captures_acrobaties() -> void:
 	await images(9)
 	await photo("plongeon")
 	await images(120)
-	var b := m.batiments[17]
-	h.position = b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 1.0)
-	h.velocity = Vector3.ZERO
-	h.tourne_vers(Vector3.FORWARD)
-	m.camera.lacet = 0.75
-	m.camera.tangage = 0.02
-	await images(40)
-	h.entree = Vector2(0, -0.8).rotated(0.75)
-	h.veut_sauter = true
-	await images(30)
-	await photo("course-murale")
-	h.entree = Vector2.ZERO
-	b = m.batiments[7]
+	var b := m.batiments[7]
 	m.camera.tangage = -0.2
 	h.position = b.position + Vector3(0.8, 0.1, b.taille.z * 0.8 + 9.0)
 	h.tourne_vers(Vector3.FORWARD)
