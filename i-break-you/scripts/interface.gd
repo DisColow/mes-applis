@@ -659,6 +659,22 @@ func arbre() -> void:
 	_popup_competences(false)
 
 
+## Un coup reçu rougit les bords, d'autant plus qu'il a fait mal.
+func _dessine_douleur() -> void:
+	var a := monde.heros.douleur
+	if a < 0.02:
+		return
+	var t := _hud.size
+	var vif := Color(0.95, 0.12, 0.1, 0.55 * a)
+	var rien := Color(vif, 0.0)
+	var e := 60.0 + 80.0 * a
+	var dehors := [Vector2.ZERO, Vector2(t.x, 0), t, Vector2(0, t.y)]
+	var dedans := [Vector2(e, e), Vector2(t.x - e, e), t - Vector2(e, e), Vector2(e, t.y - e)]
+	for k in 4:
+		var s := (k + 1) % 4
+		_hud.draw_polygon(PackedVector2Array([dehors[k], dehors[s], dedans[s], dedans[k]]), PackedColorArray([vif, vif, rien, rien]))
+
+
 func _dessine_pieces() -> void:
 	var n := monde.pieces
 	if n > _pieces_vues:
@@ -1648,6 +1664,7 @@ func _dessine() -> void:
 	var h := monde.heros
 	var n := monde.niveau
 	# Médaillon du niveau, vie et progression.
+	_dessine_douleur()
 	_dessine_arbre()
 	_dessine_pieces()
 	_dessine_magasin()

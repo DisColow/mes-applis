@@ -276,7 +276,7 @@ func _physics_process(dt: float) -> void:
 	if roule < 11.0 and p.x < 6.0 and plat.length() < 17.0:  # Il garde son élan jusqu'au hameau.
 		caillou.apply_central_force(_vers_hameau() * 900.0 * 15.0)
 	if p.distance_to(h.position + Vector3.UP) < RAYON + 1.0 and v.length() > 7.0 and roule > 0.6 and h._bouscule <= 0.0 and not h.intouchable():
-		h.blesse(22.0)
+		h.blesse(22.0, false)
 		h.projette(v.normalized() * 11.0 + Vector3.UP * 8.0)
 	if Engine.get_physics_frames() % 4 == 0 and v.length() > 3.0:
 		if monde.frappe_zone(p, RAYON + 0.9, 46.0, v * 0.7, false) > 0:

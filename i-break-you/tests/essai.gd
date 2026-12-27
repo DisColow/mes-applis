@@ -472,7 +472,28 @@ func combat() -> void:
 		e = _duel(Ennemi.Type.CHAR)
 		m.attaques.lance(e, GrossesAttaques.CANON)
 		await images(190)
-		verifie(h.vie < 88.0 and h.sieste <= 0.0, "niveau %d : l'obus retire %.0f de vie" % [niv, 100.0 - h.vie])
+		verifie(h.vie < 65.0 and h.sieste <= 0.0, "niveau %d : l'obus retire %.0f de vie" % [niv, 100.0 - h.vie])
+	_essai_blessures()
+
+
+## Ce que perd le héros par rafale de cinq balles, selon son niveau et sa Résistance : sert à régler Heros.NORMA.
+func _essai_blessures() -> void:
+	var h := monde().heros
+	var pertes := []
+	for s: Array in [[1, 0], [25, 0], [25, 8], [50, 0], [50, 16], [50, 25]]:
+		monde().niveau = s[0]
+		h.carrure.stats = [0, s[1], 0]
+		h.sieste = 0.0
+		h.vie = 100.0
+		for k in 5:
+			h.blesse(6.0)
+		pertes.append(100.0 - h.vie)
+		print("  niveau %d, Résistance %d : une rafale retire %.0f" % [s[0], s[1], pertes[-1]])
+	verifie(pertes[0] > 40.0 and pertes[3] > 40.0, "sans Résistance, une rafale fait mal à tout niveau")
+	verifie(pertes[2] < pertes[1] * 0.55 and pertes[5] < pertes[3] * 0.3, "la Résistance change tout")
+	h.vie = 100.0
+	h.blesse(500.0)
+	verifie(h.vie > 10.0 and h.sieste <= 0.0, "un seul coup ne le met jamais K.-O. d'un trait")
 
 
 func captures_combat() -> void:
@@ -2846,6 +2867,8 @@ func parcours() -> void:
 	var pire := 0.0
 	var lents := 0
 	var lances := 0
+	var siestes := 0
+	var dort := false
 	var horloge := Time.get_ticks_usec()
 	while not m.fini and i < 60 * 60 * minutes:
 		i += 1
@@ -2892,6 +2915,9 @@ func parcours() -> void:
 			_robot_machine(i)
 		if i % 3600 == 0:
 			print("  %.0f s : xp %d, héros %s, vers %s" % [m.temps, m.xp, h.position.round(), cible.round()])
+		if h.sieste > 0.0 and not dort:
+			siestes += 1
+		dort = h.sieste > 0.0
 		if h.carrure.points > 0:
 			h.carrure.ajoute((m.niveau + h.carrure.points) % 3)
 			h.sculpte()
@@ -2908,6 +2934,7 @@ func parcours() -> void:
 	h.entree = Vector2.ZERO
 	print("pouvoirs lancés : %d, sol creusé : %d points" % [lances, m.sol.creuse_total])
 	verifie(lances >= 5, "les pouvoirs reviennent assez souvent")
+	print("siestes forcées : %d" % siestes)
 	print("fin à %.0f s, niveau %d, %d blocs, %d envolés, chatons %d/%d" % [m.temps, m.niveau, m.blocs_casses, m.ennemis_envoles, m.chats_sauves, m.chats_total])
 	verifie(m.fini, "le robot finit la partie")
 

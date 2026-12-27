@@ -8,6 +8,7 @@ const HANCHE := 0.55
 const DEMI_FAUCHE := 1.25  ## Demi-ouverture du coup horizontal, en radians.
 const MASQUE := 1 | 2 | 128 | 256 | Structure.COUCHE  ## 128 : la machine, 256 : les abris.
 const SPRINT := 1.75  ## Fois plus vite au sol.
+const NORMA := 1.6  ## Dégâts de tous les ennemis, d'un seul bouton.
 const SOUFFLE := 6.0  ## Secondes de sprint, au départ.
 const ROULADE := 0.55  ## Durée, en secondes.
 const ROULADE_ABRI := 0.42  ## Pendant ce temps-là, rien ne le touche ; la fin de la roulade est vulnérable.
@@ -21,6 +22,7 @@ var sprint := 0.0  ## De 0 à 1 : il ne passe pas à fond d'un coup.
 var _repos_turbo := 0.0
 var endurance := 1.0  ## De 0 à 1. Le sprint la vide ; en vol, le turbo ne coûte rien.
 var essouffle := false  ## À sec : il doit reprendre son souffle avant de resprinter.
+var douleur := 0.0  ## De 0 à 1 : les bords de l'écran rougissent.
 var tonus := 0.0  ## Jus de mollet : secondes de sprint gratuit qui restent.
 var _souffle := 0.0  ## Temps depuis la dernière foulée de sprint.
 var _depart := Vector3.ZERO
@@ -331,14 +333,19 @@ func _annonce_esquive() -> void:
 		Jeu.son("ting", -4.0, 1.3)
 
 
-func blesse(d: float) -> void:
+## Face à NORMA, son niveau ne le protège pas : seuls les points de Résistance et la casserole comptent.
+## Un seul coup ne met jamais K.-O. un héros en pleine forme.
+func blesse(d: float, de_norma := true) -> void:
 	if fige or sieste > 0.0:
 		return
 	if intouchable():
 		_annonce_esquive()
 		return
 	_sans_coup = 0.0
-	vie -= d / (1.0 + 0.45 * (Puissance.cran(monde.niveau) - 1.0)) / carrure.protection()
+	var perdu := (d * NORMA if de_norma else d / (1.0 + 0.45 * (Puissance.cran(monde.niveau) - 1.0))) / carrure.protection()
+	perdu = minf(perdu, VIE_MAX * 0.85)
+	vie -= perdu
+	douleur = minf(1.0, douleur + perdu / 30.0)
 	if vie <= 0.0:
 		vie = 0.0
 		sieste = 3.0
@@ -521,6 +528,7 @@ func _physics_process(dt: float) -> void:
 	if Engine.get_physics_frames() % 20 == 0:
 		_suit_force(n)
 	_sans_coup += dt
+	douleur = maxf(0.0, douleur - dt * 1.6)
 	roulade_repos = maxf(0.0, roulade_repos - dt)
 	if sieste > 0.0:
 		sieste -= dt

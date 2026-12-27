@@ -321,7 +321,7 @@ func _salve(r: Regiment, h: Heros) -> void:
 		if r.vivants[i]:
 			var o := place(r, i) + Vector3.UP * 1.1
 			var vise := (h.position + Vector3.UP * 1.1 - o).normalized() + Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.4, 0.8), _rng.randf_range(-1, 1)) * 0.05
-			monde.projectiles.tire(o, vise.normalized() * 40.0, false)
+			monde.projectiles.tire(o, vise.normalized() * 40.0, false, 1.6)  # Ils sont 2 400 : chacun ne fait que chatouiller.
 	Jeu.son("tir", -8.0, 0.8)
 
 

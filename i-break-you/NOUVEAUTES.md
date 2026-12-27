@@ -1,3 +1,5 @@
+**Des ennemis plus dangereux.** Balles, roquettes, obus et Tamanorme font bien plus mal, à tous les niveaux. Monter de niveau ne protège plus : il faut de la Résistance, un abri, une roulade ou un burger. Les bords de l'écran rougissent à chaque coup reçu.
+
 **Le magasin.** Josette tient un étal au hameau, Ginette un autre à l'entrée de la ville. Approche-toi et touche **MAGASIN**. On y achète l'équipement, qui se **renforce** aussi deux fois, les améliorations de la planche, et de quoi tenir : burger, bombe, jus de mollet, thermos. Le mode Cataclysme commence avec 600 pièces pour essayer.
 
 **Le sprint fatigue.** Un anneau vert à côté du héros montre l'endurance. À sec, il doit souffler. Les points de Vitesse et les rangs du sprint l'allongent.

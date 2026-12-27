@@ -38,7 +38,7 @@ static func _marque(m: Mesh) -> MeshInstance3D:
 
 ## Plus le héros est fort, plus ça cogne : ses muscles l'aident, mais l'abri reste une bonne idée.
 func force() -> float:
-	return 1.0 + 0.38 * (Puissance.cran(monde.niveau) - 1.0)
+	return 1.0 + 0.05 * (Puissance.cran(monde.niveau) - 1.0)
 
 
 ## Renvoie faux si ce n'est pas le moment.

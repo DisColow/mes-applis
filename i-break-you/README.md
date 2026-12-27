@@ -595,6 +595,11 @@ tombe, ils descendent en ombrelle, et c'est compté.
 
 Quand il n'a plus de vie, il fait une petite sieste de trois secondes et repart. On ne perd jamais.
 
+**Les ennemis font mal du début à la fin.** Monter de niveau ne protège plus : seuls les points de Résistance et la
+casserole comptent. Une rafale de cinq balles retire environ la moitié de la vie sans Résistance, un quart avec 8 points,
+un dixième avec 25. Les bords de l'écran rougissent à chaque coup. Un seul coup ne met jamais K.-O. un héros en pleine
+forme. Pour régler tout ça d'un coup : `NORMA` dans `heros.gd`.
+
 ### Réglages
 
 Musique, bruitages, vibrations, ombres, trait d'encre, herbe épaisse, nombre de débris (140, 400 ou 600 à la fois) et

@@ -70,7 +70,7 @@ func explose(ici: Vector3, rayon := RAYON, degats := DEGATS) -> void:
 	monde.frappe_zone(ici, rayon, degats, Vector3.UP * 0.9)
 	monde.destruction.souffle(ici, rayon * 1.3, Vector3.UP * 9.0)
 	if expose:
-		h.blesse(BLESSURE)
+		h.blesse(BLESSURE, false)
 		var u := corps - ici
 		u.y = 0
 		h.projette(u.normalized() * 10.0 + Vector3.UP * 8.0)
