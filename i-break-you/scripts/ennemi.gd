@@ -116,7 +116,7 @@ func _ready() -> void:
 			j.position = Vector3(0.17 * s, 0.62, 0)
 			_modele.add_child(j)
 			_jambes.append(j)
-	if position.y > 3.0:
+	if position.y > monde.hauteur(position.x, position.z) + 3.0:
 		_parachute = MeshInstance3D.new()
 		_parachute.mesh = maillage("PARACHUTE")
 		add_child(_parachute)
@@ -292,8 +292,8 @@ func _physique_envol(dt: float) -> void:
 			_tour = Vector3.ZERO
 			position.y = bas
 	# Parti très loin : une petite étoile, et on n'en parle plus.
-	if position.y > 30.0 or _temps_vol > 3.4:
-		if position.y > 8.0:
+	if position.y > bas + 30.0 or _temps_vol > 3.4:
+		if position.y > bas + 8.0:
 			monde.destruction.texte(position, "✦", Color.WHITE, 3.0)
 			Jeu.son("ting", -8.0, 1.5)
 		else:

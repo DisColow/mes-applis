@@ -1,103 +1,148 @@
 class_name Herbes
 extends MultiMeshInstance3D
-## Touffes d'herbe autour du héros. Une seule petite grille le suit partout : les touffes qu'il
-## laisse derrière lui sont replacées devant. Leur place ne dépend que de l'endroit.
+## L'herbe autour du héros. Une petite grille le suit partout : les touffes qu'il laisse derrière lui
+## sont replacées devant. Leur place ne dépend que de l'endroit. Deux couches : un gazon court et
+## serré tout près, des touffes hautes et des fleurs plus loin.
 
-const CASE := 3.2  ## Une touffe au plus par case, en mètres.
-const COTE := 28  ## Cases par côté de la grille.
+const FLEURS := [Color(1.0, 0.98, 0.9), Color(1.0, 0.86, 0.3), Color(1.0, 0.62, 0.72), Color(0.72, 0.68, 1.0)]
 
 var monde: Monde
+var case := 1.0  ## Une touffe au plus par case, en mètres.
+var cote := 10  ## Cases par côté de la grille.
+var vides := 30  ## Cases sans rien, en pourcentage.
+var haut := 0.5
+var _forme: ArrayMesh
 var _posees: Array[Vector2i] = []  ## Case du monde affichée à chaque place de la grille.
-var _routes := {}  ## Cases de la plaine où passe une route.
+var _interdites := {}  ## Cases où passe une route ou un mur.
 var _centre := Vector2i(99999, 0)
 
 
-func _ready() -> void:
+static func gazon() -> Herbes:
+	var h := Herbes.new()
+	h.case = 0.95
+	h.cote = 46
+	h.vides = 12
+	h.haut = 0.42
+	var f := Formes.new()
+	for k in 6:
+		var a := k * 2.4
+		_brin(f, Vector3(cos(a), 0, sin(a)) * (0.1 + 0.07 * k), a + 0.6, 0.085, h.haut * (1.0 - 0.07 * k), 0.12)
+	h._forme = f.maillage(false)
+	return h
+
+
+static func touffes() -> Herbes:
+	var h := Herbes.new()
+	h.case = 3.0
+	h.cote = 32
+	h.vides = 45
+	h.haut = 0.72
 	var f := Formes.new()
 	for k in 7:
 		var a := k * 2.4
-		var pied := Vector3(cos(a), 0, sin(a)) * (0.06 + 0.045 * k)
-		var large := Vector3(-sin(a), 0, cos(a)) * 0.075
-		var bout := pied * 2.1 + Vector3.UP * (0.62 - 0.05 * k)
-		f.triangle(pied - large, bout, pied + large, Color.WHITE.darkened(0.12 * (k % 3)))
+		_brin(f, Vector3(cos(a), 0, sin(a)) * (0.05 + 0.045 * k), a, 0.075, h.haut * (1.0 - 0.06 * k), 0.1 + 0.05 * k)
+	for k in 3:  # Trois fleurs ; celles qui sont vertes ne se voient pas.
+		var a := 1.0 + k * 2.1
+		var c := Vector3(cos(a) * 0.3, 0.42 + 0.08 * k, sin(a) * 0.3)
+		for q in 4:
+			var u := Vector3(cos(q * PI / 2), 0.35, sin(q * PI / 2)) * 0.1
+			var v := Vector3(cos(q * PI / 2 + 0.9), 0.35, sin(q * PI / 2 + 0.9)) * 0.1
+			f.lisse3([c, c + u, c + v], [Vector3.UP, Vector3.UP, Vector3.UP], [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 0)])
+	h._forme = f.maillage(false)
+	return h
+
+
+static func _brin(f: Formes, pied: Vector3, a: float, large: float, h: float, penche: float) -> void:
+	var l := Vector3(-sin(a), 0, cos(a)) * large
+	var bout := pied + Vector3(cos(a), 0, sin(a)) * penche + Vector3.UP * h
+	f.lisse3([pied - l, bout, pied + l], [Vector3.UP, Vector3.UP, Vector3.UP], [Color.WHITE, Color.WHITE, Color.WHITE])
+
+
+func _ready() -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
-	multimesh.mesh = f.maillage(false)
-	multimesh.instance_count = COTE * COTE
+	multimesh.use_custom_data = true
+	multimesh.mesh = _forme
+	multimesh.instance_count = cote * cote
 	var m := ShaderMaterial.new()
 	m.shader = load("res://ombrages/herbe.gdshader")
-	m.set_shader_parameter("portee", CASE * (COTE / 2 - 1))
+	m.set_shader_parameter("portee", case * (cote / 2 - 1))
+	m.set_shader_parameter("haut", haut)
+	m.set_shader_parameter("taches", Formes.taches())
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-600, -60, -600), Vector3(1200, 160, 1200))  # Toujours autour du héros, donc toujours à dessiner.
-	_posees.resize(COTE * COTE)
-	refait()
-	for pts: PackedVector2Array in [monde.plaine.route_boucle, monde.plaine._acces()]:
-		for p in pts:
-			var c := Vector2i((p / CASE).floor())
-			for i in range(-3, 4):
-				for j in range(-3, 4):
-					var v := c + Vector2i(i, j)
-					if (Vector2(v) * CASE + Vector2.ONE * CASE * 0.5).distance_to(p) < 8.0:
-						_routes[v] = true
+	_posees.resize(cote * cote)
+	_posees.fill(Vector2i(99999, 0))
+	for p: PackedVector2Array in [monde.plaine.route_boucle, monde.plaine._acces()]:
+		for q in p:
+			var r := Rect2(q, Vector2.ZERO).grow(6.6 if p.size() > 40 else 4.6)
+			_interdit(r, q, r.size.x * 0.5)
+	for b in monde.batiments:
+		var d := Vector2(b.taille.x, b.taille.z) * Batiment.T
+		_interdit(Rect2(Vector2(b.position.x, b.position.z) - d * 0.5, d).grow(0.2))
+
+
+func _interdit(r: Rect2, rond := Vector2.INF, rayon := 0.0) -> void:
+	for i in range(floori(r.position.x / case), ceili(r.end.x / case)):
+		for j in range(floori(r.position.y / case), ceili(r.end.y / case)):
+			var p := (Vector2(i, j) + Vector2(0.5, 0.5)) * case
+			if rond == Vector2.INF or p.distance_squared_to(rond) < rayon * rayon:
+				_interdites[Vector2i(i, j)] = true
 
 
 func _process(_dt: float) -> void:
 	var h := monde.heros.position
-	(material_override as ShaderMaterial).set_shader_parameter("centre", h)
-	var c := Vector2i(floori(h.x / CASE), floori(h.z / CASE))
+	var m: ShaderMaterial = material_override
+	m.set_shader_parameter("heros", h)
+	visible = h.y < monde.hauteur(h.x, h.z) + 60.0  # De très haut, on ne la voit plus.
+	if not visible:
+		return
+	m.set_shader_parameter("centre", h)
+	var c := Vector2i(floori(h.x / case), floori(h.z / case))
 	if c == _centre:
 		return
 	_centre = c
-	for i in range(c.x - COTE / 2, c.x + COTE / 2):
-		for j in range(c.y - COTE / 2, c.y + COTE / 2):
-			_pose(Vector2i(i, j))
+	for i in range(c.x - cote / 2, c.x + cote / 2):
+		for j in range(c.y - cote / 2, c.y + cote / 2):
+			var v := Vector2i(i, j)
+			var k := posmod(i, cote) + posmod(j, cote) * cote
+			if _posees[k] != v:
+				_posees[k] = v
+				multimesh.set_instance_transform(k, _place(v, k))
 
 
-## Tout se replace : la grille vient de bouger, ou le sol vient de s'ouvrir.
-func refait() -> void:
-	_centre = Vector2i(99999, 0)
-	_posees.fill(Vector2i(99999, 0))
-
-
-func _pose(v: Vector2i) -> void:
-	var k := posmod(v.x, COTE) + posmod(v.y, COTE) * COTE
-	if _posees[k] == v:
-		return
-	_posees[k] = v
-	multimesh.set_instance_transform(k, _place(v, k))
+## Le sol vient de s'ouvrir : ce qui poussait là disparaît.
+func refait(pos: Vector3, rayon: float) -> void:
+	for k in _posees.size():
+		var v := _posees[k]
+		if absf((v.x + 0.5) * case - pos.x) < rayon + case and absf((v.y + 0.5) * case - pos.z) < rayon + case:
+			multimesh.set_instance_transform(k, _place(v, k))
 
 
 func _place(v: Vector2i, k: int) -> Transform3D:
-	var rien := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
+	const RIEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 	var r := hash(v)
-	if r % 100 < 38:
-		return rien
-	var x := (v.x + 0.15 + 0.7 * ((r >> 8) % 100) / 100.0) * CASE
-	var z := (v.y + 0.15 + 0.7 * ((r >> 16) % 100) / 100.0) * CASE
-	var sol := _couleur_sol(x, z, v)
-	if sol.a == 0.0:
-		return rien
-	multimesh.set_instance_color(k, sol)
-	var t := Basis(Vector3.UP, r % 628 / 100.0).scaled(Vector3.ONE * (0.75 + 0.6 * ((r >> 4) % 100) / 100.0))
+	if r % 100 < vides or _interdites.has(v):
+		return RIEN
+	var x := (v.x + 0.1 + 0.8 * ((r >> 8) % 100) / 100.0) * case
+	var z := (v.y + 0.1 + 0.8 * ((r >> 16) % 100) / 100.0) * case
+	var c := _couleur_sol(x, z)
+	if c.a < 0.6:
+		return RIEN
+	multimesh.set_instance_custom_data(k, c)
+	multimesh.set_instance_color(k, FLEURS[(r >> 12) % 4] if (r >> 5) % 5 == 0 else Color(c.r * 0.8, c.g, c.b * 0.8))
+	var t := Basis(Vector3.UP, r % 628 / 100.0).scaled(Vector3.ONE * (0.75 + 0.55 * ((r >> 4) % 100) / 100.0))
 	return Transform3D(t, Vector3(x, monde.hauteur(x, z) - 0.03, z))
 
 
-## Couleur de la touffe, ou transparent là où l'herbe ne pousse pas.
-func _couleur_sol(x: float, z: float, v: Vector2i) -> Color:
-	var c := Color.TRANSPARENT
+## Couleur du sol à cet endroit, ou transparent là où l'herbe ne pousse pas.
+func _couleur_sol(x: float, z: float) -> Color:
 	if x > Plaine.X0:
-		if x > Plaine.X1 or z < Plaine.Z1 or z > Plaine.Z0 or _routes.has(v) or monde.plaine.trou(x, z) > 0.2:
-			return c
-		c = monde.plaine.couleur(x, monde.hauteur(x, z), z)
-		if c.g < c.r or c.g < c.b:  # Sable, neige ou roche.
+		if x > Plaine.X1 or z < Plaine.Z1 or z > Plaine.Z0 or absf(monde.plaine.trou(x, z)) > 0.2:
 			return Color.TRANSPARENT
-	else:
-		if x < Sol.X0 + 2.0 or z > Sol.Z0 - 2.0 or z < Monde.VILLE_Z or absf(monde.sol.hauteur(x, z)) > 0.1 or monde.sol.sur_route(x, z):
-			return c
-		for b in monde.batiments:
-			if b.boite_englobante().grow(0.5).has_point(Vector3(x, 0.5, z)):
-				return c
-		c = monde.sol._herbe(x, z)
-	return Color(c.r * 0.62, c.g * 0.84, c.b * 0.6)
+		return monde.plaine.couleur(x, monde.hauteur(x, z), z)
+	if x < Sol.X0 or z > Sol.Z0 or z < Monde.VILLE_Z or absf(monde.sol.trou(x, z)) > 0.05 or monde.sol.sur_route(x, z):
+		return Color.TRANSPARENT
+	return monde.sol._herbe(x, z)

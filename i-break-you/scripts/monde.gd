@@ -34,7 +34,7 @@ var prises := Prises.new()
 var montagne := Montagne.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
-var herbes := Herbes.new()
+var herbes: Array[Herbes] = [Herbes.gazon(), Herbes.touffes()]
 var armee: Armee  ## Seulement dans le mode « Armée géante ».
 var nuages: Array[MeshInstance3D] = []
 var batiments: Array[Batiment] = []
@@ -105,6 +105,7 @@ func _ambiance() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://ombrages/ciel.gdshader")
 	mat.set_shader_parameter("vers_soleil", SOLEIL)
+	mat.set_shader_parameter("taches", Formes.taches())
 	ciel.sky_material = mat
 	ciel.radiance_size = Sky.RADIANCE_SIZE_64
 	env.background_mode = Environment.BG_SKY
@@ -113,7 +114,7 @@ func _ambiance() -> void:
 	env.ambient_light_color = Color.BLACK  # L'ombre est un aplat, dans ombrages/encre.gdshaderinc.
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.62, 0.86, 1.0)
+	env.fog_light_color = Color(0.7, 0.87, 1.0)
 	env.fog_depth_begin = 70.0
 	env.fog_depth_end = 340.0
 	env.fog_density = 0.7
@@ -123,8 +124,8 @@ func _ambiance() -> void:
 	we.environment = env
 	add_child(we)
 	_soleil.look_at_from_position(Vector3.ZERO, -SOLEIL)
-	_soleil.light_color = Color(1, 0.97, 0.88)
-	_soleil.light_energy = 0.56
+	_soleil.light_color = Color(1, 0.95, 0.83)
+	_soleil.light_energy = 0.54
 	_soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_soleil.directional_shadow_max_distance = 75.0
 	_soleil.shadow_blur = 0.2
@@ -148,37 +149,34 @@ func _terrain() -> void:
 		# Le vallon du mont Bobo, plat, avec ses propres rochers.
 		var vallon := Vector2(maxf(Montagne.X0 - x, x - Montagne.X1), maxf(z - Montagne.Z0, Montagne.Z1 - z)).max(Vector2.ZERO).length()
 		return smoothstep(0.0, 20.0, vallon) * (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
+	const NI := 25
+	const NJ := 41
+	var hs := PackedFloat32Array()
+	for j in NJ:
+		for i in NI:
+			hs.append(haut.call(-156.0 + i * pas, 100.0 - j * pas))
+	var normale := func(i: int, j: int) -> Vector3:
+		return Vector3(hs[j * NI + maxi(i - 1, 0)] - hs[j * NI + mini(i + 1, NI - 1)], pas * 2.0, hs[mini(j + 1, NJ - 1) * NI + i] - hs[maxi(j - 1, 0) * NI + i]).normalized()
 	var g := Formes.new()
-	for i in 24:
-		for j in 40:
-			var x := -156.0 + i * pas
-			var z := 100.0 - j * pas
+	for i in NI - 1:
+		for j in NJ - 1:
 			if i >= 7 and i < 17 and j >= 6 and j < 32:
 				continue  # La zone de jeu, gérée par Sol.
 			if i >= 17 and j >= 3:
 				continue  # La Grande Plaine, avec ses propres collines.
 			var p: Array[Vector3] = []
-			for d: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, -1), Vector2(0, -1)]:
-				var px := x + d.x * pas
-				var pz := z + d.y * pas
-				p.append(Vector3(px, haut.call(px, pz), pz))
+			var n4: Array[Vector3] = []
+			var c4: Array[Color] = []
+			for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var q := Vector3(-156.0 + (i + d.x) * pas, hs[(j + d.y) * NI + i + d.x], 100.0 - (j + d.y) * pas)
+				p.append(q)
+				n4.append(normale.call(i + d.x, j + d.y))
+				c4.append(teinte_relief(sol._herbe(q.x, q.z), q.y))
 			for t: Array in [[0, 3, 2], [0, 2, 1]]:
-				var m := (p[t[0]] + p[t[1]] + p[t[2]]) / 3.0
-				var c := Color(0.48, 0.8, 0.35)
-				if m.z < VILLE_Z:
-					c = Color(0.78, 0.77, 0.84)
-				elif m.z < -65.0:
-					c = Color(0.68, 0.84, 0.36)
-				if m.y > 24.0:
-					c = Color(1, 1, 1)
-				elif m.y > 9.0:
-					c = Color(0.64, 0.54, 0.76)
-				elif m.y > 0.1:
-					c = Color(0.34, 0.7, 0.4)
-				g.triangle(p[t[0]], p[t[1]], p[t[2]], c.lightened(_rng.randf() * 0.09).darkened(_rng.randf() * 0.05) if m.y > 0.1 else c)
-	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.98, 0.83, 0.52))
+				g.lisse3([p[t[0]], p[t[1]], p[t[2]]], [n4[t[0]], n4[t[1]], n4[t[2]]], [c4[t[0]], c4[t[1]], c4[t[2]]])
+	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.95, 0.79, 0.52))
 	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.5, 0.52, 0.62))
-	sol.route(-65.0, -3.5, Montagne.PASSAGE + 2.4, Montagne.PASSAGE - 2.4, 0.045, Color(0.98, 0.83, 0.52))
+	sol.route(-65.0, -3.5, Montagne.PASSAGE + 2.4, Montagne.PASSAGE - 2.4, 0.045, Color(0.95, 0.79, 0.52))
 	for z: float in [-104.0, -178.0, -201.0, -224.0]:
 		sol.route(-54.0, 54.0, z + 3.0, z - 3.0, 0.05, Color(0.53, 0.55, 0.65))
 	sol.route(3.5, 65.0, Plaine.PASSAGE + 3.6, Plaine.PASSAGE - 3.6, 0.05, Plaine.GOUDRON)
@@ -186,14 +184,13 @@ func _terrain() -> void:
 	for k in 34:
 		sol.route(-0.2, 0.2, -68.0 - k * 6.0, -71.0 - k * 6.0, 0.07, Color(1, 0.95, 0.7))
 	var n := g.noeud(false)
+	n.material_override = Formes.materiau_sol()
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	sol.monde = self
 	add_child(sol)
 	plaine.monde = self
 	add_child(plaine)
-	herbes.monde = self
-	add_child(herbes)
 	_nuages_ciel()
 	var mer := MeshInstance3D.new()  # Vu d'en haut, le monde est une île.
 	var eau := PlaneMesh.new()
@@ -210,6 +207,18 @@ func _terrain() -> void:
 
 func hauteur(x: float, z: float) -> float:
 	return plaine.hauteur(x, z) if x > Plaine.X0 else (sol.hauteur(x, z) if x > Montagne.X1 else 0.0)
+
+
+## La même, avant que le sol soit creusé.
+func hauteur_neuve(x: float, z: float) -> float:
+	return plaine.hauteur(x, z) + plaine.trou(x, z) if x > Plaine.X0 else (sol.hauteur_neuve(x, z) if x > Montagne.X1 else 0.0)
+
+
+## De l'herbe en bas, de la roche mauve plus haut, puis la neige : les couleurs se fondent.
+static func teinte_relief(bas: Color, y: float, roche := 14.0, neige := 27.0) -> Color:
+	var c := bas.lerp(Color(0.3, 0.68, 0.45, bas.a), smoothstep(0.5, 6.0, y))
+	c = c.lerp(Color(0.6, 0.55, 0.8, 0.0), smoothstep(roche - 5.0, roche + 2.0, y))
+	return c.lerp(Color(1, 1, 1, 0.0), smoothstep(neige - 2.0, neige + 2.0, y))
 
 
 ## L'endroit de la carte le plus proche, à la même hauteur : ailleurs, ce n'est que du décor.
@@ -269,9 +278,14 @@ func borne(avant: Vector3, p: Vector3) -> Vector3:
 func _nuages_ciel() -> void:
 	for k in 26:
 		var f := Formes.new()
-		for j in 4:
-			f.boule(Vector3(9, 4.5, 6) * _rng.randf_range(0.6, 1.1), Vector3(j * 8.0 - 12, _rng.randf_range(-1, 2), _rng.randf_range(-3, 3)), Color(0.97, 0.96, 1.0), 7, 4)
-		var n := f.noeud()
+		f.lisse()
+		for j in 4:  # Un ventre presque plat, et des bouillons dessus.
+			var x := j * 8.0 - 12.0
+			var gros := _rng.randf_range(0.7, 1.1) * (1.0 if j in [1, 2] else 0.7)
+			f.boule(Vector3(9, 3.2, 6.5) * gros, Vector3(x, 0, _rng.randf_range(-3, 3)), Color(0.97, 0.97, 1.0, 0.0), 6, 4)
+			f.boule(Vector3(5.5, 5.5, 5) * gros, Vector3(x + _rng.randf_range(-2, 2), 3.6 * gros, _rng.randf_range(-2, 2)), Color(1, 1, 1, 0.0), 6, 4)
+		var n := f.noeud(false)
+		n.material_override = Formes.materiau_sol()
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.position = Vector3(_rng.randf_range(-150, 150), _rng.randf_range(62, 88), 40.0 - k * 26.0)
 		if k >= 16:
@@ -301,14 +315,15 @@ func ecarte_nuages(pos: Vector3, dir: Vector3) -> void:
 func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) -> void:
 	sol.creuse(pos.x, pos.z, rayon, profondeur)
 	plaine.creuse(pos.x, pos.z, rayon, profondeur)
-	herbes.refait()
+	for h in herbes:
+		h.refait(pos, rayon * 1.4)
 	destruction.plaques(pos, rayon, dir)
 	destruction.retire_gravats(pos, rayon)
 	for b in batiments:
-		if b.restants > 0 and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, 1, pos.z)):
+		if b.restants > 0 and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, b.position.y + 1.0, pos.z)):
 			b.mine(sol)
 	for o: Objet in objets.duplicate():
-		if not o._parti and (sol.hauteur(o.position.x, o.position.z) < -0.6 if o.position.x < Plaine.X0 else plaine.trou(o.position.x, o.position.z) > 0.6):
+		if not o._parti and (sol.trou(o.position.x, o.position.z) > 0.6 if o.position.x < Plaine.X0 else plaine.trou(o.position.x, o.position.z) > 0.6):
 			o.encaisse(999.0, dir * 8.0 + Vector3.UP * 6.0, self)
 
 
@@ -316,7 +331,7 @@ func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, co
 	var b := Batiment.new()
 	b.monde = self
 	b.nom = nom_
-	b.position = Vector3(x, 0, z)
+	b.position = Vector3(x, sol.aplanit(Vector2(x, z), Vector2(l, p) * Batiment.T * 0.5), z)
 	add_child(b)
 	b.genere(l, p, h, mat, coul, toit, pignon, _rng)
 	if ant > 0:
@@ -392,10 +407,14 @@ func _construit() -> void:
 	_pose_explosifs()
 	_peuple_plaine()
 	_pose_chantier()
+	sol.construit()
+	for h in herbes:
+		h.monde = self
+		add_child(h)
 	montagne.meuble()
 	machine = Machine.new()
 	machine.monde = self
-	machine.position = Machine.CHEZ_LUI
+	machine.position = Machine.CHEZ_LUI + Vector3.UP * hauteur(Machine.CHEZ_LUI.x, Machine.CHEZ_LUI.z)
 	machine.reveillee.connect(func() -> void: machine_reveillee.emit())
 	machine.vaincue_par_heros.connect(_sur_machine_vaincue)
 	add_child(machine)
@@ -419,11 +438,12 @@ func _structure(s: Structure, pos: Vector3, cap := 0.0) -> Structure:
 
 ## Entre le village et la ville : un immeuble avec son échafaudage, une grue, et des bombes tout en haut.
 func _pose_chantier() -> void:
+	var y := sol.aplanit(Vector2(-31, -142), Vector2(14, 12))  # Tout le chantier est sur un même replat.
 	var b := _batiment(-24, -143, 5, 5, 5, Batiment.Mat.BETON, Color(0.95, 0.72, 0.5), Color(0.9, 0.3, 0.3), false)
-	var e := _structure(Structure.echafaudage(5), Vector3(-18.9, 0, -143))
+	var e := _structure(Structure.echafaudage(5), Vector3(-18.9, y, -143))
 	e.appui = b
-	var g := _structure(Structure.grue(), Vector3(-37, 0, -143))
-	var vers := Vector3(-16, 0, -167) - g.position  # La flèche vise la ville : en tombant, elle fait mal.
+	var g := _structure(Structure.grue(), Vector3(-37, y, -143))
+	var vers := Vector3(-16, y, -167) - g.position  # La flèche vise la ville : en tombant, elle fait mal.
 	g.rotation.y = atan2(-vers.x, -vers.z)
 	g.pose_monte_charge()
 	bombes.pose(g.bout())
@@ -505,7 +525,7 @@ func ajoute_ennemi(pos: Vector3, type: int) -> void:
 	var e := Ennemi.new()
 	e.monde = self
 	e.type = type as Ennemi.Type
-	e.position = pos
+	e.position = Vector3(pos.x, maxf(pos.y, hauteur(pos.x, pos.z) + 0.1), pos.z)
 	add_child(e)
 	ennemis.append(e)
 
@@ -541,7 +561,7 @@ func commence_rencontre() -> void:
 	for e: Ennemi in ennemis.duplicate():  # Un duel, sans spectateurs.
 		if e.position.z > -95.0:
 			retire_ennemi(e)
-	heros.position = Vector3(0, 0.1, -30)
+	heros.position = Vector3(0, hauteur(0, -30) + 0.1, -30)
 	commence(NIVEAU_MACHINE)
 
 

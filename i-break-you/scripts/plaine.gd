@@ -257,14 +257,10 @@ func couleur(x: float, y: float, z: float) -> Color:
 	var c := PALE
 	var d := Vector2(x, z).distance_to(BOIS)
 	if d < BOIS_R + 6.0:
-		c = Color(0.34, 0.66, 0.36)
-	elif Vector2(x, z).distance_to(QUENOTTES) < 42.0:
-		c = Color(0.97, 0.8, 0.5)
-	if y > 31.0:
-		c = Color(1, 1, 1)
-	elif y > 17.0:
-		c = Color(0.66, 0.56, 0.78)
-	return c
+		c = c.lerp(Color(0.34, 0.66, 0.36), smoothstep(BOIS_R + 6.0, BOIS_R - 4.0, d))
+	var s := smoothstep(47.0, 37.0, Vector2(x, z).distance_to(QUENOTTES))
+	c = c.lerp(Color(0.97, 0.8, 0.5, 0.0), s)
+	return Monde.teinte_relief(c, y - 11.0, 8.0, 21.0)
 
 
 func _normale(i: int, j: int) -> Vector3:
@@ -287,21 +283,23 @@ func _maille_lot(b: int, mailles: Array[ArrayMesh], collisions: Array[ConcavePol
 			var q := Vector3(x + PAS, _sol[k + 1], z)
 			var c := Vector3(x + PAS, _sol[k + N + 2], z - PAS)
 			var e := Vector3(x, _sol[k + N + 1], z - PAS)
-			var m := (a + c) * 0.5
-			var coul := couleur(m.x, m.y, m.z)
+			var coul := Sol.TERRE
 			var fond := maxf(maxf(_h[k] - _sol[k], _h[k + 1] - _sol[k + 1]), maxf(_h[k + N + 2] - _sol[k + N + 2], _h[k + N + 1] - _sol[k + N + 1]))
 			if fond > 3.0:
 				coul = Sol.ROCHE
-			elif fond > 0.25:
-				coul = Sol.TERRE
-			f.triangle(a, e, c, coul)
-			f.triangle(a, c, q, coul)
-			if fond <= 0.25 and m.y < 17.0:  # Collines lisses ; la roche et les cratères gardent leurs facettes.
+			if fond > 0.25:  # Les cratères gardent leurs facettes.
+				f.triangle(a, e, c, Color(coul, 0.0))
+				f.triangle(a, c, q, Color(coul.darkened(0.06), 0.0))
+			else:
 				var na := _normale(i, j)
 				var nc := _normale(i + 1, j + 1)
-				f.arrondis([na, _normale(i, j + 1), nc, na, nc, _normale(i + 1, j)])
+				var ca := couleur(a.x, a.y, a.z)
+				var cc := couleur(c.x, c.y, c.z)
+				f.lisse3([a, e, c], [na, _normale(i, j + 1), nc], [ca, couleur(e.x, e.y, e.z), cc])
+				f.lisse3([a, c, q], [na, nc, _normale(i + 1, j)], [ca, cc, couleur(q.x, q.y, q.z)])
 			points.append_array(PackedVector3Array([a, e, c, a, c, q]))
 	mailles.append(f.maillage(false))
+	mailles[-1].surface_set_material(0, Formes.materiau_sol())
 	var s := ConcavePolygonShape3D.new()
 	s.backface_collision = true
 	s.set_faces(points)

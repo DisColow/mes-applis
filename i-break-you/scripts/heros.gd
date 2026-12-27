@@ -661,6 +661,10 @@ func _physics_process(dt: float) -> void:
 	var avant_ := position
 	move_and_slide()
 	position = monde.borne(avant_, position)
+	var fond := monde.hauteur(position.x, position.z)
+	if position.y < fond - 0.8 and not Montagne.dedans(position):  # Jamais sous le terrain, quoi qu'il arrive.
+		position.y = fond + 0.1
+		velocity.y = 0.0
 	if is_on_floor() and not _au_sol:
 		_tassement = 0.35
 		if _plongeon:
