@@ -38,6 +38,9 @@ Android 11 minimum.
      téléphone peut couper le service.
 3. **Rien à calibrer** : les boutons du jeu sont déjà intégrés (découpés dans de vraies captures du jeu).
 
+Si le panneau n'apparaît pas, appuie sur le **bouton d'accessibilité** du système (rond sur le bord de
+l'écran, ou geste d'accessibilité) en le réglant sur Cadeaux GO : il réaffiche le panneau.
+
 Dans Pokémon GO, un **panneau flottant** apparaît : 🎁 (déplacer / réduire), ▶ cadeaux, ♻ transfert,
 📷 apprendre un bouton. Pendant une routine, il se réduit à une petite bande (■ pour arrêter + état) :
 en bas à gauche pour les cadeaux, en haut à gauche pour le transfert, là où il ne cache rien d'utile.

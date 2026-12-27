@@ -20,6 +20,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -82,32 +83,59 @@ class BotService : AccessibilityService(), BotHost {
         instance = this
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         settings = BotSettings(this)
-        homePackages = findHomePackages()
+        main.postDelayed(watcher, 1000)
+        // Bouton d'accessibilité du système (rond sur le bord de l'écran) : affiche le panneau.
+        runCatching {
+            accessibilityButtonController.registerAccessibilityButtonCallback(
+                object : android.accessibilityservice.AccessibilityButtonController.AccessibilityButtonCallback() {
+                    override fun onClicked(controller: android.accessibilityservice.AccessibilityButtonController) {
+                        forceShowPanel()
+                    }
+                },
+            )
+        }
         createPanel()
     }
 
-    /** Applis « écran d'accueil » (lanceur, souvent aussi l'écran des applis récentes). */
-    private var homePackages: Set<String> = emptySet()
-
-    private fun findHomePackages(): Set<String> {
-        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        return packageManager.queryIntentActivities(i, PackageManager.MATCH_ALL)
-            .map { it.activityInfo.packageName }
-            .filter { it != "com.android.settings" }
-            .toSet()
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        // Un changement de fenêtre : on regarde quelle appli est vraiment au premier plan.
+        updateForeground()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val pkg = event.packageName?.toString() ?: return
-        // On ne masque le panneau QUE sur l'écran d'accueil : les surcouches de jeu
-        // (Game Booster, Play Jeux…), dialogues et notifications ne doivent pas le cacher.
-        when {
-            pkg == POGO || pkg == packageName -> foregroundOk = true
-            pkg in homePackages -> foregroundOk = false
-            else -> return
+    /**
+     * Appli au premier plan, d'après la liste des fenêtres (fenêtre d'application qui a le focus, sinon
+     * la plus haute). Plus fiable que le dernier événement reçu : en revenant au jeu par les applis
+     * récentes ou le geste de navigation, beaucoup de téléphones n'envoient aucun événement pour le jeu,
+     * et le panneau restait caché.
+     */
+    private fun foregroundPackage(): String? {
+        val ws = try { windows } catch (e: Exception) { emptyList() }
+        val apps = ws.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        val w = apps.firstOrNull { it.isFocused } ?: apps.firstOrNull { it.isActive } ?: apps.firstOrNull()
+        return try {
+            w?.root?.packageName?.toString() ?: rootInActiveWindow?.packageName?.toString()
+        } catch (e: Exception) {
+            null
         }
-        refreshPanelVisibility()
+    }
+
+    private fun updateForeground() {
+        val pkg = foregroundPackage() ?: return
+        val ok = pkg == POGO || pkg == packageName
+        if (ok != foregroundOk) {
+            foregroundOk = ok
+            refreshPanelVisibility()
+        }
+    }
+
+    /** Vérification régulière (le jeu peut revenir au premier plan sans aucun événement). */
+    private val watcher = object : Runnable {
+        override fun run() {
+            updateForeground()
+            // Panneau retiré de l'écran par le système : on le remet.
+            panel?.let { p -> if (!p.isAttachedToWindow) runCatching { wm.addView(p, panelParams) } }
+            main.postDelayed(this, 1000)
+        }
     }
 
     /** Depuis l'appli : réaffiche le panneau et le remet à sa place. */
@@ -124,6 +152,7 @@ class BotService : AccessibilityService(), BotHost {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        main.removeCallbacks(watcher)
         bot?.stop()
         teaching?.dismiss()
         panel?.let { runCatching { wm.removeView(it) } }
