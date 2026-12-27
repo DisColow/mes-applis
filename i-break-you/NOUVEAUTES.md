@@ -1,10 +1,20 @@
+**Un char mécanique** : NORMA a commandé ses chars au rayon jouets. Fer-blanc, gros phares ronds, canon minuscule et une clé qui tourne dans le dos. Il tire toujours aussi fort.
+
+**L'enclume et la camionnette redessinées** : l'enclume a encore son étiquette de prix, et la camionnette vient d'une boulangerie qui la cherche toujours.
+
 **De nouveaux arbres** : sapins aux branches étagées avec leurs pommes de pin, arbres d'automne orange, rouges, jaunes ou olive, avec un nid et des champignons. Un petit coup leur fait perdre la cime ou le nid ; un gros les déracine pour de bon, racines à l'air. La forêt mélange toutes ces teintes.
+
+**L'automate devient le héros définitif** : l'ancien corps, ses animations et le réglage « Héros mécanique » sont retirés du jeu.
+
+**Seul le sprint casse le décor.** Courir ne casse plus rien, même avec la tête dure. En SPRINT, une **aura** apparaît devant le héros : bleue, elle emporte caisses, clôtures et lampadaires ; dorée, à partir de la tête dure (niveau 26), elle perce aussi les murs.
+
+**La course murale est retirée.** Le double saut, le vol plané, le plongeon et la tête dure restent.
 
 **Un bassin articulé pour Ibrek** : chaque hanche monte et descend avec sa jambe, le dos plie en deux endroits et deux vérins travaillent sur les flancs. Il roule des hanches en marchant, les lance avant les épaules quand il cogne, encaisse les atterrissages, et se les dérouille quand il s'ennuie. Sa cape est plus courte, pour qu'on voie tout ça de dos.
 
 **Un nouveau Tamanorme** : le tamanoir-aspirateur est entièrement redessiné, avec une trompe en soufflet, des yeux fatigués, des griffes montées sur vérins, une cuve à colis avec son manomètre et une queue-plumeau bien plus touffue. Le combat ne change pas : mêmes pièces à arracher, même verrouillage par icônes.
 
-**Un héros mécanique, à l'essai** : Ibrek devient un automate articulé, avec des coudes, des genoux, des vérins, une mâchoire de casse-noix, une cape qui flotte et une clé dans le dos. Toutes ses animations sont refaites : il court en posant vraiment les pieds, arme ses coups avec tout le corps, porte sa masse sur l'épaule, s'accroche à deux mains, pédale dans le vide. Trop longtemps immobile, son ressort se détend. L'ancien héros revient avec **Réglages > Héros mécanique**, même en pleine partie.
+**Un héros mécanique** : Ibrek devient un automate articulé, avec des coudes, des genoux, des vérins, une mâchoire de casse-noix, une cape qui flotte et une clé dans le dos. Toutes ses animations sont refaites : il court en posant vraiment les pieds, arme ses coups avec tout le corps, porte sa masse sur l'épaule, s'accroche à deux mains, pédale dans le vide. Trop longtemps immobile, son ressort se détend.
 
 **Des figurines à la place des personnages** (essai) : les employés de NORMA deviennent des figurines sur socle, avec casque de chantier, moustache réglementaire et formulaire 12-B. Elles avancent en sautillant, se balancent quand on les bouscule et tombent d'un bloc. L'armée géante aussi. Pour comparer avec les anciens personnages : **Réglages > Figurines**, même en pleine partie.
 
@@ -41,7 +51,7 @@ Pour essayer tout de suite : bouton **Cataclysme** du menu.
 
 **Un chantier à grimper**, entre le village et la ville : un échafaudage, un monte-charge et une grue de 20 m. Tout en haut, et sur quatre toits de la ville, des **bombes** à ramasser (trois au plus dans les poches). Tenez le bouton de la bombe pour viser, relâchez pour lancer : même l'acier n'y résiste pas. Si vous cassez ce qui la porte, la bombe tombe et explose en bas. La grue aussi peut tomber sur la ville.
 
-**Cinq compétences passives**, apprises en montant de niveau : **double saut** (3), **vol plané** en gardant SAUT appuyé (9, bien plus rapide au 32), **course murale** pour grimper aux façades (14), **plongeon** qui casse d'autant plus qu'il tombe de haut (20) et **tête dure** pour traverser les murs en courant (26). La fiche du héros a un bouton « Compétences » qui les explique.
+**Quatre compétences passives**, apprises en montant de niveau : **double saut** (3), **vol plané** en gardant SAUT appuyé (9, bien plus rapide au 32), **plongeon** qui casse d'autant plus qu'il tombe de haut (20) et **tête dure** pour traverser les murs en sprint (26). La fiche du héros a un bouton « Compétences » qui les explique.
 
 **Des caisses explosives**, rouges, au pied des murs. Un coup les allume et les pousse ; une seconde plus tard, tout saute, et le bâtiment bascule de ce côté, même en béton et même au niveau 1. Elles s'allument entre elles, et un immeuble qui tombe sur une caisse la fait partir aussi. Le cercle rouge dit où ne pas rester ; une roulade au bon moment suffit.
 

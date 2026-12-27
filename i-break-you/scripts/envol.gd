@@ -26,7 +26,6 @@ var _tenu := 0.0
 var _vire := 0.0  ## Virage en cours, de -1 à 1 : il se penche dedans.
 var _pose := 0.0  ## De 0 (debout) à 1 (en vol) : la posture se fond au lieu de sauter.
 var _incl := 0.0
-var _bat := 0.0
 var _bang := false
 var _t := 0.0
 var _feu: MeshInstance3D
@@ -342,25 +341,16 @@ func anneau(ici: Vector3, axe: Vector3, r: float, duree: float, coul: Color) -> 
 func pose(dt: float) -> void:
 	_pose = move_toward(_pose, 1.0 if vole or meteore >= 0.0 else 0.0, dt * (4.5 if vole else 6.0))
 	if _pose <= 0.0:
-		h._cape.rotation.x = 0.0
 		_incl = clampf(-wrapf(h._modele.rotation.x, -PI, PI), 0.0, PI)  # Il repart de sa posture du moment.
 		_vire = 0.0
 		return
 	var m := h._modele
 	var t := Time.get_ticks_msec() * 0.001
-	var js := h._jambes
-	var bs := h._bras
 	var k := smoothstep(0.0, 1.0, _pose)
-	h._corps.rotation = h._corps.rotation.lerp(Vector3.ZERO, k)
-	h._corps.position.y = lerpf(h._corps.position.y, h._hanche, k)
 	if meteore >= 0.0:
-		# Les deux poings devant, la tête en bas.
+		# La tête en bas.
 		_incl = lerpf(_incl, PI * 0.97, 1.0 - exp(-14.0 * dt))
 		_couche(m, 0.0, k)
-		for i in 2:
-			bs[i].rotation = bs[i].rotation.lerp(Vector3(3.05, 0, 0.12 if i == 0 else -0.12), k)
-			js[i].rotation.x = 0.1 * sin(t * 30.0 + i * PI)
-		h._cape.rotation.x = 0.4 + 0.2 * sin(t * 40.0)
 		_feu.position = h.vue() - h.position
 		_feu.scale = Vector3(1.0 + 0.12 * sin(t * 37.0), clampf((meteore - 0.35) * 3.0, 0.1, 1.5) * (1.0 + 0.1 * sin(t * 51.0)), 1.0 + 0.12 * cos(t * 33.0))
 		return
@@ -373,18 +363,6 @@ func pose(dt: float) -> void:
 	vers = clampf(vers * file3, 0.0, 2.3) if not h.fardeau.tient() else 0.35 * file
 	_incl = lerpf(_incl, vers if vole else 0.0, 1.0 - exp(-7.0 * dt))
 	_couche(m, _vire * 0.9, k)
-	var b0 := Vector3(2.95, 0, 0)
-	var b1 := Vector3(2.95, 0, 0)
-	if not h.fardeau.tient():  # Un poing en avant, l'autre sur la hanche ; à l'arrêt, les deux.
-		b0 = Vector3(lerpf(-0.35, 0.1, file3), 0, lerpf(-0.75, -0.3, file3))
-		b1 = Vector3(lerpf(-0.35, 3.0, file3), 0, lerpf(0.75, 0.0, file3))
-		h._prise.rotation.x = lerpf(h._prise.rotation.x, 0.1, file3 * k)
-	bs[0].rotation = bs[0].rotation.lerp(b0, k)
-	bs[1].rotation = bs[1].rotation.lerp(b1, k)
-	js[0].rotation.x = lerpf(js[0].rotation.x, -0.1 + 0.1 * sin(t * 5.0), k)
-	js[1].rotation.x = lerpf(js[1].rotation.x, 0.35 * (1.0 - file3) - 0.1 + 0.1 * sin(t * 5.0 + 2.0), k)
-	_bat += dt * (6.0 + 22.0 * file3)
-	h._cape.rotation.x = ((0.12 + 0.1 * file3) * sin(_bat) + 0.15) * k
 
 
 ## Bascule autour du ventre, pas des pieds : le corps ne se balance pas quand il se couche.

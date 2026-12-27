@@ -136,7 +136,7 @@ func _cherche() -> bool:
 		n = p.n
 		_tient(E.PRISE)
 		return true
-	if vole and h.velocity.y < 3.0 and h.acro.mur < 0.0 and _repos <= 0.0 and not h.acro.plane:
+	if vole and h.velocity.y < 3.0 and _repos <= 0.0 and not h.acro.plane:
 		var vers := d.normalized() if d != Vector3.ZERO else h.avant()
 		var b := _rebord(h.position, vers)
 		if not b.is_empty() and vers.dot(-b.n) > 0.7:
@@ -358,44 +358,13 @@ func pose() -> void:
 	_dos.visible = accroche() and h._arme_actuelle != Puissance.Arme.POINGS
 	if not accroche():
 		return
-	h._prise.visible = false
 	if _dos.visible and _dos.get_meta("arme", -1) != h._arme_actuelle:
 		_dos.mesh = Heros.maillage_arme(h._arme_actuelle)
 		_dos.set_meta("arme", h._arme_actuelle)
-	var t := Time.get_ticks_msec() * 0.001
-	var bs := h._bras
-	var js := h._jambes
-	h._corps.rotation = Vector3.ZERO
 	h._modele.rotation.x = 0.0
 	h._modele.rotation.z = 0.0
 	h._modele.position = Vector3.ZERO
-	match etat:
-		E.REBORD:
-			var b := sin(_pas * 5.0)
-			for k in 2:
-				bs[k].rotation = Vector3(2.95, 0, (0.12 + 0.1 * b) * (1.0 if k == 0 else -1.0))
-				js[k].rotation.x = 0.12 * sin(t * 3.0 + k * PI) + 0.15
-		E.PRISE:
-			var s := sin(_pas * 3.2)
-			for k in 2:
-				var c := s if k == 0 else -s
-				bs[k].rotation = Vector3(2.6 + 0.4 * c, 0, 0)
-				bs[k].scale.y = 1.0 + 0.12 * c
-				js[k].rotation.x = 0.7 - 0.55 * c
-			h._corps.rotation.z = 0.08 * s
-		E.CORDE:
-			var a := h.avant()
-			var dir := corde.dir
-			h._modele.rotation.x = asin(clampf(dir.dot(a), -1.0, 1.0))
-			h._modele.rotation.z = asin(clampf(dir.dot(a.cross(Vector3.UP)), -1.0, 1.0))
-			var elan := clampf(corde.vit.dot(a) / 12.0, -1.0, 1.0)
-			bs[0].rotation = Vector3(3.0, 0, 0.42)
-			bs[1].rotation = Vector3(3.0, 0, -0.42)
-			for k in 2:
-				js[k].rotation.x = 0.9 * elan + 0.25 * (k * 2 - 1)
-		E.MONTE:
-			var k := clampf(_t / 0.34, 0.0, 1.0)
-			for i in 2:
-				bs[i].rotation = Vector3(lerpf(2.9, 0.4, k), 0, 0)
-				js[i].rotation.x = (1.5 if i == 0 else 0.3) * sin(k * PI)
-			h._corps.rotation.x = -0.4 * sin(k * PI)
+	if etat == E.CORDE:  # Il s'aligne sur la corde.
+		var a := h.avant()
+		h._modele.rotation.x = asin(clampf(corde.dir.dot(a), -1.0, 1.0))
+		h._modele.rotation.z = asin(clampf(corde.dir.dot(a.cross(Vector3.UP)), -1.0, 1.0))

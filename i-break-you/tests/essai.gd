@@ -17,7 +17,7 @@ extends Node
 ##   engins    vérifie le char mécanique ; captures-engins fait les images du char, de l'enclume et de la camionnette ;
 ##   arbres    vérifie que sapins et arbres se déracinent et perdent peu de pièces, forêt comprise ;
 ##   captures-arbres  refait leurs images, et compte les triangles de la forêt ;
-##   acrobaties  vérifie le double saut, le vol plané, la course murale, le plongeon et la tête dure ;
+##   acrobaties  vérifie le double saut, le vol plané, le plongeon et la tête dure ;
 ##   captures-acrobaties  refait leurs images ;
 ##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
 ##   captures-chantier  refait leurs images ;
@@ -28,6 +28,7 @@ extends Node
 ##   regularite  vérifie que l'image avance sans à-coups en vol (avec --fixed-fps 90) ;
 ##   turbo     vérifie le sprint au sol et le turbo en vol ;
 ##   planche-partout  sort et range la planche partout dans une partie normale ;
+##   aura      vérifie que seul le sprint casse le décor ;
 ##   captures-turbo  refait leurs images ;
 ##   mesure-vol  compte ce que l'écran dessine selon l'altitude (il faut un écran) ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
@@ -111,6 +112,7 @@ func _ready() -> void:
 		"regularite": await regularite()
 		"turbo": await turbo()
 		"planche-partout": await planche_partout()
+		"aura": await aura()
 		"captures-turbo": await captures_turbo()
 		"mesure-vol": await mesure_vol()
 		"captures-demesure": await captures_demesure()
@@ -1279,44 +1281,16 @@ func acrobaties() -> void:
 	verifie(not h.acro.plane, "relâcher SAUT le fait tomber")
 	h.entree = Vector2.ZERO
 	await _au_sol()
-	# Course murale : grimper jusqu'au toit d'une maison en brique, puis longer un mur.
+	# Contre un mur, il saute et retombe : pas de course murale.
 	var b := m.batiments[7]
-	var pied := b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 1.0)
-	await _pose_heros(pied, Vector3.FORWARD, 13)
-	h.entree = Vector2(0, -0.8)
-	_saute()
-	await images(60)
-	verifie(h.acro.mur < 0.0 and h.position.y - b.position.y < 2.5, "pas de course murale avant le niveau 14")
-	await _pose_heros(pied, Vector3.FORWARD, 14)
+	await _pose_heros(b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 1.0), Vector3.FORWARD, 14)
 	h.entree = Vector2(0, -0.8)
 	_saute()
 	var haut := 0.0
-	for i in 130:
+	for i in 90:
 		await images(1)
-		if i == 20:
-			_saute()
-		haut = maxf(haut, h.position.y)
-	print("  monté à %.1f m, mur de %.1f m, fini à %s" % [haut, 4 * 1.6, h.position - b.position])
-	verifie(haut > 6.4 and h.position.y > 5.0, "il grimpe sur le toit")
-	await _pose_heros(b.position + Vector3(b.taille.x * 0.8 + 0.62, 0.1, 5.0), Vector3.FORWARD, 14)
-	h.entree = Vector2(-0.5, -0.8)
-	_saute()
-	var temps := 0
-	var de := h.position.z
-	for i in 60:
-		await images(1)
-		temps += int(h.acro.mur >= 0.0 and not h.acro.grimpe)
-	verifie(temps > 20, "il longe le mur (%d images, %.1f m)" % [temps, de - h.position.z])
-	await _pose_heros(b.position + Vector3(b.taille.x * 0.8 + 0.62, 0.1, 4.0), Vector3.FORWARD, 14)
-	h.entree = Vector2(-0.8, -0.1)
-	_saute()
-	for i in 40:
-		await images(1)
-		if h.acro.mur > 0.2:
-			break
-	_saute()
-	await images(3)
-	verifie(h.velocity.x > 4.0 and h.velocity.y > 5.0, "SAUT le fait rebondir loin du mur")
+		haut = maxf(haut, h.position.y - b.position.y)
+	verifie(haut < 4.0 and h.is_on_floor(), "il ne court pas sur les murs (%.1f m)" % haut)
 	h.entree = Vector2.ZERO
 	await _au_sol()
 	# Plongeon : la hauteur compte.
@@ -1330,13 +1304,16 @@ func acrobaties() -> void:
 		await _au_sol()
 	await images(3)
 	verifie(force[0] < 1.05 and force[1] > 1.6 and force[1] < 2.2 and force[2] == 3.0, "plongeon : x%.1f, x%.1f, x%.1f" % force)
-	# Tête dure : il traverse une maison en brique lancé, mais pas une tour en béton, ni au pas.
-	for essai: Array in [[9, 26, 1.0, true, "la brique cède"], [8, 26, 0.5, false, "au pas, il s'arrête"], [17, 26, 1.0, false, "le béton tient"], [10, 25, 1.0, false, "pas avant le niveau 26"]]:
+	# Tête dure : en sprint, il traverse une maison en brique, mais pas une tour en béton. En courant, il ne casse rien.
+	for essai: Array in [[9, 26, true, true, "la brique cède au sprint"], [8, 60, false, false, "en courant, il s'arrête"], [17, 26, true, false, "le béton tient"], [10, 25, true, false, "pas avant le niveau 26"]]:
 		b = m.batiments[essai[0]]
 		await _pose_heros(b.position + Vector3(0.8, 0.1, b.taille.z * 0.8 + 9.0), Vector3.FORWARD, essai[1])
 		var avant := b.restants
-		h.entree = Vector2(0, -essai[2])
-		await images(170)
+		h.entree = Vector2(0, -1)
+		if essai[2]:
+			h.bascule_turbo()
+		await images(150)
+		h.turbo = false
 		h.entree = Vector2.ZERO
 		var passe: bool = b.restants < avant and h.position.z < b.position.z - 3.0
 		verifie(passe == essai[3], "tête dure, %s (%d blocs, z %.1f)" % [essai[4], avant - b.restants, h.position.z - b.position.z])
@@ -1385,25 +1362,14 @@ func captures_acrobaties() -> void:
 	await images(9)
 	await photo("plongeon")
 	await images(120)
-	var b := m.batiments[17]
-	h.position = b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 1.0)
-	h.velocity = Vector3.ZERO
-	h.tourne_vers(Vector3.FORWARD)
-	m.camera.lacet = 0.75
-	m.camera.tangage = 0.02
-	await images(40)
-	h.entree = Vector2(0, -0.8).rotated(0.75)
-	h.veut_sauter = true
-	await images(30)
-	await photo("course-murale")
-	h.entree = Vector2.ZERO
-	b = m.batiments[7]
+	var b := m.batiments[7]
 	m.camera.tangage = -0.2
 	h.position = b.position + Vector3(0.8, 0.1, b.taille.z * 0.8 + 9.0)
 	h.tourne_vers(Vector3.FORWARD)
 	m.camera.lacet = 0.6
 	await images(100)
 	h.entree = Vector2(0, -1).rotated(0.6)
+	h.bascule_turbo()
 	for k in 150:
 		await images(1)
 		if b.restants < b.total:
@@ -2037,6 +2003,51 @@ func planche_partout() -> void:
 		verifie(not h.planche.active and h.is_on_floor(), "%s : et il en redescend" % cas)
 
 
+## Seul le sprint casse le décor, et l'aura le dit.
+func aura() -> void:
+	var m := monde()
+	var h := m.heros
+	_calme()
+	m.camera.lacet = 0.0
+	for o: Objet in m.objets.duplicate():
+		m.objets.erase(o)
+		o.queue_free()
+	var casses: Array[int] = []
+	for sprinte: bool in [false, true]:
+		var poses: Array[Objet] = []
+		for k in 5:
+			poses.append(m._objet("caisse", 0.0, 2.0 - k * 4.0, 0.0))
+		await _pose_heros(au_sol(0, 16), Vector3.FORWARD, 1)
+		h.entree = Vector2(0, -1)
+		if sprinte:
+			h.bascule_turbo()
+		var vue := 0
+		for i in 270 if not sprinte else 150:
+			await images(1)
+			vue += int(h.aura.visible)
+		h.entree = Vector2.ZERO
+		h.turbo = false
+		var n := 0
+		for o in poses:
+			if not is_instance_valid(o) or o._parti:
+				n += 1
+			else:
+				m.objets.erase(o)
+				o.queue_free()
+		casses.append(n)
+		verifie(h.position.z < -14.0, "il a parcouru toute la rangée (z %.1f)" % h.position.z)
+		verifie((vue > 60) == sprinte, "aura %s (%d images)" % ["visible en sprint" if sprinte else "absente en courant", vue])
+	verifie(casses[0] == 0, "en courant, aucune caisse cassée (%d)" % casses[0])
+	verifie(casses[1] == 5, "en sprint, les cinq caisses volent (%d)" % casses[1])
+	await _pose_heros(au_sol(0, 16), Vector3.FORWARD, 1)
+	h.entree = Vector2(0, -1)
+	h.bascule_turbo()
+	await images(60)
+	h.entree = Vector2.ZERO
+	await images(30)
+	verifie(not h.aura.active, "à l'arrêt, l'aura s'éteint")
+
+
 func captures_turbo() -> void:
 	RenderingServer.render_loop_enabled = false
 	principal.interface._lance(1)
@@ -2052,6 +2063,24 @@ func captures_turbo() -> void:
 	h.bascule_turbo()
 	await images(75)
 	await photo("sprint")
+	h.entree = Vector2.ZERO
+	await images(90)
+	await place(4, 40, Vector3.FORWARD, 30)
+	h.carrure.points = 0
+	_repartis(9, 9, 9)
+	var bm := m.batiments[7]
+	h.position = bm.position + Vector3(0.8, 0.1, bm.taille.z * 0.8 + 12.0)
+	h.tourne_vers(Vector3.FORWARD)
+	m.camera._sans_toucher = -99.0
+	m.camera.lacet = 0.9
+	await images(200)
+	h.entree = Vector2(0, -1).rotated(0.9)
+	h.bascule_turbo()
+	for k in 150:
+		await images(1)
+		if h.position.z < bm.position.z + bm.taille.z * 0.8 + 4.5:
+			break
+	await photo("aura-doree")
 	await place(20, -20, Vector3.FORWARD, 60)
 	h.carrure.points = 0
 	_repartis(20, 20, 19)
@@ -2359,7 +2388,6 @@ func icone() -> void:
 	principal.interface.visible = false
 	var m := monde()
 	m.camera.set_process(false)
-	m.heros._corps.scale = Vector3.ONE
 	m.camera.fov = 34
 	m.camera.position = m.heros.position + Vector3(-0.35, 2.1, 5.2)
 	m.camera.look_at(m.heros.position + Vector3(-0.32, 1.42, 0))
@@ -3260,20 +3288,24 @@ func carrure() -> void:
 	m.gagne_xp(Puissance.seuil(18))
 	verifie(m.niveau == 18 and c.points == 17, "un point par niveau, même en montant de plusieurs d'un coup")
 	var base := [h.degats(18), c.protection(), c.allure()]
-	var bras := h._biceps[0].scale.x
-	var torse := h._torse.scale.x
-	var cuisse := h._cuisses[0].scale.x
+	await images(3)
+	var corps := h.automate
+	var taille := func(os: Node3D) -> float: return (os.get_child(0) as Node3D).global_basis.x.length() / h._modele.scale.x
+	var bras: float = taille.call(corps._cotes[0].muscle_bras)
+	var torse: float = taille.call(corps._os.torse)
+	var cuisse: float = taille.call(corps._cotes[0].muscle_cuisse)
 	for k in 15:
 		c.ajoute(k % 3)
 	h.sculpte()
 	await images(90)
 	verifie(h.degats(18) > base[0] and c.protection() > base[1] and c.allure() > base[2], "chaque point sert à quelque chose")
-	verifie(h._biceps[0].scale.x > bras + 0.1 and h._torse.scale.x > torse + 0.1 and h._cuisses[0].scale.x > cuisse + 0.1, "et chaque point se voit")
+	verifie(taille.call(corps._cotes[0].muscle_bras) > bras + 0.1 and taille.call(corps._os.torse) > torse + 0.1 and taille.call(corps._cotes[0].muscle_cuisse) > cuisse + 0.1, "et chaque point se voit")
 	for s: Array in [[25, 0, 0], [0, 25, 0], [0, 0, 25], [17, 16, 16]]:
 		_repartis(s[0], s[1], s[2])
 		await images(90)
-		var pied: float = h._hanche - 0.55 * h._gab.jambe
-		verifie(absf(pied) < 0.01 and h._bras[1].position.x > h._torse.scale.x * 0.55, "corps %s : pieds au sol, épaules dehors" % [s])
+		var p: Vector3 = corps._cotes[1].pied.global_position
+		var pied: float = p.y - m.hauteur(p.x, p.z) - Automate.CHEVILLE * h._modele.scale.y
+		verifie(absf(pied) < 0.06 and corps._cotes[1].bras.position.x > corps._gab.torse.x * 0.45, "corps %s : pieds au sol, épaules dehors" % [s])
 	# Résistance et vitesse, en vrai.
 	_repartis(0, 0, 0)
 	h.vie = 100.0
@@ -3435,6 +3467,7 @@ func armee() -> void:
 		var u := (but - Vector2(h.position.x, h.position.z)).normalized()
 		m.camera.lacet = 0.0
 		h.entree = u if mieux < 1e8 else Vector2.ZERO
+		h.turbo = true
 		h.bouton_frappe = i % 200 < 70 or i % 26 < 5
 		if i % 240 == 0:
 			for p in 4:
@@ -3616,15 +3649,13 @@ func automate() -> void:
 	var m := monde()
 	var h := m.heros
 	var a := h.automate
-	Jeu.reglages.automate = true
-	a.regle()
 	principal.interface._lance(30)
 	await images(60)
 	m.en_jeu = true
 	m.sans_arret = true
 	principal.interface.set_process(false)
 	await place(2, 30, Vector3(0, 0, -1), 30)
-	verifie(a.visible and not h._corps.visible, "le héros mécanique remplace l'ancien corps")
+	verifie(h._prise.get_parent() == a._cotes[1].main and h._casque.get_parent() == a._os.tete, "l'arme et le casque suivent les os")
 	verifie(a._cotes[0].size() == 18 and a._cotes[1].size() == 18 and a._os.size() == 11, "%d pièces mobiles" % (a._os.size() + a._cotes[0].size() * 2))
 	var bas := 9.0
 	for k in 2:
@@ -3684,30 +3715,18 @@ func automate() -> void:
 	verifie(pire < 0.01 and fous == 0, "bras et cuisses gardent leur longueur (écart %.4f, %d pièces folles)" % [pire, fous])
 	if h.planche.active:
 		h.monte_descend()
-	await images(30)
-	Jeu.reglages.automate = false
-	a.regle()
-	h.equipe(Puissance.Arme.MASSE)
-	await images(3)
-	verifie(h._corps.visible and not a.visible and h._prise.get_parent() == h._bras[1], "le réglage rend l'ancien héros, avec son arme")
-	Jeu.reglages.automate = true
-	a.regle()
-	await images(3)
-	verifie(a.visible and h._prise.get_parent() == a._cotes[1].main and h._casque.get_parent() == a._os.tete, "et revient au nouveau en pleine partie")
 
 
-## Planches de mouvement : chaque ligne montre un geste image par image, de l'automate ou de l'ancien corps.
-## Usage : -- captures-automate [geste,geste…] [ancien] [film]
+## Planches de mouvement : chaque ligne montre un geste image par image.
+## Usage : -- captures-automate [geste,geste…] [face|dos] [film]
 func captures_automate() -> void:
 	var m := monde()
 	var h := m.heros
 	var args := OS.get_cmdline_user_args()
 	var vue := Vector3(0.9, 0.2, -3.6) if "face" in args else (Vector3(-0.9, 0.9, 3.8) if "dos" in args else Vector3(3.6, 0.5, -2.4))
 	var voulus := args[1].split(",") if args.size() > 1 else PackedStringArray()
-	Jeu.reglages.automate = not "ancien" in args
-	h.automate.regle()
 	RenderingServer.render_loop_enabled = false
-	principal.interface._lance(24)
+	principal.interface._lance(30)
 	await images(60)
 	m.en_jeu = true
 	m.sans_arret = true
@@ -3738,7 +3757,7 @@ func captures_automate() -> void:
 			continue
 		var g: Array = gestes[nom]
 		h.entree = Vector2.ZERO
-		await place(-1, 45, Vector3(0, 0, -1), 24)
+		await place(-1, 45, Vector3(0, 0, -1), 30)
 		m.camera.lacet = 0.0
 		g[0].call()
 		await images(g[1])
@@ -3753,7 +3772,7 @@ func captures_automate() -> void:
 				await RenderingServer.frame_post_draw
 				var im := get_viewport().get_texture().get_image()
 				RenderingServer.render_loop_enabled = false
-				im.save_jpg("/tmp/film/%s-%s%s-%03d.jpg" % ["nouveau" if Jeu.reglages.automate else "ancien", nom, "-face" if "face" in args else ("-dos" if "dos" in args else ""), i], 0.92)
+				im.save_jpg("/tmp/film/%s%s-%03d.jpg" % [nom, "-face" if "face" in args else ("-dos" if "dos" in args else ""), i], 0.92)
 				await images(1)
 			continue
 		var planche_ := Image.create(10 * 250, 330, false, Image.FORMAT_RGB8)
@@ -3772,7 +3791,7 @@ func captures_automate() -> void:
 			im.resize(250, 330)
 			planche_.blit_rect(im, Rect2i(0, 0, 250, 330), Vector2i(250 * i, 0))
 			await images(maxi(g[2] - 1, 1))
-		planche_.save_png("/tmp/vues/%s%s.png" % [nom, ("" if Jeu.reglages.automate else "-ancien") + ("-face" if "face" in args else ("-dos" if "dos" in args else ""))])
+		planche_.save_png("/tmp/vues/%s%s.png" % [nom, "-face" if "face" in args else ("-dos" if "dos" in args else "")])
 		print("planche ", nom)
 	h.entree = Vector2.ZERO
 

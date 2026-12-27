@@ -726,7 +726,7 @@ func _quitte() -> void:
 
 
 func _reglages() -> void:
-	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "figurines": "Figurines", "herbe": "Herbe épaisse", "automate": "Héros mécanique (essai)", "fps": "Afficher les images par seconde"}
+	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "figurines": "Figurines", "herbe": "Herbe épaisse", "fps": "Afficher les images par seconde"}
 	var grille := GridContainer.new()
 	grille.columns = 2
 	grille.add_theme_constant_override("h_separation", 12)
@@ -744,7 +744,6 @@ func _reglages() -> void:
 			Jeu.applique_musique()
 			monde.regle_ombres()
 			Formes.regle_trait()
-			monde.heros.automate.regle()
 			if k == "figurines":
 				monde.regle_figurines()
 			if monde.armee:
@@ -1419,11 +1418,11 @@ func _dessine() -> void:
 	elif h.grimpe.accroche():
 		dit = "LÂCHER" if h.grimpe.etat == Grimpe.E.CORDE else "BONDIR"
 	elif not h.planche.active and not h.is_on_floor() and not h.fige:
-		if h.acro.mur < 0.0 and h.acro.sauts > 0 and h.acro.sait(Acrobaties.A.DOUBLE) and not h.acro.plane:
+		if h.acro.sauts > 0 and h.acro.sait(Acrobaties.A.DOUBLE) and not h.acro.plane:
 			dit = "ENCORE"
 		elif h.acro.sait(Acrobaties.A.VOL):
 			dit = "VOLER"
-		elif h.acro.sait(Acrobaties.A.PLANE) and h.acro.mur < 0.0:
+		elif h.acro.sait(Acrobaties.A.PLANE):
 			dit = "PLANER"
 	_mot(ps, dit, 25 if dit == "SAUT" else 20, CREME, _titre_police)
 	if _bascule < 1.0:

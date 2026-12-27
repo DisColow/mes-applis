@@ -46,13 +46,14 @@ La seule autorisation est la vibration.
 - **ROULADE** : esquiver dans la direction du manche (voir plus bas). Le bouton compte les secondes avant la suivante.
 - **SPRINT** : courir 75 % plus vite. En vol, il devient **TURBO** : près de 400 km/h. Un appui l'enclenche, un autre le coupe ; il se coupe
   aussi après une seconde à l'arrêt. Préparer un coup chargé fait ralentir.
+  Courir ne casse rien. En sprint, une **aura** apparaît devant lui : tant qu'elle est là, il emporte caisses, clôtures et lampadaires.
 
 - **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, armes, équipement).
 - **PLANCHE**, à droite sous la pause : monter sur la planche volante, partout et à tout moment, même en chute ou en vol. **RANGER** pour en descendre.
 
-| Le sprint | Le turbo |
-|---|---|
-| ![Sprint](docs/sprint.png) | ![Turbo](docs/turbo.png) |
+| Le sprint et son aura | L'aura dorée, qui perce les murs | Le turbo |
+|---|---|---|
+| ![Sprint](docs/sprint.png) | ![Aura dorée](docs/aura-doree.png) | ![Turbo](docs/turbo.png) |
 
 Sur ordinateur : flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
 haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
@@ -109,6 +110,8 @@ Une arme débloquée le reste, et sa force suit le niveau : on en change quand o
 fait plus de carnage que les poings.
 
 ![Une enclume au niveau 50](docs/carnage.png)
+
+![L'enclume et la camionnette de près](docs/engins.png)
 
 À partir du niveau 50, un **coup chargé** emporte aussi le sol : une tranchée s'ouvre sur 80 m environ, des plaques
 de terre volent, les bâtiments au-dessus du trou s'écroulent et les nuages s'écartent. On peut descendre
@@ -319,13 +322,13 @@ qui balaie à plat. Ce qui dépasse n'est pas touché : les attaques au corps du
 | **Jusqu'au toit** | |
 | ![Hauteur](docs/zone-hauteur.png) | |
 
-### Le héros mécanique (essai)
+### Le héros mécanique
 
 Ibrek est aussi un automate de 67 pièces dessinées dans 3D Builds : os en acier, rotules en laiton, vérins aux
 coudes et aux genoux, mâchoire de casse-noix, cape en pans articulés et une clé de remontoir dans le dos.
 Ses mains et ses pieds visent un point, les coudes et les genoux suivent : un pied posé ne glisse pas. La clé se
 remonte quand il charge un coup et se détend quand il cogne ; laissé tranquille, il finit par piquer du nez
-avant de se remonter tout seul. Le réglage **Héros mécanique** permet de revenir à l'ancien pour comparer.
+avant de se remonter tout seul.
 
 Son bassin est articulé : une aile par jambe, qui monte et descend sur son propre axe, un dos qui plie en deux
 endroits et un vérin sur chaque flanc. C'est lui qui mène les gestes : il se porte au-dessus du pied posé, part avant
@@ -375,20 +378,17 @@ Elles s'apprennent toutes seules avec les niveaux et ne se rechargent pas. La fi
 |---|---|---|
 | 3 | **Double saut** | SAUT une seconde fois en l'air : deux fois plus haut, et on peut changer de direction |
 | 9 | **Vol plané** | garder SAUT appuyé : il file à plat ventre, 5 m parcourus pour 1 m perdu. Au niveau 32, moitié plus vite et deux fois plus loin |
-| 14 | **Course murale** | sauter contre un bâtiment en poussant le manche : il grimpe s'il est face au mur, il le longe sinon. Deux courses par envol ; SAUT rebondit loin du mur |
 | 20 | **Plongeon** | CASSER en l'air : jusqu'à 3 fois plus de dégâts et presque 2 fois plus large, à partir de 15 m de haut. Le sol se fissure |
-| 26 | **Tête dure** | après 0,7 s de course à fond, il traverse les murs sans ralentir, si sa puissance suffit pour la matière (voir « Faucher ») |
+| 26 | **Tête dure** | en SPRINT, l'aura devient dorée : il traverse aussi les murs, si sa puissance suffit pour la matière (voir « Faucher ») |
 
 Les trois dernières, au 52, 55 et 58, sont décrites dans « La démesure ». Une fois qu'il sait voler, garder SAUT
 appuyé remplace le vol plané.
 
 Tomber de haut ne fait jamais mal.
 
-| Vol plané | Course murale |
-|---|---|
-| ![Vol plané](docs/vol-plane.png) | ![Course murale](docs/course-murale.png) |
-| **Plongeon** | **Tête dure** |
-| ![Plongeon](docs/plongeon.png) | ![Tête dure](docs/tete-dure.png) |
+| Vol plané | Plongeon | Tête dure |
+|---|---|---|
+| ![Vol plané](docs/vol-plane.png) | ![Plongeon](docs/plongeon.png) | ![Tête dure](docs/tete-dure.png) |
 
 ![La liste des compétences](docs/competences.png)
 
@@ -485,12 +485,19 @@ pendant qu'il aspire fait plus mal ; lui faire avaler une de ses pièces, encore
 rien, son noyau s'enfuit : un seul coup suffit, et sa batterie faiblit. Avec la camionnette, les pièces
 partent toutes seules, et au niveau 50 il ne dure que quelques secondes.
 
+### Le char mécanique
+
+![Deux chars mécaniques](docs/char.png)
+
+NORMA a commandé ses chars au rayon jouets : fer-blanc, gros phares ronds, canon minuscule et une clé dans le dos, qui
+tourne plus vite quand il roule. Ses tirs et sa résistance n'ont pas changé.
+
 ### L'armée géante
 
 Le bouton **Armée géante** du menu met le héros, au niveau 60, face à toute l'armée de NORMA dans la
 Grande Plaine : 20 régiments de 120 employés, chacun derrière l'étendard de son service, et 6 chars.
 
-- Un coup chargé en envoie des centaines ; courir dans les rangs, à pied ou sur la planche, suffit aussi.
+- Un coup chargé en envoie des centaines ; sprinter dans les rangs, ou les traverser sur la planche, suffit aussi.
 - Un régiment réduit à moins d'un tiers s'enfuit.
 - Le sol de la plaine s'arrache, route comprise. Les trous restent jusqu'à la fin de la partie.
 - L'effectif suit le réglage des débris : 1 440, 2 400 ou 3 600 employés.
@@ -572,7 +579,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 ## Développer
 
 Le jeu utilise **Godot 4.8** (rendu Compatibility, moteur physique Jolt). Tout est construit par le
-code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, les arbres et le Tamanorme, dessinés dans 3D Builds (`modeles/`).
+code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, les arbres, le char, l'enclume, la camionnette et le Tamanorme, dessinés dans 3D Builds (`modeles/`).
 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
@@ -631,9 +638,12 @@ godot --headless --path . --fixed-fps 60 -- demesure       # vol, météorite, b
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-demesure  # leurs images
 godot --headless --path . --fixed-fps 90 -- regularite     # l'image avance sans à-coups en vol
 godot --path . --resolution 1280x720 --fixed-fps 60 -- mesure-vol         # ce que l'écran dessine selon l'altitude
+godot --headless --path . --fixed-fps 60 -- aura           # seul le sprint casse le décor
 godot --headless --path . --fixed-fps 60 -- turbo          # sprint au sol, turbo en vol
 godot --headless --path . --fixed-fps 60 -- planche-partout # la planche se sort partout
 godot --headless --path . --fixed-fps 60 -- objets         # voitures, caisses et mobilier perdent leurs pièces
+godot --headless --path . --fixed-fps 60 -- engins         # char mécanique, enclume et camionnette
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-engins    # leurs images
 godot --headless --path . --fixed-fps 60 -- arbres         # arbres cognés, déracinés, forêt
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-arbres    # leurs images
 godot --headless --path . --fixed-fps 60 -- figurines      # sauts, balancement, chute, réglage
@@ -657,6 +667,8 @@ python3 outils/dessin_objets.py DOSSIER                             # redessine 
 python3 outils/modele_objets.py objets.json modeles/objets.glb      # puis refait leur modèle
 python3 outils/dessin_arbres.py DOSSIER                             # redessine les arbres, à exporter depuis 3D Builds
 python3 outils/modele_arbres.py arbres.json modeles/arbres.glb      # puis refait leur modèle
+python3 outils/dessin_engins.py DOSSIER                             # redessine char, enclume et camionnette
+python3 outils/modele_arbres.py engins.json modeles/engins.glb      # puis refait leur modèle
 python3 outils/dessin_tamanorme.py DOSSIER                          # redessine le Tamanorme, à exporter depuis 3D Builds
 python3 outils/modele_tamanorme.py tamanorme.json modeles/tamanorme.glb   # puis refait son modèle
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
