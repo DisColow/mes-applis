@@ -12,6 +12,8 @@ extends Node
 ##   captures-fauche  refait ses images ;
 ##   explosifs vérifie les caisses explosives et leurs réactions en chaîne ;
 ##   captures-explosifs  refait leurs images ;
+##   objets    vérifie que voitures, caisses et abris perdent leurs vraies pièces ;
+##   captures-objets  refait leurs images ;
 ##   acrobaties  vérifie le double saut, le vol plané, la course murale, le plongeon et la tête dure ;
 ##   captures-acrobaties  refait leurs images ;
 ##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
@@ -83,6 +85,8 @@ func _ready() -> void:
 		"captures-roulade": await captures_roulade()
 		"fauche": await fauche()
 		"captures-fauche": await captures_fauche()
+		"objets": await objets()
+		"captures-objets": await captures_objets()
 		"explosifs": await explosifs()
 		"captures-explosifs": await captures_explosifs()
 		"acrobaties": await acrobaties()
@@ -869,6 +873,87 @@ func captures_fauche() -> void:
 		await photo("/tmp/fauche%02d" % k)
 		if k == 6:
 			await photo("fauche")
+
+
+func _rue_vide() -> void:
+	var m := monde()
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for o: Objet in m.objets.duplicate():
+		if absf(o.position.x) < 12.0 and o.position.z > -132.0 and o.position.z < -84.0 and not o.explosif:
+			m.objets.erase(o)
+			o.queue_free()
+
+
+func objets() -> void:
+	principal.interface._lance(1)
+	await images(30)
+	var m := monde()
+	_rue_vide()
+	for quoi: String in ["citadine", "tacot", "fourgon", "caisse", "lampadaire", "barriere", "benne"]:
+		verifie(Modeles.a(quoi), "%s : modélisé (%d pièces)" % [quoi, Modeles.pieces(quoi).size()])
+		var o := m._objet(quoi, 0, -110)
+		await images(2)
+		var avant := m.epaves.nombre()
+		if o.vehicule:
+			var bout := o.global_position + Vector3(0, 0.6, 2.5)
+			verifie(m.frappe_zone(bout, 1.0, 1.0, Vector3.FORWARD * 8.0) >= 1 and o.perdues.size() == 1 and not o._parti, "%s : un coup sur le pare-chocs arrache une pièce (%s)" % [quoi, o.perdues])
+			o.use(o._solidite_max * 0.3, Vector3.BACK, m)
+			verifie(o.perdues.size() == 2, "%s : les tirs aussi" % quoi)
+		o.encaisse(99.0, Vector3.FORWARD * 14.0, m)
+		verifie(m.epaves.nombre() > avant and not m.objets.has(o) if o.fragile else o._parti, "%s : cède en %d pièces" % [quoi, m.epaves.nombre() - avant])
+		if not o.fragile:
+			for k in 6:
+				o.encaisse(5.0, Vector3.UP * 3.0, m)
+			verifie("corps" not in o.perdues and "mat" not in o.perdues, "%s : la carcasse reste" % quoi)
+		await images(20)
+	for k in 30:
+		m._objet("caisse", 0, -110).encaisse(99.0, Vector3.FORWARD * 9.0, m)
+	verifie(m.epaves.nombre() == Epaves.MAX, "jamais plus de %d pièces en l'air" % Epaves.MAX)
+	await images(150)
+	var bas := 99.0
+	for v in m.epaves._vols:
+		bas = minf(bas, v.p.y - m.hauteur(v.p.x, v.p.z))
+	verifie(bas >= 0.0, "aucune ne s'enfonce dans le sol (%.2f m)" % bas)
+	await images(500)
+	verifie(m.epaves.nombre() == 0, "et elles finissent par disparaître")
+
+
+func captures_objets() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	_rue_vide()
+	for o: Objet in m.objets:
+		if o.explosif and absf(o.position.z + 106.0) < 9.0:
+			o.visible = false
+	await place(0, -104, Vector3.FORWARD, 12)
+	m.heros.carrure.points = 0
+	principal.interface.visible = false
+	m.camera.set_process(false)
+	var liste: Array[Objet] = []
+	seed(3)
+	for c: Array in [["citadine", -4.3, -107.5, 2.55], ["tacot", -0.7, -109.5, 2.6], ["fourgon", 3.3, -110.5, 2.6], ["caisse", 0.9, -105.0, 0.3], ["caisse", 2.2, -105.2, 1.1], ["barriere", 5.4, -105.0, -0.35], ["benne", -8.6, -109.5, 0.6], ["lampadaire", 6.6, -109.0, 1.57]]:
+		liste.append(m._objet(c[0], c[1], c[2], c[3]))
+	m.heros.position = Vector3(-1.9, 0.1, -103.6)
+	m.heros.tourne_vers(Vector3(-0.1, 0, 1))
+	m.camera.position = Vector3(0.1, 2.3, -98.4)
+	m.camera.look_at(Vector3(-0.3, 1.35, -107))
+	m.heros.visible = false
+	await images(40)
+	await photo("objets")
+	m.heros.visible = true
+	for k in [0, 1, 2]:
+		liste[k].encaisse(2.0, Vector3.FORWARD * 3.0, m)
+	await images(40)
+	for k in [0, 1, 3, 4, 5]:
+		liste[k].encaisse(60.0, Vector3(randf_range(-0.4, 0.4), 0.2, -0.5) * 8.0, m)
+	await images(16)
+	await photo("objets-casse")
 
 
 func explosifs() -> void:
