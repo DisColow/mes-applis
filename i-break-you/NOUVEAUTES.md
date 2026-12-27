@@ -4,6 +4,10 @@
 
 **Chaque point de muscle se sent.** À 25 points, la **Force** triple les dégâts, la **Résistance** fait encaisser 4,5 fois plus et rallonge la barre de vie, la **Vitesse** fait courir 85 % plus vite et taper 80 % plus vite. Les cartes et la fiche affichent l'effet en chiffres.
 
+**Un char mécanique** : NORMA a commandé ses chars au rayon jouets. Fer-blanc, gros phares ronds, canon minuscule et une clé qui tourne dans le dos. Il tire toujours aussi fort.
+
+**L'enclume et la camionnette redessinées** : l'enclume a encore son étiquette de prix, et la camionnette vient d'une boulangerie qui la cherche toujours.
+
 **De nouveaux arbres** : sapins aux branches étagées avec leurs pommes de pin, arbres d'automne orange, rouges, jaunes ou olive, avec un nid et des champignons. Un petit coup leur fait perdre la cime ou le nid ; un gros les déracine pour de bon, racines à l'air. La forêt mélange toutes ces teintes.
 
 **L'automate devient le héros définitif** : l'ancien corps, ses animations et le réglage « Héros mécanique » sont retirés du jeu.

@@ -111,6 +111,8 @@ fait plus de carnage que les poings.
 
 ![Une enclume au niveau 50](docs/carnage.png)
 
+![L'enclume et la camionnette de près](docs/engins.png)
+
 À partir du niveau 50, un **coup chargé** emporte aussi le sol : une tranchée s'ouvre sur 80 m environ, des plaques
 de terre volent, les bâtiments au-dessus du trou s'écroulent et les nuages s'écartent. On peut descendre
 dans la tranchée et en ressortir à pied.
@@ -483,6 +485,13 @@ pendant qu'il aspire fait plus mal ; lui faire avaler une de ses pièces, encore
 rien, son noyau s'enfuit : un seul coup suffit, et sa batterie faiblit. Avec la camionnette, les pièces
 partent toutes seules, et au niveau 50 il ne dure que quelques secondes.
 
+### Le char mécanique
+
+![Deux chars mécaniques](docs/char.png)
+
+NORMA a commandé ses chars au rayon jouets : fer-blanc, gros phares ronds, canon minuscule et une clé dans le dos, qui
+tourne plus vite quand il roule. Ses tirs et sa résistance n'ont pas changé.
+
 ### L'armée géante
 
 Le bouton **Armée géante** du menu met le héros, au niveau 60, face à toute l'armée de NORMA dans la
@@ -570,7 +579,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 ## Développer
 
 Le jeu utilise **Godot 4.8** (rendu Compatibility, moteur physique Jolt). Tout est construit par le
-code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, les arbres et le Tamanorme, dessinés dans 3D Builds (`modeles/`).
+code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, les arbres, le char, l'enclume, la camionnette et le Tamanorme, dessinés dans 3D Builds (`modeles/`).
 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
@@ -633,6 +642,8 @@ godot --headless --path . --fixed-fps 60 -- aura           # seul le sprint cass
 godot --headless --path . --fixed-fps 60 -- turbo          # sprint au sol, turbo en vol
 godot --headless --path . --fixed-fps 60 -- planche-partout # la planche se sort partout
 godot --headless --path . --fixed-fps 60 -- objets         # voitures, caisses et mobilier perdent leurs pièces
+godot --headless --path . --fixed-fps 60 -- engins         # char mécanique, enclume et camionnette
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-engins    # leurs images
 godot --headless --path . --fixed-fps 60 -- arbres         # arbres cognés, déracinés, forêt
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-arbres    # leurs images
 godot --headless --path . --fixed-fps 60 -- figurines      # sauts, balancement, chute, réglage
@@ -656,6 +667,8 @@ python3 outils/dessin_objets.py DOSSIER                             # redessine 
 python3 outils/modele_objets.py objets.json modeles/objets.glb      # puis refait leur modèle
 python3 outils/dessin_arbres.py DOSSIER                             # redessine les arbres, à exporter depuis 3D Builds
 python3 outils/modele_arbres.py arbres.json modeles/arbres.glb      # puis refait leur modèle
+python3 outils/dessin_engins.py DOSSIER                             # redessine char, enclume et camionnette
+python3 outils/modele_arbres.py engins.json modeles/engins.glb      # puis refait leur modèle
 python3 outils/dessin_tamanorme.py DOSSIER                          # redessine le Tamanorme, à exporter depuis 3D Builds
 python3 outils/modele_tamanorme.py tamanorme.json modeles/tamanorme.glb   # puis refait son modèle
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière

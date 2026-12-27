@@ -146,18 +146,10 @@ static func maillage_arme(a: Puissance.Arme) -> ArrayMesh:
 			f.boite(Vector3(0.46, 0.46, 0.12), Vector3(0, -1.25, -0.4), fer.darkened(0.3))
 		Puissance.Arme.ENCLUME:
 			f.cylindre(0.08, 0.08, 1.8, Vector3(0, -0.6, 0), bois.darkened(0.2))
-			f.boite(Vector3(0.6, 0.35, 1.2), Vector3(0, -1.75, 0), Color(0.25, 0.27, 0.33))
-			f.boite(Vector3(0.36, 0.35, 0.6), Vector3(0, -1.45, 0), Color(0.2, 0.22, 0.27))
-			f.cylindre(0.26, 0.02, 0.7, Vector3(0, -1.75, -0.9), Color(0.25, 0.27, 0.33), Vector3(-PI / 2, 0, 0))
+			Modeles.ajoute(f, "enclume", Transform3D(Basis(Vector3.BACK, PI), Vector3(0, -1.2, 0)))  # La tête en bas : la table cogne.
 		Puissance.Arme.CAMIONNETTE:
 			f.cylindre(0.1, 0.1, 2.4, Vector3(0, -0.8, 0), fer)
-			var o := Vector3(0, -2.6, 0)
-			f.boite(Vector3(1.5, 1.2, 2.9), o, Color(0.95, 0.75, 0.2))
-			f.boite(Vector3(1.4, 0.7, 0.9), o + Vector3(0, -0.1, -1.7), Color(0.95, 0.95, 0.92))
-			f.boite(Vector3(1.2, 0.4, 0.1), o + Vector3(0, 0.05, -2.15), Color(0.3, 0.5, 0.65))
-			for x: float in [-0.75, 0.75]:
-				for z: float in [-1.4, 0.9]:
-					f.cylindre(0.32, 0.32, 0.22, o + Vector3(x, -0.6, z), Color(0.12, 0.12, 0.14), Vector3(0, 0, PI / 2), 8)
+			Modeles.ajoute(f, "camionnette", Transform3D(Basis(), Vector3(0, -3.4, 0)))
 	return f.maillage()
 
 

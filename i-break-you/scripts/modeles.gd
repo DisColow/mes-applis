@@ -4,7 +4,7 @@ extends RefCounted
 ## Un objet intact tient en un seul maillage, partagé par tous ses semblables. Ses pièces ne se séparent
 ## qu'une fois arrachées (voir epaves.gd).
 
-const FICHIERS := ["res://modeles/objets.glb", "res://modeles/arbres.glb"]
+const FICHIERS := ["res://modeles/objets.glb", "res://modeles/arbres.glb", "res://modeles/engins.glb"]
 const TEINTES := {
 	"citadine": [Color(0.93, 0.3, 0.25), Color(0.2, 0.62, 0.85), Color(1.0, 0.78, 0.22), Color(0.5, 0.82, 0.62)],
 	"tacot": [Color(0.24, 0.62, 0.62), Color(0.85, 0.42, 0.24), Color(0.62, 0.7, 0.36)],
@@ -52,6 +52,14 @@ static func de_foret(quoi: String) -> ArrayMesh:
 
 static func piece(quoi: String, nom: String, coul: Color) -> ArrayMesh:
 	return _maillage(quoi, coul, [nom], true)
+
+
+## Pour les engins faits en partie dans le jeu, comme l'enclume au bout de son poteau.
+static func ajoute(f: Formes, quoi: String, t := Transform3D()) -> Formes:
+	_lis()
+	for nom: String in pieces(quoi):
+		f.tableau(_bruts[quoi][nom].tableaux, t)
+	return f
 
 
 ## Les carcasses de voitures ne sont pas gardées : elles sont toutes différentes.

@@ -34,6 +34,7 @@ var _pas := 0.0
 var _figurine := false
 var _culbuto := Figurine.Culbuto.new()
 var _couche := false
+var _cle: MeshInstance3D
 
 static var _maillages := {}
 
@@ -75,17 +76,9 @@ static func maillage(quoi: String) -> ArrayMesh:
 			f.boite(Vector3(0.22, 0.55, 0.26), Vector3(0, -0.28, 0), Color(0.25, 0.25, 0.55))
 			f.boite(Vector3(0.24, 0.14, 0.38), Vector3(0, -0.55, -0.05), Color(0.12, 0.12, 0.14))
 		"CHAR":
-			var v := Color(0.48, 0.66, 0.36)
-			f.boite(Vector3(2.3, 0.8, 3.8), Vector3(0, 0.95, 0), v)
-			f.boite(Vector3(2.0, 0.3, 3.0), Vector3(0, 1.45, 0.1), v.lightened(0.1))
-			for s: float in [-1.0, 1.0]:
-				f.boite(Vector3(0.6, 0.85, 4.2), Vector3(1.35 * s, 0.5, 0), Color(0.2, 0.2, 0.22))
-				for z in 4:
-					f.cylindre(0.34, 0.34, 0.66, Vector3(1.36 * s, 0.42, -1.5 + z), Color(0.35, 0.35, 0.36), Vector3(0, 0, PI / 2), 8)
-			f.cylindre(1.0, 0.75, 0.7, Vector3(0, 1.9, 0.2), v.darkened(0.12), Vector3.ZERO, 8)
-			f.cylindre(0.14, 0.14, 2.8, Vector3(0, 1.95, -1.8), v.darkened(0.3), Vector3(PI / 2, 0, 0))
-			f.cylindre(0.22, 0.22, 0.4, Vector3(0, 1.95, -3.1), v.darkened(0.4), Vector3(PI / 2, 0, 0))
-			f.boite(Vector3(0.9, 0.35, 0.05), Vector3(0, 1.0, -1.93), Color.WHITE)
+			Modeles.ajoute(f, "char")
+		"CLE":
+			Modeles.ajoute(f, "cle")
 		"PARACHUTE":
 			f.cylindre(1.5, 0.4, 0.8, Vector3(0, 3.6, 0), Color(1.0, 0.56, 0.12), Vector3.ZERO, 8)
 			for s: float in [-1.0, 1.0]:
@@ -152,6 +145,12 @@ func habille() -> void:
 	m.mesh = maillage("FIGURINE_" + genre if _figurine else genre)
 	_modele.add_child(m)
 	_modele.position.y = 0.0
+	_cle = null
+	if type == Type.CHAR:  # Un jouet mécanique : sa clé tourne dans son dos.
+		_cle = MeshInstance3D.new()
+		_cle.mesh = maillage("CLE")
+		_cle.position = Vector3(0, 0.9, 1.96)
+		_modele.add_child(_cle)
 	if _figurine or type == Type.CHAR:
 		return
 	for s: float in [-1.0, 1.0]:
@@ -270,6 +269,8 @@ func _physics_process(dt: float) -> void:
 	if _figurine:
 		_culbuto.avance(dt)
 		Figurine.pose(_modele, _pas, v, _culbuto)
+	if _cle:
+		_cle.rotation.z += dt * (1.2 + 4.0 * v)
 	for i in _jambes.size():
 		_jambes[i].rotation.x = sin(_pas + i * PI) * 0.7 * v
 
@@ -290,8 +291,8 @@ func regarde(sens: Vector3) -> void:
 ## Bout du canon, dans le monde.
 func canon() -> Vector3:
 	var sens := Vector3(-sin(_modele.rotation.y), 0, -cos(_modele.rotation.y))
-	var haut: float = [1.08, 1.5, 1.95, 1.47][type]
-	var loin: float = [1.1, 1.1, 3.4, 2.5][type]
+	var haut: float = [1.08, 1.5, 1.88, 1.47][type]
+	var loin: float = [1.1, 1.1, 1.35, 2.5][type]
 	return position + Vector3.UP * haut + sens * loin
 
 

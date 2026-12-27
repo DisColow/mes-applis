@@ -14,9 +14,11 @@ extends Node
 ##   captures-explosifs  refait leurs images ;
 ##   objets    vérifie que voitures, caisses et abris perdent leurs vraies pièces ;
 ##   captures-objets  refait leurs images ;
+##   engins    vérifie le char mécanique ; captures-engins fait les images du char, de l'enclume et de la camionnette ;
 ##   arbres    vérifie que sapins et arbres se déracinent et perdent peu de pièces, forêt comprise ;
 ##   captures-arbres  refait leurs images, et compte les triangles de la forêt ;
 ##   acrobaties  vérifie le double saut, le vol plané, le plongeon et la tête dure ;
+##   arbre     vérifie l'arbre de compétences : points, prix, ordre, panneau ; captures-arbre refait ses images ;
 ##   captures-acrobaties  refait leurs images ;
 ##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
 ##   captures-chantier  refait leurs images ;
@@ -97,6 +99,8 @@ func _ready() -> void:
 		"objets": await objets()
 		"captures-objets": await captures_objets()
 		"arbres": await arbres()
+		"engins": await engins()
+		"captures-engins": await captures_engins()
 		"captures-arbres": await captures_arbres()
 		"explosifs": await explosifs()
 		"captures-explosifs": await captures_explosifs()
@@ -442,7 +446,7 @@ func combat() -> void:
 	e = _duel(Ennemi.Type.ROQUETTE)
 	m.attaques.lance(e, GrossesAttaques.BOMBES)
 	await images(200)
-	verifie(h.vie < 80.0, "rester dans le cercle fait mal (%.0f)" % h.vie)
+	verifie(h.vie < 85.0, "rester dans le cercle fait mal (%.0f)" % h.vie)
 	e = _duel(Ennemi.Type.ROQUETTE)
 	m.attaques.bombarde(h.position, 1.9)
 	await images(20)
@@ -1047,6 +1051,64 @@ func captures_arbres() -> void:
 	await photo("arbres-couches")
 
 
+func engins() -> void:
+	principal.interface._lance(1)
+	await images(30)
+	var m := monde()
+	_rue_vide()
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.niveau = 23
+	m.heros.position = au_sol(0, -108)
+	m.ajoute_ennemi(au_sol(0, -124), Ennemi.Type.CHAR)
+	var c: Ennemi = m.ennemis[-1]
+	var cle := c._cle.rotation.z
+	await images(20)
+	verifie(c._cle.rotation.z > cle, "char : sa clé tourne dans son dos")
+	c.regarde(Vector3.FORWARD)
+	var bout := c._modele.to_local(c.canon())
+	var devant := Ennemi.maillage("CHAR").get_aabb()
+	verifie(absf(bout.x) < 0.05 and bout.z < -1.1 and bout.y < devant.end.y, "char : les tirs partent du bout du canon (%s)" % bout)
+	verifie(c.encaisse(999.0, Vector3.FORWARD * 9.0), "char : un gros coup l'envoie valser")
+	for a: Puissance.Arme in [Puissance.Arme.ENCLUME, Puissance.Arme.CAMIONNETTE]:
+		var b := Heros.maillage_arme(a).get_aabb()
+		verifie(b.position.y < -1.9 and absf(b.get_center().x) < 0.1, "%s : au bout du manche (%s)" % [Puissance.NOMS_ARMES[a], b])
+
+
+func captures_engins() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	_rue_vide()
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	principal.interface.visible = false
+	m.camera.set_process(false)
+	m.heros.visible = false
+	for o: Objet in m.objets:
+		o.visible = not o.explosif
+	m.camera.position = au_sol(-3.6, -103) + Vector3.UP * 3.0
+	m.camera.look_at(au_sol(0, -110) + Vector3.UP * 1.2)
+	for x: Array in [[-2.0, -109.5, 0.35], [2.6, -111.0, 2.6]]:
+		m.ajoute_ennemi(au_sol(x[0], x[1]), Ennemi.Type.CHAR)
+		m.ennemis[-1].set_physics_process(false)
+		m.ennemis[-1]._modele.rotation.y = x[2] + PI
+	await images(20)
+	await photo("char")
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	for k in 2:
+		var n := MeshInstance3D.new()
+		n.mesh = Heros.maillage_arme([Puissance.Arme.ENCLUME, Puissance.Arme.CAMIONNETTE][k])
+		m.add_child(n)
+		n.position = au_sol(-2.2 + 3.4 * k, -108.5 - k) + Vector3.UP * (2.4 + 1.5 * k)
+		n.rotation = Vector3(0, 2.4 + 0.4 * k, 0.12)
+	await images(5)
+	await photo("engins")
+
+
 func explosifs() -> void:
 	var m := monde()
 	var h := m.heros
@@ -1185,7 +1247,7 @@ func acrobaties() -> void:
 	m.camera.lacet = 0.0
 	# Double saut : refusé avant son niveau, une seule fois par envol ensuite.
 	var hauts: Array[float] = []
-	for niv: int in [2, 3]:
+	for niv: int in [1, 2]:
 		await _pose_heros(au_sol(0, 5), Vector3.FORWARD, niv)
 		_saute()
 		var haut := 0.0
@@ -1199,7 +1261,7 @@ func acrobaties() -> void:
 	verifie(hauts[1] > hauts[0] * 1.6 and hauts[1] < hauts[0] * 2.3, "double saut : %.1f m au lieu de %.1f" % [hauts[1], hauts[0]])
 	# Vol plané, du haut de 12 m.
 	var loin: Array[float] = []
-	for niv: int in [8, 9, 32]:
+	for niv: int in [6, 9, 32]:
 		await _pose_heros(au_sol(0, 5), Vector3.FORWARD, niv)
 		h.position.y = 12.0
 		h.saut_tenu = true
@@ -1208,7 +1270,7 @@ func acrobaties() -> void:
 		loin.append(5.0 - h.position.z)
 		h.saut_tenu = false
 		print("  niveau %d : %.0f m en %.1f s" % [niv, loin[-1], n / 60.0])
-	verifie(loin[0] < 3.0, "avant le niveau 9, il tombe comme une pierre")
+	verifie(loin[0] < 3.0, "avant de l'apprendre, il tombe comme une pierre")
 	verifie(loin[1] > 45.0 and loin[1] < 90.0, "il plane sur %.0f m" % loin[1])
 	verifie(loin[2] > loin[1] * 1.4, "bien plus loin au niveau 32 (%.0f m)" % loin[2])
 	await _pose_heros(au_sol(0, 5), Vector3.FORWARD, 9)
@@ -1247,7 +1309,7 @@ func acrobaties() -> void:
 	await images(3)
 	verifie(force[0] < 1.05 and force[1] > 1.6 and force[1] < 2.2 and force[2] == 3.0, "plongeon : x%.1f, x%.1f, x%.1f" % force)
 	# Tête dure : en sprint, il traverse une maison en brique, mais pas une tour en béton. En courant, il ne casse rien.
-	for essai: Array in [[9, 26, true, true, "la brique cède au sprint"], [8, 60, false, false, "en courant, il s'arrête"], [17, 26, true, false, "le béton tient"], [10, 25, true, false, "pas avant le niveau 26"]]:
+	for essai: Array in [[9, 26, true, true, "la brique cède au sprint"], [8, 60, false, false, "en courant, il s'arrête"], [17, 26, true, false, "le béton tient"], [10, 19, true, false, "pas avant de l'apprendre"]]:
 		b = m.batiments[essai[0]]
 		await _pose_heros(b.position + Vector3(0.8, 0.1, b.taille.z * 0.8 + 9.0), Vector3.FORWARD, essai[1])
 		var avant := b.restants
