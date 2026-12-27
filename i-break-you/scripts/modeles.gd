@@ -1,15 +1,23 @@
 class_name Modeles
 extends RefCounted
-## Les voitures, caisses et objets de rue dessinés dans 3D Builds (modeles/objets.glb, voir outils/).
+## Les voitures, caisses, objets de rue et arbres dessinés dans 3D Builds (dossier modeles/, voir outils/).
 ## Un objet intact tient en un seul maillage, partagé par tous ses semblables. Ses pièces ne se séparent
 ## qu'une fois arrachées (voir epaves.gd).
 
-const FICHIER := "res://modeles/objets.glb"
+const FICHIERS := ["res://modeles/objets.glb", "res://modeles/arbres.glb"]
 const TEINTES := {
 	"citadine": [Color(0.93, 0.3, 0.25), Color(0.2, 0.62, 0.85), Color(1.0, 0.78, 0.22), Color(0.5, 0.82, 0.62)],
 	"tacot": [Color(0.24, 0.62, 0.62), Color(0.85, 0.42, 0.24), Color(0.62, 0.7, 0.36)],
 	"fourgon": [Color(0.36, 0.45, 0.78), Color(0.6, 0.62, 0.72)],
 }
+## Un arbre est teinté en entier, comme le font les couleurs d'instance de la forêt : il ne change pas de
+## couleur quand on l'arrache.
+const NUANCES := {
+	"sapin": [Color.WHITE, Color(1.25, 1.08, 0.72), Color(0.82, 0.93, 1.05), Color(0.9, 0.84, 0.8)],
+	"arbre": [Color.WHITE, Color(1.0, 0.68, 0.62), Color(1.0, 1.17, 1.0), Color(0.72, 0.98, 0.95)],
+}
+const BOIS := ["tronc", "racines", "houppier", "cime"]  ## Ce que la nuance d'un arbre recouvre.
+const CARCASSE := ["corps", "mat", "tronc", "racines", "houppier"]  ## Ce qui ne s'arrache jamais.
 
 static var _bruts := {}  ## Objet -> pièce -> tableaux du maillage, plus « teinte » : les sommets à peindre.
 static var _maillages := {}
@@ -26,20 +34,27 @@ static func pieces(quoi: String) -> Array:
 
 
 static func teinte(quoi: String) -> Color:
-	return TEINTES[quoi].pick_random() if TEINTES.has(quoi) else Color.WHITE
+	var choix: Array = TEINTES.get(quoi, NUANCES.get(quoi, [Color.WHITE]))
+	return choix.pick_random()
 
 
 ## Le maillage de l'objet, sans les pièces qu'il a perdues.
 static func maillage(quoi: String, coul: Color, sans: Array = []) -> ArrayMesh:
 	var reste := pieces(quoi).filter(func(p: String) -> bool: return p not in sans)
-	return _maillage(quoi, coul, reste, sans.is_empty())
+	return _maillage(quoi, coul, reste, sans.is_empty() or NUANCES.has(quoi))
+
+
+## L'arbre de la forêt : ni racines, ni nid, ni pommes de pin, il y en a 400.
+static func de_foret(quoi: String) -> ArrayMesh:
+	_lis()
+	return _maillage(quoi, Color.WHITE, ["tronc", "houppier", "cime"], true)
 
 
 static func piece(quoi: String, nom: String, coul: Color) -> ArrayMesh:
 	return _maillage(quoi, coul, [nom], true)
 
 
-## Seuls les objets intacts et les pièces détachées sont gardés : les carcasses sont toutes différentes.
+## Les carcasses de voitures ne sont pas gardées : elles sont toutes différentes.
 static func _maillage(quoi: String, coul: Color, noms: Array, garde: bool) -> ArrayMesh:
 	var cle := [quoi, coul, noms]
 	if _maillages.has(cle):
@@ -57,6 +72,9 @@ static func _maillage(quoi: String, coul: Color, noms: Array, garde: bool) -> Ar
 		for plage: Vector2i in b.teinte:
 			for i in range(plage.x, plage.y):
 				c[i] = coul
+		if NUANCES.has(quoi) and nom in BOIS and coul != Color.WHITE:
+			for i in c.size():
+				c[i] *= coul
 		sommets.append_array(b.tableaux[Mesh.ARRAY_VERTEX])
 		normales.append_array(b.tableaux[Mesh.ARRAY_NORMAL])
 		couleurs.append_array(c)
@@ -78,7 +96,12 @@ static func _maillage(quoi: String, coul: Color, noms: Array, garde: bool) -> Ar
 static func _lis() -> void:
 	if not _bruts.is_empty():
 		return
-	var scene: Node3D = (load(FICHIER) as PackedScene).instantiate()
+	for f: String in FICHIERS:
+		_lis_fichier(f)
+
+
+static func _lis_fichier(fichier: String) -> void:
+	var scene: Node3D = (load(fichier) as PackedScene).instantiate()
 	for n: MeshInstance3D in scene.find_children("*", "MeshInstance3D"):
 		var nom := String(n.name).split("_")
 		var f := Formes.new()

@@ -22,22 +22,8 @@ var _parti := false
 var _age := 0.0
 
 
-static func maillage_arbre(quoi: String) -> ArrayMesh:
-	return _arbre(Formes.new(), quoi).maillage()
-
-
-static func _arbre(f: Formes, quoi: String) -> Formes:
-	f.cylindre(0.24, 0.16, 1.6, Vector3(0, 0.8, 0), Color(0.62, 0.34, 0.24), Vector3.ZERO, 6)
-	if quoi == "sapin":
-		for k in 3:
-			f.cylindre(1.35 - k * 0.35, 0.05, 1.5, Vector3(0, 1.9 + k * 0.85, 0), Color(0.1, 0.56, 0.47).lightened(k * 0.06), Vector3(0, k * 0.5, 0), 7)
-	else:
-		f.boule(Vector3(1.3, 1.1, 1.25), Vector3(0, 2.6, 0), Color(1.0, 0.66, 0.2), 7, 4)
-		f.boule(Vector3(0.8, 0.75, 0.85), Vector3(0.6, 3.3, 0.2), Color(1.0, 0.76, 0.28), 6, 3)
-	return f
-
-
-static func cree(quoi: String) -> Objet:
+## nuance : la couleur imposée, pour un arbre qui sort de la forêt ; tirée au sort sinon.
+static func cree(quoi: String, nuance := Color.TRANSPARENT) -> Objet:
 	var o := Objet.new()
 	var f := Formes.new()
 	var t := Vector3.ONE
@@ -77,7 +63,6 @@ static func cree(quoi: String) -> Objet:
 			f.cylindre(0.45, 0.45, 1.44, Vector3(0, 0.85, 0), o.couleur.darkened(0.15), Vector3(PI / 2, 0, 0), 9)
 		"arbre", "sapin":
 			t = Vector3(0.8, 3.4, 0.8)
-			_arbre(f, quoi)
 			o.rayon = 0.35
 			o.frein = 0.5
 			o.fragile = false
@@ -133,7 +118,7 @@ static func cree(quoi: String) -> Objet:
 			o.set_meta("panneau", quoi)
 	if Modeles.a(quoi):
 		o.modele = quoi
-		o.teinte = Modeles.teinte(quoi)
+		o.teinte = Modeles.teinte(quoi) if nuance == Color.TRANSPARENT else nuance
 		var n := MeshInstance3D.new()
 		n.mesh = Modeles.maillage(quoi, o.teinte)
 		o.add_child(n)
@@ -279,9 +264,9 @@ func use(degats: float, elan: Vector3, monde: Monde) -> void:
 func _abime(combien: int, impulsion: Vector3, monde: Monde) -> void:
 	if modele == "":
 		return
-	var restent := Modeles.pieces(modele).filter(func(p: String) -> bool: return p not in perdues and (fragile or p not in ["corps", "mat"]))
+	var restent := Modeles.pieces(modele).filter(func(p: String) -> bool: return p not in perdues and (fragile or p not in Modeles.CARCASSE))
 	restent.shuffle()
-	var n := mini(combien, restent.size())
+	var n := mini(combien if not Modeles.NUANCES.has(modele) else 1, restent.size())  # Un arbre s'effeuille lentement.
 	var visuel: MeshInstance3D = get_child(0)
 	for k in n:
 		var nom: String = restent[k]

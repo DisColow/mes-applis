@@ -8,7 +8,7 @@ Les faces cachées à l'intérieur d'une même pièce sont retirées ; celles qu
 """
 import json, sys
 import numpy as np
-from modele_planche import ecrit, tableau, visibles
+from modele_planche import ecrit, refond, tableau, visibles
 
 
 def main(entree, sortie):
@@ -24,7 +24,7 @@ def main(entree, sortie):
         nt = tableau(f["normals"], "<f4", 3)[i].mean(1)
         envers = (np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]) * nt).sum(1) < 0
         t[envers] = t[envers][:, ::-1]
-        groupes.setdefault(nom.split("_")[0], []).append((nom, b["color"], t))
+        groupes.setdefault(nom.split("_")[0], []).append((nom, b["color"], refond(t)))
     noeuds = {}
     for os_, corps in groupes.items():
         for _, coul, tri in visibles(corps):

@@ -186,6 +186,16 @@ Chaque coup arrache une vraie pièce (portière, roue, capot, pare-chocs, botte 
 ennemis aussi. Les **caisses** partent en panneaux, les **barrières** en blocs de béton, les **bennes** se vident et les
 **lampadaires** perdent leur lanterne. Au plus 48 pièces volent à la fois, sans moteur physique.
 
+### Les arbres
+
+| Sapins et arbres d'automne | La forêt après un coup |
+|---|---|
+| ![Les arbres de près](docs/arbres.png) | ![Des arbres couchés](docs/arbres-couches.png) |
+
+Chaque espèce a quatre nuances. Un petit coup fait tomber une pièce : la cime, les pommes de pin, le nid ou les
+champignons. Un gros déracine l'arbre, avec ses racines. Les 400 arbres de la forêt se passent de ces détails, pour
+rester légers : environ 200 triangles chacun.
+
 ### Les caisses explosives
 
 Vingt-deux caisses rouges attendent au pied des murs, dans la rue et devant le siège de NORMA. **Un coup l'allume et la
@@ -439,12 +449,7 @@ Les améliorations durent le temps d'une partie ; les records des défis sont ga
 Entre le hameau et le village, un tamanoir-aspirateur de 14 tonnes nettoie la route. On le démonte
 pièce par pièce, dans l'ordre qu'on veut. Le bouton **Démonter le Tamanorme** du menu y mène tout droit.
 
-| Ancien modèle | Nouveau modèle, dessiné dans 3D Builds |
-|---|---|
-| ![Ancien Tamanorme](docs/tamanorme-avant.png) | ![Nouveau Tamanorme](docs/tamanorme-apres.png) |
-
-Le nouveau modèle est un essai : **Réglages > Nouveau Tamanorme** rend l'ancien, même en plein combat. Le combat,
-les pièces à arracher et le verrouillage sont les mêmes avec les deux.
+![Le Tamanorme de près](docs/tamanorme.png)
 
 | Il aspire | Une pièce branle : le bouton devient ARRACHER |
 |---|---|
@@ -559,13 +564,13 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
   hésiter. Sa difficulté pour une vraie personne reste à vérifier.
 - Le héros mécanique (environ 20 000 triangles) n'a pas encore été mesuré sur un vrai téléphone.
-- Le nouveau Tamanorme (environ 9 000 triangles) non plus.
+- Le Tamanorme (environ 4 600 triangles) et la nouvelle forêt non plus.
 - Le nombre de débris choisi s'applique à la partie suivante.
 
 ## Développer
 
 Le jeu utilise **Godot 4.8** (rendu Compatibility, moteur physique Jolt). Tout est construit par le
-code, sauf la planche volante, les voitures, le mobilier de rue, les figurines et le Tamanorme, dessinés dans 3D Builds (`modeles/`).
+code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, les arbres et le Tamanorme, dessinés dans 3D Builds (`modeles/`).
 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
@@ -597,7 +602,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines e
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
-| `modeles.gd` | voitures, caisses et mobilier venus de 3D Builds, pièce par pièce |
+| `modeles.gd` | voitures, caisses, mobilier et arbres venus de 3D Builds, pièce par pièce |
 | `figurine.gd`, `habitant.gd` | les figurines sur socle, leurs sauts et leur balancement ; les mamies du village |
 | `epaves.gd` | les pièces arrachées, qui volent et rebondissent |
 | `explosions.gd` | caisses explosives, mèches et réactions en chaîne |
@@ -611,7 +616,7 @@ godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
-godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # l'ancien et le nouveau modèle, dans /tmp/vues
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la machine de près, dans /tmp/vues
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
 godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passives
@@ -628,6 +633,8 @@ godot --headless --path . --fixed-fps 60 -- aura           # seul le sprint cass
 godot --headless --path . --fixed-fps 60 -- turbo          # sprint au sol, turbo en vol
 godot --headless --path . --fixed-fps 60 -- planche-partout # la planche se sort partout
 godot --headless --path . --fixed-fps 60 -- objets         # voitures, caisses et mobilier perdent leurs pièces
+godot --headless --path . --fixed-fps 60 -- arbres         # arbres cognés, déracinés, forêt
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-arbres    # leurs images
 godot --headless --path . --fixed-fps 60 -- figurines      # sauts, balancement, chute, réglage
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-figurines # leurs images
 godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
@@ -647,6 +654,8 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la p
 python3 outils/modele_planche.py planche.json modeles/planche.glb   # refait le modèle depuis l'export de 3D Builds
 python3 outils/dessin_objets.py DOSSIER                             # redessine les objets de rue, à exporter depuis 3D Builds
 python3 outils/modele_objets.py objets.json modeles/objets.glb      # puis refait leur modèle
+python3 outils/dessin_arbres.py DOSSIER                             # redessine les arbres, à exporter depuis 3D Builds
+python3 outils/modele_arbres.py arbres.json modeles/arbres.glb      # puis refait leur modèle
 python3 outils/dessin_tamanorme.py DOSSIER                          # redessine le Tamanorme, à exporter depuis 3D Builds
 python3 outils/modele_tamanorme.py tamanorme.json modeles/tamanorme.glb   # puis refait son modèle
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière

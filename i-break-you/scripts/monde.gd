@@ -352,7 +352,7 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0) -> Objet:
 	var o := Objet.cree(quoi)
 	o.position = Vector3(x, hauteur(x, z), z)
 	o.rotation.y = rot
-	if o.modele and quoi != "lampadaire":  # Posé à plat sur la pente.
+	if o.modele and quoi not in ["lampadaire", "sapin", "arbre"]:  # Posé à plat sur la pente.
 		var pente := Vector3(hauteur(x - 0.8, z) - hauteur(x + 0.8, z), 1.6, hauteur(x, z - 0.8) - hauteur(x, z + 0.8)).normalized()
 		o.basis = Basis(Quaternion(Vector3.UP, pente)) * o.basis
 	add_child(o)

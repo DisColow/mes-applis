@@ -43,6 +43,56 @@ def lit(chemin):
     return corps
 
 
+PLAT = np.cos(np.radians(1.2))
+
+
+def normales(p, f):
+    n = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    return n, np.linalg.norm(n, axis=1)
+
+
+def refond(tri):
+    """Retire chaque point posé au milieu d'un pan ou d'une arête droite, sans changer la forme."""
+    p, f = np.unique((tri.reshape(-1, 3) / 0.02).round(), axis=0, return_inverse=True)
+    p, f = p * 0.02, f.reshape(-1, 3)
+    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
+    encore = True
+    while encore:
+        encore = False
+        for v in range(len(p)):
+            ici = (f == v).any(1)
+            if not ici.any():
+                continue
+            g = f[ici]
+            n, a = normales(p, g)
+            grandes = a > 1e-3
+            u = n[grandes] / a[grandes, None]
+            for w in np.unique(g[g != v]):
+                apres = np.where(g == v, w, g)
+                apres = apres[(apres == w).sum(1) == 1]
+                n2, a2 = normales(p, apres)
+                if len(apres) == 0 or (a2 < 1).any():
+                    continue
+                u2 = n2 / a2[:, None]
+                # Mêmes orientations, même surface de chaque pan : la forme n'a pas bougé.
+                proche = u2 @ u.T
+                if (proche.max(1) < PLAT).any() or (proche.max(0) < PLAT).any():
+                    continue
+                if abs(a2.sum() - a.sum()) > 2e-3 * a.sum() or np.linalg.norm(n2.sum(0) - n.sum(0)) > 2e-3 * a.sum():
+                    continue
+                f = np.concatenate([f[~ici], apres])
+                encore = True
+                break
+    t = p[f]
+    ecart = abs(volume(t) / volume(tri) - 1)
+    assert ecart < 0.01, f"la forme a changé ({ecart:.1%})"
+    return t
+
+
+def volume(t):
+    return np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6
+
+
 def visibles(corps):
     for k, (nom, coul, tri) in enumerate(corps):
         autres = [c[2] for j, c in enumerate(corps) if j != k]

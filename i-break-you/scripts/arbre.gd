@@ -131,4 +131,6 @@ func _pastille(s: int) -> void:
 		draw_circle(o, 14, ENCRE, true, -1, true)
 		draw_circle(o, 11, Color(1.0, 0.8, 0.2) if libre else GRIS, true, -1, true)
 		_ecrit(o + Vector2(0, 6), str(n.prix), 18, ENCRE, police)
-	_ecrit(p + Vector2(0, RAYON + 20), n.nom, 15, ENCRE, police)
+	var nom := p + Vector2(0, RAYON + 20)
+	draw_string_outline(police, nom - Vector2(police.get_string_size(n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2, 0), n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 7, Color(1.0, 0.95, 0.87))
+	_ecrit(nom, n.nom, 15, ENCRE, police)

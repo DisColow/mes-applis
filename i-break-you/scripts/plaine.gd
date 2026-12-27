@@ -26,7 +26,7 @@ const TREMPLINS := [[205, -95, 0, 2.8], [250, -150, -90, 3.4], [180, -170, 40, 2
 const PAR_POINT := 5  ## Boulons dorés pour un point d'amélioration.
 
 var monde: Monde
-var arbres: Array[Dictionary] = []  ## {p, vivant, frole, lot, i, e}
+var arbres: Array[Dictionary] = []  ## {p, vivant, frole, lot, i, e, nuance}
 var rails: Array[PackedVector3Array] = []
 var tremplins: Array[Vector3] = []
 var boulons: Array[Vector3] = []
@@ -526,19 +526,21 @@ func _foret() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true  # Sans couleur d'instance, le rendu Compatibility les peint en noir.
-		mm.mesh = Objet.maillage_arbre("arbre" if l % 2 else "sapin")
+		mm.mesh = Modeles.de_foret("arbre" if l % 2 else "sapin")
 		mm.instance_count = par_lot[l].size()
 		for i in par_lot[l].size():
 			var p: Vector2 = par_lot[l][i]
 			var pos := Vector3(p.x, hauteur(p.x, p.y) - 0.1, p.y)
 			var e := _rng.randf_range(1.15, 1.75)
-			mm.set_instance_color(i, Color.WHITE)
+			var nuances: Array = Modeles.NUANCES["arbre" if l % 2 else "sapin"]
+			var nuance: Color = nuances[(arbres.size() * 7 + i) % 5 % nuances.size()]
+			mm.set_instance_color(i, nuance)
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * e), pos))
 			var c := Vector2i((p / 6.0).floor())
 			if not _cases.has(c):
 				_cases[c] = PackedInt32Array()
 			_cases[c].append(arbres.size())
-			arbres.append({"p": pos, "vivant": true, "frole": 0.0, "lot": l, "i": i, "e": e})
+			arbres.append({"p": pos, "vivant": true, "frole": 0.0, "lot": l, "i": i, "e": e, "nuance": nuance})
 		var noeud := MultiMeshInstance3D.new()
 		noeud.multimesh = mm
 		add_child(noeud)
@@ -578,7 +580,7 @@ func deracine(k: int, impulsion: Vector3) -> void:
 	var a := arbres[k]
 	a.vivant = false
 	_lots[a.lot].multimesh.set_instance_transform(a.i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), a.p))
-	var o := Objet.cree("arbre" if a.lot % 2 else "sapin")
+	var o := Objet.cree("arbre" if a.lot % 2 else "sapin", a.nuance)
 	o.position = a.p + Vector3.UP * 0.2
 	monde.add_child(o)
 	o.pv = 0.0
