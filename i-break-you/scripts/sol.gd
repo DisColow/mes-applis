@@ -1,7 +1,7 @@
 class_name Sol
 extends Node3D
-## Le sol de la zone de jeu. Il est plat et peu coûteux tant qu'on n'y touche pas ; une dalle
-## creusée devient une grille fine de 2 m, avec son propre maillage et sa propre collision.
+## Le sol de la zone de jeu : une grille de 2 m doucement vallonnée, découpée en dalles de 26 m
+## refaites seulement quand on les creuse. Chaque bâtiment repose sur un replat.
 
 const X0 := -65.0
 const Z0 := 22.0  ## Bord sud ; la grille avance vers le nord (z décroissant).
@@ -18,42 +18,88 @@ const ROCHE := Color(0.5, 0.38, 0.56)
 var monde: Monde
 var creuse_total := 0  ## Nombre de points de grille abaissés.
 var _hauteurs := PackedFloat32Array()
-var _intact := MeshInstance3D.new()
+var _base := PackedFloat32Array()  ## Le relief d'origine, avant les coups.
 var _dalles: Array[MeshInstance3D] = []
 var _formes: Array[CollisionShape3D] = []
-var _creusees := PackedByteArray()
 var _a_refaire: Array[int] = []
 var _routes: Array[Dictionary] = []
+var _larges: Array[Rect2] = []
+
+
+## Dalles intactes, gardées d'une partie à l'autre : elles ne changent jamais.
+static var _neuves: Array[Array] = []
 
 
 func _init() -> void:
-	_hauteurs.resize(NX * NZ)
-	_creusees.resize(COLONNES * RANGEES)
+	_base.resize(NX * NZ)
+	var bruit := FastNoiseLite.new()
+	bruit.seed = 21
+	bruit.frequency = 0.017
+	for j in NZ:
+		for i in NX:
+			_base[j * NX + i] = _relief(X0 + i * PAS, Z0 - j * PAS, bruit)
+	_hauteurs = _base.duplicate()
+
+
+## La rue monte et descend en pente douce ; les côtés font de petites collines. Tout finit à zéro au bord,
+## pour se raccorder à la plaine, au mont Bobo et aux montagnes.
+static func _relief(x: float, z: float, bruit: FastNoiseLite) -> float:
+	var bout := smoothstep(2.0, -24.0, z) * smoothstep(-316.0, -296.0, z)
+	var rue := 1.7 + 1.3 * sin(z * 0.061 + 1.1) + 0.45 * sin(z * 0.127)
+	rue *= lerpf(1.0, 0.25, smoothstep(-228.0, -262.0, z))  # Presque plat devant le siège de NORMA.
+	var colline := maxf(0.0, 2.6 + 6.5 * bruit.get_noise_2d(x, z)) * smoothstep(9.0, 34.0, absf(x))
+	return maxf(0.0, rue * bout + colline * smoothstep(20.0, -10.0, z) * smoothstep(-316.0, -290.0, z)) * smoothstep(64.0, 46.0, absf(x))
+
+
+## Un replat pour poser un bâtiment, à fondre dans la pente. Renvoie sa hauteur.
+func aplanit(centre: Vector2, demi: Vector2) -> float:
+	var niveau := hauteur(centre.x, centre.y)
+	var bord := 9.0
+	for j in range(maxi(0, floori((Z0 - centre.y - demi.y - bord) / PAS)), mini(NZ - 1, ceili((Z0 - centre.y + demi.y + bord) / PAS)) + 1):
+		for i in range(maxi(0, floori((centre.x - demi.x - bord - X0) / PAS)), mini(NX - 1, ceili((centre.x + demi.x + bord - X0) / PAS)) + 1):
+			var p := Vector2(X0 + i * PAS, Z0 - j * PAS)
+			var d := ((p - centre).abs() - demi).max(Vector2.ZERO).length()
+			var k := j * NX + i
+			_base[k] = lerpf(niveau, _base[k], smoothstep(2.4, bord, d))
+			_hauteurs[k] = _base[k]
+	return niveau
 
 
 func route(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
 	_routes.append({"r": Rect2(x0, z1, x1 - x0, z0 - z1), "y": y, "c": c})
+	if x1 - x0 > 1.0:  # Pas les pointillés : ils sont déjà sur la route.
+		_larges.append(_routes[-1].r.grow(0.3))
 
 
 func _ready() -> void:
-	_intact.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_intact)
 	var corps := StaticBody3D.new()
 	corps.collision_layer = 1
 	corps.collision_mask = 0
 	add_child(corps)
 	for d in COLONNES * RANGEES:
-		var r := _cadre(d)
-		var c := _boite(corps, Vector3(COTE, 6, COTE), Vector3(r.get_center().x, -3, r.get_center().y))
+		var c := CollisionShape3D.new()
+		corps.add_child(c)
 		_formes.append(c)
-		_dalles.append(null)
+		var n := MeshInstance3D.new()
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+		_dalles.append(n)
 	# Autour de la zone de jeu, et tout au fond par sécurité.
 	var zc := Z0 - RANGEES * COTE * 0.5
 	for s: float in [-1.0, 1.0]:
 		_boite(corps, Vector3(300, 6, 900), Vector3(s * (150 - X0), -3 if s < 0.0 else -24, zc))  # Bien plus bas sous la plaine, qui se creuse.
 		_boite(corps, Vector3(-X0 * 2, 6, 300), Vector3(0, -3, zc + s * (150 + RANGEES * COTE * 0.5)))
 	_boite(corps, Vector3(900, 4, 900), Vector3(0, -12, zc))
-	_refait_intact()
+
+
+## À appeler une fois tous les replats faits.
+func construit() -> void:
+	if _neuves.is_empty():
+		for d in COLONNES * RANGEES:
+			_neuves.append(_maille(d))
+	for d in COLONNES * RANGEES:
+		_dalles[d].mesh = _neuves[d][0]
+		_formes[d].shape = _neuves[d][1]
 
 
 func _boite(corps: StaticBody3D, taille: Vector3, pos: Vector3) -> CollisionShape3D:
@@ -71,26 +117,45 @@ func _cadre(d: int) -> Rect2:
 
 
 func hauteur(x: float, z: float) -> float:
+	return _lit(_hauteurs, x, z)
+
+
+## La hauteur d'avant les coups.
+func hauteur_neuve(x: float, z: float) -> float:
+	return _lit(_base, x, z)
+
+
+## De combien le sol a été creusé à cet endroit (négatif sur les bourrelets).
+func trou(x: float, z: float) -> float:
+	return _lit(_base, x, z) - _lit(_hauteurs, x, z)
+
+
+## Hauteur exacte des triangles affichés.
+func _lit(h: PackedFloat32Array, x: float, z: float) -> float:
 	var i := clampf((x - X0) / PAS, 0, NX - 1.001)
 	var j := clampf((Z0 - z) / PAS, 0, NZ - 1.001)
-	var a := int(i)
-	var b := int(j)
-	var u := i - a
-	var v := j - b
-	var k := b * NX + a
-	return lerpf(lerpf(_hauteurs[k], _hauteurs[k + 1], u), lerpf(_hauteurs[k + NX], _hauteurs[k + NX + 1], u), v)
+	var u := i - floorf(i)
+	var v := j - floorf(j)
+	var k := int(j) * NX + int(i)
+	var a := h[k]
+	var c := h[k + NX + 1]
+	if u > v:
+		var b := h[k + 1]
+		return a + (b - a) * u + (c - b) * v
+	var e := h[k + NX]
+	return a + (e - a) * v + (c - e) * u
 
 
-## Couleur du sol, en grands aplats : une par quartier, identique sur le sol intact et creusé.
+## Couleur du sol : une par quartier, fondues l'une dans l'autre.
 func _herbe(_x: float, z: float) -> Color:
 	if z < Monde.VILLE_Z:
-		return Color(0.78, 0.77, 0.84)
-	return Color(0.68, 0.84, 0.36) if z < -65.0 else Color(0.48, 0.8, 0.35)
+		return Color(0.78, 0.77, 0.84, 0.0)  # Transparent = pas de l'herbe (voir ombrages/sol.gdshader).
+	return Color(0.48, 0.8, 0.35).lerp(Color(0.66, 0.83, 0.36), smoothstep(-50.0, -85.0, z))
 
 
 func sur_route(x: float, z: float) -> bool:
-	for r in _routes:
-		if r.r.grow(0.6).has_point(Vector2(x, z)):
+	for r in _larges:
+		if r.has_point(Vector2(x, z)):
 			return true
 	return false
 
@@ -105,35 +170,6 @@ func _surface(x: float, z: float) -> Color:
 	return c
 
 
-func _refait_intact() -> void:
-	var f := Formes.new()
-	var g := COTE * 0.5
-	for d in COLONNES * RANGEES:
-		if _creusees[d]:
-			continue
-		var r := _cadre(d)
-		for i in 2:
-			for j in 2:
-				var a := Vector3(r.position.x + i * g, 0, r.end.y - j * g)
-				var b := a + Vector3(g, 0, 0)
-				var c := a + Vector3(g, 0, -g)
-				var e := a + Vector3(0, 0, -g)
-				var m := (a + c) * 0.5
-				f.triangle(a, e, c, _herbe(m.x - 1, m.z - 1))
-				f.triangle(a, c, b, _herbe(m.x + 1, m.z + 1))
-		for v in _routes:
-			var q: Rect2 = v.r.intersection(r)
-			if q.size.x > 0.01 and q.size.y > 0.01:
-				var y: float = v.y
-				var h1 := Vector3(q.position.x, y, q.position.y)
-				var h2 := Vector3(q.end.x, y, q.position.y)
-				var b1 := Vector3(q.position.x, y, q.end.y)
-				var b2 := Vector3(q.end.x, y, q.end.y)
-				f.triangle(b1, h1, h2, v.c)
-				f.triangle(b1, h2, b2, v.c)
-	_intact.mesh = f.maillage(false)
-
-
 ## Creuse une cuvette ronde. Le bord est légèrement soulevé, comme de la terre repoussée.
 func creuse(x: float, z: float, rayon: float, profondeur: float) -> void:
 	var touchees := {}
@@ -144,7 +180,7 @@ func creuse(x: float, z: float, rayon: float, profondeur: float) -> void:
 			var bosse := 0.35 * sin(p.x * 1.9 + p.y * 2.7) + 0.25 * sin(p.x * 4.1 - p.y * 3.3)
 			var t := p.distance_to(Vector2(x, z)) / rayon + bosse * 0.16
 			var k := j * NX + i
-			var h := _hauteurs[k]
+			var h := _hauteurs[k] - _base[k]
 			var n := h
 			if t < 1.0:
 				n = minf(h, -profondeur * (1.0 - t * t) * (1.0 + bosse * 0.3))
@@ -154,7 +190,7 @@ func creuse(x: float, z: float, rayon: float, profondeur: float) -> void:
 				continue
 			if n < -0.3 and h >= -0.3:
 				creuse_total += 1
-			_hauteurs[k] = n
+			_hauteurs[k] = _base[k] + n
 			for di: int in [i - 1, i]:
 				for dj: int in [j - 1, j]:
 					touchees[(dj / DALLE) * COLONNES + di / DALLE] = true
@@ -165,21 +201,27 @@ func creuse(x: float, z: float, rayon: float, profondeur: float) -> void:
 
 ## Deux dalles refaites par pas au maximum : la tranchée s'ouvre sans figer le jeu.
 func _physics_process(_dt: float) -> void:
-	var neuve := false
 	for n in mini(2, _a_refaire.size()):
 		var d: int = _a_refaire.pop_front()
-		neuve = neuve or not _creusees[d]
-		_refait_dalle(d)
-	if neuve:
-		_refait_intact()
+		var m := _maille(d)
+		_dalles[d].mesh = m[0]
+		_formes[d].shape = m[1]
 
 
-func _refait_dalle(d: int) -> void:
-	_creusees[d] = 1
+func _normale(i: int, j: int) -> Vector3:
+	var k := j * NX + i
+	var g := _hauteurs[k - 1 if i > 0 else k] - _hauteurs[k + 1 if i < NX - 1 else k]
+	var p := _hauteurs[k + NX if j < NZ - 1 else k] - _hauteurs[k - NX if j > 0 else k]
+	return Vector3(g, PAS * 2.0, p).normalized()
+
+
+## Le maillage et la collision d'une dalle. Lisse là où le sol est intact, à facettes là où il est éventré.
+func _maille(d: int) -> Array:
 	var f := Formes.new()
 	var points := PackedVector3Array()
 	var i0 := (d % COLONNES) * DALLE
 	var j0 := (d / COLONNES) * DALLE
+	var entieres := {}
 	for j in range(j0, j0 + DALLE):
 		for i in range(i0, i0 + DALLE):
 			var k := j * NX + i
@@ -189,21 +231,66 @@ func _refait_dalle(d: int) -> void:
 			var b := Vector3(x + PAS, _hauteurs[k + 1], z)
 			var c := Vector3(x + PAS, _hauteurs[k + NX + 1], z - PAS)
 			var e := Vector3(x, _hauteurs[k + NX], z - PAS)
+			points.append_array(PackedVector3Array([a, e, c, a, c, b]))
+			var fond := 0.0
+			for q: int in [k, k + 1, k + NX, k + NX + 1]:
+				var h := _hauteurs[q] - _base[q]
+				if absf(h) > absf(fond):
+					fond = h
+			if absf(fond) < 0.05:
+				var ns: Array[Vector3] = [_normale(i, j), _normale(i, j + 1), _normale(i + 1, j + 1), _normale(i + 1, j)]
+				var bas := _herbe(x, z - 0.01)
+				var haut := _herbe(x, z - PAS + 0.01)
+				f.lisse3([a, e, c], [ns[0], ns[1], ns[2]], [bas, haut, haut])
+				f.lisse3([a, c, b], [ns[0], ns[2], ns[3]], [bas, haut, bas])
+				entieres[Vector2i(i, j)] = [a, b, c, e, ns]
+				continue
 			for t: Array in [[a, e, c], [a, c, b]]:
-				var m: Vector3 = (t[0] + t[1] + t[2]) / 3.0
-				var coul := _surface(m.x, m.z)
-				if m.y < -2.4:
+				var coul := TERRE.lightened(0.06 * ((i * 5 + j * 3) % 4))
+				if fond < -2.4:
 					coul = ROCHE.lightened(0.06 * ((i * 7 + j * 3) % 3))
-				elif absf(m.y) > 0.12:
-					coul = TERRE.lightened(0.06 * ((i * 5 + j * 3) % 4))
-				f.triangle(t[0], t[1], t[2], coul)
-				points.append_array(PackedVector3Array(t))
-	if _dalles[d] == null:
-		_dalles[d] = MeshInstance3D.new()
-		add_child(_dalles[d])
-	_dalles[d].mesh = f.maillage(false)
+				f.triangle(t[0], t[1], t[2], Color(coul, 0.0))
+	var cadre := _cadre(d)
+	for r in _routes:
+		var q: Rect2 = r.r.intersection(cadre)
+		if q.size.x > 0.01 and q.size.y > 0.01:
+			_drape(f, q, r.y, Color(r.c, 0.0), entieres)
+	var m := f.maillage(false)
+	m.surface_set_material(0, Formes.materiau_sol())
 	var s := ConcavePolygonShape3D.new()
 	s.backface_collision = true
 	s.set_faces(points)
-	_formes[d].shape = s
-	_formes[d].position = Vector3.ZERO
+	return [m, s]
+
+
+## Pose un rectangle de route sur le relief : chaque triangle du sol est découpé à ses bords.
+func _drape(f: Formes, q: Rect2, y: float, coul: Color, entieres: Dictionary) -> void:
+	var leve := Vector3.UP * y
+	for j in range(floori((Z0 - q.end.y) / PAS + 0.001), ceili((Z0 - q.position.y) / PAS - 0.001)):
+		for i in range(floori((q.position.x - X0) / PAS + 0.001), ceili((q.end.x - X0) / PAS - 0.001)):
+			if not entieres.has(Vector2i(i, j)):
+				continue
+			var v: Array = entieres[Vector2i(i, j)]
+			var n: Vector3 = v[4][0]
+			for t: Array in [[v[0], v[3], v[2]], [v[0], v[2], v[1]]]:
+				var p := _coupe(PackedVector3Array(t), q)
+				for k in range(2, p.size()):
+					f.lisse3([p[0] + leve, p[k - 1] + leve, p[k] + leve], [n, n, n], [coul, coul, coul])
+
+
+static func _coupe(p: PackedVector3Array, q: Rect2) -> PackedVector3Array:
+	for plan: Plane in [Plane(Vector3(1, 0, 0), q.end.x), Plane(Vector3(-1, 0, 0), -q.position.x), Plane(Vector3(0, 0, 1), q.end.y), Plane(Vector3(0, 0, -1), -q.position.y)]:
+		var r := PackedVector3Array()
+		for k in p.size():
+			var a := p[k]
+			var b := p[(k + 1) % p.size()]
+			var da := plan.distance_to(a)
+			var db := plan.distance_to(b)
+			if da <= 0.0:
+				r.append(a)
+			if da * db < 0.0:
+				r.append(a.lerp(b, da / (da - db)))
+		p = r
+		if p.size() < 3:
+			break
+	return p

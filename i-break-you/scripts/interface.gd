@@ -726,7 +726,7 @@ func _quitte() -> void:
 
 
 func _reglages() -> void:
-	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "fps": "Afficher les images par seconde"}
+	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "herbe": "Herbe épaisse", "fps": "Afficher les images par seconde"}
 	var grille := GridContainer.new()
 	grille.columns = 2
 	grille.add_theme_constant_override("h_separation", 12)

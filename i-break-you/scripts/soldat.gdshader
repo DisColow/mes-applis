@@ -10,7 +10,7 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = COLOR.rgb;
-	EMISSION = ALBEDO * ombre;
+	EMISSION = ALBEDO * teinte_ombre(NORMAL, INV_VIEW_MATRIX);
 }
 
 void light() {

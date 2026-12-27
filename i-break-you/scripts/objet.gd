@@ -1,6 +1,7 @@
 class_name Objet
 extends RigidBody3D
 ## Abri, arbre, caisse, clôture, voiture, lampadaire : immobile jusqu'à la première baffe.
+## Ceux qui viennent de modeles.gd perdent leurs vraies pièces : une portière, une roue, des planches.
 
 var pv := 1.0
 var xp := 2
@@ -11,6 +12,11 @@ var frein := 0.96  ## Part de vitesse que garde la planche quand elle le percute
 var solidite := 8.0  ## Ce qu'il supporte des tirs ennemis (une balle vaut 1).
 var abri := false  ## Solide : on ne passe pas au travers, on se cache derrière.
 var explosif := false  ## Un coup l'allume au lieu de le casser (voir explosions.gd).
+var vehicule := false
+var modele := ""  ## Son nom dans Modeles ; vide s'il est dessiné ici.
+var teinte := Color.WHITE
+var perdues: Array[String] = []  ## Les pièces déjà arrachées.
+var _bosse: Tween
 var _solidite_max := 8.0
 var _parti := false
 var _age := 0.0
@@ -38,9 +44,6 @@ static func cree(quoi: String) -> Objet:
 	match quoi:
 		"caisse":
 			t = Vector3(1.1, 1.1, 1.1)
-			f.boite(t, Vector3(0, 0.55, 0), o.couleur)
-			for y: float in [0.1, 1.0]:
-				f.boite(Vector3(1.18, 0.16, 1.18), Vector3(0, y, 0), o.couleur.darkened(0.25))
 			o.xp = 4
 		"explosif":
 			t = Vector3(1.25, 1.25, 1.25)
@@ -80,27 +83,17 @@ static func cree(quoi: String) -> Objet:
 			o.fragile = false
 			o.pv = 2.0
 			o.xp = 3
-		"voiture":
-			t = Vector3(1.8, 1.4, 3.6)
-			var c: Color = [Color(0.85, 0.3, 0.25), Color(0.25, 0.55, 0.8), Color(0.95, 0.8, 0.3), Color(0.9, 0.9, 0.9)].pick_random()
-			f.boite(Vector3(1.8, 0.65, 3.6), Vector3(0, 0.65, 0), c)
-			f.boite(Vector3(1.5, 0.6, 1.8), Vector3(0, 1.2, 0.15), Color(0.55, 0.88, 1.0))
-			f.boite(Vector3(1.55, 0.12, 1.7), Vector3(0, 1.52, 0.15), c)
-			for x: float in [-0.85, 0.85]:
-				f.boite(Vector3(0.4, 0.2, 0.05), Vector3(x * 0.7, 0.7, -1.82), Color(1, 0.95, 0.7))
-				for z: float in [-1.15, 1.15]:
-					f.cylindre(0.36, 0.36, 0.25, Vector3(x, 0.36, z), Color(0.13, 0.13, 0.15), Vector3(0, 0, PI / 2), 8)
+		"citadine", "tacot", "fourgon":
+			t = {"citadine": Vector3(1.85, 1.55, 3.6), "tacot": Vector3(1.9, 1.75, 4.1), "fourgon": Vector3(1.95, 2.3, 4.6)}[quoi]
+			o.vehicule = true
 			o.fragile = false
-			o.rayon = 1.7
-			o.frein = 0.7
-			o.pv = 4.0
-			o.solidite = 40.0
-			o.xp = 12
+			o.rayon = {"citadine": 1.7, "tacot": 1.9, "fourgon": 2.1}[quoi]
+			o.frein = 0.55 if quoi == "fourgon" else 0.7
+			o.pv = 6.0 if quoi == "fourgon" else 4.0
+			o.solidite = 60.0 if quoi == "fourgon" else 40.0
+			o.xp = 16 if quoi == "fourgon" else 12
 		"lampadaire":
 			t = Vector3(0.3, 4.6, 0.3)
-			f.cylindre(0.12, 0.08, 4.6, Vector3(0, 2.3, 0), Color(0.3, 0.33, 0.4), Vector3.ZERO, 6)
-			f.boite(Vector3(0.25, 0.15, 1.1), Vector3(0, 4.55, -0.4), Color(0.3, 0.33, 0.4))
-			f.boite(Vector3(0.2, 0.08, 0.5), Vector3(0, 4.45, -0.6), Color(1, 0.92, 0.6))
 			o.fragile = false
 			o.rayon = 0.3
 			o.frein = 0.85
@@ -109,10 +102,6 @@ static func cree(quoi: String) -> Objet:
 		"barriere":  # Béton, avec les couleurs de NORMA.
 			t = Vector3(3.4, 1.55, 0.75)
 			o.couleur = Color(0.78, 0.78, 0.8)
-			f.boite(Vector3(3.4, 0.45, 1.1), Vector3(0, 0.22, 0), o.couleur.darkened(0.12))
-			f.boite(Vector3(3.3, 1.2, 0.6), Vector3(0, 0.95, 0), o.couleur)
-			for x: float in [-1.2, -0.4, 0.4, 1.2]:
-				f.boite(Vector3(0.42, 0.34, 0.64), Vector3(x, 1.2, 0), Color(0.95, 0.5, 0.15), Vector3(0, 0, 0.35))
 			o.rayon = 1.6
 			o.frein = 0.6
 			o.pv = 3.0
@@ -131,12 +120,7 @@ static func cree(quoi: String) -> Objet:
 			o.abri = true
 		"benne":
 			t = Vector3(3.6, 2.1, 1.9)
-			o.couleur = Color(0.24, 0.5, 0.42)
-			f.boite(Vector3(3.6, 1.7, 1.8), Vector3(0, 1.05, 0), o.couleur)
-			f.boite(Vector3(3.8, 0.2, 2.0), Vector3(0, 1.95, 0), o.couleur.darkened(0.25))
-			for x: float in [-1.3, -0.45, 0.45, 1.3]:
-				f.boite(Vector3(0.16, 1.5, 1.94), Vector3(x, 1.0, 0), o.couleur.lightened(0.12))
-			f.boite(Vector3(1.9, 0.5, 1.9), Vector3(0.1, 2.05, 0), Color(0.6, 0.55, 0.5), Vector3(0.1, 0.3, 0.12))
+			o.couleur = Color(0.6, 0.55, 0.5)
 			o.rayon = 1.9
 			o.frein = 0.5
 			o.pv = 6.0
@@ -147,7 +131,14 @@ static func cree(quoi: String) -> Objet:
 			o.couleur = Color(0.96, 0.96, 0.98)
 			_panneau(f, quoi)
 			o.set_meta("panneau", quoi)
-	o.add_child(f.noeud())
+	if Modeles.a(quoi):
+		o.modele = quoi
+		o.teinte = Modeles.teinte(quoi)
+		var n := MeshInstance3D.new()
+		n.mesh = Modeles.maillage(quoi, o.teinte)
+		o.add_child(n)
+	else:
+		o.add_child(f.noeud())
 	var s := CollisionShape3D.new()
 	var b := BoxShape3D.new()
 	b.size = t
@@ -240,11 +231,13 @@ func encaisse(degats: float, impulsion: Vector3, monde: Monde) -> bool:
 	if not _parti:
 		pv -= degats
 		if pv > 0.0:
+			_abime(1, impulsion, monde)
 			return true
 		_parti = true
 		monde.gagne_xp(xp)
 		if fragile:
-			for k in 6:
+			_abime(99, impulsion, monde)
+			for k in 2 if modele else 6:
 				monde.destruction.debris(global_position + Vector3(randf_range(-0.6, 0.6), randf_range(0.2, 1.4), randf_range(-0.6, 0.6)), couleur, impulsion * 0.6)
 			Jeu.son("casse", -6.0, 1.5)
 			monde.objets.erase(self)
@@ -253,6 +246,9 @@ func encaisse(degats: float, impulsion: Vector3, monde: Monde) -> bool:
 		freeze = false
 		collision_layer = 32
 		monde.objets_partis.append(self)
+		_abime(3 + int(minf(degats * 0.1, 5.0)), impulsion, monde)
+	else:
+		_abime(1, impulsion, monde)
 	linear_velocity = impulsion * randf_range(0.9, 1.3) + Vector3.UP * (3.0 + impulsion.length() * 0.35)
 	angular_velocity = Vector3(randf_range(-5, 5), randf_range(-4, 4), randf_range(-5, 5))
 	return true
@@ -262,7 +258,10 @@ func encaisse(degats: float, impulsion: Vector3, monde: Monde) -> bool:
 func use(degats: float, elan: Vector3, monde: Monde) -> void:
 	if _parti:
 		return
+	var avant := ceili(solidite * 4.0 / _solidite_max)
 	solidite -= degats
+	if vehicule and solidite > 0.0 and ceili(solidite * 4.0 / _solidite_max) < avant:
+		_abime(1, elan, monde)
 	if solidite <= 0.0:
 		if abri:
 			for k in 8:
@@ -274,6 +273,46 @@ func use(degats: float, elan: Vector3, monde: Monde) -> void:
 		var u := 1.0 - solidite / _solidite_max
 		get_child(0).rotation = Vector3(0.12 * u * sin(solidite * 1.7), 0, 0.09 * u)
 		get_child(0).scale = Vector3(1.0, 1.0 - 0.12 * u, 1.0)
+
+
+## Des pièces sautent, et la tôle se tasse un peu plus à chaque coup.
+func _abime(combien: int, impulsion: Vector3, monde: Monde) -> void:
+	if modele == "":
+		return
+	var restent := Modeles.pieces(modele).filter(func(p: String) -> bool: return p not in perdues and (fragile or p not in ["corps", "mat"]))
+	restent.shuffle()
+	var n := mini(combien, restent.size())
+	var visuel: MeshInstance3D = get_child(0)
+	for k in n:
+		var nom: String = restent[k]
+		var m := Modeles.piece(modele, nom, teinte)
+		var place := visuel.global_transform
+		var dehors := place * m.get_aabb().get_center() - place * Modeles.maillage(modele, teinte).get_aabb().get_center()
+		dehors.y = maxf(dehors.y, 0.0)
+		monde.epaves.lance(m, place, dehors.normalized() * randf_range(2.5, 6.0) + impulsion.limit_length(26.0) * randf_range(0.35, 0.75) + Vector3.UP * randf_range(3.0, 8.0))
+		perdues.append(nom)
+	if n == 0 or fragile:
+		return
+	visuel.mesh = Modeles.maillage(modele, teinte, perdues)
+	Jeu.son("casse", -8.0, 1.4)
+	if vehicule:
+		if perdues.size() == n:
+			monde.destruction.texte(global_position + Vector3.UP * 2.6, "POUET !", Color(1, 0.9, 0.4), 1.1)
+		var tasse := Vector3(1.0 + 0.025 * minf(perdues.size(), 5), maxf(0.68, 1.0 - 0.055 * perdues.size()), 1.0)
+		if _bosse:
+			_bosse.kill()
+		_bosse = create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		_bosse.tween_property(visuel, "scale", tasse, 0.55).from(tasse * Vector3(1.12, 0.72, 1.06))
+
+
+## Distance d'un coup à l'objet. Une voiture est longue : c'est sa tôle qui compte, pas son milieu.
+func loin_de(p: Vector3) -> float:
+	if not vehicule:
+		return (global_position + Vector3.UP * 0.6).distance_to(p)
+	var forme: CollisionShape3D = get_child(1)
+	var demi := (forme.shape as BoxShape3D).size * 0.5
+	var l := forme.global_transform.affine_inverse() * p
+	return l.distance_to(l.clamp(-demi, demi)) + 0.6
 
 
 func vieillit(dt: float) -> bool:
