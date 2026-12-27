@@ -1,3 +1,5 @@
+**Un équipement tout neuf pour Ibrek** : les six objets à trouver sont redessinés. La casserole a gardé l'œuf du matin, le cône sa lampe de chantier, et la cuve du Tamanorme son manomètre et son tuyau. Les chaussons sont de vrais lapins, les palmes ont une voile en patte de canard, et les bottes une coque en acier. Les chaussures plient avec les orteils et grandissent avec les jambes.
+
 **Un arbre de compétences.** Plus rien ne s'apprend tout seul : chaque niveau donne un **point de compétence**, en plus du point de muscle. Vingt et une compétences dans trois branches, **Destruction**, **Mouvement** et **Cataclysme** (vol, immeubles à jeter, météorite, pour la fin du jeu). Un bouton bleu bat sous le médaillon du niveau quand une compétence est à portée.
 
 **Des compétences nouvelles** : charge plus rapide, onde de choc, roulade éclair, grande roulade, triple saut, sprint fulgurant, turbo max, livraison express et comète.

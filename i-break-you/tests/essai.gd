@@ -14,6 +14,7 @@ extends Node
 ##   captures-explosifs  refait leurs images ;
 ##   objets    vérifie que voitures, caisses et abris perdent leurs vraies pièces ;
 ##   captures-objets  refait leurs images ;
+##   equipement vérifie casques et chaussures ; captures-equipement les montre sur le héros (détails dans /tmp/vues, à créer) ;
 ##   engins    vérifie le char mécanique ; captures-engins fait les images du char, de l'enclume et de la camionnette ;
 ##   arbres    vérifie que sapins et arbres se déracinent et perdent peu de pièces, forêt comprise ;
 ##   captures-arbres  refait leurs images, et compte les triangles de la forêt ;
@@ -101,6 +102,8 @@ func _ready() -> void:
 		"arbres": await arbres()
 		"engins": await engins()
 		"captures-engins": await captures_engins()
+		"equipement": await equipement()
+		"captures-equipement": await captures_equipement()
 		"captures-arbres": await captures_arbres()
 		"explosifs": await explosifs()
 		"captures-explosifs": await captures_explosifs()
@@ -1107,6 +1110,41 @@ func captures_engins() -> void:
 		n.rotation = Vector3(0, 2.4 + 0.4 * k, 0.12)
 	await images(5)
 	await photo("engins")
+
+
+## Les casques et les chaussures sur le héros, en entier, de près et de dos.
+func captures_equipement() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(8)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	m.en_jeu = true
+	m.sans_arret = true
+	principal.interface.visible = false
+	principal.interface.set_process(false)
+	m.camera.set_process(false)
+	h.equipe(Puissance.Arme.POINGS)
+	for o in 6:
+		h.carrure.trouve(o)
+	for k in 3:
+		await place(-1, 45, Vector3(0, 0, -1), 8)
+		h.carrure.tete = k
+		h.carrure.pieds = 3 + k
+		h.habille()
+		h.entree = Vector2.ZERO
+		await images(90)
+		for vue: Array in [["corps", Vector3(1.5, 0.9, -3.0), 1.2], ["tete", Vector3(1.0, 0.7, -1.7), 2.25], ["pieds", Vector3(0.55, 0.55, -1.7), 0.15], ["dos", Vector3(-1.6, 1.1, 2.9), 1.2]]:
+			var but: Vector3 = h.position + Vector3.UP * float(vue[2]) * h._modele.scale.y
+			m.camera.position = but + vue[1] * h._modele.scale.y
+			m.camera.look_at(but)
+			await photo(("" if vue[0] == "corps" else "/tmp/vues/") + "equipement-%s-%d" % [vue[0], k + 1])
+		h.entree = Vector2(0, -1)  # En courant, la semelle doit plier avec les orteils.
+		await images(47)
+		var pas := h.position + Vector3.UP * 0.6
+		m.camera.position = pas + Vector3(3.0, 0.2, -0.6)
+		m.camera.look_at(pas)
+		await photo("/tmp/vues/equipement-course-%d" % (k + 1))
 
 
 func explosifs() -> void:
@@ -4038,3 +4076,39 @@ func film_figurines() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s/%03d.jpg" % [OS.get_cmdline_user_args()[1], i], 0.9)
 		RenderingServer.render_loop_enabled = false
+
+
+func equipement() -> void:
+	principal.interface._lance(8)
+	await images(30)
+	var h := monde().heros
+	var c := h.carrure
+	for o in 6:
+		c.trouve(o)
+		c.tete = o if Carrure.est_casque(o) else -1
+		c.pieds = -1 if Carrure.est_casque(o) else o
+		h.habille()
+		var nom: String = Carrure.OBJETS[o].court
+		if Carrure.est_casque(o):
+			var b := h._casque.mesh.get_aabb()
+			verifie(b.position.y > 0.38 and b.position.y < 0.5 and b.end.y > 0.6 and h._chausses.all(func(n: MeshInstance3D) -> bool: return n.mesh == null), "%s : posé au-dessus des yeux, pieds nus" % nom)
+		else:
+			var b := h._chausses[0].mesh.get_aabb()
+			var d := h._chausses[2].mesh.get_aabb()
+			verifie(absf(b.position.y + 0.096) < 0.005 and absf(d.position.y + 0.034) < 0.05 and d.position.z < -0.2, "%s : semelle au sol, bout devant" % nom)
+			verifie(h._casque.mesh == null, "%s : tête nue" % nom)
+	await images(40)
+	var taille := func() -> float: return h._chausses[0].global_basis.x.length() / h._modele.scale.x
+	var avant: float = taille.call()
+	_repartis(0, 0, 25)
+	await images(90)
+	verifie(taille.call() > avant * 1.2, "les chaussures grandissent avec les cuisses (x %.1f)" % (taille.call() / avant))
+	principal.interface.set_process(false)  # Sinon le clavier remet le manche à zéro.
+	monde().en_jeu = true
+	h.fige = false
+	h.entree = Vector2(0, -1)
+	var pli := 0.0
+	for i in 40:
+		await images(1)
+		pli = maxf(pli, h._chausses[2].global_basis.z.normalized().angle_to(h._chausses[0].global_basis.z.normalized()))
+	verifie(pli > 0.15, "et plient avec les orteils en courant (%.2f)" % pli)

@@ -93,6 +93,10 @@ def volume(t):
     return np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6
 
 
+# Où regarder dans un triangle : trop peu de points, et un grand pan caché par ses seuls coins disparaît.
+POINTS = [(0.02 + 0.94 * i / 8, 0.02 + 0.94 * j / 8, 0.02 + 0.94 * (8 - i - j) / 8) for i in range(9) for j in range(9 - i)]
+
+
 def visibles(corps):
     for k, (nom, coul, tri) in enumerate(corps):
         autres = [c[2] for j, c in enumerate(corps) if j != k]
@@ -102,7 +106,7 @@ def visibles(corps):
             if np.linalg.norm(n) < 1e-3:
                 continue
             n /= np.linalg.norm(n)
-            pts = [t.mean(0)] + [t.mean(0) * 0.08 + s * 0.92 for s in t]
+            pts = [np.array(p) @ t for p in POINTS]
             garde.append(not all(any(dedans(p + n * 0.5, a) for a in autres) for p in pts))
         yield nom, coul, tri[[i for i, g in zip([i for i, t in enumerate(tri)
               if np.linalg.norm(np.cross(t[1] - t[0], t[2] - t[0])) >= 1e-3], garde) if g]]
