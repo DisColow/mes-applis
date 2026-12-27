@@ -44,6 +44,7 @@ extends Node
 ##   captures-dialogue  refait les images des dialogues ;
 ##   film-dialogue  joue la scène au rythme d'un lecteur, à filmer avec --write-movie ;
 ##   captures-machine  refait les images du combat ;
+##   captures-tamanorme  la machine sous tous les angles, nouvelle et ancienne, dans /tmp/vues ;
 ##   figurines  vérifie les figurines : sauts, balancement, chute, réglage et mamies du village ;
 ##   captures-figurines  refait leurs images, avant et après ;
 ##   film-figurines  enregistre leur marche image par image, dans un dossier donné en plus ;
@@ -68,6 +69,7 @@ func _ready() -> void:
 		"logique": await logique()
 		"machine": await machine()
 		"captures-machine": await captures_machine()
+		"captures-tamanorme": await captures_tamanorme()
 		"captures": await captures()
 		"captures-pouvoirs": await captures_pouvoirs()
 		"parcours": await parcours()
@@ -2514,6 +2516,7 @@ func machine() -> void:
 	verifie(x.parties.size() == 5, "cinq pièces à arracher")
 	verifie(Machine.Etat.ASPIRE in x.attaques(10, 1) and Machine.Etat.CHARGE in x.attaques(10, 1) and Machine.Etat.TIRE in x.attaques(10, 1), "entière : elle aspire, charge et tire")
 	verifie(x.attaques(4, -1) == ([Machine.Etat.BALAIE] as Array[Machine.Etat]), "entière : elle balaie derrière elle")
+	_essai_habits(x)
 	await _essai_verrou()
 	await principal._recommencer()
 	await images(5)
@@ -2581,6 +2584,71 @@ func machine() -> void:
 			principal.interface._ferme_popup(false)
 			await images(5)
 			verifie(m.cible == m._antennes[0] and m.en_jeu, "l'aventure peut continuer vers l'antenne")
+
+
+## Le réglage rend l'ancien modèle, pièce par pièce, sans rien changer d'autre.
+func _essai_habits(x: Machine) -> void:
+	var garde: bool = Jeu.reglages.tamanorme
+	var boites := {}
+	for neuf: bool in [true, false, true]:
+		Jeu.reglages.tamanorme = neuf
+		x.regle()
+		var seuls := x._habits.all(func(h: Dictionary) -> bool:
+			return h.support.get_children().filter(func(n: Node) -> bool: return n in h.noeuds.values() and n.visible) == [h.noeuds[neuf]])
+		verifie(seuls and x._habits.size() == 14, "%s : un seul modèle visible par pièce" % ("nouveau Tamanorme" if neuf else "ancien Tamanorme"))
+	for h in x._habits:
+		boites[h.nom] = [(h.noeuds[true].mesh as Mesh).get_aabb(), (h.noeuds[false].mesh as Mesh).get_aabb()]
+	var loin := boites.keys().filter(func(k: String) -> bool:
+		return boites[k][0].get_center().distance_to(boites[k][1].get_center()) > 0.45)
+	verifie(loin.is_empty(), "chaque pièce reste à sa place : les coups et les icônes visent juste %s" % [loin])
+	Jeu.reglages.tamanorme = garde
+	x.regle()
+
+
+## La machine immobile sous plusieurs angles, puis en morceaux, avec le nouveau modèle et l'ancien.
+func captures_tamanorme() -> void:
+	Engine.max_fps = 0
+	DirAccess.make_dir_recursive_absolute("/tmp/vues")
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(0)
+	await images(75)
+	var m := monde()
+	var x := m.machine
+	x.position = au_sol(0, -62)
+	x.active = true
+	x.set_physics_process(false)
+	principal.interface.visible = false
+	m.heros.position = au_sol(20, -40)
+	m.heros.set_physics_process(false)
+	var cam := Camera3D.new()
+	cam.fov = 42
+	m.add_child(cam)
+	cam.make_current()
+	for vue: Array in [["face", 0.5, 11.0, 2.6], ["profil", 1.5, 12.0, 2.4], ["dos", 2.6, 12.0, 4.0], ["morceaux", 0.6, 10.0, 3.2], ["noyau", 0.4, 4.6, 1.6]]:
+		x._cap = PI
+		x.rotation.y = PI
+		if vue[0] == "morceaux":
+			for c in ["cuve", "patte_d"]:
+				x._separe(x.partie(c)).position = x.position + Vector3(-4.2 if c == "cuve" else 3.6, 1.2, 1.5)
+			x._descelle(x.partie("queue"))
+		elif vue[0] == "noyau":
+			x._change(Machine.Etat.NOYAU)
+			x._caisse.visible = false
+			x._noyau.visible = true
+			for p in m.get_children():
+				if p is Piece:
+					p.visible = false
+		x._bulle.visible = false
+		cam.position = x.position + Vector3(sin(vue[1]) * vue[2], vue[3], cos(vue[1]) * vue[2])
+		cam.look_at(x.position + Vector3.UP * (0.8 if vue[0] == "noyau" else 1.9))
+		await images(40)
+		for neuf: bool in [true, false]:
+			Jeu.reglages.tamanorme = neuf
+			x.regle()
+			await photo("/tmp/vues/tama-%s-%s" % [vue[0], "apres" if neuf else "avant"])
+		Jeu.reglages.tamanorme = true
+		x.regle()
+	RenderingServer.render_loop_enabled = true
 
 
 func captures_machine() -> void:

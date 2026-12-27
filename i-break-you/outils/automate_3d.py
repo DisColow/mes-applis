@@ -106,7 +106,7 @@ P("bassin_boucle", "Boucle de ceinture", LAITON).plaque("xz", -230, -200, rc(0, 
 # ailes du bassin (origine : leur axe, d'avant en arrière)
 q = P("hanche_coque", "Aile du bassin", SLIP, "Elle monte et descend avec sa jambe : c'est elle qui fait rouler les hanches.")
 q.coque("xy", [(-62, ov(128-PX, 8, 46, 56)), (-20, ov(158-PX, 4, 88, 112)), (38, ov(168-PX, 0, 94, 182, e=2.6)), (84, ov(144-PX, 0, 64, 166, e=2.6))])
-q.boule((HX-PX, 0, 0), 98, "Le logement de la hanche.", True).plaque("xy", -70, 60, rc(20, 0, 60, 296), "Le passage du bras.", True)
+q.boule((HX-PX, 0, 0), 98, "Le logement de la hanche.", True).boule((-PX, 0, LZ), 104, "La place de la rotule du dos quand l'aile descend.", True).plaque("xy", -70, 60, rc(20, 0, 60, 296), "Le passage du bras.", True)
 q.cadre("hanche", (HX-PX, 0, 0), **AX).cadre("axe", (0, 0, 0), z=(0, 1, 0), x=(1, 0, 0)).cadre("verin", (FX-PX, *FB), **AX)
 P("hanche_fesse", "Fesse", SLIP, "Du rebond, pour l'arrière-train.").coque("xz", [(120, ov(140-PX, 12, 72, 68, 10)), (196, ov(140-PX, 14, 64, 58, 10)), (222, ov(140-PX, 16, 40, 34, 10))])
 q = P("hanche_bras", "Bras de l'aile", ACIER).tube("xz", -146, 146, (0, 0), 23, cotes=10)
