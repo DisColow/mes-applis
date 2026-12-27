@@ -89,7 +89,6 @@ func avance(dt: float) -> void:
 		charge.vitesse = Vector3.ZERO
 		return
 	_pris += dt
-	_porte(dt)
 	_montre_ou()
 
 
@@ -127,9 +126,9 @@ func _arrache() -> void:
 
 
 func _porte(dt: float) -> void:
-	var mains := h.position + Vector3.UP * (2.25 * Puissance.echelle(h.monde.niveau) + h._epaules * 0.6)
+	var mains := h.vue() + Vector3.UP * (2.25 * Puissance.echelle(h.monde.niveau) + h._epaules * 0.6)
 	var v := h.basis.inverse() * h.velocity
-	_tangue = _tangue.lerp(Vector2(v.x, v.z) * 0.006, minf(1.0, dt * 3.0))
+	_tangue = _tangue.lerp(Vector2(v.x, v.z) * 0.006, 1.0 - exp(-3.0 * dt))
 	var penche := Basis(Vector3(_tangue.y, 0, -_tangue.x).normalized(), -_tangue.length()) if _tangue.length() > 0.001 else Basis()
 	var tourne := penche * Basis(Vector3.UP, angle_difference(_cap0, h._cap))
 	var but := Transform3D(tourne, mains + tourne * Vector3.UP * _bas)
@@ -181,7 +180,9 @@ func jette() -> bool:
 	return true
 
 
-func pose() -> void:
+func pose(dt: float) -> void:
+	if tient():
+		_porte(dt)
 	if not occupe():
 		return
 	var tremble := 0.05 * sin(Time.get_ticks_msec() * 0.06)

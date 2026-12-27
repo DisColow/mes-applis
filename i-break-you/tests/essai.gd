@@ -20,6 +20,8 @@ extends Node
 ##   captures-montagne  refait ses images ;
 ##   demesure  vole, monte à 300 m, tombe en météorite, soulève un bâtiment et le jette ;
 ##   captures-demesure  refait leurs images ;
+##   regularite  vérifie que l'image avance sans à-coups en vol (avec --fixed-fps 90) ;
+##   mesure-vol  compte ce que l'écran dessine selon l'altitude (il faut un écran) ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
 ##   details   vérifie que les détails des maisons s'arrachent, tombent et restent dans le budget de débris ;
 ##   captures-maisons  photographie la rue du village et ses détails ;
@@ -40,6 +42,8 @@ extends Node
 ##   film-dialogue  joue la scène au rythme d'un lecteur, à filmer avec --write-movie ;
 ##   captures-machine  refait les images du combat ;
 
+signal fin_image  ## Tout est en place, juste avant le dessin.
+
 var principal: Node
 var mode := ""
 var minutes := 14
@@ -48,6 +52,7 @@ var _echecs := 0
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
+	process_priority = 1000
 	Jeu.reglages.merge({"son": false, "musique": false, "vibrations": false, "fps": false, "debris": 1, "ombres": true}, true)
 	Jeu.applique_musique()
 	Jeu.set_process(false)
@@ -86,6 +91,8 @@ func _ready() -> void:
 		"montagne": await montagne()
 		"captures-montagne": await captures_montagne()
 		"demesure": await demesure()
+		"regularite": await regularite()
+		"mesure-vol": await mesure_vol()
 		"captures-demesure": await captures_demesure()
 		"captures-panneaux": await captures_panneaux()
 		"details": await details()
@@ -98,6 +105,10 @@ func _ready() -> void:
 	print("ÉCHECS : %d" % _echecs)
 	get_tree().paused = false
 	get_tree().quit(1 if _echecs else 0)
+
+
+func _process(_dt: float) -> void:
+	fin_image.emit()
 
 
 func images(n: int) -> void:
@@ -1639,6 +1650,73 @@ func demesure() -> void:
 	verifie(cible.restants < cible.total * 0.4, "la maison visée est démolie (%d/%d)" % [cible.restants, cible.total])
 	await images(240)
 	verifie(m.destruction.morceaux.is_empty(), "rien ne reste en l'air")
+
+
+## Régularité de l'image en montée. À lancer avec --fixed-fps 90 : la physique reste à 60, comme quand
+## l'écran et elle se décalent sur un téléphone.
+func regularite() -> void:
+	principal.interface._lance(1)  # Sinon, c'est la caméra du menu qui filme.
+	await images(60)
+	principal.interface._touches = true
+	var m := monde()
+	var h := m.heros
+	var vu: Node3D = h._modele
+	_calme()
+	m.camera.lacet = 0.0
+	for essai: Array in [["montée", Vector2.ZERO, true], ["à plat", Vector2(0, -1), false], ["en virage", Vector2(0.8, -0.6), false]]:
+		await _pose_heros(Vector3(0, 0.1, 40), Vector3.FORWARD, 60)
+		await _decolle()
+		h.saut_tenu = essai[2]
+		h.entree = essai[1]
+		await images(80)
+		var pas: Array[float] = []
+		var ecran: Array[float] = []
+		var elan := Vector3.ZERO
+		var avant := vu.global_position
+		var cadre := m.camera.global_transform.affine_inverse() * vu.global_position
+		for i in 60:
+			await fin_image
+			var ici := vu.global_position
+			pas.append(ici.distance_to(avant))
+			avant = ici
+			var c := m.camera.global_transform.affine_inverse() * ici
+			if i > 0:  # Glisser doucement dans le cadre est normal ; ce qui se voit, c'est l'à-coup.
+				ecran.append((c - cadre).distance_to(elan))
+			elan = c - cadre
+			cadre = c
+		var moy: float = pas.reduce(func(a: float, b: float) -> float: return a + b) / pas.size()
+		print("  %s : pas moyen %.2f m, du plus court %.2f au plus long %.2f, à-coup dans le cadre %.3f m" % [essai[0], moy, pas.min(), pas.max(), ecran.max()])
+		verifie(moy > 0.2 and pas.min() > moy * 0.8 and pas.max() < moy * 1.2, "%s : il avance d'autant à chaque image" % essai[0])
+		verifie(ecran.max() < 0.05, "%s : il ne saute pas dans le cadre" % essai[0])
+		h.saut_tenu = false
+		h.entree = Vector2.ZERO
+
+
+func mesure_vol() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	principal.interface._touches = true
+	_calme()
+	await _pose_heros(Vector3(20, 0.1, -20), Vector3.FORWARD, 60)
+	await images(60)
+	await _decolle()
+	h.saut_tenu = false
+	for y: float in [3.0, 20.0, 50.0, 100.0, 200.0, 300.0]:
+		h.position = Vector3(20, y, 0)
+		h.velocity = Vector3.ZERO
+		m.camera.tangage = -0.45
+		await images(120)
+		RenderingServer.render_loop_enabled = true
+		await images(2)
+		await RenderingServer.frame_post_draw
+		print("  %3d m : %d dessins (%d visibles, %d ombres), %d k triangles" % [y, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			get_viewport().get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+			get_viewport().get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+		RenderingServer.render_loop_enabled = false
 
 
 func captures_demesure() -> void:

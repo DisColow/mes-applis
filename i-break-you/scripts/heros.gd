@@ -18,6 +18,8 @@ const ROULADE_REPOS := 1.5
 var monde: Monde
 var entree := Vector2.ZERO  ## Joystick, y négatif = vers l'avant de la caméra.
 var bouton_frappe := false
+var _depart := Vector3.ZERO
+var _decalage := Vector3.ZERO
 var veut_sauter := false
 var saut_tenu := false
 var acro := Acrobaties.new()
@@ -562,7 +564,16 @@ func _lance_piece() -> void:
 	Jeu.son("vent", 0.0, 0.7)
 
 
+## Où le dessiner : entre les deux derniers pas de physique. Sans ça, l'image saute dès que l'écran
+## et la physique se décalent, et ça se voit d'autant plus qu'il va vite.
+func vue() -> Vector3:
+	if _depart.distance_squared_to(position) > 64.0:  # Il vient d'être déplacé d'un coup.
+		return position
+	return _depart.lerp(position, clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0))
+
+
 func _physics_process(dt: float) -> void:
+	_depart = position
 	var n := monde.niveau
 	var cran := Puissance.cran(n)
 	monde.visee.suit()
@@ -1019,6 +1030,7 @@ func _plat(n: int) -> void:
 
 
 func _process(dt: float) -> void:
+	_modele.position -= _decalage
 	if _pouvoir != Pouvoirs.P.TOUPIE:
 		_modele.rotation.y = lerp_angle(_modele.rotation.y, _cap, minf(1.0, dt * 18.0))
 	var v := Vector2(velocity.x, velocity.z).length()
@@ -1100,7 +1112,7 @@ func _process(dt: float) -> void:
 	elif porte:
 		g = 2.95
 		d = 2.95
-		porte.suit(position + Vector3.UP * ((3.2 + _epaules) * Puissance.echelle(monde.niveau) + absf(s) * 0.12 * course), _modele.rotation.y)
+		porte.suit(vue() + Vector3.UP * ((3.2 + _epaules) * Puissance.echelle(monde.niveau) + absf(s) * 0.12 * course), _modele.rotation.y)
 	_prise.visible = _arrachage <= 0.0 and porte == null
 	_bras[0].rotation.x = g
 	_bras[1].rotation.x = d
@@ -1162,7 +1174,9 @@ func _process(dt: float) -> void:
 			_modele.position = Vector3.ZERO
 	acro.pose(dt)
 	grimpe.pose()
-	envol.pose()
-	fardeau.pose()
+	envol.pose(dt)
+	fardeau.pose(dt)
 	if planche.active:
 		planche.pose(dt)
+	_decalage = vue() - position
+	_modele.position += _decalage

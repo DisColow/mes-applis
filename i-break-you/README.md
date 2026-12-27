@@ -118,6 +118,9 @@ Trois pouvoirs réservés à la fin, pour que la montagne et le vol plané garde
 | 55 | **Soulever un bâtiment** | un bouton SOULEVER apparaît au pied d'un bâtiment. Il l'arrache entier, marche ou vole avec, et CASSER devient JETER : le cercle bleu montre où il va s'écraser |
 | 58 | **La météorite** | PIQUER à plus de 22 m : il tombe à 750 km/h, le manche corrige la trajectoire. Plus il part de haut, plus le cratère est grand, jusqu'à plus de 30 m de rayon et 7 m de fond, et le souffle couche les immeubles autour |
 
+En vol, il tourne en courbe et se penche dedans, la caméra l'accompagne, et il traverse les immeubles s'il va assez
+vite. Près des crêtes, il monte tout seul pour passer par-dessus.
+
 On survole toute l'île, montagnes comprises, mais on ne se pose que sur la carte. Le mont Bobo encaisse les
 météorites sans se creuser. Le bouton **Cataclysme** du menu donne tout, tout de suite.
 
@@ -572,6 +575,8 @@ godot --headless --path . --fixed-fps 60 -- montagne       # un robot de niveau 
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-montagne  # ses images
 godot --headless --path . --fixed-fps 60 -- demesure       # vol, météorite, bâtiments jetés
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-demesure  # leurs images
+godot --headless --path . --fixed-fps 90 -- regularite     # l'image avance sans à-coups en vol
+godot --path . --resolution 1280x720 --fixed-fps 60 -- mesure-vol         # ce que l'écran dessine selon l'altitude
 godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-explosifs # leurs images
 godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance

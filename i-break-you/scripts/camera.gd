@@ -14,6 +14,10 @@ var _chute: Morceau  ## Bâtiment qui bascule sur le héros : elle recule et pas
 var _spectacle := 0.0
 var _large := 0.0  ## Recul en plus : en vol, ou avec un immeuble sur les bras.
 var _dessus := 0.0
+var _ecart := Vector3.ZERO  ## En vol : son retard sur le héros.
+var _accroche := false
+var _tourne := 0.0
+var _roulis := 0.0
 var _vu_de := 0.0
 
 
@@ -59,7 +63,7 @@ func _suit_chute(dt: float) -> float:
 ## Plus il est haut, plus la brume recule : on voit toute l'île.
 func _voit_loin(y: float) -> void:
 	y = maxf(0.0, y - 20.0)
-	if absf(y - _vu_de) < 1.0:
+	if absf(y - _vu_de) < 0.01:
 		return
 	_vu_de = y
 	far = 420.0 + 5.0 * y
@@ -77,7 +81,7 @@ func _process(dt: float) -> void:
 		return
 	_sans_toucher += dt
 	# Revient doucement derrière lui quand il avance et que le doigt ne règle pas la vue.
-	if _sans_toucher > 1.2 and not h.planche.active and not monde.visee.active and h.entree.length() > 0.3 and h.entree.y < 0.35:
+	if _sans_toucher > 1.2 and not h.envol.vole and not h.planche.active and not monde.visee.active and h.entree.length() > 0.3 and h.entree.y < 0.35:
 		lacet -= h.entree.x * dt * 1.1
 	if h.grimpe.etat in [Grimpe.E.REBORD, Grimpe.E.PRISE] and _sans_toucher > 0.8:  # Face au mur : le manche vers le haut fait monter.
 		lacet = lerp_angle(lacet, atan2(h.grimpe.n.x, h.grimpe.n.z), minf(1.0, dt * 3.0))
@@ -88,11 +92,17 @@ func _process(dt: float) -> void:
 		envol = 9.0
 	elif h.envol.vole:
 		envol = 3.0 + 4.0 * h.envol.elan
+		var calme := smoothstep(0.4, 1.4, _sans_toucher)  # Elle accompagne le vol, sauf si le doigt règle la vue.
+		_tourne = lerpf(_tourne, h.entree.x * 1.5 * h.envol.elan * calme, 1.0 - exp(-4.0 * dt))
+		lacet -= _tourne * dt
+		var pente := clampf(h.velocity.y / 46.0, -1.0, 1.0)
+		if absf(pente) > 0.15:
+			tangage = lerpf(tangage, -0.28 + (0.3 if pente > 0.0 else 0.5) * pente, (1.0 - exp(-1.3 * dt)) * calme)
 	if h.fardeau.tient():
 		envol += h.fardeau.hauteur() * 1.0 + 4.0
 	_dessus = lerpf(_dessus, h.fardeau.hauteur() * 0.45, minf(1.0, dt * 2.5))  # Le bâtiment qu'il porte doit tenir dans l'image.
 	_large = lerpf(_large, envol, minf(1.0, dt * 2.5))
-	_voit_loin(h.position.y)
+	_voit_loin(h.vue().y)
 	var allure := 0.0
 	if h.planche.active:  # Elle suit l'élan, pas le nez : on voit où on dérape vraiment.
 		var v := Vector2(h.velocity.x, h.velocity.z)
@@ -110,7 +120,16 @@ func _process(dt: float) -> void:
 			lacet = lerp_angle(lacet, atan2(-d.x, -d.z) + epaule, minf(1.0, dt * 6.0 * clampf(l / 5.0, 0.3, 1.0)))
 		tangage = lerpf(tangage, -0.3, minf(1.0, dt * 3.0))
 	var e := Puissance.echelle(monde.niveau)
-	_cible = _cible.lerp(h.position + Vector3.UP * (1.9 * e + _dessus), minf(1.0, dt * (12.0 + 10.0 * allure + 14.0 * h.envol.elan + (30.0 if h.envol.meteore >= 0.0 else 0.0))))
+	var but := h.vue() + Vector3.UP * (1.9 * e + _dessus)
+	if h.envol.vole or h.envol.meteore >= 0.0:
+		# Accrochée à lui, avec un petit retard qui varie doucement : poursuivre un point aussi rapide ferait trembler l'image.
+		if not _accroche:
+			_ecart = _cible - but
+		_ecart = _ecart.lerp((-h.velocity * 0.05).limit_length(2.5), 1.0 - exp(-4.0 * dt))
+		_cible = but + _ecart
+	else:
+		_cible = _cible.lerp(but, 1.0 - exp(-(12.0 + 10.0 * allure) * dt))
+	_accroche = h.envol.vole or h.envol.meteore >= 0.0
 	var arriere := Basis.from_euler(Vector3(tangage, lacet, 0)) * Vector3(0, 0, 1)
 	var voulu := 6.4 + 0.62 * Puissance.cran(monde.niveau) + 1.6 * allure + _suit_chute(dt) + (2.5 if h.grimpe.accroche() else 0.0) + _large
 	var q := PhysicsRayQueryParameters3D.create(_cible, _cible + arriere * (voulu + 0.4), 1 | 2)
@@ -119,7 +138,8 @@ func _process(dt: float) -> void:
 		voulu = maxf(1.8, _cible.distance_to(r.position) - 0.4)
 	_recul = lerpf(_recul, voulu, minf(1.0, dt * (14.0 if voulu < _recul else 3.0)))
 	position = _cible + arriere * _recul
-	basis = Basis.from_euler(Vector3(tangage, lacet, 0))
+	_roulis = lerpf(_roulis, h.envol._vire * 0.1 if h.envol.vole else 0.0, 1.0 - exp(-5.0 * dt))
+	basis = Basis.from_euler(Vector3(tangage, lacet, _roulis))
 	_tremble = maxf(0.0, _tremble - dt * 1.9)
 	var a := _tremble * _tremble
 	h_offset = randf_range(-1, 1) * a * 0.55

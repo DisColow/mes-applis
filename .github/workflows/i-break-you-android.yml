@@ -73,6 +73,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- montagne
       - name: Vol, météorite et bâtiments jetés
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- demesure
+      - name: L'image avance sans à-coups en vol
+        run: timeout 300 godot --headless --path . --fixed-fps 90 -- regularite
       - name: Zones d'effet
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- zones
       - name: Un robot balaie l'armée géante

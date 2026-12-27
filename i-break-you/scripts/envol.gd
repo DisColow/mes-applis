@@ -3,11 +3,12 @@ extends RefCounted
 ## La démesure : voler pour de vrai, puis retomber comme une météorite.
 ## heros.gd appelle avance() à chaque pas ; vrai veut dire « je m'occupe du mouvement ».
 
-const APPUI := 0.16  ## SAUT tenu en l'air depuis ce temps-là : il décolle.
+const APPUI := 0.22  ## SAUT tenu en l'air depuis ce temps-là : il décolle.
 const PLAFOND := 320.0
 const LIBRE := 48.0  ## Au-dessus de toutes les crêtes : il survole le monde entier, décor compris.
 const LENT := 20.0
 const VITE := 52.0
+const MONTEE := 46.0
 const BANG := 42.0
 const CHUTE_MAX := 210.0
 const HAUTEUR_METEORE := 22.0  ## En dessous, ce n'est qu'un plongeon.
@@ -19,7 +20,10 @@ var meteore := -1.0  ## Temps de chute, -1 sinon.
 var haut := 0.0  ## D'où la météorite est partie, au-dessus du sol.
 var elan := 0.0  ## De 0 à 1 : il accélère tant qu'il file.
 var _tenu := 0.0
-var _grimpe := 0.0
+var _vire := 0.0  ## Virage en cours, de -1 à 1 : il se penche dedans.
+var _pose := 0.0  ## De 0 (debout) à 1 (en vol) : la posture se fond au lieu de sauter.
+var _incl := 0.0
+var _bat := 0.0
 var _bang := false
 var _t := 0.0
 var _feu: MeshInstance3D
@@ -30,7 +34,6 @@ func arrete() -> void:
 	vole = false
 	descend = false
 	elan = 0.0
-	_grimpe = 0.0
 	if meteore >= 0.0:
 		meteore = -1.0
 		_eteint()
@@ -61,7 +64,7 @@ func avance(dt: float, libre: bool) -> bool:
 		arrete()
 		return false
 	if not vole:
-		if h.is_on_floor() or _tenu < APPUI or h.velocity.y > 8.0 or h.porte or h._bouscule > 0.0 or not h.acro.sait(Acrobaties.A.VOL):
+		if h.is_on_floor() or _tenu < APPUI or h.porte or h._bouscule > 0.0 or not h.acro.sait(Acrobaties.A.VOL):
 			return false
 		vole = true
 		h.acro.arrete()
@@ -77,33 +80,74 @@ func _vole(dt: float) -> void:
 	if h.entree.length() > 0.12:
 		d = Vector3(h.entree.x, 0, h.entree.y).limit_length(1.0).rotated(Vector3.UP, h.monde.camera.lacet)
 	var lourd := 0.7 if h.fardeau.tient() else 1.0
-	elan = move_toward(elan, d.length() if d.length() > 0.6 else 0.0, dt * (0.5 if d.length() > 0.6 else 1.6))
-	var vit := d * lerpf(LENT, VITE, smoothstep(0.0, 1.0, elan)) * lourd
-	var plat := Vector3(h.velocity.x, 0, h.velocity.z).move_toward(vit, dt * (55.0 if d != Vector3.ZERO else 38.0))
+	var pousse := d.length()
+	elan = move_toward(elan, smoothstep(0.5, 0.95, pousse), dt * (0.55 if pousse > 0.5 else 1.1))
+	var plat := Vector3(h.velocity.x, 0, h.velocity.z)
+	var allure := plat.length()
+	var but := pousse * lerpf(LENT, VITE, smoothstep(0.0, 1.0, elan)) * lourd
+	if pousse > 0.0 and allure > 6.0 and plat.dot(d) > -0.5 * allure * pousse:
+		# Il tourne en courbe : la direction pivote, la vitesse reste.
+		var de := atan2(-plat.x, -plat.z)
+		var ecart := angle_difference(de, atan2(-d.x, -d.z))
+		var tour := lerpf(6.0, 2.6, clampf(allure / VITE, 0.0, 1.0))
+		var cap := de + clampf(ecart * (1.0 - exp(-5.0 * dt)), -tour * dt, tour * dt)
+		allure = lerpf(allure, but, 1.0 - exp(-2.6 * dt))
+		plat = Vector3(-sin(cap), 0, -cos(cap)) * allure
+	else:
+		plat = plat.lerp(d.normalized() * but, 1.0 - exp(-(3.2 if pousse > 0.0 else 2.4) * dt))
 	var vers := 0.0
 	if h.saut_tenu:
-		vers = 1.0
+		vers = MONTEE * lourd
 	elif descend:
-		vers = -1.0
-	_grimpe = move_toward(_grimpe, vers, dt * (0.6 if vers != 0.0 and signf(vers) == signf(_grimpe) else 3.0))
-	var y := (18.0 * signf(vers) + 30.0 * _grimpe) * lourd if vers != 0.0 else 0.6 * sin(_t * 2.4)
-	if h.position.y > PLAFOND and y > 0.0:
-		y = 0.0
-	if h.position.y < 14.0:
-		y = maxf(y, -16.0)
-	h.velocity = Vector3(plat.x, move_toward(h.velocity.y, y, dt * 90.0), plat.z)
-	if d != Vector3.ZERO:
-		h._cap = lerp_angle(h._cap, atan2(-d.x, -d.z), minf(1.0, dt * 7.0))
-	var allure := plat.length()
+		vers = -MONTEE * lourd
+	else:
+		vers = 0.6 * sin(_t * 2.4)
+	# Aux deux bouts, il ralentit au lieu de buter.
+	vers = minf(vers, maxf(0.0, (PLAFOND - h.position.y) * 2.0))
+	if vers < -1.0:
+		var fond := h.monde.sol_sous(h.position)
+		if h.position.y >= LIBRE and h.monde.jouable(h.position).distance_to(h.position) > 0.05:
+			fond = LIBRE
+			vers = maxf(vers, -(h.position.y - fond) * 2.5)
+			if pousse == 0.0:  # Il veut se poser, mais dessous ce n'est que du décor : il glisse vers la carte.
+				plat = plat.lerp((h.monde.jouable(h.position) - h.position).normalized() * 18.0, 1.0 - exp(-3.0 * dt))
+		else:
+			vers = maxf(vers, -4.0 - maxf(0.0, h.position.y - fond) * 1.8)
+	if h.position.y < LIBRE + 2.0 and allure > 12.0:  # Une crête arrive : il passe par-dessus tout seul.
+		var loin := h.position + plat * 0.9
+		if h.monde.jouable(loin).distance_to(loin) > 0.5:
+			vers = maxf(vers, 46.0)
+	h.velocity = Vector3(plat.x, lerpf(h.velocity.y, vers, 1.0 - exp(-(2.4 if absf(vers) > 1.0 else 3.4) * dt)), plat.z)
+	var avant_cap := h._cap
+	if pousse > 0.0 and allure > 1.0:
+		h._cap = lerp_angle(h._cap, atan2(-plat.x, -plat.z), 1.0 - exp(-9.0 * dt))
+	_vire = lerpf(_vire, clampf(angle_difference(avant_cap, h._cap) / dt * 0.4, -1.0, 1.0) * clampf(allure / 25.0, 0.0, 1.0), 1.0 - exp(-6.0 * dt))
+	_perce()
 	if allure > BANG and not _bang:  # Le mur du son, en slip.
 		_bang = true
 		h.monde.destruction.texte(h.position + Vector3.UP * 3.0, "BANG !", Color(0.75, 0.95, 1.0), 2.2)
 		anneau(h.position + Vector3.UP, h.velocity.normalized(), 9.0, 0.45, Color(0.9, 0.97, 1.0, 0.6))
 		Jeu.son("boum", 0.0, 1.5)
 		Jeu.vibre(70)
-		h.monde.camera.secoue(0.5)
 	elif allure < BANG - 10.0:
 		_bang = false
+
+
+## Lancé, il traverse les immeubles au lieu de s'arrêter net dessus.
+func _perce() -> void:
+	var v := h.velocity.length()
+	if v < 16.0 or h.fardeau.tient():
+		return
+	var d := h.velocity / v
+	var devant := h.position + Vector3.UP * 0.9 + d * (1.4 + v * 0.05)
+	for b in h.monde.batiments:
+		if b.restants == 0 or not b.boite_englobante().has_point(devant):
+			continue
+		for cote: float in [0.0, 0.9, -0.9]:
+			var i := b.bloc_a(devant + d.cross(Vector3.UP) * cote)
+			if i >= 0 and h.force(h.monde.niveau) >= int(Puissance.FORCES[b.mats[i]]):
+				h.acro._perce(b, devant, d)
+				return
 
 
 ## Après le déplacement : il se pose dès qu'il touche le sol.
@@ -113,7 +157,7 @@ func fin_du_pas() -> void:
 		if h.is_on_floor() or h.position.y < bas:
 			h.position.y = maxf(h.position.y, bas)
 			_impact()
-	elif vole and h.is_on_floor() and not h.saut_tenu:
+	elif vole and h.is_on_floor() and not h.saut_tenu and (descend or Vector2(h.velocity.x, h.velocity.z).length() < 14.0):
 		vole = false
 		descend = false
 		h._tassement = 0.35
@@ -269,45 +313,57 @@ func anneau(ici: Vector3, axe: Vector3, r: float, duree: float, coul: Color) -> 
 	tw.chain().tween_callback(n.queue_free)
 
 
-func pose() -> void:
-	if not vole and meteore < 0.0:
+func pose(dt: float) -> void:
+	_pose = move_toward(_pose, 1.0 if vole or meteore >= 0.0 else 0.0, dt * (4.5 if vole else 6.0))
+	if _pose <= 0.0:
 		h._cape.rotation.x = 0.0
+		_incl = clampf(-wrapf(h._modele.rotation.x, -PI, PI), 0.0, PI)  # Il repart de sa posture du moment.
+		_vire = 0.0
 		return
 	var m := h._modele
 	var t := Time.get_ticks_msec() * 0.001
 	var js := h._jambes
 	var bs := h._bras
-	h._corps.rotation = Vector3.ZERO
-	h._corps.position.y = h._hanche
+	var k := smoothstep(0.0, 1.0, _pose)
+	h._corps.rotation = h._corps.rotation.lerp(Vector3.ZERO, k)
+	h._corps.position.y = lerpf(h._corps.position.y, h._hanche, k)
 	if meteore >= 0.0:
 		# Les deux poings devant, la tête en bas.
-		var k := smoothstep(0.1, 0.35, meteore)
-		m.rotation.x = -PI * 0.97 * k
-		m.position = Vector3.UP * (1.9 * m.scale.y * k)
-		m.rotation.z = 0.0
+		_incl = lerpf(_incl, PI * 0.97, 1.0 - exp(-14.0 * dt))
+		_couche(m, 0.0, k)
 		for i in 2:
-			bs[i].rotation = Vector3(3.05, 0, 0.12 if i == 0 else -0.12)
+			bs[i].rotation = bs[i].rotation.lerp(Vector3(3.05, 0, 0.12 if i == 0 else -0.12), k)
 			js[i].rotation.x = 0.1 * sin(t * 30.0 + i * PI)
 		h._cape.rotation.x = 0.4 + 0.2 * sin(t * 40.0)
+		_feu.position = h.vue() - h.position
 		_feu.scale = Vector3(1.0 + 0.12 * sin(t * 37.0), clampf((meteore - 0.35) * 3.0, 0.1, 1.5) * (1.0 + 0.1 * sin(t * 51.0)), 1.0 + 0.12 * cos(t * 33.0))
 		return
 	var v := Vector2(h.velocity.x, h.velocity.z).length()
-	var file := clampf(v / 34.0, 0.0, 1.0)
-	m.rotation.x = -1.4 * file
-	m.position = Vector3.UP * 0.7 * file
-	var virage := 0.0
-	if h.entree.length() > 0.12:
-		var d := Vector3(h.entree.x, 0, h.entree.y).rotated(Vector3.UP, h.monde.camera.lacet)
-		virage = clampf(angle_difference(h._cap, atan2(-d.x, -d.z)), -1.0, 1.0)
-	m.rotation.z = lerpf(m.rotation.z, virage * 0.8, 0.5)
-	if h.fardeau.tient():
-		m.rotation.x = -0.35 * file
-		bs[0].rotation = Vector3(2.95, 0, 0)
-		bs[1].rotation = Vector3(2.95, 0, 0)
-	else:  # Un poing en avant, l'autre sur la hanche ; à l'arrêt, les deux.
-		bs[0].rotation = Vector3(lerpf(-0.35, 0.1, file), 0, lerpf(-0.75, -0.3, file))
-		bs[1].rotation = Vector3(lerpf(-0.35, 3.0, file), 0, lerpf(0.75, 0.0, file))
-		h._prise.rotation.x = lerpf(h._prise.rotation.x, 0.1, file)
-	js[0].rotation.x = -0.1 + 0.1 * sin(t * 5.0)
-	js[1].rotation.x = 0.35 * (1.0 - file) - 0.1 + 0.1 * sin(t * 5.0 + 2.0)
-	h._cape.rotation.x = (0.12 + 0.1 * file) * sin(t * (6.0 + 22.0 * file)) + 0.15
+	var y := h.velocity.y
+	# Le corps s'aligne sur la trajectoire : debout quand il monte droit, à plat quand il file, piqué quand il plonge.
+	var file := clampf(v / 30.0, 0.0, 1.0)
+	var file3 := clampf(Vector2(v, maxf(y, 0.0)).length() / 30.0, 0.0, 1.0)
+	var vers := atan2(v, y) if v > 0.5 and y > 0.0 else file * (PI / 2 + atan2(-y, maxf(v, 8.0)))
+	vers = clampf(vers * file3, 0.0, 2.3) if not h.fardeau.tient() else 0.35 * file
+	_incl = lerpf(_incl, vers if vole else 0.0, 1.0 - exp(-7.0 * dt))
+	_couche(m, _vire * 0.9, k)
+	var b0 := Vector3(2.95, 0, 0)
+	var b1 := Vector3(2.95, 0, 0)
+	if not h.fardeau.tient():  # Un poing en avant, l'autre sur la hanche ; à l'arrêt, les deux.
+		b0 = Vector3(lerpf(-0.35, 0.1, file3), 0, lerpf(-0.75, -0.3, file3))
+		b1 = Vector3(lerpf(-0.35, 3.0, file3), 0, lerpf(0.75, 0.0, file3))
+		h._prise.rotation.x = lerpf(h._prise.rotation.x, 0.1, file3 * k)
+	bs[0].rotation = bs[0].rotation.lerp(b0, k)
+	bs[1].rotation = bs[1].rotation.lerp(b1, k)
+	js[0].rotation.x = lerpf(js[0].rotation.x, -0.1 + 0.1 * sin(t * 5.0), k)
+	js[1].rotation.x = lerpf(js[1].rotation.x, 0.35 * (1.0 - file3) - 0.1 + 0.1 * sin(t * 5.0 + 2.0), k)
+	_bat += dt * (6.0 + 22.0 * file3)
+	h._cape.rotation.x = ((0.12 + 0.1 * file3) * sin(_bat) + 0.15) * k
+
+
+## Bascule autour du ventre, pas des pieds : le corps ne se balance pas quand il se couche.
+func _couche(m: Node3D, roulis: float, k: float) -> void:
+	var milieu := 0.95 * m.scale.y
+	m.rotation.x = -_incl
+	m.rotation.z = roulis * k
+	m.position = Vector3.UP * milieu - Basis.from_euler(m.rotation) * Vector3.UP * milieu

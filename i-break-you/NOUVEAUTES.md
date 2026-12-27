@@ -1,3 +1,5 @@
+**Le vol est fluide** : le héros ne tremble plus quand il monte ou qu'il file. L'image avance maintenant d'autant à chaque affichage, à pied et sur la planche aussi. Il prend ses virages en courbe et se penche dedans, son corps s'aligne sur sa trajectoire, et la caméra l'accompagne. Lancé, il traverse les immeubles au lieu de s'arrêter net dessus, et passe tout seul par-dessus les crêtes.
+
 **La démesure**, dans les dix nouveaux niveaux (60 au lieu de 50) :
 - **Voler pour de vrai** (52) : garder SAUT appuyé en l'air pour décoller et monter jusqu'à 320 m, manche pour filer, DESCENDRE pour se poser.
 - **Soulever un bâtiment entier et le jeter** (55) : bouton SOULEVER à son pied, puis JETER. On peut voler avec.
