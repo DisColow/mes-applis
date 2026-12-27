@@ -1,3 +1,5 @@
+**L'automate devient le héros définitif** : l'ancien corps, ses animations et le réglage « Héros mécanique » sont retirés du jeu.
+
 **Seul le sprint casse le décor.** Courir ne casse plus rien, même avec la tête dure. En SPRINT, une **aura** apparaît devant le héros : bleue, elle emporte caisses, clôtures et lampadaires ; dorée, à partir de la tête dure (niveau 26), elle perce aussi les murs.
 
 **La course murale est retirée.** Le double saut, le vol plané, le plongeon et la tête dure restent.
@@ -6,7 +8,7 @@
 
 **Un nouveau Tamanorme, à l'essai** : le tamanoir-aspirateur est entièrement redessiné, avec une trompe en soufflet, des yeux fatigués, des griffes montées sur vérins, une cuve à colis avec son manomètre et une queue-plumeau bien plus touffue. Le combat ne change pas : mêmes pièces à arracher, même verrouillage par icônes. L'ancien revient avec **Réglages > Nouveau Tamanorme**, même en plein combat.
 
-**Un héros mécanique, à l'essai** : Ibrek devient un automate articulé, avec des coudes, des genoux, des vérins, une mâchoire de casse-noix, une cape qui flotte et une clé dans le dos. Toutes ses animations sont refaites : il court en posant vraiment les pieds, arme ses coups avec tout le corps, porte sa masse sur l'épaule, s'accroche à deux mains, pédale dans le vide. Trop longtemps immobile, son ressort se détend. L'ancien héros revient avec **Réglages > Héros mécanique**, même en pleine partie.
+**Un héros mécanique** : Ibrek devient un automate articulé, avec des coudes, des genoux, des vérins, une mâchoire de casse-noix, une cape qui flotte et une clé dans le dos. Toutes ses animations sont refaites : il court en posant vraiment les pieds, arme ses coups avec tout le corps, porte sa masse sur l'épaule, s'accroche à deux mains, pédale dans le vide. Trop longtemps immobile, son ressort se détend.
 
 **Des figurines à la place des personnages** (essai) : les employés de NORMA deviennent des figurines sur socle, avec casque de chantier, moustache réglementaire et formulaire 12-B. Elles avancent en sautillant, se balancent quand on les bouscule et tombent d'un bloc. L'armée géante aussi. Pour comparer avec les anciens personnages : **Réglages > Figurines**, même en pleine partie.
 

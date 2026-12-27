@@ -114,15 +114,7 @@ func _perce(b: Batiment, p: Vector3, d: Vector3) -> void:
 
 func pose(_dt: float) -> void:
 	var m := h._modele
-	var t := Time.get_ticks_msec() * 0.001
-	h._tete.scale = Vector3.ONE
-	if plane:  # À plat ventre, bras tendus, les joues qui battent.
-		h._bras[0].rotation = Vector3(0.1, 0, -1.6 + 0.12 * sin(t * 9.0))
-		h._bras[1].rotation = Vector3(0.1, 0, 1.6 + 0.12 * sin(t * 9.0 + 1.0))
-		h._prise.rotation.x = 0.0
-		h._jambes[0].rotation.x = -0.25 + 0.3 * sin(t * 11.0)
-		h._jambes[1].rotation.x = -0.25 - 0.3 * sin(t * 11.0)
-		h._tete.scale = Vector3(1.12 + 0.13 * sin(t * 47.0), 1.0 + 0.05 * sin(t * 39.0), 1.0)
+	if plane:  # À plat ventre, il se penche dans les virages.
 		var virage := 0.0
 		if h.entree.length() > 0.12:
 			virage = clampf(angle_difference(h._cap, atan2(-_direction().x, -_direction().z)), -1.0, 1.0)
@@ -132,8 +124,6 @@ func pose(_dt: float) -> void:
 		var milieu := 0.95 * m.scale.y
 		m.rotation = Vector3(-TAU * k, h._cap, 0)
 		m.position = Vector3.UP * milieu - Basis.from_euler(m.rotation) * Vector3.UP * milieu
-		for j in h._jambes:
-			j.rotation.x = 1.5 * sin(k * PI)
 		if _salto > 0.94:
 			m.rotation.x = 0.0
 			m.position = Vector3.ZERO

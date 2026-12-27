@@ -183,11 +183,3 @@ func jette() -> bool:
 func pose(dt: float) -> void:
 	if tient():
 		_porte(dt)
-	if not occupe():
-		return
-	var tremble := 0.05 * sin(Time.get_ticks_msec() * 0.06)
-	h._prise.visible = false
-	for k in 2:
-		h._bras[k].rotation = Vector3((1.5 if _effort >= 0.0 else 2.95) + tremble, 0, 0)
-	if _effort >= 0.0:
-		h._corps.rotation.x = 0.35 + tremble

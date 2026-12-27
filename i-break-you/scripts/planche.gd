@@ -480,18 +480,6 @@ func pose(dt: float) -> void:
 		_vrille = lerpf(_vrille, 0.0, minf(1.0, dt * 9.0))
 	mo.rotation = Vector3(_tangage, h._cap + _vrille, _penche + sin(h._etourdi * 14.0) * 0.2 * minf(1.0, h._etourdi))
 	mo.position.y = sin(Time.get_ticks_msec() * 0.004) * 0.05
-	# De profil, genoux pliés, les bras partout : il n'a jamais pris de cours.
-	var c := h._corps
-	c.position.y = h._hanche - 0.13 - 0.22 * _tasse
-	c.rotation = Vector3(-0.12 - 0.006 * allure, -0.75 if h._frappe < 0.0 else c.rotation.y, -_penche * 0.5)
-	h._jambes[0].position = Vector3(-0.1, h._hanche - 0.05, -0.2 - h._ecart_jambe())
-	h._jambes[1].position = Vector3(0.1, h._hanche - 0.05, 0.2 + h._ecart_jambe())
-	h._jambes[0].rotation = Vector3(0.35, -0.8, 0)
-	h._jambes[1].rotation = Vector3(-0.35, -0.8, 0)
-	if h._frappe < 0.0 and h.charge <= 0.0:
-		var bat := sin(Time.get_ticks_msec() * (0.03 if en_air > 0.3 else 0.006)) * (0.5 if en_air > 0.3 else 0.12)
-		h._bras[0].rotation = Vector3(0.3, 0, -1.25 + bat - _penche)
-		h._bras[1].rotation = Vector3(1.0 if h._prise.get_child_count() else 0.3, 0, 0.5 if h._prise.get_child_count() else 1.25 - bat - _penche)
 	_lueur.albedo_color = _lueur.albedo_color.lerp(Color(1.0, 0.62, 0.25) if pousse else Color(0.45, 0.9, 1.0), minf(1.0, dt * 10.0))
 	var jet := 0.15 + 0.02 * minf(allure, 30.0) + (0.6 if pousse else 0.0)
 	for f in _flammes:  # Il tremble un peu, sinon on dirait du plastique.

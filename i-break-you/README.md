@@ -310,13 +310,13 @@ qui balaie à plat. Ce qui dépasse n'est pas touché : les attaques au corps du
 | **Jusqu'au toit** | |
 | ![Hauteur](docs/zone-hauteur.png) | |
 
-### Le héros mécanique (essai)
+### Le héros mécanique
 
 Ibrek est aussi un automate de 67 pièces dessinées dans 3D Builds : os en acier, rotules en laiton, vérins aux
 coudes et aux genoux, mâchoire de casse-noix, cape en pans articulés et une clé de remontoir dans le dos.
 Ses mains et ses pieds visent un point, les coudes et les genoux suivent : un pied posé ne glisse pas. La clé se
 remonte quand il charge un coup et se détend quand il cogne ; laissé tranquille, il finit par piquer du nez
-avant de se remonter tout seul. Le réglage **Héros mécanique** permet de revenir à l'ancien pour comparer.
+avant de se remonter tout seul.
 
 Son bassin est articulé : une aile par jambe, qui monte et descend sur son propre axe, un dos qui plie en deux
 endroits et un vérin sur chaque flanc. C'est lui qui mène les gestes : il se porte au-dessus du pied posé, part avant
