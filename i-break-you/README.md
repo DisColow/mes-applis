@@ -289,7 +289,7 @@ avancer, reculent d'un cran quand elles tirent, se balancent quand on les bouscu
 
 ![Une mamie du village](docs/mamie.png)
 
-C'est un essai : **Réglages > Figurines** rend les anciens personnages, même en pleine partie.
+Pour comparer : **Réglages > Figurines** rend les anciens personnages, même en pleine partie.
 
 ### La roulade
 

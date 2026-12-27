@@ -22,7 +22,7 @@ func sait(a: int) -> bool:
 
 
 func par_envol() -> int:
-	return 2 if h.competences.sait(Competences.S.TRIPLE) else 1
+	return int(h.competences.vaut(Competences.S.TRIPLE))
 
 
 func arrete() -> void:
@@ -46,7 +46,7 @@ func saute() -> void:
 		if d != Vector3.ZERO:
 			var v := maxf(Vector2(h.velocity.x, h.velocity.z).length(), 7.0)
 			h.velocity = Vector3(d.x * v, 0, d.z * v)
-		h.velocity.y = h.elan_saut()
+		h.velocity.y = h.elan_saut() * h.competences.vaut(Competences.S.DOUBLE)
 	else:
 		return
 	_salto = 0.0
@@ -82,10 +82,15 @@ func _plane(dt: float, occupe: bool) -> void:
 	if d != Vector3.ZERO:
 		var vers := atan2(-d.x, -d.z)
 		h._cap = rotate_toward(h._cap, vers, dt * 2.6)
-	_vol = _vol.move_toward(h.avant() * (19.0 if fusee else 13.0), dt * 30.0)
+	_vol = _vol.move_toward(h.avant() * (19.0 if fusee else 13.0) * h.competences.vaut(Competences.S.PLANE), dt * 30.0)
 	h.velocity.x = _vol.x
 	h.velocity.z = _vol.z
-	h.velocity.y = move_toward(h.velocity.y, -1.7 if fusee else -2.3, dt * 60.0)
+	h.velocity.y = move_toward(h.velocity.y, -1.7 * h.competences.vaut(Competences.S.FUSEE) if fusee else -2.3, dt * 60.0)
+
+
+## Sprint au dernier rang : aucun bâtiment ne l'arrête.
+func fend_tout() -> bool:
+	return h.competences.au_max(Competences.S.FULGURANT)
 
 
 ## En sprint, il ouvre un trou dans le mur juste avant de le toucher (voir Aura).
@@ -94,15 +99,16 @@ func enfonce(d: Vector3, vite: float) -> void:
 	for b in h.monde.batiments:
 		if b.restants == 0 or not b.boite_englobante().has_point(devant):
 			continue
+		var bonus := int(h.competences.vaut(Competences.S.TETE, 0.0))  # Une matière de plus que sa puissance.
 		for cote: float in [0.0, 0.6, -0.6]:  # Les épaules aussi : une porte est trop étroite pour lui.
 			var i := b.bloc_a(devant + d.cross(Vector3.UP) * cote)
-			if i >= 0 and h.force(h.monde.niveau) >= int(Puissance.FORCES[b.mats[i]]):
+			if i >= 0 and (fend_tout() or h.force(h.monde.niveau) >= int(Puissance.FORCES[maxi(0, b.mats[i] - bonus)])):
 				_perce(b, devant, d)
 				return
 
 
 func _perce(b: Batiment, p: Vector3, d: Vector3) -> void:
-	b.frappe(p + Vector3.UP * 0.6, 1.5, 999.0, d * 14.0)
+	b.frappe(p + Vector3.UP * 0.6, 3.0 if h.competences.au_max(Competences.S.TETE) else (2.1 if fend_tout() else 1.5), 9999.0, d * 14.0)
 	h.monde.destruction.poussiere(p, 1.6, Color(0.9, 0.85, 0.78))
 	h.monde.secousse(p, 0.35)
 	Jeu.son("baffe", -1.0, 0.7)

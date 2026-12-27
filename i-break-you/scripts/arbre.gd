@@ -104,7 +104,8 @@ func _pastille(s: int) -> void:
 	var p := place(s)
 	var coul: Color = Competences.COULEURS[n.b]
 	var su := c.sait(s)
-	var libre := not su and c.manque(s) == ""
+	var rang := c.rang(s)
+	var libre := c.manque(s) == ""
 	var ferme: bool = not su and c.h.monde.niveau < int(n.niv)
 	var ne := _t - float(_nees.get(s, -9.0))
 	var r := RAYON + (2.5 * sin(_t * 5.0) if libre else 0.0) + (4.0 if s == choix else 0.0)
@@ -123,14 +124,19 @@ func _pastille(s: int) -> void:
 		for i in range(0, l.size(), 2):
 			pts.append(p + Vector2(l[i], l[i + 1]) * 1.65)
 		draw_polyline(pts, encre, 4.5, true)
-	if not su:  # Le prix, ou le niveau à atteindre.
-		var o := p + Vector2(24, 22)
-		if ferme:
-			_ecrit(p + Vector2(0, RAYON + 5), "niv. %d" % n.niv, 17, Color.WHITE, police, 6)
-			return
+	if ferme:
+		_ecrit(p + Vector2(0, RAYON + 5), "niv. %d" % n.niv, 17, Color.WHITE, police, 6)
+		return
+	var o := p + Vector2(24, 22)
+	if not su or libre:  # Le prix du prochain rang.
 		draw_circle(o, 14, ENCRE, true, -1, true)
 		draw_circle(o, 11, Color(1.0, 0.8, 0.2) if libre else GRIS, true, -1, true)
-		_ecrit(o + Vector2(0, 6), str(n.prix), 18, ENCRE, police)
+		_ecrit(o + Vector2(0, 6), str(Competences.prix(s, rang + 1)), 18, ENCRE, police)
+	if su:  # Un point par rang, sur le haut de la pastille.
+		for k in Competences.RANGS:
+			var q := p + Vector2(0, -r - 2).rotated((k - 1) * 0.5)
+			draw_circle(q, 8, ENCRE, true, -1, true)
+			draw_circle(q, 5, Color(1.0, 0.8, 0.2) if k < rang else GRIS, true, -1, true)
 	var nom := p + Vector2(0, RAYON + 20)
 	draw_string_outline(police, nom - Vector2(police.get_string_size(n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2, 0), n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 7, Color(1.0, 0.95, 0.87))
 	_ecrit(nom, n.nom, 15, ENCRE, police)

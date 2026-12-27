@@ -78,7 +78,7 @@ func avance(dt: float) -> void:
 			h.monde.destruction.poussiere(_cible.position + Vector3(cos(a), 0.1, sin(a)) * _cible.taille.x * 0.9, 1.8, Color(0.85, 0.76, 0.62))
 		if h.sieste > 0.0 or _cible.restants < BLOCS_MIN:
 			_effort = -1.0
-		elif _effort > EFFORT:
+		elif _effort > EFFORT * h.competences.vaut(Competences.S.COLOSSE):
 			_effort = -1.0
 			_arrache()
 	if not tient():
@@ -137,7 +137,7 @@ func _porte(dt: float) -> void:
 
 
 func _elan() -> Vector3:
-	return h.avant() * LANCER * (1.4 if h.competences.sait(Competences.S.DEMENAGEUR) else 1.0) + Vector3(h.velocity.x, 0, h.velocity.z) * 0.6 + Vector3.UP * 7.0
+	return h.avant() * LANCER * h.competences.vaut(Competences.S.DEMENAGEUR) + Vector3(h.velocity.x, 0, h.velocity.z) * 0.6 + Vector3.UP * 7.0
 
 
 ## Le cercle bleu dit où il va s'écraser.

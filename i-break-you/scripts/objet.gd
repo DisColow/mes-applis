@@ -220,6 +220,7 @@ func encaisse(degats: float, impulsion: Vector3, monde: Monde) -> bool:
 			return true
 		_parti = true
 		monde.gagne_xp(xp)
+		monde.butin.decor(self)
 		if fragile:
 			_abime(99, impulsion, monde)
 			for k in 2 if modele else 6:

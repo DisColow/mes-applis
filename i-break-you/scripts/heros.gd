@@ -8,6 +8,7 @@ const HANCHE := 0.55
 const DEMI_FAUCHE := 1.25  ## Demi-ouverture du coup horizontal, en radians.
 const MASQUE := 1 | 2 | 128 | 256 | Structure.COUCHE  ## 128 : la machine, 256 : les abris.
 const SPRINT := 1.75  ## Fois plus vite au sol.
+const SOUFFLE := 6.0  ## Secondes de sprint, au départ.
 const ROULADE := 0.55  ## Durée, en secondes.
 const ROULADE_ABRI := 0.42  ## Pendant ce temps-là, rien ne le touche ; la fin de la roulade est vulnérable.
 const ROULADE_REPOS := 1.5
@@ -18,6 +19,9 @@ var bouton_frappe := false
 var turbo := false  ## Sprint au sol, turbo en vol : le même bouton, qui reste enclenché.
 var sprint := 0.0  ## De 0 à 1 : il ne passe pas à fond d'un coup.
 var _repos_turbo := 0.0
+var endurance := 1.0  ## De 0 à 1. Le sprint la vide ; en vol, le turbo ne coûte rien.
+var essouffle := false  ## À sec : il doit reprendre son souffle avant de resprinter.
+var _souffle := 0.0  ## Temps depuis la dernière foulée de sprint.
 var _depart := Vector3.ZERO
 var _decalage := Vector3.ZERO
 var veut_sauter := false
@@ -286,11 +290,12 @@ func elan_saut() -> float:
 func plongeon() -> float:
 	if not acro.sait(Acrobaties.A.PLONGEON):
 		return 1.0
-	return clampf(1.0 + (_depart_chute - monde.sol_sous(position) - 3.5) / 6.0, 1.0, 3.0)
+	var vaut := competences.vaut(Competences.S.PLONGEON)
+	return clampf(1.0 + (_depart_chute - monde.sol_sous(position) - 3.5) / 6.0 * vaut, 1.0, 1.0 + 2.0 * vaut)
 
 
 func repos_roulade() -> float:
-	return ROULADE_REPOS / carrure.cadence() * (0.5 if competences.sait(Competences.S.ECLAIR) else 1.0)
+	return ROULADE_REPOS / carrure.cadence() * competences.vaut(Competences.S.ECLAIR)
 
 
 ## Esquive : il part en boule dans la direction du manche, ou droit devant lui.
@@ -447,6 +452,9 @@ func _lance_piece() -> void:
 
 ## Bouton SPRINT / TURBO. Se coupe tout seul après une seconde sans bouger.
 func bascule_turbo() -> void:
+	if essouffle and not envol.vole:
+		monde.destruction.texte(position + Vector3.UP * 3.2, "PFFF…", Color(0.75, 0.85, 1.0), 1.0)
+		return
 	turbo = not turbo and not fige and sieste <= 0.0 and not planche.active
 	_repos_turbo = 0.0
 	if not turbo:
@@ -459,6 +467,28 @@ func bascule_turbo() -> void:
 		monde.destruction.poussiere(position + Vector3.UP * 0.3 - avant() * 0.8, 1.5, Color(0.88, 0.82, 0.7))
 
 
+## Combien de secondes de sprint d'affilée : les points de Vitesse et le rang du sprint l'allongent.
+func duree_sprint() -> float:
+	return SOUFFLE * (1.0 + 0.04 * carrure.stats[Carrure.C.VITESSE]) * [1.0, 1.0, 1.5, 2.0][competences.rang(Competences.S.FULGURANT)]
+
+
+func _respire(dt: float, court: bool) -> void:
+	if court:
+		_souffle = 0.0
+		endurance = maxf(0.0, endurance - dt / duree_sprint())
+		if endurance <= 0.0:
+			essouffle = true
+			turbo = false
+			Jeu.vibre(30)
+			monde.destruction.texte(position + Vector3.UP * 3.2, ["PFFF… PFFF…", "MOI… PAUSE…", "POINT DE CÔTÉ !"].pick_random(), Color(0.75, 0.85, 1.0), 1.2)
+		return
+	_souffle += dt
+	if _souffle > 0.7:
+		endurance = minf(1.0, endurance + dt / 3.5)
+	if endurance >= 0.35:
+		essouffle = false
+
+
 func _tient_turbo(dt: float) -> void:
 	var bouge := entree.length() > 0.3 or (envol.vole and (saut_tenu or envol.descend))
 	_repos_turbo = 0.0 if bouge else _repos_turbo + dt
@@ -466,6 +496,7 @@ func _tient_turbo(dt: float) -> void:
 		turbo = false
 	var court := turbo and not envol.vole and entree.length() > 0.5 and charge <= 0.0 and _arrachage <= 0.0
 	sprint = move_toward(sprint, 1.0 if court else 0.0, dt * (2.2 if court else 4.0))
+	_respire(dt, court)
 	if sprint > 0.7 and is_on_floor() and Engine.get_physics_frames() % 9 == 0:
 		monde.destruction.poussiere(position + Vector3.UP * 0.2 - avant() * 0.7, 0.7, Color(0.88, 0.82, 0.7))
 
@@ -532,7 +563,7 @@ func _physics_process(dt: float) -> void:
 		var v := entree.limit_length(1.0)
 		dir = Vector3(v.x, 0, v.y).rotated(Vector3.UP, monde.camera.lacet)
 		_cap = lerp_angle(_cap, atan2(-dir.x, -dir.z), minf(1.0, dt * 12.0))
-	var vit := dir * (7.0 + 0.35 * cran) * carrure.allure() * lerpf(1.0, SPRINT * (1.25 if competences.sait(Competences.S.FULGURANT) else 1.0), sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) + aspiration
+	var vit := dir * (7.0 + 0.35 * cran) * carrure.allure() * lerpf(1.0, SPRINT * competences.vaut(Competences.S.FULGURANT), sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) + aspiration
 	aspiration = Vector3.ZERO
 	if monde.visee.active and libre and _pouvoir < 0 and monde.visee.point().distance_to(position) < 11.0:
 		var face := monde.visee.point() - position  # Verrouillé : il tourne autour sans quitter la pièce des yeux.
@@ -550,7 +581,7 @@ func _physics_process(dt: float) -> void:
 		_plongeon = true
 	if _roule >= 0.0:
 		_roule += dt
-		var vif := (15.0 + 0.6 * cran) * sqrt(carrure.allure()) * (1.4 if competences.sait(Competences.S.GRANDE) else 1.0) * lerpf(1.0, 0.45, smoothstep(0.55, 1.0, _roule / ROULADE))
+		var vif := (15.0 + 0.6 * cran) * sqrt(carrure.allure()) * competences.vaut(Competences.S.GRANDE) * lerpf(1.0, 0.45, smoothstep(0.55, 1.0, _roule / ROULADE))
 		velocity.x = _roule_dir.x * vif
 		velocity.z = _roule_dir.z * vif
 		_cap = atan2(-_roule_dir.x, -_roule_dir.z)
@@ -618,7 +649,7 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 		if _appui >= 0.0:
 			_appui += dt
 			if _appui > 0.3 and _frappe < 0.0:
-				charge = minf(CHARGE_MAX, charge + dt * (2.2 if carrure.tete == Carrure.Objets.CONE else 1.1) * carrure.cadence() * (1.4 if competences.sait(Competences.S.ELAN) else 1.0))
+				charge = minf(CHARGE_MAX, charge + dt * (2.2 if carrure.tete == Carrure.Objets.CONE else 1.1) * carrure.cadence() * competences.vaut(Competences.S.ELAN))
 		else:
 			_appui += dt
 	else:
@@ -683,7 +714,7 @@ func _portee(n: int, puissante: bool, fauche := false) -> Dictionary:
 	var r := rayon(n, true) * (1.5 if puissante else 1.0)
 	if fauche:
 		return {"fauche": true, "centre": position + Vector3.UP * 0.8, "rayon": 1.6 + r * 1.65, "cap": _cap}
-	var pas: int = (Puissance.ondes(n) + (2 if competences.sait(Competences.S.ONDE) else 0) + (int(Carrure.ARMES[_arme_actuelle].o) if Puissance.cran(n) >= 5.0 else 0) + (2 if carnage(n) else 0)) * (2 if puissante else 1)
+	var pas: int = (Puissance.ondes(n) + int(competences.vaut(Competences.S.ONDE, 0.0)) + (int(Carrure.ARMES[_arme_actuelle].o) if Puissance.cran(n) >= 5.0 else 0) + (2 if carnage(n) else 0)) * (2 if puissante else 1)
 	return {"centre": position + Vector3.UP * (0.5 + r * 0.65) + avant() * (0.7 + r * 0.6), "rayon": r, "pas": pas, "cap": _cap, "ultime": puissante and n >= Puissance.ULTIME, "ici": position}
 
 
@@ -713,17 +744,17 @@ func _montre_zones(n: int, dt: float) -> void:
 	match _pouvoir:
 		Pouvoirs.P.ROT:
 			if _pt < 0.6:
-				var r := rayon(n)
+				var r := rayon(n) * competences.vaut(Competences.S.ROT)
 				var loin := 0.8 + r * 0.7
 				var pas := 3 + int(Puissance.cran(n) / 2.0)
 				z.couloir("rot", position, _cap, loin + r * 1.15 * (0.9 * pas + 1.0), r * 1.2, bleu, _pt / 0.35, 0.0, position.y + 0.9 + r * 0.4)
 		Pouvoirs.P.BOULE:
 			var r := rayon(n)
-			z.couloir("boule", _depart_boule, _cap, (30.0 + Puissance.cran(n)) * 0.62 + 0.8 + r * 1.45, r * 0.95, bleu, _pt / 0.62, 0.0, _depart_boule.y + 0.4 + r * 0.6)
+			z.couloir("boule", _depart_boule, _cap, (30.0 + Puissance.cran(n)) * _duree_boule() + 0.8 + r * 1.45, r * 0.95, bleu, _pt / _duree_boule(), 0.0, _depart_boule.y + 0.4 + r * 0.6)
 		Pouvoirs.P.TOUPIE:
-			z.disque("toupie", position, rayon(n) * 1.25 + 0.8, bleu, 1.0, rayon(n) * 1.25 + 0.8, position.y + 0.5 + rayon(n) * 0.6)
+			z.disque("toupie", position, _rayon_toupie(n), bleu, 1.0, _rayon_toupie(n), position.y + 0.5 + rayon(n) * 0.6)
 		Pouvoirs.P.PLAT:
-			var r := rayon(n) * 1.9
+			var r := rayon(n) * 1.9 * competences.vaut(Competences.S.PLAT)
 			z.disque("plat", position, _etendue(n, r, rayon(n) * 0.75), bleu, 1.0 if _plongeon else _pt * 0.8, r, monde.sol_sous(position) + r * 0.4)
 
 
@@ -881,6 +912,7 @@ func _gere_pouvoir(dt: float, n: int) -> void:
 		Pouvoirs.P.ROT:
 			if not _touche and _pt > 0.35:
 				_touche = true
+				r *= competences.vaut(Competences.S.ROT)
 				var c := position + Vector3.UP * (0.9 + r * 0.4) + a * (0.8 + r * 0.7)
 				monde.frappe_zone(c, r * 1.2, deg, a * imp * 1.7 + Vector3.UP * 3.0)
 				monde.destruction.onde(c, a, 3 + int(cran / 2.0), r * 1.15, deg * 0.7, imp * 1.6)
@@ -905,14 +937,14 @@ func _gere_pouvoir(dt: float, n: int) -> void:
 						Jeu.vibre(80)
 						monde.destruction.texte(c + Vector3.UP * 2.0, "BOUM LA TÊTE !", Color(1, 0.7, 0.25), 1.3 + 0.1 * cran)
 				monde.destruction.poussiere(position + Vector3.UP * 0.3, 0.8, Color(0.85, 0.78, 0.62))
-			if _pt > 0.62:
+			if _pt > _duree_boule():
 				_pouvoir = -1
 		Pouvoirs.P.TOUPIE:
 			var etape := int(_pt / 0.13)
 			if etape > _coup_pt:
 				_coup_pt = etape
 				var d := Vector3.FORWARD.rotated(Vector3.UP, _coup_pt * 2.4)
-				if monde.frappe_zone(position + Vector3.UP * (0.5 + r * 0.6), r * 1.25 + 0.8, deg * 0.55, d * imp + Vector3.UP * 3.0) > 0:
+				if monde.frappe_zone(position + Vector3.UP * (0.5 + r * 0.6), _rayon_toupie(n), deg * 0.55, d * imp + Vector3.UP * 3.0) > 0:
 					monde.secousse(position, 0.25 + 0.03 * cran)
 					Jeu.son("baffe", -4.0, 1.2)
 			if _pt > 2.3:
@@ -921,8 +953,16 @@ func _gere_pouvoir(dt: float, n: int) -> void:
 				monde.destruction.texte(position + Vector3.UP * 3.2, "Ouh là…", Color(0.8, 0.7, 1.0), 1.0)
 
 
+func _duree_boule() -> float:
+	return 0.62 * competences.vaut(Competences.S.BOULE)
+
+
+func _rayon_toupie(n: int) -> float:
+	return rayon(n) * 1.25 * competences.vaut(Competences.S.TOUPIE) + 0.8
+
+
 func _plat(n: int) -> void:
-	var r: float = rayon(n) * 1.9
+	var r: float = rayon(n) * 1.9 * competences.vaut(Competences.S.PLAT)
 	var deg: float = degats(n)
 	monde.frappe_zone(position + Vector3.UP * r * 0.4, r, deg * 2.0, Vector3.UP * (Puissance.impulsion(n) * carrure.elan()))
 	for k in 8:

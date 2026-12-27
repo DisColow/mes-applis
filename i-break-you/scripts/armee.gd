@@ -209,6 +209,8 @@ func frappe(centre: Vector3, rayon: float, impulsion: Vector3, compte := true) -
 				continue
 			_retire(r, i)
 			touches += 1
+			if _rng.randf() < 0.05:
+				monde.butin.lache(Butin.Q.PIECE, p)
 			var dehors := Vector3(p.x - c.x, 0, p.z - c.y).normalized()
 			_envole(p, impulsion * _rng.randf_range(0.7, 1.3) + dehors * _rng.randf_range(3, 9) + Vector3.UP * (7.0 + impulsion.length() * _rng.randf_range(0.3, 0.75)))
 		if r.etat != Etat.FUITE and r.n < r.depart * 0.3:

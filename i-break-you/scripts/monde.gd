@@ -32,6 +32,8 @@ var zones := Zones.new()
 var explosions := Explosions.new()
 var epaves := Epaves.new()
 var bombes := Bombes.new()
+var butin := Butin.new()
+var pieces := 0
 var structures: Array[Structure] = []
 var prises := Prises.new()
 var montagne := Montagne.new()
@@ -87,6 +89,8 @@ func _ready() -> void:
 	add_child(explosions)
 	epaves.monde = self
 	add_child(epaves)
+	butin.monde = self
+	add_child(butin)
 	bombes.monde = self
 	add_child(bombes)
 	prises.monde = self
@@ -580,7 +584,7 @@ func commence(niveau_depart := 1) -> void:
 		xp = Puissance.seuil(niveau_depart)
 		niveau = niveau_depart
 		heros.carrure.points = niveau - 1
-		heros.competences.points = niveau - 1
+		heros.competences.points = Competences.points_entre(1, niveau)
 		heros.competences.rattrape()
 		if niveau == Puissance.MAX:  # Le mode Cataclysme donne aussi toute la garde-robe.
 			for o in Carrure.OBJETS.size():
@@ -648,6 +652,8 @@ func trouve(o: int) -> void:
 
 func _sur_machine_vaincue() -> void:
 	trouve(Carrure.Objets.CUVE)
+	butin.lache(Butin.Q.PIECE, machine.position, 40)
+	butin.lache(Butin.Q.BURGER, machine.position, 3)
 	_maj_objectif()
 	message.emit("Tamanorme démonté. Garantie annulée.")
 	machine_vaincue.emit()
@@ -753,6 +759,7 @@ func fissure(pos: Vector3, rayon: float) -> void:
 
 func bloc_casse(pos: Vector3, coul: Color, impulsion: Vector3, gain: int) -> void:
 	blocs_casses += 1
+	butin.bloc(pos)
 	destruction.debris(pos, coul, impulsion * randf_range(0.5, 1.0))
 	gagne_xp(gain)
 
@@ -785,7 +792,7 @@ func gagne_xp(n: int) -> void:
 	if nouveau > niveau:
 		var avant := Puissance.arme(niveau)
 		heros.carrure.points += nouveau - niveau
-		heros.competences.points += nouveau - niveau
+		heros.competences.points += Competences.points_entre(niveau, nouveau)
 		niveau = nouveau
 		heros.vie = Heros.VIE_MAX
 		heros.change_niveau(niveau)

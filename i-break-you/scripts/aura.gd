@@ -1,11 +1,12 @@
 class_name Aura
 extends MeshInstance3D
 ## L'aura du sprint : tant qu'on la voit devant lui, il casse ce qu'il touche. Sans elle, courir ne casse rien.
-## Bleue, elle emporte le décor ; dorée, les murs aussi (Tête dure).
+## Bleue, elle emporte le décor ; dorée, les murs aussi (Tête dure) ; rouge, n'importe quel bâtiment (sprint au dernier rang).
 
 const PRETE := 0.85  ## Part du sprint à partir de laquelle elle est là.
 const BLEUE := Color(0.55, 0.9, 1.0)
 const DOREE := Color(1.0, 0.78, 0.25)
+const ARDENTE := Color(1.0, 0.36, 0.2)
 
 var h: Heros
 var active := false
@@ -40,7 +41,7 @@ func _ready() -> void:
 
 
 func murs() -> bool:
-	return h.acro.sait(Acrobaties.A.TETE)
+	return h.acro.sait(Acrobaties.A.TETE) or h.acro.fend_tout()
 
 
 ## À chaque pas de physique : casse ce qui est juste devant.
@@ -76,7 +77,7 @@ func _process(dt: float) -> void:
 		return
 	var e := Puissance.echelle(h.monde.niveau)
 	var bat := 1.0 + 0.04 * sin(Time.get_ticks_msec() * 0.03)
-	var c := DOREE if murs() else BLEUE
+	var c := ARDENTE if h.acro.fend_tout() else (DOREE if murs() else BLEUE)
 	_mat.set_shader_parameter("teinte", c)
 	_mat.set_shader_parameter("force", _vue)
 	var large: float = (1.75 + 0.4 * (h._gab.bras - 1.0)) * e * bat

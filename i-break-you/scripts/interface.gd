@@ -595,18 +595,20 @@ func _popup_competences(depuis_fiche := true) -> void:
 	apprendre.add_theme_stylebox_override("disabled", gris)
 	apprendre.add_theme_color_override("font_disabled_color", Color(ENCRE, 0.6))
 	var montre := func(s: int) -> void:
-		reste.text = "%d point%s à dépenser" % [c.points, "s" if c.points > 1 else ""] if c.points > 0 else "Un point à chaque niveau"
+		reste.text = "%d point%s à dépenser" % [c.points, "s" if c.points > 1 else ""] if c.points > 0 else "Des points à chaque niveau"
 		var n: Dictionary = Competences.ARBRE[s]
 		var coul: Color = Competences.COULEURS[n.b]
-		var su := c.sait(s)
+		var r := c.rang(s)
+		var su := r > 0
 		var manque := c.manque(s)
-		nom.text = n.nom
-		effet.text = n.effet
+		var p := Competences.prix(s, mini(r + 1, Competences.RANGS))
+		nom.text = n.nom + (" %d" % r if su else "")
+		effet.text = ("Rang %d : " % (r + 1) if su and r < Competences.RANGS else "") + Competences.effet(s, mini(r + 1, Competences.RANGS))
 		dit.text = "« %s »" % Competences.REPLIQUES[s]
-		dit.visible = su
+		dit.visible = su and Competences.effet(s, mini(r + 1, Competences.RANGS)).length() < 70
 		carte.add_theme_stylebox_override("panel", _cadre(coul.lerp(CREME, 0.45 if su else 0.75), 18, 4))
-		apprendre.disabled = su or manque != ""
-		apprendre.text = "Appris !" if su else (manque if manque != "" else "Apprendre (%d pt%s)" % [n.prix, "s" if n.prix > 1 else ""])
+		apprendre.disabled = manque != ""
+		apprendre.text = manque if manque != "" else "%s (%d pt%s)" % ["Améliorer" if su else "Apprendre", p, "s" if p > 1 else ""]
 	var bat := func(quoi: Control, k: float) -> void:
 		quoi.pivot_offset = quoi.size / 2
 		quoi.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(quoi, "scale", Vector2.ONE, 0.25).from(Vector2.ONE * k)
@@ -629,9 +631,9 @@ func _popup_competences(depuis_fiche := true) -> void:
 	var ordre := Competences.ARBRE.keys()
 	ordre.sort_custom(func(x: int, y: int) -> bool: return Competences.ARBRE[x].niv < Competences.ARBRE[y].niv)
 	a.choix = ordre[0]
-	for libre: bool in [false, true]:
+	for passe in 3:  # Du moins au plus intéressant : à venir, à améliorer, à apprendre.
 		for s: int in ordre:
-			if not c.sait(s) and (not libre or c.manque(s) == ""):
+			if not c.au_max(s) and (passe == 0 or c.manque(s) == "") and (passe < 2 or not c.sait(s)):
 				a.choix = s
 				break
 	montre.call(a.choix)
@@ -653,6 +655,36 @@ func arbre() -> void:
 	_relache()
 	get_tree().paused = true
 	_popup_competences(false)
+
+
+func _dessine_pieces() -> void:
+	var n := monde.pieces
+	if n > _pieces_vues:
+		_pieces_bat = 1.0
+	_pieces_vues = n
+	_pieces_bat = maxf(0.0, _pieces_bat - get_process_delta_time() * 5.0)
+	var p := Vector2(_hud.size.x - 128, 52)
+	_disque(p, 17.0 + 5.0 * _pieces_bat, JAUNE)
+	_hud.draw_circle(p, 9.0 + 3.0 * _pieces_bat, Color(1.0, 0.93, 0.6), true, -1, true)
+	var l := _police.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	_mot(p + Vector2(-30 - l / 2, 0), str(n), 28, CREME)
+
+
+## Un anneau à côté du héros, seulement quand il n'est pas plein.
+func _dessine_endurance() -> void:
+	var h := monde.heros
+	_endurance_vue = move_toward(_endurance_vue, 1.0 if h.endurance < 0.995 and not h.envol.vole and not h.planche.active else 0.0, get_process_delta_time() * 4.0)
+	if _endurance_vue <= 0.0:
+		return
+	var e := Puissance.echelle(monde.niveau)
+	var cote := monde.camera.global_transform.basis.x
+	var p := monde.camera.unproject_position(h.vue() + Vector3.UP * 2.1 * e + cote * 1.7 * e)
+	p = p.clamp(Vector2(140, 150), _hud.size - Vector2(440, 160))
+	var bat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.018)
+	var coul := Color(1.0, 0.36, 0.28).lerp(Color(1.0, 0.7, 0.3), bat) if h.essouffle or h.endurance < 0.25 else Color(0.5, 0.92, 0.35)
+	var a := _endurance_vue
+	_hud.draw_arc(p, 24, 0, TAU, 40, Color(ENCRE, 0.75 * a), 18, true)
+	_hud.draw_arc(p, 24, -PI / 2, -PI / 2 + TAU * maxf(h.endurance, 0.01), 40, Color(coul, a), 10, true)
 
 
 func _dessine_arbre() -> void:
@@ -1412,6 +1444,9 @@ func _jauge(r: Rect2, part: float, coul: Color) -> void:
 
 var _boites := {}
 var _arbre_vu := 0.0
+var _pieces_vues := 0
+var _pieces_bat := 0.0
+var _endurance_vue := 0.0
 
 
 func _boite_ronde(coul: Color, rayon: float) -> StyleBoxFlat:
@@ -1442,6 +1477,8 @@ func _dessine() -> void:
 	var n := monde.niveau
 	# Médaillon du niveau, vie et progression.
 	_dessine_arbre()
+	_dessine_pieces()
+	_dessine_endurance()
 	_jauge(Rect2(92, 28, 250 + 7 * h.carrure.stats[Carrure.C.RESISTANCE], 22), _vie_vue, ROUGE)  # Plus il encaisse, plus elle est longue.
 	_jauge(Rect2(92, 62, 210, 13), _xp_vue, JAUNE)
 	_disque(Vector2(62, 54), 36, JAUNE)
@@ -1761,7 +1798,7 @@ func _dessine_fonce() -> void:
 		return
 	var c := _pos_fonce()
 	var t := Time.get_ticks_msec() * 0.001
-	_disque(c, (39.0 + 4.0 * _fonce_vu * (1.0 + 0.4 * sin(t * 9.0))) * ouvert, Color(0.55, 0.5, 0.85).lerp(JAUNE, _fonce_vu), 0.92)
+	_disque(c, (39.0 + 4.0 * _fonce_vu * (1.0 + 0.4 * sin(t * 9.0))) * ouvert, Color(0.55, 0.5, 0.85).darkened(0.5 if h.essouffle and not h.envol.vole else 0.0).lerp(JAUNE, _fonce_vu), 0.92)
 	if _fonce_vu > 0.1:
 		for k in 3:
 			var a := t * 7.0 + k * TAU / 3.0

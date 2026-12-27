@@ -68,7 +68,7 @@ func _ready() -> void:
 	Jeu.reglages.merge({"son": false, "musique": false, "vibrations": false, "fps": false, "debris": 1, "ombres": true}, true)
 	Jeu.applique_musique()
 	Jeu.set_process(false)
-	Competences.automatique = not mode in ["arbre", "captures-arbre"]
+	Competences.automatique = not mode in ["arbre", "captures-arbre", "captures-butin"]
 	Jeu.scenes_vues["intro"] = true  # Les parties d'essai commencent sans dialogue.
 	await images(5)
 	match mode:
@@ -116,6 +116,8 @@ func _ready() -> void:
 		"planche-partout": await planche_partout()
 		"aura": await aura()
 		"arbre": await arbre()
+		"butin": await butin()
+		"captures-butin": await captures_butin()
 		"captures-arbre": await captures_arbre()
 		"captures-turbo": await captures_turbo()
 		"mesure-vol": await mesure_vol()
@@ -2047,6 +2049,105 @@ func aura() -> void:
 	verifie(not h.aura.active, "à l'arrêt, l'aura s'éteint")
 
 
+## L'endurance du sprint, puis ce qui tombe du décor et des ennemis.
+func butin() -> void:
+	var m := monde()
+	var h := m.heros
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	h.fige = false
+	m.en_jeu = true
+	for o: Objet in m.objets.duplicate():
+		m.objets.erase(o)
+		o.queue_free()
+	await _pose_heros(au_sol(0, 8), Vector3.FORWARD, 1)
+	var sprinte := func() -> int:  # Il tourne en rond jusqu'à ce qu'il n'en puisse plus.
+		h.bascule_turbo()
+		for i in 1500:
+			h.entree = Vector2(0, -1).rotated(i * 0.03)
+			await images(1)
+			if h.essouffle:
+				return i
+		return -1
+	var tient: int = await sprinte.call()
+	verifie(tient > 300 and tient < 480, "il sprinte %.1f s, puis il est essoufflé" % (tient / 60.0))
+	verifie(not h.turbo, "le sprint se coupe tout seul")
+	h.bascule_turbo()
+	verifie(not h.turbo, "essoufflé, il ne peut pas repartir")
+	await images(130)
+	verifie(not h.essouffle and h.endurance < 0.9, "il récupère même en trottinant")
+	h.entree = Vector2.ZERO
+	await images(200)
+	verifie(h.endurance == 1.0, "et l'endurance redevient pleine")
+	h.carrure.stats = [0, 0, 25]
+	verifie(h.duree_sprint() > Heros.SOUFFLE * 1.9, "les points de Vitesse l'allongent")
+	h.carrure.stats = [0, 0, 0]
+	# Le butin.
+	h.entree = Vector2.ZERO
+	await _pose_heros(au_sol(0, 8), Vector3.FORWARD, 1)
+	m.butin.au_sol = [[], []]
+	var o := m._objet("caisse", 0, -8)
+	await images(10)
+	o.encaisse(999.0, Vector3.FORWARD, m)
+	var n: int = m.butin.au_sol[Butin.Q.PIECE].size()
+	verifie(n >= 1, "une caisse cassée lâche des pièces (%d)" % n)
+	await images(150)
+	verifie(m.pieces == 0 and m.butin.au_sol[0].all(func(x: Dictionary) -> bool: return x.pose and absf(x.p.y - 0.5 - m.sol_sous(x.p)) < 0.05), "elles se posent au sol et attendent")
+	await _pose_heros(au_sol(0, -7), Vector3.FORWARD, 1)
+	await images(60)
+	verifie(m.pieces == n, "il les aspire en passant (%d)" % m.pieces)
+	for t: int in [Ennemi.Type.FUSIL, Ennemi.Type.CHAR]:
+		m.butin.au_sol = [[], []]
+		m.butin.ennemi(t, au_sol(0, -30))
+		verifie(m.butin.au_sol[0].size() == (8 if t == Ennemi.Type.CHAR else 2), "un ennemi renvoyé en lâche aussi")
+	verifie(m.butin.au_sol[1].size() == 1, "un char donne toujours un burger")
+	m.butin.au_sol = [[], []]
+	m.butin.lache(Butin.Q.BURGER, h.position)
+	h.vie = 100.0
+	await images(90)
+	verifie(m.butin.au_sol[1].size() == 1, "en pleine forme, il laisse le burger")
+	h.vie = 40.0
+	h._sans_coup = 0.0
+	await images(60)
+	verifie(m.butin.au_sol[1].is_empty() and h.vie >= 60.0 and h.vie < 75.0, "blessé, il le mange : %.0f de vie" % h.vie)
+	m.butin.lache(Butin.Q.PIECE, au_sol(0, -40), 300)
+	verifie(m.butin.au_sol[0].size() == Butin.MAX[0], "jamais plus de %d pièces au sol" % Butin.MAX[0])
+
+
+func captures_butin() -> void:
+	var m := monde()
+	var h := m.heros
+	principal.interface._menu.visible = false
+	principal.interface._hud.visible = true
+	principal.interface._touches = true  # Sinon le clavier remet le manche à zéro.
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.en_jeu = true
+	h.fige = false
+	h.carrure.points = 0
+	place(0, 6, Vector3.FORWARD, 6)
+	h.vie = 55.0
+	m.pieces = 37
+	m.camera.lacet = 0.0
+	await images(20)
+	m.butin.lache(Butin.Q.PIECE, h.position + Vector3(3.0, 0, -6), 14)
+	m.butin.lache(Butin.Q.BURGER, h.position + Vector3(-3.5, 0, -6), 2)
+	h._sans_coup = 0.0
+	await images(60)
+	await photo("butin")
+	h.competences.apprises = {Competences.S.FULGURANT: 3}
+	Competences.automatique = false
+	h.endurance = 0.75
+	h.entree = Vector2(0, -1)
+	h.bascule_turbo()
+	await images(55)
+	await photo("endurance")
+
+
 ## L'arbre de compétences : rien ne s'apprend tout seul, chaque point se choisit.
 func arbre() -> void:
 	var m := monde()
@@ -2059,10 +2160,11 @@ func arbre() -> void:
 	var total := 0
 	for s: int in Competences.ARBRE:
 		var n: Dictionary = Competences.ARBRE[s]
-		total += int(n.prix)
+		for r in range(1, Competences.RANGS + 1):
+			total += Competences.prix(s, r)
 		if n.pere >= 0:
 			verifie(Competences.ARBRE[n.pere].niv < n.niv and Competences.ARBRE[n.pere].b == n.b, "%s vient après %s" % [n.nom, Competences.ARBRE[n.pere].nom])
-	verifie(total <= Puissance.MAX - 1, "au niveau 60, tout peut être appris (%d points sur %d)" % [total, Puissance.MAX - 1])
+	verifie(total == Competences.points_entre(1, Puissance.MAX), "au niveau 60, de quoi tout avoir au maximum (%d points sur %d)" % [total, Competences.points_entre(1, Puissance.MAX)])
 	verifie(not c.apprend(S.DOUBLE) and c.points == 0, "rien à dépenser au départ")
 	m.gagne_xp(Puissance.seuil(12))
 	verifie(m.niveau == 12 and c.points == 11 and h.carrure.points == 11, "un point de compétence par niveau, en plus de celui des muscles")
@@ -2071,7 +2173,7 @@ func arbre() -> void:
 	verifie(not c.apprend(S.VOL), "le vol attend la fin du jeu")
 	verifie(c.apprend(S.ROT) and h.pouvoirs.pret(0), "un pouvoir appris arrive chargé")
 	verifie(c.apprend(S.BOULE) and c.points == 8 and h.pouvoirs.pret(1), "puis la suivante, payée 2 points")
-	verifie(not c.apprend(S.ROT) and c.points == 8, "on ne paie pas deux fois")
+	verifie(not c.apprend(S.ROT) and c.points == 8, "le rang 2 attend le niveau 13")
 	h.carrure.points = 0
 	place(0, -60, Vector3.FORWARD, 12)
 	await images(20)
@@ -2113,7 +2215,7 @@ func arbre() -> void:
 	dessin.choix = S.ELAN
 	dessin.choisie.emit(S.ELAN)
 	for b: Button in ui._popup.find_children("*", "Button", true, false):
-		if b.text.begins_with("Apprendre"):
+		if b.text.begins_with("Apprendre") or b.text.begins_with("Améliorer"):
 			b.pressed.emit()
 	verifie(c.sait(S.ELAN), "le bouton Apprendre apprend")
 	ui._reprend()
@@ -2122,9 +2224,38 @@ func arbre() -> void:
 	# Commencer tout en haut : il sait tout.
 	c.apprises.clear()
 	m.niveau = Puissance.MAX
-	c.points = Puissance.MAX - 1
+	c.points = Competences.points_entre(1, Puissance.MAX)
 	c.rattrape()
-	verifie(c.apprises.size() == Competences.ARBRE.size(), "mode Cataclysme : tout est appris")
+	verifie(Competences.ARBRE.keys().all(func(s: int) -> bool: return c.au_max(s)) and c.points == 0, "mode Cataclysme : tout est au maximum")
+	verifie(h.acro.par_envol() == 4 and c.disponibles() == 0, "au maximum : cinq sauts, et plus rien à acheter")
+	# Sprint au dernier rang : même une tour en acier ne l'arrête pas, à une puissance ridicule.
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	for o: Objet in m.objets.duplicate():  # Une caisse rouge ferait le travail à sa place.
+		m.objets.erase(o)
+		o.queue_free()
+	m._renfort = 999.0
+	m.machine.set_physics_process(false)
+	for rang in [2, 3]:
+		c.apprises = {S.FULGURANT: rang}
+		var b: Batiment = null
+		for x in m.batiments:
+			if x.mats[0] == Batiment.Mat.ACIER and x.restants == x.total:
+				b = x
+				break
+		if b == null:
+			verifie(false, "il reste une tour en acier pour l'essai")
+			break
+		await _pose_heros(b.position + Vector3(0.8, 0.1, b.taille.z * 0.8 + 11.0), Vector3.FORWARD, 30)
+		c.points = 0
+		m.camera.lacet = 0.0
+		h.endurance = 1.0
+		h.entree = Vector2(0, -1)
+		h.bascule_turbo()
+		await images(170)
+		h.turbo = false
+		h.entree = Vector2.ZERO
+		verifie((h.position.z < b.position.z - 2.0) == (rang == 3), "sprint rang %d face à l'acier : z %.1f, %d blocs" % [rang, h.position.z - b.position.z, b.total - b.restants])
 	print("hauteur de départ %.1f" % haut)
 
 
