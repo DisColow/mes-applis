@@ -81,6 +81,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- demesure
       - name: L'image avance sans à-coups en vol
         run: timeout 300 godot --headless --path . --fixed-fps 90 -- regularite
+      - name: Seul le sprint casse le décor
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- aura
       - name: Sprint et turbo
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- turbo
       - name: La planche se sort partout

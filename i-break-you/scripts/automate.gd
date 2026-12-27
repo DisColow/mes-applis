@@ -266,9 +266,6 @@ func pose(dt: float) -> void:
 		_pouvoir()
 	elif h.acro.plane:
 		_plane()
-	elif h.acro.mur >= 0.0:
-		_marche(Vector3(0, 0, -9), 0.8, true)
-		bouche = 0.8
 	elif h._au_sol:
 		var plat := Vector3(v.x, 0, v.z)
 		_marche(plat, clampf(plat.length() / 1.6, 0.0, 1.0))
@@ -312,7 +309,7 @@ func _neutre() -> void:
 
 ## Marche et course : un pied pousse le sol pendant que l'autre passe devant. Le pied posé recule
 ## exactement à la vitesse du héros, donc il ne glisse pas.
-func _marche(v: Vector3, poids: float, au_mur := false) -> void:
+func _marche(v: Vector3, poids: float) -> void:
 	var dt := get_process_delta_time()
 	var allure := v.length()
 	var course := smoothstep(2.0, 6.5, allure)
@@ -387,8 +384,6 @@ func _marche(v: Vector3, poids: float, au_mur := false) -> void:
 	bouche = 0.12 + 0.22 * course * (0.5 + 0.5 * rebond) + 0.5 * fonce
 	sourcil = -0.8 * fonce
 	cle = 0.4 + allure * 0.14
-	if au_mur:
-		sourcil = 0.8
 	if h._bouscule > 0.0:
 		_moulinets(1.0)
 

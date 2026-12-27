@@ -255,7 +255,7 @@ func _physics_process(dt: float) -> void:
 	var h := monde.heros
 	var hp := Vector2(h.position.x, h.position.z)
 	var v := Vector2(h.velocity.x, h.velocity.z)
-	if v.length() > 5.0 and h.sieste <= 0.0:  # Il traverse les rangs sans même les remarquer.
+	if v.length() > 5.0 and h.sieste <= 0.0 and (h.aura.active or h.planche.active or h.envol.vole or h._roule >= 0.0 or h._pouvoir >= 0):  # Il traverse les rangs sans même les remarquer.
 		frappe(h.position, 1.9 if not h.planche.active else 2.6, Vector3(v.x, 0, v.y) * 0.7, false)
 	if _coup_t > 0.0:
 		_coup_t -= dt
