@@ -11,8 +11,11 @@ const CUISSE := 0.37
 const TIBIA := 0.34
 const CHEVILLE := 0.09
 const EPAULE := Vector3(0.512, 0.54, 0)  ## Depuis la taille, côté droit.
-const TAILLE := 0.162  ## Au-dessus des hanches.
+const DOS := 0.112  ## La rotule du bas du dos, au-dessus des hanches.
+const VENTRE := 0.128  ## Du bas du dos à la taille.
+const AILE := 0.034  ## L'axe de chaque aile du bassin, à côté du milieu.
 const HANCHES := 0.168
+const CAPE := 0.72  ## Raccourcie : elle laisse voir le bassin.
 const PANS := [0.225, 0.225, 0.215]  ## Longueur des pans mobiles de la cape.
 const SONNE := 18.0  ## Au repos, le ressort se détend puis se remonte.
 
@@ -36,6 +39,9 @@ var arme_dir := Vector3(0, 0.6, 0.8)  ## Du poing vers la tête de l'arme, dans 
 var bassin := Vector3.ZERO  ## Écart avec la position debout.
 var bassin_r := Vector3.ZERO
 var torse_r := Vector3.ZERO
+var ventre_r := Vector3.ZERO  ## En plus de la moitié du mouvement du torse.
+var aile := [0.0, 0.0]  ## Chaque aile du bassin, vers le haut.
+var ferme := 1.0  ## Raideur du bassin et du dos : plus haute, elle suit un rythme rapide sans retard.
 var tete_r := Vector3.ZERO
 var bouche := 0.0
 var sourcil := 0.0  ## -1 furieux, 1 étonné.
@@ -55,6 +61,8 @@ var _al := [0.0, 0.0]
 var _ad := Vector3(0, 0.6, 0.8)
 var _hauteur := Ressort.new(20.0, 0.42)
 var _corps := Ressort.new(15.0, 0.55)
+var _ailes := Ressort.new(24.0, 0.38)
+var _ventre := Ressort.new(22.0, 0.45)
 var _taille := Ressort.new(19.0, 0.5)
 var _tete := Ressort.new(17.0, 0.4)
 var _bouche := 0.0
@@ -103,7 +111,7 @@ func _init(heros: Heros) -> void:
 func _ready() -> void:
 	var modele: Node3D = (load(MODELE) as PackedScene).instantiate()
 	for piece: MeshInstance3D in modele.find_children("*", "MeshInstance3D"):
-		var double := piece.position.x < -0.1
+		var double := piece.position.x < -0.01
 		for k in (2 if double else 1):
 			var n := Node3D.new()
 			var m := MeshInstance3D.new()
@@ -278,7 +286,10 @@ func pose(dt: float) -> void:
 	else:
 		_en_l_air(v)
 	if not h.planche.active and h._au_sol and not _etait_au_sol:
-		_hauteur.v.y -= clampf(-_chute * 0.3, 0.8, 5.0)  # Les genoux encaissent.
+		_hauteur.v.y -= clampf(-_chute * 0.3, 0.8, 5.0)  # Les genoux encaissent, les ailes du bassin aussi.
+		_hauteur.v.z += clampf(-_chute * 0.12, 0.3, 1.8)
+		_ailes.v += Vector3(1, 1, 0) * clampf(-_chute * 0.7, 2.0, 9.0)
+		_corps.v.x -= clampf(-_chute * 0.25, 0.5, 4.0)
 		_taille.v.x -= clampf(-_chute * 0.35, 0.5, 5.0)
 		_tete.v.x -= clampf(-_chute * 0.5, 0.5, 7.0)
 	_etait_au_sol = h._au_sol
@@ -296,6 +307,9 @@ func _neutre() -> void:
 	bassin = Vector3.ZERO
 	bassin_r = Vector3.ZERO
 	torse_r = Vector3.ZERO
+	ventre_r = Vector3.ZERO
+	aile = [0.0, 0.0]
+	ferme = 1.0
 	tete_r = Vector3.ZERO
 	for k in 2:
 		var s := _cote(k)
@@ -356,21 +370,27 @@ func _marche(v: Vector3, poids: float, au_mur := false) -> void:
 		tourne[k] = -0.12 * s
 		genoux[k] = Vector3(0.12 * s, 0.1, -1)
 	vif_pieds = 90.0
-	# Le bassin tombe quand un pied se pose, monte pendant l'envol ; hanches et épaules tournent en sens contraire.
+	# Le bassin mène : l'aile de la jambe d'appui est poussée vers le haut, l'autre tombe avec le pied qui passe.
+	# Il se porte au-dessus du pied posé, tourne avec le pas, et le dos fait un S pour garder les épaules droites.
+	ferme = 2.6
 	var bal := _phase * TAU
+	var appui := cos(bal - pose_ * PI)  # 1 : tout le poids sur le pied gauche.
 	var rebond := cos((_phase - pose_ * 0.5) * 2.0 * TAU)
-	bassin.y = (-0.045 - 0.05 * course - rebond * lerpf(0.018, 0.065, course)) * poids
-	bassin.x = -cos(bal - pose_ * PI) * lerpf(0.045, 0.015, course) * poids
 	var vrille := cos(bal) * poids  # 1 : pied gauche devant.
-	bassin_r = Vector3(-0.12 * course, -vrille * lerpf(0.16, 0.3, course), cos(bal - pose_ * PI) * lerpf(0.06, 0.04, course)) * Vector3(poids, 1, poids)
-	torse_r = Vector3(lerpf(-0.05, -0.2, course) * poids * (-0.5 if recul else 1.0) + rebond * 0.045 * course, vrille * lerpf(0.3, 0.62, course), -bassin_r.z * 1.5)
+	bassin.y = (-0.05 - 0.05 * course - rebond * lerpf(0.02, 0.065, course)) * poids
+	bassin.x = -appui * lerpf(0.085, 0.035, course) * poids
+	bassin_r = Vector3((-0.12 * course + rebond * lerpf(0.05, 0.12, course)) * poids, -vrille * lerpf(0.32, 0.5, course), -appui * lerpf(0.12, 0.08, course) * poids)
+	for k in 2:
+		aile[k] = -_cote(k) * appui * lerpf(0.2, 0.24, course) * poids
+	ventre_r = Vector3(-rebond * 0.05 * course, 0, appui * lerpf(0.09, 0.05, course) * poids)
+	torse_r = Vector3(lerpf(-0.05, -0.2, course) * poids * (-0.5 if recul else 1.0) - rebond * 0.07 * course, vrille * lerpf(0.5, 0.85, course), appui * lerpf(0.17, 0.12, course) * poids)
 	torse_r.x -= clampf(-_pousse.z * 0.012, -0.35, 0.3)
 	torse_r.x -= 0.3 * fonce  # En sprint, il fonce tête en avant.
 	bassin_r.x -= 0.12 * fonce
 	var penche := clampf(_vire * allure * 0.008, -0.38, 0.38)
 	bassin_r.z += penche * 0.7
 	torse_r.z += penche * 0.5
-	tete_r = Vector3(-bassin_r.x - torse_r.x + 0.03 * rebond, -(bassin_r.y + torse_r.y) + clampf(_vire * 0.09, -0.5, 0.5), -penche * 0.9)
+	tete_r = Vector3(-bassin_r.x - torse_r.x + 0.03 * rebond, -(bassin_r.y + torse_r.y) + clampf(_vire * 0.09, -0.5, 0.5), -(bassin_r.z + torse_r.z) + penche * 0.3)
 	for k in 2:
 		var s := _cote(k)
 		var a := vrille * s  # Le bras part à l'opposé de la jambe.
@@ -388,13 +408,34 @@ func _marche(v: Vector3, poids: float, au_mur := false) -> void:
 func _attend(dt: float) -> void:
 	_repos += dt
 	var r := sin(_t * 1.9)
-	var balance := sin(_t * 0.7)
-	bassin = Vector3(balance * 0.03, -0.035 + r * 0.007, 0)
-	bassin_r.z = balance * 0.03
-	torse_r = Vector3(0.03 + r * 0.03, balance * 0.05, -balance * 0.05)
+	# Le poids sur une jambe, puis sur l'autre : cette hanche sort et monte, l'autre genou se relâche.
+	var balance := smoothstep(-0.35, 0.35, sin(_t * 0.9)) * 2.0 - 1.0  # 1 : à droite.
+	bassin = Vector3(balance * 0.075, -0.045 + r * 0.007, 0)
+	bassin_r = Vector3(0, balance * 0.14, balance * 0.09)
+	for k in 2:
+		aile[k] = _cote(k) * balance * 0.17
+	ventre_r = Vector3(0, 0, -balance * 0.08)
+	torse_r = Vector3(0.03 + r * 0.03, -balance * 0.16, -balance * 0.15)
+	var libre := 0 if balance > 0.0 else 1
+	pieds[libre] += Vector3(0.03 * _cote(libre), 0, -0.07) * absf(balance)
+	tourne[libre] -= 0.25 * _cote(libre) * absf(balance)
+	var rond := smoothstep(4.0, 4.5, _repos) * (1.0 - smoothstep(6.8, 7.3, _repos))
+	if rond > 0.0:  # Il s'ennuie : il se dérouille les hanches, mains sur la ceinture.
+		var a := (_repos - 4.0) * 5.2
+		bassin = bassin.lerp(Vector3(0.12 * cos(a), -0.08, 0.1 * sin(a)), rond)
+		bassin_r = bassin_r.lerp(Vector3(0.2 * sin(a), 0, 0.2 * cos(a)), rond)
+		ventre_r = ventre_r.lerp(Vector3(-0.1 * sin(a), 0, -0.1 * cos(a)), rond)
+		torse_r = torse_r.lerp(Vector3(-0.24 * sin(a), 0, -0.24 * cos(a)), rond)
+		for k in 2:
+			aile[k] = lerpf(aile[k], 0.22 * cos(a) * _cote(k), rond)
 	for k in 2:
 		_bras_angles(k, Vector3(0.1 + r * 0.05, 0, (0.24 + r * 0.03) * _cote(k)), 0.5 + 0.06 * r)
 		pieds[k].y += _pente(pieds[k])
+	if rond > 0.0:
+		for k in 2:
+			if k == 0 or not _porte_arme():
+				mains[k] = mains[k].lerp(_epaule(k) + Vector3(-0.08 * _cote(k), -0.6, -0.06), rond)
+				coudes[k] = coudes[k].lerp(Vector3(_cote(k), 0, 0.35), rond)
 	var coup := sin(floorf(_t / 1.7) * 12.9898) * 0.55 if fposmod(_t, 6.8) > 3.4 else 0.0  # Un coup d'œil de côté.
 	tete_r = Vector3(-r * 0.02, coup, 0)
 	regard = Vector2(-coup * 1.6, 0)
@@ -416,8 +457,10 @@ func _attend(dt: float) -> void:
 	if h._accroupi > 0.0:
 		var a := h._accroupi
 		bassin.y -= 0.3 * a
-		bassin.z += 0.1 * a
-		torse_r.x -= 0.45 * a
+		bassin.z += 0.16 * a
+		bassin_r = bassin_r.lerp(Vector3(-0.3, 0, 0), a)  # Les fesses en arrière.
+		aile = [0.18 * a, 0.18 * a]
+		torse_r.x -= 0.3 * a
 		tete_r.x += 0.35 * a
 		pieds[0].z -= 0.16 * a
 		pieds[1].z += 0.12 * a
@@ -441,8 +484,13 @@ func _en_l_air(v: Vector3) -> void:
 	var monte := smoothstep(-2.0, 4.0, v.y)
 	var chute := smoothstep(4.0, 16.0, -v.y)
 	var file := clampf(-v.z * 0.03, 0.0, 0.3)
-	bassin_r.x = -0.1 - file
-	torse_r = Vector3(lerpf(0.12, -0.18, 1.0 - monte), 0, 0)
+	bassin_r = Vector3(lerpf(-0.22, 0.12, monte) - file, 0.22 * monte, -0.1 * monte)  # La hanche monte avec le genou.
+	aile = [lerpf(0.05, 0.24, monte), lerpf(0.05, -0.2, monte)]
+	if chute > 0.0:
+		bassin_r.z += 0.2 * chute * sin(_t * 15.0)
+		aile[0] += 0.2 * chute * sin(_t * 15.0)
+		aile[1] -= 0.2 * chute * sin(_t * 15.0)
+	torse_r = Vector3(lerpf(0.12, -0.18, 1.0 - monte), -0.22 * monte, 0.1 * monte)
 	tete_r.x = lerpf(-0.25, 0.2, monte)
 	# Il monte un genou en avant ; il retombe jambes tendues, puis il pédale.
 	_jambe_angles(0, lerpf(0.35, 1.75, monte) + 0.4 * chute * sin(_t * 15.0), lerpf(0.55, 1.95, monte), 0.1)
@@ -472,7 +520,9 @@ func _boule() -> void:
 	var k_ := clampf(h._roule / Heros.ROULADE, 0.0, 1.0) if h._roule >= 0.0 else h.acro._salto
 	var b := sin(minf(1.0, k_ * 1.1) * PI)
 	bassin.y = -0.08 * b
-	torse_r.x = -0.95 * b
+	bassin_r.x = 0.35 * b
+	aile = [0.22 * b, 0.22 * b]
+	torse_r.x = -1.15 * b
 	tete_r.x = -0.75 * b
 	for k in 2:
 		_jambe_angles(k, 2.05 * b + 0.1, 2.2 * b + 0.2, 0.12)
@@ -532,7 +582,9 @@ func _pouvoir() -> void:
 			var prend := smoothstep(0.0, 0.3, h._pt) * (1.0 - smoothstep(0.31, 0.38, h._pt))
 			var lache_ := smoothstep(0.31, 0.38, h._pt) * (1.0 - smoothstep(0.65, 0.9, h._pt))
 			bassin = Vector3(0, -0.12 * lache_ - 0.05, 0.1 * prend - 0.12 * lache_)
-			torse_r.x = 0.42 * prend - 0.5 * lache_
+			bassin_r.x = -0.25 * prend + 0.3 * lache_  # Le ventre se gonfle, puis pousse.
+			ventre_r.x = 0.2 * prend - 0.1 * lache_
+			torse_r.x = 0.55 * prend - 0.7 * lache_
 			tete_r.x = 0.45 * prend + 0.25 * lache_
 			for k in 2:
 				var s := _cote(k)
@@ -581,7 +633,10 @@ func _planche(v: Vector3) -> void:
 	genoux = [Vector3(0.75, 0.1, -0.85), Vector3(1.0, 0.1, 0.1)]
 	vif_pieds = 40.0
 	# Le bassin part dans le virage, le buste reste au-dessus de la planche et les bras rattrapent.
-	bassin.x += pl._penche * 0.12
+	bassin.x += pl._penche * 0.16
+	bassin_r.x += pl._penche * 0.22
+	bassin_r.z = 0.05 * sin(_t * 3.0)
+	aile = [0.12 + 0.12 * pl._penche + 0.3 * pl._tasse, 0.12 - 0.12 * pl._penche + 0.3 * pl._tasse]
 	torse_r.x += pl._penche * 0.45
 	var ouf := sin(_t * (16.0 if libre else 3.5)) * (0.4 if libre else 0.1)
 	for k in 2:
@@ -601,7 +656,8 @@ func _grimpe() -> void:
 	match gr.etat:
 		Grimpe.E.REBORD:
 			var b := sin(gr._pas * 5.0)
-			bassin_r.z = 0.05 * sin(_t * 1.6)
+			bassin_r = Vector3(0, 0.12 * sin(_t * 1.6), 0.15 * sin(_t * 1.6))
+			torse_r.z = -0.15 * sin(_t * 1.6)
 			for k in 2:
 				var s := _cote(k)
 				_main_modele(k, Vector3((0.36 + 0.07 * b * s) * s, 2.02, -0.52))
@@ -614,8 +670,9 @@ func _grimpe() -> void:
 		Grimpe.E.PRISE:
 			var c := sin(gr._pas * 3.2)
 			bassin = Vector3(0.05 * c, 0, 0.02)
-			bassin_r = Vector3(0, -0.12 * c, 0.09 * c)
-			torse_r = Vector3(0, 0.22 * c, -0.1 * c)
+			bassin_r = Vector3(0, -0.22 * c, 0.2 * c)
+			aile = [-0.2 * c, 0.2 * c]
+			torse_r = Vector3(0, 0.32 * c, -0.24 * c)
 			for k in 2:
 				var s := _cote(k)
 				_main_modele(k, Vector3(0.3 * s, 1.78 - 0.26 * c * s, -0.52))
@@ -666,12 +723,18 @@ func _sieste() -> void:
 
 ## Un point donné dans le repère du modèle, pour une main.
 func _main_modele(k: int, p: Vector3) -> void:
-	mains[k] = _repere_torse(bassin, bassin_r, torse_r).affine_inverse() * p
+	mains[k] = _repere_torse(bassin, bassin_r, torse_r, ventre_r).affine_inverse() * p
 
 
-func _repere_torse(b: Vector3, br: Vector3, tr: Vector3) -> Transform3D:
+## Le dos plie à deux endroits : le bas du dos, puis la taille.
+func _repere_ventre(b: Vector3, br: Vector3, tr: Vector3, vr: Vector3) -> Transform3D:
 	var o := Transform3D(Basis.from_euler(br), Vector3(0, _debout(), 0) + b)
-	return o * Transform3D(Basis.from_euler(tr), Vector3(0, TAILLE, 0))
+	return o * Transform3D(Basis.from_euler(tr * 0.5 + vr), Vector3(0, DOS, 0))
+
+
+func _repere_torse(b: Vector3, br: Vector3, tr: Vector3, vr: Vector3) -> Transform3D:
+	var v := _repere_ventre(b, br, tr, vr)
+	return Transform3D(Basis.from_euler(br) * Basis.from_euler(tr), v * Vector3(0, VENTRE, 0))
 
 
 func _porte_arme() -> bool:
@@ -737,7 +800,11 @@ func _poing(t: float) -> void:
 	var s := _cote(k)
 	var e := _temps(t, 0.24, 0.42, 0.62)
 	var fort := 1.35 if h._puissante else 1.0
-	bassin_r.y += s * (-0.3 * e.x + 0.35 * e.y)
+	var tot := _temps(t, 0.17, 0.33, 0.62)  # Le bassin part le premier, les épaules suivent, le poing arrive en dernier.
+	bassin_r += Vector3(0.12 * tot.x - 0.14 * tot.y, s * (-0.5 * tot.x + 0.62 * tot.y), s * (0.1 * tot.x - 0.08 * tot.y))
+	bassin += Vector3(0.05 * s * tot.x - 0.03 * s * tot.y, 0, 0.09 * tot.x - 0.08 * tot.y)
+	aile[k] += 0.2 * tot.x - 0.12 * tot.y
+	aile[1 - k] += -0.12 * tot.x + 0.24 * tot.y
 	torse_r += Vector3(-0.1 * e.y, s * (-0.7 * e.x + 0.75 * e.y) * fort, 0)
 	tete_r = Vector3(0, -(bassin_r.y + torse_r.y) * 0.85, 0)
 	mains[k] = mains[k].lerp(_epaule(k) + Vector3(0.12 * s, -0.08, 0.3), e.x)
@@ -764,9 +831,12 @@ func _abat(t: float) -> void:
 	mains[0] = mains[0].lerp(mains[1] - arme_dir.normalized() * 0.2 + Vector3(-0.2, 0, 0), prise)
 	coudes = [Vector3(-1, -0.2, 0.3), Vector3(1, -0.2, 0.3)]
 	bassin.y += 0.04 * e.x
-	bassin.z += 0.06 * e.x
-	bassin_r.x += 0.12 * e.x - 0.28 * e.y
-	torse_r.x += (0.42 * e.x - 0.8 * e.y) * fort
+	var tot := _temps(t, 0.22, 0.37, 0.66)  # Les hanches poussent vers l'avant, puis reculent d'un coup : c'est elles qui lancent la masse.
+	bassin_r.x += 0.38 * tot.x - 0.42 * tot.y
+	bassin.z += -0.1 * tot.x + 0.2 * tot.y
+	aile[0] += 0.08 * tot.x + 0.22 * tot.y
+	aile[1] += -0.08 * tot.x + 0.22 * tot.y
+	torse_r.x += (0.3 * e.x - 0.62 * e.y) * fort
 	torse_r.y *= 1.0 - prise
 	tete_r = Vector3(-0.2 * e.x + 0.65 * e.y, 0, 0)
 	_fente(minf(1.0, e.x * 0.3 + e.y), 1)
@@ -780,8 +850,13 @@ func _fauche(t: float, arme: bool) -> void:
 	var balaie := -h._fauche * lerpf(-1.5, 1.7, smoothstep(0.16, 0.66, t)) * smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.8, 1.0, t))
 	var tient := smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.82, 1.0, t))
 	var au_coup := sin(clampf((t - 0.16) / 0.55, 0.0, 1.0) * PI)
-	bassin_r.y += balaie * 0.42
-	torse_r = Vector3(-0.22 * tient, balaie * 0.62, -h._fauche * 0.12 * au_coup)
+	var tot := -h._fauche * lerpf(-1.5, 1.7, smoothstep(0.09, 0.55, t)) * tient  # Les hanches passent devant.
+	bassin_r.y += tot * 0.55
+	bassin_r.z += tot * 0.07
+	bassin.x -= tot * 0.06
+	for j in 2:
+		aile[j] += _cote(j) * tot * 0.13
+	torse_r = Vector3(-0.22 * tient, balaie * 0.95 - tot * 0.46, -h._fauche * 0.12 * au_coup)
 	tete_r = Vector3(0.1, -balaie * 0.75, 0)
 	var k := 1 if arme or h._fauche < 0 else 0
 	var s := _cote(k)
@@ -811,6 +886,9 @@ func _arme_le_coup(arme: bool) -> void:
 	var tremble := Vector3(sin(_t * 61.0), sin(_t * 53.0), sin(_t * 71.0)) * 0.018 * c * c
 	bassin.y -= 0.17 * c
 	bassin += tremble
+	aile = [aile[0] + 0.2 * c, aile[1] + 0.2 * c]  # Le bassin s'écrase entre les ailes.
+	bassin_r.x += (0.3 if arme else -0.15) * c
+	bassin.z += (-0.08 if arme else 0.08) * c
 	cle = 1.5 + 9.0 * c
 	bouche = 0.05
 	sourcil = -c
@@ -839,6 +917,8 @@ func _arme_le_coup(arme: bool) -> void:
 		mains[0] = mains[0].lerp(_epaule(0) + Vector3(0.16, -0.22, -0.55), smoothstep(0.0, 0.3, c))
 		coudes[0] = Vector3(-1, -0.6, 0)
 		torse_r += Vector3(0.05, -0.5 * c, 0.06 * sin(a)) + tremble
+		bassin += Vector3(0.05 * cos(a), 0, 0.05 * sin(a)) * c  # Les hanches tournent à l'envers du bras.
+		bassin_r += Vector3(0, 0.25 * c, -0.12 * sin(a) * c)
 		tete_r.y = 0.45 * c
 		vif = 60.0
 
@@ -851,6 +931,7 @@ func _porte() -> void:
 		var bas := h._arrachage <= 0.0
 		bassin = Vector3(0, -0.24, 0.2)
 		bassin_r.x = 0.1
+		aile = [0.22, 0.22]
 		torse_r = Vector3((-0.7 if bas else 0.3) + tremble, 0, 0)
 		tete_r = Vector3(0.45 if bas else -0.2, 0, tremble * 3.0)
 		for k in 2:
@@ -920,11 +1001,18 @@ func _place(dt: float) -> void:
 	var fort := h._frappe >= 0.0
 	_taille.w = 42.0 if fort else 19.0
 	_taille.z = 0.75 if fort else 0.5
-	_corps.w = 34.0 if fort else 18.0
+	_corps.w = 46.0 if fort else 18.0 * ferme
+	if not fort:
+		_taille.w *= ferme * 0.8 if ferme > 1.5 else 1.0
+	_hauteur.w = 20.0 * ferme
+	_ailes.w = 24.0 * ferme
+	_ventre.w = 22.0 * ferme
 	var b := _hauteur.suit(bassin, dt)
 	b.y = maxf(b.y, -0.42)
 	var br := _corps.suit(bassin_r, dt)
 	var tr := _taille.suit(torse_r, dt)
+	var vr := _ventre.suit(ventre_r, dt)
+	var ai := _ailes.suit(Vector3(aile[0], aile[1], 0), dt)
 	var tt := _tete.suit(tete_r, dt)
 	_bouche = lerpf(_bouche, bouche, _doux(26.0, dt))
 	_sourcil = lerpf(_sourcil, sourcil, _doux(18.0, dt))
@@ -937,8 +1025,10 @@ func _place(dt: float) -> void:
 	var o := Transform3D(Basis.from_euler(br), Vector3(0, _debout(), 0) + b)
 	var cuisse: float = g.cuisse
 	var larg := _ecart() / HANCHES
-	_met(_os.bassin, o, Vector3(lerpf(1.0, larg, 0.85), 1.0, 0.75 + 0.25 * maxf(g.torse.z, larg)))
-	var t := _repere_torse(b, br, tr)
+	var gb := Vector3(larg, 1.0, 0.75 + 0.25 * maxf(g.torse.z, larg))
+	_met(_os.bassin, o, gb)
+	_met(_os.ventre, _repere_ventre(b, br, tr, vr), Vector3(lerpf(larg, g.torse.x, 0.5), 1.0, lerpf(gb.z, g.torse.z, 0.5)))
+	var t := _repere_torse(b, br, tr, vr)
 	var gt: Vector3 = g.torse * mou
 	_met(_os.torse, t, gt)
 	var cou := t * (Vector3(0, 0.72, -0.01) * gt)
@@ -985,7 +1075,11 @@ func _place(dt: float) -> void:
 			_place_arme(t, main, gros)
 		# Jambe
 		var l: float = g.jambe
-		var hanche := o * Vector3(_ecart() * s, 0, 0)
+		var levee := clampf(ai.x if k == 0 else ai.y, -0.3, 0.38)
+		var ailee := o * Transform3D(Basis(Vector3.BACK, levee * s), Vector3(AILE * larg * s, 0, 0))
+		_met(c.hanche, ailee, gb)
+		var hanche := ailee * Vector3((_ecart() - AILE * larg) * s, 0, 0)
+		_verin(c.tige_flanc, c.verin_flanc, t * (Vector3(0.296 * s, 0.132, 0.025) * gt), ailee * (Vector3(0.262 * s, 0.04, 0.025) * gb), o.basis.x, 1.0, 0.23)
 		var cheville: Vector3 = _p[k]
 		var genou := _plie(hanche, cheville, CUISSE * l, TIBIA * l, _g[k])
 		cheville = hanche + (cheville - hanche).limit_length((CUISSE + TIBIA) * l * 0.998)
@@ -1032,12 +1126,12 @@ func _cape(dt: float, ech: float) -> void:
 	var gt: Vector3 = _gab.torse
 	var modele := h._modele.global_transform
 	var torse: Transform3D = modele * (_os.torse as Node3D).transform
-	var attache := torse * (Vector3(0, 0.285, 0.322) * gt)
+	var attache := torse * (Vector3(0, 0.305, 0.332) * gt)
 	var dos := torse.basis.orthonormalized()
 	if _pts.size() != 4 or _pts[0].distance_to(attache) > 6.0:
 		_pts.clear()
 		for i in 4:
-			_pts.append(attache + dos * Vector3(0, -0.22 * i * ech, 0.02 * i))
+			_pts.append(attache + dos * Vector3(0, -0.22 * CAPE * i * ech, 0.02 * i))
 		_avant = _pts.duplicate()
 	var n := clampi(ceili(dt * 90.0), 1, 4)
 	var d := minf(dt, 0.05) / n
@@ -1052,7 +1146,7 @@ func _cape(dt: float, ech: float) -> void:
 			_pts[i] += elan + (Vector3.DOWN * 16.0 * ech + flotte) * d * d
 		for tour in 4:
 			for i in range(1, 4):
-				var l: float = PANS[i - 1] * ech * gt.y
+				var l: float = PANS[i - 1] * CAPE * ech * gt.y
 				var e := _pts[i] - _pts[i - 1]
 				var u := e.normalized() if e.length_squared() > 1e-8 else -dos.y
 				var trop := u * (e.length() - l)
@@ -1063,7 +1157,7 @@ func _cape(dt: float, ech: float) -> void:
 					_pts[i - 1] += trop * 0.3
 				var loc := dos.inverse() * (_pts[i] - torse.origin)  # Jamais à travers le dos, ni sur le côté.
 				var fond := (0.322 * gt.z + 0.015 * i) * ech
-				loc.x *= 0.9
+				loc.x *= 0.96
 				loc.z = maxf(loc.z, fond)
 				_pts[i] = torse.origin + dos * loc
 	if h._au_sol:
@@ -1073,4 +1167,4 @@ func _cape(dt: float, ech: float) -> void:
 	for i in 3:
 		var a := vers * _pts[i]
 		var b := vers * _pts[i + 1]
-		_met(_os["cape%d" % (i + 2)], _pend(a, b, (_os.torse as Node3D).transform.basis.x), Vector3(gt.x, gt.y, 1))
+		_met(_os["cape%d" % (i + 2)], _pend(a, b, (_os.torse as Node3D).transform.basis.x), Vector3(gt.x, gt.y * CAPE, 1))

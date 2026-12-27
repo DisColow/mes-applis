@@ -9,7 +9,7 @@ import base64, json, sys
 import numpy as np
 from modele_planche import tableau, visibles, ecrit
 
-OS = [("bassin", "bassin"), ("torse", "torse"), ("cape4", "cape4"), ("tete", "tete"), ("machoire", "machoire"),
+OS = [("bassin", "bassin"), ("hanche", "hanche"), ("ventre", "ventre"), ("torse", "torse"), ("cape4", "cape4"), ("tete", "tete"), ("machoire", "machoire"),
       ("bras_epaule", "muscle_bras"), ("biceps", "muscle_bras"), ("bras", "bras"),
       ("avbras_coque", "muscle_avbras"), ("avbras_manchette", "muscle_avbras"), ("avbras", "avbras"), ("main", "main"),
       ("cuisseau", "muscle_cuisse"), ("cuisse", "cuisse"), ("tibia_mollet", "muscle_tibia"), ("tibia_botte", "muscle_tibia"),

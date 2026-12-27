@@ -82,24 +82,56 @@ AX = dict(z=(1, 0, 0), x=(0, 0, 1))
 AXM = dict(z=(-1, 0, 0), x=(0, 0, 1))
 
 # ---------------------------------------------------------------- bassin (origine : entre les hanches)
-HX, WZ = 168, 162
-b = P("bassin_slip", "Slip", SLIP, "Le slip est le carter du bassin : il porte les deux hanches et la taille.")
-b.coque("xy", [(-115, ov(0, 0, 56, 78)), (-45, ov(0, 0, 106, 98)), (38, ov(0, 0, 262, 200)), (100, ov(0, 0, 262, 206))])
-for x in (HX, -HX): b.boule((x, 0, 0), 98, "Le logement de la hanche.", True)
-b.boule((0, 0, WZ), 133, "Le logement de la taille.", True)
-b.cadre("taille", (0, 0, WZ)).cadre("hanche_g", (HX, 0, 0), **AX).cadre("hanche_d", (-HX, 0, 0), **AXM)
-P("bassin_ceinture", "Ceinture", CUIR).coque("xy", [(100, ov(0, 0, 276, 220)), (142, ov(0, 0, 268, 212))]).boule((0, 0, WZ), 133, "", True)
-P("bassin_boucle", "Boucle de ceinture", LAITON).plaque("xz", -238, -208, rc(0, 121, 120, 74, 14)).plaque("xz", -240, -226, rc(0, 121, 70, 34, 6), "", True)
+# Quatre pièces mobiles : le sacrum au centre, une aile par jambe qui monte et descend, et le ventre pris entre
+# deux rotules. Un vérin par flanc relie chaque aile au torse.
+HX, PX, LZ, VZ = 168, 34, 112, 128   # hanche ; axe des ailes ; rotule du bas du dos ; du bas du dos à la taille
+FX, FB, FH = 296, (25, 40), (25, 132)  # vérin de flanc : attaches sur l'aile et sur le torse
+b = P("bassin_sacrum", "Sacrum", ACIER, "Il porte les axes des deux ailes et la rotule du bas du dos.")
+for y in (-176, 152): b.plaque("xz", y, y + 24, rc(0, 0, 124, 112, 20))
+b.plaque("xy", -56, -44, rc(0, 0, 90, 340)).plaque("xy", 50, 64, rc(0, 0, 120, 350)).tube("xy", 60, 100, (0, 0), 86, cotes=12)
+b.plaque("xy", 97, 108, rc(0, 0, 70, 400)).boule((0, 0, LZ), 86, "Le logement du bas du dos.", True)
+for x in (PX, -PX): b.tube("xz", -190, 190, (x, 0), 13, "Le trou d'un axe.", True, cotes=8)
+b.cadre("dos", (0, 0, LZ)).cadre("aile_g", (PX, 0, 0), z=(0, 1, 0), x=(1, 0, 0)).cadre("aile_d", (-PX, 0, 0), z=(0, 1, 0), x=(-1, 0, 0))
+b = P("bassin_slip", "Slip, partie centrale", SLIP)
+for y0, y1 in ((-200, -178), (178, 200)): b.plaque("xz", y0, y1, [(-34, -112), (34, -112), (52, -40), (52, 84), (-52, 84), (-52, -40)])
+b.plaque("xy", -112, -92, rc(0, 0, 68, 400, 12))
+for x in (PX, -PX): b.tube("xz", -205, 205, (x, 0), 13, "", True, cotes=8)
+b = P("bassin_axe", "Axes des ailes", LAITON)
+for x in (PX, -PX):
+    b.tube("xz", -204, 204, (x, 0), 12, cotes=8)
+    for y in (-212, 202): b.tube("xz", y, y + 10, (x, 0), 15 if x > 0 else 15, cotes=6)
+P("bassin_ceinture", "Ceinture", CUIR).coque("xy", [(104, ov(0, 0, 258, 210)), (150, ov(0, 0, 252, 204))]).plaque("xy", 104, 150, ov(0, 0, 226, 180), "Creuse : le ventre y plonge.", True)
+P("bassin_boucle", "Boucle de ceinture", LAITON).plaque("xz", -230, -200, rc(0, 127, 120, 74, 14)).plaque("xz", -232, -218, rc(0, 127, 70, 34, 6), "", True)
+
+# ailes du bassin (origine : leur axe, d'avant en arrière)
+q = P("hanche_coque", "Aile du bassin", SLIP, "Elle monte et descend avec sa jambe : c'est elle qui fait rouler les hanches.")
+q.coque("xy", [(-62, ov(128-PX, 8, 46, 56)), (-20, ov(158-PX, 4, 88, 112)), (38, ov(168-PX, 0, 94, 182, e=2.6)), (84, ov(144-PX, 0, 64, 166, e=2.6))])
+q.boule((HX-PX, 0, 0), 98, "Le logement de la hanche.", True).plaque("xy", -70, 60, rc(20, 0, 60, 296), "Le passage du bras.", True)
+q.cadre("hanche", (HX-PX, 0, 0), **AX).cadre("axe", (0, 0, 0), z=(0, 1, 0), x=(1, 0, 0)).cadre("verin", (FX-PX, *FB), **AX)
+P("hanche_fesse", "Fesse", SLIP, "Du rebond, pour l'arrière-train.").coque("xz", [(120, ov(140-PX, 12, 72, 68, 10)), (196, ov(140-PX, 14, 64, 58, 10)), (222, ov(140-PX, 16, 40, 34, 10))])
+q = P("hanche_bras", "Bras de l'aile", ACIER).tube("xz", -146, 146, (0, 0), 23, cotes=10)
+for y in (-146, 108): q.plaque("xz", y, y + 38, rc(48, 0, 92, 30))
+q.tube("xz", -150, 150, (0, 0), 13, "L'axe passe dedans.", True, cotes=8)
+q = P("hanche_attache", "Attache du vérin de flanc", LAITON).tube("yz", 224, FX - PX - 26, FB, 24, cotes=8).tube("yz", FX - PX - 20, FX - PX + 22, FB, 11, cotes=8)
+
+# ventre (origine : la rotule du bas du dos)
+v = P("ventre_rotule", "Rotule du bas du dos", ACIER, "Le dos plie à deux endroits : ici, et à la taille.").boule((0, 0, 0), 84).tube("xy", 60, 96, (0, 0), 60, cotes=10).tube("xy", 34, 60, (0, 0), 72, cotes=12)
+v.tube("xy", 70, 112, (0, 0), 98, cotes=12).boule((0, 0, VZ), 94, "Le logement de la taille.", True).cadre("taille", (0, 0, VZ))
+P("ventre_soufflet", "Soufflet", LAITON).coque("xy", [(38, ov(0, 0, 176, 140)), (52, ov(0, 0, 192, 156)), (66, ov(0, 0, 176, 140))]).tube("xy", 30, 70, (0, 0), 99, "", True, cotes=12)
+P("ventre_coque", "Ventre", PEAU, "L'anneau de peau entre la ceinture et le torse.").coque("xy", [(66, ov(0, 0, 192, 156)), (104, ov(0, -4, 216, 178)), (138, ov(0, -2, 196, 160)), (152, ov(0, 0, 150, 122))]).tube("xy", 60, 160, (0, 0), 99, "", True, cotes=12)
 
 # ---------------------------------------------------------------- torse (origine : la rotule de la taille)
 SX, SZ = 512, 540
 t = P("torse_rotule", "Rotule de la taille", ACIER, "Grosse rotule : il se penche, se cambre et vrille autour d'elle.")
-t.boule((0, 0, 0), 130)
+t.boule((0, 0, 0), 92).tube("xy", 20, 80, (0, 0), 70, cotes=12)
 t = P("torse_coque", "Coque du torse", PEAU, "Tout ce qui grossit avec la résistance.")
 t.coque("xy", [(46, ov(0, 0, 196, 162)), (210, ov(0, -8, 300, 222, e=2.4)), (400, ov(0, -8, 405, 285, e=2.6)), (545, ov(0, 0, 420, 268, e=2.6)), (640, ov(0, 0, 230, 175))])
 t.boule((0, -10, 720), 100, "La place de la rotule du cou.", True).tube("xz", 150, 300, (0, 400), 24, "Le passage de la clé.", True)
 for x in (SX, -SX): t.boule((x, 0, SZ), 113, "La place de la noix.", True)
-t.cadre("epaule_g", (SX, 0, SZ), **AX).cadre("epaule_d", (-SX, 0, SZ), **AXM).cadre("cou", (0, -10, 720)).cadre("cle", (0, 335, 400), z=(0, 1, 0), x=(1, 0, 0)).cadre("cape", (0, 322, 285), **AX)
+t.cadre("epaule_g", (SX, 0, SZ), **AX).cadre("epaule_d", (-SX, 0, SZ), **AXM).cadre("cou", (0, -10, 720)).cadre("cle", (0, 335, 400), z=(0, 1, 0), x=(1, 0, 0)).cadre("cape", (0, 322, 285), **AX).cadre("flanc_g", (FX, *FH), **AX).cadre("flanc_d", (-FX, *FH), **AXM)
+q = P("torse_attaches", "Attaches des vérins de flanc", LAITON)
+for x in (-1, 1):
+    for a, c, y in ((232, FX - 17, 26), (FX - 20, FX + 22, 11)): a, c = sorted((x * a, x * c)); q.tube("yz", a, c, FH, y, cotes=8)
 q = P("torse_pecs", "Pectoraux", CLAIR)
 for x in (-1, 1): q.coque("xz", [(y, [(x*u*k + x*(1-k)*180, v*k + (1-k)*430) for u, v in ((14, 505), (14, 345), (70, 318), (250, 330), (345, 385), (372, 470), (330, 520))][::x]) for y, k in ((-205, 1.0), (-292, 0.97), (-326, 0.74))])
 for x in (-1, 1):
@@ -206,6 +238,10 @@ q.tube("yz", 64, 140, VJ[1:], 12, "Le tourillon du vérin.", cotes=8).cadre("eca
 q = P("cuisseau", "Muscle de la cuisse", CLAIR, "Tout ce qui grossit avec la vitesse.")
 q.coque("xy", [(-292, ov(0, -4, 84, 84)), (-225, ov(-4, 0, 118, 126)), (-140, ov(-2, 4, 132, 140)), (-84, ov(0, 6, 92, 100))]).boule((0, 0, 0), 98, "", True).tube("xy", -300, -60, (0, 0), 47, "", True, cotes=10).plaque("xy", -300, -60, rc(108, -60, 60, 250), "", True)
 P("verin_jambe", "Corps du vérin de la jambe", ACIER).tube("xy", -272, -22, (0, 0), 27, cotes=8).tube("yz", -17, 17, (0, 0), 13, "", True, cotes=8).tube("xy", -280, -252, (0, 0), 33, cotes=8).tube("yz", -17, 17, (0, 0), 29, cotes=8).tube("yz", -17, 17, (0, 0), 13, "", True, cotes=8).tube("xy", -281, -40, (0, 0), 15.5, "", True, cotes=8).cadre("axe", (0, 0, 0), **AX).cadre("fut", (0, 0, 0))
+for nom, titre, coul in (("verin_flanc", "Corps du vérin de flanc", ACIER), ("tige_flanc", "Tige du vérin de flanc", LAITON)):
+    q = P(nom, titre, coul).tube("yz", -15, 15, (0, 0), 25, cotes=8).tube("yz", -16, 16, (0, 0), 12, "", True, cotes=8).cadre("axe", (0, 0, 0), **AX).cadre("fut", (0, 0, 0))
+    if nom[0] == "v": q.tube("xy", 22, 190, (0, 0), 23, cotes=8).tube("xy", 172, 198, (0, 0), 28, cotes=8).tube("xy", 40, 199, (0, 0), 13.5, "", True, cotes=8)
+    else: q.tube("xy", -210, -10, (0, 0), 13, cotes=8)
 P("tige_jambe", "Tige du vérin de la jambe", LAITON).tube("xy", 10, 262, (0, 0), 15, cotes=8).tube("yz", -17, 17, (0, 0), 29, cotes=8).tube("yz", -17, 17, (0, 0), 13, "", True, cotes=8).cadre("axe", (0, 0, 0), **AX).cadre("fut", (0, 0, 0))
 q = P("tibia_os", "Os du tibia", ACIER); langue(q, 0, 50, 39, -92); q.tube("xy", -270, -80, (0, 0), 42, cotes=10); chape(q, -SH, 44, 40, 60, 62)
 q.plaque("yz", 64, 86, [(-20, -128), (-20, -84), (VJb[1]+14, -40), (VJb[1]-24, -44), (VJb[1]-24, -78), (VJb[1]+10, -90)], "Le levier que tire le vérin."); q.plaque("xy", -128, -88, rc(43, 0, 86, 40))
@@ -231,13 +267,15 @@ J = []
 def use(nom, f=None, miroir=False): A.append('  use %s = part("%s.part"%s)' % (nom, f or nom, ", mirror: yz" if miroir else ""))
 def fixe(base, nom): J.append("  joint pose_%s = fixed(%s.repere, %s.repere, same_way: true)" % (nom, base, nom))
 def pivot(j, a, b, lim, opt=""): J.append("  joint %s = revolute(%s, %s, limit: %d..%d deg, at: 0 deg, same_way: true%s)" % (j, a, b, lim[0], lim[1], opt))
-for x in ("bassin_slip", "bassin_ceinture", "bassin_boucle", "torse_rotule", "torse_coque", "torse_pecs", "torse_coeur", "torse_col", "torse_cardans", "torse_palier", "torse_noeud", "cle", "cape2", "cape3", "cape4", "cape4_bande",
+for x in ("bassin_sacrum", "bassin_slip", "bassin_axe", "bassin_ceinture", "bassin_boucle", "ventre_rotule", "ventre_soufflet", "ventre_coque", "torse_rotule", "torse_attaches", "torse_coque", "torse_pecs", "torse_coeur", "torse_col", "torse_cardans", "torse_palier", "torse_noeud", "cle", "cape2", "cape3", "cape4", "cape4_bande",
           "tete_rotule", "tete_crane", "tete_details", "tete_yeux", "tete_axes", "tete_cheveux", "sourcil", "pupilles", "machoire", "machoire_dents", "machoire_fond"): use(x)
 A.append("  frame sol = place(origin: [0, 0, 800 mm], z: [0, 0, 1], x: [1, 0, 0])")
-J.append("  joint debout = fixed(sol, bassin_slip.repere, same_way: true)")
-fixe("bassin_slip", "bassin_ceinture"); fixe("bassin_slip", "bassin_boucle")
-J.append("  joint taille = ball(bassin_slip.taille, torse_rotule.repere, limit: 10 deg, same_way: true)")
-for x in ("coque", "pecs", "coeur", "col", "cardans", "palier", "noeud"): fixe("torse_rotule", "torse_" + x)
+J.append("  joint debout = fixed(sol, bassin_sacrum.repere, same_way: true)")
+for x in ("slip", "axe", "ceinture", "boucle"): fixe("bassin_sacrum", "bassin_" + x)
+J.append("  joint bas_du_dos = ball(bassin_sacrum.dos, ventre_rotule.repere, limit: 6 deg, same_way: true)")
+fixe("ventre_rotule", "ventre_soufflet"); fixe("ventre_rotule", "ventre_coque")
+J.append("  joint taille = ball(ventre_rotule.taille, torse_rotule.repere, limit: 7 deg, same_way: true)")
+for x in ("coque", "attaches", "pecs", "coeur", "col", "cardans", "palier", "noeud"): fixe("torse_rotule", "torse_" + x)
 J.append("  joint remontoir = revolute(torse_coque.cle, cle.axe, limit: -360..360 deg, same_way: true)")
 pivot("cape_haut", "torse_coque.cape", "cape2.axe", (0, 60)); pivot("cape_milieu", "cape2.suite", "cape3.axe", (-10, 50)); pivot("cape_bas", "cape3.suite", "cape4.axe", (-10, 50)); fixe("cape4", "cape4_bande")
 J.append("  joint cou = ball(torse_coque.cou, tete_rotule.repere, limit: 7 deg, same_way: true)")
@@ -249,7 +287,7 @@ for c, mi in (("g", False), ("d", True)):
     s = -1 if mi else 1
     def lim(a, b): return (a, b) if s > 0 else (-b, -a)
     for x in ("bras_rotule", "bras_os", "bras_epaule", "biceps", "verin_bras", "tige_bras", "avbras_os", "avbras_coque", "avbras_manchette", "avbras_axe", "main_paume", "main_doigts", "main_pouce", "main_poignet",
-              "cuisse_rotule", "cuisse_os", "cuisseau", "verin_jambe", "tige_jambe", "tibia_os", "tibia_mollet", "tibia_botte", "tibia_axe", "pied_botte", "pied_semelle", "pied_axe", "orteils", "orteils_semelle"): use(x + "_" + c, x, mi)
+              "hanche_coque", "hanche_fesse", "hanche_bras", "hanche_attache", "verin_flanc", "tige_flanc", "cuisse_rotule", "cuisse_os", "cuisseau", "verin_jambe", "tige_jambe", "tibia_os", "tibia_mollet", "tibia_botte", "tibia_axe", "pied_botte", "pied_semelle", "pied_axe", "orteils", "orteils_semelle"): use(x + "_" + c, x, mi)
     f = lambda a, b: J.append("  joint pose_%s_%s = fixed(%s_%s.repere, %s_%s.repere, same_way: true)" % (b, c, a, c, b, c))
     k = lambda x: x + "_" + c
     pivot(k("epaule"), "torse_coque." + k("epaule"), k("bras_rotule") + ".axe", lim(-180, 60))
@@ -259,7 +297,12 @@ for c, mi in (("g", False), ("d", True)):
     for x in ("avbras_coque", "avbras_manchette", "avbras_axe"): f("avbras_os", x)
     pivot(k("poignet"), k("avbras_os") + ".poignet", k("main_poignet") + ".repere".replace("repere", "axe"), lim(-15, 15))
     for x in ("main_paume", "main_doigts", "main_pouce"): f("main_poignet", x)
-    pivot(k("hanche"), "bassin_slip." + k("hanche"), k("cuisse_rotule") + ".axe", lim(-50, 30))
+    pivot(k("aile"), "bassin_sacrum." + k("aile"), k("hanche_coque") + ".axe", (-12, 12))
+    for x in ("fesse", "bras", "attache"): f("hanche_coque", "hanche_" + x)
+    dy, dz = FH[0] - FB[0], LZ + VZ + FH[1] - FB[1]
+    J.append("  joint flanc_bas_%s = revolute(%s.verin, %s.axe, limit: -12..12 deg, at: %.2f deg, same_way: true)" % (c, k("hanche_coque"), k("verin_flanc"), math.degrees(math.atan2(dy, dz)) * s))
+    J.append("  joint coulisse_flanc_%s = prismatic(%s.fut, %s.fut, limit: 285..380 mm, at: %.2f mm, same_way: true)" % (c, k("verin_flanc"), k("tige_flanc"), math.hypot(dy, dz)))
+    pivot(k("hanche"), k("hanche_coque") + ".hanche", k("cuisse_rotule") + ".axe", lim(-38, 18))
     pivot(k("ecart_jambe"), k("cuisse_rotule") + ".ecart", k("cuisse_os") + ".ecart", lim(-12, 0))
     f("cuisse_os", "cuisseau")
     pivot(k("genou"), k("cuisse_os") + ".genou", k("tibia_os") + ".genou", lim(0, 85))

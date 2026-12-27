@@ -3449,12 +3449,13 @@ func automate() -> void:
 	principal.interface.set_process(false)
 	await place(2, 30, Vector3(0, 0, -1), 30)
 	verifie(a.visible and not h._corps.visible, "le héros mécanique remplace l'ancien corps")
-	verifie(a._cotes[0].size() == 15 and a._cotes[1].size() == 15 and a._os.size() == 10, "%d pièces mobiles" % (a._os.size() + a._cotes[0].size() * 2))
+	verifie(a._cotes[0].size() == 18 and a._cotes[1].size() == 18 and a._os.size() == 11, "%d pièces mobiles" % (a._os.size() + a._cotes[0].size() * 2))
 	var bas := 9.0
 	for k in 2:
 		var p: Vector3 = a._cotes[k].pied.global_position
 		bas = minf(bas, absf(p.y - m.hauteur(p.x, p.z) - Automate.CHEVILLE * h._modele.scale.y))
 	verifie(bas < 0.06, "les semelles touchent le sol (à %.3f m)" % bas)
+	var ailes := [9.0, -9.0]
 	# Un pied posé ne glisse pas.
 	h.entree = Vector2(0, -0.6)
 	m.camera.lacet = 0.0
@@ -3465,6 +3466,8 @@ func automate() -> void:
 	for i in 90:
 		var tot := h.position
 		await get_tree().process_frame
+		var ecart: float = a._cotes[0].cuisse.position.y - a._cotes[1].cuisse.position.y
+		ailes = [minf(ailes[0], ecart), maxf(ailes[1], ecart)]
 		for k in 2:
 			var p: Vector3 = a._cotes[k].orteils.global_position - h._decalage
 			var au_sol: bool = fposmod(a._phase + 0.5 * k, 1.0) < 0.2 and fposmod(a._phase + 0.5 * k, 1.0) > 0.08
@@ -3474,6 +3477,7 @@ func automate() -> void:
 			avant[k] = p if au_sol else Vector3.ZERO
 	glisse /= maxi(poses, 1)
 	verifie(poses > 8 and glisse < 0.05, "un pied posé reste en place (%.3f m par image, le héros avance de %.3f)" % [glisse, h.velocity.length() / 60.0])
+	verifie(ailes[0] < -0.04 and ailes[1] > 0.04, "les hanches montent et descendent chacune leur tour (%.0f à %.0f mm)" % [ailes[0] * 1000, ailes[1] * 1000])
 	h.entree = Vector2.ZERO
 	# Les os gardent leur longueur et rien n'explose, quoi qu'il fasse.
 	var pire := 0.0
@@ -3522,6 +3526,7 @@ func captures_automate() -> void:
 	var m := monde()
 	var h := m.heros
 	var args := OS.get_cmdline_user_args()
+	var vue := Vector3(0.9, 0.2, -3.6) if "face" in args else (Vector3(-0.9, 0.9, 3.8) if "dos" in args else Vector3(3.6, 0.5, -2.4))
 	var voulus := args[1].split(",") if args.size() > 1 else PackedStringArray()
 	Jeu.reglages.automate = not "ancien" in args
 	h.automate.regle()
@@ -3537,7 +3542,7 @@ func captures_automate() -> void:
 	var frappe_ := func(oui: bool) -> void: h.bouton_frappe = oui
 	# nom : [préparation, images avant, images entre deux vues, geste lancé juste avant]
 	var gestes := {
-		"repos": [func() -> void: arme.call(4), 60, 25, func() -> void: pass],
+		"repos": [func() -> void: arme.call(4), 200, 12, func() -> void: pass],
 		"panne": [func() -> void: arme.call(4), 390, 34, func() -> void: pass],
 		"marche": [func() -> void: h.entree = Vector2(0, -0.25), 60, 5, func() -> void: pass],
 		"course": [func() -> void: arme.call(4); h.entree = Vector2(0, -1), 40, 3, func() -> void: pass],
@@ -3565,20 +3570,20 @@ func captures_automate() -> void:
 		if "film" in args:  # Une image sur deux, pour un film à 30 images par seconde.
 			for i in 66:
 				var haut := h.position + Vector3.UP * 1.25
-				m.camera.position = haut + Vector3(3.9, 0.5, -2.8)
+				m.camera.position = haut + vue * 1.1
 				m.camera.look_at(haut)
 				RenderingServer.render_loop_enabled = true
 				await get_tree().process_frame
 				await RenderingServer.frame_post_draw
 				var im := get_viewport().get_texture().get_image()
 				RenderingServer.render_loop_enabled = false
-				im.save_jpg("/tmp/film/%s-%s-%03d.jpg" % ["nouveau" if Jeu.reglages.automate else "ancien", nom, i], 0.92)
+				im.save_jpg("/tmp/film/%s-%s%s-%03d.jpg" % ["nouveau" if Jeu.reglages.automate else "ancien", nom, "-face" if "face" in args else ("-dos" if "dos" in args else ""), i], 0.92)
 				await images(1)
 			continue
 		var planche_ := Image.create(10 * 250, 330, false, Image.FORMAT_RGB8)
 		for i in 10:
 			var haut := h.position + Vector3.UP * 1.15
-			m.camera.position = haut + Vector3(3.6, 0.5, -2.4)
+			m.camera.position = haut + vue
 			m.camera.look_at(haut)
 			RenderingServer.render_loop_enabled = true
 			await get_tree().process_frame
@@ -3591,7 +3596,7 @@ func captures_automate() -> void:
 			im.resize(250, 330)
 			planche_.blit_rect(im, Rect2i(0, 0, 250, 330), Vector2i(250 * i, 0))
 			await images(maxi(g[2] - 1, 1))
-		planche_.save_png("/tmp/vues/%s%s.png" % [nom, "" if Jeu.reglages.automate else "-ancien"])
+		planche_.save_png("/tmp/vues/%s%s.png" % [nom, ("" if Jeu.reglages.automate else "-ancien") + ("-face" if "face" in args else ("-dos" if "dos" in args else ""))])
 		print("planche ", nom)
 	h.entree = Vector2.ZERO
 
