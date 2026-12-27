@@ -10,7 +10,7 @@ const CRANS := 12
 const PAR_CRAN := 49.0 / 9.0  ## Niveaux entre deux crans.
 const ULTIME := 50  ## À partir de là, un coup chargé emporte le sol.
 const SEUILS := [0, 70, 220, 500, 1100, 2000, 3300, 5000, 7200, 9000, 9700, 10500]
-const DEGATS := [1.6, 2.0, 2.8, 4.0, 6.0, 9.0, 13.0, 18.0, 32.0, 60.0, 105.0, 180.0]
+const DEGATS := [1.6, 1.95, 2.6, 3.6, 5.3, 7.8, 11.2, 15.5, 27.5, 52.0, 92.0, 160.0]  ## Le reste vient des points de Force.
 const RAYONS := [1.3, 1.5, 1.8, 2.1, 2.5, 3.0, 3.6, 4.2, 5.4, 7.5, 8.8, 10.0]
 const ONDES := [0, 0, 0, 0, 0, 0, 1, 2, 3, 5, 6, 7]  ## Nombre de pas de l'onde de choc droit devant.
 const IMPULSIONS := [5.0, 6.0, 7.5, 9.0, 11.0, 13.0, 16.0, 19.0, 26.0, 38.0, 44.0, 50.0]
@@ -109,7 +109,7 @@ static func arme(n: int) -> Arme:
 
 ## Vrai aux niveaux qui apportent une arme ou un pouvoir : on les fête en grand.
 static func grand_niveau(n: int) -> bool:
-	return n in DEBLOCAGES or n in Pouvoirs.NIVEAUX or n in Acrobaties.NIVEAUX or n == ULTIME or n == MAX
+	return n in DEBLOCAGES or n == ULTIME or n == MAX
 
 
 static func echelle(n: int) -> float:

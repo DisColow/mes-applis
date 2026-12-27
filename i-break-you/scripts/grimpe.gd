@@ -98,7 +98,7 @@ func _tient(e: E) -> void:
 	_voulu = 0.0
 	_coup_de_rein = 0.0
 	h.acro.arrete()
-	h.acro.sauts = 1
+	h.acro.sauts = h.acro.par_envol()
 	h.charge = 0.0
 	Jeu.son("clic", -2.0, 0.6)
 	Jeu.vibre(18)
@@ -226,7 +226,7 @@ func _saute_du_mur(d: Vector3) -> void:
 		h.velocity = n * 8.0 + Vector3.UP * 8.5
 		h._bouscule = 0.2
 		h.tourne_vers(n)
-	h.acro.sauts = 1
+	h.acro.sauts = h.acro.par_envol()
 	Jeu.son("saut", -3.0, 1.1)
 	h.monde.destruction.poussiere(h.position + Vector3.UP, 0.7, Color(0.9, 0.9, 0.85))
 
@@ -345,7 +345,7 @@ func _a_la_corde(dt: float, d: Vector3, saute: bool) -> void:
 		lache()
 		_repos = 0.5
 		h.velocity = plat * 1.15 + d * 3.0 + Vector3.UP * (maxf(v.y, 0.0) * 0.5 + 8.5)
-		h.acro.sauts = 1
+		h.acro.sauts = h.acro.par_envol()
 		h.acro._salto = 0.0
 		if plat.length() > 1.0:
 			h.tourne_vers(plat)

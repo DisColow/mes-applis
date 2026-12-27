@@ -187,7 +187,7 @@ func _tombe(dt: float) -> void:
 
 ## Rayon de ce qu'un bâtiment jeté démolit en arrivant.
 func souffle() -> float:
-	return clampf(4.0 + sqrt(restants) * 0.45, 6.0, 14.0)
+	return clampf(4.0 + sqrt(restants) * 0.45, 6.0, 14.0) * (1.35 if monde.heros.competences.sait(Competences.S.DEMENAGEUR) else 1.0)
 
 
 func _percute(ici: Vector3) -> void:

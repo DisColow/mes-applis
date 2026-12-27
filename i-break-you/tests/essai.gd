@@ -64,6 +64,7 @@ func _ready() -> void:
 	Jeu.reglages.merge({"son": false, "musique": false, "vibrations": false, "fps": false, "debris": 1, "ombres": true}, true)
 	Jeu.applique_musique()
 	Jeu.set_process(false)
+	Competences.automatique = not mode in ["arbre", "captures-arbre"]
 	Jeu.scenes_vues["intro"] = true  # Les parties d'essai commencent sans dialogue.
 	await images(5)
 	match mode:
@@ -106,6 +107,8 @@ func _ready() -> void:
 		"turbo": await turbo()
 		"planche-partout": await planche_partout()
 		"aura": await aura()
+		"arbre": await arbre()
+		"captures-arbre": await captures_arbre()
 		"captures-turbo": await captures_turbo()
 		"mesure-vol": await mesure_vol()
 		"captures-demesure": await captures_demesure()
@@ -197,7 +200,7 @@ func logique() -> void:
 	m.xp = Puissance.seuil(7)
 	for p in 4:
 		h.pouvoirs.vide(p)
-	verifie(not h.pouvoirs.pret(0, 1) and not h.lance_pouvoir(0), "pouvoir vide : refusé")
+	verifie(not h.pouvoirs.pret(0) and not h.lance_pouvoir(0), "pouvoir vide : refusé")
 	h.position = m.batiments[7].position + Vector3(5.4, 0.1, 0)  # Maison en brique : elle résiste à quelques coups.
 	h.tourne_vers(Vector3.LEFT)
 	m.camera.lacet = 0.0
@@ -207,7 +210,7 @@ func logique() -> void:
 		await coup()
 		await images(24)
 	h.entree = Vector2.ZERO
-	verifie(h.pouvoirs.pret(0, 7), "le rot est prêt après quelques coups (%.0f/%d)" % [h.pouvoirs.charges[0], Pouvoirs.COUPS[0]])
+	verifie(h.pouvoirs.pret(0), "le rot est prêt après quelques coups (%.0f/%d)" % [h.pouvoirs.charges[0], Pouvoirs.COUPS[0]])
 	verifie(h.pouvoirs.charges[1] == 0.0, "un pouvoir pas encore débloqué ne se charge pas")
 	verifie(h.lance_pouvoir(0) and h.pouvoirs.charges[0] == 0.0, "le rot part et sa jauge se vide")
 	await images(120)
@@ -1918,6 +1921,120 @@ func aura() -> void:
 	verifie(not h.aura.active, "à l'arrêt, l'aura s'éteint")
 
 
+## L'arbre de compétences : rien ne s'apprend tout seul, chaque point se choisit.
+func arbre() -> void:
+	var m := monde()
+	var h := m.heros
+	var c := h.competences
+	var S := Competences.S
+	m.sans_arret = true
+	m.en_jeu = true
+	h.fige = false
+	var total := 0
+	for s: int in Competences.ARBRE:
+		var n: Dictionary = Competences.ARBRE[s]
+		total += int(n.prix)
+		if n.pere >= 0:
+			verifie(Competences.ARBRE[n.pere].niv < n.niv and Competences.ARBRE[n.pere].b == n.b, "%s vient après %s" % [n.nom, Competences.ARBRE[n.pere].nom])
+	verifie(total <= Puissance.MAX - 1, "au niveau 60, tout peut être appris (%d points sur %d)" % [total, Puissance.MAX - 1])
+	verifie(not c.apprend(S.DOUBLE) and c.points == 0, "rien à dépenser au départ")
+	m.gagne_xp(Puissance.seuil(12))
+	verifie(m.niveau == 12 and c.points == 11 and h.carrure.points == 11, "un point de compétence par niveau, en plus de celui des muscles")
+	verifie(not h.acro.sait(Acrobaties.A.DOUBLE) and not h.pouvoirs.debloque(0), "monter de niveau n'apprend rien tout seul")
+	verifie(not c.apprend(S.BOULE) and c.points == 11, "il faut d'abord la compétence d'avant")
+	verifie(not c.apprend(S.VOL), "le vol attend la fin du jeu")
+	verifie(c.apprend(S.ROT) and h.pouvoirs.pret(0), "un pouvoir appris arrive chargé")
+	verifie(c.apprend(S.BOULE) and c.points == 8 and h.pouvoirs.pret(1), "puis la suivante, payée 2 points")
+	verifie(not c.apprend(S.ROT) and c.points == 8, "on ne paie pas deux fois")
+	h.carrure.points = 0
+	place(0, -60, Vector3.FORWARD, 12)
+	await images(20)
+	var haut := h.position.y
+	await _saute()
+	await images(12)
+	h.veut_sauter = true
+	await images(4)
+	verifie(h.acro.sauts == 1, "double saut pas appris : rien en l'air")
+	await _au_sol()
+	c.apprend(S.DOUBLE)
+	verifie(h.acro.par_envol() == 1 and h.acro.sait(Acrobaties.A.DOUBLE), "double saut appris")
+	var repos := h.repos_roulade()
+	c.apprend(S.ECLAIR)
+	verifie(absf(h.repos_roulade() - repos / 2) < 0.01, "roulade éclair : %.2f s au lieu de %.2f" % [h.repos_roulade(), repos])
+	# Le panneau : le bouton du jeu, une pastille, Apprendre, et retour au jeu.
+	var ui: Interface = principal.interface
+	ui._menu.visible = false
+	ui._hud.visible = true
+	await images(60)
+	verifie(ui._arbre_vu > 0.9, "le bouton de l'arbre apparaît quand une compétence est à portée")
+	await _doigt(ui._pos_arbre(), true)
+	await images(40)
+	verifie(get_tree().paused and ui._popup != null, "il ouvre l'arbre, jeu en pause")
+	var dessin: Arbre = ui._popup.find_children("*", "Arbre", true, false)[0] if ui._popup.find_children("*", "Arbre", true, false).size() else null
+	if dessin == null:
+		for n in ui._popup.find_children("*", "Control", true, false):
+			if n is Arbre:
+				dessin = n
+	var ecran := get_viewport().get_visible_rect()
+	verifie(dessin != null and ecran.encloses(dessin.get_parent().get_parent().get_parent().get_global_rect()), "le panneau tient dans l'écran")
+	for s: int in Competences.ARBRE:
+		for t: int in Competences.ARBRE:
+			if s < t and dessin.place(s).distance_to(dessin.place(t)) < 76.0:
+				verifie(false, "pastilles trop proches : %d et %d" % [s, t])
+	dessin.choisie.emit(S.PLONGEON)
+	dessin.choix = S.PLONGEON
+	verifie(not c.sait(S.PLONGEON) and c.manque(S.PLONGEON).begins_with("D'abord"), "l'arbre dit ce qui manque : %s" % c.manque(S.PLONGEON))
+	dessin.choix = S.ELAN
+	dessin.choisie.emit(S.ELAN)
+	for b: Button in ui._popup.find_children("*", "Button", true, false):
+		if b.text.begins_with("Apprendre"):
+			b.pressed.emit()
+	verifie(c.sait(S.ELAN), "le bouton Apprendre apprend")
+	ui._reprend()
+	await images(20)
+	verifie(not get_tree().paused, "et le jeu reprend")
+	# Commencer tout en haut : il sait tout.
+	c.apprises.clear()
+	m.niveau = Puissance.MAX
+	c.points = Puissance.MAX - 1
+	c.rattrape()
+	verifie(c.apprises.size() == Competences.ARBRE.size(), "mode Cataclysme : tout est appris")
+	print("hauteur de départ %.1f" % haut)
+
+
+func captures_arbre() -> void:
+	var m := monde()
+	var h := m.heros
+	var ui: Interface = principal.interface
+	ui._menu.visible = false
+	ui._hud.visible = true
+	m.sans_arret = true
+	m.en_jeu = true
+	h.fige = false
+	m.gagne_xp(Puissance.seuil(24))
+	h.change_niveau(24)
+	_repartis(8, 6, 5)
+	for s in [Competences.S.ROT, Competences.S.ELAN, Competences.S.BOULE, Competences.S.DOUBLE, Competences.S.PLANE, Competences.S.ECLAIR]:
+		h.competences.apprend(s)
+	place(0, -20, Vector3.FORWARD, 24)
+	h.carrure.points = 4
+	await images(50)
+	await photo("arbre-bouton")
+	ui.arbre()
+	await images(50)
+	await photo("arbre")
+	for b: Button in ui._popup.find_children("*", "Button", true, false):
+		if b.text.begins_with("Apprendre"):
+			b.pressed.emit()
+	await images(14)
+	await photo("arbre-appris")
+	ui._reprend()
+	await images(20)
+	ui.fiche()
+	await images(60)
+	await photo("fiche-stats")
+
+
 func captures_turbo() -> void:
 	RenderingServer.render_loop_enabled = false
 	principal.interface._lance(1)
@@ -2307,7 +2424,7 @@ func captures_pouvoirs() -> void:
 		await place(-22, -112, Vector3(0, 0, 1), 40)
 		m.heros.pouvoirs.remplis(p)
 		m.heros.pouvoirs.vide(1)
-		m.heros.pouvoirs.recharge(5, 40)
+		m.heros.pouvoirs.recharge(5)
 		m.heros.lance_pouvoir(p)
 		await images([30, 34, 48][p if p == 0 else p - 1])
 		await photo("pouvoir-" + ["rot", "", "toupie", "plat"][p])

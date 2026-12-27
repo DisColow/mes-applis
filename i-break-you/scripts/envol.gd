@@ -84,7 +84,7 @@ func _vole(dt: float) -> void:
 	if h.entree.length() > 0.12:
 		d = Vector3(h.entree.x, 0, h.entree.y).limit_length(1.0).rotated(Vector3.UP, h.monde.camera.lacet)
 	turbo = move_toward(turbo, 1.0 if h.turbo else 0.0, dt * (1.6 if h.turbo else 1.1))
-	var fois := lerpf(1.0, TURBO, smoothstep(0.0, 1.0, turbo))
+	var fois := lerpf(1.0, TURBO * (1.38 if h.competences.sait(Competences.S.SUPERSONIQUE) else 1.0), smoothstep(0.0, 1.0, turbo))
 	var lourd := (0.7 if h.fardeau.tient() else 1.0) * fois
 	var pousse := d.length()
 	elan = move_toward(elan, smoothstep(0.5, 0.95, pousse), dt * (0.55 if pousse > 0.5 else 1.1))
@@ -195,7 +195,7 @@ func force() -> float:
 
 
 func rayon() -> float:
-	return lerpf(13.0, 34.0, force())
+	return lerpf(13.0, 34.0, force()) * (1.25 if h.competences.sait(Competences.S.COMETE) else 1.0)
 
 
 func _part(alt: float) -> void:

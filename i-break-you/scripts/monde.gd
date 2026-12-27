@@ -580,12 +580,14 @@ func commence(niveau_depart := 1) -> void:
 		xp = Puissance.seuil(niveau_depart)
 		niveau = niveau_depart
 		heros.carrure.points = niveau - 1
+		heros.competences.points = niveau - 1
+		heros.competences.rattrape()
 		if niveau == Puissance.MAX:  # Le mode Cataclysme donne aussi toute la garde-robe.
 			for o in Carrure.OBJETS.size():
 				heros.carrure.trouve(o)
 		heros.change_niveau(niveau)
 		for p in 4:
-			if Pouvoirs.debloque(p, niveau):
+			if heros.pouvoirs.debloque(p):
 				heros.pouvoirs.remplis(p)
 		niveau_monte.emit(niveau, true)
 	_maj_objectif()
@@ -782,10 +784,8 @@ func gagne_xp(n: int) -> void:
 	var nouveau := Puissance.niveau(xp)
 	if nouveau > niveau:
 		var avant := Puissance.arme(niveau)
-		for p in 4:  # Un pouvoir tout neuf est offert chargé.
-			if Pouvoirs.debloque(p, nouveau) and not Pouvoirs.debloque(p, niveau):
-				heros.pouvoirs.remplis(p)
 		heros.carrure.points += nouveau - niveau
+		heros.competences.points += nouveau - niveau
 		niveau = nouveau
 		heros.vie = Heros.VIE_MAX
 		heros.change_niveau(niveau)

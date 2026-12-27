@@ -137,7 +137,7 @@ func _porte(dt: float) -> void:
 
 
 func _elan() -> Vector3:
-	return h.avant() * LANCER + Vector3(h.velocity.x, 0, h.velocity.z) * 0.6 + Vector3.UP * 7.0
+	return h.avant() * LANCER * (1.4 if h.competences.sait(Competences.S.DEMENAGEUR) else 1.0) + Vector3(h.velocity.x, 0, h.velocity.z) * 0.6 + Vector3.UP * 7.0
 
 
 ## Le cercle bleu dit où il va s'écraser.

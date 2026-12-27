@@ -79,19 +79,43 @@ func part(c: int) -> float:
 
 
 func degats() -> float:
-	return 1.0 + 0.12 * part(C.FORCE)
+	return 1.0 + 0.08 * stats[C.FORCE]
+
+
+## Portée des coups et élan donné à ce qui vole.
+func portee() -> float:
+	return 1.0 + 0.012 * stats[C.FORCE]
+
+
+func elan() -> float:
+	return 1.0 + 0.03 * stats[C.FORCE]
 
 
 func protection() -> float:
-	return (1.0 + 0.25 * part(C.RESISTANCE)) / (0.7 if tete == Objets.CASSEROLE else 1.0)
+	return (1.0 + 0.14 * stats[C.RESISTANCE]) / (0.7 if tete == Objets.CASSEROLE else 1.0)
+
+
+## À quel point les chocs le déplacent, et combien de temps il lui faut pour se remettre.
+func aplomb() -> float:
+	return 1.0 + 0.08 * stats[C.RESISTANCE]
 
 
 func allure() -> float:
-	return (1.0 + 0.06 * part(C.VITESSE)) * (1.15 if pieds == Objets.PALMES else 1.0)
+	return (1.0 + 0.034 * stats[C.VITESSE]) * (1.15 if pieds == Objets.PALMES else 1.0)
 
 
 func cadence() -> float:
-	return 1.0 + 0.05 * part(C.VITESSE)
+	return 1.0 + 0.032 * stats[C.VITESSE]
+
+
+func detente() -> float:
+	return 1.0 + 0.012 * stats[C.VITESSE]
+
+
+## Ce que les points placés donnent, en clair.
+func effet(c: int) -> String:
+	var k: float = [1.0 + 0.08 * stats[0], 1.0 + 0.14 * stats[1], 1.0 + 0.034 * stats[2]][c]
+	return ["Dégâts", "Encaisse", "Allure"][c] + " x" + ("%.1f" % k).replace(".", ",") if c < 2 else "Allure +%d %%" % roundi((k - 1.0) * 100)
 
 
 func replique(c: int) -> String:

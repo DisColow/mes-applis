@@ -1,17 +1,10 @@
 class_name Acrobaties
 extends RefCounted
-## Les compétences passives : elles s'apprennent avec les niveaux et marchent toutes seules.
+## Les compétences passives : elles s'apprennent dans l'arbre (voir Competences) et marchent toutes seules.
 ## heros.gd appelle avance() à chaque pas, une fois sa vitesse calculée, et pose() à chaque image.
 
 enum A { DOUBLE, PLANE, PLONGEON, TETE, VOL, COLOSSE, METEORE }  ## Les trois derniers : envol.gd et fardeau.gd.
-const NIVEAUX := [3, 9, 20, 26, 52, 55, 58]
-const NIVEAU_FUSEE := 32  ## Vol plané plus rapide.
-const NOMS := ["Double saut", "Vol plané", "Plongeon", "Tête dure", "Vol, le vrai", "Déménagement", "Météorite"]
-const EFFETS := ["SAUT une deuxième fois, en l'air", "Garde SAUT appuyé en l'air pour planer",
-	"CASSER en l'air : plus il tombe de haut, plus ça casse", "En SPRINT, son aura devient dorée : il traverse aussi les murs",
-	"Garde SAUT en l'air : il vole, et monte tant que tu appuies", "SOULEVER près d'un bâtiment, puis JETER", "PIQUER de très haut : plus il tombe de haut, plus le cratère est grand"]
-const REPLIQUES := ["Sauter sur l'air. Facile.", "Moi oiseau. Gros oiseau.", "Tomber exprès. Malin.", "Porte ? Mur pareil.",
-	"Tomber, mais vers le haut.", "Maison pas lourde. Locataires oui.", "Moi être la météo."]
+const CLES := [Competences.S.DOUBLE, Competences.S.PLANE, Competences.S.PLONGEON, Competences.S.TETE, Competences.S.VOL, Competences.S.COLOSSE, Competences.S.METEORE]
 
 const APPUI_VOL := 0.16  ## SAUT tenu depuis ce temps-là : il veut planer.
 
@@ -25,7 +18,11 @@ var _vol := Vector3.ZERO  ## Vitesse à plat pendant le vol plané.
 
 
 func sait(a: int) -> bool:
-	return h.monde.niveau >= int(NIVEAUX[a])
+	return h.competences.sait(CLES[a])
+
+
+func par_envol() -> int:
+	return 2 if h.competences.sait(Competences.S.TRIPLE) else 1
 
 
 func arrete() -> void:
@@ -66,7 +63,7 @@ func avance(dt: float, libre: bool) -> void:
 		if _salto >= 1.0:
 			_salto = -1.0
 	if h.is_on_floor():
-		sauts = 1
+		sauts = par_envol()
 	var occupe := not libre or h._pouvoir >= 0 or h._roule >= 0.0 or h._ecrase or h._bouscule > 0.0 or h._arrachage > 0.0
 	_plane(dt, occupe)
 
@@ -80,7 +77,7 @@ func _plane(dt: float, occupe: bool) -> void:
 	if not avant:
 		_vol = Vector3(h.velocity.x, 0, h.velocity.z)
 		Jeu.son("vent", -4.0, 0.6)
-	var fusee := h.monde.niveau >= NIVEAU_FUSEE
+	var fusee := h.competences.sait(Competences.S.FUSEE)
 	var d := _direction()
 	if d != Vector3.ZERO:
 		var vers := atan2(-d.x, -d.z)

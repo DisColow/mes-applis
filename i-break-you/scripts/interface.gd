@@ -490,7 +490,14 @@ func _popup_fiche() -> void:
 		var nom := _ligne(Carrure.NOMS[k], 26)
 		nom.custom_minimum_size.x = 185
 		nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		stats.add_child(nom)
+		var intitule := VBoxContainer.new()
+		intitule.add_theme_constant_override("separation", -5)
+		intitule.add_child(nom)
+		var gain := _ligne("", 18)
+		gain.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		gain.add_theme_color_override("font_color", Carrure.COULEURS[k].darkened(0.25))
+		intitule.add_child(gain)
+		stats.add_child(intitule)
 		var j := Control.new()
 		j.custom_minimum_size = Vector2(340, 54)
 		j.draw.connect(func() -> void:
@@ -511,6 +518,7 @@ func _popup_fiche() -> void:
 		majs.append(func() -> void:
 			b.disabled = c.points == 0 or c.stats[k] >= Carrure.MAX
 			nom.text = "%s %d" % [Carrure.NOMS[k], c.stats[k]]
+			gain.text = c.effet(k)
 			j.queue_redraw())
 	majs.append(func() -> void:
 		reste.text = "Prochain niveau, prochain muscle." if c.points == 0 else ("1 point de muscle à placer" if c.points == 1 else "%d points de muscle à placer" % c.points))
@@ -548,37 +556,118 @@ func _popup_fiche() -> void:
 	maj.call()
 	var pied := HBoxContainer.new()
 	pied.add_theme_constant_override("separation", 14)
-	pied.add_child(_bouton("Compétences", Color(0.45, 0.75, 0.9), _popup_competences, 270))
+	var pts := h.competences.points
+	pied.add_child(_bouton("Compétences" + (" (%d)" % pts if pts > 0 else ""), Color(0.45, 0.75, 0.9), _popup_competences, 270))
 	pied.add_child(_bouton("Retourner casser", JAUNE, _ferme_fiche, 310))
 	pied.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	detail.text = _dit_force()
 	_ouvre_popup("LE COSTAUD", [reste, stats, armes, objets, detail, pied], CREME, 0.42, 0.0)
 
 
-## Ce qu'il sait faire sans y penser, et à quel niveau il apprend le reste.
-func _popup_competences() -> void:
-	var liste := GridContainer.new()
-	liste.columns = 2
-	liste.add_theme_constant_override("h_separation", 12)
-	liste.add_theme_constant_override("v_separation", 9)
-	for k in Acrobaties.NOMS.size():
-		var su := monde.niveau >= int(Acrobaties.NIVEAUX[k])
-		var carte := PanelContainer.new()
-		carte.custom_minimum_size = Vector2(405, 96)
-		carte.add_theme_stylebox_override("panel", _cadre(Color(0.72, 0.9, 0.62) if su else Color(0.85, 0.82, 0.77), 16, 4))
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", -3)
-		v.add_child(_ligne(Acrobaties.NOMS[k] if su else "%s : niveau %d" % [Acrobaties.NOMS[k], Acrobaties.NIVEAUX[k]], 25))
-		var effet := _ligne(Acrobaties.EFFETS[k] if su else "« %s »" % Acrobaties.REPLIQUES[k], 18)
-		effet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(effet)
-		carte.add_child(v)
-		liste.add_child(carte)
-		carte.modulate.a = 0.0  # Les cartes arrivent l'une après l'autre.
-		carte.create_tween().tween_property(carte, "modulate:a", 1.0, 0.18).set_delay(0.08 + 0.05 * k)
-	var retour := _bouton("Retour", JAUNE, _popup_fiche)
-	retour.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_ouvre_popup("IL SAIT FAIRE", [liste, retour], CREME, 0.26, 0.0)
+## L'arbre de compétences. Ouvert depuis la fiche, il y revient ; depuis le jeu, il rend la main.
+func _popup_competences(depuis_fiche := true) -> void:
+	var c := monde.heros.competences
+	var a := Arbre.new()
+	a.c = c
+	a.police = _police
+	a.titre = _titre_police
+	var cote := VBoxContainer.new()
+	cote.custom_minimum_size = Vector2(290, 0)
+	cote.add_theme_constant_override("separation", 10)
+	var reste := _ligne("", 25)
+	var carte := PanelContainer.new()
+	carte.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var textes := VBoxContainer.new()
+	textes.alignment = BoxContainer.ALIGNMENT_CENTER
+	textes.add_theme_constant_override("separation", 10)
+	carte.add_child(textes)
+	var nom := _ligne("", 29)
+	var effet := _ligne("", 22)
+	var dit := _ligne("", 19)
+	for l: Label in [nom, effet, dit]:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 240
+		textes.add_child(l)
+	dit.modulate.a = 0.7
+	var apprendre := _bouton("", JAUNE, Callable(), 290)
+	apprendre.add_theme_font_size_override("font_size", 24)
+	var gris := _cadre(Color(0.8, 0.77, 0.72))
+	apprendre.add_theme_stylebox_override("disabled", gris)
+	apprendre.add_theme_color_override("font_disabled_color", Color(ENCRE, 0.6))
+	var montre := func(s: int) -> void:
+		reste.text = "%d point%s à dépenser" % [c.points, "s" if c.points > 1 else ""] if c.points > 0 else "Un point à chaque niveau"
+		var n: Dictionary = Competences.ARBRE[s]
+		var coul: Color = Competences.COULEURS[n.b]
+		var su := c.sait(s)
+		var manque := c.manque(s)
+		nom.text = n.nom
+		effet.text = n.effet
+		dit.text = "« %s »" % Competences.REPLIQUES[s]
+		dit.visible = su
+		carte.add_theme_stylebox_override("panel", _cadre(coul.lerp(CREME, 0.45 if su else 0.75), 18, 4))
+		apprendre.disabled = su or manque != ""
+		apprendre.text = "Appris !" if su else (manque if manque != "" else "Apprendre (%d pt%s)" % [n.prix, "s" if n.prix > 1 else ""])
+	var bat := func(quoi: Control, k: float) -> void:
+		quoi.pivot_offset = quoi.size / 2
+		quoi.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(quoi, "scale", Vector2.ONE, 0.25).from(Vector2.ONE * k)
+	a.choisie.connect(func(s: int) -> void:
+		Jeu.son("clic", -4.0)
+		montre.call(s)
+		bat.call(carte, 0.94))
+	apprendre.pressed.connect(func() -> void:
+		if c.apprend(a.choix):
+			a.fete(a.choix)
+			Jeu.son("pret", 0.0, 1.0 + 0.1 * Competences.ARBRE[a.choix].y)
+			Jeu.vibre(25)
+			montre.call(a.choix)
+			bat.call(carte, 1.1))
+	cote.add_child(reste)
+	cote.add_child(carte)
+	cote.add_child(apprendre)
+	cote.add_child(_bouton("Retour" if depuis_fiche else "Retourner casser", Color(0.72, 0.9, 0.62), _popup_fiche if depuis_fiche else _reprend, 290))
+	# On ouvre sur ce qu'il peut apprendre tout de suite, sinon sur la prochaine à venir.
+	var ordre := Competences.ARBRE.keys()
+	ordre.sort_custom(func(x: int, y: int) -> bool: return Competences.ARBRE[x].niv < Competences.ARBRE[y].niv)
+	a.choix = ordre[0]
+	for libre: bool in [false, true]:
+		for s: int in ordre:
+			if not c.sait(s) and (not libre or c.manque(s) == ""):
+				a.choix = s
+				break
+	montre.call(a.choix)
+	var tout := HBoxContainer.new()
+	tout.add_theme_constant_override("separation", 14)
+	tout.add_child(a)
+	tout.add_child(cote)
+	_ouvre_popup("IL APPREND", [tout], CREME, 0.0, 0.35)
+
+
+## Le bouton qui bat sous le médaillon quand une compétence est à portée.
+func _pos_arbre() -> Vector2:
+	return Vector2(lerpf(-60.0, 56.0, ease(_arbre_vu, 0.3)), 152)
+
+
+func arbre() -> void:
+	if not _joue():
+		return
+	_relache()
+	get_tree().paused = true
+	_popup_competences(false)
+
+
+func _dessine_arbre() -> void:
+	if _arbre_vu <= 0.0:
+		return
+	var p := _pos_arbre()
+	var bat := sin(Time.get_ticks_msec() * 0.006)
+	_disque(p, 32.0 + 2.5 * bat, Color(0.25, 0.62, 0.95))
+	_hud.draw_arc(p, 38.0 + 2.5 * bat, 0, TAU, 40, Color(CREME, 0.45 + 0.35 * bat), 4, true)
+	for l: Array in [[Vector2(0, 14), Vector2(0, -2)], [Vector2(0, 4), Vector2(-13, -6)], [Vector2(0, 4), Vector2(13, -6)]]:
+		_hud.draw_line(p + l[0], p + l[1], CREME, 5, true)
+	for q: Vector2 in [Vector2(0, -10), Vector2(-14, -9), Vector2(14, -9)]:
+		_hud.draw_circle(p + q, 7, CREME, true, -1, true)
+	_disque(p + Vector2(27, -25), 12, ROUGE)
+	_mot(p + Vector2(27, -25), str(monde.heros.competences.points), 17, CREME)
 
 
 ## Un appui long répète l'action de plus en plus vite.
@@ -652,7 +741,7 @@ func _dessine_cartes() -> void:
 		_hud.draw_style_box(_boite_ronde(ENCRE, 18), r)
 		_hud.draw_style_box(_boite_ronde(Carrure.COULEURS[k].lerp(Color.WHITE, _carte_prise[k] * 0.6), 14), Rect2(r.position + Vector2(5, 5), r.size - Vector2(10, 14)))
 		_mot(r.get_center() + Vector2(0, -12), "+ " + Carrure.NOMS[k], 21, CREME)
-		_mot(r.get_center() + Vector2(0, 11), ["Bras", "Torse", "Cuisses"][k] + " : %d" % c.stats[k], 16, CREME)
+		_mot(r.get_center() + Vector2(0, 11), c.effet(k), 16, CREME)
 
 
 ## Atelier : chaque point gagné sur la planche s'y dépense.
@@ -806,26 +895,20 @@ func _sur_armee_vaincue() -> void:
 func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
 	var a := Puissance.arme(n)
 	var sous: String = Puissance.TITRES[n - 1]
-	for p in 4:
-		if Pouvoirs.NIVEAUX[p] == n:
-			sous += "\nNouveau pouvoir : %s\n« %s »" % [Pouvoirs.NOMS[p], Pouvoirs.REPLIQUES[p]]
-			nouvelle_arme = true  # Laisse le temps de lire.
-	var neuves := range(Acrobaties.NOMS.size()).filter(func(k: int) -> bool: return Acrobaties.NIVEAUX[k] <= n and Acrobaties.NIVEAUX[k] > _niveau_vu)
+	var neuves := Competences.ARBRE.keys().filter(func(k: int) -> bool: return Competences.ARBRE[k].niv <= n and Competences.ARBRE[k].niv > _niveau_vu)
 	if neuves.size() == 1:
-		sous += "\nNouvelle compétence : %s\n%s" % [Acrobaties.NOMS[neuves[0]], Acrobaties.EFFETS[neuves[0]]]
-	elif neuves.size() > 1:  # Plusieurs niveaux d'un coup : la fiche du héros explique le reste.
-		sous += "\n%d nouvelles compétences : voir la fiche du héros" % neuves.size()
-	nouvelle_arme = nouvelle_arme or not neuves.is_empty()
-	if n < Acrobaties.NIVEAUX[Acrobaties.A.VOL] and _niveau_vu < Acrobaties.NIVEAU_FUSEE and n >= Acrobaties.NIVEAU_FUSEE:
-		sous += "\nIl plane bien plus vite"
-		nouvelle_arme = true
+		sous += "\nÀ apprendre dans l'arbre : %s" % Competences.ARBRE[neuves[0]].nom
+	elif neuves.size() > 1:  # Plusieurs niveaux d'un coup.
+		sous += "\n%d compétences de plus dans l'arbre" % neuves.size()
+	nouvelle_arme = nouvelle_arme or neuves.any(func(k: int) -> bool: return k in Competences.GRANDES)
+	var longue := not neuves.is_empty()
 	_niveau_vu = n
 	if Puissance.arme(n) != Puissance.arme(maxi(1, n - 1)):
 		sous = "%s\n« %s »" % [Puissance.NOMS_ARMES[a], Puissance.REPLIQUES[a]]
 	if nouvelle_arme or Puissance.grand_niveau(n):
 		_montre_banniere("NIVEAU %d !" % n, sous, 2.6)
 	else:  # Il y en a soixante : les niveaux ordinaires passent vite et en petit.
-		_montre_banniere("NIVEAU %d" % n, sous, 0.9, 0.6)
+		_montre_banniere("NIVEAU %d" % n, sous, 1.6 if longue else 0.9, 0.6)
 
 
 func _montre_banniere(titre: String, sous: String, duree: float, taille := 1.0) -> void:
@@ -1104,6 +1187,9 @@ func _input(e: InputEvent) -> void:
 		elif p.distance_to(Vector2(62, 54)) < 48:
 			Jeu.son("clic")
 			fiche()
+		elif _arbre_vu > 0.8 and p.distance_to(_pos_arbre()) < 44:
+			Jeu.son("clic")
+			arbre()
 		elif _touche_carte(p):
 			pass
 		elif p.distance_to(_pos_planche()) < 58:
@@ -1236,7 +1322,7 @@ func _touche_pouvoir(pos: Vector2) -> bool:
 	if monde.heros.planche.active:
 		return false
 	for p in 4:
-		if Pouvoirs.debloque(p, monde.niveau) and pos.distance_to(_pos_pouvoir(p)) < 50:
+		if monde.heros.pouvoirs.debloque(p) and pos.distance_to(_pos_pouvoir(p)) < 50:
 			_lance_pouvoir(p)
 			return true
 	return false
@@ -1278,6 +1364,7 @@ func _process(dt: float) -> void:
 	_presse_planche = maxf(0.0, _presse_planche - dt * 4)
 	_bascule = move_toward(_bascule, 1.0 if monde.heros.planche.active else 0.0, dt * 5)
 	_turbo_vu = lerpf(_turbo_vu, monde.heros.planche.turbo, minf(1, dt * 14))
+	_arbre_vu = move_toward(_arbre_vu, 1.0 if monde.heros.competences.disponibles() > 0 and monde.plaine.defi == null and not monde.heros.fige else 0.0, dt * 3)
 	_vie_vue = lerpf(_vie_vue, monde.heros.vie / Heros.VIE_MAX, minf(1, dt * 8))
 	_xp_vue = lerpf(_xp_vue, _fraction_xp(), minf(1, dt * 8))
 	_fps.visible = Jeu.reglages.fps
@@ -1327,6 +1414,7 @@ func _jauge(r: Rect2, part: float, coul: Color) -> void:
 
 
 var _boites := {}
+var _arbre_vu := 0.0
 
 
 func _boite_ronde(coul: Color, rayon: float) -> StyleBoxFlat:
@@ -1356,7 +1444,8 @@ func _dessine() -> void:
 	var h := monde.heros
 	var n := monde.niveau
 	# Médaillon du niveau, vie et progression.
-	_jauge(Rect2(92, 28, 250, 22), _vie_vue, ROUGE)
+	_dessine_arbre()
+	_jauge(Rect2(92, 28, 250 + 7 * h.carrure.stats[Carrure.C.RESISTANCE], 22), _vie_vue, ROUGE)  # Plus il encaisse, plus elle est longue.
 	_jauge(Rect2(92, 62, 210, 13), _xp_vue, JAUNE)
 	_disque(Vector2(62, 54), 36, JAUNE)
 	_mot(Vector2(62, 54), str(n), 44, CREME, _titre_police)
@@ -1703,7 +1792,7 @@ func _dessine_roulade() -> void:
 	var r := (43.0 - 6.0 * _roulade + 9.0 * sin(_roulade_prete * PI)) * ouvert
 	_disque(c, r, coul if repos <= 0.0 else coul.darkened(0.55), 0.92 if repos <= 0.0 else 0.75)
 	if repos > 0.0:
-		var part := 1.0 - repos / (Heros.ROULADE + Heros.ROULADE_REPOS)
+		var part := 1.0 - repos / (Heros.ROULADE + h.repos_roulade())
 		_hud.draw_arc(c, r + 1, -PI / 2, -PI / 2 + TAU * part, 40, coul.lightened(0.2), 8, true)
 	if ouvert < 0.6:
 		return
@@ -1714,9 +1803,9 @@ func _dessine_roulade() -> void:
 
 
 func _dessine_pouvoir(p: int) -> void:
-	if not Pouvoirs.debloque(p, monde.niveau):
+	if not monde.heros.pouvoirs.debloque(p):
 		return
-	var pret := monde.heros.pouvoirs.pret(p, monde.niveau)
+	var pret := monde.heros.pouvoirs.pret(p)
 	var c := _pos_pouvoir(p)
 	if _eclat[p] < 0.0:
 		c.x += sin(_eclat[p] * 30.0) * 7.0 * -_eclat[p]
