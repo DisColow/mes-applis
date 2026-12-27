@@ -14,6 +14,8 @@ extends Node
 ##   captures-explosifs  refait leurs images ;
 ##   objets    vérifie que voitures, caisses et abris perdent leurs vraies pièces ;
 ##   captures-objets  refait leurs images ;
+##   arbres    vérifie que sapins et arbres se déracinent et perdent peu de pièces, forêt comprise ;
+##   captures-arbres  refait leurs images, et compte les triangles de la forêt ;
 ##   acrobaties  vérifie le double saut, le vol plané, la course murale, le plongeon et la tête dure ;
 ##   captures-acrobaties  refait leurs images ;
 ##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
@@ -44,7 +46,7 @@ extends Node
 ##   captures-dialogue  refait les images des dialogues ;
 ##   film-dialogue  joue la scène au rythme d'un lecteur, à filmer avec --write-movie ;
 ##   captures-machine  refait les images du combat ;
-##   captures-tamanorme  la machine sous tous les angles, nouvelle et ancienne, dans /tmp/vues ;
+##   captures-tamanorme  la machine sous tous les angles, dans /tmp/vues ;
 ##   figurines  vérifie les figurines : sauts, balancement, chute, réglage et mamies du village ;
 ##   captures-figurines  refait leurs images, avant et après ;
 ##   film-figurines  enregistre leur marche image par image, dans un dossier donné en plus ;
@@ -92,6 +94,8 @@ func _ready() -> void:
 		"captures-fauche": await captures_fauche()
 		"objets": await objets()
 		"captures-objets": await captures_objets()
+		"arbres": await arbres()
+		"captures-arbres": await captures_arbres()
 		"explosifs": await explosifs()
 		"captures-explosifs": await captures_explosifs()
 		"acrobaties": await acrobaties()
@@ -971,6 +975,71 @@ func captures_objets() -> void:
 		liste[k].encaisse(60.0, Vector3(randf_range(-0.4, 0.4), 0.2, -0.5) * 8.0, m)
 	await images(16)
 	await photo("objets-casse")
+
+
+func arbres() -> void:
+	principal.interface._lance(1)
+	await images(30)
+	var m := monde()
+	_rue_vide()
+	for quoi: String in ["sapin", "arbre"]:
+		verifie(Modeles.a(quoi), "%s : modélisé (%d pièces)" % [quoi, Modeles.pieces(quoi).size()])
+		var n := Modeles.de_foret(quoi).get_faces().size() / 3
+		verifie(n <= 240, "%s : léger dans la forêt (%d triangles)" % [quoi, n])
+		var o := m._objet(quoi, -20, -110)
+		verifie(o.basis.y.is_equal_approx(Vector3.UP), "%s : pousse droit, même sur une pente" % quoi)
+		await images(2)
+		o.encaisse(1.0, Vector3.FORWARD * 3.0, m)
+		verifie(o.perdues.size() == 1 and not o._parti, "%s : un petit coup fait tomber une pièce (%s)" % [quoi, o.perdues])
+		o.encaisse(99.0, Vector3.FORWARD * 14.0, m)
+		verifie(o._parti and o.perdues.size() == 2, "%s : un gros le déracine presque entier" % quoi)
+		for k in 6:
+			o.encaisse(5.0, Vector3.UP * 3.0, m)
+		verifie(o.perdues.all(func(p: String) -> bool: return p not in Modeles.CARCASSE), "%s : il garde tronc, racines et feuillage" % quoi)
+		await images(20)
+	# La forêt : l'arbre arraché garde sa couleur, et sa place reste vide.
+	var p := m.plaine
+	var k: int = range(p.arbres.size()).filter(func(i: int) -> bool: return p.arbres[i].nuance != Color.WHITE)[0]
+	var avant := m.objets_partis.size()
+	p.deracine(k, Vector3(8, 2, 0))
+	verifie(not p.arbres[k].vivant and m.objets_partis.size() == avant + 1 and m.objets_partis[-1].teinte == p.arbres[k].nuance, "arraché à la forêt, il garde sa couleur")
+	var debut := Time.get_ticks_usec()
+	var tombes := p.frappe(au_sol(Plaine.BOIS.x, Plaine.BOIS.y), 16.0, Vector3(9, 3, 0))
+	verifie(tombes >= 15, "un grand coup couche %d arbres (%.0f ms ici)" % [tombes, (Time.get_ticks_usec() - debut) / 1000.0])
+	await images(60)
+
+
+## Les deux arbres de près, la forêt, puis la forêt après un coup.
+func captures_arbres() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	_rue_vide()
+	principal.interface.visible = false
+	m.heros.set_physics_process(false)
+	m.camera.set_process(false)
+	seed(5)
+	var pres := Vector3(-26, 0, -60)
+	for o: Objet in m.objets:
+		o.visible = o.position.distance_to(au_sol(pres.x, pres.z)) > 24.0
+	for c: Array in [["sapin", -2.6, 0.0], ["arbre", 1.5, 0.4], ["sapin", 5.2, -4.0], ["arbre", -6.6, -5.0]]:
+		m._objet(c[0], pres.x + c[1], pres.z + c[2], 0.4)
+	m.heros.position = au_sol(pres.x - 0.6, pres.z + 1.8)
+	m.camera.position = au_sol(pres.x - 0.5, pres.z + 9.5) + Vector3.UP * 2.6
+	m.camera.look_at(au_sol(pres.x - 0.3, pres.z) + Vector3.UP * 2.2)
+	await images(30)
+	await photo("arbres")
+	var ou := Vector2(Plaine.BOIS.x - Plaine.BOIS_R - 16.0, Plaine.BOIS.y)
+	m.heros.position = au_sol(ou.x + 9.0, ou.y)
+	m.camera.position = au_sol(ou.x, ou.y) + Vector3.UP * 5.0
+	m.camera.look_at(au_sol(Plaine.BOIS.x - Plaine.BOIS_R * 0.5, ou.y) + Vector3.UP * 2.0)
+	await images(30)
+	await photo("arbres-foret")
+	print("forêt : %d arbres, %d triangles, %d appels de dessin" % [m.plaine.arbres.size(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	m.plaine.frappe(au_sol(Plaine.BOIS.x - Plaine.BOIS_R + 8.0, ou.y), 13.0, Vector3(9, 3, 0))
+	await images(24)
+	await photo("arbres-couches")
 
 
 func explosifs() -> void:
@@ -2516,7 +2585,6 @@ func machine() -> void:
 	verifie(x.parties.size() == 5, "cinq pièces à arracher")
 	verifie(Machine.Etat.ASPIRE in x.attaques(10, 1) and Machine.Etat.CHARGE in x.attaques(10, 1) and Machine.Etat.TIRE in x.attaques(10, 1), "entière : elle aspire, charge et tire")
 	verifie(x.attaques(4, -1) == ([Machine.Etat.BALAIE] as Array[Machine.Etat]), "entière : elle balaie derrière elle")
-	_essai_habits(x)
 	await _essai_verrou()
 	await principal._recommencer()
 	await images(5)
@@ -2587,25 +2655,9 @@ func machine() -> void:
 
 
 ## Le réglage rend l'ancien modèle, pièce par pièce, sans rien changer d'autre.
-func _essai_habits(x: Machine) -> void:
-	var garde: bool = Jeu.reglages.tamanorme
-	var boites := {}
-	for neuf: bool in [true, false, true]:
-		Jeu.reglages.tamanorme = neuf
-		x.regle()
-		var seuls := x._habits.all(func(h: Dictionary) -> bool:
-			return h.support.get_children().filter(func(n: Node) -> bool: return n in h.noeuds.values() and n.visible) == [h.noeuds[neuf]])
-		verifie(seuls and x._habits.size() == 14, "%s : un seul modèle visible par pièce" % ("nouveau Tamanorme" if neuf else "ancien Tamanorme"))
-	for h in x._habits:
-		boites[h.nom] = [(h.noeuds[true].mesh as Mesh).get_aabb(), (h.noeuds[false].mesh as Mesh).get_aabb()]
-	var loin := boites.keys().filter(func(k: String) -> bool:
-		return boites[k][0].get_center().distance_to(boites[k][1].get_center()) > 0.45)
-	verifie(loin.is_empty(), "chaque pièce reste à sa place : les coups et les icônes visent juste %s" % [loin])
-	Jeu.reglages.tamanorme = garde
-	x.regle()
 
 
-## La machine immobile sous plusieurs angles, puis en morceaux, avec le nouveau modèle et l'ancien.
+## La machine immobile sous plusieurs angles, puis en morceaux.
 func captures_tamanorme() -> void:
 	Engine.max_fps = 0
 	DirAccess.make_dir_recursive_absolute("/tmp/vues")
@@ -2642,12 +2694,7 @@ func captures_tamanorme() -> void:
 		cam.position = x.position + Vector3(sin(vue[1]) * vue[2], vue[3], cos(vue[1]) * vue[2])
 		cam.look_at(x.position + Vector3.UP * (0.8 if vue[0] == "noyau" else 1.9))
 		await images(40)
-		for neuf: bool in [true, false]:
-			Jeu.reglages.tamanorme = neuf
-			x.regle()
-			await photo("/tmp/vues/tama-%s-%s" % [vue[0], "apres" if neuf else "avant"])
-		Jeu.reglages.tamanorme = true
-		x.regle()
+		await photo("/tmp/vues/tama-%s" % vue[0])
 	RenderingServer.render_loop_enabled = true
 
 
