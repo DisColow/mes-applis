@@ -2,6 +2,8 @@
 
 **Le magasin.** Josette tient un étal au hameau, Ginette un autre à l'entrée de la ville. Approche-toi et touche **MAGASIN**. On y achète l'équipement, qui se **renforce** aussi deux fois, les améliorations de la planche, et de quoi tenir : burger, bombe, jus de mollet, thermos. Le mode Cataclysme commence avec 600 pièces pour essayer.
 
+**Une vraie attaque piquée** : CASSER en plein saut, et Ibrek se ramasse, tourne sur lui-même, lève les poings ou sa masse et les abat dans le sol. Il reste planté un genou à terre, puis se relève. La météorite se termine pareil, en plus long.
+
 **Le sprint fatigue.** Un anneau vert à côté du héros montre l'endurance. À sec, il doit souffler. Les points de Vitesse et les rangs du sprint l'allongent.
 
 **Du butin à ramasser** : le décor cassé et les ennemis lâchent des **pièces** et des **burgers** qui rendent 20 de vie. Passer à côté suffit. Les pièces se dépensent au magasin.

@@ -10,6 +10,7 @@ const MASQUE := 1 | 2 | 128 | 256 | Structure.COUCHE  ## 128 : la machine, 256 :
 const SPRINT := 1.75  ## Fois plus vite au sol.
 const NORMA := 1.6  ## Dégâts de tous les ennemis, d'un seul bouton.
 const SOUFFLE := 6.0  ## Secondes de sprint, au départ.
+const ELAN_PIQUE := 0.13  ## Il se ramasse en l'air avant de plonger : sans ça, le geste ne se voit pas.
 const ROULADE := 0.55  ## Durée, en secondes.
 const ROULADE_ABRI := 0.42  ## Pendant ce temps-là, rien ne le touche ; la fin de la roulade est vulnérable.
 const ROULADE_REPOS := 1.5
@@ -56,6 +57,10 @@ var _verticaux := 0  ## Coups portés sans avoir jamais fauché : au bout de que
 var _trait := Balayage.new()
 var _gauche := false
 var _ecrase := false
+var _pique := 0.0  ## Temps depuis le début du plongeon.
+var _salte := false  ## Assez haut pour un tour complet pendant le plongeon.
+var _plante := -1.0  ## Temps depuis qu'il s'est planté dans le sol, -1 sinon.
+var _plante_duree := 0.75
 var _au_sol := true
 var _sans_coup := 99.0
 var _arme_actuelle := -1
@@ -580,10 +585,17 @@ func _physics_process(dt: float) -> void:
 		if Vector2(face.x, face.z).length() > 0.4:
 			_cap = lerp_angle(_cap, atan2(-face.x, -face.z), minf(1.0, dt * 14.0))
 	_bouscule -= dt
+	if _plante >= 0.0 and _plante < 0.16:  # Les deux pieds dans le sol, le temps de s'en extraire.
+		vit *= 0.2
 	var reprise := 9.0 if _bouscule > 0.0 else 60.0
 	velocity.x = move_toward(velocity.x, vit.x, dt * reprise)
 	velocity.z = move_toward(velocity.z, vit.z, dt * reprise)
-	velocity.y -= (70.0 if _ecrase or _plongeon else 24.0) * dt
+	if _ecrase:
+		_pique += dt
+	if _ecrase and _pique < ELAN_PIQUE:
+		velocity.y = 3.0
+	else:
+		velocity.y -= (70.0 if _ecrase or _plongeon else 24.0) * dt
 	if _pouvoir == Pouvoirs.P.BOULE:
 		velocity.x = avant().x * (30.0 + cran)
 		velocity.z = avant().z * (30.0 + cran)
@@ -623,6 +635,7 @@ func _physics_process(dt: float) -> void:
 		elif _ecrase:
 			_ecrase = false
 			_atterrit(n)
+			_se_plante(0.75)
 	_au_sol = is_on_floor()
 	_gere_pouvoir(dt, n)
 	_gere_frappe(dt, libre and _pouvoir < 0 and _roule < 0.0, n)
@@ -654,7 +667,9 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 		if _appui == 0.0 and not _au_sol and not _ecrase:
 			_ecrase = true
 			_depart_chute = position.y
-			velocity.y = minf(velocity.y, -6.0)
+			_pique = 0.0
+			_salte = position.y - monde.sol_sous(position) > 1.6
+			acro._salto = -1.0
 			_appui = -99.0  # Ce geste-là ne sert qu'à s'écraser au sol.
 		if _appui >= 0.0:
 			_appui += dt
@@ -839,13 +854,22 @@ func _impact_fauche(n: int) -> void:
 	monde.destruction.texte(_zone.centre + a * _zone.rayon * 0.5 + Vector3.UP * 1.6, ["TCHAC !", "SCHLAK !", "ZWIIIP !", "FAUCHÉ !"].pick_random(), Color(0.6, 0.95, 1.0), 0.9 + 0.12 * cran)
 
 
+## Fin d'un plongeon ou d'une météorite : il reste fiché dans le sol, puis se relève.
+func _se_plante(duree: float) -> void:
+	_plante = 0.0
+	_plante_duree = duree
+	_modele.rotation.x = wrapf(_modele.rotation.x, -PI, PI)
+
+
 func _atterrit(n: int) -> void:
 	var cran := Puissance.cran(n)
 	var r := _rayon_chute(n)
 	var fort := plongeon()
 	if monde.frappe_zone(position + Vector3.UP * 0.6, r, degats(n) * 1.3 * fort, Vector3.UP * (Puissance.impulsion(n) * carrure.elan()) * 0.7) > 0:
 		_recharge(1.0)
-	monde.destruction.poussiere(position + Vector3.UP * 0.3, r * 0.8, Color(0.85, 0.78, 0.62))
+	for k in 6:  # En anneau : au milieu, on doit voir le héros planté dans le sol.
+		var d := Vector3.FORWARD.rotated(Vector3.UP, (k + 0.5) * TAU / 6)
+		monde.destruction.poussiere(position + d * maxf(r * 0.8, 2.6) + Vector3.UP * 0.2, r * 0.3, Color(0.85, 0.78, 0.62))
 	monde.secousse(position, 0.15 + 0.05 * cran + 0.3 * (fort - 1.0))
 	Jeu.son("boum", -8.0 + cran + 3.0 * (fort - 1.0), 1.4 - 0.05 * cran - 0.15 * (fort - 1.0))
 	if fort > 1.4:  # Le sol se fissure autour de lui.
@@ -1030,6 +1054,16 @@ func _process(dt: float) -> void:
 		if k >= 1.0:
 			_modele.rotation.x = 0.0
 			_modele.position = Vector3.ZERO
+	if _ecrase and _salte and envol.meteore < 0.0 and not envol.vole:  # Un tour complet, puis il pique, penché en avant.
+		var k := smoothstep(0.02, 0.3, _pique)
+		var milieu := 0.95 * _modele.scale.y
+		_modele.rotation = Vector3(-(TAU + 0.3) * k, _cap, 0)
+		_modele.position = Vector3.UP * milieu - Basis.from_euler(_modele.rotation) * Vector3.UP * milieu
+	if _plante >= 0.0:
+		var presse := _plante > 0.2 and (entree.length() > 0.12 or bouton_frappe)  # Le joueur repart : il se relève plus vite.
+		_plante += dt * (2.5 if presse else 1.0)
+		if _plante > _plante_duree or not _au_sol or _roule >= 0.0 or _pouvoir >= 0 or planche.active:
+			_plante = -1.0
 	acro.pose(dt)
 	grimpe.pose()
 	envol.pose(dt)

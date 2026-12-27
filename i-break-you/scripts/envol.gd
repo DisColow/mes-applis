@@ -277,6 +277,7 @@ func _impact() -> void:
 	Jeu.vibre(600)
 	h._tassement = 0.6
 	h._etourdi = 0.9
+	h._se_plante(1.3)
 	h._recharge(4.0)
 
 
