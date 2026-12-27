@@ -21,7 +21,6 @@ const SONNE := 18.0  ## Au repos, le ressort se détend puis se remonte.
 
 var h: Heros
 var _gab := {}
-var actif := false
 var _os := {}  ## Nœuds uniques.
 var _cotes: Array[Dictionary] = [{}, {}]  ## 0 : gauche, 1 : droite.
 var _rallonge: Array[Node3D] = []
@@ -131,7 +130,7 @@ func _ready() -> void:
 		add_child(r)
 		r.visible = false
 		_rallonge.append(r)
-	regle()
+	_equipe()
 
 
 ## Le côté droit est l'image du gauche dans un miroir : on retourne aussi le sens des triangles.
@@ -153,27 +152,19 @@ static func _maille(m: Mesh, miroir: bool) -> ArrayMesh:
 	return f.maillage()
 
 
-## Montre ce corps ou l'ancien, selon le réglage. L'arme, le casque et les chaussures suivent.
-func regle() -> void:
-	actif = Jeu.reglages.automate
-	visible = actif
-	h._corps.visible = not actif
-	for j in h._jambes:
-		j.visible = not actif
-	_deplace(h._prise, _cotes[1].main if actif else h._bras[1], Transform3D(Basis(), Vector3(0, -0.78, 0)))
-	_deplace(h._casque, _os.tete if actif else h._tete, Transform3D(Basis(), Vector3(0, -1.0, 0.03) if actif else Vector3(0, 0.17, 0)))
-	_deplace(h.grimpe._dos, _os.torse if actif else h._corps, Transform3D(Basis.from_euler(Vector3(0, 0, 0.55)), Vector3(-0.35, 0.75, 0.5) if actif else Vector3(-0.35, 1.35, 0.6)))
+## L'arme, celle rangée dans le dos, le casque et les chaussures suivent les os.
+func _equipe() -> void:
+	_fixe(h._prise, _cotes[1].main, Vector3(0, -0.78, 0))
+	_fixe(h._casque, _os.tete, Vector3(0, -1.0, 0.03))
+	_fixe(h.grimpe._dos, _os.torse, Vector3(-0.35, 0.75, 0.5))
+	h.grimpe._dos.rotation.z = 0.55
 	for k in 2:
-		_deplace(h._chausses[k], _cotes[k].pied if actif else h._jambes[k].get_child(0), Transform3D(Basis(), Vector3(0, 0.46, 0.02) if actif else Vector3.ZERO))
-	_pts.clear()
+		_fixe(h._chausses[k], _cotes[k].pied, Vector3(0, 0.46, 0.02))
 
 
-func _deplace(n: Node3D, parent: Node, t: Transform3D) -> void:
-	if n.get_parent() != parent:
-		if n.get_parent():
-			n.get_parent().remove_child(n)
-		parent.add_child(n)
-	n.transform = t
+func _fixe(n: Node3D, os: Node3D, ou: Vector3) -> void:
+	os.add_child(n)
+	n.position = ou
 
 
 # ------------------------------------------------------------------ outils
@@ -186,7 +177,7 @@ static func _cote(k: int) -> float:
 	return -1.0 if k == 0 else 1.0
 
 
-## Un bras donné par ses angles, comme dans l'ancien corps : épaule (x vers l'avant, z vers le côté), puis coude.
+## Un bras donné par ses angles : épaule (x vers l'avant, z vers le côté), puis coude.
 func _bras_angles(k: int, r: Vector3, coude := 0.35) -> void:
 	var b := Basis.from_euler(r)
 	var haut := b * Vector3.DOWN
@@ -204,7 +195,7 @@ func _jambe_angles(k: int, avant: float, genou: float, cote := 0.0) -> void:
 	orteil[k] = 0.0
 
 
-## Les mesures de l'ancien corps, forcées : une brute aux gros bras, même au niveau 1.
+## Les mesures données par les caractéristiques, forcées : une brute aux gros bras, même au niveau 1.
 func _carre() -> void:
 	var g := h._gab
 	_gab = {"bras": 1.45 * pow(g.bras, 0.9), "long": g.long * 1.06, "poing": 1.4 * pow(h._grosseur * g.poing, 0.6),  # Gros, sans cacher tout le reste au niveau maximum.
@@ -243,8 +234,6 @@ func _pente(p: Vector3) -> float:
 # ------------------------------------------------------------------ poses
 
 func pose(dt: float) -> void:
-	if not actif:
-		return
 	_t += dt
 	_carre()
 	var ech := maxf(h._modele.scale.y, 0.1)

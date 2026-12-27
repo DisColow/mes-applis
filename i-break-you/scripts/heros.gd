@@ -2,10 +2,6 @@ class_name Heros
 extends CharacterBody3D
 ## Le héros : front bas, cœur immense, une seule idée. Il tape devant lui, et c'est tout.
 
-const PEAU := Color(1.0, 0.74, 0.54)
-const SLIP := Color(0.95, 0.12, 0.2)
-const CUIR := Color(0.5, 0.29, 0.2)
-const POIL := Color(0.36, 0.14, 0.12)
 const VIE_MAX := 100.0
 const CHARGE_MAX := 1.0
 const HANCHE := 0.55
@@ -80,19 +76,8 @@ var _a_arracher: Machine.Partie
 var _bouscule := 0.0
 
 var _modele := Node3D.new()
-var _corps := Node3D.new()
-var _bras: Array[Node3D] = []
-var _poings: Array[MeshInstance3D] = []
-var _jambes: Array[Node3D] = []
-var _torse := MeshInstance3D.new()  ## Pivot à la hanche : il gonfle vers le haut.
-var _bassin := MeshInstance3D.new()
-var _tete := MeshInstance3D.new()
-var _cape := MeshInstance3D.new()
 var _casque := MeshInstance3D.new()
-var _biceps: Array[MeshInstance3D] = []
-var _cuisses: Array[MeshInstance3D] = []
 var _chausses: Array[MeshInstance3D] = []
-var _hanche := HANCHE
 var _gab := {}
 var _gonfle: Tween
 var _grosseur := 1.0
@@ -115,50 +100,8 @@ func _ready() -> void:
 	f.position.y = 0.95
 	add_child(f)
 	add_child(_modele)
-	_modele.add_child(_corps)
-	_corps.position.y = 0.55
-	for n: MeshInstance3D in [_torse, _bassin, _tete, _cape]:
-		_corps.add_child(n)
-	_modele_corps()
-	var bras := Formes.new().lisse().boule(Vector3(0.26, 0.25, 0.27), Vector3(0, -0.02, 0), PEAU, 8, 4).cylindre(0.19, 0.14, 0.42, Vector3(0, -0.52, 0), PEAU, Vector3.ZERO, 8) \
-		.cylindre(0.21, 0.21, 0.17, Vector3(0, -0.58, 0), CUIR, Vector3.ZERO, 8).maillage()
-	var poing := Formes.new().boite(Vector3(0.36, 0.32, 0.38), Vector3(0, -0.02, 0), PEAU.darkened(0.06)) \
-		.boite(Vector3(0.1, 0.13, 0.3), Vector3(0.19, 0.02, -0.04), PEAU.darkened(0.12)).boite(Vector3(0.38, 0.13, 0.32), Vector3(0, -0.08, -0.05), PEAU.lightened(0.1)).maillage()
-	var jambe := Formes.new().lisse().cylindre(0.14, 0.17, 0.4, Vector3(0, -0.2, 0), PEAU).cylindre(0.2, 0.22, 0.16, Vector3(0, -0.36, 0), CUIR) \
-		.boite(Vector3(0.32, 0.17, 0.52), Vector3(0, -0.465, -0.08), CUIR).maillage()
-	var muscle := Formes.new().lisse().boule(Vector3(0.2, 0.27, 0.22), Vector3(0, -0.25, -0.03), PEAU.lightened(0.1), 8, 4).maillage()
-	var cuisse := Formes.new().lisse().boule(Vector3(0.21, 0.27, 0.23), Vector3(0, -0.08, 0), PEAU.lightened(0.04), 8, 4).maillage()
-	for s: float in [-1.0, 1.0]:
-		var b := Node3D.new()
-		b.position = Vector3(0.76 * s, 0.94, 0)
-		_corps.add_child(b)
-		var mb := MeshInstance3D.new()
-		mb.mesh = bras
-		b.add_child(mb)
-		var mu := MeshInstance3D.new()
-		mu.mesh = muscle
-		b.add_child(mu)
-		_biceps.append(mu)
-		var mp := MeshInstance3D.new()
-		mp.mesh = poing
-		mp.position.y = -0.76
-		b.add_child(mp)
-		_bras.append(b)
-		_poings.append(mp)
-		var j := Node3D.new()
-		j.position = Vector3(0.23 * s, 0.55, 0)
-		_modele.add_child(j)
-		var mj := MeshInstance3D.new()
-		mj.mesh = jambe
-		j.add_child(mj)
-		_jambes.append(j)
-		var mc := MeshInstance3D.new()
-		mc.mesh = cuisse
-		j.add_child(mc)
-		_cuisses.append(mc)
-		var ch := MeshInstance3D.new()
-		mj.add_child(ch)
-		_chausses.append(ch)
+	for k in 2:
+		_chausses.append(MeshInstance3D.new())
 	_gab = carrure.gabarit()
 	_sculpte(_gab)
 	planche.h = self
@@ -166,12 +109,7 @@ func _ready() -> void:
 	grimpe.h = self
 	envol.h = self
 	fardeau.h = self
-	grimpe._dos.position = Vector3(-0.35, 1.35, 0.6)
-	grimpe._dos.rotation = Vector3(0, 0, 0.55)
-	_corps.add_child(grimpe._dos)
 	_modele.add_child(planche)
-	_prise.position.y = -0.78
-	_bras[1].add_child(_prise)
 	_modele.add_child(_trait)
 	_zzz.text = "Zzz… (petite sieste)"
 	_zzz.font = load("res://polices/LilitaOne.ttf")
@@ -184,43 +122,6 @@ func _ready() -> void:
 	add_child(_zzz)
 	automate = Automate.new(self)
 	_modele.add_child(automate)
-
-
-## Torse en V, mâchoire en tiroir, front minuscule, serviette en guise de cape. Tout ce qui grossit
-## avec les muscles reste une pièce à part : _sculpte() change leur taille.
-func _modele_corps() -> void:
-	var clair := PEAU.lightened(0.14)
-	var torse := Formes.new().lisse().boule(Vector3(0.44, 0.34, 0.36), Vector3(0, 0.1, 0), PEAU, 9, 4).boule(Vector3(0.7, 0.44, 0.45), Vector3(0, 0.52, 0.02), PEAU, 9, 5)
-	for x: float in [-1.0, 1.0]:
-		torse.boule(Vector3(0.33, 0.24, 0.2), Vector3(0.27 * x, 0.58, -0.31), clair, 8, 4)
-		torse.boule(Vector3(0.24, 0.22, 0.26), Vector3(0.42 * x, 0.8, 0.02), PEAU, 7, 4)
-		for y in 2:
-			torse.boule(Vector3(0.12, 0.08, 0.06), Vector3(0.12 * x, 0.24 - 0.15 * y, -0.34 - 0.01 * y), clair, 6, 3)
-	torse.boite(Vector3(0.14, 0.14, 0.05), Vector3(-0.3, 0.6, -0.51), Color(1, 0.3, 0.42), Vector3(-0.1, 0.2, PI / 4))  # Un petit cœur, enfin presque.
-	_torse.mesh = torse.maillage()
-	_bassin.mesh = Formes.new().lisse().cylindre(0.34, 0.46, 0.3, Vector3(0, 0.06, 0), SLIP, Vector3.ZERO, 9) \
-		.cylindre(0.48, 0.48, 0.1, Vector3(0, 0.23, 0), CUIR, Vector3.ZERO, 9).boite(Vector3(0.28, 0.2, 0.1), Vector3(0, 0.23, -0.47), Color(1, 0.8, 0.25)).maillage()
-	var y := 1.12
-	var noir := Color(0.08, 0.06, 0.1)
-	var tete := Formes.new().lisse().boite(Vector3(0.44, 0.34, 0.42), Vector3(0, y + 0.3, -0.08), PEAU) \
-		.boite(Vector3(0.56, 0.26, 0.5), Vector3(0, y + 0.1, -0.14), PEAU.darkened(0.04)) \
-		.boite(Vector3(0.42, 0.13, 0.05), Vector3(0, y + 0.06, -0.39), Color(1, 0.99, 0.94)) \
-		.boite(Vector3(0.46, 0.1, 0.1), Vector3(0, y + 0.42, -0.29), POIL) \
-		.boite(Vector3(0.48, 0.12, 0.46), Vector3(0, y + 0.51, -0.06), POIL) \
-		.boite(Vector3(0.14, 0.2, 0.16), Vector3(0.05, y + 0.62, -0.16), POIL, Vector3(0.4, 0, -0.35)) \
-		.boite(Vector3(0.12, 0.14, 0.14), Vector3(0, y + 0.25, -0.33), PEAU.darkened(0.1))
-	for x: float in [-1.0, 1.0]:
-		tete.boite(Vector3(0.13, 0.12, 0.05), Vector3(0.13 * x, y + 0.33, -0.285), Color.WHITE)
-		tete.boite(Vector3(0.06, 0.07, 0.04), Vector3(0.13 * x - 0.02, y + 0.32, -0.31), noir)
-		tete.boule(Vector3(0.05, 0.09, 0.07), Vector3(0.25 * x, y + 0.3, -0.04), PEAU.darkened(0.1), 6, 3)
-	_tete.mesh = tete.maillage()
-	_casque.position.y = 0.17
-	var bleu := Color(0.1, 0.45, 0.95)
-	var cape := Formes.new().boite(Vector3(0.84, 0.16, 0.5), Vector3(0, 0.92, 0.2), bleu)
-	for k in 4:
-		cape.boite(Vector3(0.74 + 0.1 * k, 0.32, 0.1), Vector3(0, 0.78 - 0.26 * k, 0.5 + 0.03 * k * k), bleu.darkened(0.05 * (k % 2)), Vector3(-0.1 - 0.12 * k, 0, 0))
-	cape.boite(Vector3(1.08, 0.13, 0.12), Vector3(0, -0.07, 0.8), Color(1, 0.98, 0.93), Vector3(-0.46, 0, 0))
-	_cape.mesh = cape.maillage()
 
 
 static func maillage_arme(a: Puissance.Arme) -> ArrayMesh:
@@ -312,35 +213,9 @@ func sculpte() -> void:
 		_sculpte(_gab), 0.0, 1.0, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
+## Le corps lit ces mesures lui-même (automate.gd) ; ici, on note seulement de combien les épaules ont monté.
 func _sculpte(g: Dictionary) -> void:
-	var t: Vector3 = g.torse
-	var bras: float = g.bras
-	var cuisse: float = g.cuisse
-	_torse.position.y = 0.2
-	_torse.scale = t
-	_cape.position.y = 0.2
-	_cape.scale = Vector3(t.x, t.y, t.z)
-	var monte := 0.97 * (t.y - 1.0)
-	_tete.position.y = monte * 0.92
-	_epaules = 0.66 * (t.y - 1.0) + HANCHE * (g.jambe - 1.0)
-	_bassin.scale = Vector3(maxf(1.0, maxf(0.5 + 0.5 * t.x, 0.75 + 0.25 * cuisse)), 1.0, maxf(1.0, 0.5 + 0.5 * t.z))
-	_hanche = HANCHE * g.jambe
-	for k in 2:
-		var s := -1.0 if k == 0 else 1.0
-		_bras[k].position = Vector3(s * (0.76 * t.x + 0.1 * (bras - 1.0)), 0.94 + 0.66 * (t.y - 1.0), 0)
-		(_bras[k].get_child(0) as Node3D).scale = Vector3(0.6 + 0.4 * bras, g.long, 0.6 + 0.4 * bras)
-		_biceps[k].scale = Vector3(bras, g.long * (0.75 + 0.25 * bras), bras)
-		_poings[k].scale = Vector3.ONE * _grosseur * g.poing
-		_poings[k].position.y = -0.76 * g.long
-		if not planche.active:
-			_jambes[k].position = Vector3(_ecart_jambe() * s, _hanche, 0)
-		_cuisses[k].scale = Vector3(cuisse, 0.8 + 0.2 * cuisse, cuisse)
-		(_jambes[k].get_child(0) as Node3D).scale = Vector3(0.7 + 0.3 * cuisse, g.jambe, 0.8 + 0.2 * cuisse)
-	_prise.position.y = -0.78 * g.long
-
-
-func _ecart_jambe() -> float:
-	return 0.23 + 0.13 * (_gab.cuisse - 1.0)
+	_epaules = 0.66 * (g.torse.y - 1.0) + HANCHE * (g.jambe - 1.0)
 
 
 ## Force d'un coup : le niveau, les gros bras, puis l'arme en main.
@@ -494,14 +369,8 @@ func monte_descend() -> void:
 
 
 func _range_planche() -> void:
-	if not planche.active:
-		return
-	planche.descend()
-	for k in 2:
-		var s := -1.0 if k == 0 else 1.0
-		_jambes[k].position = Vector3(_ecart_jambe() * s, _hanche, 0)
-		_jambes[k].rotation = Vector3.ZERO
-		_bras[k].rotation = Vector3.ZERO
+	if planche.active:
+		planche.descend()
 
 
 func lache_piece() -> void:
@@ -1075,118 +944,23 @@ func _process(dt: float) -> void:
 		_modele.rotation.y = lerp_angle(_modele.rotation.y, _cap, minf(1.0, dt * 18.0))
 	var v := Vector2(velocity.x, velocity.z).length()
 	_pas += dt * (4.0 + v * 1.25)
-	var course := clampf(v / 7.0, 0.0, 1.0)
-	var s := sin(_pas)
 	_tassement = lerpf(_tassement, 0.0, minf(1.0, dt * 9.0))
-	_corps.scale = Vector3(1.0 + _tassement * 0.6, 1.0 - _tassement, 1.0 + _tassement * 0.6)
-	if _accroupi > 0.0:
-		_corps.scale *= Vector3(1.0 + 0.08 * _accroupi, 1.0 - 0.3 * _accroupi, 1.0 + 0.08 * _accroupi)
-	_corps.position.y = _hanche - 0.22 * _accroupi + absf(s) * 0.12 * course + sin(_pas * 0.6) * 0.015
-	_corps.rotation = Vector3(-0.14 * course - 0.42 * sprint, 0, s * 0.1 * course)  # En sprint, il fonce tête en avant.
-	_jambes[0].rotation.x = s * 0.95 * course
-	_jambes[1].rotation.x = -s * 0.95 * course
-	var arme := _arme_actuelle != Puissance.Arme.POINGS and _arme_actuelle >= 0
-	var repos := 0.15 if arme else 0.55
-	var g := -s * 0.8 * course + repos
-	var d := s * 0.8 * course + repos
-	var prise := 0.0
-	if arme:
-		d = 1.0 + 0.1 * s * course
-		prise = 1.75  # La masse repose sur l'épaule.
-	var allonge := [1.0, 1.0]
-	if charge > 0.0:
-		var tr := sin(Time.get_ticks_msec() * 0.05) * 0.06 * charge
-		if arme:
-			d = lerpf(1.0, 3.3, charge) + tr
-			g = d - 0.2
-			prise = lerpf(1.75, 0.5, charge)
-		else:  # Poings : il fait des moulinets.
-			d = 0.15 - _pas * 0.0 + charge * 22.0
-			g = -0.6
-		_corps.rotation.x += 0.18 * charge
-		if fauche_sens:  # Il arme son coup sur le côté.
-			d = lerpf(d if not arme else 1.0, 1.25, charge) + tr
-			g = d
-			prise = lerpf(1.75, 0.1, charge)
-	if _frappe >= 0.0:
-		var a := _frappe / _duree
-		if _fauche:  # Tout le haut du corps tourne, l'arme à l'horizontale.
-			d = 1.25
-			g = 1.25 if arme else -0.7
-			prise = 0.1
-			_corps.rotation.y = -_fauche * lerpf(-1.7, 1.8, smoothstep(0.15, 0.7, a)) * (1.0 - smoothstep(0.8, 1.0, a))
-			_corps.rotation.z = -_fauche * 0.15 * sin(a * PI)
-			if not arme:
-				allonge[1] = 1.0 + 0.9 * sin(clampf(a * 1.1, 0, 1) * PI)
-		elif arme:
-			if a < 0.35:
-				d = lerpf(1.0, 3.2, a / 0.35)
-				prise = lerpf(1.75, 0.3, a / 0.35)
-			elif a < 0.5:
-				d = lerpf(3.2, 0.95, (a - 0.35) / 0.15)
-				prise = 0.1
-			else:
-				d = lerpf(0.95, 1.0, (a - 0.5) * 2.0)
-				prise = lerpf(0.1, 1.75, clampf((a - 0.6) / 0.4, 0, 1))
-			g = d - 0.25
-			_corps.rotation.x -= 0.35 * sin(a * PI)
-		else:
-			var e := sin(clampf(a * 1.1, 0, 1) * PI)
-			var k := 0 if _gauche else 1
-			allonge[k] = 1.0 + 0.9 * e
-			if k == 0:
-				g = 1.6 * minf(1.0, a * 4.0) * (1.0 if a < 0.8 else 0.6)
-			else:
-				d = 1.6 * minf(1.0, a * 4.0) * (1.0 if a < 0.8 else 0.6)
-			_corps.rotation.y = (-0.55 if k == 0 else 0.55) * e
-	if _frappe < 0.0:
-		_corps.rotation.y = 1.7 * charge * fauche_sens
-	if not _au_sol and _frappe < 0.0 and charge <= 0.0:
-		g = 2.6
-		if not arme:
-			d = 2.6
-	if _arrachage > 0.0:  # Il s'arc-boute et tire.
-		g = 1.6 + 0.12 * sin(Time.get_ticks_msec() * 0.06)
-		d = g
-		_corps.rotation.x = 0.45
-	elif porte:
-		g = 2.95
-		d = 2.95
-		porte.suit(vue() + Vector3.UP * ((3.2 + _epaules) * Puissance.echelle(monde.niveau) + absf(s) * 0.12 * course), _modele.rotation.y)
-	_prise.visible = _arrachage <= 0.0 and porte == null
-	_bras[0].rotation.x = g
-	_bras[1].rotation.x = d
-	# Quand les poings sont énormes, il les porte écartés, comme un gorille.
-	var ecart := 0.0 if arme else 0.55
-	_bras[0].rotation.z = -ecart * (2.0 - allonge[0])
-	_bras[1].rotation.z = ecart * (2.0 - allonge[1])
-	_bras[0].scale.y = allonge[0]
-	_bras[1].scale.y = allonge[1]
-	_prise.rotation.x = prise
+	if porte and _arrachage <= 0.0:  # La pièce portée tressaute au rythme de la course.
+		var saute := absf(sin(_pas)) * 0.12 * clampf(v / 7.0, 0.0, 1.0)
+		porte.suit(vue() + Vector3.UP * ((3.2 + _epaules) * Puissance.echelle(monde.niveau) + saute), _modele.rotation.y)
 	var couche := PI / 2 if sieste > 0.0 else 0.0
 	var leve := 0.4 if sieste > 0.0 else 0.0
 	_etourdi = maxf(0.0, _etourdi - dt)
 	_modele.rotation.z = sin(_etourdi * 14.0) * 0.18 * minf(1.0, _etourdi)
 	match _pouvoir:
-		Pouvoirs.P.ROT:  # Il se cambre, puis tout part vers l'avant.
-			var k := clampf(_pt / 0.35, 0, 1) if _pt < 0.35 else -clampf((0.9 - _pt) / 0.3, 0, 1)
-			_corps.rotation.x = 0.45 * k
-			_corps.scale = Vector3.ONE * (1.0 + 0.14 * maxf(k, 0.0))
 		Pouvoirs.P.BOULE:
 			couche = -1.35
 			leve = 0.75
-			_bras[0].rotation.x = -0.3
-			_bras[1].rotation.x = -0.3
 		Pouvoirs.P.TOUPIE:
 			_modele.rotation.y += dt * 24.0
-			_bras[0].rotation = Vector3(0, 0, -1.5)
-			_bras[1].rotation = Vector3(0, 0, 1.5)
-			_prise.rotation.x = 0.0
 		Pouvoirs.P.PLAT:
 			couche = -1.5 if _plongeon else -0.2
 			leve = 0.6 if _plongeon else 0.0
-			_bras[0].rotation = Vector3(0.3, 0, -1.7)
-			_bras[1].rotation = Vector3(0.3, 0, 1.7)
 	if acro.plane:
 		couche = -1.3
 		leve = 0.6
@@ -1196,19 +970,12 @@ func _process(dt: float) -> void:
 	_modele.position.y = lerpf(_modele.position.y, leve, minf(1.0, dt * 12.0))
 	_modele.position.x = 0.0
 	_modele.position.z = 0.0
-	if _roule >= 0.0:  # En boule : un tour complet autour du ventre, genoux et bras ramenés.
+	if _roule >= 0.0:  # En boule : un tour complet autour du ventre.
 		var k := clampf(_roule / (ROULADE * 0.9), 0.0, 1.0)
 		var boule := sin(minf(1.0, k * 1.15) * PI)
 		var milieu := 0.85 * _modele.scale.y
 		_modele.rotation = Vector3(-TAU * smoothstep(0.0, 1.0, k), _cap, 0)
 		_modele.position = Vector3.UP * milieu * (1.0 - 0.3 * boule) - Basis.from_euler(_modele.rotation) * Vector3.UP * milieu
-		_corps.rotation = Vector3(-0.5 * boule, 0, 0)
-		_corps.scale = Vector3(1.0 + 0.12 * boule, 1.0 - 0.25 * boule, 1.0 + 0.12 * boule)
-		for j in _jambes:
-			j.rotation.x = 1.9 * boule
-		_bras[0].rotation = Vector3(1.5 * boule, 0, 0.4 * boule)
-		_bras[1].rotation = Vector3(1.5 * boule, 0, -0.4 * boule)
-		_prise.rotation.x = 1.2
 		if k >= 1.0:
 			_modele.rotation.x = 0.0
 			_modele.position = Vector3.ZERO
