@@ -30,6 +30,7 @@ var projectiles := Projectiles.new()
 var attaques := GrossesAttaques.new()
 var zones := Zones.new()
 var explosions := Explosions.new()
+var epaves := Epaves.new()
 var bombes := Bombes.new()
 var structures: Array[Structure] = []
 var prises := Prises.new()
@@ -84,6 +85,8 @@ func _ready() -> void:
 	add_child(attaques)
 	explosions.monde = self
 	add_child(explosions)
+	epaves.monde = self
+	add_child(epaves)
 	bombes.monde = self
 	add_child(bombes)
 	prises.monde = self
@@ -334,6 +337,9 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0) -> Objet:
 	var o := Objet.cree(quoi)
 	o.position = Vector3(x, hauteur(x, z), z)
 	o.rotation.y = rot
+	if o.modele and quoi != "lampadaire":  # Posé à plat sur la pente.
+		var pente := Vector3(hauteur(x - 0.8, z) - hauteur(x + 0.8, z), 1.6, hauteur(x, z - 0.8) - hauteur(x, z + 0.8)).normalized()
+		o.basis = Basis(Quaternion(Vector3.UP, pente)) * o.basis
 	add_child(o)
 	objets.append(o)
 	return o
@@ -380,7 +386,7 @@ func _construit() -> void:
 		_objet("lampadaire", s * 5.2, -72.0 - k * 12.0, PI / 2 * s)
 	for k in 16:
 		var s := -1.0 if k % 2 == 0 else 1.0
-		_objet("voiture", s * _rng.randf_range(2.2, 7.5), -84.0 - k * 11.5, _rng.randf_range(-0.3, 0.3))
+		_objet(["citadine", "tacot", "citadine"][k % 3] if k < 6 else ["fourgon", "citadine", "citadine"][k % 3], s * _rng.randf_range(2.2, 7.5), -84.0 - k * 11.5, _rng.randf_range(-0.3, 0.3))
 	# De quoi se cacher, en travers de la rue : chaque combat a au moins deux abris à portée.
 	for k in 19:
 		var s := -1.0 if k % 2 == 0 else 1.0
@@ -476,7 +482,7 @@ func _peuple_plaine() -> void:
 				_objet("caisse", p.x, p.y, rot + c)
 		else:
 			var p := r[i] + cote * 2.8
-			_objet("voiture", p.x, p.y, rot)
+			_objet("tacot" if k % 2 else "citadine", p.x, p.y, rot)
 	for k in 22:
 		var a := k * 2.399963
 		var p := Vector2(225, -120) + Vector2(cos(a), sin(a) * 0.9) * 13.0 * sqrt(k + 1.0)
@@ -645,7 +651,7 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 		if (x.position + Vector3.UP).distance_to(centre) < rayon + 0.8:
 			x.bouscule()
 	for o: Objet in objets.duplicate():
-		if (o.global_position + Vector3.UP * 0.6).distance_to(centre) < rayon + 0.9:
+		if o.loin_de(centre) < rayon + 0.9:
 			if not vient_du_heros:
 				o.use(degats * 2.5, (o.position - centre).normalized() * 6.0 + impulsion, self)
 			elif o.encaisse(degats, impulsion, self):

@@ -22,8 +22,7 @@ static func ajoute(f: Formes, nom: String, claire := Color.WHITE, sombre := Colo
 	var m: Mesh = _pieces[nom]
 	for k in m.get_surface_count():
 		var mat: BaseMaterial3D = m.surface_get_material(k)
-		var genre := mat.resource_name.left(2)
-		f.surface(m, k, claire if genre == "t_" else (sombre if genre == "s_" else mat.albedo_color))
+		f.surface(m, k, {"claire": claire, "sombre": sombre}.get(mat.resource_name, mat.albedo_color))
 	return f
 
 

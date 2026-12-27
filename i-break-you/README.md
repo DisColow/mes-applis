@@ -174,6 +174,17 @@ Contre les employés, il balaie tout ce qui est devant sur environ 140°, en fai
 |---|---|
 | ![Coup horizontal](docs/fauche-charge.png) | ![La tour bascule](docs/fauche.png) |
 
+### Les voitures et le mobilier
+
+| La rue | Après un coup de masse |
+|---|---|
+| ![Voitures, caisses, barrière et benne](docs/objets.png) | ![Tout vole en pièces](docs/objets-casse.png) |
+
+Trois véhicules : une **citadine**, un **tacot** chargé de paille (village et plaine) et un **fourgon** de NORMA (ville).
+Chaque coup arrache une vraie pièce (portière, roue, capot, pare-chocs, botte de paille) et tasse la tôle ; les tirs
+ennemis aussi. Les **caisses** partent en panneaux, les **barrières** en blocs de béton, les **bennes** se vident et les
+**lampadaires** perdent leur lanterne. Au plus 48 pièces volent à la fois, sans moteur physique.
+
 ### Les caisses explosives
 
 Vingt-deux caisses rouges attendent au pied des murs, dans la rue et devant le siège de NORMA. **Un coup l'allume et la
@@ -249,6 +260,23 @@ nouveaux par les airs quand il n'en reste plus.
 | L'obus | La rafale | Les classeurs |
 |---|---|---|
 | ![Obus](docs/combat-canon.png) | ![Rafale](docs/combat-rafale.png) | ![Classeurs](docs/combat-bombes.png) |
+
+### Les figurines
+
+Tous les personnages, sauf le héros et le Tamanorme, sont des **figurines sur socle**. Rien ne se plie : elles sautillent pour
+avancer, reculent d'un cran quand elles tirent, se balancent quand on les bouscule et finissent couchées d'un bloc.
+
+| Avant | Après |
+|---|---|
+| ![Avant](docs/personnages-avant.png) | ![Après](docs/personnages-apres.png) |
+
+- **Socle sombre** : un employé de NORMA. La couleur du costume dit lequel : bleu pour le fusil, violet pour les
+  roquettes, presque noir et bien plus grand pour la mitrailleuse.
+- **Socle vert** : une mamie du village. Il y en a trois. Elles saluent, commentent la casse et ne tombent jamais.
+
+![Une mamie du village](docs/mamie.png)
+
+C'est un essai : **Réglages > Figurines** rend les anciens personnages, même en pleine partie.
 
 ### La roulade
 
@@ -514,7 +542,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 ## Développer
 
 Le jeu utilise **Godot 4.8** (rendu Compatibility, moteur physique Jolt). Tout est construit par le
-code, sauf la planche volante, dessinée dans 3D Builds (`modeles/`).
+code, sauf la planche volante, les voitures, le mobilier de rue et les figurines, dessinés dans 3D Builds (`modeles/`).
 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
@@ -545,6 +573,9 @@ code, sauf la planche volante, dessinée dans 3D Builds (`modeles/`).
 | `sol.gd` | le sol creusable, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
+| `modeles.gd` | voitures, caisses et mobilier venus de 3D Builds, pièce par pièce |
+| `figurine.gd`, `habitant.gd` | les figurines sur socle, leurs sauts et leur balancement ; les mamies du village |
+| `epaves.gd` | les pièces arrachées, qui volent et rebondissent |
 | `explosions.gd` | caisses explosives, mèches et réactions en chaîne |
 | `acrobaties.gd` | compétences passives |
 | `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
@@ -570,6 +601,9 @@ godot --headless --path . --fixed-fps 90 -- regularite     # l'image avance sans
 godot --path . --resolution 1280x720 --fixed-fps 60 -- mesure-vol         # ce que l'écran dessine selon l'altitude
 godot --headless --path . --fixed-fps 60 -- turbo          # sprint au sol, turbo en vol
 godot --headless --path . --fixed-fps 60 -- planche-partout # la planche se sort partout
+godot --headless --path . --fixed-fps 60 -- objets         # voitures, caisses et mobilier perdent leurs pièces
+godot --headless --path . --fixed-fps 60 -- figurines      # sauts, balancement, chute, réglage
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-figurines # leurs images
 godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-explosifs # leurs images
 godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance
@@ -585,6 +619,8 @@ godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près 
 python3 outils/modele_planche.py planche.json modeles/planche.glb   # refait le modèle depuis l'export de 3D Builds
+python3 outils/dessin_objets.py DOSSIER                             # redessine les objets de rue, à exporter depuis 3D Builds
+python3 outils/modele_objets.py objets.json modeles/objets.glb      # puis refait leur modèle
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
 godot --headless --path . -- banc                           # banc d'essai en accéléré
 godot --path . --resolution 1280x720 -- banc               # pareil, et refait ses images
