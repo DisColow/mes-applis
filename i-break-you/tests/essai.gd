@@ -18,6 +18,8 @@ extends Node
 ##   captures-chantier  refait leurs images ;
 ##   montagne  un robot de niveau 1 grimpe tout le mont Bobo, puis pousse le Caillou ;
 ##   captures-montagne  refait ses images ;
+##   demesure  vole, monte à 300 m, tombe en météorite, soulève un bâtiment et le jette ;
+##   captures-demesure  refait leurs images ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
 ##   details   vérifie que les détails des maisons s'arrachent, tombent et restent dans le budget de débris ;
 ##   captures-maisons  photographie la rue du village et ses détails ;
@@ -83,6 +85,8 @@ func _ready() -> void:
 		"captures-chantier": await captures_chantier()
 		"montagne": await montagne()
 		"captures-montagne": await captures_montagne()
+		"demesure": await demesure()
+		"captures-demesure": await captures_demesure()
 		"captures-panneaux": await captures_panneaux()
 		"details": await details()
 		"captures-maisons": await captures_maisons()
@@ -1476,6 +1480,232 @@ func montagne() -> void:
 	for k in 6:
 		apres += m.batiments[k].restants
 	verifie(apres < avant - 30, "il dévale jusqu'au hameau (x %.0f) et casse %d blocs" % [loin, avant - apres])
+
+
+## Attend que la condition soit vraie, au plus n images.
+func _attend(quand: Callable, n: int) -> bool:
+	for i in n:
+		if quand.call():
+			return true
+		await images(1)
+	return quand.call()
+
+
+## Décolle comme un joueur : un saut, et SAUT reste appuyé.
+func _decolle() -> bool:
+	var h := monde().heros
+	_saute(true)
+	return await _attend(func() -> bool: return h.envol.vole, 90)
+
+
+## Pique d'une altitude donnée. Renvoie le trou creusé, en mètres.
+func _meteorite(p: Vector3, alt: float) -> float:
+	var m := monde()
+	var h := m.heros
+	await _pose_heros(p, Vector3.FORWARD, 60)
+	await _decolle()
+	h.saut_tenu = false
+	h.position = p + Vector3.UP * alt
+	h.velocity = Vector3.ZERO
+	await images(3)
+	await coup()
+	verifie(h.envol.meteore >= 0.0, "de %d m, le piqué est une météorite" % alt)
+	await _attend(func() -> bool: return h.envol.meteore < 0.0, 600)
+	await images(20)
+	return -m.hauteur(p.x, p.z)
+
+
+func demesure() -> void:
+	var m := monde()
+	var h := m.heros
+	var v := h.envol
+	_calme()
+	m.camera.lacet = 0.0
+	# Avant son niveau, il plane, il ne vole pas.
+	await _pose_heros(Vector3(0, 0.1, 5), Vector3.FORWARD, 51)
+	verifie(not await _decolle(), "niveau 51 : pas de vol")
+	h.saut_tenu = false
+	await _au_sol()
+	await _pose_heros(Vector3(0, 0.1, 5), Vector3.FORWARD, 52)
+	verifie(await _decolle(), "niveau 52 : SAUT maintenu, il décolle (%s)" % h.position)
+	await images(180)
+	verifie(h.position.y > 80.0, "il monte vite (%.0f m en 3 s)" % h.position.y)
+	h.saut_tenu = false
+	await images(60)
+	var y0 := h.position.y
+	await images(120)
+	verifie(v.vole and absf(h.position.y - y0) < 1.5, "relâché, il reste en l'air (%.1f m)" % h.position.y)
+	h.saut_tenu = true
+	await images(600)
+	verifie(h.position.y > 280.0 and h.position.y < 340.0, "il plafonne à %.0f m" % h.position.y)
+	h.saut_tenu = false
+	h.entree = Vector2(0, -1)
+	await images(240)
+	verifie(Vector2(h.velocity.x, h.velocity.z).length() > 48.0, "il file à %.0f km/h" % (h.velocity.length() * 3.6))
+	# Bords du monde : libre en l'air, mais il redescend toujours sur la carte.
+	h.entree = Vector2(0, 1)
+	await images(900)
+	verifie(h.position.z < Plaine.Z0 + 61.0, "le ciel a un bord (%s)" % h.position)
+	v.descend = true
+	await images(600)
+	verifie(h.position.y > 47.0 and v.vole, "au-dessus du décor, il ne descend pas (%s)" % h.position)
+	h.entree = Vector2.ZERO
+	h.position = Vector3(0, 60, 0)
+	verifie(await _attend(func() -> bool: return h.is_on_floor(), 600), "DESCENDRE le ramène au sol")
+	await images(5)
+	verifie(not v.vole and h.position.y < 1.0, "et il se remet à marcher (%s)" % h.position)
+	v.descend = false
+	# Météorite : refusée avant son niveau, puis d'autant plus forte qu'il part de haut.
+	await _pose_heros(Vector3(-40, 0.1, 5), Vector3.FORWARD, 57)
+	await _decolle()
+	h.position.y = 60.0
+	h.saut_tenu = false
+	await coup()
+	verifie(v.meteore < 0.0, "niveau 57 : un simple plongeon")
+	await _au_sol()
+	await images(60)
+	var avant := m.blocs_casses
+	await _meteorite(Vector3(250, m.hauteur(250, -90) + 0.1, -90), 40)
+	var fond := m.plaine.trou(250, -90)
+	verifie(fond > 3.0, "cratère de %.1f m de fond, de 40 m de haut" % fond)
+	await _meteorite(Vector3(0, 0.1, -92), 300)
+	fond = -m.hauteur(0, -92)
+	var bord := 0.0
+	for x in range(0, 46):
+		if m.hauteur(x, -92) < -0.5:
+			bord = x
+	verifie(fond > 6.0 and bord > 20.0, "de 300 m : %.1f m de fond, %.0f m de rayon" % [fond, bord])
+	await images(300)
+	verifie(m.blocs_casses - avant > 900, "%d blocs soufflés autour" % (m.blocs_casses - avant))
+	verifie(m.destruction.morceaux.is_empty(), "tout est retombé (%d)" % m.destruction.morceaux.size())
+	await images(60)
+	h.saut_tenu = true
+	verifie(await _decolle(), "il ressort du cratère en volant")
+	h.saut_tenu = false
+	# Au-dessus du décor, la météorite revient sur la carte.
+	h.position = Vector3(-100, 200, 50)
+	await images(3)
+	await coup()
+	await _attend(func() -> bool: return v.meteore < 0.0, 600)
+	verifie(m.jouable(h.position).distance_to(h.position) < 0.5, "partie de travers, elle tombe sur la carte (%s)" % h.position)
+	# Sur la montagne : un choc, pas de trou.
+	await _pose_heros(Vector3(-100, 25, -30), Vector3.FORWARD, 60)
+	await _au_sol()
+	var sol := m.sol_sous(h.position)
+	await _decolle()
+	h.saut_tenu = false
+	h.position.y = 180.0
+	await coup()
+	await _attend(func() -> bool: return v.meteore < 0.0, 600)
+	await images(30)
+	verifie(h.position.y > sol - 1.0, "la montagne encaisse (%s)" % h.position)
+	# Soulever.
+	var f := h.fardeau
+	var b: Batiment = null
+	var cible: Batiment = null
+	for x in m.batiments:
+		if x.restants == x.total and x.total > 60:
+			if b == null:
+				b = x
+			elif cible == null and x.position.distance_to(b.position) > 12.0:
+				cible = x
+	verifie(b != null and cible != null, "il reste deux bâtiments entiers")
+	var cote := b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 1.5)
+	await _pose_heros(cote, Vector3.FORWARD, 54)
+	verifie(f.a_soulever() == null, "niveau 54 : trop lourd")
+	await _pose_heros(cote, Vector3.FORWARD, 60)
+	verifie(f.a_soulever() == b, "niveau 60 : le bouton SOULEVER apparaît")
+	var blocs := b.restants
+	verifie(f.souleve(), "il empoigne la maison")
+	await images(90)
+	verifie(f.tient() and f.charge.restants == blocs and b.restants == 0, "elle est entière sur ses bras (%d blocs)" % blocs)
+	verifie(f.charge.position.y > h.position.y + 3.0, "au-dessus de sa tête (%.1f m)" % (f.charge.position.y - h.position.y))
+	verifie(await _decolle(), "il décolle avec")
+	await images(60)
+	h.saut_tenu = false
+	verifie(f.tient() and h.position.y > 15.0, "et vole avec (%.0f m)" % h.position.y)
+	h.position = cible.position + Vector3(0, 6, 26)
+	h.velocity = Vector3.ZERO
+	h.tourne_vers(Vector3.FORWARD)
+	v.arrete()
+	await _au_sol()
+	h.tourne_vers(Vector3.FORWARD)
+	await images(20)
+	avant = m.blocs_casses
+	var c := f.charge
+	await coup()
+	verifie(not f.tient() and c.lance, "CASSER : il la jette")
+	await images(200)
+	verifie(cible.restants < cible.total * 0.4, "la maison visée est démolie (%d/%d)" % [cible.restants, cible.total])
+	await images(240)
+	verifie(m.destruction.morceaux.is_empty(), "rien ne reste en l'air")
+
+
+func captures_demesure() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	principal.interface._touches = true
+	_calme()
+	await place(20, -20, Vector3.FORWARD, 60)
+	h.carrure.points = 0
+	_repartis(20, 20, 19)
+	m.camera._sans_toucher = -99.0
+	m.camera.lacet = 0.3
+	await images(200)
+	var b := m.batiments[17]
+	h.position = b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 1.5)
+	h.velocity = Vector3.ZERO
+	h.tourne_vers(Vector3.FORWARD)
+	m.camera.lacet = -0.35
+	m.camera.tangage = -0.05
+	await images(120)
+	await photo("bouton-soulever")
+	h.fardeau.souleve()
+	await images(150)
+	await photo("soulever")
+	h.tourne_vers(Vector3.FORWARD)
+	await coup()
+	await images(24)
+	await photo("jeter")
+	await images(150)
+	m.camera.lacet = 0.3
+	await _decolle()
+	h.position = Vector3(20, 150, 20)
+	h.saut_tenu = false
+	h.entree = Vector2(0, -1)
+	m.camera.tangage = -0.45
+	await images(110)
+	m.camera.lacet = -0.9
+	m.camera.tangage = -0.3
+	h.entree = Vector2(0, -1)
+	await images(12)
+	await photo("vol")
+	h.entree = Vector2.ZERO
+	h.position = Vector3(0, 170, -96)
+	h.velocity = Vector3.ZERO
+	await images(30)
+	await coup()
+	await _attend(func() -> bool: return h.position.y < 75.0, 300)
+	await photo("meteorite")
+	await _attend(func() -> bool: return h.envol.meteore < 0.0, 300)
+	await images(14)
+	await photo("impact")
+	await images(400)
+	m.camera.tangage = -0.75
+	await _decolle()
+	h.position = Vector3(0, 45, -60)
+	h.saut_tenu = false
+	await images(80)
+	await photo("cratere")
+	await images(120)
+	principal.interface.fiche()
+	await images(40)
+	principal.interface._popup_competences()
+	await images(50)
+	await photo("competences")
 
 
 func captures_montagne() -> void:

@@ -3,13 +3,15 @@ extends RefCounted
 ## Les compétences passives : elles s'apprennent avec les niveaux et marchent toutes seules.
 ## heros.gd appelle avance() à chaque pas, une fois sa vitesse calculée, et pose() à chaque image.
 
-enum A { DOUBLE, PLANE, MUR, PLONGEON, TETE }
-const NIVEAUX := [3, 9, 14, 20, 26]
+enum A { DOUBLE, PLANE, MUR, PLONGEON, TETE, VOL, COLOSSE, METEORE }  ## Les trois derniers : envol.gd et fardeau.gd.
+const NIVEAUX := [3, 9, 14, 20, 26, 52, 55, 58]
 const NIVEAU_FUSEE := 32  ## Vol plané plus rapide.
-const NOMS := ["Double saut", "Vol plané", "Course murale", "Plongeon", "Tête dure"]
+const NOMS := ["Double saut", "Vol plané", "Course murale", "Plongeon", "Tête dure", "Vol, le vrai", "Déménagement", "Météorite"]
 const EFFETS := ["SAUT une deuxième fois, en l'air", "Garde SAUT appuyé en l'air pour planer", "Saute contre un mur en poussant le manche : il y court",
-	"CASSER en l'air : plus il tombe de haut, plus ça casse", "Lancé à fond, il traverse les murs sans ralentir"]
-const REPLIQUES := ["Sauter sur l'air. Facile.", "Moi oiseau. Gros oiseau.", "Mur être sol debout.", "Tomber exprès. Malin.", "Porte ? Mur pareil."]
+	"CASSER en l'air : plus il tombe de haut, plus ça casse", "Lancé à fond, il traverse les murs sans ralentir",
+	"Garde SAUT en l'air : il vole, et monte tant que tu appuies", "SOULEVER près d'un bâtiment, puis JETER", "PIQUER de très haut : plus il tombe de haut, plus le cratère est grand"]
+const REPLIQUES := ["Sauter sur l'air. Facile.", "Moi oiseau. Gros oiseau.", "Mur être sol debout.", "Tomber exprès. Malin.", "Porte ? Mur pareil.",
+	"Tomber, mais vers le haut.", "Maison pas lourde. Locataires oui.", "Moi être la météo."]
 
 const APPUI_VOL := 0.16  ## SAUT tenu depuis ce temps-là : il veut planer.
 const DUREE_MUR := 0.8
@@ -130,7 +132,7 @@ func _court_au_mur(dt: float, occupe: bool) -> void:
 ## Façon chauve-souris obèse : il file droit devant et descend à peine.
 func _plane(dt: float, occupe: bool) -> void:
 	var avant := plane
-	plane = not occupe and sait(A.PLANE) and mur < 0.0 and _tenu > APPUI_VOL and not h.is_on_floor() and h.velocity.y < 1.5 and not h.porte
+	plane = not occupe and sait(A.PLANE) and not sait(A.VOL) and not h.fardeau.tient() and mur < 0.0 and _tenu > APPUI_VOL and not h.is_on_floor() and h.velocity.y < 1.5 and not h.porte
 	if not plane:
 		return
 	if not avant:

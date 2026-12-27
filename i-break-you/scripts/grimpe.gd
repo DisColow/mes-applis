@@ -70,7 +70,7 @@ func avance(dt: float, libre: bool) -> bool:
 	_bond -= dt
 	if _repos <= 0.0 and h.is_on_floor():
 		_evite = null
-	var occupe := not libre or h.porte or h._pouvoir >= 0 or h._roule >= 0.0 or h._ecrase or h._bouscule > 0.0 or h._arrachage > 0.0
+	var occupe := not libre or h.porte or h.fardeau.occupe() or h._pouvoir >= 0 or h._roule >= 0.0 or h._ecrase or h._bouscule > 0.0 or h._arrachage > 0.0
 	if occupe:
 		lache()
 		return false

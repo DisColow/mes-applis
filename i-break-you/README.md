@@ -77,7 +77,8 @@ Chacun connaît les mêmes 18 grimaces, et celui qui écoute réagit aussi :
 
 ### La montée en puissance
 
-Tout ce qu'on casse rend plus fort, sur **50 niveaux**. Les poings nus n'arrivent qu'à la toute fin. Un niveau
+Tout ce qu'on casse rend plus fort, sur **60 niveaux**. Les poings nus n'arrivent qu'à la fin, et les dix derniers niveaux donnent les pouvoirs
+de la démesure (voir plus bas). Un niveau
 ordinaire passe vite, avec un petit titre ; une arme ou un pouvoir s'annonce en grand.
 
 | Niveaux | Arme | Ce qu'elle casse |
@@ -86,7 +87,7 @@ ordinaire passe vite, avec un petit titre ; une arme ou un pouvoir s'annonce en 
 | 12 à 22 | Une masse de chantier | arbres, voitures, brique |
 | 23 à 33 | Une enclume sur un poteau | brique d'un coup, béton avec patience |
 | 34 à 46 | Une camionnette sur un lampadaire | tours en béton, avec une onde de choc |
-| 47 à 50 | **Ses poings** | tout, y compris l'acier et le quartier derrière |
+| 47 à 60 | **Ses poings** | tout, y compris l'acier et le quartier derrière |
 
 Une arme débloquée le reste, et sa force suit le niveau : on en change quand on veut dans la fiche du héros.
 
@@ -103,9 +104,32 @@ fait plus de carnage que les poings.
 
 ![Une enclume au niveau 50](docs/carnage.png)
 
-Au niveau 50, un **coup chargé** emporte aussi le sol : une tranchée s'ouvre sur 80 m environ, des plaques
+À partir du niveau 50, un **coup chargé** emporte aussi le sol : une tranchée s'ouvre sur 80 m environ, des plaques
 de terre volent, les bâtiments au-dessus du trou s'écroulent et les nuages s'écartent. On peut descendre
 dans la tranchée et en ressortir à pied.
+
+### La démesure
+
+Trois pouvoirs réservés à la fin, pour que la montagne et le vol plané gardent leur intérêt jusque-là.
+
+| Niveau | Pouvoir | Comment |
+|---|---|---|
+| 52 | **Voler pour de vrai** | en l'air, garder SAUT appuyé : il décolle et monte, jusqu'à 320 m. Relâché, il reste sur place. Le manche le fait filer jusqu'à 190 km/h, avec un BANG au passage ; ROULADE devient DESCENDRE |
+| 55 | **Soulever un bâtiment** | un bouton SOULEVER apparaît au pied d'un bâtiment. Il l'arrache entier, marche ou vole avec, et CASSER devient JETER : le cercle bleu montre où il va s'écraser |
+| 58 | **La météorite** | PIQUER à plus de 22 m : il tombe à 750 km/h, le manche corrige la trajectoire. Plus il part de haut, plus le cratère est grand, jusqu'à plus de 30 m de rayon et 7 m de fond, et le souffle couche les immeubles autour |
+
+On survole toute l'île, montagnes comprises, mais on ne se pose que sur la carte. Le mont Bobo encaisse les
+météorites sans se creuser. Le bouton **Cataclysme** du menu donne tout, tout de suite.
+
+| Le vol | La météorite |
+|---|---|
+| ![Vol](docs/vol.png) | ![Météorite](docs/meteorite.png) |
+| **L'impact** | **Le cratère** |
+| ![Impact](docs/impact.png) | ![Cratère](docs/cratere.png) |
+| **Soulever** | **Jeter** |
+| ![Soulever](docs/soulever.png) | ![Jeter](docs/jeter.png) |
+
+![Le bouton SOULEVER](docs/bouton-soulever.png)
 
 ### Les effondrements
 
@@ -264,7 +288,7 @@ qui balaie à plat. Ce qui dépasse n'est pas touché : les attaques au corps du
 
 ### Les muscles
 
-Chaque niveau donne un point à placer, avec 25 points au plus par caractéristique : sur 49, il faut choisir. Trois cartes apparaissent en haut de l'écran, sans arrêter la
+Chaque niveau donne un point à placer, avec 25 points au plus par caractéristique : sur 59, il faut choisir. Trois cartes apparaissent en haut de l'écran, sans arrêter la
 partie ; on peut aussi les garder pour plus tard et les placer dans la fiche, où rester appuyé sur + en place plusieurs. Le corps change à chaque point.
 
 ![Les cartes](docs/cartes.png)
@@ -305,6 +329,9 @@ Elles s'apprennent toutes seules avec les niveaux et ne se rechargent pas. La fi
 | 14 | **Course murale** | sauter contre un bâtiment en poussant le manche : il grimpe s'il est face au mur, il le longe sinon. Deux courses par envol ; SAUT rebondit loin du mur |
 | 20 | **Plongeon** | CASSER en l'air : jusqu'à 3 fois plus de dégâts et presque 2 fois plus large, à partir de 15 m de haut. Le sol se fissure |
 | 26 | **Tête dure** | après 0,7 s de course à fond, il traverse les murs sans ralentir, si sa puissance suffit pour la matière (voir « Faucher ») |
+
+Les trois dernières, au 52, 55 et 58, sont décrites dans « La démesure ». Une fois qu'il sait voler, garder SAUT
+appuyé remplace le vol plané.
 
 Tomber de haut ne fait jamais mal.
 
@@ -409,7 +436,7 @@ partent toutes seules, et au niveau 50 il ne dure que quelques secondes.
 
 ### L'armée géante
 
-Le bouton **Armée géante** du menu met le héros, au niveau 50, face à toute l'armée de NORMA dans la
+Le bouton **Armée géante** du menu met le héros, au niveau 60, face à toute l'armée de NORMA dans la
 Grande Plaine : 20 régiments de 120 employés, chacun derrière l'étendard de son service, et 6 chars.
 
 - Un coup chargé en envoie des centaines ; courir dans les rangs, à pied ou sur la planche, suffit aussi.
@@ -480,6 +507,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
   avec de vrais doigts.
 - La fluidité avec le style bande dessinée n'a pas encore été mesurée sur un vrai téléphone.
 - L'armée géante n'a jamais tourné sur un vrai téléphone : si elle saccade, baisser les débris réduit aussi l'effectif.
+- Le vol à 300 m, les cratères géants et les bâtiments jetés n'ont pas encore été mesurés sur un vrai téléphone.
 - Les soldats traversent les tremplins, les rochers et les arbres.
 - Le Poco F7 a été mesuré avant l'ajout des pouvoirs, du sol arraché, de la plaine et de l'armée.
 - L'équilibre entre force, résistance et vitesse n'a été essayé que par des robots.
@@ -495,7 +523,7 @@ code, sauf la planche volante et les détails des maisons, dessinés dans 3D Bui
 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
-| `puissance.gd` | les cinquante niveaux, réglés sur dix crans, les armes et leur force : c'est ici qu'on règle l'équilibre |
+| `puissance.gd` | les soixante niveaux, réglés sur douze crans, les armes et leur force : c'est ici qu'on règle l'équilibre |
 | `carrure.gd` | les muscles, le caractère des armes, l'équipement et leurs effets |
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
@@ -505,6 +533,7 @@ code, sauf la planche volante et les détails des maisons, dessinés dans 3D Bui
 | `herbes.gd` | les touffes d'herbe, une petite grille qui suit le héros |
 | `zones.gd` | zones d'effet : dessin au sol et volume touché |
 | `montagne.gd` | le mont Bobo : plateaux, parcours, Caillou |
+| `envol.gd`, `fardeau.gd` | voler et tomber en météorite ; soulever et jeter un bâtiment |
 | `prises.gd`, `grimpe.gd` | échelles, grilles, lianes et cordes ; s'accrocher, grimper, se balancer |
 | `grosses_attaques.gd` | obus, rafales et bombardements : annonces, durées, dégâts |
 | `heros.gd`, `ennemi.gd`, `projectiles.gd`, `objet.gd` | personnages, tirs, décor cassable |
@@ -541,6 +570,8 @@ godot --headless --path . --fixed-fps 60 -- chantier       # un robot grimpe par
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chantier  # leurs images
 godot --headless --path . --fixed-fps 60 -- montagne       # un robot de niveau 1 grimpe jusqu'au sommet
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-montagne  # ses images
+godot --headless --path . --fixed-fps 60 -- demesure       # vol, météorite, bâtiments jetés
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-demesure  # leurs images
 godot --headless --path . --fixed-fps 60 -- explosifs      # caisses explosives, réactions en chaîne
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-explosifs # leurs images
 godot --headless --path . --fixed-fps 60 -- fauche         # coup horizontal, bascule, seuils de puissance

@@ -37,6 +37,8 @@ var _niveau_vu := 1  ## Pour annoncer chaque compétence une seule fois.
 var _glisse_frappe := 0.0
 var _bat_visee := 0.0
 var _doigt_saut := -1
+var _doigt_descend := -1
+var _souleve_vu := 0.0
 var _doigts_vire := {}  ## Doigts posés sur les flèches de la planche : -1 à gauche, 1 à droite.
 var _virages := [0.0, 0.0]
 var _virait := false
@@ -552,24 +554,28 @@ func _popup_fiche() -> void:
 
 ## Ce qu'il sait faire sans y penser, et à quel niveau il apprend le reste.
 func _popup_competences() -> void:
-	var liste := VBoxContainer.new()
-	liste.add_theme_constant_override("separation", 9)
-	for k in 5:
+	var liste := GridContainer.new()
+	liste.columns = 2
+	liste.add_theme_constant_override("h_separation", 12)
+	liste.add_theme_constant_override("v_separation", 9)
+	for k in Acrobaties.NOMS.size():
 		var su := monde.niveau >= int(Acrobaties.NIVEAUX[k])
 		var carte := PanelContainer.new()
-		carte.custom_minimum_size = Vector2(620, 0)
+		carte.custom_minimum_size = Vector2(405, 96)
 		carte.add_theme_stylebox_override("panel", _cadre(Color(0.72, 0.9, 0.62) if su else Color(0.85, 0.82, 0.77), 16, 4))
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", -3)
 		v.add_child(_ligne(Acrobaties.NOMS[k] if su else "%s : niveau %d" % [Acrobaties.NOMS[k], Acrobaties.NIVEAUX[k]], 25))
-		v.add_child(_ligne(Acrobaties.EFFETS[k] if su else "« %s »" % Acrobaties.REPLIQUES[k], 19))
+		var effet := _ligne(Acrobaties.EFFETS[k] if su else "« %s »" % Acrobaties.REPLIQUES[k], 18)
+		effet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(effet)
 		carte.add_child(v)
 		liste.add_child(carte)
 		carte.modulate.a = 0.0  # Les cartes arrivent l'une après l'autre.
 		carte.create_tween().tween_property(carte, "modulate:a", 1.0, 0.18).set_delay(0.08 + 0.05 * k)
 	var retour := _bouton("Retour", JAUNE, _popup_fiche)
 	retour.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_ouvre_popup("IL SAIT FAIRE", [liste, retour], CREME, 0.42, 0.0)
+	_ouvre_popup("IL SAIT FAIRE", [liste, retour], CREME, 0.26, 0.0)
 
 
 ## Un appui long répète l'action de plus en plus vite.
@@ -796,13 +802,13 @@ func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
 		if Pouvoirs.NIVEAUX[p] == n:
 			sous += "\nNouveau pouvoir : %s\n« %s »" % [Pouvoirs.NOMS[p], Pouvoirs.REPLIQUES[p]]
 			nouvelle_arme = true  # Laisse le temps de lire.
-	var neuves := range(5).filter(func(k: int) -> bool: return Acrobaties.NIVEAUX[k] <= n and Acrobaties.NIVEAUX[k] > _niveau_vu)
+	var neuves := range(Acrobaties.NOMS.size()).filter(func(k: int) -> bool: return Acrobaties.NIVEAUX[k] <= n and Acrobaties.NIVEAUX[k] > _niveau_vu)
 	if neuves.size() == 1:
 		sous += "\nNouvelle compétence : %s\n%s" % [Acrobaties.NOMS[neuves[0]], Acrobaties.EFFETS[neuves[0]]]
 	elif neuves.size() > 1:  # Plusieurs niveaux d'un coup : la fiche du héros explique le reste.
 		sous += "\n%d nouvelles compétences : voir la fiche du héros" % neuves.size()
 	nouvelle_arme = nouvelle_arme or not neuves.is_empty()
-	if _niveau_vu < Acrobaties.NIVEAU_FUSEE and n >= Acrobaties.NIVEAU_FUSEE:
+	if n < Acrobaties.NIVEAUX[Acrobaties.A.VOL] and _niveau_vu < Acrobaties.NIVEAU_FUSEE and n >= Acrobaties.NIVEAU_FUSEE:
 		sous += "\nIl plane bien plus vite"
 		nouvelle_arme = true
 	_niveau_vu = n
@@ -810,7 +816,7 @@ func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
 		sous = "%s\n« %s »" % [Puissance.NOMS_ARMES[a], Puissance.REPLIQUES[a]]
 	if nouvelle_arme or Puissance.grand_niveau(n):
 		_montre_banniere("NIVEAU %d !" % n, sous, 2.6)
-	else:  # Il y en a cinquante : les niveaux ordinaires passent vite et en petit.
+	else:  # Il y en a soixante : les niveaux ordinaires passent vite et en petit.
 		_montre_banniere("NIVEAU %d" % n, sous, 0.9, 0.6)
 
 
@@ -897,7 +903,7 @@ func _message_suivant() -> void:
 	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	l.modulate.a = 0.0
 	_hud.add_child(l)
-	var bas := -112 if monde.heros.planche.active else -40  # Au-dessus de la vitesse.
+	var bas := -112 if monde.heros.planche.active or monde.heros.envol.vole else -40  # Au-dessus de la vitesse.
 	l.offset_top = bas
 	l.offset_bottom = bas
 	var tw := l.create_tween()
@@ -943,6 +949,10 @@ func _pos_bombe() -> Vector2:
 	return _pos_pouce() + Vector2(-286, -54)
 
 
+func _pos_souleve() -> Vector2:
+	return _pos_pouce() + Vector2(-262, -156)
+
+
 func _pos_roulade() -> Vector2:
 	return _pos_pouce() + Vector2(-274, 58)
 
@@ -983,6 +993,7 @@ func _relache() -> void:
 	_doigt_vue = -1
 	_doigt_frappe = -1
 	_doigt_saut = -1
+	_doigt_descend = -1
 	_doigts_vire.clear()
 	_doigt_bombe = -1
 	_doigt_turbo = -1
@@ -996,6 +1007,7 @@ func _relache() -> void:
 		monde.heros.entree = Vector2.ZERO
 		monde.heros.bouton_frappe = false
 		monde.heros.saut_tenu = false
+		monde.heros.envol.descend = false
 		monde.bombes.vise = false
 
 
@@ -1014,6 +1026,9 @@ func _input(e: InputEvent) -> void:
 				_doigt_manche = -1
 				monde.heros.entree = Vector2.ZERO
 			_doigts_vire.erase(e.index)
+			if e.index == _doigt_descend:
+				_doigt_descend = -1
+				monde.heros.envol.descend = false
 			if e.index == _doigt_vue:
 				_doigt_vue = -1
 			if e.index == _doigt_frappe:
@@ -1055,9 +1070,15 @@ func _input(e: InputEvent) -> void:
 		elif _bascule < 0.5 and monde.bombes.stock > 0 and p.distance_to(_pos_bombe()) < 52:
 			_doigt_bombe = e.index
 			monde.bombes.vise = true
+		elif monde.heros.fardeau.a_soulever() and p.distance_to(_pos_souleve()) < 54:
+			monde.heros.fardeau.souleve()
 		elif _bascule < 0.5 and p.distance_to(_pos_roulade()) < 56:
 			_roulade = 1.0
-			monde.heros.roule()
+			if monde.heros.envol.vole:
+				_doigt_descend = e.index
+				monde.heros.envol.descend = true
+			else:
+				monde.heros.roule()
 		elif p.distance_to(_pos_saut()) < 62:
 			_saut = 1.0
 			_doigt_saut = e.index
@@ -1128,9 +1149,13 @@ func _input(e: InputEvent) -> void:
 			KEY_SHIFT:
 				monde.heros.planche.veut_turbo = e.pressed
 			KEY_K, KEY_ALT:
+				monde.heros.envol.descend = e.pressed and monde.heros.envol.vole
 				if e.pressed:
 					_roulade = 1.0
 					monde.heros.roule()
+			KEY_L:
+				if e.pressed:
+					monde.heros.fardeau.souleve()
 			KEY_B:
 				if e.pressed:
 					monde.bombes.vise = monde.bombes.stock > 0
@@ -1369,14 +1394,19 @@ func _dessine() -> void:
 		_hud.draw_arc(pf, r + 14, -PI / 2, -PI / 2 + TAU * h.charge, 48, JAUNE if h.charge < 0.99 else Color.WHITE, 11, true)
 	_dessine_roulade()
 	_dessine_bombe()
+	_dessine_demesure()
 	var ps := _pos_saut()
 	_disque(ps, 48 - 6 * _saut, Color(0.35, 0.68, 0.88), 0.9)
 	var dit := "SAUT"
-	if h.grimpe.accroche():
+	if h.envol.vole:
+		dit = "MONTER"
+	elif h.grimpe.accroche():
 		dit = "LÂCHER" if h.grimpe.etat == Grimpe.E.CORDE else "BONDIR"
 	elif not h.planche.active and not h.is_on_floor() and not h.fige:
 		if h.acro.mur < 0.0 and h.acro.sauts > 0 and h.acro.sait(Acrobaties.A.DOUBLE) and not h.acro.plane:
 			dit = "ENCORE"
+		elif h.acro.sait(Acrobaties.A.VOL):
+			dit = "VOLER"
 		elif h.acro.sait(Acrobaties.A.PLANE) and h.acro.mur < 0.0:
 			dit = "PLANER"
 	_mot(ps, dit, 25 if dit == "SAUT" else 20, CREME, _titre_police)
@@ -1555,12 +1585,8 @@ func _dessine_planche() -> void:
 		var bas := Vector2(_hud.size.x / 2, _hud.size.y - 46 + 90 * (1.0 - _bascule))
 		_mot(bas, "%d km/h" % int(v * 3.6), 40, CREME.lerp(Color(1.0, 0.6, 0.2), clampf(v / 25.0 - 0.7, 0, 1)), _titre_police)
 		_mot(bas - Vector2(0, 34), "Boulons : %d/%d" % [monde.plaine.boulons_pris, monde.plaine.boulons.size()], 20, JAUNE)
-		if v > 24.0:  # Traits de vitesse sur les bords.
-			var milieu := _hud.size / 2
-			for k in 14:
-				var ang := k * 2.399963 + int(Time.get_ticks_msec() / 60) * 0.7
-				var d := Vector2(cos(ang), sin(ang) * 0.6)
-				_hud.draw_line(milieu + d * 560, milieu + d * (610 + (v - 24.0) * 14), Color(1, 1, 1, clampf((v - 24.0) * 0.04, 0, 0.4)), 3, true)
+		if v > 24.0:
+			_traits_vitesse(v)
 	var defi := monde.plaine.defi
 	if defi:
 		var m := Vector2(_hud.size.x / 2, 82)
@@ -1582,6 +1608,36 @@ func _dessine_bombe() -> void:
 	_hud.draw_line(c + Vector2(6, -13), c + Vector2(15, -24), ENCRE, 5, true)
 	_hud.draw_circle(c + Vector2(16, -26), 5.0 + 2.0 * sin(Time.get_ticks_msec() * 0.02), JAUNE, true, -1, true)
 	_mot(c + Vector2(27, 25), "x%d" % n, 24, CREME, _titre_police)
+
+
+## Vol, météorite et bâtiment à soulever.
+func _dessine_demesure() -> void:
+	var h := monde.heros
+	var dt := get_process_delta_time()
+	_souleve_vu = move_toward(_souleve_vu, 1.0 if h.fardeau.a_soulever() else 0.0, dt * 6.0)
+	if _souleve_vu > 0.0:
+		var c := _pos_souleve()
+		var r := (45.0 + 3.0 * sin(Time.get_ticks_msec() * 0.01)) * ease(_souleve_vu, 0.4)
+		_disque(c, r, JAUNE, 0.95)
+		if _souleve_vu > 0.6:
+			_mot(c, "SOULEVER", 19, CREME, _titre_police)
+	if not h.envol.vole and h.envol.meteore < 0.0:
+		return
+	var v := h.velocity.length()
+	var bas := Vector2(_hud.size.x / 2, _hud.size.y - 46)
+	_mot(bas, "%d m" % int(h.position.y), 40, CREME, _titre_police)
+	_mot(bas - Vector2(0, 34), "%d km/h" % int(v * 3.6), 20, JAUNE)
+	if v > 26.0:
+		_traits_vitesse(v)
+
+
+## Traits de vitesse sur les bords.
+func _traits_vitesse(v: float) -> void:
+	var milieu := _hud.size / 2
+	for k in 14:
+		var ang := k * 2.399963 + int(Time.get_ticks_msec() / 60) * 0.7
+		var d := Vector2(cos(ang), sin(ang) * 0.6)
+		_hud.draw_line(milieu + d * 560, milieu + d * (610 + (v - 24.0) * 14), Color(1, 1, 1, clampf((v - 24.0) * 0.04, 0, 0.4)), 3, true)
 
 
 func _dessine_roulade() -> void:
@@ -1608,7 +1664,7 @@ func _dessine_roulade() -> void:
 	if repos > 0.0:
 		_mot(c, "%.1f" % repos, 26, Color(CREME, 0.8), _titre_police)
 	else:
-		_mot(c, "ROULADE", 20, CREME, _titre_police)
+		_mot(c, "ROULADE" if not h.envol.vole else "DESCENDRE", 20 if not h.envol.vole else 17, CREME, _titre_police)
 
 
 func _dessine_pouvoir(p: int) -> void:

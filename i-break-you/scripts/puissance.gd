@@ -1,16 +1,19 @@
 class_name Puissance
 extends RefCounted
-## La montée en puissance : cinquante niveaux, de « tape des caisses » à « efface un quartier ».
+## La montée en puissance : soixante niveaux, de « tape des caisses » à « efface un quartier », puis à la démesure :
+## les dix derniers le font voler, soulever des bâtiments et tomber comme une météorite.
 ## Les poings nus n'arrivent qu'à la toute fin, et les armes restent disponibles à côté.
-## L'équilibre se règle sur dix crans ; les niveaux glissent en douceur d'un cran au suivant.
+## L'équilibre se règle sur douze crans ; les niveaux glissent en douceur d'un cran au suivant.
 
-const MAX := 50
-const CRANS := 10
-const SEUILS := [0, 70, 220, 500, 1100, 2000, 3300, 5000, 7200, 9000]
-const DEGATS := [1.6, 2.0, 2.8, 4.0, 6.0, 9.0, 13.0, 18.0, 32.0, 60.0]
-const RAYONS := [1.3, 1.5, 1.8, 2.1, 2.5, 3.0, 3.6, 4.2, 5.4, 7.5]
-const ONDES := [0, 0, 0, 0, 0, 0, 1, 2, 3, 5]  ## Nombre de pas de l'onde de choc droit devant.
-const IMPULSIONS := [5.0, 6.0, 7.5, 9.0, 11.0, 13.0, 16.0, 19.0, 26.0, 38.0]
+const MAX := 60
+const CRANS := 12
+const PAR_CRAN := 49.0 / 9.0  ## Niveaux entre deux crans.
+const ULTIME := 50  ## À partir de là, un coup chargé emporte le sol.
+const SEUILS := [0, 70, 220, 500, 1100, 2000, 3300, 5000, 7200, 9000, 9700, 10500]
+const DEGATS := [1.6, 2.0, 2.8, 4.0, 6.0, 9.0, 13.0, 18.0, 32.0, 60.0, 105.0, 180.0]
+const RAYONS := [1.3, 1.5, 1.8, 2.1, 2.5, 3.0, 3.6, 4.2, 5.4, 7.5, 8.8, 10.0]
+const ONDES := [0, 0, 0, 0, 0, 0, 1, 2, 3, 5, 6, 7]  ## Nombre de pas de l'onde de choc droit devant.
+const IMPULSIONS := [5.0, 6.0, 7.5, 9.0, 11.0, 13.0, 16.0, 19.0, 26.0, 38.0, 44.0, 50.0]
 const TITRES := [
 	"Chatouilleur de caisses", "Ennemi des cartons", "Fâché avec les planches", "Cauchemar des boîtes aux lettres", "Rot de compétition",
 	"Bricoleur à l'envers", "Terreur des clôtures", "Démonteur de cabanes", "Anti-meubles", "Portes ? Quelles portes ?",
@@ -22,6 +25,8 @@ const TITRES := [
 	"Urbaniste sauvage", "Tour ? Tas.", "Magnitude slip", "Plongeur sur parking", "Fin de l'immobilier",
 	"Cité à refaire", "Effaceur de rues", "Plan cadastral obsolète", "Météorite amicale", "Alerte nationale",
 	"Dernier étage : zéro", "Plus besoin d'outils", "Les cartes sont fausses", "Presque trop costaud", "Cataclysme en slip",
+	"Danger pour la géographie", "Oiseau de chantier", "Radars en panne", "Interdit de survol", "Déménageur d'immeubles",
+	"Cadastre volant", "La Lune s'inquiète", "Météorite officielle", "Extinction polie", "Dieu, mais en slip",
 ]
 
 enum Arme { MAILLET, MASSE, ENCLUME, CAMIONNETTE, POINGS }
@@ -38,13 +43,13 @@ const FORCES := [22, 60, 200, 500]
 const MATIERES := ["le bois", "la brique", "le béton", "l'acier"]
 
 
-## Au niveau maximal, un coup chargé emporte le sol sur ce nombre de pas (8 m chacun environ).
+## À partir du niveau ULTIME, un coup chargé emporte le sol sur ce nombre de pas (8 m chacun environ).
 const PAS_TRANCHEE := 9
 
 
-## Où en est ce niveau sur les dix crans de réglage : de 1.0 à 10.0.
+## Où en est ce niveau sur les crans de réglage : 1.0 au début, 10.0 au niveau 50, 12.0 à la fin.
 static func cran(n: int) -> float:
-	return 1.0 + (CRANS - 1.0) * (n - 1) / (MAX - 1.0)
+	return minf(1.0 + (n - 1) / PAR_CRAN, 10.0) + maxf(0.0, n - ULTIME) / 5.0
 
 
 static func _entre(table: Array, n: int) -> float:
@@ -104,7 +109,7 @@ static func arme(n: int) -> Arme:
 
 ## Vrai aux niveaux qui apportent une arme ou un pouvoir : on les fête en grand.
 static func grand_niveau(n: int) -> bool:
-	return n in DEBLOCAGES or n in Pouvoirs.NIVEAUX or n in Acrobaties.NIVEAUX or n == MAX
+	return n in DEBLOCAGES or n in Pouvoirs.NIVEAUX or n in Acrobaties.NIVEAUX or n == ULTIME or n == MAX
 
 
 static func echelle(n: int) -> float:

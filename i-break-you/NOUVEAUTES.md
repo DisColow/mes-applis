@@ -1,3 +1,10 @@
+**La démesure**, dans les dix nouveaux niveaux (60 au lieu de 50) :
+- **Voler pour de vrai** (52) : garder SAUT appuyé en l'air pour décoller et monter jusqu'à 320 m, manche pour filer, DESCENDRE pour se poser.
+- **Soulever un bâtiment entier et le jeter** (55) : bouton SOULEVER à son pied, puis JETER. On peut voler avec.
+- **La météorite** (58) : PIQUER de très haut. Plus il part de haut, plus le cratère est gigantesque, et le souffle couche les immeubles autour.
+
+Pour essayer tout de suite : bouton **Cataclysme** du menu.
+
 **Le mont Bobo**, une montagne à grimper à gauche du hameau, avec de larges plateaux : on **s'accroche aux rebords**, on grimpe aux **échelles, grilles et lianes**, on se balance de **corde** en corde façon Tarzan. Tout se fait dès le niveau 1, et tomber ne coûte que quelques mètres. Tout en haut : des bombes, et le Caillou, qui n'attend qu'un coup pour dévaler jusqu'au hameau. Les rebords s'attrapent partout, toits de la ville compris.
 
 **La planche se dirige avec deux boutons**, gauche et droite. Plus de manche.

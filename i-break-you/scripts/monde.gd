@@ -21,6 +21,7 @@ const SOLEIL := Vector3(-0.5, 0.72, 0.45)  ## D'où vient la lumière.
 const GRIS := [Color(0.6, 0.7, 0.92), Color(0.74, 0.67, 0.9), Color(0.9, 0.82, 0.86), Color(0.56, 0.78, 0.86)]
 
 var heros := Heros.new()
+var ambiance := Environment.new()
 var camera := CameraSuivi.new()
 var destruction := Destruction.new()
 var details := Details.new()
@@ -102,7 +103,7 @@ func _ready() -> void:
 
 
 func _ambiance() -> void:
-	var env := Environment.new()
+	var env := ambiance
 	var ciel := Sky.new()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://ombrages/ciel.gdshader")
@@ -197,10 +198,47 @@ func _terrain() -> void:
 	herbes.monde = self
 	add_child(herbes)
 	_nuages_ciel()
+	var mer := MeshInstance3D.new()  # Vu d'en haut, le monde est une île.
+	var eau := PlaneMesh.new()
+	eau.size = Vector2(6000, 6000)
+	mer.mesh = eau
+	var bleu := StandardMaterial3D.new()
+	bleu.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bleu.albedo_color = Color(0.3, 0.7, 0.95)
+	mer.material_override = bleu
+	mer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mer.position = Vector3(180, -13, -150)
+	add_child(mer)
 
 
 func hauteur(x: float, z: float) -> float:
 	return plaine.hauteur(x, z) if x > Plaine.X0 else (sol.hauteur(x, z) if x > Montagne.X1 else 0.0)
+
+
+## L'endroit de la carte le plus proche, à la même hauteur : ailleurs, ce n'est que du décor.
+func jouable(p: Vector3) -> Vector3:
+	var mieux := p
+	var loin := INF
+	for r: Rect2 in [Rect2(-BORD_X, FOND_Z, 2 * BORD_X, DEBUT_Z - FOND_Z),
+			Rect2(BORD_X, Plaine.Z1 + 12.0, Plaine.X1 - 12.0 - BORD_X, Plaine.Z0 - Plaine.Z1 - 24.0),
+			Rect2(Montagne.X0 + 0.7, Montagne.Z1 + 1.6, -BORD_X - Montagne.X0 - 0.7, Montagne.Z0 - Montagne.Z1 - 3.2)]:
+		var q := Vector3(clampf(p.x, r.position.x, r.end.x), p.y, clampf(p.z, r.position.y, r.end.y))
+		if q.distance_to(p) < loin:
+			loin = q.distance_to(p)
+			mieux = q
+	return mieux
+
+
+## En vol : libre au-dessus des crêtes, mais on ne redescend que sur la carte.
+func borne_vol(avant: Vector3, p: Vector3) -> Vector3:
+	if avant.y < Envol.LIBRE - 1.0 and p.y < Envol.LIBRE:
+		var q := jouable(p)
+		return Vector3(q.x, p.y, q.z)
+	p.x = clampf(p.x, Montagne.X0 - 60.0, Plaine.X1 + 60.0)
+	p.z = clampf(p.z, Plaine.Z1 - 60.0, Plaine.Z0 + 60.0)
+	if p.y < Envol.LIBRE and jouable(p).distance_to(p) > 0.05:
+		p.y = Envol.LIBRE
+	return p
 
 
 ## Hauteur du sol sous un point. Au mont Bobo, il y a plusieurs étages les uns au-dessus des autres.

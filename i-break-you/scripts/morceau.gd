@@ -11,6 +11,9 @@ const FREIN := -7.0  ## Vitesse de chute tant qu'il s'écrase par le bas : on a 
 const CASSE_MIN := 80  ## Nombre de blocs à partir duquel un pan se fend en tombant.
 
 var monde: Monde
+var tenu := false  ## Porté par le héros : il ne tombe pas (voir Fardeau).
+var lance := false  ## Jeté par le héros : il fait beaucoup plus de dégâts.
+var _choc := false
 var vitesse := Vector3.ZERO
 var axe := Vector3.RIGHT  ## Axe horizontal autour duquel il bascule.
 var tour := 0.0  ## Vitesse de bascule.
@@ -143,6 +146,11 @@ func _ready() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if tenu:
+		for i: int in details:
+			for p: Details.Detail in details[i]:
+				monde.details.montre(p, transform * p.place)
+		return
 	age += dt
 	_pas += 1
 	_appui -= dt
@@ -189,15 +197,37 @@ func _tombe(dt: float) -> void:
 	position += vitesse * dt
 
 
+## Rayon de ce qu'un bâtiment jeté démolit en arrivant.
+func souffle() -> float:
+	return clampf(4.0 + sqrt(restants) * 0.45, 6.0, 14.0)
+
+
+func _percute(ici: Vector3) -> void:
+	_choc = true
+	var r := souffle()
+	monde.explosions.total += 1
+	monde.frappe_zone(ici, r, 140.0, Vector3(vitesse.x, 4.0, vitesse.z) * 0.6)
+	monde.heros.envol.anneau(ici, Vector3.UP, r * 1.6, 0.5, Color(1.0, 0.95, 0.8, 0.7))
+	monde.destruction.poussiere(ici, r * 0.6, mur.lightened(0.3))
+	monde.destruction.texte(ici + Vector3.UP * 4.0, ["COLIS LIVRÉ !", "KRAKABOUM !", "STRIKE !", "EMMÉNAGEMENT !"].pick_random(), Color(1, 0.6, 0.2), 2.8)
+	monde.secousse(ici, 1.1)
+	monde.arret_sur_image(0.09)
+	Jeu.son("boum", 5.0, 0.6)
+	Jeu.vibre(250)
+
+
 func _touche_sol() -> void:
 	var lim := monde.hauteur(position.x, position.z) + 0.45 - position.y
 	if lim < -_rayon:
 		return
+	var avant_choc := _ecrases.size()
 	var y := Vector3(basis.x.y, basis.y.y, basis.z.y)
 	for i in total:
 		if vivants[i] and y.dot(blocs[i]) < lim:
 			vivants[i] = 0
 			_ecrases.append(i)
+	if lance and not _choc and _ecrases.size() > avant_choc:
+		_percute(Vector3(position.x, monde.hauteur(position.x, position.z) + 1.0, position.z))
 
 
 ## Quelques blocs par pas, à tour de rôle, cherchent un bâtiment sur leur chemin.
@@ -212,6 +242,16 @@ func _heurte() -> void:
 		for b in _voisins:
 			if b.bloc_a(p) < 0:
 				continue
+			if lance:
+				if not _choc:
+					_percute(p)
+					if not b.souche and b.restants > 6:
+						b._abat(Vector3(vitesse.x, 0, vitesse.z).normalized())
+				b.frappe(p, 2.4, 160.0, vitesse * 0.6)
+				vivants[_curseur] = 0
+				_ecrases.append(_curseur)
+				vitesse *= 0.99
+				break
 			b.frappe(p, 1.5, clampf(restants * 0.08, 2.0, 20.0), Vector3(vitesse.x, 0.0, vitesse.z) + _bascule_de(blocs[_curseur]) * 0.5)
 			vivants[_curseur] = 0
 			_ecrases.append(_curseur)
@@ -329,7 +369,7 @@ func _fend() -> void:
 
 ## Un coup du héros pendant la chute : on peut finir un immeuble au vol.
 func frappe(centre: Vector3, rayon: float) -> int:
-	if age < 0.35 or centre.distance_to(position) > rayon + _rayon:
+	if tenu or lance or age < 0.35 or centre.distance_to(position) > rayon + _rayon:
 		return 0
 	var local := basis.inverse() * (centre - position)
 	_ecrases.clear()

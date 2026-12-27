@@ -12,6 +12,9 @@ var _cible := Vector3.ZERO
 var _sans_toucher := 0.0
 var _chute: Morceau  ## Bâtiment qui bascule sur le héros : elle recule et passe sur le côté pour tout montrer.
 var _spectacle := 0.0
+var _large := 0.0  ## Recul en plus : en vol, ou avec un immeuble sur les bras.
+var _dessus := 0.0
+var _vu_de := 0.0
 
 
 func _ready() -> void:
@@ -22,7 +25,7 @@ func _ready() -> void:
 
 func tourne(d: Vector2) -> void:
 	lacet -= d.x * 0.0055
-	tangage = clampf(tangage - d.y * 0.004, -1.1, 0.12)
+	tangage = clampf(tangage - d.y * 0.004, -1.3 if monde.heros.envol.vole else -1.1, 0.5 if monde.heros.envol.vole else 0.12)
 	_sans_toucher = 0.0
 
 
@@ -53,6 +56,17 @@ func _suit_chute(dt: float) -> float:
 	return _spectacle
 
 
+## Plus il est haut, plus la brume recule : on voit toute l'île.
+func _voit_loin(y: float) -> void:
+	y = maxf(0.0, y - 20.0)
+	if absf(y - _vu_de) < 1.0:
+		return
+	_vu_de = y
+	far = 420.0 + 5.0 * y
+	monde.ambiance.fog_depth_begin = 70.0 + 2.5 * y
+	monde.ambiance.fog_depth_end = 340.0 + 6.0 * y
+
+
 func _process(dt: float) -> void:
 	var h := monde.heros
 	if menu:
@@ -68,6 +82,17 @@ func _process(dt: float) -> void:
 	if h.grimpe.etat in [Grimpe.E.REBORD, Grimpe.E.PRISE] and _sans_toucher > 0.8:  # Face au mur : le manche vers le haut fait monter.
 		lacet = lerp_angle(lacet, atan2(h.grimpe.n.x, h.grimpe.n.z), minf(1.0, dt * 3.0))
 		tangage = lerpf(tangage, -0.12, minf(1.0, dt * 1.5))
+	var envol := 0.0
+	if h.envol.meteore >= 0.0:  # Le sol arrive : elle regarde droit dessous.
+		tangage = lerpf(tangage, -1.05, minf(1.0, dt * 5.0))
+		envol = 9.0
+	elif h.envol.vole:
+		envol = 3.0 + 4.0 * h.envol.elan
+	if h.fardeau.tient():
+		envol += h.fardeau.hauteur() * 1.0 + 4.0
+	_dessus = lerpf(_dessus, h.fardeau.hauteur() * 0.45, minf(1.0, dt * 2.5))  # Le bâtiment qu'il porte doit tenir dans l'image.
+	_large = lerpf(_large, envol, minf(1.0, dt * 2.5))
+	_voit_loin(h.position.y)
 	var allure := 0.0
 	if h.planche.active:  # Elle suit l'élan, pas le nez : on voit où on dérape vraiment.
 		var v := Vector2(h.velocity.x, h.velocity.z)
@@ -85,9 +110,9 @@ func _process(dt: float) -> void:
 			lacet = lerp_angle(lacet, atan2(-d.x, -d.z) + epaule, minf(1.0, dt * 6.0 * clampf(l / 5.0, 0.3, 1.0)))
 		tangage = lerpf(tangage, -0.3, minf(1.0, dt * 3.0))
 	var e := Puissance.echelle(monde.niveau)
-	_cible = _cible.lerp(h.position + Vector3.UP * 1.9 * e, minf(1.0, dt * (12.0 + 10.0 * allure)))
+	_cible = _cible.lerp(h.position + Vector3.UP * (1.9 * e + _dessus), minf(1.0, dt * (12.0 + 10.0 * allure + 14.0 * h.envol.elan + (30.0 if h.envol.meteore >= 0.0 else 0.0))))
 	var arriere := Basis.from_euler(Vector3(tangage, lacet, 0)) * Vector3(0, 0, 1)
-	var voulu := 6.4 + 0.62 * Puissance.cran(monde.niveau) + 1.6 * allure + _suit_chute(dt) + (2.5 if h.grimpe.accroche() else 0.0)
+	var voulu := 6.4 + 0.62 * Puissance.cran(monde.niveau) + 1.6 * allure + _suit_chute(dt) + (2.5 if h.grimpe.accroche() else 0.0) + _large
 	var q := PhysicsRayQueryParameters3D.create(_cible, _cible + arriere * (voulu + 0.4), 1 | 2)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if not r.is_empty():
@@ -99,7 +124,7 @@ func _process(dt: float) -> void:
 	var a := _tremble * _tremble
 	h_offset = randf_range(-1, 1) * a * 0.55
 	v_offset = randf_range(-1, 1) * a * 0.55
-	fov = lerpf(fov, 62.0 + 10.0 * h.charge + 11.0 * allure + (9.0 if h.planche.pousse else 0.0), minf(1.0, dt * 6.0))
+	fov = lerpf(fov, 62.0 + 10.0 * h.charge + 11.0 * allure + (9.0 if h.planche.pousse else 0.0) + 14.0 * h.envol.elan + (16.0 if h.envol.meteore > 0.35 else 0.0), minf(1.0, dt * 6.0))
 
 
 func debut() -> void:

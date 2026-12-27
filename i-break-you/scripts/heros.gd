@@ -10,6 +10,7 @@ const VIE_MAX := 100.0
 const CHARGE_MAX := 1.0
 const HANCHE := 0.55
 const DEMI_FAUCHE := 1.25  ## Demi-ouverture du coup horizontal, en radians.
+const MASQUE := 1 | 2 | 128 | 256 | Structure.COUCHE  ## 128 : la machine, 256 : les abris.
 const ROULADE := 0.55  ## Durée, en secondes.
 const ROULADE_ABRI := 0.42  ## Pendant ce temps-là, rien ne le touche ; la fin de la roulade est vulnérable.
 const ROULADE_REPOS := 1.5
@@ -21,6 +22,8 @@ var veut_sauter := false
 var saut_tenu := false
 var acro := Acrobaties.new()
 var grimpe := Grimpe.new()
+var envol := Envol.new()
+var fardeau := Fardeau.new()
 var _depart_chute := 0.0  ## Hauteur d'où il a commencé à s'écraser.
 var vie := VIE_MAX
 var charge := 0.0
@@ -96,7 +99,7 @@ func _ready() -> void:
 	collision_layer = 4
 	floor_max_angle = deg_to_rad(68)  # Il remonte tout seul des tranchées qu'il creuse.
 	floor_snap_length = 0.4
-	collision_mask = 1 | 2 | 128 | 256 | Structure.COUCHE  # 128 : la machine, 256 : les abris
+	collision_mask = MASQUE
 	var f := CollisionShape3D.new()
 	var c := CapsuleShape3D.new()
 	c.radius = 0.55
@@ -154,6 +157,8 @@ func _ready() -> void:
 	planche.h = self
 	acro.h = self
 	grimpe.h = self
+	envol.h = self
+	fardeau.h = self
 	grimpe._dos.position = Vector3(-0.35, 1.35, 0.6)
 	grimpe._dos.rotation = Vector3(0, 0, 0.55)
 	_corps.add_child(grimpe._dos)
@@ -404,7 +409,7 @@ func plongeon() -> float:
 
 ## Esquive : il part en boule dans la direction du manche, ou droit devant lui.
 func roule() -> bool:
-	if fige or sieste > 0.0 or planche.active or roulade_repos > 0.0 or _roule >= 0.0 or _pouvoir >= 0 or _arrachage > 0.0 or _bouscule > 0.0 or not _au_sol:
+	if fige or sieste > 0.0 or planche.active or roulade_repos > 0.0 or _roule >= 0.0 or _pouvoir >= 0 or _arrachage > 0.0 or _bouscule > 0.0 or not _au_sol or fardeau.occupe():
 		return false
 	_roule_dir = avant()
 	if entree.length() > 0.12:
@@ -423,7 +428,7 @@ func roule() -> bool:
 
 
 func intouchable() -> bool:
-	return _pouvoir >= 0 or (_roule >= 0.0 and _roule < ROULADE_ABRI)
+	return _pouvoir >= 0 or envol.meteore >= 0.0 or fardeau._effort >= 0.0 or (_roule >= 0.0 and _roule < ROULADE_ABRI)
 
 
 ## Une attaque qui aurait dû faire mal : on le dit une fois par roulade.
@@ -457,7 +462,7 @@ func blesse(d: float) -> void:
 func projette(elan: Vector3) -> void:
 	if intouchable():
 		return
-	if _arrachage > 0.0:  # Quand il tire sur quelque chose, rien ne le fait lâcher.
+	if _arrachage > 0.0 or envol.vole or fardeau.occupe():  # Quand il tire sur quelque chose, rien ne le fait lâcher.
 		return
 	velocity = elan
 	_bouscule = 0.55
@@ -469,7 +474,8 @@ func projette(elan: Vector3) -> void:
 func monte_descend() -> void:
 	if planche.active:
 		_range_planche()
-	elif not fige and sieste <= 0.0 and _pouvoir < 0 and _roule < 0.0 and _arrachage <= 0.0 and not _ecrase:
+	elif not fige and sieste <= 0.0 and _pouvoir < 0 and _roule < 0.0 and _arrachage <= 0.0 and not _ecrase and not fardeau.occupe():
+		envol.arrete()
 		lache_piece()
 		charge = 0.0
 		planche.monte()
@@ -495,6 +501,10 @@ func lache_piece() -> void:
 
 ## Ce que fera le prochain appui sur le gros bouton.
 func geste() -> String:
+	if fardeau.tient():
+		return "JETER"
+	if envol.vole:
+		return "PIQUER"
 	if porte:
 		return "LANCER"
 	if _arrachage > 0.0 or (not planche.active and monde.machine and monde.machine.a_arracher(position)):
@@ -582,6 +592,17 @@ func _physics_process(dt: float) -> void:
 		veut_sauter = false
 		_gere_frappe(dt, libre, n)
 		return
+	fardeau.avance(dt)
+	if envol.avance(dt, libre):
+		aspiration = Vector3.ZERO
+		veut_sauter = false
+		_au_sol = false
+		var d_ici := position
+		move_and_slide()
+		position = monde.borne_vol(d_ici, position)
+		envol.fin_du_pas()
+		_gere_frappe(dt, envol.meteore < 0.0, n)
+		return
 	if grimpe.avance(dt, libre):
 		aspiration = Vector3.ZERO
 		_au_sol = false
@@ -592,7 +613,7 @@ func _physics_process(dt: float) -> void:
 		var v := entree.limit_length(1.0)
 		dir = Vector3(v.x, 0, v.y).rotated(Vector3.UP, monde.camera.lacet)
 		_cap = lerp_angle(_cap, atan2(-dir.x, -dir.z), minf(1.0, dt * 12.0))
-	var vit := dir * (7.0 + 0.35 * cran) * carrure.allure() * (0.55 if charge > 0.0 else (0.8 if porte else 1.0)) * (0.0 if _arrachage > 0.0 else 1.0) + aspiration
+	var vit := dir * (7.0 + 0.35 * cran) * carrure.allure() * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) + aspiration
 	aspiration = Vector3.ZERO
 	if monde.visee.active and libre and _pouvoir < 0 and monde.visee.point().distance_to(position) < 11.0:
 		var face := monde.visee.point() - position  # Verrouillé : il tourne autour sans quitter la pièce des yeux.
@@ -653,6 +674,11 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 		_appui = -99.0
 		if _arrachage <= 0.0:
 			_finit_arrachage()
+		return
+	if fardeau.occupe():
+		if bouton_frappe and _appui == 0.0:
+			fardeau.jette()
+		_appui = -99.0 if bouton_frappe else 0.0
 		return
 	if bouton_frappe and _appui == 0.0 and (_frappe < 0.0 or _frappe > _duree * 0.5):
 		if porte:
@@ -735,7 +761,7 @@ func _portee(n: int, puissante: bool, fauche := false) -> Dictionary:
 	if fauche:
 		return {"fauche": true, "centre": position + Vector3.UP * 0.8, "rayon": 1.6 + r * 1.65, "cap": _cap}
 	var pas: int = (Puissance.ondes(n) + (int(Carrure.ARMES[_arme_actuelle].o) if Puissance.cran(n) >= 5.0 else 0) + (2 if carnage(n) else 0)) * (2 if puissante else 1)
-	return {"centre": position + Vector3.UP * (0.5 + r * 0.65) + avant() * (0.7 + r * 0.6), "rayon": r, "pas": pas, "cap": _cap, "ultime": puissante and n >= Puissance.MAX, "ici": position}
+	return {"centre": position + Vector3.UP * (0.5 + r * 0.65) + avant() * (0.7 + r * 0.6), "rayon": r, "pas": pas, "cap": _cap, "ultime": puissante and n >= Puissance.ULTIME, "ici": position}
 
 
 func _rayon_chute(n: int) -> float:
@@ -758,7 +784,7 @@ func _montre_zones(n: int, dt: float) -> void:
 		_zone_du_coup(_portee(n, charge > 0.45, fauche_sens != 0), bleu.lightened(0.35) if plein else bleu, charge)
 	elif _zone_t > 0.0:
 		_zone_du_coup(_zone, bleu, 1.0)
-	if _ecrase:
+	if _ecrase and envol.meteore < 0.0:
 		var r := _rayon_chute(n)
 		z.disque("chute", position, _etendue(n, r, rayon(n) * 0.7), bleu, 1.0, r, monde.sol_sous(position) + 0.6)
 	match _pouvoir:
@@ -806,14 +832,14 @@ func _impact(n: int) -> void:
 	var c: Vector3 = _zone.centre
 	var touches := monde.frappe_zone(c, r, deg, a * imp)
 	var pas: int = _zone.pas
-	if pas > 0 and not (n >= Puissance.MAX and _puissante):
+	if pas > 0 and not (n >= Puissance.ULTIME and _puissante):
 		monde.destruction.onde(c, a, pas, r, deg * 0.8, imp)
 	if touches > 0:
 		_recharge(2.0 if _puissante else 1.0)
 		_verticaux += 1
 		if _verticaux == 6:
 			monde.message.emit("Glisse de côté sur CASSER : il fauche !")
-	if n >= Puissance.MAX and _puissante:
+	if n >= Puissance.ULTIME and _puissante:
 		_coup_ultime(c, a, r, deg, imp)
 		return
 	if touches > 0:
@@ -889,7 +915,7 @@ func _coup_ultime(c: Vector3, a: Vector3, r: float, deg: float, imp: float) -> v
 
 func lance_pouvoir(p: int) -> bool:
 	var n := monde.niveau
-	if fige or planche.active or sieste > 0.0 or _pouvoir >= 0 or _ecrase or _arrachage > 0.0 or _roule >= 0.0 or not pouvoirs.pret(p, n):
+	if fige or planche.active or sieste > 0.0 or fardeau.occupe() or _pouvoir >= 0 or _ecrase or _arrachage > 0.0 or _roule >= 0.0 or not pouvoirs.pret(p, n):
 		return false
 	lache_piece()
 	pouvoirs.vide(p)
@@ -979,7 +1005,7 @@ func _plat(n: int) -> void:
 	for k in 8:
 		var d := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8)
 		monde.destruction.onde(position + Vector3.UP * 1.5 + d * r * 0.5, d, roundi(Puissance.cran(n)) - 6, rayon(n) * 0.75, deg * 0.8, 14.0)
-	if n >= Puissance.MAX:
+	if n >= Puissance.ULTIME:
 		monde.arrache_sol(position, 11.0, 4.2, Vector3.ZERO)
 		Jeu.son("sol", 0.0, 1.2)
 	monde.destruction.poussiere(position + Vector3.UP * 0.4, r * 0.8, Color(0.85, 0.78, 0.62))
@@ -1136,5 +1162,7 @@ func _process(dt: float) -> void:
 			_modele.position = Vector3.ZERO
 	acro.pose(dt)
 	grimpe.pose()
+	envol.pose()
+	fardeau.pose()
 	if planche.active:
 		planche.pose(dt)

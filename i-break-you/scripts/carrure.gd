@@ -34,7 +34,7 @@ const OBJETS := [
 	{"court": "Bottes", "effet": "S'écraser au sol touche deux fois plus large", "d_ou": "4 chatons sauvés"},
 ]
 
-const MAX := 25  ## Points par caractéristique : sur 49 points, il faut donc choisir.
+const MAX := 25  ## Points par caractéristique : sur 59 points, il faut donc choisir.
 
 var points := 0
 var stats := [0, 0, 0]
