@@ -4,6 +4,7 @@ extends RefCounted
 ## heros.gd appelle avance() à chaque pas ; vrai veut dire « je m'occupe du mouvement ».
 
 const APPUI := 0.22  ## SAUT tenu en l'air depuis ce temps-là : il décolle.
+const TURBO := 2.1  ## Fois plus vite, à plat comme en montée : près de 400 km/h.
 const PLAFOND := 320.0
 const LIBRE := 48.0  ## Au-dessus de toutes les crêtes : il survole le monde entier, décor compris.
 const LENT := 20.0
@@ -18,6 +19,8 @@ var vole := false
 var descend := false  ## Bouton DESCENDRE.
 var meteore := -1.0  ## Temps de chute, -1 sinon.
 var haut := 0.0  ## D'où la météorite est partie, au-dessus du sol.
+var turbo := 0.0  ## De 0 à 1.
+var _anneaux := 0.0
 var elan := 0.0  ## De 0 à 1 : il accélère tant qu'il file.
 var _tenu := 0.0
 var _vire := 0.0  ## Virage en cours, de -1 à 1 : il se penche dedans.
@@ -34,6 +37,7 @@ func arrete() -> void:
 	vole = false
 	descend = false
 	elan = 0.0
+	turbo = 0.0
 	if meteore >= 0.0:
 		meteore = -1.0
 		_eteint()
@@ -79,9 +83,12 @@ func _vole(dt: float) -> void:
 	var d := Vector3.ZERO
 	if h.entree.length() > 0.12:
 		d = Vector3(h.entree.x, 0, h.entree.y).limit_length(1.0).rotated(Vector3.UP, h.monde.camera.lacet)
-	var lourd := 0.7 if h.fardeau.tient() else 1.0
+	turbo = move_toward(turbo, 1.0 if h.turbo else 0.0, dt * (1.6 if h.turbo else 1.1))
+	var fois := lerpf(1.0, TURBO, smoothstep(0.0, 1.0, turbo))
+	var lourd := (0.7 if h.fardeau.tient() else 1.0) * fois
 	var pousse := d.length()
 	elan = move_toward(elan, smoothstep(0.5, 0.95, pousse), dt * (0.55 if pousse > 0.5 else 1.1))
+	_sillage(dt)
 	var plat := Vector3(h.velocity.x, 0, h.velocity.z)
 	var allure := plat.length()
 	var but := pousse * lerpf(LENT, VITE, smoothstep(0.0, 1.0, elan)) * lourd
@@ -89,7 +96,7 @@ func _vole(dt: float) -> void:
 		# Il tourne en courbe : la direction pivote, la vitesse reste.
 		var de := atan2(-plat.x, -plat.z)
 		var ecart := angle_difference(de, atan2(-d.x, -d.z))
-		var tour := lerpf(6.0, 2.6, clampf(allure / VITE, 0.0, 1.0))
+		var tour := lerpf(6.0, 2.6, clampf(allure / VITE, 0.0, 1.0)) * lerpf(1.0, 0.75, turbo)
 		var cap := de + clampf(ecart * (1.0 - exp(-5.0 * dt)), -tour * dt, tour * dt)
 		allure = lerpf(allure, but, 1.0 - exp(-2.6 * dt))
 		plat = Vector3(-sin(cap), 0, -cos(cap)) * allure
@@ -116,7 +123,7 @@ func _vole(dt: float) -> void:
 	if h.position.y < LIBRE + 2.0 and allure > 12.0:  # Une crête arrive : il passe par-dessus tout seul.
 		var loin := h.position + plat * 0.9
 		if h.monde.jouable(loin).distance_to(loin) > 0.5:
-			vers = maxf(vers, 46.0)
+			vers = maxf(vers, 46.0 * fois)
 	if not descend and allure > 3.0:  # En rase-mottes, il suit les collines au lieu de les raboter.
 		var ici := h.position + plat * 0.45
 		var sol := maxf(h.monde.hauteur(ici.x, ici.z), h.monde.hauteur(h.position.x, h.position.z))
@@ -136,6 +143,20 @@ func _vole(dt: float) -> void:
 		Jeu.vibre(70)
 	elif allure < BANG - 10.0:
 		_bang = false
+
+
+func allume_turbo() -> void:
+	var d := h.velocity.normalized() if h.velocity.length() > 5.0 else h.avant()
+	anneau(h.position + Vector3.UP, d, 7.0, 0.4, Color(1.0, 0.85, 0.4, 0.7))
+	h.monde.destruction.texte(h.position + Vector3.UP * 3.0, ["TURBOOO !", "PLUS VITE !", "VROUM !"].pick_random(), Color(1, 0.8, 0.3), 1.8)
+
+
+## En turbo, il laisse des anneaux derrière lui.
+func _sillage(dt: float) -> void:
+	_anneaux -= dt
+	if turbo > 0.6 and _anneaux <= 0.0 and h.velocity.length() > 60.0:
+		_anneaux = 0.28
+		anneau(h.position + Vector3.UP, h.velocity.normalized(), 4.5, 0.5, Color(1.0, 0.95, 0.8, 0.4))
 
 
 ## Lancé, il traverse les immeubles au lieu de s'arrêter net dessus.

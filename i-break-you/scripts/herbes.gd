@@ -11,6 +11,7 @@ var case := 1.0  ## Une touffe au plus par case, en mètres.
 var cote := 10  ## Cases par côté de la grille.
 var vides := 30  ## Cases sans rien, en pourcentage.
 var haut := 0.5
+var serree := false  ## Le gazon : le réglage « Herbe épaisse » l'enlève.
 var _forme: ArrayMesh
 var _posees: Array[Vector2i] = []  ## Case du monde affichée à chaque place de la grille.
 var _interdites := {}  ## Cases où passe une route ou un mur.
@@ -23,6 +24,7 @@ static func gazon() -> Herbes:
 	h.cote = 46
 	h.vides = 12
 	h.haut = 0.42
+	h.serree = true
 	var f := Formes.new()
 	for k in 6:
 		var a := k * 2.4
@@ -96,7 +98,7 @@ func _process(_dt: float) -> void:
 	var h := monde.heros.position
 	var m: ShaderMaterial = material_override
 	m.set_shader_parameter("heros", h)
-	visible = h.y < monde.hauteur(h.x, h.z) + 60.0  # De très haut, on ne la voit plus.
+	visible = (Jeu.reglages.herbe or not serree) and h.y < monde.hauteur(h.x, h.z) + 60.0  # De très haut, on ne la voit plus.
 	if not visible:
 		return
 	m.set_shader_parameter("centre", h)

@@ -21,6 +21,9 @@ extends Node
 ##   demesure  vole, monte à 300 m, tombe en météorite, soulève un bâtiment et le jette ;
 ##   captures-demesure  refait leurs images ;
 ##   regularite  vérifie que l'image avance sans à-coups en vol (avec --fixed-fps 90) ;
+##   turbo     vérifie le sprint au sol et le turbo en vol ;
+##   planche-partout  sort et range la planche partout dans une partie normale ;
+##   captures-turbo  refait leurs images ;
 ##   mesure-vol  compte ce que l'écran dessine selon l'altitude (il faut un écran) ;
 ##   captures-panneaux  photographie les panneaux de signalisation ;
 ##   captures-chute  photographie une tour qui s'écroule ;
@@ -90,6 +93,9 @@ func _ready() -> void:
 		"captures-montagne": await captures_montagne()
 		"demesure": await demesure()
 		"regularite": await regularite()
+		"turbo": await turbo()
+		"planche-partout": await planche_partout()
+		"captures-turbo": await captures_turbo()
 		"mesure-vol": await mesure_vol()
 		"captures-demesure": await captures_demesure()
 		"captures-panneaux": await captures_panneaux()
@@ -1694,6 +1700,147 @@ func regularite() -> void:
 		verifie(ecran.max() < 0.05, "%s : il ne saute pas dans le cadre" % essai[0])
 		h.saut_tenu = false
 		h.entree = Vector2.ZERO
+
+
+func turbo() -> void:
+	var m := monde()
+	var h := m.heros
+	_calme()
+	m.camera.lacet = 0.0
+	for o: Objet in m.objets.duplicate():
+		m.objets.erase(o)
+		o.queue_free()
+	# Au sol, dès le niveau 1.
+	var vites: Array[float] = []
+	for avec: bool in [false, true]:
+		await _pose_heros(au_sol(0, 10), Vector3.FORWARD, 1)
+		h.entree = Vector2(0, -1)
+		if avec:
+			h.bascule_turbo()
+		await images(70)
+		vites.append(-h.velocity.z)
+	verifie(vites[1] > vites[0] * 1.6, "sprint : %.1f m/s au lieu de %.1f" % [vites[1], vites[0]])
+	verifie(h.is_on_floor() and h.turbo, "le mode reste enclenché")
+	h.bouton_frappe = true
+	await images(50)
+	verifie(h.sprint < 0.1, "préparer un coup chargé coupe l'élan")
+	h.bouton_frappe = false
+	h.entree = Vector2.ZERO
+	await images(80)
+	verifie(not h.turbo, "à l'arrêt, il se coupe tout seul")
+	h.entree = Vector2(0, -1)
+	h.bascule_turbo()
+	h.bascule_turbo()
+	verifie(not h.turbo, "un second appui le coupe")
+	# En vol, plus vite et plus haut.
+	for avec: bool in [false, true]:
+		await _pose_heros(Vector3(250, m.hauteur(250, 40) + 0.1, 40), Vector3.FORWARD, 60)
+		await _decolle()
+		var y0 := h.position.y
+		if avec:
+			h.bascule_turbo()
+		await images(60)
+		vites.append(h.position.y - y0)
+		h.saut_tenu = false
+		h.entree = Vector2(0, -1)
+		await images(150)
+		vites.append(Vector2(h.velocity.x, h.velocity.z).length())
+	verifie(vites[4] > vites[2] * 1.4, "turbo : %.0f m de montée en une seconde au lieu de %.0f" % [vites[4], vites[2]])
+	verifie(vites[5] > vites[3] * 1.8, "turbo : %.0f km/h au lieu de %.0f" % [vites[5] * 3.6, vites[3] * 3.6])
+	h.bascule_turbo()
+	await images(150)
+	verifie(Vector2(h.velocity.x, h.velocity.z).length() < 56.0, "coupé, il revient à %.0f km/h" % (h.velocity.length() * 3.6))
+	# À fond vers une crête, au ras du sol : il passe par-dessus sans buter.
+	h.entree = Vector2.ZERO
+	await _pose_heros(Vector3(250, m.hauteur(250, -40) + 0.1, -40), Vector3.BACK, 60)
+	await _decolle()
+	h.saut_tenu = false
+	h.bascule_turbo()
+	h.entree = Vector2(0, 1)
+	var bute := 0
+	for i in 240:
+		var z := h.position.z
+		await images(1)
+		if i > 90 and h.position.z < Plaine.Z0 + 50.0 and h.position.z - z < 0.5:
+			bute += 1
+	verifie(bute < 6, "il passe la crête en turbo sans buter (%d pas à l'arrêt, %s)" % [bute, h.position])
+
+
+## La planche se sort et se range partout, dans une partie normale, dès le niveau 1.
+func planche_partout() -> void:
+	var m := monde()
+	var h := m.heros
+	principal.interface._lance(1)
+	await images(60)
+	principal.interface._touches = true
+	_calme()
+	m.camera.lacet = 0.0
+	for lieu: Array in [["au hameau", au_sol(0, 5)], ["au village", au_sol(0, -92)], ["en ville", au_sol(0, -175)], ["sur le mont Bobo", Vector3(-100, 21.2, -30)], ["dans la plaine", Vector3(180, m.hauteur(180, -60) + 0.2, -60)]]:
+		await _pose_heros(lieu[1], Vector3.FORWARD, 1)
+		# Par le vrai bouton, comme un doigt.
+		await doigt(principal.interface._pos_planche())
+		await images(2)
+		var sortie := h.planche.active
+		h.planche.veut_gaz = true
+		await images(70)
+		var v := Vector2(h.velocity.x, h.velocity.z).length()
+		h.planche.veut_gaz = false
+		await doigt(principal.interface._pos_planche())
+		await images(30)
+		verifie(sortie and v > 4.0 and not h.planche.active, "%s : sortie, %.0f m/s, rangée" % [lieu[0], v])
+	for cas: String in ["en roulade", "en chute", "en vol", "pendant un coup", "en sprint"]:
+		await _pose_heros(au_sol(0, 5), Vector3.FORWARD, 60)
+		h.roulade_repos = 0.0
+		match cas:
+			"en roulade": h.roule()
+			"en chute": h.position.y = 15.0
+			"en vol":
+				await _decolle()
+				h.saut_tenu = false
+			"pendant un coup": await coup(30)
+			"en sprint":
+				h.entree = Vector2(0, -1)
+				h.bascule_turbo()
+		await images(8)
+		h.monte_descend()
+		await images(60)
+		verifie(h.planche.active and not h.envol.vole and not h.turbo and h._roule < 0.0, "%s : il saute sur la planche" % cas)
+		h.entree = Vector2.ZERO
+		h.monte_descend()
+		await images(60)
+		verifie(not h.planche.active and h.is_on_floor(), "%s : et il en redescend" % cas)
+
+
+func captures_turbo() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	principal.interface._touches = true
+	_calme()
+	await place(1, 8, Vector3.FORWARD, 14)
+	m.camera._sans_toucher = -99.0
+	m.camera.lacet = 0.5
+	h.entree = Vector2(0, -1).rotated(0.5)
+	h.bascule_turbo()
+	await images(75)
+	await photo("sprint")
+	await place(20, -20, Vector3.FORWARD, 60)
+	h.carrure.points = 0
+	_repartis(20, 20, 19)
+	m.camera._sans_toucher = -99.0
+	h.entree = Vector2.ZERO
+	await images(200)
+	await _decolle()
+	h.position = Vector3(150, 90, 30)
+	h.saut_tenu = false
+	m.camera.lacet = -0.5
+	m.camera.tangage = -0.3
+	h.entree = Vector2(0, -1)
+	h.bascule_turbo()
+	await images(120)
+	await photo("turbo")
 
 
 func mesure_vol() -> void:

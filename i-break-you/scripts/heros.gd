@@ -11,6 +11,7 @@ const CHARGE_MAX := 1.0
 const HANCHE := 0.55
 const DEMI_FAUCHE := 1.25  ## Demi-ouverture du coup horizontal, en radians.
 const MASQUE := 1 | 2 | 128 | 256 | Structure.COUCHE  ## 128 : la machine, 256 : les abris.
+const SPRINT := 1.75  ## Fois plus vite au sol.
 const ROULADE := 0.55  ## Durée, en secondes.
 const ROULADE_ABRI := 0.42  ## Pendant ce temps-là, rien ne le touche ; la fin de la roulade est vulnérable.
 const ROULADE_REPOS := 1.5
@@ -18,6 +19,9 @@ const ROULADE_REPOS := 1.5
 var monde: Monde
 var entree := Vector2.ZERO  ## Joystick, y négatif = vers l'avant de la caméra.
 var bouton_frappe := false
+var turbo := false  ## Sprint au sol, turbo en vol : le même bouton, qui reste enclenché.
+var sprint := 0.0  ## De 0 à 1 : il ne passe pas à fond d'un coup.
+var _repos_turbo := 0.0
 var _depart := Vector3.ZERO
 var _decalage := Vector3.ZERO
 var veut_sauter := false
@@ -472,12 +476,15 @@ func projette(elan: Vector3) -> void:
 	charge = 0.0
 
 
-## Bouton PLANCHE : il saute dessus ou en descend.
+## Bouton PLANCHE : il saute dessus ou en descend, n'importe où : en courant, en roulade, en chute ou en plein vol.
 func monte_descend() -> void:
 	if planche.active:
 		_range_planche()
-	elif not fige and sieste <= 0.0 and _pouvoir < 0 and _roule < 0.0 and _arrachage <= 0.0 and not _ecrase and not fardeau.occupe():
+	elif not fige and sieste <= 0.0 and _pouvoir < 0 and _arrachage <= 0.0 and not _ecrase and not fardeau.occupe():
 		envol.arrete()
+		grimpe.lache()
+		_roule = -1.0
+		_bouscule = 0.0
 		lache_piece()
 		charge = 0.0
 		planche.monte()
@@ -564,6 +571,31 @@ func _lance_piece() -> void:
 	Jeu.son("vent", 0.0, 0.7)
 
 
+## Bouton SPRINT / TURBO. Se coupe tout seul après une seconde sans bouger.
+func bascule_turbo() -> void:
+	turbo = not turbo and not fige and sieste <= 0.0 and not planche.active
+	_repos_turbo = 0.0
+	if not turbo:
+		return
+	Jeu.vibre(35)
+	Jeu.son("vent", 0.0, 0.9)
+	if envol.vole:
+		envol.allume_turbo()
+	elif is_on_floor():
+		monde.destruction.poussiere(position + Vector3.UP * 0.3 - avant() * 0.8, 1.5, Color(0.88, 0.82, 0.7))
+
+
+func _tient_turbo(dt: float) -> void:
+	var bouge := entree.length() > 0.3 or (envol.vole and (saut_tenu or envol.descend))
+	_repos_turbo = 0.0 if bouge else _repos_turbo + dt
+	if fige or sieste > 0.0 or planche.active or _repos_turbo > 1.0:
+		turbo = false
+	var court := turbo and not envol.vole and entree.length() > 0.5 and charge <= 0.0 and _arrachage <= 0.0
+	sprint = move_toward(sprint, 1.0 if court else 0.0, dt * (2.2 if court else 4.0))
+	if sprint > 0.7 and is_on_floor() and Engine.get_physics_frames() % 9 == 0:
+		monde.destruction.poussiere(position + Vector3.UP * 0.2 - avant() * 0.7, 0.7, Color(0.88, 0.82, 0.7))
+
+
 ## Où le dessiner : entre les deux derniers pas de physique. Sans ça, l'image saute dès que l'écran
 ## et la physique se décalent, et ça se voit d'autant plus qu'il va vite.
 func vue() -> Vector3:
@@ -592,6 +624,7 @@ func _physics_process(dt: float) -> void:
 	elif _sans_coup > 4.0:
 		vie = minf(VIE_MAX, vie + dt * 15.0)
 	var libre := not fige and sieste <= 0.0
+	_tient_turbo(dt)
 	if planche.active:
 		if _bouscule > 0.0:
 			_bouscule -= dt
@@ -624,7 +657,7 @@ func _physics_process(dt: float) -> void:
 		var v := entree.limit_length(1.0)
 		dir = Vector3(v.x, 0, v.y).rotated(Vector3.UP, monde.camera.lacet)
 		_cap = lerp_angle(_cap, atan2(-dir.x, -dir.z), minf(1.0, dt * 12.0))
-	var vit := dir * (7.0 + 0.35 * cran) * carrure.allure() * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) + aspiration
+	var vit := dir * (7.0 + 0.35 * cran) * carrure.allure() * lerpf(1.0, SPRINT, sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) + aspiration
 	aspiration = Vector3.ZERO
 	if monde.visee.active and libre and _pouvoir < 0 and monde.visee.point().distance_to(position) < 11.0:
 		var face := monde.visee.point() - position  # Verrouillé : il tourne autour sans quitter la pièce des yeux.
@@ -1046,7 +1079,7 @@ func _process(dt: float) -> void:
 	if _accroupi > 0.0:
 		_corps.scale *= Vector3(1.0 + 0.08 * _accroupi, 1.0 - 0.3 * _accroupi, 1.0 + 0.08 * _accroupi)
 	_corps.position.y = _hanche - 0.22 * _accroupi + absf(s) * 0.12 * course + sin(_pas * 0.6) * 0.015
-	_corps.rotation = Vector3(-0.14 * course, 0, s * 0.1 * course)
+	_corps.rotation = Vector3(-0.14 * course - 0.42 * sprint, 0, s * 0.1 * course)  # En sprint, il fonce tête en avant.
 	_jambes[0].rotation.x = s * 0.95 * course
 	_jambes[1].rotation.x = -s * 0.95 * course
 	var arme := _arme_actuelle != Puissance.Arme.POINGS and _arme_actuelle >= 0

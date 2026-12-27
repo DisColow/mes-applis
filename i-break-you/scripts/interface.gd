@@ -39,6 +39,9 @@ var _bat_visee := 0.0
 var _doigt_saut := -1
 var _doigt_descend := -1
 var _souleve_vu := 0.0
+var _fonce_vu := 0.0
+var _planche_connue := false
+var _planche_dite := false
 var _doigts_vire := {}  ## Doigts posés sur les flèches de la planche : -1 à gauche, 1 à droite.
 var _virages := [0.0, 0.0]
 var _virait := false
@@ -723,7 +726,7 @@ func _quitte() -> void:
 
 
 func _reglages() -> void:
-	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "fps": "Afficher les images par seconde"}
+	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "herbe": "Herbe épaisse", "fps": "Afficher les images par seconde"}
 	var grille := GridContainer.new()
 	grille.columns = 2
 	grille.add_theme_constant_override("h_separation", 12)
@@ -903,7 +906,7 @@ func _message_suivant() -> void:
 	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	l.modulate.a = 0.0
 	_hud.add_child(l)
-	var bas := -112 if monde.heros.planche.active or monde.heros.envol.vole else -40  # Au-dessus de la vitesse.
+	var bas := -112  # Au-dessus de la vitesse et des boutons du bas.
 	l.offset_top = bas
 	l.offset_bottom = bas
 	var tw := l.create_tween()
@@ -953,6 +956,10 @@ func _pos_souleve() -> Vector2:
 	return _pos_pouce() + Vector2(-262, -156)
 
 
+func _pos_fonce() -> Vector2:
+	return _pos_pouce() + Vector2(-374, 66)
+
+
 func _pos_roulade() -> Vector2:
 	return _pos_pouce() + Vector2(-274, 58)
 
@@ -969,11 +976,11 @@ func _pos_piece(cle: String) -> Vector2:
 
 
 func _pos_planche() -> Vector2:
-	return Vector2(_hud.size.x - 56, 126)
+	return Vector2(_hud.size.x - 78, 176)
 
 
 func _pos_atelier() -> Vector2:
-	return Vector2(_hud.size.x - 56, 200)
+	return Vector2(_hud.size.x - 78, 280)
 
 
 func _pos_turbo() -> Vector2:
@@ -1072,7 +1079,9 @@ func _input(e: InputEvent) -> void:
 			monde.bombes.vise = true
 		elif monde.heros.fardeau.a_soulever() and p.distance_to(_pos_souleve()) < 54:
 			monde.heros.fardeau.souleve()
-		elif _bascule < 0.5 and p.distance_to(_pos_roulade()) < 56:
+		elif _bascule < 0.5 and p.distance_to(_pos_fonce()) < 48:
+			monde.heros.bascule_turbo()
+		elif _bascule < 0.5 and p.distance_to(_pos_roulade()) < 52:
 			_roulade = 1.0
 			if monde.heros.envol.vole:
 				_doigt_descend = e.index
@@ -1092,8 +1101,9 @@ func _input(e: InputEvent) -> void:
 			fiche()
 		elif _touche_carte(p):
 			pass
-		elif p.distance_to(_pos_planche()) < 42:
+		elif p.distance_to(_pos_planche()) < 58:
 			_presse_planche = 1.0
+			_planche_connue = true
 			monde.heros.monte_descend()
 		elif _atelier_visible() and p.distance_to(_pos_atelier()) < 40:
 			Jeu.son("clic")
@@ -1148,6 +1158,8 @@ func _input(e: InputEvent) -> void:
 				monde.heros.planche.veut_frein = e.pressed
 			KEY_SHIFT:
 				monde.heros.planche.veut_turbo = e.pressed
+				if e.pressed and not e.echo and not monde.heros.planche.active:
+					monde.heros.bascule_turbo()
 			KEY_K, KEY_ALT:
 				monde.heros.envol.descend = e.pressed and monde.heros.envol.vole
 				if e.pressed:
@@ -1395,6 +1407,7 @@ func _dessine() -> void:
 	_dessine_roulade()
 	_dessine_bombe()
 	_dessine_demesure()
+	_dessine_fonce()
 	var ps := _pos_saut()
 	_disque(ps, 48 - 6 * _saut, Color(0.35, 0.68, 0.88), 0.9)
 	var dit := "SAUT"
@@ -1549,7 +1562,15 @@ func _compte_armee() -> void:
 func _dessine_planche() -> void:
 	var pl := monde.heros.planche
 	var c := _pos_planche()
-	_disque(c, 32 + 6 * _presse_planche, Color(0.4, 0.82, 0.95) if not pl.active else CREME, 0.95)
+	var appel := 0.0 if _planche_connue else 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)  # Il bat tant qu'on ne l'a jamais touché.
+	if appel > 0.0:
+		_hud.draw_arc(c, 54 + 8 * appel, 0, TAU, 40, Color(CREME, 0.7 * (1.0 - appel)), 6, true)
+		if monde.temps > 5.0 and not _planche_dite and _joue():
+			_planche_dite = true
+			monde.message.emit("Touche PLANCHE pour la sortir, où tu veux")
+	_disque(c, 46 + 3 * appel + 6 * _presse_planche, Color(0.4, 0.82, 0.95) if not pl.active else CREME, 0.95)
+	_mot(c + Vector2(0, 24), "PLANCHE" if not pl.active else "RANGER", 17, CREME, _titre_police)
+	c.y -= 8
 	# Petite planche de profil ; une flèche vers le bas quand il s'agit d'en descendre.
 	_hud.draw_polyline(PackedVector2Array([c + Vector2(-21, -7), c + Vector2(-14, 0), c + Vector2(14, 0), c + Vector2(21, -7)]), ENCRE, 6, true)
 	for x: float in [-10.0, 10.0]:
@@ -1638,6 +1659,26 @@ func _traits_vitesse(v: float) -> void:
 		var ang := k * 2.399963 + int(Time.get_ticks_msec() / 60) * 0.7
 		var d := Vector2(cos(ang), sin(ang) * 0.6)
 		_hud.draw_line(milieu + d * 560, milieu + d * (610 + (v - 24.0) * 14), Color(1, 1, 1, clampf((v - 24.0) * 0.04, 0, 0.4)), 3, true)
+
+
+## SPRINT au sol, TURBO en vol. Allumé, il s'éclaire et un arc tourne autour.
+func _dessine_fonce() -> void:
+	var h := monde.heros
+	_fonce_vu = move_toward(_fonce_vu, 1.0 if h.turbo else 0.0, get_process_delta_time() * 6.0)
+	var ouvert := 1.0 - ease(_bascule, 0.4)
+	if ouvert < 0.05:
+		return
+	var c := _pos_fonce()
+	var t := Time.get_ticks_msec() * 0.001
+	_disque(c, (39.0 + 4.0 * _fonce_vu * (1.0 + 0.4 * sin(t * 9.0))) * ouvert, Color(0.55, 0.5, 0.85).lerp(JAUNE, _fonce_vu), 0.92)
+	if _fonce_vu > 0.1:
+		for k in 3:
+			var a := t * 7.0 + k * TAU / 3.0
+			_hud.draw_arc(c, 48.0, a, a + 1.1 * _fonce_vu, 12, Color(1.0, 0.95, 0.75, 0.9), 5, true)
+	if ouvert > 0.6:
+		_mot(c, "TURBO" if h.envol.vole else "SPRINT", 18, CREME, _titre_police)
+	if h.sprint > 0.6:
+		_traits_vitesse(24.0 + 10.0 * h.sprint)
 
 
 func _dessine_roulade() -> void:
