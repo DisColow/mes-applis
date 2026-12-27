@@ -2,6 +2,10 @@
 
 **Trois mamies au village**, sur socle vert, avec leur cabas. Elles saluent le héros, commentent la casse, et rien ne les renverse.
 
+**Un paysage vallonné** : la rue monte et descend, de petites collines bordent le hameau, le village et la ville, et chaque bâtiment a son replat. Le sol s'arrache et les immeubles s'écroulent toujours pareil. En vol à ras du sol, le héros suit le relief.
+
+**Un monde plus beau** : ciel peint avec de gros nuages, montagnes dans la brume, ombres bleutées, ombres de nuages qui glissent sur les collines, prairie aux teintes variées, herbe épaisse et fleurs qui ondulent au vent et s'écartent sous les pieds du héros. Si le téléphone peine, l'herbe se coupe dans les réglages.
+
 **De vraies voitures** : une petite citadine, un tacot de campagne chargé de paille et un fourgon de livraison de NORMA remplacent les boîtes à roues. Au premier coup, une portière, une roue ou le capot saute et la tôle se tasse ; à la fin, il ne reste que la carcasse.
 
 **Caisses, lampadaires, barrières et bennes redessinés** : les caisses volent en panneaux de planches, les barrières se fendent en blocs de béton, les bennes se vident de leurs gravats et les lampadaires perdent la tête.

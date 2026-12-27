@@ -6,6 +6,8 @@ extends RefCounted
 static var _materiau: ShaderMaterial
 static var _sans_trait: ShaderMaterial
 static var _trait: ShaderMaterial
+static var _sol: ShaderMaterial
+static var _taches: ImageTexture
 
 var _sommets := PackedVector3Array()
 var _normales := PackedVector3Array()
@@ -29,6 +31,29 @@ static func materiau_sans_trait() -> ShaderMaterial:
 		_sans_trait = ShaderMaterial.new()
 		_sans_trait.shader = load("res://ombrages/bd.gdshader")
 	return _sans_trait
+
+
+## L'herbe, les collines et les routes : teintes peintes, ombres des nuages qui passent.
+static func materiau_sol() -> ShaderMaterial:
+	if _sol == null:
+		_sol = ShaderMaterial.new()
+		_sol.shader = load("res://ombrages/sol.gdshader")
+		_sol.set_shader_parameter("taches", taches())
+	return _sol
+
+
+## Un bruit doux qui se répète, partagé par le sol et l'herbe pour que leurs teintes se confondent.
+static func taches() -> ImageTexture:
+	if _taches == null:
+		var b := FastNoiseLite.new()
+		b.seed = 8
+		b.frequency = 0.022
+		b.fractal_octaves = 3
+		var i := b.get_seamless_image(128, 128)
+		i.convert(Image.FORMAT_L8)
+		i.generate_mipmaps()
+		_taches = ImageTexture.create_from_image(i)
+	return _taches
 
 
 ## Réglage « Trait d'encre » : le contour double le nombre de triangles à dessiner.
@@ -92,10 +117,12 @@ func triangle(a: Vector3, b: Vector3, c: Vector3, coul: Color) -> void:
 		_couleurs.append(coul)
 
 
-## Remplace les normales des derniers sommets posés, pour une surface lisse.
-func arrondis(ns: Array[Vector3]) -> void:
-	for k in ns.size():
-		_normales[_normales.size() - ns.size() + k] = ns[k]
+## Triangle d'une surface lisse : une normale et une couleur par coin.
+func lisse3(p: Array[Vector3], n: Array[Vector3], c: Array[Color]) -> void:
+	for k in 3:
+		_sommets.append(p[k])
+		_normales.append(n[k])
+		_couleurs.append(c[k])
 
 
 func boite(taille: Vector3, pos: Vector3, coul: Color, rot := Vector3.ZERO) -> Formes:

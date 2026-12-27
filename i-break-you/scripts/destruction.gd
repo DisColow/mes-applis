@@ -155,7 +155,7 @@ func plaques(pos: Vector3, rayon: float, dir: Vector3) -> void:
 		var a := randf() * TAU
 		var o := Vector3(cos(a), 0, sin(a)) * rayon * sqrt(randf()) * 0.9
 		var dessus := monde.sol._surface(pos.x + o.x, pos.z + o.z) if pos.x + o.x < Plaine.X0 else Plaine.PALE
-		_plaques.append({"pos": Vector3(pos.x, 0, pos.z) + o,
+		_plaques.append({"pos": Vector3(pos.x, monde.hauteur_neuve(pos.x, pos.z), pos.z) + o,
 			"vit": dir * randf_range(6, 20) + o * 0.9 + Vector3.UP * randf_range(9, 24),
 			"rot": Basis.from_euler(Vector3(randf(), randf(), randf())), "axe": Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized(),
 			"tour": randf_range(1.5, 6.0), "taille": randf_range(1.2, 3.6) * clampf(rayon / 8.0, 0.6, 1.3),
@@ -189,9 +189,12 @@ func _physics_process(dt: float) -> void:
 			continue
 		o.attente = 3
 		o.pas -= 1
+		var avant := monde.sol.hauteur_neuve(o.pos.x, o.pos.z)
 		o.pos += o.dir * o.rayon * 0.9
 		if o.pos.x > Plaine.X0:  # Dans la plaine, l'onde épouse les collines.
 			o.pos.y = monde.hauteur(o.pos.x, o.pos.z) + minf(o.rayon * 0.6, 4.0)
+		elif o.pos.x > Montagne.X1:  # Et ailleurs, elle suit la pente.
+			o.pos.y += monde.sol.hauteur_neuve(o.pos.x, o.pos.z) - avant
 		monde.frappe_zone(o.pos, o.rayon, o.degats, o.dir * o.impulsion)
 		if o.sol:
 			# Tranchée de plus en plus large, qui remonte à la toute fin.

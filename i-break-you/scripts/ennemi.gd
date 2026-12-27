@@ -125,7 +125,7 @@ func _ready() -> void:
 	_grosse = randf_range(1.5, 4.0)
 	add_child(_modele)
 	habille()
-	if position.y > 3.0:
+	if position.y > monde.hauteur(position.x, position.z) + 3.0:
 		_parachute = MeshInstance3D.new()
 		_parachute.mesh = maillage("PARACHUTE")
 		add_child(_parachute)
@@ -335,8 +335,8 @@ func _physique_envol(dt: float) -> void:
 				tw.tween_property(_modele, "rotation", r, 0.18)
 				tw.tween_property(_modele, "position:y", 0.25 * _modele.scale.y, 0.18)
 	# Parti très loin : une petite étoile, et on n'en parle plus.
-	if position.y > 30.0 or _temps_vol > 3.4:
-		if position.y > 8.0:
+	if position.y > bas + 30.0 or _temps_vol > 3.4:
+		if position.y > bas + 8.0:
 			monde.destruction.texte(position, "✦", Color.WHITE, 3.0)
 			Jeu.son("ting", -8.0, 1.5)
 		else:

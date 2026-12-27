@@ -481,7 +481,7 @@ func mine(sol: Sol) -> void:
 	for i in cases.size():
 		if cases[i].y == 0 and vivants[i] and not _sans_sol.has(i):
 			var p := global_position + centre_local(i)
-			if sol.hauteur(p.x, p.z) < -0.8:
+			if sol.trou(p.x, p.z) > 0.8:
 				_sans_sol[i] = true
 				if not _a_verifier:
 					_a_verifier = true

@@ -479,8 +479,8 @@ Quand il n'a plus de vie, il fait une petite sieste de trois secondes et repart.
 
 ### Réglages
 
-Musique, bruitages, vibrations, ombres, trait d'encre, nombre de débris (140, 400 ou 600 à la fois) et
-affichage des images par seconde. Si le jeu saccade : couper le trait d'encre d'abord (il fait dessiner
+Musique, bruitages, vibrations, ombres, trait d'encre, herbe épaisse, nombre de débris (140, 400 ou 600 à la fois) et
+affichage des images par seconde. Si le jeu saccade : couper l'herbe épaisse, puis le trait d'encre (il fait dessiner
 les objets deux fois), puis les ombres, puis réduire les débris.
 
 ### Mesurer mon téléphone
@@ -551,8 +551,8 @@ code, sauf la planche volante, les voitures, le mobilier de rue et les figurines
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
 | `formes.gd` | les modèles, faits de formes simples, avec leur contour lissé pour le trait d'encre |
-| `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, pas des soldats |
-| `herbes.gd` | les touffes d'herbe, une petite grille qui suit le héros |
+| `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, prairie et ombres de nuages, pas des soldats |
+| `herbes.gd` | le gazon, les touffes et les fleurs : deux petites grilles qui suivent le héros |
 | `zones.gd` | zones d'effet : dessin au sol et volume touché |
 | `montagne.gd` | le mont Bobo : plateaux, parcours, Caillou |
 | `envol.gd`, `fardeau.gd` | voler et tomber en météorite ; soulever et jeter un bâtiment |
@@ -570,7 +570,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue et les figurines
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
-| `sol.gd` | le sol creusable, découpé en dalles de 26 m refaites seulement si on les creuse |
+| `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
 | `modeles.gd` | voitures, caisses et mobilier venus de 3D Builds, pièce par pièce |
