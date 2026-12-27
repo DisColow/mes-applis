@@ -1,6 +1,8 @@
+**Le magasin.** Josette tient un étal au hameau, Ginette un autre à l'entrée de la ville. Approche-toi et touche **MAGASIN**. On y achète l'équipement, qui se **renforce** aussi deux fois, les améliorations de la planche, et de quoi tenir : burger, bombe, jus de mollet, thermos. Le mode Cataclysme commence avec 600 pièces pour essayer.
+
 **Le sprint fatigue.** Un anneau vert à côté du héros montre l'endurance. À sec, il doit souffler. Les points de Vitesse et les rangs du sprint l'allongent.
 
-**Du butin à ramasser** : le décor cassé et les ennemis lâchent des **pièces** et des **burgers** qui rendent 20 de vie. Passer à côté suffit. Les pièces ne servent pas encore.
+**Du butin à ramasser** : le décor cassé et les ennemis lâchent des **pièces** et des **burgers** qui rendent 20 de vie. Passer à côté suffit. Les pièces se dépensent au magasin.
 
 **Trois rangs par compétence.** Chacune s'améliore deux fois dans l'arbre. Au rang 3, le **sprint fulgurant** traverse n'importe quel bâtiment, même en acier, avec une aura rouge. Les niveaux donnent plus de points : 2 à partir du 21, 3 à partir du 41.
 

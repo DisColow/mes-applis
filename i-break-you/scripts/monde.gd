@@ -34,6 +34,8 @@ var epaves := Epaves.new()
 var bombes := Bombes.new()
 var butin := Butin.new()
 var pieces := 0
+var magasins: Array[Magasin] = []
+var _magasin_dit := false
 var structures: Array[Structure] = []
 var prises := Prises.new()
 var montagne := Montagne.new()
@@ -367,6 +369,7 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0) -> Objet:
 func _construit() -> void:
 	var murs := [Color(1.0, 0.87, 0.55), Color(1.0, 0.68, 0.45), Color(0.7, 0.9, 0.84)]
 	var toits := [Color(0.93, 0.27, 0.25), Color(0.7, 0.36, 0.6), Color(0.2, 0.55, 0.78)]
+	_pose_magasins()  # D'abord : les bâtiments voisins refont ensuite leur replat par-dessus.
 	# Hameau en bois.
 	for k in 6:
 		var s := -1.0 if k % 2 == 0 else 1.0
@@ -467,6 +470,25 @@ func _pose_chantier() -> void:
 	_objet("direction", -8.5, -132.0, 0.2).ecris("BOMBES\nTout en haut", "Chantier")
 
 
+## Deux étals : au hameau et à l'entrée de la ville.
+func _pose_magasins() -> void:
+	for p: Array in Magasin.PLACES:
+		var x := Magasin.new()
+		x.monde = self
+		x.enseigne = p[2]
+		x.position = p[0] + Vector3.UP * sol.aplanit(Vector2(p[0].x, p[0].z), Vector2(3.5, 3.5))
+		x.rotation.y = p[1]
+		add_child(x)
+		magasins.append(x)
+
+
+func magasin_proche() -> Magasin:
+	for x in magasins:
+		if x.proche():
+			return x
+	return null
+
+
 ## Des caisses explosives au pied des murs. Un bâtiment tombe du côté de sa caisse : elles sont donc placées
 ## face au voisin, à la caisse suivante ou à la rue.
 func _pose_explosifs() -> void:
@@ -535,7 +557,7 @@ func _chat(b: Batiment) -> void:
 	chats_total += 1
 
 
-## Trois mamies au village. Sans figurines, il n'y a personne : elles n'existent que sous cette forme.
+## Trois mamies au village, et une derrière chaque étal. Sans figurines, il n'y a personne : elles n'existent que sous cette forme.
 func _installe_habitants() -> void:
 	if not Figurine.active():
 		return
@@ -544,6 +566,14 @@ func _installe_habitants() -> void:
 		n.monde = self
 		n.teintes = p[2]
 		n.position = Vector3(p[0], 0, p[1])
+		add_child(n)
+		habitants.append(n)
+	for x in magasins:
+		var n := Habitant.new()
+		n.monde = self
+		n.marchande = true
+		n.teintes = [Color("c2417a"), Color("ffd166")]
+		n.position = x.place_marchande()
 		add_child(n)
 		habitants.append(n)
 
@@ -589,6 +619,7 @@ func commence(niveau_depart := 1) -> void:
 		if niveau == Puissance.MAX:  # Le mode Cataclysme donne aussi toute la garde-robe.
 			for o in Carrure.OBJETS.size():
 				heros.carrure.trouve(o)
+			pieces = 600
 		heros.change_niveau(niveau)
 		for p in 4:
 			if heros.pouvoirs.debloque(p):
@@ -641,7 +672,9 @@ func commence_planche() -> void:
 ## Un nouvel objet : il l'enfile tout de suite si la place est libre.
 func trouve(o: int) -> void:
 	var c := heros.carrure
-	if not c.trouve(o):
+	if not c.trouve(o):  # Déjà acheté : il ne perd pas son cadeau.
+		butin.lache(Butin.Q.PIECE, heros.position, int(Carrure.OBJETS[o].prix) / 2)
+		message.emit("%s : tu l'as déjà. Voilà des pièces à la place." % Carrure.OBJETS[o].court)
 		return
 	if (c.tete if Carrure.est_casque(o) else c.pieds) < 0:
 		c.porte(o)
@@ -870,6 +903,9 @@ func _process(dt: float) -> void:
 	if not en_jeu or fini or heros.fige:
 		return
 	temps += dt
+	if not _magasin_dit and pieces >= 40 and armee == null:
+		_magasin_dit = true
+		message.emit("Josette vend de tout, à gauche dans le hameau.")
 	_renfort -= dt
 	if _renfort <= 0.0:
 		_renfort = 7.5

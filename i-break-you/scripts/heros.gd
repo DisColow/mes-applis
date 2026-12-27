@@ -21,6 +21,7 @@ var sprint := 0.0  ## De 0 à 1 : il ne passe pas à fond d'un coup.
 var _repos_turbo := 0.0
 var endurance := 1.0  ## De 0 à 1. Le sprint la vide ; en vol, le turbo ne coûte rien.
 var essouffle := false  ## À sec : il doit reprendre son souffle avant de resprinter.
+var tonus := 0.0  ## Jus de mollet : secondes de sprint gratuit qui restent.
 var _souffle := 0.0  ## Temps depuis la dernière foulée de sprint.
 var _depart := Vector3.ZERO
 var _decalage := Vector3.ZERO
@@ -283,7 +284,7 @@ func _cherche_abri(dt: float) -> void:
 
 
 func elan_saut() -> float:
-	return (10.0 + 0.5 * Puissance.cran(monde.niveau)) * (1.18 if carrure.pieds == Carrure.Objets.CHAUSSONS else 1.0) * carrure.detente()
+	return (10.0 + 0.5 * Puissance.cran(monde.niveau)) * carrure.objet(Carrure.Objets.CHAUSSONS) * carrure.detente()
 
 
 ## Plongeon : de 1 (petit saut) à 3 (une quinzaine de mètres de chute).
@@ -473,7 +474,8 @@ func duree_sprint() -> float:
 
 
 func _respire(dt: float, court: bool) -> void:
-	if court:
+	tonus = maxf(0.0, tonus - dt)
+	if court and tonus <= 0.0:
 		_souffle = 0.0
 		endurance = maxf(0.0, endurance - dt / duree_sprint())
 		if endurance <= 0.0:
@@ -649,7 +651,7 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 		if _appui >= 0.0:
 			_appui += dt
 			if _appui > 0.3 and _frappe < 0.0:
-				charge = minf(CHARGE_MAX, charge + dt * (2.2 if carrure.tete == Carrure.Objets.CONE else 1.1) * carrure.cadence() * competences.vaut(Competences.S.ELAN))
+				charge = minf(CHARGE_MAX, charge + dt * 1.1 * carrure.objet(Carrure.Objets.CONE) * carrure.cadence() * competences.vaut(Competences.S.ELAN))
 		else:
 			_appui += dt
 	else:
@@ -719,7 +721,7 @@ func _portee(n: int, puissante: bool, fauche := false) -> Dictionary:
 
 
 func _rayon_chute(n: int) -> float:
-	return rayon(n) * (3.2 if carrure.pieds == Carrure.Objets.BOTTES else 1.6) * (0.55 + 0.45 * plongeon())
+	return rayon(n) * 1.6 * carrure.objet(Carrure.Objets.BOTTES) * (0.55 + 0.45 * plongeon())
 
 
 ## Rayon total d'un choc au sol, ondes comprises.
@@ -850,7 +852,7 @@ func _atterrit(n: int) -> void:
 
 
 func _recharge(points: float) -> void:
-	if pouvoirs.recharge(points * (2.0 if carrure.tete == Carrure.Objets.CUVE else 1.0)):
+	if pouvoirs.recharge(points * carrure.objet(Carrure.Objets.CUVE)):
 		Jeu.son("pret", -4.0)
 
 

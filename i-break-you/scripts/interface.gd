@@ -345,10 +345,10 @@ func _teinte_ips(v: float) -> Color:
 # --- Popups --------------------------------------------------------------------
 
 ## gauche : début de la zone où le panneau se centre (0 = tout l'écran) ; sombre : opacité du fond.
-func _ouvre_popup(titre: String, contenu: Array, coul := CREME, gauche := 0.0, sombre := 0.6) -> void:
+func _ouvre_popup(titre: String, contenu: Array, coul := CREME, gauche := 0.0, sombre := 0.6, anime := true) -> void:
 	_ferme_popup(false)
 	var fond := ColorRect.new()
-	fond.color = Color(ENCRE, 0.0)
+	fond.color = Color(ENCRE, 0.0 if anime else sombre)
 	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fond.theme = _hud.theme
 	add_child(fond)
@@ -375,6 +375,8 @@ func _ouvre_popup(titre: String, contenu: Array, coul := CREME, gauche := 0.0, s
 	v.add_child(t)
 	for c: Control in contenu:
 		v.add_child(c)
+	if not anime:  # On change juste de rayon : la fenêtre reste en place.
+		return
 	await get_tree().process_frame
 	if not is_instance_valid(p):
 		return
@@ -540,15 +542,15 @@ func _popup_fiche() -> void:
 	objets.add_theme_constant_override("v_separation", 7)
 	for o in Carrure.OBJETS.size():
 		var a_lui := o in c.trouves
-		var b := _petit(Carrure.OBJETS[o].court if a_lui else "?", CREME, 199, func() -> void:
+		var b := _petit((Carrure.OBJETS[o].court + (" %d" % c.rang(o) if c.rang(o) > 1 else "")) if a_lui else "?", CREME, 199, func() -> void:
 			if a_lui:
 				c.porte(o)
 				h.habille()
-				detail.text = Carrure.OBJETS[o].effet
+				detail.text = Carrure.effet_objet(o, c.rang(o))
 				Jeu.son("clic", 0.0, 0.8)
 				maj.call()
 			else:
-				detail.text = "Pas encore trouvé. Il faut : %s" % Carrure.OBJETS[o].d_ou)
+				detail.text = "Pas encore trouvé. Il faut : %s, ou %d pièces" % [Carrure.OBJETS[o].d_ou, Carrure.OBJETS[o].prix])
 		if not a_lui:
 			b.modulate.a = 0.6
 		majs.append(func() -> void: _coche(b, c.tete == o or c.pieds == o, Color(0.6, 0.85, 0.5)))
@@ -673,7 +675,7 @@ func _dessine_pieces() -> void:
 ## Un anneau à côté du héros, seulement quand il n'est pas plein.
 func _dessine_endurance() -> void:
 	var h := monde.heros
-	_endurance_vue = move_toward(_endurance_vue, 1.0 if h.endurance < 0.995 and not h.envol.vole and not h.planche.active else 0.0, get_process_delta_time() * 4.0)
+	_endurance_vue = move_toward(_endurance_vue, 1.0 if (h.endurance < 0.995 or h.tonus > 0.0) and not h.envol.vole and not h.planche.active else 0.0, get_process_delta_time() * 4.0)
 	if _endurance_vue <= 0.0:
 		return
 	var e := Puissance.echelle(monde.niveau)
@@ -681,10 +683,10 @@ func _dessine_endurance() -> void:
 	var p := monde.camera.unproject_position(h.vue() + Vector3.UP * 2.1 * e + cote * 1.7 * e)
 	p = p.clamp(Vector2(140, 150), _hud.size - Vector2(440, 160))
 	var bat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.018)
-	var coul := Color(1.0, 0.36, 0.28).lerp(Color(1.0, 0.7, 0.3), bat) if h.essouffle or h.endurance < 0.25 else Color(0.5, 0.92, 0.35)
+	var coul := Color(1.0, 0.36, 0.28).lerp(Color(1.0, 0.7, 0.3), bat) if h.essouffle or h.endurance < 0.25 else (JAUNE if h.tonus > 0.0 else Color(0.5, 0.92, 0.35))
 	var a := _endurance_vue
 	_hud.draw_arc(p, 24, 0, TAU, 40, Color(ENCRE, 0.75 * a), 18, true)
-	_hud.draw_arc(p, 24, -PI / 2, -PI / 2 + TAU * maxf(h.endurance, 0.01), 40, Color(coul, a), 10, true)
+	_hud.draw_arc(p, 24, -PI / 2, -PI / 2 + TAU * maxf(h.tonus / Magasin.TONUS if h.tonus > 0.0 else h.endurance, 0.01), 40, Color(coul, a), 10, true)
 
 
 func _dessine_arbre() -> void:
@@ -795,7 +797,7 @@ func _popup_atelier() -> void:
 	var boutons: Array[Button] = []
 	var jauges: Array[Control] = []
 	var maj := func() -> void:
-		reste.text = "Rien à dépenser : boulons dorés et défis en donnent." if pl.points == 0 else ("1 point à dépenser" if pl.points == 1 else "%d points à dépenser" % pl.points)
+		reste.text = "Rien à dépenser : boulons et défis en donnent, le magasin aussi." if pl.points == 0 else ("1 point à dépenser" if pl.points == 1 else "%d points à dépenser" % pl.points)
 		for k in 4:
 			var plein: bool = pl.niveaux[k] >= Planche.MAX
 			boutons[k].text = "Au max" if plein else "Améliorer"
@@ -834,6 +836,169 @@ func _popup_atelier() -> void:
 	var pied := _bouton("Repartir", Color(0.4, 0.82, 0.95), _reprend)
 	pied.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_ouvre_popup("MA PLANCHE", [reste, grille, pied])
+
+
+## Le magasin : trois rayons, et on reste jusqu'à ce qu'on parte.
+func magasin() -> void:
+	if not _joue() or monde.magasin_proche() == null:
+		return
+	_relache()
+	get_tree().paused = true
+	_popup_magasin(0, Magasin.BIENVENUE.pick_random())
+
+
+func _maillage_article(rayon: int, k: int) -> Mesh:
+	if rayon == Magasin.R.EQUIPEMENT:
+		return Carrure.maillage_objet(k, "corps" if Carrure.est_casque(k) else "pied")
+	match k:
+		Magasin.E.BURGER:
+			return monde.butin.maillage(Butin.Q.BURGER)
+		Magasin.E.BOMBE:
+			return Bombes.maillage()
+		Magasin.E.JUS:
+			return Formes.new().lisse().cylindre(0.3, 0.24, 0.8, Vector3.ZERO, Color(0.45, 0.82, 0.3), Vector3.ZERO, 12) \
+				.cylindre(0.32, 0.32, 0.08, Vector3(0, 0.42, 0), Color(0.95, 0.95, 0.95), Vector3.ZERO, 12) \
+				.cylindre(0.04, 0.04, 0.5, Vector3(0.1, 0.62, 0), Color(0.95, 0.36, 0.3), Vector3(0, 0, -0.25), 6).maillage()
+	return Formes.new().lisse().cylindre(0.27, 0.27, 0.85, Vector3.ZERO, Color(0.85, 0.3, 0.35), Vector3.ZERO, 12) \
+		.cylindre(0.2, 0.24, 0.24, Vector3(0, 0.54, 0), Color(0.92, 0.92, 0.96), Vector3.ZERO, 12) \
+		.boite(Vector3(0.1, 0.5, 0.16), Vector3(0.34, 0, 0), Color(0.3, 0.26, 0.4)).maillage()
+
+
+## Les quatre pièces de la planche, au trait : moteur, ressort, accroche, turbo.
+const TRAITS_PLANCHE := [
+	[[-9, -5, 4, -5, 9, 0, 4, 5, -9, 5, -9, -5], [-4, -5, -4, 5], [1, -5, 1, 5]],
+	[[-6, 9, 6, 6, -6, 2, 6, -1, -6, -5, 6, -8]],
+	[[-8, -8, -8, 2, -4, 7, 4, 7, 8, 2, 8, -8], [-8, -4, -3, -4, -3, 1, 3, 1, 3, -4, 8, -4]],
+	[[2, -9, -5, 1, 1, 1, -2, 9, 6, -2, 0, -2, 2, -9]],
+]
+
+
+func _icone_article(rayon: int, k: int, rang: int) -> Control:
+	if rayon == Magasin.R.EQUIPEMENT and not Carrure.est_casque(k):
+		var c: Dictionary = monde.heros.automate._cotes[0]
+		var place: Transform3D = c.pied.get_child(0).global_transform.affine_inverse() * c.orteils.get_child(0).global_transform
+		return Vitrine.new(_maillage_article(rayon, k), 88, rang == 0, Carrure.maillage_objet(k, "bout"), place)
+	if rayon != Magasin.R.PLANCHE:
+		return Vitrine.new(_maillage_article(rayon, k), 88, rayon == Magasin.R.EQUIPEMENT and rang == 0)
+	var i := Control.new()
+	i.custom_minimum_size = Vector2(88, 88)
+	i.draw.connect(func() -> void:
+		var c := Vector2(44, 44)
+		i.draw_circle(c, 38, ENCRE, true, -1, true)
+		i.draw_circle(c, 33, Magasin.COULEURS[rayon], true, -1, true)
+		for l: Array in TRAITS_PLANCHE[k]:
+			var pts := PackedVector2Array()
+			for x in range(0, l.size(), 2):
+				pts.append(c + Vector2(l[x], l[x + 1]) * 1.9)
+			i.draw_polyline(pts, ENCRE, 5, true))
+	return i
+
+
+func _popup_magasin(rayon: int, mot: String, neuf := -1) -> void:
+	var haut := HBoxContainer.new()
+	haut.add_theme_constant_override("separation", 10)
+	for k in 3:
+		var b := _petit(Magasin.RAYONS[k], Color(0.92, 0.88, 0.8), 210, func() -> void:
+			Jeu.son("clic", -4.0)
+			_popup_magasin(k, mot))
+		_coche(b, k == rayon, Magasin.COULEURS[k])
+		b.add_theme_font_size_override("font_size", 24)
+		haut.add_child(b)
+	var bourse := Control.new()
+	bourse.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bourse.custom_minimum_size.y = 54
+	bourse.draw.connect(func() -> void:
+		var p := Vector2(bourse.size.x - 24, 27)
+		bourse.draw_circle(p, 22, ENCRE, true, -1, true)
+		bourse.draw_circle(p, 17, JAUNE, true, -1, true)
+		bourse.draw_circle(p, 9, Color(1.0, 0.93, 0.6), true, -1, true)
+		var t := str(monde.pieces)
+		var l := _police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+		bourse.draw_string(_police, p + Vector2(-34 - l, 12), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, ENCRE))
+	haut.add_child(bourse)
+	var grille := GridContainer.new()
+	grille.columns = 2
+	grille.custom_minimum_size.y = 366
+	grille.add_theme_constant_override("h_separation", 12)
+	grille.add_theme_constant_override("v_separation", 10)
+	for k in Magasin.combien(rayon):
+		grille.add_child(_carte_article(rayon, k, neuf == k))
+	var pied := HBoxContainer.new()
+	pied.add_theme_constant_override("separation", 14)
+	var dit := _ligne("« %s »" % mot, 23)
+	dit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dit.modulate.a = 0.75
+	pied.add_child(dit)
+	pied.add_child(_bouton("Au revoir madame", JAUNE, _reprend, 330))
+	var deja := is_instance_valid(_popup) and _popup.has_meta("magasin")
+	_ouvre_popup(monde.magasin_proche().enseigne if monde.magasin_proche() else "MAGASIN", [haut, grille, pied], CREME, 0.0, 0.6, not deja)
+	_popup.set_meta("magasin", true)
+
+
+func _carte_article(rayon: int, k: int, neuf: bool) -> PanelContainer:
+	var a := Magasin.article(monde, rayon, k)
+	var carte := PanelContainer.new()
+	carte.custom_minimum_size = Vector2(520, 115)
+	var cadre := _cadre(Magasin.COULEURS[rayon].lerp(CREME, 0.6), 18, 4)
+	cadre.set_content_margin_all(9)
+	carte.add_theme_stylebox_override("panel", cadre)
+	var l := HBoxContainer.new()
+	l.add_theme_constant_override("separation", 10)
+	carte.add_child(l)
+	l.add_child(_icone_article(rayon, k, a.rang))
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 1)
+	l.add_child(v)
+	var nom := _ligne(a.nom, 25)
+	var effet := _ligne(a.effet, 17)
+	for t: Label in [nom, effet]:
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(t)
+	if a.rangs > 0:
+		var points := Control.new()
+		points.custom_minimum_size.y = 17
+		points.draw.connect(func() -> void:
+			for i in int(a.rangs):
+				var p := Vector2(9 + i * 21, 9)
+				points.draw_circle(p, 8, ENCRE, true, -1, true)
+				points.draw_circle(p, 5, JAUNE if i < int(a.rang) else Color(0.8, 0.77, 0.72), true, -1, true))
+		v.add_child(points)
+	var cher: bool = monde.pieces < int(a.prix)
+	var b := _petit(a.bloque if a.bloque != "" else "%s\n%d pièces" % [a.verbe, a.prix], JAUNE, 136, func() -> void:
+		if Magasin.achete(monde, rayon, k):
+			Jeu.son("ting", 0.0, 0.8)
+			Jeu.son("pret", -2.0, 1.1)
+			Jeu.vibre(30)
+			_popup_magasin(rayon, Magasin.MERCIS.pick_random(), k))
+	b.custom_minimum_size.y = 74
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.disabled = a.bloque != "" or cher
+	l.add_child(b)
+	if neuf:  # Ce qu'il vient d'acheter saute de joie.
+		carte.ready.connect(func() -> void:
+			await get_tree().process_frame
+			if is_instance_valid(carte):
+				carte.pivot_offset = carte.size / 2
+				carte.create_tween().tween_property(carte, "scale", Vector2.ONE, 0.45).from(Vector2.ONE * 1.12).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT))
+	return carte
+
+
+func _boite_magasin() -> Rect2:
+	var y := lerpf(_hud.size.y + 50.0, _hud.size.y - 250.0, ease(_magasin_vu, 0.35))
+	return Rect2(_hud.size.x / 2 - 150, y, 270, 72)
+
+
+func _dessine_magasin() -> void:
+	_magasin_vu = move_toward(_magasin_vu, 1.0 if monde.magasin_proche() and _bascule < 0.5 else 0.0, get_process_delta_time() * 4.0)
+	if _magasin_vu <= 0.0:
+		return
+	var r := _boite_magasin().grow(2.5 * sin(Time.get_ticks_msec() * 0.007))
+	_hud.draw_style_box(_boite_ronde(ENCRE, 26), r)
+	_hud.draw_style_box(_boite_ronde(JAUNE, 21), Rect2(r.position + Vector2(5, 5), r.size - Vector2(10, 15)))
+	_mot(r.get_center() + Vector2(0, -3), "MAGASIN", 34, CREME, _titre_police)
 
 
 func _reprend() -> void:
@@ -1219,6 +1384,9 @@ func _input(e: InputEvent) -> void:
 		elif _arbre_vu > 0.8 and p.distance_to(_pos_arbre()) < 44:
 			Jeu.son("clic")
 			arbre()
+		elif _magasin_vu > 0.7 and _boite_magasin().grow(8).has_point(p):
+			Jeu.son("clic")
+			magasin()
 		elif _touche_carte(p):
 			pass
 		elif p.distance_to(_pos_planche()) < 58:
@@ -1319,6 +1487,9 @@ func _input(e: InputEvent) -> void:
 			KEY_Q, KEY_F:
 				if e.pressed and monde.visee.suivante(-1 if e.physical_keycode == KEY_Q else 1):
 					_bat_visee = 1.0
+			KEY_N:
+				if e.pressed:
+					magasin()
 			KEY_ESCAPE:
 				if e.pressed:
 					pause()
@@ -1445,6 +1616,7 @@ func _jauge(r: Rect2, part: float, coul: Color) -> void:
 var _boites := {}
 var _arbre_vu := 0.0
 var _pieces_vues := 0
+var _magasin_vu := 0.0
 var _pieces_bat := 0.0
 var _endurance_vue := 0.0
 
@@ -1478,6 +1650,7 @@ func _dessine() -> void:
 	# Médaillon du niveau, vie et progression.
 	_dessine_arbre()
 	_dessine_pieces()
+	_dessine_magasin()
 	_dessine_endurance()
 	_jauge(Rect2(92, 28, 250 + 7 * h.carrure.stats[Carrure.C.RESISTANCE], 22), _vie_vue, ROUGE)  # Plus il encaisse, plus elle est longue.
 	_jauge(Rect2(92, 62, 210, 13), _xp_vue, JAUNE)

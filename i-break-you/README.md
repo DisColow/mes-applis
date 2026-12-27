@@ -285,7 +285,7 @@ avancer, reculent d'un cran quand elles tirent, se balancent quand on les bouscu
 
 - **Socle sombre** : un employé de NORMA. La couleur du costume dit lequel : bleu pour le fusil, violet pour les
   roquettes, presque noir et bien plus grand pour la mitrailleuse.
-- **Socle vert** : une mamie du village. Il y en a trois. Elles saluent, commentent la casse et ne tombent jamais.
+- **Socle vert** : une mamie du village. Il y en a trois, plus une derrière chaque étal du magasin. Elles saluent, commentent la casse et ne tombent jamais.
 
 ![Une mamie du village](docs/mamie.png)
 
@@ -366,17 +366,36 @@ essoufflé et doit récupérer un tiers de son souffle avant de repartir. Les po
 
 | | D'où | Effet |
 |---|---|---|
-| **Pièces** | caisses, clôtures, voitures, murs, ennemis (8 pour un char, 40 pour le Tamanorme) | comptées en haut à droite ; elles ne servent pas encore |
+| **Pièces** | caisses, clôtures, voitures, murs, ennemis (8 pour un char, 40 pour le Tamanorme) | à dépenser au magasin ; comptées en haut à droite |
 | **Burgers** | parfois dans le décor, plus souvent sur les ennemis, toujours sur un char ; plus fréquents sous 50 de vie | rendent 20 de vie, et restent au sol s'il est en pleine forme |
 
 | Le butin | L'endurance, et l'aura rouge du sprint au rang 3 |
 |---|---|
 | ![Pièces et burgers](docs/butin.png) | ![Anneau d'endurance](docs/endurance.png) |
 
+### Le magasin
+
+Deux mamies tiennent un étal : **Josette** au hameau, à gauche de la rue, et **Ginette** à l'entrée de la ville. En
+s'approchant, un gros bouton **MAGASIN** apparaît (touche N au clavier). Rien ne renverse un étal.
+
+| L'étal | La fenêtre |
+|---|---|
+| ![L'étal de Josette](docs/magasin-etal.png) | ![Le rayon équipement](docs/magasin.png) |
+| ![Le rayon planche](docs/magasin-planche.png) | ![L'épicerie](docs/magasin-epicerie.png) |
+
+- **Équipement** : les six objets, de 30 à 150 pièces. On peut toujours les gagner avec les chatons et les défis ; un
+  cadeau déjà acheté se transforme en pièces. Un objet possédé, trouvé ou acheté, se **renforce** deux fois.
+- **Planche** : les mêmes améliorations qu'à l'atelier, pour 40, 80 puis 140 pièces. Les points des boulons et des
+  défis marchent toujours.
+- **Épicerie** : burger maison (12, toute la vie), grosse bombe (35), jus de mollet (25, une minute de sprint sans
+  fatigue) et thermos (30, tous les pouvoirs rechargés).
+
+Les compétences ne s'achètent pas : elles restent payées en points. Le mode Cataclysme commence avec 600 pièces.
+
 ### L'équipement
 
 Un casque et une paire de chaussures à la fois, visibles sur lui. Un objet trouvé est enfilé tout de suite si la
-place est libre ; sinon il attend dans la fiche. Le mode Cataclysme les donne tous.
+place est libre ; sinon il attend dans la fiche. Le tableau donne l'effet au premier rang. Le mode Cataclysme les donne tous.
 
 | Objet | Où | Effet |
 |---|---|---|
@@ -681,6 +700,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `explosions.gd` | caisses explosives, mèches et réactions en chaîne |
 | `acrobaties.gd` | compétences passives |
 | `butin.gd` | pièces et burgers |
+| `magasin.gd`, `vitrine.gd` | les étals, le catalogue et les achats, puis les objets 3D qui tournent dans la fenêtre |
 | `competences.gd`, `arbre.gd` | l'arbre de compétences : contenu et règles, puis dessin |
 | `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
 | `balayage.gd` | trait de vitesse du coup horizontal |
@@ -697,6 +717,7 @@ godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses at
 godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passives
 godot --headless --path . --fixed-fps 60 -- arbre          # arbre de compétences, sprint à travers l'acier
 godot --headless --path . --fixed-fps 60 -- butin          # endurance, pièces et burgers
+godot --headless --path . --fixed-fps 60 -- magasin        # étals et achats
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-acrobaties # leurs images
 godot --headless --path . --fixed-fps 60 -- chantier       # un robot grimpe partout et lance des bombes
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chantier  # leurs images

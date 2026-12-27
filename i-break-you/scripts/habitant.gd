@@ -5,12 +5,14 @@ extends Node3D
 const PORTEE := 18.0
 const BONJOUR := ["Bonjour mon grand !", "Mets donc un pantalon.", "Tu as mangé, au moins ?", "Vas-y, casse, je regarde."]
 const CASSE := ["Ma véranda !", "Il est assuré, lui ?", "Oh, la belle bleue !", "C'était porteur, ça.", "J'ai rien vu, continue !"]
+const MARCHANDE := ["Approche, approche !", "J'ai des palmes à ta pointure.", "Des sous, mon grand ?"]
 const TOUCHE := ["On ne tape pas les mamies !", "Même pas mal !", "J'ai connu pire en 58.", "Attention à mes poireaux !"]
 
 var monde: Monde
 var teintes := [Color("8a4fb5"), Color("19a3a3")]  ## La robe, puis le gilet.
 var culbuto := Figurine.Culbuto.new()
 var touches := 0
+var marchande := false
 var _modele := Node3D.new()
 var _bulle := Label3D.new()
 var _bulle_t := 0.0
@@ -80,7 +82,7 @@ func _process(dt: float) -> void:
 		if not _vu and monde.en_jeu and d.length() < 11.0:
 			_vu = true
 			_joie = 1.4
-			dit(BONJOUR.pick_random())
+			dit((MARCHANDE if marchande else BONJOUR).pick_random())
 	_guet -= dt
 	if _guet <= 0.0:
 		_guet = 0.4

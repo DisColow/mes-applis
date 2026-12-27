@@ -48,6 +48,10 @@ func _ready() -> void:
 		add_child(n)
 
 
+func maillage(q: int) -> Mesh:
+	return _mm[q].mesh
+
+
 func lache(q: int, ou: Vector3, combien := 1) -> void:
 	if not monde.en_jeu:
 		return

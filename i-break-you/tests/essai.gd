@@ -20,6 +20,7 @@ extends Node
 ##   captures-arbres  refait leurs images, et compte les triangles de la forêt ;
 ##   acrobaties  vérifie le double saut, le vol plané, le plongeon et la tête dure ;
 ##   butin     vérifie l'endurance, les pièces et les burgers ; captures-butin refait leurs images ;
+##   magasin   vérifie les étals, chaque achat et les effets ; captures-magasin refait leurs images ;
 ##   arbre     vérifie l'arbre de compétences : points, prix, ordre, panneau ; captures-arbre refait ses images ;
 ##   captures-acrobaties  refait leurs images ;
 ##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
@@ -122,6 +123,8 @@ func _ready() -> void:
 		"arbre": await arbre()
 		"butin": await butin()
 		"captures-butin": await captures_butin()
+		"magasin": await magasin()
+		"captures-magasin": await captures_magasin()
 		"captures-arbre": await captures_arbre()
 		"captures-turbo": await captures_turbo()
 		"mesure-vol": await mesure_vol()
@@ -2157,6 +2160,117 @@ func butin() -> void:
 	verifie(m.butin.au_sol[0].size() == Butin.MAX[0], "jamais plus de %d pièces au sol" % Butin.MAX[0])
 
 
+## Le magasin : on s'approche, on achète, et ça sert.
+func magasin() -> void:
+	var m := monde()
+	var h := m.heros
+	var c := h.carrure
+	var ui: Interface = principal.interface
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	m.en_jeu = true
+	h.fige = false
+	ui._menu.visible = false
+	ui._hud.visible = true
+	ui._touches = true
+	verifie(m.magasins.size() == 2, "deux étals")
+	for x in m.magasins:
+		for b in m.batiments:
+			if b.boite_englobante().grow(1.5).has_point(x.position + Vector3.UP):
+				verifie(false, "%s est dans un mur" % x.enseigne)
+		var devant := x.position + x.basis * Vector3(0, 0, -3.2)
+		await _pose_heros(au_sol(devant.x, devant.z), Vector3.FORWARD, 10)
+		await images(40)
+		verifie(m.magasin_proche() == x and ui._magasin_vu > 0.9, "le bouton apparaît devant %s" % x.enseigne)
+	c.points = 0
+	await _doigt(ui._boite_magasin().get_center(), true)
+	await images(30)
+	verifie(get_tree().paused and ui._popup != null, "le bouton ouvre le magasin, jeu en pause")
+	verifie(get_viewport().get_visible_rect().encloses(ui._popup.get_child(0).get_child(0).get_global_rect()), "la fenêtre tient dans l'écran")
+	verifie(not Magasin.achete(m, 0, 0), "sans pièces, rien")
+	m.pieces = 30
+	verifie(Magasin.achete(m, 0, Carrure.Objets.CASSEROLE) and m.pieces == 0 and c.tete == Carrure.Objets.CASSEROLE and h._casque.mesh != null, "la casserole est payée et portée")
+	var avant := c.protection()
+	m.pieces = 90
+	verifie(Magasin.achete(m, 0, Carrure.Objets.CASSEROLE) and Magasin.achete(m, 0, Carrure.Objets.CASSEROLE), "puis renforcée deux fois")
+	verifie(m.pieces == 0 and c.rang(Carrure.Objets.CASSEROLE) == 3 and c.protection() > avant * 1.3, "elle protège mieux")
+	m.pieces = 9999
+	verifie(not Magasin.achete(m, 0, Carrure.Objets.CASSEROLE), "pas de rang 4")
+	for k in 4:
+		for n in 3:
+			verifie(Magasin.achete(m, 1, k), "planche : %s rang %d" % [Planche.NOMS[k], n + 1])
+		verifie(not Magasin.achete(m, 1, k) and h.planche.niveaux[k] == 3 and h.planche.points == 0, "%s au maximum" % Planche.NOMS[k])
+	h.vie = 30.0
+	verifie(Magasin.achete(m, 2, Magasin.E.BURGER) and h.vie == 100.0 and not Magasin.achete(m, 2, Magasin.E.BURGER), "un burger remet d'aplomb, et on n'en vend pas à qui n'a pas faim")
+	for k in 3:
+		Magasin.achete(m, 2, Magasin.E.BOMBE)
+	verifie(m.bombes.stock == 3 and not Magasin.achete(m, 2, Magasin.E.BOMBE), "trois bombes au plus")
+	h.pouvoirs.vide(0)
+	verifie(Magasin.achete(m, 2, Magasin.E.THERMOS) and h.pouvoirs.pret(0), "le thermos recharge les pouvoirs")
+	verifie(Magasin.achete(m, 2, Magasin.E.JUS) and h.tonus == Magasin.TONUS, "jus de mollet bu")
+	for r in 3:
+		ui._popup_magasin(r, "")
+		await images(3)
+		verifie(get_viewport().get_visible_rect().encloses(ui._popup.get_child(0).get_child(0).get_global_rect()), "rayon %s : tout tient" % Magasin.RAYONS[r])
+	ui._reprend()
+	await images(20)
+	verifie(not get_tree().paused, "et le jeu reprend")
+	h.bascule_turbo()
+	for i in 600:
+		h.entree = Vector2(0, -1).rotated(i * 0.05)
+		await images(1)
+	verifie(h.endurance == 1.0 and h.turbo, "dix secondes de sprint sans fatigue")
+	h.turbo = false
+	h.entree = Vector2.ZERO
+	m.butin.au_sol = [[], []]
+	m.trouve(Carrure.Objets.CASSEROLE)
+	verifie(m.butin.au_sol[0].size() == 15, "un cadeau déjà acheté devient des pièces")
+
+
+func captures_magasin() -> void:
+	var m := monde()
+	var h := m.heros
+	var ui: Interface = principal.interface
+	ui._menu.visible = false
+	ui._hud.visible = true
+	ui._touches = true
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.active = false
+	m.en_jeu = true
+	h.fige = false
+	m.camera.menu = false
+	h.carrure.points = 0
+	var x := m.magasins[0]
+	var devant := x.position + x.basis * Vector3(-0.4, 0, -3.8)
+	place(devant.x, devant.z, Vector3.LEFT, 14)
+	m.pieces = 214
+	m._magasin_dit = true
+	h.carrure.points = 0
+	h.carrure.trouve(Carrure.Objets.CHAUSSONS)
+	h.planche.niveaux = [2, 1, 0, 3]
+	for i in 60:  # Rien ne recadre la vue pendant ce temps.
+		m.machine.active = false
+		m.visee.lache()
+		m.camera.lacet = PI / 2 - 0.45
+		await images(1)
+	await photo("magasin-etal")
+	ui.magasin()
+	await images(25)
+	await photo("magasin")
+	ui._popup_magasin(1, Magasin.MERCIS[1])
+	await images(4)
+	await photo("magasin-planche")
+	h.vie = 60.0
+	ui._popup_magasin(2, Magasin.MERCIS[2])
+	await images(4)
+	await photo("magasin-epicerie")
+
+
 func captures_butin() -> void:
 	var m := monde()
 	var h := m.heros
@@ -2494,7 +2608,7 @@ func captures_montagne() -> void:
 	await _pousse_jusque(Vector3.BACK, func() -> bool: return h.position.z > -51.4, 90)
 	_saute()
 	await _pousse_jusque(Vector3.BACK, func() -> bool: return h.grimpe.etat == Grimpe.E.CORDE, 90)
-	m.camera.lacet = PI / 2 - 0.45
+	m.camera.lacet = PI / 2 - 0.12
 	m.camera.tangage = -0.1
 	m.camera._sans_toucher = -9.0
 	for i in 400:
@@ -4078,7 +4192,7 @@ func figurines() -> void:
 	m._renfort = 999.0
 	for e: Ennemi in m.ennemis.duplicate():
 		m.retire_ennemi(e)
-	verifie(m.habitants.size() == 3, "trois mamies au village")
+	verifie(m.habitants.size() == 5, "trois mamies au village, et deux marchandes")
 	var mamie := m.habitants[0]
 	await place(mamie.position.x - 5.0, mamie.position.z, Vector3.RIGHT, 5)
 	await images(30)
@@ -4118,7 +4232,7 @@ func figurines() -> void:
 	Jeu.reglages.figurines = true
 	m.regle_figurines()
 	await images(3)
-	verifie(m.ennemis[-1]._figurine and m.habitants.size() == 3, "et remet les figurines")
+	verifie(m.ennemis[-1]._figurine and m.habitants.size() == 5, "et remet les figurines")
 	for loin: bool in [false, true]:
 		var n := Armee.maillage(true, loin).surface_get_array_len(0) / 3
 		verifie(n <= (95 if loin else 130), "un soldat de l'armée tient en %d triangles%s" % [n, " de loin" if loin else ""])
