@@ -73,7 +73,7 @@ class Piece:
 
 
 def ecrit(dossier, titre, pieces, places):
-    """Un fichier par pièce, et l'assemblage. places : OBJET -> (x, y, z) où le poser."""
+    """Un fichier par pièce, et l'assemblage. places : OBJET ou OBJET_piece -> (x, y, z) où poser."""
     d = dossier + "/project/"
     os.makedirs(d, exist_ok=True)
     for f in os.listdir(d):
@@ -87,7 +87,9 @@ def ecrit(dossier, titre, pieces, places):
     for o, (x, y, z) in places.items():
         a += f"  frame ici_{o} = place(origin: [{n(x)}, {n(y)}, {n(z)}], z: [0, 0, 1], x: [1, 0, 0])\n"
     for p in pieces:
-        a += f"  joint pose_{p.nom} = fixed(ici_{p.nom.split('_')[0]}, {p.nom}.repere, same_way: true)\n"
+        o, piece = p.nom.split("_")[:2]
+        ici = f"{o}_{piece}" if f"{o}_{piece}" in places else o
+        a += f"  joint pose_{p.nom} = fixed(ici_{ici}, {p.nom}.repere, same_way: true)\n"
     with open(d + "main.asm.txt", "w") as f:
         f.write(a + "}\n")
     print(len(pieces), "pièces")

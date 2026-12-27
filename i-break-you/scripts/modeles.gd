@@ -1,10 +1,10 @@
 class_name Modeles
 extends RefCounted
-## Les voitures, caisses, objets de rue et arbres dessinés dans 3D Builds (dossier modeles/, voir outils/).
+## Les voitures, caisses, objets de rue, arbres et équipement du héros dessinés dans 3D Builds (dossier modeles/, voir outils/).
 ## Un objet intact tient en un seul maillage, partagé par tous ses semblables. Ses pièces ne se séparent
 ## qu'une fois arrachées (voir epaves.gd).
 
-const FICHIERS := ["res://modeles/objets.glb", "res://modeles/arbres.glb", "res://modeles/engins.glb"]
+const FICHIERS := ["res://modeles/objets.glb", "res://modeles/arbres.glb", "res://modeles/engins.glb", "res://modeles/equipement.glb"]
 const TEINTES := {
 	"citadine": [Color(0.93, 0.3, 0.25), Color(0.2, 0.62, 0.85), Color(1.0, 0.78, 0.22), Color(0.5, 0.82, 0.62)],
 	"tacot": [Color(0.24, 0.62, 0.62), Color(0.85, 0.42, 0.24), Color(0.62, 0.7, 0.36)],

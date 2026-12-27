@@ -371,6 +371,12 @@ place est libre ; sinon il attend dans la fiche. Le mode Cataclysme les donne to
 | Cuve | Tamanorme démonté | les pouvoirs se rechargent deux fois plus vite |
 | Palmes | un défi de planche terminé | court 15 % plus vite |
 
+| Casserole et chaussons | Cône et palmes | Cuve et bottes |
+|---|---|---|
+| ![Casserole et chaussons](docs/equipement-corps-1.png) | ![Cône et palmes](docs/equipement-corps-2.png) | ![Cuve et bottes](docs/equipement-corps-3.png) |
+
+Les chaussures sont en deux morceaux : le bout plie avec les orteils quand il court, et le tout grossit avec ses jambes.
+
 ### L'arbre de compétences
 
 Rien ne s'apprend tout seul. Chaque niveau donne un **point de compétence**, en plus du point de muscle, à dépenser dans
@@ -684,6 +690,8 @@ godot --headless --path . --fixed-fps 60 -- planche-partout # la planche se sort
 godot --headless --path . --fixed-fps 60 -- objets         # voitures, caisses et mobilier perdent leurs pièces
 godot --headless --path . --fixed-fps 60 -- engins         # char mécanique, enclume et camionnette
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-engins    # leurs images
+godot --headless --path . --fixed-fps 60 -- equipement     # casques et chaussures sur le héros
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-equipement   # leurs images (créer /tmp/vues avant)
 godot --headless --path . --fixed-fps 60 -- arbres         # arbres cognés, déracinés, forêt
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-arbres    # leurs images
 godot --headless --path . --fixed-fps 60 -- figurines      # sauts, balancement, chute, réglage
@@ -709,6 +717,8 @@ python3 outils/dessin_arbres.py DOSSIER                             # redessine 
 python3 outils/modele_arbres.py arbres.json modeles/arbres.glb      # puis refait leur modèle
 python3 outils/dessin_engins.py DOSSIER                             # redessine char, enclume et camionnette
 python3 outils/modele_arbres.py engins.json modeles/engins.glb      # puis refait leur modèle
+python3 outils/dessin_equipement.py DOSSIER                         # redessine casques et chaussures
+python3 outils/modele_arbres.py equipement.json modeles/equipement.glb  # puis refait leur modèle
 python3 outils/dessin_tamanorme.py DOSSIER                          # redessine le Tamanorme, à exporter depuis 3D Builds
 python3 outils/modele_tamanorme.py tamanorme.json modeles/tamanorme.glb   # puis refait son modèle
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière

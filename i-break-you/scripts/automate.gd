@@ -155,11 +155,12 @@ static func _maille(m: Mesh, miroir: bool) -> ArrayMesh:
 ## L'arme, celle rangée dans le dos, le casque et les chaussures suivent les os.
 func _equipe() -> void:
 	_fixe(h._prise, _cotes[1].main, Vector3(0, -0.78, 0))
-	_fixe(h._casque, _os.tete, Vector3(0, -1.0, 0.03))
+	_fixe(h._casque, _os.tete, Vector3.ZERO)
 	_fixe(h.grimpe._dos, _os.torse, Vector3(-0.35, 0.75, 0.5))
 	h.grimpe._dos.rotation.z = 0.55
-	for k in 2:
-		_fixe(h._chausses[k], _cotes[k].pied, Vector3(0, 0.46, 0.02))
+	for k in 2:  # Sur la pièce elle-même et non sur son os, pour grossir avec le pied.
+		_fixe(h._chausses[k], _cotes[k].pied.get_child(0), Vector3.ZERO)
+		_fixe(h._chausses[k + 2], _cotes[k].orteils.get_child(0), Vector3.ZERO)
 
 
 func _fixe(n: Node3D, os: Node3D, ou: Vector3) -> void:

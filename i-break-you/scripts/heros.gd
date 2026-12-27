@@ -83,7 +83,7 @@ var _bouscule := 0.0
 
 var _modele := Node3D.new()
 var _casque := MeshInstance3D.new()
-var _chausses: Array[MeshInstance3D] = []
+var _chausses: Array[MeshInstance3D] = []  ## Gauche, droite, puis leurs bouts, qui suivent les orteils.
 var _gab := {}
 var _gonfle: Tween
 var _grosseur := 1.0
@@ -106,7 +106,7 @@ func _ready() -> void:
 	f.position.y = 0.95
 	add_child(f)
 	add_child(_modele)
-	for k in 2:
+	for k in 4:
 		_chausses.append(MeshInstance3D.new())
 	_gab = carrure.gabarit()
 	_sculpte(_gab)
@@ -195,9 +195,9 @@ func _anime(n: Node) -> Tween:
 
 func habille() -> void:
 	_casque.mesh = Carrure.maillage_objet(carrure.tete) if carrure.tete >= 0 else null
-	for c in _chausses:
-		c.mesh = Carrure.maillage_objet(carrure.pieds) if carrure.pieds >= 0 else null
-	for n: MeshInstance3D in [_casque, _chausses[0], _chausses[1]]:
+	for k in 4:
+		_chausses[k].mesh = Carrure.maillage_objet(carrure.pieds, "pied" if k < 2 else "bout") if carrure.pieds >= 0 else null
+	for n: MeshInstance3D in [_casque] + _chausses:
 		if n.mesh:
 			_anime(n).tween_property(n, "scale", Vector3.ONE, 0.4).from(Vector3.ONE * 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
