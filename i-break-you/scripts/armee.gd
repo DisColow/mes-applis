@@ -16,7 +16,7 @@ const NOMS := ["COMPTABILITÉ", "RESSOURCES HUMAINES", "SERVICE JURIDIQUE", "LES
 	"ACHATS", "COMMUNICATION", "LA CANTINE", "INFORMATIQUE", "ARCHIVES", "NORMES ET NORMES", "MARKETING", "PARKING", "LA PHOTOCOPIEUSE",
 	"DIRECTION ADJOINTE", "SOUS-DIRECTION", "SÉMINAIRES", "MACHINE À CAFÉ", "FORMULAIRES 12-B", "INTÉRIMAIRES", "BADGES", "PLANNING",
 	"SURSIS", "AUDIT", "PLANTES VERTES", "SÉCURITÉ", "TROMBONES", "RÉUNIONS", "PAUSE DÉJEUNER"]
-const CRIS := ["C'est pas dans ma fiche de poste !", "On était deux mille !", "Je télétravaille demain !", "Repli ! REPLI !", "Qui a signé ça ?!", "Il est TOUT SEUL ?"]
+const CRIS := ["Repli. REPLI. Bzzt.", "Stock de soldats : en baisse.", "Retour à la boîte !", "Qui a remonté ça ?!", "Il est TOUT SEUL ?", "Notice introuvable !"]
 
 var monde: Monde
 var regiments: Array[Regiment] = []
@@ -59,12 +59,13 @@ static func maillage(figurine := false, loin := false) -> ArrayMesh:
 		var f := Figurine.ajoute(Formes.new(), "recrue")
 		if not loin:
 			Figurine.ajoute(f, "recrue_visage")
+			f.boite(Vector3(0.05, 0.05, 0.3), Vector3(0, 0.9, 0.3), Color(0.95, 0.75, 0.25)).boite(Vector3(0.36, 0.2, 0.05), Vector3(0, 0.9, 0.46), Color(0.95, 0.75, 0.25))  # Sa clé.
 		return f.boite(Vector3(0.1, 0.13, 1.0), Vector3(0.38, 0.95, -0.4), Color(0.14, 0.15, 0.18)).maillage()
 	var tenue := Color(0.3, 0.36, 0.76)
 	return Formes.new() \
 		.boite(Vector3(0.62, 0.66, 0.4), Vector3(0, 0.95, 0), tenue) \
 		.boite(Vector3(0.12, 0.36, 0.04), Vector3(0, 0.98, -0.22), Color(0.85, 0.15, 0.2)) \
-		.boite(Vector3(0.4, 0.38, 0.4), Vector3(0, 1.48, 0), Color(0.95, 0.78, 0.64)) \
+		.boite(Vector3(0.4, 0.38, 0.4), Vector3(0, 1.48, 0), Figurine.FER_BLANC.f7c89a) \
 		.boite(Vector3(0.54, 0.2, 0.56), Vector3(0, 1.72, 0), Color(1.0, 0.56, 0.12)) \
 		.boite(Vector3(0.1, 0.13, 1.0), Vector3(0.26, 1.05, -0.5), Color(0.14, 0.15, 0.18)) \
 		.boite(Vector3(0.22, 0.62, 0.28), Vector3(0.17, 0.31, 0), Color(0.25, 0.25, 0.55)) \
@@ -215,6 +216,8 @@ func frappe(centre: Vector3, rayon: float, impulsion: Vector3, compte := true) -
 			_envole(p, impulsion * _rng.randf_range(0.7, 1.3) + dehors * _rng.randf_range(3, 9) + Vector3.UP * (7.0 + impulsion.length() * _rng.randf_range(0.3, 0.75)))
 		if r.etat != Etat.FUITE and r.n < r.depart * 0.3:
 			_fuit(r)
+	if touches > 0:
+		Rouages.eclate(monde, centre + Vector3.UP, impulsion, mini(4 + touches / 2, 16))
 	if touches > 0 and compte:
 		if _coup_t <= 0.0:
 			_coup = 0

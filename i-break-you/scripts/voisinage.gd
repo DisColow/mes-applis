@@ -28,6 +28,8 @@ var ardoise := 0  ## Réparations qu'il n'a pas pu payer : ses prochaines pièce
 var payees := 0  ## Pièces données pour les réparations depuis le début de la partie.
 var _drapeaux: Array[Dictionary] = []
 var _pardon := {}  ## Bâtiment -> blocs encore pardonnés.
+var _tissu: ArrayMesh
+var _coeur: ArrayMesh
 var _reste := 0.0  ## Fraction de pièce pas encore réclamée.
 var _note := 0  ## Ce qui s'affichera d'un coup, une fois la casse finie.
 var _note_t := 0.0
@@ -39,31 +41,39 @@ var _t := 0.0
 
 func _ready() -> void:
 	monde.casse.bloc_perdu.connect(_sur_perte)
-	var tissu := Formes.new().boite(Vector3(1.7, 1.1, 0.07), Vector3(0.95, 0, 0), Color.WHITE).maillage()
-	var coeur := Formes.new()
-	for s: float in [-1.0, 1.0]:
-		coeur.boule(Vector3(0.21, 0.21, 0.1), Vector3(0.95 + 0.15 * s, 0.13, 0), Color(1.0, 0.97, 0.9), 10, 6)
-		coeur.boite(Vector3(0.36, 0.36, 0.14), Vector3(0.95, -0.06, 0), Color(1.0, 0.97, 0.9), Vector3(0, 0, PI / 4))
 	for b in monde.batiments:
-		if b.camp != Casse.Camp.VILLAGE:
-			continue
-		var n := Node3D.new()
-		n.position = b.position + Vector3(0, b.taille.y * Batiment.T - 0.3, (b.taille.z * 0.5 - 0.5) * Batiment.T)
-		add_child(n)
-		n.add_child(Formes.new().cylindre(0.07, 0.07, 3.0, Vector3(0, 1.5, 0), Color(0.5, 0.33, 0.2), Vector3.ZERO, 6) \
-			.boule(Vector3.ONE * 0.14, Vector3(0, 3.05, 0), Color(1.0, 0.82, 0.3), 8, 5).noeud())
-		var pivot := Node3D.new()
-		pivot.position.y = 2.35
-		n.add_child(pivot)
-		var toile := MeshInstance3D.new()
-		toile.mesh = tissu
-		var teinte := StandardMaterial3D.new()
-		teinte.albedo_color = VERT
-		teinte.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		toile.material_override = teinte
-		pivot.add_child(toile)
-		pivot.add_child(coeur.noeud())
-		_drapeaux.append({"batiment": b, "noeud": n, "pivot": pivot, "teinte": teinte, "peur": 0.0, "tombe": false})
+		if b.camp == Casse.Camp.VILLAGE:
+			plante(b)
+
+
+## Le drapeau vert d'une maison habitée, sur son toit.
+func plante(b: Batiment) -> void:
+	if _tissu == null:
+		_tissu = Formes.new().boite(Vector3(1.7, 1.1, 0.07), Vector3(0.95, 0, 0), Color.WHITE).maillage()
+		var coeur := Formes.new()
+		for s: float in [-1.0, 1.0]:
+			coeur.boule(Vector3(0.21, 0.21, 0.1), Vector3(0.95 + 0.15 * s, 0.13, 0), Color(1.0, 0.97, 0.9), 10, 6)
+			coeur.boite(Vector3(0.36, 0.36, 0.14), Vector3(0.95, -0.06, 0), Color(1.0, 0.97, 0.9), Vector3(0, 0, PI / 4))
+		_coeur = coeur.maillage()
+	var n := Node3D.new()
+	n.position = b.position + Vector3(0, b.taille.y * Batiment.T - 0.3, (b.taille.z * 0.5 - 0.5) * Batiment.T)
+	add_child(n)
+	n.add_child(Formes.new().cylindre(0.07, 0.07, 3.0, Vector3(0, 1.5, 0), Color(0.5, 0.33, 0.2), Vector3.ZERO, 6) \
+		.boule(Vector3.ONE * 0.14, Vector3(0, 3.05, 0), Color(1.0, 0.82, 0.3), 8, 5).noeud())
+	var pivot := Node3D.new()
+	pivot.position.y = 2.35
+	n.add_child(pivot)
+	var toile := MeshInstance3D.new()
+	toile.mesh = _tissu
+	var teinte := StandardMaterial3D.new()
+	teinte.albedo_color = VERT
+	teinte.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	toile.material_override = teinte
+	pivot.add_child(toile)
+	var c := MeshInstance3D.new()
+	c.mesh = _coeur
+	pivot.add_child(c)
+	_drapeaux.append({"batiment": b, "noeud": n, "pivot": pivot, "teinte": teinte, "peur": 0.0, "tombe": false})
 
 
 ## Un chaton attend là-haut : ils ne comptent pas ce qu'il faut casser pour le faire descendre.

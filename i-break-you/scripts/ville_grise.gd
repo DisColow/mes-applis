@@ -55,7 +55,7 @@ func _exit_tree() -> void:
 	for m in [Formes.materiau(), Formes.materiau_sans_trait(), Formes.materiau_sol(), Organes.matiere(), Batiment.verre()]:
 		m.set_shader_parameter("ombre", null)
 		m.set_shader_parameter("ombre_basse", null)
-	for n: Node in [plaine, montagne, livraisons, passages] + herbes:
+	for n: Node in [plaine, montagne, livraisons, passages, camps] + herbes:
 		if is_instance_valid(n) and not n.is_inside_tree():
 			n.queue_free()
 

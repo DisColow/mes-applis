@@ -4782,7 +4782,7 @@ func figurines() -> void:
 	verifie(m.ennemis[-1]._figurine and m.habitants.size() == 7, "et remet les figurines")
 	for loin: bool in [false, true]:
 		var n := Armee.maillage(true, loin).surface_get_array_len(0) / 3
-		verifie(n <= (95 if loin else 130), "un soldat de l'armée tient en %d triangles%s" % [n, " de loin" if loin else ""])
+		verifie(n <= (95 if loin else 155), "un soldat de l'armée tient en %d triangles%s" % [n, " de loin" if loin else ""])
 
 
 func captures_figurines() -> void:

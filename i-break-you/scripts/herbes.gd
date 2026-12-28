@@ -15,6 +15,7 @@ var serree := false  ## Le gazon : le réglage « Herbe épaisse » l'enlève.
 var _forme: ArrayMesh
 var _posees: Array[Vector2i] = []  ## Case du monde affichée à chaque place de la grille.
 var _interdites := {}  ## Cases où passe une route ou un mur.
+var _zones := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 var _centre := Vector2i(99999, 0)
 
 
@@ -72,6 +73,7 @@ func _ready() -> void:
 	m.set_shader_parameter("portee", case * (cote / 2 - 1))
 	m.set_shader_parameter("haut", haut)
 	m.set_shader_parameter("taches", Formes.taches())
+	m.set_shader_parameter("camps", _zones)
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-600, -60, -600), Vector3(1200, 160, 1200))  # Toujours autour du héros, donc toujours à dessiner.
@@ -113,6 +115,12 @@ func _process(_dt: float) -> void:
 			if _posees[k] != v:
 				_posees[k] = v
 				multimesh.set_instance_transform(k, _place(v, k))
+
+
+func teinte_camps(zones: PackedVector4Array) -> void:
+	_zones = zones
+	if material_override:
+		(material_override as ShaderMaterial).set_shader_parameter("camps", zones)
 
 
 ## Le sol vient de s'ouvrir : ce qui poussait là disparaît.

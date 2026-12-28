@@ -45,6 +45,7 @@ var pieces := 0
 var magasins: Array[Magasin] = []
 var livraisons := Livraisons.new()
 var passages := Passages.new()
+var camps := Camps.new()
 var _magasin_dit := false
 var structures: Array[Structure] = []
 var prises := Prises.new()
@@ -127,6 +128,7 @@ func _montagnes() -> void:
 
 
 func _ambiance() -> void:
+	Formes.materiau_sol().set_shader_parameter("camps", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
 	Formes.materiau_sol().set_shader_parameter("fadeur", 0.0)  # Partagé : la ville grise a pu le changer.
 	var env := ambiance
 	var ciel := Sky.new()
@@ -386,7 +388,7 @@ func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) ->
 	destruction.retire_gravats(pos, rayon)
 	for b in batiments:
 		if b.restants > 0 and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, b.position.y + 1.0, pos.z)):
-			b.mine(func(x: float, z: float) -> bool: return sol.trou(x, z) > 0.8)
+			b.mine(func(x: float, z: float) -> bool: return (sol.trou(x, z) if x < Plaine.X0 else plaine.trou(x, z)) > 0.8)
 	for o: Objet in objets.duplicate():
 		if not o._parti and (sol.trou(o.position.x, o.position.z) > 0.6 if o.position.x < Plaine.X0 else plaine.trou(o.position.x, o.position.z) > 0.6):
 			o.encaisse(999.0, dir * 8.0 + Vector3.UP * 6.0, self)
@@ -482,6 +484,8 @@ func _construit() -> void:
 	_objet("agglo", -8.4, -95.0, 0.4).ecris("Ici, on range les gens", "NORMA")
 	_pose_explosifs()
 	_peuple_plaine()
+	camps.monde = self
+	add_child(camps)
 	_pose_chantier()
 	sol.construit()
 	for h in herbes:
@@ -650,6 +654,7 @@ func _installe_habitants() -> void:
 		n.position = Vector3(x[0].x, 0, x[0].y)
 		add_child(n)
 		habitants.append(n)
+	camps.rappelle_habitants()
 
 
 ## Le réglage « Figurines » s'applique tout de suite, pour comparer.
@@ -723,6 +728,7 @@ func commence_mission() -> void:
 
 ## Toute l'armée de NORMA, dans la plaine, contre un seul héros au sommet de sa forme.
 func commence_armee() -> void:
+	camps.range_tout()
 	for e: Ennemi in ennemis.duplicate():
 		retire_ennemi(e)
 	heros.position = Vector3(200, plaine.hauteur(200, -44) + 0.2, -44)
@@ -740,7 +746,7 @@ func commence_armee() -> void:
 		var a := (k - 3.5) * 0.5
 		_objet(["barriere", "sacs", "benne"][k % 3], 200 + sin(a) * 15.0, -44.0 - cos(a) * 15.0, a)
 	commence(Puissance.MAX)
-	defi_annonce.emit("L'ARMÉE DE NORMA", "%d employés contre un slip" % armee.total)
+	defi_annonce.emit("L'ARMÉE DE NORMA", "%d automates contre un slip" % armee.total)
 
 
 ## Commence sur la planche, à l'entrée de la plaine.

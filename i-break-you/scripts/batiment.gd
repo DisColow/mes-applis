@@ -558,6 +558,14 @@ func _abat(vers: Vector3) -> void:
 	monde.abat(self, haut, vers, global_position + charniere, bord == -INF)
 
 
+## Ce qui tient encore prend de belles couleurs : la vague vient de passer.
+func repeint() -> void:
+	for i in cases.size():
+		if vivants[i]:
+			couleurs[i] = Color.from_hsv(fposmod(cases[i].y * 0.09 + (cases[i].x + cases[i].z) * 0.03, 1.0), 0.55, 1.0)
+			_multi[genres[i]].set_instance_color(_place[i], couleurs[i])
+
+
 func _retire(i: int, solide := true) -> void:
 	vivants[i] = 0
 	restants -= 1
