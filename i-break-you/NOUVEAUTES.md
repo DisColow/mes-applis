@@ -1,3 +1,5 @@
+**Les livraisons fragiles.** À l'entrée de la Grande Plaine, la poule de Josette tient un comptoir : approche-toi et touche **LIVRER**. Ibrek part en planche avec la cargaison en équilibre sur la tête, et elle penche à chaque coup de gaz, de frein ou de volant. Trois livraisons : les **œufs** pour Huguette au cœur de la forêt, la **pièce montée** au milieu des Quenottes, et un **cadeau pour NORMA** qui fait tic tac. Le pourboire dépend de ce qui arrive entier, du temps, et de ce que tu casses en route.
+
 **Des ennemis plus dangereux.** Balles, roquettes, obus et Tamanorme font bien plus mal, à tous les niveaux. Monter de niveau ne protège plus : il faut de la Résistance, un abri, une roulade ou un burger. Les bords de l'écran rougissent à chaque coup reçu.
 
 **Le magasin.** Josette tient un étal au hameau, Ginette un autre à l'entrée de la ville. Approche-toi et touche **MAGASIN**. On y achète l'équipement, qui se **renforce** aussi deux fois, les améliorations de la planche, et de quoi tenir : burger, bombe, jus de mollet, thermos. Le mode Cataclysme commence avec 600 pièces pour essayer.

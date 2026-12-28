@@ -189,6 +189,7 @@ func descend() -> void:
 	h.velocity = v + Vector3.UP * 6.0
 	if h.monde.plaine.defi:
 		h.monde.plaine.arrete()
+	h.monde.livraisons.abandonne()
 
 
 ## Un pas de conduite. Remplace toute la marche tant que la planche est active.
@@ -225,6 +226,7 @@ func pilote(dt: float, libre: bool) -> void:
 		h.position.y = fond + VOL
 		h.velocity.y = maxf(h.velocity.y, 0.0)
 	m.plaine.suit_defis(depart, h.position, dt)
+	m.livraisons.suit(dt)
 	_ambiance_sonore()
 
 
@@ -402,6 +404,8 @@ func _murs(avant: Vector3) -> void:
 			casse = m.blocs_casses
 			m.frappe_zone(c.get_position(), Puissance.rayon(niv) * 1.1, h.degats(niv) * 1.6, avant * 0.9)
 			casse = m.blocs_casses - casse
+			if casse > 0:
+				m.livraisons.casse()
 		if casse > 6 and Puissance.cran(niv) >= 6.0:  # Il est passé au travers.
 			h.velocity = avant * 0.85
 		else:
@@ -432,6 +436,7 @@ func _obstacles(m: Monde) -> void:
 			continue
 		if Vector2(d.x, d.z).length() < o.rayon + 0.6:
 			o.encaisse(99.0, v * 0.8 + Vector3.UP * 3.0, m)
+			m.livraisons.casse()
 			h.velocity *= o.frein
 			turbo = minf(1.0, turbo + 0.05)
 			if o.frein < 0.75:
@@ -447,6 +452,7 @@ func _obstacles(m: Monde) -> void:
 			var d := Vector2(arbre.p.x - h.position.x, arbre.p.z - h.position.z).length()
 			if d < 0.95:
 				m.plaine.deracine(k, v * 0.7 + Vector3.UP * 4.0)
+				m.livraisons.casse()
 				h.velocity.x *= 0.4
 				h.velocity.z *= 0.4
 				_bosse(allure)

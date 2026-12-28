@@ -475,7 +475,7 @@ func _quenottes() -> void:
 		for d in route_boucle:
 			if d.distance_to(p) < 12.0:
 				libre = false
-		if not libre:
+		if not libre or not _hors_livraisons(p, r + 1.9):
 			continue
 		var pos := Vector3(p.x, hauteur(p.x, p.y) + h * 0.5 - 0.8, p.y)
 		var rot := Vector3(_rng.randf_range(-0.12, 0.12), _rng.randf() * TAU, _rng.randf_range(-0.12, 0.12))
@@ -500,6 +500,17 @@ func _loin(p: Vector2, pts: PackedVector2Array, d: float) -> bool:
 	return true
 
 
+## Les tracés des livraisons, avec un peu de place autour des arrivées.
+func _hors_livraisons(p: Vector2, marge: float) -> bool:
+	for t in Livraisons.traces():
+		if not _loin(p, t, marge):
+			return false
+	for c: Dictionary in Livraisons.CATALOGUE:
+		if p.distance_to(c.chez) < 9.5 or p.distance_to(c.route[-1]) < 6.5:
+			return false
+	return p.distance_to(Livraisons.COMPTOIR) > 7.0
+
+
 func _foret() -> void:
 	var places: Array[Vector2] = []
 	var pas := 5.6
@@ -507,11 +518,11 @@ func _foret() -> void:
 	for i in range(-n, n + 1):
 		for j in range(-n, n + 1):
 			var p := BOIS + Vector2(i, j) * pas + Vector2(_rng.randf_range(-1.6, 1.6), _rng.randf_range(-1.6, 1.6))
-			if p.distance_to(BOIS) < BOIS_R and _loin(p, sentier, 2.7) and _loin(p, route_boucle, 9.0):
+			if p.distance_to(BOIS) < BOIS_R and _loin(p, sentier, 2.7) and _loin(p, route_boucle, 9.0) and _hors_livraisons(p, 3.4):
 				places.append(p)
 	for k in 90:  # Quelques arbres isolés, loin des lignes de conduite.
 		var p := Vector2(_rng.randf_range(X0 + 48, X1 - 30), _rng.randf_range(Z1 + 30, Z0 - 28))
-		if p.distance_to(BOIS) > BOIS_R + 8 and p.distance_to(QUENOTTES) > 46 and _loin(p, route_boucle, 12.0) and _loin(p, _acces(), 10.0) and _libre(p):
+		if p.distance_to(BOIS) > BOIS_R + 8 and p.distance_to(QUENOTTES) > 46 and _loin(p, route_boucle, 12.0) and _loin(p, _acces(), 10.0) and _libre(p) and _hors_livraisons(p, 4.0):
 			places.append(p)
 	var par_lot: Array = []
 	for k in 10:
@@ -706,6 +717,8 @@ func _franchit(d: Defi, k: int, avant: Vector3, apres: Vector3) -> bool:
 ## Appelé par la planche à chaque pas, avec le trajet qu'elle vient de faire.
 func suit_defis(avant: Vector3, apres: Vector3, dt: float) -> void:
 	if defi == null:
+		if monde.livraisons.active >= 0:
+			return
 		for d in defis:
 			if _franchit(d, 0, avant, apres):
 				_demarre(d)
