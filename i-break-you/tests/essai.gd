@@ -5369,6 +5369,24 @@ func ville() -> void:
 			bas = minf(bas, h.position.y)
 			haut = maxf(haut, h.position.y)
 		verifie(bas < a.y + 1.0 and haut > e.y - 0.8, "l'ascenseur de l'étage %d fait l'aller-retour (%.1f à %.1f)" % [e.num, bas, haut])
+	# Personne ne se fait enfoncer dans le sol par l'ascenseur qui redescend.
+	var cage: Dictionary = v.etages[0].ascenseurs[0]
+	for quoi in 2:  # Un garde, puis le héros.
+		while cage.corps.position.y < v.etages[0].y - 0.1:
+			await images(1)
+		var dessous := Vector3(cage.corps.position.x + 0.4, cage.bas + 0.1, cage.corps.position.z)
+		if quoi == 0:
+			_met(dessous + Vector3(0, 0, 60), Vector3.FORWARD)
+			v.ajoute_ennemi(dessous, Ennemi.Type.FUSIL)
+		else:
+			_met(dessous, Vector3.FORWARD)
+		var qui: Node3D = v.ennemis.back() if quoi == 0 else h
+		var plus_bas := INF
+		while cage.corps.position.y > cage.bas + 0.3:
+			await images(1)
+			plus_bas = minf(plus_bas, qui.position.y)
+		verifie(plus_bas > cage.bas - 0.2, "l'ascenseur pousse %s de côté sans l'enfoncer (%.2f)" % ["le garde" if quoi == 0 else "le héros", plus_bas - cage.bas])
+	_vire_ennemis()
 	# Les couleurs se ramassent toutes, et sont bien posées sur quelque chose.
 	for l: Dictionary in v.bombes.places + (v.bombes as Couleurs).rouleaux:
 		_met(l.pos + Vector3(1.0, 0.2, 0), Vector3.LEFT)

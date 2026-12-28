@@ -16,16 +16,16 @@ print(*struct.unpack(">II", d[16:24]))
 PY
 )
 echo "écran : ${L}x${H}"
-# Repère 720 points de haut ; « Première mission » est vers (245, 330), « Planche volante » vers (245, 411) et « Mesurer mon téléphone » vers (590, 574).
+# Repère 720 points de haut ; « Première mission » est vers (245, 288), « Planche volante » vers (245, 370) et « Banc d'essai » vers (590, 616).
 pt() { echo $((($1) * H / 720)); }
-adb shell input tap "$(pt 245)" "$(pt 330)"
+adb shell input tap "$(pt 245)" "$(pt 288)"
 sleep 12
-# Première partie : la scène d'intro s'ouvre. On lit trois répliques, puis « Passer ».
+# Première partie : la cinématique d'ouverture, puis les dialogues.
 adb exec-out screencap -p > emulateur/dialogue.png
 for _ in 1 2 3 4; do adb shell input tap $((L / 2)) "$(pt 300)"; sleep 1; done
 sleep 3
 adb exec-out screencap -p > emulateur/dialogue-suite.png
-# Deux scènes à passer : l'intro, puis le début de la mission.
+# « Passer », pour la cinématique puis pour le dialogue.
 adb shell input tap $((L - $(pt 93))) "$(pt 51)"
 sleep 5
 adb exec-out screencap -p > emulateur/mission.png
@@ -40,7 +40,7 @@ adb exec-out screencap -p > emulateur/coup.png
 adb shell am force-stop "$P"
 adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1
 sleep 25
-adb shell input tap "$(pt 245)" "$(pt 411)"
+adb shell input tap "$(pt 245)" "$(pt 370)"
 sleep 10
 adb shell input swipe $((L - $(pt 140))) "$(pt 585)" $((L - $(pt 140))) "$(pt 580)" 6000
 adb exec-out screencap -p > emulateur/planche.png
@@ -48,7 +48,7 @@ adb exec-out screencap -p > emulateur/planche.png
 adb shell am force-stop "$P"
 adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1
 sleep 25
-adb shell input tap "$(pt 590)" "$(pt 574)"
+adb shell input tap "$(pt 590)" "$(pt 616)"
 sleep 4
 adb shell input tap $((L / 2)) "$(pt 440)"
 sleep 15

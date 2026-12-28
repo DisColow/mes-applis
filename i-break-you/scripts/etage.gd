@@ -353,7 +353,22 @@ func _physics_process(dt: float) -> void:
 	for a in ascenseurs:
 		var u := fposmod(ville.horloge / CYCLE + num * 0.3 + a.phase, 1.0)
 		var k := smoothstep(0.14, 0.5, u) - smoothstep(0.64, 1.0, u)
+		var avant: float = a.corps.position.y
 		a.corps.position.y = lerpf(a.bas + 0.25, y, k)
+		if a.corps.position.y < avant:
+			_degage(a.corps.global_position, dt)
+
+
+## L'ascenseur descend : qui traîne dessous est poussé sur le côté, sinon il l'enfonce dans le sol.
+func _degage(c: Vector3, dt: float) -> void:
+	for o: Node3D in ville.ennemis + [ville.heros]:
+		var d := o.position - c
+		if absf(d.x) > 3.5 or absf(d.z) > 3.5 or d.y > -0.5 or d.y < -4.0:
+			continue
+		if absf(d.x) > absf(d.z):
+			o.position.x += (1.0 if d.x > 0.0 else -1.0) * 12.0 * dt
+		else:
+			o.position.z += (1.0 if d.z > 0.0 else -1.0) * 12.0 * dt
 
 
 ## Avant de céder : poussière qui tombe du plafond, craquements, et zone rouge dessous.
