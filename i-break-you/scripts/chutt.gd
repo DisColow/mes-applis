@@ -366,6 +366,17 @@ func _joue(nom: String, suite: Callable) -> void:
 		suite.call())
 
 
+## Ce que le carnet de quêtes affiche ici.
+func grande_quete() -> Dictionary:
+	return {"nom": "Chutt : le Dormeur", "resume": "Un village où l'on chuchote, de peur de réveiller ce qui dort sur la butte.", "etapes": [
+		["Casse les quatre cornets, sans bruit", etape > E.CORNETS],
+		["Fais tomber les deux centraux d'écoute", etape > E.CENTRAUX],
+		["Va voir l'horloge", etape > E.HORLOGE],
+		["Monte voir le Dormeur", etape > E.BUTTE],
+		["Rends l'Oreille sourde, et casse-la", etape > E.OREILLE],
+		["Casse le portrait de Norma", _portrait_tombe]]}
+
+
 func _passe(e: E) -> void:
 	etape = e
 	_temps = 0.0

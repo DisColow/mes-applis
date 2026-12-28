@@ -1,3 +1,5 @@
+**Chutt, le village qui chuchote.** Un nouveau bouton du menu mène au premier des villages coupés du monde. Tout le monde y murmure, de peur de réveiller le Dormeur, sur la butte. Il faut casser les installations de NORMA **sans bruit**, la masse emballée dans un oreiller, ou bien fort, mais pendant que la **cloche** sonne. Trop de bruit, et la couleur d'une maison est mangée. À la fin, tout s'inverse : plus tu fais de vacarme, mieux c'est, et le **rouge** revient au village.
+
 **Les niveaux montent bien plus lentement.** Raser toute la carte mène vers le niveau 30, plus au niveau 60. La première mission se termine vers le niveau 14.
 
 **Choisis ton départ en jeu libre** : niveau 1, 12, 23, 34, 47 ou 52, pour essayer les armes et les pouvoirs de la suite sans attendre.

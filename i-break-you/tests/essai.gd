@@ -5969,6 +5969,7 @@ func chutt_partie() -> void:
 	v.village_sauve.connect(func() -> void: fini[0] = true)
 	await _lis()
 	await images(700)
+	verifie(v.grande_quete().etapes.all(func(e: Array) -> bool: return e[1]), "le carnet coche toutes les étapes")
 	verifie(fini[0] and v.libre and Jeu.cles.has(VillageChutt.CLE), "le village est libre, et le jeu s'en souvient")
 	var rouge := 0
 	for i: int in v._toits[v.maisons[0]]:
@@ -6036,7 +6037,7 @@ func captures_chutt() -> void:
 	v._attend = false
 	v._passe(VillageChutt.E.OREILLE)
 	await images(230)
-	_met(au_sol(2.5, -92), Vector3.FORWARD)
+	_met(au_sol(-1.5, -90), Vector3(0.12, 0, -1).normalized())
 	v.camera.tangage = 0.12
 	v.bruit = 64.0
 	v.oreille._attaque = 1.0
