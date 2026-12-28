@@ -1,3 +1,7 @@
+**Un écran d'équipement.** Touche le nom de ton arme, sous la barre de vie. Armes, casques, chaussures : touche un objet et Ibrek l'essaie devant toi. En dessous, ce que ça change en vrais chiffres, en vert s'il y gagne, en rouge s'il y perd. Rien n'est enfilé avant le bouton jaune.
+
+Un point rouge signale un objet trouvé et pas encore regardé. Ce qui te manque est cadenassé, avec la façon de l'obtenir. Fais glisser ton doigt sur le décor pour faire tourner Ibrek.
+
 **Les niveaux montent bien plus lentement.** Raser toute la carte mène vers le niveau 30, plus au niveau 60. La première mission se termine vers le niveau 14.
 
 **Des points de reprise** : passe à côté d'un lit de camp pour l'allumer. Quand Ibrek n'a plus de vie, il s'y réveille, sans rien perdre. À Morneville, chaque étage atteint en est un.

@@ -11,6 +11,8 @@ const SPRINT := 1.75  ## Fois plus vite au sol.
 const NORMA := 1.6  ## Dégâts de tous les ennemis, d'un seul bouton.
 const SOUFFLE := 6.0  ## Secondes de sprint, au départ.
 const ELAN_PIQUE := 0.13  ## Il se ramasse en l'air avant de plonger : sans ça, le geste ne se voit pas.
+const GRAVITE_SAUT := 24.0
+const COUP := 0.34  ## Durée d'un coup ordinaire.
 const ROULADE := 0.55  ## Durée, en secondes.
 const ROULADE_ABRI := 0.42  ## Pendant ce temps-là, rien ne le touche ; la fin de la roulade est vulnérable.
 const ROULADE_REPOS := 1.5
@@ -65,6 +67,7 @@ var _plante_duree := 0.75
 var _au_sol := true
 var _sans_coup := 99.0
 var _arme_actuelle := -1
+var _arme_vue := -1  ## Celle qu'on voit dans sa main : la même, sauf pendant un essayage.
 var rouleau_coups := 0  ## Coups restants du rouleau jetable de la ville grise.
 var _arme_avant := 0
 var protege := false  ## Pendant qu'on regarde un étage tomber : rien ne lui arrive.
@@ -212,9 +215,16 @@ func equipe(a: Puissance.Arme) -> void:
 	if a == _arme_actuelle:
 		return
 	_arme_actuelle = a
+	_montre_arme(a)
+
+
+func _montre_arme(a: int) -> void:
+	if a == _arme_vue:
+		return
+	_arme_vue = a
 	for x in _prise.get_children():
 		x.queue_free()
-	if a != Puissance.Arme.POINGS:
+	if a >= 0 and a != Puissance.Arme.POINGS:
 		var m := MeshInstance3D.new()
 		m.mesh = maillage_arme(a)
 		_prise.add_child(m)
@@ -229,12 +239,25 @@ func _anime(n: Node) -> Tween:
 	return tw
 
 
+## Met sur lui ce qu'il porte vraiment.
 func habille() -> void:
-	_casque.mesh = Carrure.maillage_objet(carrure.tete) if carrure.tete >= 0 else null
+	essaie(_arme_actuelle, carrure.tete, carrure.pieds)
+
+
+## Montre une tenue sans la lui donner : seul ce qui change bouge.
+func essaie(arme: int, tete: int, pieds: int) -> void:
+	_montre_arme(arme)
+	var avant: Array[Mesh] = [_casque.mesh]
+	for n in _chausses:
+		avant.append(n.mesh)
+	_casque.mesh = Carrure.maillage_objet(tete) if tete >= 0 else null
 	for k in 4:
-		_chausses[k].mesh = Carrure.maillage_objet(carrure.pieds, "pied" if k < 2 else "bout") if carrure.pieds >= 0 else null
-	for n: MeshInstance3D in [_casque] + _chausses:
-		if n.mesh:
+		_chausses[k].mesh = Carrure.maillage_objet(pieds, "pied" if k < 2 else "bout") if pieds >= 0 else null
+	var tout: Array[MeshInstance3D] = [_casque]
+	tout.append_array(_chausses)
+	for k in tout.size():
+		var n := tout[k]
+		if n.mesh and n.mesh != avant[k]:
 			_anime(n).tween_property(n, "scale", Vector3.ONE, 0.4).from(Vector3.ONE * 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -267,6 +290,34 @@ func degats(n: int, avec_arme := false) -> float:
 func rayon(n: int, avec_arme := false) -> float:
 	var r: float = Puissance.rayon(n) * carrure.portee()
 	return r * (Carrure.ARMES[_arme_actuelle].r * (1.15 if carnage(n) else 1.0) if avec_arme else 1.0)
+
+
+## Ce que vaut une tenue, en chiffres, avec son niveau, ses muscles et ses compétences du moment.
+func bilan(arme: int, tete: int, pieds: int) -> Dictionary:
+	var vrai := [_arme_actuelle, carrure.tete, carrure.pieds]
+	_arme_actuelle = arme
+	carrure.tete = tete
+	carrure.pieds = pieds
+	var n := monde.niveau
+	var saut := elan_saut()
+	var coup := _portee(n, false)
+	var b := {
+		"degats": degats(n, true) * 10.0,
+		"cadence": carrure.cadence() * float(Carrure.ARMES[arme].v) / COUP,
+		"portee": 0.7 + coup.rayon * (1.6 if coup.pas == 0 else 1.6 + coup.pas * 0.9),
+		"largeur": coup.rayon * 2.0,
+		"couleur": 1.0 if arme == Puissance.Arme.ROULEAU else 0.0,
+		"encaisse": carrure.protection(),
+		"charge": CHARGE_MAX / _vitesse_charge(),
+		"pouvoirs": carrure.objet(Carrure.Objets.CUVE),
+		"saut": saut * saut / (2.0 * GRAVITE_SAUT),
+		"allure": _allure_sol() * 3.6,
+		"chute": rayon(n) * 1.6 * carrure.objet(Carrure.Objets.BOTTES),
+	}
+	_arme_actuelle = vrai[0]
+	carrure.tete = vrai[1]
+	carrure.pieds = vrai[2]
+	return b
 
 
 ## La Force affichée au joueur : son niveau et ses points de Force, sans l'arme.
@@ -316,6 +367,14 @@ func _cherche_abri(dt: float) -> void:
 			if o.abri and not o._parti and o.position.distance_to(position) < o.rayon + 1.3:
 				a_couvert = true
 				return
+
+
+func _vitesse_charge() -> float:
+	return 1.1 * carrure.objet(Carrure.Objets.CONE) * carrure.cadence() * competences.vaut(Competences.S.ELAN)
+
+
+func _allure_sol() -> float:
+	return (7.0 + 0.35 * Puissance.cran(monde.niveau)) * carrure.allure()
 
 
 func elan_saut() -> float:
@@ -609,7 +668,7 @@ func _physics_process(dt: float) -> void:
 		var v := entree.limit_length(1.0)
 		dir = Vector3(v.x, 0, v.y).rotated(Vector3.UP, monde.camera.lacet)
 		_cap = lerp_angle(_cap, atan2(-dir.x, -dir.z), minf(1.0, dt * 12.0))
-	var vit := dir * (7.0 + 0.35 * cran) * carrure.allure() * lerpf(1.0, SPRINT * competences.vaut(Competences.S.FULGURANT), sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) + aspiration
+	var vit := dir * _allure_sol() * lerpf(1.0, SPRINT * competences.vaut(Competences.S.FULGURANT), sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) + aspiration
 	aspiration = Vector3.ZERO
 	if monde.visee.active and libre and _pouvoir < 0 and monde.visee.point().distance_to(position) < 11.0:
 		var face := monde.visee.point() - position  # Verrouillé : il tourne autour sans quitter la pièce des yeux.
@@ -626,7 +685,7 @@ func _physics_process(dt: float) -> void:
 	if _ecrase and _pique < ELAN_PIQUE:
 		velocity.y = 3.0
 	else:
-		velocity.y -= (70.0 if _ecrase or _plongeon else 24.0) * dt
+		velocity.y -= (70.0 if _ecrase or _plongeon else GRAVITE_SAUT) * dt
 	if _pouvoir == Pouvoirs.P.BOULE:
 		velocity.x = avant().x * (30.0 + cran)
 		velocity.z = avant().z * (30.0 + cran)
@@ -705,7 +764,7 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 		if _appui >= 0.0:
 			_appui += dt
 			if _appui > 0.3 and _frappe < 0.0:
-				charge = minf(CHARGE_MAX, charge + dt * 1.1 * carrure.objet(Carrure.Objets.CONE) * carrure.cadence() * competences.vaut(Competences.S.ELAN))
+				charge = minf(CHARGE_MAX, charge + dt * _vitesse_charge())
 		else:
 			_appui += dt
 	else:
@@ -715,7 +774,7 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 			_frappe = 0.0
 			_touche = false
 			_gauche = not _gauche
-			_duree = (0.5 if _puissante else 0.34) / (carrure.cadence() * float(Carrure.ARMES[_arme_actuelle].v))
+			_duree = (0.5 if _puissante else COUP) / (carrure.cadence() * float(Carrure.ARMES[_arme_actuelle].v))
 			_vise()
 			if _fauche:
 				_duree *= 1.15

@@ -5,8 +5,9 @@ extends SubViewportContainer
 var _objet := MeshInstance3D.new()
 
 
+## pose : comment l'objet se tient, une arme se présente tête en haut.
 ## bout : une seconde pièce, comme l'avant d'une chaussure, et sa place.
-func _init(m: Mesh, cote := 92, eteint := false, bout: Mesh = null, place := Transform3D()) -> void:
+func _init(m: Mesh, cote := 92, eteint := false, bout: Mesh = null, place := Transform3D(), pose := Basis()) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(cote, cote)
@@ -27,7 +28,7 @@ func _init(m: Mesh, cote := 92, eteint := false, bout: Mesh = null, place := Tra
 		b = b.merge(place * bout.get_aabb())
 	var pivot := b.get_center()
 	var taille := b.size.length()
-	_objet.position = -pivot
+	_objet.transform = Transform3D(pose, -(pose * pivot))
 	var tourne := Node3D.new()
 	tourne.name = "tourne"
 	tourne.add_child(_objet)

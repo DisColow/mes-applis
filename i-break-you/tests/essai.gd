@@ -22,6 +22,7 @@ extends Node
 ##   objets    vérifie que voitures, caisses et abris perdent leurs vraies pièces ;
 ##   captures-objets  refait leurs images ;
 ##   equipement vérifie casques et chaussures ; captures-equipement les montre sur le héros (détails dans /tmp/vues, à créer) ;
+##   garde-robe  vérifie l'écran d'équipement : essayage, chiffres, enfiler, enlever ; captures-garde-robe refait ses images ;
 ##   chats     vérifie les chatons et Chouquette ; captures-chats les montre dans toutes leurs poses ;
 ##   engins    vérifie le char mécanique ; captures-engins fait les images du char, de l'enclume et de la camionnette ;
 ##   arbres    vérifie que sapins et arbres se déracinent et perdent peu de pièces, forêt comprise ;
@@ -126,6 +127,8 @@ func _ready() -> void:
 		"captures-chats": await captures_chats()
 		"equipement": await equipement()
 		"captures-equipement": await captures_equipement()
+		"garde-robe": await garde_robe()
+		"captures-garde-robe": await captures_garde_robe()
 		"captures-arbres": await captures_arbres()
 		"explosifs": await explosifs()
 		"captures-explosifs": await captures_explosifs()
@@ -5053,6 +5056,105 @@ func equipement() -> void:
 		await images(1)
 		pli = maxf(pli, h._chausses[2].global_basis.z.normalized().angle_to(h._chausses[0].global_basis.z.normalized()))
 	verifie(pli > 0.15, "et plient avec les orteils en courant (%.2f)" % pli)
+
+
+# --- L'écran d'équipement ----------------------------------------------------------
+
+func garde_robe() -> void:
+	principal.interface._lance(12)
+	await images(90)
+	var m := monde()
+	var h := m.heros
+	var c := h.carrure
+	var ui: Interface = principal.interface
+	var g := ui.garde_robe
+	m.sans_arret = true
+	m.en_jeu = true
+	h.fige = false
+	c.points = 0
+	var tient := func() -> bool: return get_viewport().get_visible_rect().encloses(ui._popup.get_child(0).get_child(0).get_global_rect())
+	m.trouve(Carrure.Objets.CASSEROLE)
+	m.trouve(Carrure.Objets.CONE)
+	verifie(c.tete == Carrure.Objets.CASSEROLE and c.neufs == [Carrure.Objets.CONE] and g.neufs(GardeRobe.F.CASQUES), "la casserole est sur sa tête, le cône attend avec un point rouge")
+	await _doigt(g._boite().get_center(), true)
+	await images(60)
+	verifie(get_tree().paused and g.famille == GardeRobe.F.CASQUES and g.choix == Carrure.Objets.CONE, "toucher le nom de l'arme ouvre l'équipement, sur la nouveauté")
+	verifie(tient.call(), "la fenêtre tient dans l'écran")
+	verifie(c.tete == Carrure.Objets.CASSEROLE and h._casque.mesh == Carrure.maillage_objet(Carrure.Objets.CONE) and c.neufs.is_empty(), "il essaie le cône, sans le porter")
+	var mots := g.change(GardeRobe.F.CASQUES, Carrure.Objets.CONE)
+	verifie(mots.size() == 2 and mots[0].nom == "Encaisse" and not mots[0].mieux and mots[1].nom == "Coup chargé" and mots[1].mieux, "le cône : encaisse moins, charge plus vite %s" % [mots])
+	g._retour()
+	await images(30)
+	verifie(h._casque.mesh == Carrure.maillage_objet(Carrure.Objets.CASSEROLE), "partir sans enfiler lui rend sa casserole")
+	verifie(tient.call(), "la fiche tient dans l'écran")
+	g.montre(GardeRobe.F.CASQUES)
+	await images(40)
+	g._choisit(Carrure.Objets.CONE)
+	g._enfile()
+	verifie(c.tete == Carrure.Objets.CONE, "enfiler le lui donne")
+	g._enfile()
+	verifie(c.tete == -1 and h._casque.mesh == null, "enlever aussi")
+	g._choisit(Carrure.Objets.CUVE)
+	g._enfile()
+	verifie(c.tete == -1 and g._agir.disabled and h._casque.mesh == null, "pas trouvé : ni essayé, ni enfilé")
+	mots = g.change(GardeRobe.F.CASQUES, Carrure.Objets.CUVE)
+	verifie(mots.size() == 1 and mots[0].apres == "x2,0", "mais on voit ce que la cuve ferait, au premier rang")
+	# Les chiffres annoncés sont ceux du jeu.
+	g.montre(GardeRobe.F.ARMES, false)
+	await images(20)
+	verifie(tient.call(), "les armes tiennent dans l'écran")
+	g._choisit(Puissance.Arme.MAILLET)
+	verifie(h._arme_actuelle == Puissance.Arme.MASSE and h._arme_vue == Puissance.Arme.MAILLET, "il soupèse le maillet, sans lâcher la masse")
+	var promis := h.bilan(Puissance.Arme.MAILLET, -1, -1)
+	verifie(h._arme_actuelle == Puissance.Arme.MASSE and c.tete == -1, "calculer ne change rien")
+	g._choisit(Puissance.Arme.MAILLET)
+	verifie(h._arme_actuelle == Puissance.Arme.MAILLET and is_equal_approx(promis.degats, h.degats(m.niveau, true) * 10.0), "toucher deux fois l'équipe, avec les dégâts promis")
+	g._choisit(Puissance.Arme.ENCLUME)
+	g._enfile()
+	verifie(h._arme_actuelle == Puissance.Arme.MAILLET and g._agir.disabled, "l'enclume attend le niveau 23")
+	for o in 6:
+		c.trouve(o)
+		c.rangs[o] = 3
+	for f in 3:
+		g.montre(f, false)
+		for o: int in GardeRobe.objets(f):
+			g._choisit(o)
+			await images(2)
+			verifie(tient.call() and g._lignes.size() <= 6 and (f == 0 or not g._lignes.is_empty()), "%s : %d changements" % [GardeRobe.nom(f, o), g._lignes.size()])
+	ui._ferme_fiche()
+	await images(60)
+	verifie(not get_tree().paused and ui._hud.visible and h._arme_vue == h._arme_actuelle and h._chausses[0].mesh == (Carrure.maillage_objet(c.pieds, "pied") if c.pieds >= 0 else null), "et le jeu reprend, dans sa vraie tenue")
+
+
+func captures_garde_robe() -> void:
+	RenderingServer.render_loop_enabled = false  # Il faut --fixed-fps ; à retirer si le jeu gagne des particules GPU.
+	principal.interface._lance(23)
+	await images(90)
+	var m := monde()
+	var h := m.heros
+	var g: GardeRobe = principal.interface.garde_robe
+	m.en_jeu = true
+	await place(0, 4, Vector3(0, 0, -1), 25)
+	_repartis(12, 6, 6)
+	for o: int in [0, 1, 3, 4]:
+		h.carrure.trouve(o)
+	h.carrure.rangs[0] = 2
+	h.carrure.porte(0)
+	h.carrure.porte(3)
+	h.habille()
+	h.equipe(Puissance.Arme.MASSE)
+	await images(120)
+	await photo("equipement-jeu")
+	principal.interface.fiche()
+	await images(60)
+	await photo("fiche")
+	for x: Array in [[0, 2, "armes"], [0, 3, "verrou"], [1, 1, "casques"], [2, 4, "chaussures"]]:
+		g.montre(x[0], x[1] == 2)
+		await images(30)
+		if g.choix != x[1]:
+			g._choisit(x[1])
+		await images(60)
+		await photo("equipement-" + x[2])
 
 
 # --- Morneville, la ville grise --------------------------------------------------
