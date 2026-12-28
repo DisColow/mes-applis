@@ -62,6 +62,7 @@ var parties: Array[Partie] = []
 var vaincue := false
 var active := false  ## Réveillée : le combat est en cours.
 var temps := 0.0
+var en_livraison := false  ## Pendant la première mission, elle n'arrive qu'au moment voulu.
 
 var _t := 0.0
 var _prochaine := Etat.ASPIRE
@@ -306,7 +307,7 @@ func hauteur() -> float:
 
 ## Le héros a tapé dans cette sphère. Renvoie 1 si la machine a été touchée.
 func encaisse(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) -> int:
-	if vaincue or etat == Etat.AGONIE:
+	if vaincue or etat == Etat.AGONIE or en_livraison:
 		return 0
 	if etat == Etat.NOYAU:
 		if _abri <= 0.0 and centre.distance_to(position + Vector3.UP * 0.6) < rayon + 1.2:
@@ -457,6 +458,8 @@ func reveille() -> void:
 	if active or vaincue:
 		return
 	active = true
+	en_livraison = false
+	set_physics_process(true)
 	# Plus le héros est fort, plus elle est solide, mais bien moins vite que lui.
 	var f := pow(maxf(1.0, Puissance.degats(monde.niveau) / 2.8), 0.45)
 	if temps == 0.0:
@@ -467,6 +470,34 @@ func reveille() -> void:
 	_pause = 1.6
 	Jeu.son("alarme", -4.0)
 	reveillee.emit()
+
+
+## Pas encore livrée : ni visible, ni touchable, ni réveillable (voir mission.gd).
+func remballe() -> void:
+	en_livraison = true
+	visible = false
+	set_physics_process(false)
+	collision_layer = 0
+	position = CHEZ_LUI + Vector3.UP * 60.0
+
+
+## Elle tombe du ciel, chez elle, et attend qu'on la réveille.
+func livre() -> void:
+	visible = true
+	collision_layer = 128
+	var bas := CHEZ_LUI + Vector3.UP * monde.hauteur(CHEZ_LUI.x, CHEZ_LUI.z)
+	position = bas + Vector3.UP * 34.0
+	_cap = atan2(-(monde.heros.position.x - bas.x), -(monde.heros.position.z - bas.z))
+	rotation.y = _cap
+	var tw := create_tween()
+	tw.tween_property(self, "position", bas, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		monde.destruction.poussiere(bas + Vector3.UP * 0.5, 4.5, Color(0.9, 0.85, 0.75))
+		monde.fissure(bas, 6.0)
+		monde.secousse(bas, 1.0)
+		monde.destruction.texte(bas + Vector3.UP * 5.5, "LIVRAISON !", Color(1, 0.75, 0.2), 1.6)
+		Jeu.son("boum", 2.0, 0.8)
+		Jeu.vibre(140))
 
 
 ## Les attaques possibles vu les pièces restantes. `devant` vaut 1 en face, -1 derrière.
