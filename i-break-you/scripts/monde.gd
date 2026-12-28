@@ -615,31 +615,12 @@ func _peuple_plaine() -> void:
 			_objet("botte", p.x, p.y, _rng.randf() * TAU)
 
 
-static func modele_chat(c: Color) -> MeshInstance3D:
-	return Formes.new() \
-		.boule(Vector3(0.28, 0.24, 0.42), Vector3(0, 0.3, 0), c, 7, 4) \
-		.boule(Vector3(0.26, 0.24, 0.22), Vector3(0, 0.6, -0.36), c, 7, 4) \
-		.cylindre(0.09, 0.0, 0.18, Vector3(-0.14, 0.86, -0.36), c.darkened(0.2), Vector3.ZERO, 4) \
-		.cylindre(0.09, 0.0, 0.18, Vector3(0.14, 0.86, -0.36), c.darkened(0.2), Vector3.ZERO, 4) \
-		.cylindre(0.05, 0.03, 0.6, Vector3(0, 0.62, 0.45), c, Vector3(0.3, 0, 0), 5) \
-		.boite(Vector3(0.06, 0.08, 0.03), Vector3(-0.1, 0.63, -0.57), Color(0.2, 0.9, 0.5)) \
-		.boite(Vector3(0.06, 0.08, 0.03), Vector3(0.1, 0.63, -0.57), Color(0.2, 0.9, 0.5)).noeud()
-
-
-static func ombrelle() -> MeshInstance3D:
-	return Formes.new().cylindre(0.75, 0.05, 0.35, Vector3(0, 1.75, 0), Color(0.95, 0.35, 0.5), Vector3.ZERO, 8) \
-		.cylindre(0.025, 0.025, 1.3, Vector3(0, 1.1, 0), Color.WHITE, Vector3.ZERO, 4).noeud()
-
-
 func _chat(b: Batiment) -> void:
-	var n := modele_chat(Color(0.95, 0.6, 0.25) if chats_total % 2 == 0 else Color(0.3, 0.3, 0.36))
+	var n := Chaton.cree(chats_total % 3 as Chaton.Robe)
 	n.scale = Vector3.ONE * 1.5
 	n.position = b.position + Vector3(0, b.taille.y * Batiment.T, 0)
 	add_child(n)
-	var o := ombrelle()
-	o.visible = false
-	n.add_child(o)
-	_chats.append({"noeud": n, "ombrelle": o, "batiment": b, "tombe": false, "sauve": false})
+	_chats.append({"noeud": n, "batiment": b, "tombe": false, "sauve": false})
 	chats_total += 1
 
 
@@ -1082,24 +1063,23 @@ func _livre_abri() -> void:
 
 
 func _anime_chat(c: Dictionary, dt: float) -> void:
-	var n: MeshInstance3D = c.noeud
+	var n: Chaton = c.noeud
 	if c.sauve:
 		return
 	if not c.tombe:
 		var b: Batiment = c.batiment
-		n.rotation.y += dt * 0.4
+		n.regarde = heros
+		n.guette(dt)
 		if b.restants < b.total * 0.85:
 			c.tombe = true
-			c.ombrelle.visible = true
+			n.pose = Chaton.Pose.CHUTE
 			Jeu.son("miaou")
 		return
 	var bas := sol_sous(n.position)
 	n.position.y = maxf(bas, n.position.y - dt * 2.6)
-	n.rotation.z = sin(Time.get_ticks_msec() * 0.003) * 0.25
 	if n.position.y <= bas + 0.01:  # Arrondi : sans marge, certains chatons ne touchaient jamais le sol.
 		c.sauve = true
-		n.rotation.z = 0.0
-		c.ombrelle.visible = false
+		n.pose = Chaton.Pose.JOIE
 		chat_sauve()
 
 

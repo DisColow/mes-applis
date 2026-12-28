@@ -250,12 +250,14 @@ func ouvre(k: int) -> void:
 
 ## Il attendait derrière les pneus : il sort en trois bonds.
 func _libere_chat(l: Dictionary) -> void:
-	var c: Node3D = l.chat
+	var c: Chaton = l.chat
 	var tw := c.create_tween()
 	for k in 3:
 		var de: Vector3 = c.position + Vector3(0, 0, 1.6 * k)
 		tw.tween_method(func(u: float) -> void: c.position = de + Vector3(0, sin(u * PI) * 0.9, 1.6 * u), 0.0, 1.0, 0.32)
-	tw.tween_callback(monde.chat_sauve)
+	tw.tween_callback(func() -> void:
+		c.pose = Chaton.Pose.JOIE
+		monde.chat_sauve())
 
 
 func _prend(k: int) -> void:
@@ -625,7 +627,8 @@ func _decore(l: Dictionary, k: int) -> void:
 			f.lisse()
 			for p: Array in [[4.6, -17.6, 1.1], [-4.9, -19.5, 0.9], [6.8, -20.4, 0.8]]:
 				f.boule(Vector3.ONE * float(p[2]), Vector3(p[0], p[2], p[1]), Color.from_hsv(_rng.randf(), 0.65, 1.0), 10, 7)
-			var chat := Monde.modele_chat(Color(1.0, 0.95, 0.9))
+			var chat := Chaton.cree(Chaton.Robe.NEIGE)
+			chat.regarde = monde.heros
 			chat.scale = Vector3.ONE * 1.5
 			chat.position = Vector3(1.9, 0.1, -9.5)
 			chat.rotation.y = PI
