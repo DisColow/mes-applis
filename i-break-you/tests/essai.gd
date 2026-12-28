@@ -3,6 +3,8 @@ extends Node
 ##   logique   vérifie la solidité des bâtiments, l'effondrement et la progression ;
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
 ##   casse     vérifie le compteur de casse : camps, matières, pans qui tombent, qui a tapé ;
+##   mission   un robot joue la première mission jusqu'à la facture, puis la rejoue ;
+##   captures-mission  refait ses images, de Josette à la facture ;
 ##   combat    vérifie les abris et les grosses attaques ;
 ##   captures-combat  refait leurs images ;
 ##   zones     compare les zones dessinées au sol à ce qui est vraiment touché ;
@@ -79,6 +81,8 @@ func _ready() -> void:
 		"logique": await logique()
 		"machine": await machine()
 		"casse": await casse()
+		"mission": await mission()
+		"captures-mission": await captures_mission()
 		"captures-machine": await captures_machine()
 		"captures-tamanorme": await captures_tamanorme()
 		"captures": await captures()
@@ -337,6 +341,225 @@ func casse() -> void:
 	m.ajoute_ennemi(Vector3(0, 1, 0), Ennemi.Type.ROQUETTE)
 	m.ennemis[-1].encaisse(99.0, Vector3.UP * 5.0)
 	verifie(m.casse.combien_de("roquettiste", Casse.Camp.NORMA) == 1, "un employé renvoyé")
+	await _essai_ardoise()
+
+
+## Lit le dialogue ouvert en entier. choix : le bouton pris à chaque question.
+func _lis(choix := 0) -> void:
+	var d := _scene_ouverte()
+	while is_instance_valid(d) and not d._fin:
+		if d._choix:
+			await images(30)
+			if is_instance_valid(d) and d._choix:
+				d._choix.get_child(choix).pressed.emit()
+		else:
+			d.avance()
+		await images(10)
+
+
+## Un pas du robot de la mission : il suit la flèche et tape.
+func _robot_mission(i: int) -> void:
+	var m := monde()
+	var h := m.heros
+	h.bouton_frappe = false
+	if h.carrure.points > 0:
+		h.carrure.ajoute(h.carrure.points % 3)
+		h.sculpte()
+	if m.cible == null or not is_instance_valid(m.cible):
+		h.entree = Vector2.ZERO
+		return
+	if m.mission.etape == Mission.E.BOSS:
+		_robot_machine(i)
+		return
+	var but := m.cible.global_position
+	if m.cible is Batiment:
+		but = _bloc_bas(m.cible, h.position)
+	var v := but - h.position
+	v.y = 0
+	m.camera.lacet = 0.0
+	var u := v.normalized()
+	if (i / 90) % 5 == 4:  # Il contourne ce qui le bloque.
+		u = u.rotated(Vector3.UP, 0.9)
+	h.entree = Vector2(u.x, u.z)
+	if m.mission.etape != Mission.E.RETOUR:
+		h.bouton_frappe = i % 26 < 5 or i % 260 < 50
+
+
+func _joue_mission(choix: int) -> Dictionary:
+	var m := monde()
+	var r := {"etapes": {}, "scenes": 0, "i": 0}
+	var derniere := -1
+	var arrivee := 0.0
+	while m.mission and m.mission.etape != Mission.E.FIN and r.i < 60 * 900:
+		if _scene_ouverte():
+			r.scenes += 1
+			m.heros.bouton_frappe = false
+			m.heros.entree = Vector2.ZERO
+			await _lis(choix)
+			await images(40)
+			continue
+		if m.mission.etape != derniere:
+			if derniere >= 0:
+				r.etapes[Mission.E.keys()[derniere]] = roundi(m.temps - arrivee)
+			arrivee = m.temps
+			derniere = m.mission.etape
+		r.i += 1
+		_robot_mission(r.i)
+		await get_tree().physics_frame
+	m.heros.bouton_frappe = false
+	m.heros.entree = Vector2.ZERO
+	return r
+
+
+func mission() -> void:
+	verifie(Facture.euros(1234567) == "1 234 567 €" and Facture.euros(-900) == "- 900 €" and Facture.euros(1000) == "1 000 €", "les sommes se lisent bien")
+	Jeu.factures.clear()
+	Jeu.scenes_vues.clear()
+	var ecran: Interface = principal.interface
+	ecran._lance(-3)
+	await images(60)
+	var m := monde()
+	verifie(m.mission != null and _scene_ouverte() != null and m.heros.fige, "la mission s'ouvre sur l'intro")
+	verifie(m.mission.baraques.size() == 4 and m.mission.agences.size() == 2, "quatre baraques et deux agences à raser (%d, %d)" % [m.mission.baraques.size(), m.mission.agences.size()])
+	verifie((m.mission.baraques + m.mission.agences).all(func(b: Batiment) -> bool: return b.camp == Casse.Camp.NORMA), "aucune maison du village dans les objectifs")
+	verifie(m.machine.encaisse(m.machine.position, 9.0, 99.0, Vector3.UP) == 0 and not m.machine.visible, "le Tamanorme n'est pas encore là")
+	for passage in 3:
+		seed(40 + passage)
+		var r := await _joue_mission(passage)
+		m = monde()
+		print("  passage %d : %.0f s de jeu, niveau %d, %d dialogues, siestes %d, étapes %s" % [passage + 1, m.temps, m.niveau, r.scenes, m.siestes, r.etapes])
+		verifie(m.mission != null and m.mission.etape == Mission.E.FIN, "passage %d : la mission va au bout" % (passage + 1))
+		verifie(m.machine.vaincue and m.chats_sauves >= 1, "le Tamanorme est démonté et Chouquette rentrée")
+		if m.mission == null or m.mission.etape != Mission.E.FIN:
+			return
+		await images(20)
+		verifie(_scene_ouverte() != null, "Josette remercie")
+		await _lis()
+		await images(60)
+		var p := ecran._popup as FeuilleFacture
+		verifie(p != null and get_tree().paused, "la facture arrive, le jeu attend")
+		if p == null:
+			return
+		var f := p.facture
+		var somme := 0
+		for l in f.lignes:
+			somme += int(l.total)
+		for l in f.lignes:
+			print("    %-40s %4d x %6d = %8d" % [l.nom, l.combien, l.prix, l.total])
+		print("    village -%d, total %d, record %d, %s" % [f.ardoise, f.total, f.record, f.rang()])
+		verifie(somme == f.degats and f.total == maxi(0, f.degats - f.ardoise), "les lignes font le total")
+		if passage == 0:
+			verifie(f.nouveau and f.record == 0 and Jeu.factures[Mission.NOM] == f.total, "premier record enregistré")
+			await images(400)
+		else:
+			await images(60)
+			var e := InputEventMouseButton.new()
+			e.pressed = true
+			p._gui_input(e)
+		await images(40)
+		verifie(p.finie and p._tampon.visible and p._somme.text == Facture.euros(f.total), "le tampon tombe et le bon total est affiché")
+		verifie(not (p._bas.get_child(0) as Button).disabled, "les boutons marchent")
+		if passage < 2:
+			Jeu.factures[Mission.NOM] = 1 if passage == 0 else 99999999
+			(p._bas.get_child(1) as Button).pressed.emit()
+			await images(60)
+			verifie(monde() != m and monde().mission != null and _scene_ouverte() != null, "on peut la rejouer tout de suite")
+		else:
+			verifie(not f.nouveau and f.record == 99999999, "un record plus haut reste à battre")
+			(p._bas.get_child(0) as Button).pressed.emit()
+			await images(30)
+			verifie(m.mission == null and not get_tree().paused and m.en_jeu and m.cible == m._antennes[0], "ou continuer librement, vers l'antenne")
+
+
+## Les dégâts chez les gens : comptés à part, au double, et retirés.
+func _essai_ardoise() -> void:
+	var m := monde()
+	var avant := Facture.new(m, "essai")
+	for k in 10:
+		m.batiments[2]._retire(k)
+	await images(4)
+	var f := Facture.new(m, "essai")
+	verifie(avant.total - f.total >= 10 * int(Facture.PRIX.bois[1]) and avant.total - f.total == f.ardoise - avant.ardoise and f.degats == avant.degats, "casser chez les gens fait baisser le total (%d)" % f.total)
+	Jeu.factures.erase("essai")
+
+
+func captures_mission() -> void:
+	RenderingServer.render_loop_enabled = false
+	var ecran: Interface = principal.interface
+	await images(60)
+	await photo("menu")
+	ecran._lance(-3)
+	await images(150)
+	await photo("mission-josette")
+	var m := monde()
+	await _lis()
+	await images(60)
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.heros.vie = 100.0
+	m.mission._passe(Mission.E.BARAQUES)
+	await images(110)
+	await photo("mission-radio")
+	for b in m.mission.baraques:
+		b.detruit = true
+	await images(20)
+	await _lis()
+	await images(130)
+	m.camera.tangage = 0.1
+	await images(20)
+	await photo("mission-renforts")
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.mission._joue("mission_fourriere", func() -> void: m.mission._passe(Mission.E.FOURRIERE))
+	await images(20)
+	await _lis()
+	m.heros.position = au_sol(4, -60)
+	m.heros.tourne_vers(Vector3(1, 0, -0.6))
+	m.camera.lacet = -1.0
+	m.camera.tangage = -0.05
+	await images(80)
+	m.camera.tangage = 0.02
+	await images(10)
+	await photo("mission-fourriere")
+	m.mission._chat_tombe()
+	await images(80)
+	m.camera.lacet = 0.4
+	await images(50)
+	await photo("mission-livraison")
+	await images(100)
+	await _lis()
+	await images(60)
+	await photo("mission-boss")
+	for p in m.machine.parties.duplicate():
+		m.machine._detache(p, Vector3.UP * 4.0)
+	m.machine._sort_noyau()
+	m.machine._envole(Vector3.FORWARD * 9.0)
+	await images(130)
+	await _lis()
+	m.heros.position = au_sol(0, -34)
+	m.camera.lacet = 0.3
+	m.heros.entree = Vector2(0.1, 1)
+	await images(50)
+	await photo("mission-retour")
+	m.heros.entree = Vector2.ZERO
+	for k in 260:
+		m.casse.compte("bois", Casse.Camp.NORMA, 1, Vector3.ZERO)
+	m.casse.compte("vitre", Casse.Camp.NORMA, 17, Vector3.ZERO)
+	m.casse.compte("employe", Casse.Camp.NORMA, 18, Vector3.ZERO)
+	m.casse.compte("caisse", Casse.Camp.NORMA, 9, Vector3.ZERO)
+	m.casse.compte("brique", Casse.Camp.NORMA, 44, Vector3.ZERO)
+	m.casse.compte("barriere", Casse.Camp.NORMA, 2, Vector3.ZERO)
+	m.casse.compte("explosif", Casse.Camp.NORMA, 2, Vector3.ZERO)
+	m.casse.compte("cloture", Casse.Camp.VILLAGE, 5, Vector3.ZERO)
+	Jeu.factures[Mission.NOM] = 61200
+	m.heros.position = au_sol(-7.5, -20.6)
+	await images(20)
+	await _lis()
+	await images(100)
+	await photo("facture-en-cours")
+	await images(400)
+	await photo("facture")
+	RenderingServer.render_loop_enabled = true
 
 
 func photo(nom: String) -> void:

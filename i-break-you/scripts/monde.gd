@@ -12,6 +12,7 @@ signal machine_vaincue
 signal defi_annonce(titre: String, sous: String)
 signal objet_trouve(o: int)
 signal armee_vaincue
+signal mission_commence(m: Mission)
 
 const BORD_X := 58.0
 ## Où se tiennent les mamies du village, avec la couleur de leur robe et de leur gilet.
@@ -34,6 +35,9 @@ var epaves := Epaves.new()
 var bombes := Bombes.new()
 var butin := Butin.new()
 var casse := Casse.new()
+var mission: Mission  ## Seulement pendant la première mission.
+var siestes := 0
+var _dormait := false
 var pieces := 0
 var magasins: Array[Magasin] = []
 var _magasin_dit := false
@@ -556,9 +560,8 @@ func _peuple_plaine() -> void:
 			_objet("botte", p.x, p.y, _rng.randf() * TAU)
 
 
-func _chat(b: Batiment) -> void:
-	var c := Color(0.95, 0.6, 0.25) if chats_total % 2 == 0 else Color(0.3, 0.3, 0.36)
-	var n := Formes.new() \
+static func modele_chat(c: Color) -> MeshInstance3D:
+	return Formes.new() \
 		.boule(Vector3(0.28, 0.24, 0.42), Vector3(0, 0.3, 0), c, 7, 4) \
 		.boule(Vector3(0.26, 0.24, 0.22), Vector3(0, 0.6, -0.36), c, 7, 4) \
 		.cylindre(0.09, 0.0, 0.18, Vector3(-0.14, 0.86, -0.36), c.darkened(0.2), Vector3.ZERO, 4) \
@@ -566,11 +569,19 @@ func _chat(b: Batiment) -> void:
 		.cylindre(0.05, 0.03, 0.6, Vector3(0, 0.62, 0.45), c, Vector3(0.3, 0, 0), 5) \
 		.boite(Vector3(0.06, 0.08, 0.03), Vector3(-0.1, 0.63, -0.57), Color(0.2, 0.9, 0.5)) \
 		.boite(Vector3(0.06, 0.08, 0.03), Vector3(0.1, 0.63, -0.57), Color(0.2, 0.9, 0.5)).noeud()
+
+
+static func ombrelle() -> MeshInstance3D:
+	return Formes.new().cylindre(0.75, 0.05, 0.35, Vector3(0, 1.75, 0), Color(0.95, 0.35, 0.5), Vector3.ZERO, 8) \
+		.cylindre(0.025, 0.025, 1.3, Vector3(0, 1.1, 0), Color.WHITE, Vector3.ZERO, 4).noeud()
+
+
+func _chat(b: Batiment) -> void:
+	var n := modele_chat(Color(0.95, 0.6, 0.25) if chats_total % 2 == 0 else Color(0.3, 0.3, 0.36))
 	n.scale = Vector3.ONE * 1.5
 	n.position = b.position + Vector3(0, b.taille.y * Batiment.T, 0)
 	add_child(n)
-	var o := Formes.new().cylindre(0.75, 0.05, 0.35, Vector3(0, 1.75, 0), Color(0.95, 0.35, 0.5), Vector3.ZERO, 8) \
-		.cylindre(0.025, 0.025, 1.3, Vector3(0, 1.1, 0), Color.WHITE, Vector3.ZERO, 4).noeud()
+	var o := ombrelle()
 	o.visible = false
 	n.add_child(o)
 	_chats.append({"noeud": n, "ombrelle": o, "batiment": b, "tombe": false, "sauve": false})
@@ -656,6 +667,15 @@ func commence_rencontre() -> void:
 			retire_ennemi(e)
 	heros.position = Vector3(0, hauteur(0, -30) + 0.1, -30)
 	commence(NIVEAU_MACHINE)
+
+
+func commence_mission() -> void:
+	mission = Mission.new()
+	mission.monde = self
+	mission.prepare()
+	commence()
+	mission_commence.emit(mission)
+	mission.commence()
 
 
 ## Toute l'armée de NORMA, dans la plaine, contre un seul héros au sommet de sa forme.
@@ -857,6 +877,9 @@ func gagne_xp(n: int) -> void:
 func _maj_objectif() -> void:
 	if fini or not en_jeu:
 		return
+	if mission:  # Elle a ses propres objectifs.
+		mission.maj()
+		return
 	cible = null
 	if armee:
 		objectif_change.emit("Renvoie-les tous chez eux")
@@ -923,7 +946,10 @@ func _process(dt: float) -> void:
 	if not en_jeu or fini or heros.fige:
 		return
 	temps += dt
-	if not _magasin_dit and pieces >= 40 and armee == null:
+	if heros.sieste > 0.0 and not _dormait:
+		siestes += 1
+	_dormait = heros.sieste > 0.0
+	if not _magasin_dit and mission == null and pieces >= 40 and armee == null:
 		_magasin_dit = true
 		message.emit("Josette vend de tout, à gauche dans le hameau.")
 	_renfort -= dt

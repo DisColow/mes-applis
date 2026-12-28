@@ -55,7 +55,37 @@ La seule autorisation est la vibration.
 |---|---|---|
 | ![Sprint](docs/sprint.png) | ![Aura dorée](docs/aura-doree.png) | ![Turbo](docs/turbo.png) |
 
-Sur ordinateur : flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
+## La première mission
+
+**Première mission**, au menu : « Rendez-nous Chouquette ». NORMA a embarqué le chaton de mamie Josette, trop orange pour le
+règlement. Il faut casser les caisses de NORMA, raser ses quatre baraques grises au hameau, renvoyer trois vagues de renforts, fouiller
+ses deux agences du village (à la masse), abattre la fourrière où Chouquette est perchée, la reprendre au Tamanorme et la ramener à
+Josette. La ligne du haut dit quoi faire, la flèche dit où. **Jeu libre** lance l'ancienne partie, sans mission.
+
+| Mamie Josette | L'oreillette commente en direct |
+|---|---|
+| ![Josette](docs/mission-josette.png) | ![Oreillette](docs/mission-radio.png) |
+| **La fourrière** | **La livraison** |
+| ![Fourrière](docs/mission-fourriere.png) | ![Livraison](docs/mission-livraison.png) |
+| **Le Tamanorme a Chouquette** | **Le retour** |
+| ![Boss](docs/mission-boss.png) | ![Retour](docs/mission-retour.png) |
+
+### La facture
+
+Après la mission, NORMA envoie la note : chaque bloc, chaque vitre, chaque employé envolé, et le Tamanorme hors garantie. Plus le total
+est gros, mieux c'est, et le record est gardé. Ce qui a été cassé **chez les villageois** est compté à part et **retiré du total** :
+on tape sur le gris, pas sur la couleur. À la fin du jeu libre, le bouton **Voir la facture** montre celle de toute la partie.
+
+| Les lignes tombent une à une | Nouveau record |
+|---|---|
+| ![Facture en cours](docs/facture-en-cours.png) | ![Facture](docs/facture.png) |
+
+Dans le code : `scripts/mission.gd` (le déroulé), `scripts/casse.gd` (le compteur, par camp), `scripts/facture.gd` (les prix),
+`scripts/feuille_facture.gd` (l'affichage), `scripts/dialogue/radio.gd` (l'oreillette).
+
+## Sur ordinateur
+
+Flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
 haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
 
 ### Les dialogues
@@ -720,6 +750,8 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
+godot --headless --path . --fixed-fps 60 -- mission        # un robot joue la première mission, trois fois
+godot --headless --path . --fixed-fps 60 -- casse          # le compteur de casse
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la machine de près, dans /tmp/vues
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées

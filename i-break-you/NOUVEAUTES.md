@@ -1,3 +1,11 @@
+**La première mission : « Rendez-nous Chouquette ».** NORMA a embarqué le chaton de mamie Josette. Caisses, baraques grises, renforts en parachute, agences du village, fourrière, puis le Tamanorme, qui avale tout ce qui est mignon : une vraie histoire, avec un début, une fin et six dialogues. Bouton **Première mission** au menu ; l'ancienne partie s'appelle maintenant **Jeu libre**.
+
+**La facture.** À la fin, M. Plinthe envoie la note de tout ce que tu as cassé, au bloc près. Plus elle est salée, mieux c'est : le record est gardé. Ce qui est cassé chez les villageois est retiré du total.
+
+**Mamie Josette parle**, avec son poireau, et une **oreillette** en bas de l'écran laisse Odile et M. Plinthe commenter sans arrêter le jeu.
+
+**NORMA s'installe chez les gens** : quatre baraques grises au hameau et deux agences au village, à casser sans remords.
+
 **Des ennemis plus dangereux.** Balles, roquettes, obus et Tamanorme font bien plus mal, à tous les niveaux. Monter de niveau ne protège plus : il faut de la Résistance, un abri, une roulade ou un burger. Les bords de l'écran rougissent à chaque coup reçu.
 
 **Le magasin.** Josette tient un étal au hameau, Ginette un autre à l'entrée de la ville. Approche-toi et touche **MAGASIN**. On y achète l'équipement, qui se **renforce** aussi deux fois, les améliorations de la planche, et de quoi tenir : burger, bombe, jus de mollet, thermos. Le mode Cataclysme commence avec 600 pièces pour essayer.

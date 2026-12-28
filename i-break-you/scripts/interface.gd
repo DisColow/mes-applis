@@ -6,7 +6,9 @@ signal jouer(niveau: int)
 signal rencontre
 signal glisser
 signal bataille
+signal mission
 signal recommencer
+signal rejouer(quoi: int)  ## Un monde neuf, puis directement cette partie (voir _lance).
 signal mesurer
 
 const ENCRE := Color(0.1, 0.07, 0.17)
@@ -24,6 +26,7 @@ var _menu := Control.new()
 var _voile := ColorRect.new()
 var _popup: Control
 var _banniere: Control
+var _radio := Radio.new()
 var _messages: Array[String] = []
 var _message_en_cours := false
 
@@ -92,6 +95,8 @@ func _ready() -> void:
 	_fps.offset_left = 24
 	_fps.offset_top = -40
 	_hud.add_child(_fps)
+	_radio.interface = self
+	_hud.add_child(_radio)
 	_construit_menu()
 	_voile.color = ENCRE
 	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -104,6 +109,8 @@ func branche(m: Monde) -> void:
 	_xp_vue = 0.0
 	_vie_vue = 1.0
 	_messages.clear()
+	_radio.vide()
+	m.mission_commence.connect(_sur_mission)
 	m.niveau_monte.connect(_sur_niveau)
 	m.objectif_change.connect(_sur_objectif)
 	m.message.connect(_sur_message)
@@ -200,7 +207,7 @@ func _construit_menu() -> void:
 	_texte(s, 25, CREME)
 	v.add_child(s)
 	for paire: Array in [
-		[_bouton("Jouer", JAUNE, func() -> void: _lance(1), 440.0), _bouton("Dialogue", Color(1.0, 0.62, 0.75), revoit_intro, 220.0)],
+		[_bouton("Première mission", JAUNE, func() -> void: _lance(-3)), _bouton("Jeu libre", Color(1.0, 0.68, 0.4), func() -> void: _lance(1), 172.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 144.0)],
 		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
 		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
 		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages), _bouton("Mesurer mon téléphone", Color(0.6, 0.85, 0.5), _explique_mesure)]]:
@@ -235,20 +242,26 @@ func montre_menu() -> void:
 
 
 func _lance(niveau: int) -> void:
-	_rideau(func() -> void:
-		_menu.visible = false
-		_hud.visible = true
-		_relache()
-		if niveau == 0:
-			rencontre.emit()
-		elif niveau == -2:
-			bataille.emit()
-		elif niveau < 0:
-			glisser.emit()
-		else:
-			jouer.emit(niveau)
-			if niveau == 1 and not Jeu.scenes_vues.has("intro"):
-				dialogue("intro"))
+	_rideau(func() -> void: demarre(niveau))
+
+
+## La partie choisie, une fois le rideau fermé. Zéro ou moins : un mode à part.
+func demarre(niveau: int) -> void:
+	_menu.visible = false
+	_hud.visible = true
+	_relache()
+	if niveau == 0:
+		rencontre.emit()
+	elif niveau == -2:
+		bataille.emit()
+	elif niveau == -3:
+		mission.emit()
+	elif niveau < 0:
+		glisser.emit()
+	else:
+		jouer.emit(niveau)
+		if niveau == 1 and not Jeu.scenes_vues.has("intro"):
+			dialogue("intro")
 
 
 # --- Dialogues -----------------------------------------------------------------
@@ -283,6 +296,42 @@ func _ouvre_dialogue(scene: String) -> SceneDialogue:
 		Jeu.scenes_vues[scene] = true
 		Jeu.enregistre())
 	return d
+
+
+# --- Mission ------------------------------------------------------------------
+
+func _sur_mission(m: Mission) -> void:
+	m.radio.connect(_radio.dit)
+	m.scene.connect(func(nom: String, suite: Callable) -> void:
+		_radio.vide()
+		if nom == "mission_debut" and not Jeu.scenes_vues.has("intro"):  # On fait d'abord les présentations.
+			dialogue("intro").finie.connect(func() -> void: dialogue(nom).finie.connect(suite))
+		else:
+			dialogue(nom).finie.connect(suite))
+	m.terminee.connect(func(f: Facture) -> void: montre_facture(f, [
+		_bouton("Continuer librement", JAUNE, func() -> void:
+			m.rends_la_main()
+			_reprend(), 360.0),
+		_bouton("Rejouer la mission", Color(0.4, 0.82, 0.95), func() -> void: _rejoue(-3), 360.0),
+		_bouton("Retour au menu", ROUGE, _quitte, 360.0)]))
+
+
+func montre_facture(f: Facture, boutons: Array) -> void:
+	_relache()
+	_ferme_popup(false)
+	get_tree().paused = true
+	var p := FeuilleFacture.new()
+	p.interface = self
+	p.facture = f
+	p.boutons = boutons
+	_popup = p
+	add_child(p)
+	move_child(p, _voile.get_index())
+
+
+func _rejoue(quoi: int) -> void:
+	_ferme_popup()
+	_rideau(func() -> void: rejouer.emit(quoi))
 
 
 # --- Banc d'essai --------------------------------------------------------------
@@ -1080,6 +1129,8 @@ func _sur_victoire() -> void:
 		_ligne("Blocs cassés : %d" % monde.blocs_casses),
 		_ligne("Employés envolés : %d" % monde.ennemis_envoles),
 		_ligne("Chatons sauvés : %d/%d" % [monde.chats_sauves, monde.chats_total]),
+		_bouton("Voir la facture", Color(0.4, 0.82, 0.95), func() -> void:
+			montre_facture(Facture.new(monde, "libre"), [_bouton("Retour au menu", JAUNE, _quitte)])),
 		_bouton("Retour au menu", JAUNE, _quitte),
 	])
 

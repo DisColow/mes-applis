@@ -16,15 +16,19 @@ print(*struct.unpack(">II", d[16:24]))
 PY
 )
 echo "écran : ${L}x${H}"
-# Repère 720 points de haut ; « Jouer » est vers (315, 330), « Planche volante » vers (245, 411) et « Mesurer mon téléphone » vers (590, 574).
+# Repère 720 points de haut ; « Première mission » est vers (245, 330), « Planche volante » vers (245, 411) et « Mesurer mon téléphone » vers (590, 574).
 pt() { echo $((($1) * H / 720)); }
-adb shell input tap "$(pt 315)" "$(pt 330)"
+adb shell input tap "$(pt 245)" "$(pt 330)"
 sleep 12
 # Première partie : la scène d'intro s'ouvre. On lit trois répliques, puis « Passer ».
 adb exec-out screencap -p > emulateur/dialogue.png
 for _ in 1 2 3 4; do adb shell input tap $((L / 2)) "$(pt 300)"; sleep 1; done
 sleep 3
 adb exec-out screencap -p > emulateur/dialogue-suite.png
+# Deux scènes à passer : l'intro, puis le début de la mission.
+adb shell input tap $((L - $(pt 93))) "$(pt 51)"
+sleep 5
+adb exec-out screencap -p > emulateur/mission.png
 adb shell input tap $((L - $(pt 93))) "$(pt 51)"
 sleep 4
 adb exec-out screencap -p > emulateur/partie.png

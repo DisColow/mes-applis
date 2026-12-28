@@ -53,6 +53,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- logique
       - name: Compteur de casse
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- casse
+      - name: Un robot joue la première mission
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- mission
       - name: Un robot démonte la machine
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- machine
       - name: Un robot joue la partie entière
