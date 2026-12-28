@@ -211,7 +211,7 @@ func _construit_menu() -> void:
 	_texte(s, 25, CREME)
 	v.add_child(s)
 	for paire: Array in [
-		[_bouton("Première mission", JAUNE, func() -> void: _lance(-3)), _bouton("Jeu libre", Color(1.0, 0.68, 0.4), func() -> void: _lance(1), 172.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 144.0)],
+		[_bouton("Première mission", JAUNE, func() -> void: _lance(-3)), _bouton("Jeu libre", Color(1.0, 0.68, 0.4), _choisit_depart, 172.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 144.0)],
 		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
 		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
 		[_bouton("Morneville, la ville grise", Color(0.76, 0.79, 0.84), _choisit_ville, 440.0), _bouton("Banc d'essai", Color(0.6, 0.85, 0.5), _explique_mesure, 220.0)],
@@ -244,6 +244,30 @@ func montre_menu() -> void:
 		c.scale = Vector2(0.01, 0.6)
 		c.create_tween().tween_property(c, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12 + k * 0.08)
 		k += 1
+
+
+## Les niveaux montent lentement : pour essayer la suite sans attendre, on choisit d'où partir.
+const DEPARTS := [[1, "Niveau 1", "Le maillet de pépé"], [12, "Niveau 12", "La masse"], [23, "Niveau 23", "L'enclume"],
+	[34, "Niveau 34", "La camionnette"], [47, "Niveau 47", "Les poings nus"], [52, "Niveau 52", "Le vol"]]
+
+
+func _choisit_depart() -> void:
+	var grille := GridContainer.new()
+	grille.columns = 2
+	grille.add_theme_constant_override("h_separation", 14)
+	grille.add_theme_constant_override("v_separation", 12)
+	for d: Array in DEPARTS:
+		var b := _bouton("%s\n%s" % [d[1], d[2]], JAUNE if d[0] == 1 else Color(1.0, 0.68, 0.4).lerp(ROUGE, d[0] / 80.0), func() -> void:
+			_ferme_popup()
+			_lance(d[0]), 330.0)
+		b.add_theme_font_size_override("font_size", 25)
+		grille.add_child(b)
+	_ouvre_popup("JEU LIBRE", [
+		_ligne("D'où veux-tu partir ?"),
+		grille,
+		_ligne("Plus haut, tu as déjà tes compétences, et tes points de muscle à placer.", 20),
+		_bouton("Retour", Color(0.45, 0.75, 0.9), _ferme_popup, 330.0),
+	])
 
 
 ## Deux façons d'y aller : monter chercher la couleur, ou venir avec le grand rouleau de la fin du jeu.

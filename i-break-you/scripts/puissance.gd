@@ -9,7 +9,11 @@ const MAX := 60
 const CRANS := 12
 const PAR_CRAN := 49.0 / 9.0  ## Niveaux entre deux crans.
 const ULTIME := 50  ## À partir de là, un coup chargé emporte le sol.
-const SEUILS := [0, 70, 220, 500, 1100, 2000, 3300, 5000, 7200, 9000, 9700, 10500]
+## L'expérience à gagner pour le niveau n : REGULIER par niveau, plus une part qui se creuse de plus en plus.
+## Une partie entière sur la carte actuelle mène vers le niveau 30 ; le reste attend les autres régions.
+const REGULIER := 20.0
+const PENTE := 0.67
+const COURBE := 2.9
 const DEGATS := [1.6, 1.95, 2.6, 3.6, 5.3, 7.8, 11.2, 15.5, 27.5, 52.0, 92.0, 160.0]  ## Le reste vient des points de Force.
 const RAYONS := [1.3, 1.5, 1.8, 2.1, 2.5, 3.0, 3.6, 4.2, 5.4, 7.5, 8.8, 10.0]
 const ONDES := [0, 0, 0, 0, 0, 0, 1, 2, 3, 5, 6, 7]  ## Nombre de pas de l'onde de choc droit devant.
@@ -60,7 +64,7 @@ static func _entre(table: Array, n: int) -> float:
 
 ## Points à gagner pour atteindre ce niveau.
 static func seuil(n: int) -> int:
-	return roundi(_entre(SEUILS, n))
+	return roundi(REGULIER * (n - 1) + PENTE * pow(n - 1, COURBE))
 
 
 static func degats(n: int) -> float:

@@ -1,3 +1,7 @@
+**Les niveaux montent bien plus lentement.** Raser toute la carte mène vers le niveau 30, plus au niveau 60. La première mission se termine vers le niveau 14.
+
+**Choisis ton départ en jeu libre** : niveau 1, 12, 23, 34, 47 ou 52, pour essayer les armes et les pouvoirs de la suite sans attendre.
+
 **Morneville a grandi : tu y es minuscule.** Les rues sont devenues des canyons, comme à pied dans New York. Tours de plus de cent mètres à l'entrée, vingt étages d'immeubles sous chaque plancher, six ascenseurs express, voitures garées au millimètre et une ville qui continue dans la brume. Glisse le doigt vers le haut pour lever les yeux.
 
 **Et elle a l'air vivante.** Ce n'est que de la tôle, mais une **grande pompe** bat au-dessus de l'avenue, des veines avalent le long des façades, les fenêtres s'allument par vagues, les toits respirent et les rues soufflent, tout au même rythme. Le pouls s'emballe quand un étage va tomber. Les pompes se cassent aussi : la ville a alors des palpitations.

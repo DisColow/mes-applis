@@ -118,7 +118,14 @@ Chacun connaît les mêmes 18 grimaces, et celui qui écoute réagit aussi :
 
 Tout ce qu'on casse rend plus fort, sur **60 niveaux**. Les poings nus n'arrivent qu'à la fin, et les dix derniers niveaux donnent les pouvoirs
 de la démesure (voir plus bas). Un niveau
-ordinaire passe vite, avec un petit titre ; une arme ou un pouvoir s'annonce en grand.
+ordinaire s'annonce avec un petit titre ; une arme ou un pouvoir, en grand.
+
+La montée est lente exprès : chaque niveau coûte plus que le précédent. La première mission se termine vers le niveau 14, et
+raser tout ce qui est à NORMA sur la carte mène vers le niveau 30. La suite est prévue pour les prochaines régions. En
+attendant, le bouton **Jeu libre** du menu propose de partir du niveau 1, 12, 23, 34, 47 ou 52, compétences comprises.
+Le rythme se règle avec `REGULIER`, `PENTE` et `COURBE`, en haut de `scripts/puissance.gd`.
+
+![Le choix du départ](docs/jeu-libre.png)
 
 | Niveaux | Arme | Ce qu'elle casse |
 |---|---|---|

@@ -211,8 +211,24 @@ func logique() -> void:
 			verifie(false, "bâtiment stable au départ : %s %s" % [b.taille, b.position])
 	print("blocs : %d, gains par matériau : %s" % [total, gains])
 	verifie(total > 2500, "le monde a de quoi casser")
-	verifie(int(gains[0]) >= Puissance.seuil(17), "le hameau suffit pour la masse suivante")
-	verifie(int(gains[0]) + int(gains[1]) + int(gains[2]) >= Puissance.seuil(50), "on peut finir niveau 50 avant le siège")
+	# La montée : assez lente pour savourer, assez rapide pour que la carte mène au siège.
+	var chez_norma := 0
+	for b in m.batiments:
+		for i in b.total:
+			chez_norma += b.gain(i)
+	var bout := Puissance.niveau(chez_norma)
+	for d: Array in Interface.DEPARTS:
+		verifie(d[0] == 1 or d[0] in Puissance.DEBLOCAGES or d[0] == Competences.ARBRE[Competences.S.VOL].niv, "départ au niveau %d : quelque chose de neuf à essayer" % d[0])
+	principal.interface._choisit_depart()
+	await images(20)
+	verifie(get_viewport().get_visible_rect().encloses(principal.interface._popup.get_child(0).get_child(0).get_global_rect()), "le choix du départ tient dans l'écran")
+	principal.interface._ferme_popup(false)
+	print("niveau après avoir tout rasé chez NORMA : %d (%d)" % [bout, chez_norma])
+	verifie(bout >= Monde.NIVEAU_SIEGE and bout <= 35, "raser toute la carte mène vers le niveau 30, pas plus")
+	for n in range(2, Puissance.MAX):
+		if Puissance.seuil(n + 1) - Puissance.seuil(n) < Puissance.seuil(n) - Puissance.seuil(n - 1):
+			verifie(false, "le niveau %d coûte moins que le précédent" % (n + 1))
+	verifie(Puissance.niveau(Puissance.seuil(60)) == 60 and Puissance.niveau(0) == 1, "du niveau 1 au 60")
 	for n in range(1, 47):
 		verifie(Puissance.arme(n) != Puissance.Arme.POINGS, "niveau %d : pas encore les poings" % n)
 	verifie(Puissance.arme(47) == Puissance.Arme.POINGS and Puissance.arme(50) == Puissance.Arme.POINGS, "les poings arrivent à la fin")
@@ -645,6 +661,10 @@ func captures_menu() -> void:
 	RenderingServer.render_loop_enabled = false
 	await images(90)
 	await photo("menu")
+	principal.interface._choisit_depart()
+	await images(40)
+	await photo("jeu-libre")
+	principal.interface._ferme_popup(false)
 	principal.interface._reglages()
 	await images(40)
 	await photo("reglages")
@@ -3373,7 +3393,7 @@ func parcours() -> void:
 		for b in m.batiments:
 			if b.detruit or b.camp == Casse.Camp.VILLAGE:  # Un gentil robot : il ne casse que chez NORMA.
 				continue
-			var d: float = b.position.distance_to(h.position) + float(Batiment.PV[b.mats[0]]) * 6.0 / Puissance.degats(m.niveau) + (400.0 if b.mats[0] == 3 and m.niveau < 45 else 0.0)
+			var d: float = b.position.distance_to(h.position) + float(Batiment.PV[b.mats[0]]) * 6.0 / Puissance.degats(m.niveau) + (400.0 if b.mats[0] == 3 and m.niveau < Monde.NIVEAU_SIEGE else 0.0)
 			if d < mieux:
 				mieux = d
 				cible = _bloc_bas(b, h.position)
