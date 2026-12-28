@@ -716,7 +716,9 @@ béton. Il faut la faire tomber en entier.
 
 - **On s'y sent minuscule**, comme à pied dans New York : des rues étroites au fond de canyons de vingt étages, des tours
   de plus de cent mètres à l'entrée, un plancher de ville au-dessus de la tête, et d'autres tours dans la brume. La caméra
-  voit plus large et peut lever les yeux. Les passants, tous pareils, marchent au même pas ; bousculés, ils s'excusent.
+  voit plus large et peut lever les yeux.
+- **Personne n'y habite.** Les passants sont des jouets mécaniques en fer-blanc, avec un socle, un cou en ressort et une clé
+  qui tourne dans le dos. Cassés, il n'en sort que des ressorts, des boulons et des engrenages.
 - **On la croirait vivante**, mais ce n'est que de la tôle. Une **grande pompe** bat au milieu de chaque étage, des
   veines annelées avalent le long des façades et des piliers, la lumière des fenêtres monte en vagues au même rythme, les
   soufflets des toits respirent et les rues soufflent. Le pouls s'emballe quand un étage gronde, a des ratés quand on
@@ -744,6 +746,8 @@ ville par terre, M. Plinthe envoie la facture.
 | ![Arrivée](docs/ville-entree.png) | ![Couleurs](docs/ville-couleurs.png) |
 | **Au fond du canyon** | **La grande pompe** |
 | ![Avenue](docs/ville-avenue.png) | ![Pompe](docs/ville-pompe.png) |
+| **Les passants, des jouets à clé** | **Ce qu'il y a dedans** |
+| ![Passants](docs/ville-automates.png) | ![Ressorts](docs/ville-ressorts.png) |
 | **Trois piliers cassés : cours !** | **L'étage tombe** |
 | ![Cours](docs/ville-gronde.png) | ![Chute](docs/ville-chute.png) |
 | **La ville par terre** | **La facture** |
@@ -869,6 +873,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `chaton.gd` | un chaton ou Chouquette : ses robes, ses poses et ses mouvements |
 | `ville_grise.gd`, `sol_gris.gd` | Morneville : plan, points d'intérêt, règles, chute, pouls, couleur qui revient |
+| `rouages.gd` | Ressorts, boulons et engrenages qui jaillissent des automates cassés, pour tout le jeu |
 | `organes.gd`, `foule.gd` | Les veines, pompes et soufflets de Morneville ; ses passants (`ombrages/pouls.gdshaderinc` donne le rythme à tous) |
 | `etage.gd` | un étage : dalles, rampe, ascenseur, piliers, grondement et chute |
 | `couleurs.gd` | bombes et rouleaux de peinture |

@@ -2,7 +2,7 @@
 
 **Et elle a l'air vivante.** Ce n'est que de la tôle, mais une **grande pompe** bat au-dessus de l'avenue, des veines avalent le long des façades, les fenêtres s'allument par vagues, les toits respirent et les rues soufflent, tout au même rythme. Le pouls s'emballe quand un étage va tomber. Les pompes se cassent aussi : la ville a alors des palpitations.
 
-**Des passants**, tous pareils, tous au même pas. Bouscule-les : ils s'excusent.
+**Personne n'habite Morneville.** NORMA l'a remplie de jouets mécaniques en fer-blanc, avec une clé qui tourne dans le dos. Bouscule-les : il n'en sort que des ressorts et des boulons.
 
 **Des passages barrés, à voir longtemps avant de pouvoir y entrer.** Cinq endroits cachés entre les rochers, chacun fermé par une matière. Une colonne de lumière dépasse du mur, une fenêtre laisse entrevoir le cadeau, et un panneau à cadenas dit ce qui manque.
 

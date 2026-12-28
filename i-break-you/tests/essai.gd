@@ -152,6 +152,7 @@ func _ready() -> void:
 		"ville-chute": await ville_chute()
 		"captures-ville": await captures_ville()
 		"captures-rue": await captures_rue()
+		"captures-passants": await captures_passants()
 		"voisins": await voisins()
 		"captures-voisins": await captures_voisins()
 		"captures-arbre": await captures_arbre()
@@ -4997,6 +4998,7 @@ func ville() -> void:
 		await coup()
 		await images(25)
 	verifie(Array(v.foule._haut).any(func(y: float) -> bool: return y != 0.0), "un coup de poing fait s'envoler des passants")
+	verifie(v.has_meta("rouages"), "et il n'en sort que des ressorts et des boulons")
 	# Le fadamantium.
 	var p := v.etages[0].piliers[0]
 	h.equipe(Puissance.Arme.POINGS)
@@ -5188,6 +5190,24 @@ func captures_rue() -> void:
 		await photo("/tmp/vues/rue-" + c[0])
 		await _compte_image(c[0])
 	await _photo_pompe("/tmp/vues/pompe")
+
+
+## Les passants : des automates vides, puis ce qui en sort.
+func captures_passants() -> void:
+	RenderingServer.render_loop_enabled = false
+	var v := await _va_en_ville(35)
+	var h := v.heros
+	_vire_ennemis()
+	principal.interface._hud.visible = false
+	_met(Vector3(2.6, 0.1, -3), Vector3.RIGHT)
+	await images(60)
+	v.camera._film_k = 1.0
+	v.camera.filme(h.position + Vector3(-1.6, 2.6, -6.0), h.position + Vector3(1.6, 1.6, 0.6), 60.0)
+	await images(30)
+	await photo("ville-automates")
+	await coup()
+	await images(9)
+	await photo("ville-ressorts")
 
 
 ## Le cœur de la ville, en plein battement.
