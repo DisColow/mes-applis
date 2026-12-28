@@ -51,6 +51,8 @@ jobs:
         run: godot --headless --path . --import
       - name: Essais des règles
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- logique
+      - name: Points de reprise
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- reprise
       - name: Casser chez les habitants
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- voisins
       - name: Compteur de casse
@@ -95,6 +97,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- engins
       - name: Casques et chaussures
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- equipement
+      - name: Écran d'équipement
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- garde-robe
       - name: Chatons et Chouquette
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- chats
       - name: Arbres et forêt

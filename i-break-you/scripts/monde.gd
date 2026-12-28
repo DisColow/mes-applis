@@ -41,6 +41,7 @@ var fautif := true  ## Faux pendant qu'un coup des ennemis porte : les habitants
 var mission: Mission  ## Seulement pendant la première mission.
 var siestes := 0
 var _dormait := false
+var reprises := Reprises.new()
 var pieces := 0
 var magasins: Array[Magasin] = []
 var livraisons := Livraisons.new()
@@ -119,6 +120,8 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	_construit()
+	reprises.monde = self
+	add_child(reprises)
 
 
 func _montagnes() -> void:
@@ -679,11 +682,21 @@ func retire_ennemi(e: Ennemi) -> void:
 	e.queue_free()
 
 
+## Les lits de camp posés d'avance (voir Reprises).
+func places_reprises() -> Array:
+	return Reprises.PLACES
+
+
+func sol_pose(p: Vector2) -> Vector3:
+	return Vector3(p.x, hauteur(p.x, p.y), p.y)
+
+
 func commence(niveau_depart := 1) -> void:
 	heros.fige = false
 	heros.tourne_vers(Vector3.FORWARD)
 	en_jeu = true
 	camera.debut()
+	reprises.depart(heros.position)
 	if niveau_depart > 1:
 		xp = Puissance.seuil(niveau_depart)
 		niveau = niveau_depart
