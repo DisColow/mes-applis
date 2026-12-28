@@ -296,6 +296,13 @@ func gain(i: int) -> int:
 	return 0 if camp == Casse.Camp.VILLAGE else int(XP[mats[i]])
 
 
+## Change la couleur de chaque bloc : `donne` reçoit son indice et renvoie sa nouvelle teinte.
+func reteinte(donne: Callable) -> void:
+	for i in cases.size():
+		couleurs[i] = donne.call(i)
+		_multi[genres[i]].set_instance_color(_place[i], couleurs[i])
+
+
 ## À appeler une fois les blocs posés et le nœud placé dans la scène.
 func finalise() -> void:
 	total = cases.size()

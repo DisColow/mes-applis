@@ -18,6 +18,9 @@ func _ready() -> void:
 	interface.bataille.connect(func() -> void: monde.commence_armee())
 	interface.visiter.connect(_visite)
 	interface.mission.connect(func() -> void: monde.commence_mission())
+	interface.chutt.connect(func() -> void:
+		_change_monde(VillageChutt.new())
+		monde.commence(VillageChutt.NIVEAU))
 	interface.rejouer.connect(_rejoue)
 	interface.recommencer.connect(_recommencer)
 	interface.mesurer.connect(_mesurer)
@@ -37,15 +40,19 @@ func _nouveau_monde() -> void:
 	move_child(monde, 0)
 
 
-## La ville grise a son propre monde : on range l'autre d'abord.
-func _visite(niveau: int) -> void:
+## La ville grise et Chutt ont leur propre monde : on range l'autre d'abord.
+func _change_monde(m: Monde) -> void:
 	var avant := monde
 	remove_child(avant)
 	avant.queue_free()
-	monde = VilleGrise.new()
+	monde = m
 	add_child(monde)
 	move_child(monde, 0)
 	interface.branche(monde)
+
+
+func _visite(niveau: int) -> void:
+	_change_monde(VilleGrise.new())
 	monde.commence(niveau)
 
 

@@ -121,3 +121,12 @@ p = 2 * np.pi * np.cumsum(f) / F
 x = (np.sin(p) + .7 * np.sin(2 * p) + .5 * np.sin(3 * p) + .25 * np.sin(5 * p)) * (1 + .3 * np.sin(2 * np.pi * 7 * s))
 ecrit("tarzan", np.tanh(x) * np.minimum(1, s * 14) * np.minimum(1, (d - s) * 5), .55)
 syllabe("voix_josette", 212, [(720, 6, 1), (1750, 7, .8), (3100, 9, .35)], .1, .16, .16)  # À la fin : le tirage des autres ne bouge pas.
+s = t(3.0)                                                         # La cloche de Chutt
+ecrit("cloche", sum(g * np.sin(2 * np.pi * 196 * r * s) * np.exp(-s * v) for r, g, v in [(.5, .7, .9), (1, 1, 1.2), (1.19, .6, 1.8), (1.5, .4, 2.4), (2, .5, 2.8), (2.74, .3, 4.5), (4.1, .2, 8)]), .8)
+s = t(2.6)                                                         # La note de Philomène : vingt ans d'attente, un quart de ton à côté
+f = np.interp(s, [0, .25, .9, 1.3, 2.1, 2.6], [540, 700, 712, 775, 742, 800]) * (1 + .05 * np.sin(2 * np.pi * 6.3 * s) * np.minimum(1, s * 2))
+p = 2 * np.pi * np.cumsum(f) / F
+ecrit("chant", np.tanh((np.sin(p) + .6 * np.sin(2 * p) + .45 * np.sin(3 * p) + .2 * np.sin(5 * p)) * 1.2) * np.minimum(1, s * 7) * np.minimum(1, (2.6 - s) * 4), .6)
+craie = np.random.default_rng(12); s = t(.09)                      # La craie sur l'ardoise de Philomène
+ecrit("voix_philomene", (grave(craie.uniform(-1, 1, len(s)), .6) - grave(craie.uniform(-1, 1, len(s)), .2)) * np.sin(np.pi * s / .09) + .12 * np.sin(2 * np.pi * 2900 * s) * np.exp(-s * 40), .4)
+syllabe("voix_diva", 330, [(800, 6, 1), (1300, 7, .9), (2900, 9, .5)], .12, -.1, .08)

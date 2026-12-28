@@ -74,6 +74,8 @@ extends Node
 ##   ville-partie  y joue au niveau 35, avec les gardes et des bombes lancées à la main ;
 ##   ville-chute  fait tomber toute la ville, et affiche le pire temps de calcul ;
 ##   captures-ville  refait ses images ;
+##   chutt     vérifie Chutt : bruit, oreiller, cloche, couleurs mangées, portrait qu'on rate ;
+##   chutt-partie  un robot joue tout le village en silence, puis en vacarme ; captures-chutt refait ses images ;
 
 signal fin_image  ## Tout est en place, juste avant le dessin.
 
@@ -162,6 +164,9 @@ func _ready() -> void:
 		"ville-chute": await ville_chute()
 		"captures-ville": await captures_ville()
 		"captures-rue": await captures_rue()
+		"chutt": await chutt()
+		"chutt-partie": await chutt_partie()
+		"captures-chutt": await captures_chutt()
 		"voisins": await voisins()
 		"reprise": await reprise()
 		"captures-reprise": await captures_reprise()
@@ -406,6 +411,11 @@ func _lis(choix := 0) -> void:
 		else:
 			d.avance()
 		await images(10)
+	for i in 60:  # Le jeu ne reprend la main qu'une fois la boîte refermée.
+		if not is_instance_valid(d):
+			break
+		await images(1)
+	await images(2)
 
 
 ## Passe les dialogues jusqu'à ce que la mission en soit là.
@@ -6339,3 +6349,284 @@ func captures_quetes() -> void:
 	await images(40)
 	await photo("pause")
 	RenderingServer.render_loop_enabled = true
+# --- Chutt, le village qui chuchote ----------------------------------------------
+
+func _va_a_chutt() -> VillageChutt:
+	principal.interface._menu.visible = false
+	principal.interface._touches = true
+	principal.interface.demarre(-4)
+	await images(12)
+	var v: VillageChutt = principal.monde
+	v.sans_arret = true
+	return v
+
+
+## Se place devant un point, à `loin` mètres, et le regarde.
+func _face_a(p: Vector3, loin: float, de := Vector3.BACK) -> void:
+	var ici := p + de.normalized() * loin
+	ici.y = monde().hauteur(ici.x, ici.z) + 0.1
+	_met(ici, -de.normalized())
+
+
+func _attend_cloche(v: VillageChutt) -> void:
+	while v.cloche < 2.5:
+		await images(1)
+
+
+func chutt() -> void:
+	Jeu.cles.erase(VillageChutt.CLE)
+	var v := await _va_a_chutt()
+	var h := v.heros
+	verifie(_scene_ouverte() != null and h.fige, "Philomène nous accueille")
+	await _lis()
+	await images(5)
+	verifie(v.etape == VillageChutt.E.CORNETS and is_instance_valid(v._oreiller) and Jeu.sourdine == 1.0, "la masse est dans son oreiller, et le son est en sourdine")
+	verifie(h.carrure.points == 0 and v.niveau == VillageChutt.NIVEAU and h._arme_actuelle == Puissance.Arme.MASSE, "on arrive avec la masse, muscles déjà placés")
+	for b in v.batiments:
+		if not b.non_soutenus().is_empty():
+			verifie(false, "bâtiment stable au départ : %s" % b.position)
+	for c in v.cornets:
+		verifie(c.position.y < 3.0 and v.batiments.all(func(b: Batiment) -> bool: return not b.boite_englobante().grow(0.4).has_point(c.position + Vector3.UP)), "le cornet est posé dans la rue, pas dans un mur")
+	# Le bruit : il monte aux coups, redescend en silence, et la cloche le couvre.
+	v.cloche = 0.0
+	v.cloche_t = 11.0
+	v.fait_du_bruit(VillageChutt.BRUIT_COUP, h.position)
+	var haut := v.bruit
+	await images(120)
+	verifie(haut > 10.0 and v.bruit < haut, "un coup s'entend, le silence l'efface (%.0f puis %.0f)" % [haut, v.bruit])
+	v.bruit = 0.0
+	v.cloche = 4.0
+	v._dongs = 0
+	v.fait_du_bruit(80.0, h.position)
+	verifie(v.bruit == 0.0 and v.couvert(), "pendant la cloche, rien ne s'entend")
+	await images(300)
+	verifie(v.cloche <= 0.0, "la cloche finit par se taire")
+	v.cloche_t = 11.0
+	h.turbo = true
+	h.entree = Vector2(0, -1)
+	await images(80)
+	verifie(v.bruit > 5.0, "sprinter s'entend (%.0f)" % v.bruit)
+	h.turbo = false
+	h.entree = Vector2.ZERO
+	# Le réveil.
+	v.cloche_t = 60.0
+	var ennemis := v.ennemis.size()
+	v.fait_du_bruit(100.0, h.position)
+	await images(150)
+	verifie(v.reveils == 1 and v._mangees.size() == 1 and v.ennemis.size() > ennemis, "trop de bruit : une couleur mangée, et des automates viennent voir")
+	var m := v._mangees[0]
+	var c0: Color = m.couleurs[0]
+	verifie(c0.s < 0.1, "la maison est devenue grise (saturation %.2f)" % c0.s)
+	_vire_ennemis()
+	# Casser le clocher ne bloque pas l'histoire.
+	v.clocher.ecroule(Vector3.RIGHT)
+	await images(10)
+	verifie(not v._clochette.visible, "sans clocher, plus de cloche")
+	# Le combat : le bruit sert enfin à quelque chose.
+	v._passe(VillageChutt.E.OREILLE)
+	await images(80)
+	verifie(Jeu.sourdine == 0.0 and not is_instance_valid(v._oreiller) and v.oreille.active, "oreiller arraché, le son revient")
+	_met(au_sol(0, -84), Vector3.FORWARD)
+	h.vie = Heros.VIE_MAX
+	var touche := false
+	for i in 420:
+		await images(1)
+		touche = touche or h.vie < 95.0
+	verifie(touche, "immobile, on prend les « CHUT ! » de l'Oreille (vie %.0f)" % h.vie)
+	h.vie = Heros.VIE_MAX
+	v.bruit = 0.0
+	for k in 12:
+		v.fait_du_bruit(VillageChutt.BRUIT_COUP, h.position)
+	verifie(v.oreille.sourde > 0.0, "assez de vacarme, et elle devient sourde")
+	var avant := v.oreille.vie
+	v.oreille.encaisse(v.oreille.global_position + Vector3.UP, 2.0, 1.0)
+	verifie(is_equal_approx(avant - v.oreille.vie, 3.0 / Oreille.COUPS), "sourde, elle souffre trois fois plus")
+	# Le portrait : rien ne le touche, à aucun moment.
+	_face_a(v._portrait.position, 2.6)
+	await images(10)
+	v._rate_le_portrait(Vector3.FORWARD)
+	verifie(v.rates == 0 and not v._portrait_tombe, "avant l'heure, il rate le portrait sans le commenter")
+	for p: Vector3 in [Vector3(200, 0, 0), Vector3(-200, 0, 0), Vector3(0, 0, 200), Vector3(0, 0, -400)]:
+		var q := v.borne(Vector3.ZERO, p)
+		verifie(absf(q.x) <= VillageChutt.COTE and q.z >= VillageChutt.NORD and q.z <= Monde.DEBUT_Z, "on ne sort pas du village")
+	principal._recommencer()
+	await images(30)
+	verifie(Jeu.sourdine == 0.0, "de retour au menu, le son est normal")
+
+
+## Le robot tape, en silence s'il le faut : il attend la cloche dès que la jauge monte.
+func _tape_chutt(v: VillageChutt, but: Callable, ou: Callable, tours := 160) -> bool:
+	for k in tours:
+		if _scene_ouverte():
+			await _lis()
+		if but.call():
+			return true
+		if v.discret():
+			while not v.couvert() and v.bruit > 55.0:
+				await images(3)
+		ou.call()
+		await images(3)
+		await coup()
+		await images(24)
+	return but.call()
+
+
+func chutt_partie() -> void:
+	Jeu.cles.erase(VillageChutt.CLE)
+	var v := await _va_a_chutt()
+	var h := v.heros
+	await _lis()
+	verifie(await _tape_chutt(v, func() -> bool: return v.etape == VillageChutt.E.CENTRAUX, func() -> void:
+		if v.cible:
+			_face_a(v.cible.global_position, 2.0)), "les quatre cornets cassés")
+	print("        réveils après les cornets : %d, à %.0f s" % [v.reveils, v.temps])
+	verifie(v.reveils == 0, "en faisant attention, on n'est jamais entendu")
+	h.fauche_sens = 1
+	verifie(await _tape_chutt(v, func() -> bool: return v.etape == VillageChutt.E.HORLOGE, func() -> void:
+		h.fauche_sens = 1
+		if v.cible is Batiment:
+			_face_a(v.cible.global_position, 5.2)), "les deux centraux tombent")
+	h.fauche_sens = 0
+	print("        réveils après les centraux : %d, à %.0f s, niveau %d" % [v.reveils, v.temps, v.niveau])
+	_face_a(v._reperes.horloge.position, 3.5)
+	await images(30)
+	verifie(_scene_ouverte() != null, "Philomène montre l'horloge de pépé")
+	await _lis()
+	verifie(v.etape == VillageChutt.E.BUTTE, "la butte est le prochain but")
+	_face_a(v.oreille.position, 14.0)
+	await images(30)
+	verifie(_scene_ouverte() != null, "le Dormeur se découvre")
+	await _lis(1)
+	verifie(v.etape == VillageChutt.E.OREILLE, "le combat commence")
+	var debut := v.temps
+	var sourde := [0]
+	var etait := [false]
+	verifie(await _tape_chutt(v, func() -> bool:
+		if v.oreille.sourde > 0.0 and not etait[0]:
+			sourde[0] += 1
+		etait[0] = v.oreille.sourde > 0.0
+		return v.etape >= VillageChutt.E.PORTRAIT, func() -> void:
+		if v.oreille.active:
+			_face_a(v.oreille.position, 4.2)
+		h.vie = Heros.VIE_MAX, 120), "l'Oreille tombe (rendue sourde %d fois, en %.0f s)" % [sourde[0], v.temps - debut])
+	verifie(sourde[0] >= 1, "le vacarme l'a rendue sourde")
+	verifie(await _tape_chutt(v, func() -> bool: return v.rates >= 3, func() -> void: _face_a(v._portrait.position, 2.4), 30), "Ibrek rate trois fois le portrait")
+	for i in 900:
+		await images(1)
+		if _scene_ouverte():
+			break
+	verifie(v._portrait_tombe and _scene_ouverte() != null, "une poule règle la question, puis Philomène parle")
+	var fini := [false]
+	v.village_sauve.connect(func() -> void: fini[0] = true)
+	await _lis()
+	await images(700)
+	verifie(v.grande_quete().etapes.all(func(e: Array) -> bool: return e[1]), "le carnet coche toutes les étapes")
+	verifie(fini[0] and v.libre and Jeu.cles.has(VillageChutt.CLE), "le village est libre, et le jeu s'en souvient")
+	var rouge := 0
+	for i: int in v._toits[v.maisons[0]]:
+		rouge += int(v.maisons[0].couleurs[i].s > 0.5)
+	verifie(rouge > 0, "les toits ont retrouvé leur rouge")
+	verifie(principal.interface._popup != null, "le bilan s'affiche")
+	print("        durée du robot, sans les dialogues : %.0f s, réveils : %d, niveau %d" % [v.temps, v.reveils, v.niveau])
+
+
+func captures_chutt() -> void:
+	RenderingServer.render_loop_enabled = false
+	await images(90)
+	await photo("menu")
+	var v := await _va_a_chutt()
+	var h := v.heros
+	var ui: Interface = principal.interface
+	await images(95)
+	await photo("/tmp/vues/chutt-d0")
+	_scene_ouverte().avance()
+	_scene_ouverte().avance()
+	await images(95)
+	await photo("chutt-ardoise")
+	await _lis()
+	_met(au_sol(0.5, 3), Vector3.FORWARD)
+	await images(230)
+	await photo("chutt-rue")
+	await _compte_image("la rue de Chutt")
+	_met(au_sol(3.2, -9.5), Vector3(0.55, 0, -1).normalized())
+	v.cloche_t = 0.1
+	v._dongs = 0
+	await images(16)
+	await coup(3)
+	await images(16)
+	await photo("chutt-cloche")
+	ui._hud.visible = false
+	await _vue_ville("chutt-village", Vector3(24, 24, 18), Vector3(-2, 0, -42))
+	v.camera._film = {}
+	v.camera._film_k = 0.0
+	ui._hud.visible = true
+	_met(au_sol(-2, -14), Vector3.FORWARD)
+	await images(290)
+	v.cloche_t = 30.0
+	v.fait_du_bruit(100.0, h.position)
+	await images(75)
+	await photo("chutt-reveil")
+	_vire_ennemis()
+	v._joue("chutt_horloge", func() -> void: pass)
+	await images(20)
+	for k in 5:
+		_scene_ouverte().avance()
+		_scene_ouverte().avance()
+		await images(12)
+	await images(90)
+	await photo("chutt-horloge")
+	await _lis()
+	_met(au_sol(PLACE_VUE_HORLOGE.x, PLACE_VUE_HORLOGE.y), Vector3(-0.9, 0, -0.3).normalized())
+	await images(60)
+	await photo("/tmp/vues/chutt-horloge-3d")
+	v._passe(VillageChutt.E.BUTTE)
+	v._attend = true
+	_met(au_sol(0, -82), Vector3.FORWARD)
+	v.camera.tangage = 0.1
+	await images(60)
+	await photo("/tmp/vues/chutt-butte")
+	v._attend = false
+	v._passe(VillageChutt.E.OREILLE)
+	await images(230)
+	_met(au_sol(-1.5, -90), Vector3(0.12, 0, -1).normalized())
+	v.camera.tangage = 0.12
+	v.bruit = 64.0
+	v.oreille._attaque = 1.0
+	await images(24)
+	await photo("chutt-oreille")
+	h.vie = Heros.VIE_MAX
+	v.oreille.vie = 0.01
+	v.oreille.encaisse(v.oreille.global_position + Vector3.UP, 2.0, 1.0)
+	await images(150)
+	await photo("/tmp/vues/chutt-tombee")
+	while not _scene_ouverte():
+		await images(5)
+	await _lis()
+	_face_a(v._portrait.position, 3.0, v._portrait.basis.z)
+	await images(30)
+	await coup(3)
+	await images(26)
+	await photo("chutt-portrait")
+	v.rates = 2
+	await images(60)
+	_face_a(v._portrait.position, 2.6, v._portrait.basis.z)
+	await coup(3)
+	await images(200)
+	await photo("chutt-poule")
+	while not _scene_ouverte():
+		await images(5)
+	for k in 2:
+		_scene_ouverte().avance()
+		_scene_ouverte().avance()
+		await images(14)
+	await images(30)
+	await photo("chutt-chant")
+	await _lis()
+	await images(400)
+	await photo("chutt-fin")
+	await images(200)
+	await photo("chutt-bilan")
+	RenderingServer.render_loop_enabled = true
+
+
+const PLACE_VUE_HORLOGE := Vector2(-2.6, -32.0)

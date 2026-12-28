@@ -789,6 +789,37 @@ explosions, ni la grimpe, ni la planche, ni le vol ne le contournent. La pause d
 | **Le hangar secret** | **La liste, dans la pause** |
 | ![Le hangar](docs/passage-dedans-5.png) | ![La liste](docs/passages-liste.png) |
 
+### Chutt, le village qui chuchote
+
+Bouton **Chutt** du menu, niveau 12, avec la masse. Le premier des villages coupés du monde : personne n'y parle plus fort
+qu'un murmure, de peur de réveiller le **Dormeur**, là-haut sur la butte. NORMA lui a pris sa voix, et son **rouge** :
+toits, lampions et fraises sont gris.
+
+- **Casser sans bruit.** Philomène, diva à la retraite, ne parle que par ardoise. Elle glisse un oreiller sur la masse :
+  les sons sont étouffés et les onomatopées chuchotent. Chaque coup remplit la jauge de **bruit**, le silence la vide.
+  Le sprint et les murs qui tombent s'entendent aussi, les pouvoirs encore plus.
+- **La cloche couvre tout.** Toutes les douze secondes elle sonne pendant quatre secondes : le bouton CASSER s'entoure
+  d'un halo, c'est le moment de taper fort. Si le clocher tombe, plus de cloche.
+- **Trop de bruit** : la couleur d'une maison est mangée, et des automates descendent voir.
+- **Quatre cornets, puis deux centraux d'écoute**, et la vérité : le Dormeur est une **oreille géante** de NORMA. Là, tout
+  s'inverse. Il faut faire le plus de vacarme possible : jauge pleine, elle devient sourde et souffre trois fois plus.
+  Ses « CHUT ! » s'annoncent par une zone rouge ; les sacs de sable en protègent.
+- **Le portrait de Norma** n'a pas de visage, et Ibrek le rate à chaque fois. Il a toujours une excuse.
+- **L'horloge** du village a été réparée par quelqu'un qu'Odile connaît bien.
+- À la fin, Philomène chante, le rouge revient, et tout le village hurle.
+
+| Le village sans son rouge | La jauge de bruit et l'oreiller |
+|---|---|
+| ![Chutt](docs/chutt-village.png) | ![La rue](docs/chutt-rue.png) |
+| **Pendant la cloche** | **Trop de bruit** |
+| ![La cloche](docs/chutt-cloche.png) | ![Une couleur mangée](docs/chutt-reveil.png) |
+| **Philomène et son ardoise** | **L'horloge** |
+| ![Philomène](docs/chutt-ardoise.png) | ![L'horloge](docs/chutt-horloge.png) |
+| **L'Oreille** | **Raté** |
+| ![L'Oreille](docs/chutt-oreille.png) | ![Le portrait](docs/chutt-portrait.png) |
+| **Le rouge est revenu** | **Bilan** |
+| ![Le rouge](docs/chutt-fin.png) | ![Bilan](docs/chutt-bilan.png) |
+
 ### Morneville, la ville grise
 
 Bouton **Morneville** du menu. NORMA y a bâti la ville idéale : quatre niveaux empilés, tout en gris, en tôle et en
@@ -911,6 +942,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - Les soldats traversent les tremplins, les rochers et les arbres.
 - Le Poco F7 a été mesuré avant l'ajout des pouvoirs, du sol arraché, de la plaine et de l'armée.
 - L'équilibre entre force, résistance et vitesse n'a été essayé que par des robots.
+- Chutt n'a été joué que par un robot : durée et difficulté pour un humain sont à régler.
 - Morneville n'a été essayée que par des robots, et la chute d'un étage entier n'a pas été mesurée sur un vrai téléphone.
 - Les ennemis ne contournent pas les bâtiments.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
@@ -955,6 +987,8 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `chaton.gd` | un chaton ou Chouquette : ses robes, ses poses et ses mouvements |
+| `chutt.gd`, `sol_chutt.gd` | Chutt : plan, étapes, bruit, cloche, couleurs mangées et rendues |
+| `oreille.gd`, `cornet.gd`, `chuchoteur.gd`, `poules.gd` | L'Oreille géante, les cornets, les habitants qui chuchotent, les poules en chaussons |
 | `ville_grise.gd`, `sol_gris.gd` | Morneville : plan, points d'intérêt, règles, chute, pouls, couleur qui revient |
 | `organes.gd`, `foule.gd` | Les veines, pompes et soufflets de Morneville ; ses passants (`ombrages/pouls.gdshaderinc` donne le rythme à tous) |
 | `etage.gd` | un étage : dalles, rampe, ascenseur, piliers, grondement et chute |
@@ -987,6 +1021,9 @@ godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passiv
 godot --headless --path . --fixed-fps 60 -- arbre          # arbre de compétences, sprint à travers l'acier
 godot --headless --path . --fixed-fps 60 -- butin          # endurance, pièces et burgers
 godot --headless --path . --fixed-fps 60 -- magasin        # étals et achats
+godot --headless --path . --fixed-fps 60 -- chutt          # Chutt : bruit, oreiller, cloche, réveil, Oreille
+godot --headless --path . --fixed-fps 60 -- chutt-partie   # un robot joue tout le village
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chutt     # ses images
 godot --headless --path . --fixed-fps 60 -- ville          # Morneville : règles, rampes, salles, couleurs
 godot --headless --path . --fixed-fps 60 -- passages       # passages barrés : rien ne les contourne, puis on les ouvre
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-passages  # leurs images

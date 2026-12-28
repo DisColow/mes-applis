@@ -8,6 +8,8 @@ const I := "ibrek"
 const O := "odile"
 const P := "plinthe"
 const J := "josette"
+const PH := "philomene"  ## Elle écrit sur son ardoise.
+const D := "diva"  ## La même, quand elle a retrouvé sa voix.
 
 const SCENES := {
 	"arrivee": [
@@ -114,5 +116,57 @@ const SCENES := {
 		{"qui": J, "mine": "malin", "t": "Tiens, mon grand. Une vraie chouquette, pour la peine.", "face": "extase"},
 		{"qui": P, "mine": "poli", "t": "Hum. Avant le goûter… votre [b]facture[/b].", "face": "surpris", "son": "pret"},
 		{"qui": I, "mine": "extase", "t": "Une lettre ! Pour moi !", "face": "machoire", "gros": "extase", "son": "ting"},
+	],
+	# --- Chutt, le village qui chuchote (voir chutt.gd) ---
+	"chutt_debut": [
+		{"qui": I, "mine": "hurle", "t": "[shake rate=22 level=11]BONJOUR LE VILLAGE ![/shake]", "gros": "vitesse", "son": "boum"},
+		{"qui": PH, "mine": "panique", "t": "[i]Sur son ardoise :[/i] CHUT !!!", "gros": "horreur", "son": "voix_philomene"},
+		{"qui": I, "mine": "surpris", "t": "Pourquoi le panneau crie ?", "face": "panique"},
+		{"qui": PH, "mine": "nerveux", "t": "[i]Sur son ardoise :[/i] Sous la butte dort le [b]Dormeur[/b]. Au moindre bruit, il se réveille et mange une couleur.", "face": "vide"},
+		{"qui": PH, "mine": "pleure", "t": "[i]Sur son ardoise :[/i] Il a déjà mangé tout le rouge. Nos toits. Nos fraises. Mes joues.", "gros": "larmes", "face": "surpris"},
+		{"qui": I, "mine": "pleure", "t": "[shake rate=14 level=9]PAS LES FRAI…[/shake]", "face": "panique", "son": "foule"},
+		{"qui": O, "mine": "nerveux", "t": "Tout bas, Ibrek ! Écoute-moi. Ces cornets gris, sur les poteaux, ça sent NORMA à plein nez.", "face": "pense"},
+		{"qui": O, "mine": "malin", "t": "J'ai emballé ta masse dans un [b]oreiller[/b]. Tape doucement. Ou tape fort, mais [b]pendant la cloche[/b] : elle couvre tout.", "face": "vide"},
+		{"qui": I, "mine": "pense", "t": "[shake rate=16 level=7]Casser… sans… bruit…[/shake]", "gros": "cerveau", "son": "aspire"},
+		{"qui": I, "mine": "poli", "t": "(boum.)", "face": "mort"},
+	],
+	"chutt_horloge": [
+		{"qui": PH, "mine": "content", "t": "[i]Sur son ardoise :[/i] Tu casses très joliment, pour un homme de ta taille.", "face": "beat"},
+		{"qui": PH, "mine": "poli", "t": "[i]Sur son ardoise :[/i] Écoute. C'est la seule horloge qui a le droit de faire du bruit. Un vieil horloger l'a réparée en passant.", "face": "vide"},
+		{"qui": O, "mine": "surpris", "t": "Un horloger ? Avec une moustache, et des miettes dans la moustache ? C'est [b]pépé[/b] !", "face": "vide", "son": "pret"},
+		{"qui": I, "mine": "vide", "t": "Tic. Tac. Tic. Tac.", "face": "pense", "son": "clic"},
+		{"qui": O, "mine": "pense", "t": "C'est drôle. L'horloge et toi, vous faites tic-tac en même temps. Pile en même temps.", "face": "vide"},
+		{"qui": O, "mine": "poli", "t": "Ça doit être un écho.", "face": "beat"},
+		{"qui": I, "mine": "beat", "t": "Moi aimer bien cette horloge. Moi savoir pas pourquoi.", "gros": "rayons"},
+		{"qui": PH, "mine": "nerveux", "t": "[i]Sur son ardoise :[/i] Il est reparti vers la butte. Personne ne va à la butte.", "face": "fier"},
+	],
+	"chutt_colline": [
+		{"qui": I, "mine": "machoire", "t": "C'est… une oreille.", "face": "machoire"},
+		{"qui": O, "mine": "machoire", "t": "[shake rate=18 level=7]Il n'y a jamais eu de monstre ![/shake] C'est une machine de NORMA !", "gros": "norma", "son": "alarme"},
+		{"qui": O, "mine": "colere", "t": "Elle punit ceux qui crient. Comme ça, personne ne peut appeler les voisins à l'aide.", "face": "colere"},
+		{"qui": I, "mine": "colere", "t": "Mamie pas chanter vingt ans… à cause d'une oreille ?", "gros": "vitesse"},
+		{"choix": [
+			["Arracher l'oreiller", [
+				{"qui": I, "mine": "fier", "t": "Dodo fini.", "face": "extase", "effet": "SCRATCH !", "son": "arrache"}]],
+			["Lui dire un secret", [
+				{"qui": I, "mine": "malin", "t": "Pssst. Oreille. Approche.", "face": "vide"},
+				{"qui": I, "mine": "hurle", "t": "[shake rate=26 level=14]BONJOUUUUUR ![/shake]", "gros": "vitesse", "son": "tarzan"}]],
+		]},
+		{"qui": O, "mine": "extase", "t": "Cette fois, fais tout le bruit que tu veux. [b]Plus il y a de vacarme, plus elle devient sourde ![/b]", "face": "hurle"},
+	],
+	"chutt_portrait": [
+		{"qui": O, "mine": "extase", "t": "Par terre, l'oreille ! Il ne reste que ce panneau, là. C'est qui, ce monsieur sans visage ?", "face": "fier"},
+		{"qui": PH, "mine": "degout", "t": "[i]Sur son ardoise :[/i] Il était là avant l'oreille. En dessous, c'est écrit « N. Norma ».", "face": "vide"},
+		{"qui": I, "mine": "fier", "t": "Moi casser. Facile. Lui pas bouger.", "face": "poli"},
+	],
+	"chutt_fin": [
+		{"qui": PH, "mine": "nerveux", "t": "[i]Sur son ardoise :[/i] C'est fini ? On a le droit ?", "face": "content"},
+		{"qui": I, "mine": "poli", "t": "Vas-y, mamie. Fort.", "face": "nerveux"},
+		{"qui": D, "mine": "hurle", "t": "[shake rate=24 level=12]LAAAAAAAAAAAAAAAAA ![/shake]", "gros": "extase", "effet": "LAAAA !", "son": "chant"},
+		{"qui": O, "mine": "mort", "t": "C'est… complètement faux.", "face": "pleure"},
+		{"qui": I, "mine": "pleure", "t": "[shake rate=14 level=9]C'EST LE PLUS BEAU BRUIT DU MONDE ![/shake]", "gros": "larmes", "son": "foule"},
+		{"qui": D, "mine": "extase", "t": "MERCI MON GRAND ! TU RESTES MANGER ?! IL Y A DES [b]FRAISES[/b] !", "face": "extase"},
+		{"qui": I, "mine": "surpris", "t": "Pourquoi elle crie ?", "face": "extase"},
+		{"qui": O, "mine": "mort", "t": "Vingt ans de retard, Ibrek. Ils ont vingt ans de retard.", "face": "beat"},
 	],
 }

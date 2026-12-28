@@ -5,6 +5,8 @@ const FICHIER := "user://reglages.cfg"
 ## Nombre de débris physiques simultanés selon le réglage. Choisi d'après le banc d'essai sur un
 ## Poco F7 : 60 i/s de moyenne jusqu'à 600, premières baisses à 800, chute à partir de 1500.
 const DEBRIS := [140, 400, 600]
+## Sons que la sourdine de Chutt laisse passer.
+const PAS_SOURDS := ["cloche", "chant", "clic", "voix_ibrek", "voix_odile", "voix_philomene", "voix_diva"]
 
 var reglages := {"son": true, "musique": true, "vibrations": true, "ombres": true, "trait_": true, "herbe": true, "debris": 1, "fps": false, "figurines": true}
 var meilleur_temps := 0.0
@@ -14,6 +16,7 @@ var cles := {}  ## Objets qui ouvrent des passages (voir Passages.CLES), gardés
 var scenes_vues := {}  ## Dialogues déjà joués : ils ne se relancent plus tout seuls.
 var _sons := {}
 var _voix: Array[AudioStreamPlayer] = []
+var sourdine := 0.0  ## De 0 à 1 : à Chutt, tout est assourdi.
 var _dernier := {}
 var _musique: AudioStreamPlayer
 
@@ -31,7 +34,7 @@ func _ready() -> void:
 		records = f.get_value("scores", "defis", {})
 	for n: String in ["baffe", "vent", "casse", "boum", "ting", "tir", "roquette", "saut", "clic", "miaou", "niveau", "envol",
 			"rot", "toupie", "pret", "sol", "foule",
-			"tarzan", "aspire", "arrache", "alarme", "voix_ibrek", "voix_odile", "voix_plinthe", "voix_josette"]:
+			"tarzan", "aspire", "arrache", "alarme", "voix_ibrek", "voix_odile", "voix_plinthe", "voix_josette", "cloche", "chant", "voix_philomene", "voix_diva"]:
 		_sons[n] = load("res://sons/%s.wav" % n)
 	for i in 14:
 		var v := AudioStreamPlayer.new()
@@ -76,10 +79,16 @@ func son(nom: String, volume := 0.0, hauteur := 1.0) -> void:
 	for v in _voix:
 		if not v.playing:
 			v.stream = _sons[nom]
-			v.volume_db = volume
-			v.pitch_scale = hauteur * randf_range(0.92, 1.08)
+			var bas := 0.0 if nom in PAS_SOURDS else sourdine
+			v.volume_db = volume - 13.0 * bas
+			v.pitch_scale = hauteur * randf_range(0.92, 1.08) * (1.0 - 0.25 * bas)
 			v.play()
 			return
+
+
+func regle_sourdine(s: float) -> void:
+	sourdine = s
+	_musique.volume_db = -15.0 - 22.0 * s
 
 
 func vibre(ms: int) -> void:

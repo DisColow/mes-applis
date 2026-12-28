@@ -22,6 +22,8 @@ Un point rouge signale un objet trouvé et pas encore regardé. Ce qui te manque
 
 **NORMA est plus méchante, et ses soldats sont vides.** Ce sont des automates de série, sans personne dedans : on ne casse que de la ferraille. Les dialogues de la mission sont réécrits, et on apprend d'où vient Ibrek. Enfin, ce qu'Odile en sait.
 
+**Chutt, le village qui chuchote.** Un nouveau bouton du menu mène au premier des villages coupés du monde. Tout le monde y murmure, de peur de réveiller le Dormeur, sur la butte. Il faut casser les installations de NORMA **sans bruit**, la masse emballée dans un oreiller, ou bien fort, mais pendant que la **cloche** sonne. Trop de bruit, et la couleur d'une maison est mangée. À la fin, tout s'inverse : plus tu fais de vacarme, mieux c'est, et le **rouge** revient au village.
+
 **Morneville a grandi : tu y es minuscule.** Les rues sont devenues des canyons, comme à pied dans New York. Tours de plus de cent mètres à l'entrée, vingt étages d'immeubles sous chaque plancher, six ascenseurs express, voitures garées au millimètre et une ville qui continue dans la brume. Glisse le doigt vers le haut pour lever les yeux.
 
 **Et elle a l'air vivante.** Ce n'est que de la tôle, mais une **grande pompe** bat au-dessus de l'avenue, des veines avalent le long des façades, les fenêtres s'allument par vagues, les toits respirent et les rues soufflent, tout au même rythme. Le pouls s'emballe quand un étage va tomber. Les pompes se cassent aussi : la ville a alors des palpitations.
