@@ -3,6 +3,8 @@ extends Node
 ##   logique   vérifie la solidité des bâtiments, l'effondrement et la progression ;
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
 ##   casse     vérifie le compteur de casse : camps, matières, pans qui tombent, qui a tapé ;
+##   reprise   vérifie les points de reprise : où il se réveille, et ce qu'il garde ;
+##   captures-reprise  refait leurs images ;
 ##   voisins   vérifie ce que coûte la casse chez les habitants, et comment se faire pardonner ;
 ##   captures-voisins  refait leurs images ;
 ##   mission   un robot joue la première mission jusqu'à la facture, puis la rejoue ;
@@ -20,6 +22,7 @@ extends Node
 ##   objets    vérifie que voitures, caisses et abris perdent leurs vraies pièces ;
 ##   captures-objets  refait leurs images ;
 ##   equipement vérifie casques et chaussures ; captures-equipement les montre sur le héros (détails dans /tmp/vues, à créer) ;
+##   garde-robe  vérifie l'écran d'équipement : essayage, chiffres, enfiler, enlever ; captures-garde-robe refait ses images ;
 ##   chats     vérifie les chatons et Chouquette ; captures-chats les montre dans toutes leurs poses ;
 ##   engins    vérifie le char mécanique ; captures-engins fait les images du char, de l'enclume et de la camionnette ;
 ##   arbres    vérifie que sapins et arbres se déracinent et perdent peu de pièces, forêt comprise ;
@@ -125,6 +128,8 @@ func _ready() -> void:
 		"captures-chats": await captures_chats()
 		"equipement": await equipement()
 		"captures-equipement": await captures_equipement()
+		"garde-robe": await garde_robe()
+		"captures-garde-robe": await captures_garde_robe()
 		"captures-arbres": await captures_arbres()
 		"explosifs": await explosifs()
 		"captures-explosifs": await captures_explosifs()
@@ -156,6 +161,8 @@ func _ready() -> void:
 		"captures-ville": await captures_ville()
 		"captures-rue": await captures_rue()
 		"voisins": await voisins()
+		"reprise": await reprise()
+		"captures-reprise": await captures_reprise()
 		"captures-voisins": await captures_voisins()
 		"captures-arbre": await captures_arbre()
 		"captures-turbo": await captures_turbo()
@@ -2591,6 +2598,129 @@ func magasin() -> void:
 	verifie(m.butin.au_sol[0].size() == 15, "un cadeau déjà acheté devient des pièces")
 
 
+## Plus de vie : il se réveille au dernier lit de camp passé, et il n'a rien perdu.
+func reprise() -> void:
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	var r := m.reprises
+	m.sans_arret = true
+	m._renfort = 999.0
+	m.machine.set_physics_process(false)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	h.fige = false
+	verifie(r.points.size() == Reprises.PLACES.size() + 1 and r.points[r.actif].nom == "le départ", "un lit au départ, déjà allumé, et %d autres" % Reprises.PLACES.size())
+	for p in r.points:
+		for b in m.batiments:
+			if b.boite_englobante().grow(1.2).has_point(p.noeud.position + Vector3.UP):
+				verifie(false, "le lit « %s » est dans un mur" % p.nom)
+		for o in m.objets:
+			if o.position.distance_to(p.noeud.position) < 1.9:
+				verifie(false, "le lit « %s » touche un objet (%s)" % [p.nom, o.quoi])
+	var meurt := func() -> void:
+		h.repit = 0.0
+		h.vie = 1.0
+		h.blesse(50.0)
+		await images(215)
+	h.position = au_sol(0, -40)
+	await images(5)
+	m.pieces = 33
+	m.xp = 40
+	await meurt.call()
+	verifie(h.position.distance_to(r.points[-1].pos) < 5.0 and h.vie == 100.0 and h.sieste <= 0.0, "K.-O. au hameau : il se réveille au départ (%s)" % h.position.round())
+	verifie(m.pieces == 33 and m.xp == 40, "sans rien perdre")
+	h.repit = 1.0
+	h.blesse(50.0)
+	verifie(h.vie == 100.0, "et rien ne le blesse au réveil")
+	for k in Reprises.PLACES.size():
+		var ou: Vector3 = r.points[k].noeud.position
+		h.position = au_sol(ou.x - 2.0, ou.z)
+		await images(4)
+		verifie(r.actif == k, "passer « %s » l'allume" % r.points[k].nom)
+		h.position = au_sol(ou.x * 0.5, ou.z - 12.0)
+		await meurt.call()
+		verifie(h.position.distance_to(ou) < 7.0, "et il s'y réveille (à %.1f m)" % h.position.distance_to(ou))
+	# Un mur ou un trou à la place du lit.
+	h.position = au_sol(8.6, -224)
+	await images(4)
+	m.arrache_sol(r.points[r.actif].pos, 9.0, 4.0, Vector3.ZERO)
+	h.position = au_sol(0, -200)
+	await meurt.call()
+	verifie(absf(h.position.y - m.sol_sous(h.position)) < 1.0, "sol arraché : il se réveille au fond du trou, pas dans le vide")
+	# Le Tamanorme campe devant le lit du village.
+	h.position = au_sol(6.8, -70.5)
+	await images(4)
+	m.machine.active = true
+	m.machine.position = Vector3(0, 0, -66)
+	h.position = au_sol(0, -60)
+	h.repit = 0.0
+	verifie(r.actif == 0 and r.choisi() != 0, "Tamanorme à côté du lit : on prend celui d'avant")
+	m.machine.active = false
+	# Une scène démarre pendant la sieste : il reste là.
+	h.position = au_sol(0, -20)
+	h.vie = 1.0
+	h.blesse(50.0)
+	await images(30)
+	h.fige = true
+	await images(200)
+	verifie(h.position.distance_to(au_sol(0, -20)) < 2.0, "une scène en cours n'est pas interrompue")
+	h.fige = false
+	# Un camp libéré ajoute le sien.
+	var avant := r.points.size()
+	r.ajoute(au_sol(20, -30), "un camp libéré")
+	h.position = au_sol(0, -10)
+	await meurt.call()
+	verifie(r.points.size() == avant + 1 and h.position.distance_to(au_sol(20, -30)) < 6.0, "un point ajouté en cours de partie sert tout de suite")
+	# À Morneville, chaque étage atteint en devient un.
+	principal._visite(35)
+	await images(60)
+	m = monde()
+	h = m.heros
+	r = m.reprises
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	verifie(r.points.size() == 1 and r.actif == 0, "Morneville : un lit en bas")
+	h.position = Vector3(0, VilleGrise.HAUT + 1.5, -100)
+	await images(60)
+	verifie(r.points.size() == 2 and r.actif == 1, "un autre à l'étage 1")
+	var la := h.position
+	h.position += Vector3(6, 0, 20)
+	h.repit = 0.0
+	h.vie = 1.0
+	h.blesse(50.0)
+	await images(215)
+	verifie(h.position.distance_to(la) < 5.0, "et il s'y réveille (à %.1f m)" % h.position.distance_to(la))
+
+
+func captures_reprise() -> void:
+	var m := monde()
+	var h := m.heros
+	principal.interface._menu.visible = false
+	principal.interface._hud.visible = true
+	principal.interface._touches = true
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	m.en_jeu = true
+	h.fige = false
+	m.camera.menu = false
+	m._magasin_dit = true
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.voisinage._prevenu = true
+	place(6.2, -66.0, Vector3(0.5, 0, -1).normalized(), 9)
+	h.carrure.points = 0
+	for i in 70:
+		m.machine.active = false
+		m.visee.lache()
+		m.camera.lacet = -0.55
+		m.reprises.points[0].lune.rotation.y = -0.4
+		await images(1)
+	await photo("reprise")
+
+
 ## Casser chez les gens : réparations, colère, prix. Et tout ce qui ne doit pas être reproché au héros.
 func voisins() -> void:
 	var m := monde()
@@ -4929,6 +5059,105 @@ func equipement() -> void:
 		await images(1)
 		pli = maxf(pli, h._chausses[2].global_basis.z.normalized().angle_to(h._chausses[0].global_basis.z.normalized()))
 	verifie(pli > 0.15, "et plient avec les orteils en courant (%.2f)" % pli)
+
+
+# --- L'écran d'équipement ----------------------------------------------------------
+
+func garde_robe() -> void:
+	principal.interface._lance(12)
+	await images(90)
+	var m := monde()
+	var h := m.heros
+	var c := h.carrure
+	var ui: Interface = principal.interface
+	var g := ui.garde_robe
+	m.sans_arret = true
+	m.en_jeu = true
+	h.fige = false
+	c.points = 0
+	var tient := func() -> bool: return get_viewport().get_visible_rect().encloses(ui._popup.get_child(0).get_child(0).get_global_rect())
+	m.trouve(Carrure.Objets.CASSEROLE)
+	m.trouve(Carrure.Objets.CONE)
+	verifie(c.tete == Carrure.Objets.CASSEROLE and c.neufs == [Carrure.Objets.CONE] and g.neufs(GardeRobe.F.CASQUES), "la casserole est sur sa tête, le cône attend avec un point rouge")
+	await _doigt(g._boite().get_center(), true)
+	await images(60)
+	verifie(get_tree().paused and g.famille == GardeRobe.F.CASQUES and g.choix == Carrure.Objets.CONE, "toucher le nom de l'arme ouvre l'équipement, sur la nouveauté")
+	verifie(tient.call(), "la fenêtre tient dans l'écran")
+	verifie(c.tete == Carrure.Objets.CASSEROLE and h._casque.mesh == Carrure.maillage_objet(Carrure.Objets.CONE) and c.neufs.is_empty(), "il essaie le cône, sans le porter")
+	var mots := g.change(GardeRobe.F.CASQUES, Carrure.Objets.CONE)
+	verifie(mots.size() == 2 and mots[0].nom == "Encaisse" and not mots[0].mieux and mots[1].nom == "Coup chargé" and mots[1].mieux, "le cône : encaisse moins, charge plus vite %s" % [mots])
+	g._retour()
+	await images(30)
+	verifie(h._casque.mesh == Carrure.maillage_objet(Carrure.Objets.CASSEROLE), "partir sans enfiler lui rend sa casserole")
+	verifie(tient.call(), "la fiche tient dans l'écran")
+	g.montre(GardeRobe.F.CASQUES)
+	await images(40)
+	g._choisit(Carrure.Objets.CONE)
+	g._enfile()
+	verifie(c.tete == Carrure.Objets.CONE, "enfiler le lui donne")
+	g._enfile()
+	verifie(c.tete == -1 and h._casque.mesh == null, "enlever aussi")
+	g._choisit(Carrure.Objets.CUVE)
+	g._enfile()
+	verifie(c.tete == -1 and g._agir.disabled and h._casque.mesh == null, "pas trouvé : ni essayé, ni enfilé")
+	mots = g.change(GardeRobe.F.CASQUES, Carrure.Objets.CUVE)
+	verifie(mots.size() == 1 and mots[0].apres == "x2,0", "mais on voit ce que la cuve ferait, au premier rang")
+	# Les chiffres annoncés sont ceux du jeu.
+	g.montre(GardeRobe.F.ARMES, false)
+	await images(20)
+	verifie(tient.call(), "les armes tiennent dans l'écran")
+	g._choisit(Puissance.Arme.MAILLET)
+	verifie(h._arme_actuelle == Puissance.Arme.MASSE and h._arme_vue == Puissance.Arme.MAILLET, "il soupèse le maillet, sans lâcher la masse")
+	var promis := h.bilan(Puissance.Arme.MAILLET, -1, -1)
+	verifie(h._arme_actuelle == Puissance.Arme.MASSE and c.tete == -1, "calculer ne change rien")
+	g._choisit(Puissance.Arme.MAILLET)
+	verifie(h._arme_actuelle == Puissance.Arme.MAILLET and is_equal_approx(promis.degats, h.degats(m.niveau, true) * 10.0), "toucher deux fois l'équipe, avec les dégâts promis")
+	g._choisit(Puissance.Arme.ENCLUME)
+	g._enfile()
+	verifie(h._arme_actuelle == Puissance.Arme.MAILLET and g._agir.disabled, "l'enclume attend le niveau 23")
+	for o in 6:
+		c.trouve(o)
+		c.rangs[o] = 3
+	for f in 3:
+		g.montre(f, false)
+		for o: int in GardeRobe.objets(f):
+			g._choisit(o)
+			await images(2)
+			verifie(tient.call() and g._lignes.size() <= 6 and (f == 0 or not g._lignes.is_empty()), "%s : %d changements" % [GardeRobe.nom(f, o), g._lignes.size()])
+	ui._ferme_fiche()
+	await images(60)
+	verifie(not get_tree().paused and ui._hud.visible and h._arme_vue == h._arme_actuelle and h._chausses[0].mesh == (Carrure.maillage_objet(c.pieds, "pied") if c.pieds >= 0 else null), "et le jeu reprend, dans sa vraie tenue")
+
+
+func captures_garde_robe() -> void:
+	RenderingServer.render_loop_enabled = false  # Il faut --fixed-fps ; à retirer si le jeu gagne des particules GPU.
+	principal.interface._lance(23)
+	await images(90)
+	var m := monde()
+	var h := m.heros
+	var g: GardeRobe = principal.interface.garde_robe
+	m.en_jeu = true
+	await place(0, 4, Vector3(0, 0, -1), 25)
+	_repartis(12, 6, 6)
+	for o: int in [0, 1, 3, 4]:
+		h.carrure.trouve(o)
+	h.carrure.rangs[0] = 2
+	h.carrure.porte(0)
+	h.carrure.porte(3)
+	h.habille()
+	h.equipe(Puissance.Arme.MASSE)
+	await images(120)
+	await photo("equipement-jeu")
+	principal.interface.fiche()
+	await images(60)
+	await photo("fiche")
+	for x: Array in [[0, 2, "armes"], [0, 3, "verrou"], [1, 1, "casques"], [2, 4, "chaussures"]]:
+		g.montre(x[0], x[1] == 2)
+		await images(30)
+		if g.choix != x[1]:
+			g._choisit(x[1])
+		await images(60)
+		await photo("equipement-" + x[2])
 
 
 # --- Morneville, la ville grise --------------------------------------------------
