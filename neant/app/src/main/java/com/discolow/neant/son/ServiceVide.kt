@@ -1,6 +1,7 @@
 package com.discolow.neant.son
 
 import android.content.Context
+import android.os.Binder
 import android.util.Log
 import androidx.annotation.Keep
 import java.lang.reflect.InvocationTargetException
@@ -22,6 +23,8 @@ class ServiceVide @Keep constructor(contexte: Context) : IVide.Stub() {
     @Synchronized
     override fun demarrer(): String? {
         if (vide != null) return null
+        // L'appel vient de l'appli : sans ça, Android vérifie ses droits à elle, pas ceux du shell.
+        val appelant = Binder.clearCallingIdentity()
         return try {
             vide = Politique(versLeVide = true).apply { demarrer() }
             null
@@ -29,6 +32,8 @@ class ServiceVide @Keep constructor(contexte: Context) : IVide.Stub() {
             Log.e("Neant", "Redirection impossible", e)
             val cause = (e as? InvocationTargetException)?.targetException ?: e
             cause.message ?: cause.javaClass.simpleName
+        } finally {
+            Binder.restoreCallingIdentity(appelant)
         }
     }
 

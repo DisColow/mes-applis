@@ -21,7 +21,8 @@ photo() { adb exec-out screencap -p > "$CAPTURES/$1.png"; }
 muet() { adb shell dumpsys audio | grep -A3 -- '- STREAM_MUSIC:' | grep -q 'Muted: true'; }
 pas_muet() { ! muet; }
 # Une politique audio LOOP_BACK enregistrée = le son part dans le vide.
-vide() { adb shell dumpsys audio | tr -d '\r' | sed -n '/Audio Policy/,$p' | grep -q 'ROUTE_FLAG_LOOP_BACK\|LOOP_BACK\|route flags=0x2\|mRouteFlags=2'; }
+vide() { adb shell dumpsys audio | sed -n '/^Audio policies:/,/^Events log/p' | grep -q 'route flags=0x2'; }
+pas_vide() { ! vide; }
 processus_vide() { adb shell ps -A -o NAME | grep -q "$PAQUET:vide"; }
 plus_de_processus() { ! processus_vide; }
 notification() { adb shell dumpsys notification --noredact | grep -q 'Le son part dans le néant'; }
@@ -53,7 +54,6 @@ verifier "le volume média est coupé" muet
 verifier "la notification est là" notification
 adb shell input keyevent KEYCODE_VOLUME_UP; sleep 2
 verifier "une touche de volume ne rend pas le son" muet
-adb shell input keyevent KEYCODE_BACK
 adb shell am start -W -n $PAQUET/.ui.MainActivity >/dev/null; sleep 6
 photo simple
 adb shell cmd statusbar expand-notifications; sleep 3
@@ -77,9 +77,14 @@ verifier "le processus du vide tourne" processus_vide
 verifier "Android a enregistré la redirection" vide
 verifier "l'appli se dit active" sh -c "adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui.xml | grep -q 'Le son part dans le néant'"
 sleep 2; photo neant
+verifier "toucher le cercle pour éteindre" toucher 'Rétablir le son'
+verifier "le vide se referme" pas_vide
+verifier "toucher le cercle pour rallumer" toucher 'Envoyer le son dans le néant'
+verifier "le vide se rouvre" vide
 adb shell am force-stop $PAQUET
 verifier "appli tuée : le vide se referme tout seul" plus_de_processus
+verifier "appli tuée : la redirection est retirée" pas_vide
 
-[ $echecs -eq 0 ] || { adb shell dumpsys audio | grep -i -A12 'polic' | head -60; adb logcat -d | grep -i -E 'shizuku|neant|AndroidRuntime' | tail -80; }
+[ $echecs -eq 0 ] || { adb shell dumpsys audio | grep -i -A12 'polic' | head -60; adb logcat -d | grep -i -E 'shizuku|neant|AudioPolicy|AudioRecord' | tail -80; }
 echo "Échecs : $echecs"
 exit $((echecs > 0))

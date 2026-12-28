@@ -53,6 +53,8 @@ chaque redémarrage du téléphone.
 
 Pendant ce temps, une notification reste affichée, avec un bouton **Rétablir le son**.
 
+![Notification](docs/notification.png)
+
 ## Limites
 
 - Certaines applis (musique, films protégés) interdisent l'enregistrement de leur son : il manque alors
