@@ -258,12 +258,33 @@ func _largue() -> void:
 	var c := monde.heros.position
 	for k in PAR_VAGUE:
 		var a := k * TAU / 5.0 + 0.4 * _vagues
-		var p := Vector3(clampf(c.x + cos(a) * 11.0, -30.0, 30.0), 24.0 + 2.0 * k, clampf(c.z + sin(a) * 11.0, LIMITE, 8.0))
+		var p := _degage(c, a)
+		p.y = 24.0 + 2.0 * k
 		var type := Ennemi.Type.FUSIL
 		if k == 0 and _vagues > 1:
 			type = Ennemi.Type.ROQUETTE if _vagues == 2 else Ennemi.Type.MITRAILLEUR
 		monde.ajoute_ennemi(p, type)
 		_renforts.append(monde.ennemis[-1])
+
+
+## Où se poser autour de `c`, dans la direction `a` ou pas loin : jamais sur un toit, d'où on ne pourrait pas le déloger.
+func _degage(c: Vector3, a: float) -> Vector3:
+	for rayon: float in [11.0, 8.5, 14.0, 6.0, 17.0, 4.0]:
+		for ecart: float in [0.0, 0.3, -0.3, 0.6, -0.6]:
+			var p := Vector3(clampf(c.x + cos(a + ecart) * rayon, -30.0, 30.0), 0.0, clampf(c.z + sin(a + ecart) * rayon, LIMITE, 8.0))
+			if _a_ciel_ouvert(p):
+				return p
+	return c
+
+
+func _a_ciel_ouvert(p: Vector3) -> bool:
+	for d: Vector3 in [Vector3.ZERO, Vector3(0.8, 0, 0), Vector3(-0.8, 0, 0), Vector3(0, 0, 0.8), Vector3(0, 0, -0.8)]:
+		var q := p + d
+		var sol := monde.hauteur(q.x, q.z)
+		var rayon := PhysicsRayQueryParameters3D.create(Vector3(q.x, 60.0, q.z), Vector3(q.x, sol + 0.6, q.z), 1 | 2 | 256)  # Tout ce qui arrête un ennemi.
+		if monde.get_world_3d().direct_space_state.intersect_ray(rayon):
+			return false
+	return true
 
 
 ## Il descend en ombrelle, et le Tamanorme arrive juste à temps pour tout gâcher.

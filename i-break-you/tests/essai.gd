@@ -495,6 +495,15 @@ func mission() -> void:
 	m.heros.position = m.livraisons.sol(Livraisons.COMPTOIR)
 	verifie(not m.livraisons.proche(), "pas de livraison tant que Chouquette n'est pas rentrée")
 	m.heros.position = depart
+	var toits := 0
+	var avant := 0
+	for x in range(-24, 25, 6):
+		for z in range(-90, 1, 6):
+			for k in 5:
+				var c := Vector3(x, 0, z)
+				toits += int(not m.mission._a_ciel_ouvert(m.mission._degage(c, k * TAU / 5.0)) and m.mission._a_ciel_ouvert(c))
+				avant += int(not m.mission._a_ciel_ouvert(c + Vector3(cos(k * TAU / 5.0), 0, sin(k * TAU / 5.0)) * 11.0))
+	verifie(toits == 0 and avant > 0, "aucun renfort ne se pose sur un toit (%d, contre %d sans regarder)" % [toits, avant])
 	for passage in 3:
 		seed(40 + passage)
 		var r := await _joue_mission(passage)
