@@ -61,9 +61,25 @@ La seule autorisation est la vibration.
 ## La première mission
 
 **Première mission**, au menu : « Rendez-nous Chouquette ». NORMA a embarqué le chaton de mamie Josette, trop orange pour le
-règlement. Il faut casser les caisses de NORMA, raser ses quatre baraques grises au hameau, renvoyer trois vagues de renforts, fouiller
+règlement. Il faut casser les caisses de NORMA, raser ses quatre baraques grises au hameau, casser trois vagues d'automates de renfort, fouiller
 ses deux agences du village (à la masse), abattre la fourrière où Chouquette est perchée, la reprendre au Tamanorme et la ramener à
 Josette. La ligne du haut dit quoi faire, la flèche dit où. **Jeu libre** lance l'ancienne partie, sans mission.
+
+Les soldats de NORMA sont des **automates de série, vides** : on ne fait de mal à personne.
+
+Trois moments passent en **cinématique**, avec un bouton **Passer** : l'ouverture (l'armée, l'invasion du hameau, l'arrivée d'Ibrek et
+d'Odile), les renforts qui sautent du dirigeable, et la livraison du Tamanorme. L'ouverture se revoit au menu, bouton **Intro**, et ne
+se rejoue pas quand on relance la mission juste après l'avoir finie.
+
+| L'armée de NORMA | Qui donne les ordres ? |
+|---|---|
+| ![Armée](docs/mission-armee.png) | ![Ombre](docs/mission-ombre.png) |
+| **Le hameau envahi** | **Ibrek et Odile tombent dessus** |
+| ![Voiture](docs/mission-voiture.png) | ![Témoins](docs/mission-temoins.png) |
+| **Les renforts arrivent du ciel** | **Vus d'en bas** |
+| ![Parachutes](docs/mission-parachutes.png) | ![Casseroles](docs/mission-casseroles.png) |
+| **Le Tamanorme** | **Il avale Chouquette** |
+| ![Titre](docs/mission-titre.png) | ![Slurp](docs/mission-slurp.png) |
 
 | Mamie Josette | L'oreillette commente en direct |
 |---|---|
@@ -72,10 +88,12 @@ Josette. La ligne du haut dit quoi faire, la flèche dit où. **Jeu libre** lanc
 | ![Fourrière](docs/mission-fourriere.png) | ![Livraison](docs/mission-livraison.png) |
 | **Le Tamanorme a Chouquette** | **Le retour** |
 | ![Boss](docs/mission-boss.png) | ![Retour](docs/mission-retour.png) |
+| **Chouquette sur l'épaule** | **Elle descend de la fourrière** |
+| ![Épaule](docs/mission-epaule.png) | ![Chute](docs/mission-chute.png) |
 
 ### La facture
 
-Après la mission, NORMA envoie la note : chaque bloc, chaque vitre, chaque employé envolé, et le Tamanorme hors garantie. Plus le total
+Après la mission, NORMA envoie la note : chaque bloc, chaque vitre, chaque automate en miettes, et le Tamanorme hors garantie. Plus le total
 est gros, mieux c'est, et le record est gardé. Ce qui a été cassé **chez les villageois** est compté à part et **retiré du total** :
 on tape sur le gris, pas sur la couleur. À la fin du jeu libre, le bouton **Voir la facture** montre celle de toute la partie.
 
@@ -83,7 +101,7 @@ on tape sur le gris, pas sur la couleur. À la fin du jeu libre, le bouton **Voi
 |---|---|
 | ![Facture en cours](docs/facture-en-cours.png) | ![Facture](docs/facture.png) |
 
-Dans le code : `scripts/mission.gd` (le déroulé), `scripts/casse.gd` (le compteur, par camp), `scripts/facture.gd` (les prix),
+Dans le code : `scripts/mission.gd` (le déroulé), `scripts/cinema.gd` (le lecteur de cinématiques), `scripts/films_mission.gd` (les plans), `scripts/casse.gd` (le compteur, par camp), `scripts/facture.gd` (les prix),
 `scripts/feuille_facture.gd` (l'affichage), `scripts/dialogue/radio.gd` (l'oreillette).
 
 ## Sur ordinateur
@@ -93,9 +111,9 @@ haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'am
 
 ### Les dialogues
 
-La première partie s'ouvre sur une scène façon *visual novel* : des personnages dessinés en 2D, façon dessin
+La première partie s'ouvre, après la cinématique, sur une scène façon *visual novel* : des personnages dessinés en 2D, façon dessin
 animé, posés devant le jeu en 3D. Toucher l'écran affiche toute la réplique, puis passe à la suivante.
-**Passer** saute la scène. Elle ne se joue toute seule qu'une fois ; le bouton **Dialogue** du menu la relance.
+**Passer** saute la scène. Elle ne se joue toute seule qu'une fois ; le bouton **Intro** du menu la relance, cinématique comprise.
 
 | Deux dans la conversation | Gros plan |
 |---|---|
@@ -189,7 +207,7 @@ météorites sans se creuser. Le bouton **Cataclysme** du menu donne tout, tout 
 
 Un bâtiment tient debout par ses blocs du bas. Quand trop d'appuis manquent, ce qui est au-dessus **bascule du
 côté du coup et tombe avec la gravité** : il s'écrase par le bas, se casse en deux s'il est grand, abîme les
-bâtiments qu'il touche (ils peuvent tomber à leur tour), assomme les employés dessous et laisse un tas de
+bâtiments qu'il touche (ils peuvent tomber à leur tour), assomme les automates dessous et laisse un tas de
 gravats. On peut aussi taper un pan pendant sa chute.
 
 | La tour bascule | Il ne reste qu'un tas |
@@ -213,7 +231,7 @@ La puissance vient du niveau et des points mis en Force ; la fiche du héros l'a
 | Béton | 200 | 42 | 26 |
 | Acier | 500 | 50 | 40 |
 
-Contre les employés, il balaie tout ce qui est devant sur environ 140°, en faisant un peu moins mal que le coup vertical.
+Contre les automates, il balaie tout ce qui est devant sur environ 140°, en faisant un peu moins mal que le coup vertical.
 
 | Glisser sur CASSER | La tour bascule |
 |---|---|
@@ -243,7 +261,7 @@ rester légers : environ 200 triangles chacun.
 ### Les caisses explosives
 
 Vingt-deux caisses rouges attendent au pied des murs, dans la rue et devant le siège de NORMA. **Un coup l'allume et la
-pousse** : on peut donc l'envoyer contre un mur ou dans un groupe d'employés. La mèche dure 1,1 seconde, un cercle rouge
+pousse** : on peut donc l'envoyer contre un mur ou dans un groupe d'automates. La mèche dure 1,1 seconde, un cercle rouge
 de 5,6 m montre ce qui va sauter. L'explosion creuse la base des bâtiments proches, qui **basculent de son côté** : bois,
 brique et béton ne résistent pas, l'acier seulement s'il est tout près. Elle allume les caisses voisines, et un
 bâtiment qui s'écroule sur une caisse l'allume aussi. Les balles perdues de NORMA également.
@@ -297,7 +315,7 @@ souvent deux chemins : cordes et lianes au sud, corniches au nord. Deux bombes a
 
 ### Les combats et les abris
 
-Les employés de NORMA tirent plus juste et plus fort, et trois d'entre eux ont une **grosse attaque, toujours
+Les soldats de NORMA tirent plus juste et plus fort, et trois d'entre eux ont une **grosse attaque, toujours
 annoncée en rouge**. Un point d'exclamation marque celui qui la prépare ; une flèche l'indique s'il est hors
 de l'écran. Il n'y en a qu'une à la fois, deux à partir du niveau 29.
 
@@ -325,7 +343,8 @@ avancer, reculent d'un cran quand elles tirent, se balancent quand on les bouscu
 |---|---|
 | ![Avant](docs/personnages-avant.png) | ![Après](docs/personnages-apres.png) |
 
-- **Socle sombre** : un employé de NORMA. La couleur du costume dit lequel : bleu pour le fusil, violet pour les
+- **Socle sombre** : un soldat de NORMA, un **jouet mécanique en fer-blanc, vide**. Une clé tourne dans son dos, sa tête tient
+  sur un ressort et saute quand il casse ; il n'en sort que des ressorts et des boulons. La couleur du costume dit lequel : bleu pour le fusil, violet pour les
   roquettes, presque noir et bien plus grand pour la mitrailleuse.
 - **Socle vert** : une mamie du village. Il y en a trois, plus une derrière chaque étal du magasin. Elles saluent, commentent la casse et ne tombent jamais.
 
@@ -579,7 +598,7 @@ avant le virage et laisser glisser.
 - **TURBO** : maintenir, ou y glisser le pouce depuis GAZ. La jauge remonte en dérapant, en sautant, en frôlant des arbres, en percutant
   des choses et en glissant sur les tuyaux rouges et blancs (il suffit de retomber dessus).
 - **CASSER**, plus petit, marche aussi en roulant. Les pouvoirs attendent qu'il redescende.
-- Caisses, clôtures, bottes de foin et employés s'envolent sans ralentir la planche. Un arbre part aussi,
+- Caisses, clôtures, bottes de foin et automates s'envolent sans ralentir la planche. Un arbre part aussi,
   mais coûte plus de la moitié de la vitesse. Les rochers, eux, ne cassent pas. À partir du niveau 29, on peut
   traverser un bâtiment.
 
@@ -672,12 +691,12 @@ tourne plus vite quand il roule. Ses tirs et sa résistance n'ont pas changé.
 ### L'armée géante
 
 Le bouton **Armée géante** du menu met le héros, au niveau 60, face à toute l'armée de NORMA dans la
-Grande Plaine : 20 régiments de 120 employés, chacun derrière l'étendard de son service, et 6 chars.
+Grande Plaine : 20 régiments de 120 automates, chacun derrière l'étendard de son service, et 6 chars.
 
 - Un coup chargé en envoie des centaines ; sprinter dans les rangs, ou les traverser sur la planche, suffit aussi.
 - Un régiment réduit à moins d'un tiers s'enfuit.
 - Le sol de la plaine s'arrache, route comprise. Les trous restent jusqu'à la fin de la partie.
-- L'effectif suit le réglage des débris : 1 440, 2 400 ou 3 600 employés.
+- L'effectif suit le réglage des débris : 1 440, 2 400 ou 3 600 automates.
 
 ![Le résultat](docs/armee-balayee.png)
 
@@ -706,6 +725,35 @@ pardonné. Ce que cassent les ennemis n'est jamais reproché au héros, même qu
 
 Tout se règle en haut de `scripts/voisinage.gd`. Un bâtiment est à NORMA sauf si `camp` vaut `Casse.Camp.VILLAGE`. Les maisons
 cassées ne sont pas encore reconstruites, même réparations payées.
+
+### Les camps de NORMA
+
+![Un camp de NORMA](docs/camp-2.png)
+
+Trois camps occupent la Grande Plaine. Une machine à dépression y **avale les couleurs du pays** : herbe, terre et maisons sont
+grises tout autour, et les habitants sont partis.
+
+| Camp | Niveau conseillé | Ce qu'il y a dedans |
+|---|---|---|
+| Le guichet des loyers | 5 | 3 baraques en bois, 1 mirador |
+| La salle d'attente | 12 | 4 bâtiments en brique, 1 mirador |
+| L'usine à gris | 20 | 5 bâtiments en béton, 2 miradors |
+
+- **Pour libérer un camp**, il faut raser ses bâtiments et sa machine. Les pastilles du haut de l'écran montrent ce qu'il reste.
+- **La sirène** sonne cinq secondes après qu'un garde a repéré Ibrek, et appelle deux vagues de renforts. Casser les miradors
+  avant l'empêche.
+- **La couleur revient** par une grande vague qui part du centre. Les murs restants et les clôtures tombent, des maisons
+  colorées poussent, les habitants rentrent chez eux et un arc-en-ciel se lève.
+- Un camp libéré donne des pièces et des points de muscle, et devient un **point de reprise**.
+
+| La sirène | La vague de couleur | Le camp libéré |
+|---|---|---|
+| ![La sirène](docs/camp-sirene.png) | ![La vague](docs/camp-vague.png) | ![Libéré](docs/camp-libre.png) |
+
+Les gardes sont des jouets vides, comme tous les soldats de NORMA. Les maisons qui reviennent portent le drapeau vert : les
+casser fâche les habitants. La pause compte les camps libérés ; ils sont de nouveau gris à la partie suivante.
+
+Pour ajouter un camp, une ligne suffit dans la table `LIEUX` de `scripts/camps.gd`.
 
 ### Les passages barrés
 
@@ -900,6 +948,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
+| `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
@@ -927,6 +976,7 @@ godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
 godot --headless --path . --fixed-fps 60 -- mission        # un robot joue la première mission, trois fois
+godot --path . --fixed-fps 60 -- captures-films boss 20            # des images d'une cinématique (arrivee, vagues ou boss) dans /tmp/film
 godot --headless --path . --fixed-fps 60 -- casse          # le compteur de casse
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la machine de près, dans /tmp/vues
@@ -980,6 +1030,9 @@ godot --headless --path . --fixed-fps 60 -- dialogue       # la scène de dialog
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses images
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
+godot --headless --path . --fixed-fps 60 -- camps        # sirène, renforts, libération, couleur
+godot --headless --path . --fixed-fps 60 -- camp-partie  # un robot libère les trois camps
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-camps   # leurs images
 godot --headless --path . --fixed-fps 60 -- livraisons   # un robot fait les trois livraisons
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-livraisons   # leurs images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près 

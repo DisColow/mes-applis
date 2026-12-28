@@ -18,7 +18,10 @@ const NOMS := ["COMPTABILITÉ", "RESSOURCES HUMAINES", "SERVICE JURIDIQUE", "LES
 	"SURSIS", "AUDIT", "PLANTES VERTES", "SÉCURITÉ", "TROMBONES", "RÉUNIONS", "PAUSE DÉJEUNER"]
 const CRIS := ["Repli. REPLI. Bzzt.", "Stock de soldats : en baisse.", "Retour à la boîte !", "Qui a remonté ça ?!", "Il est TOUT SEUL ?", "Notice introuvable !"]
 
+const DEFILE := [18, 24, 36]  ## La même chose, pour la cinématique : elle ne fait que passer.
+
 var monde: Monde
+var defile := false  ## Elle marche au pas vers le sud, en colonnes, sans voir personne.
 var regiments: Array[Regiment] = []
 var total := 0
 var restants := 0
@@ -85,6 +88,11 @@ func _ready() -> void:
 	_choisit_maillage()
 	var m := _pres
 	var n: int = REGIMENTS[Jeu.reglages.debris]
+	if defile:
+		n = 0
+		for k: int in DEFILE[Jeu.reglages.debris]:
+			_regiment(m, Vector2(200.0 + (k % 6 - 2.5) * 27.0, -92.0 - (k / 6) * 21.0), NOMS[k % NOMS.size()])
+			regiments[-1].cap = PI
 	for k in n:
 		# En arc de cercle face au héros, sur plusieurs lignes.
 		var ligne := k / 6
@@ -255,6 +263,12 @@ func _fuit(r: Regiment) -> void:
 func _physics_process(dt: float) -> void:
 	_cri -= dt
 	_anime_vols(dt)
+	if defile:
+		temps += dt
+		for r in regiments:
+			r.pos.y += 4.2 * dt
+			_place(r, monde.get_viewport().get_camera_3d().global_position.distance_to(Vector3(r.pos.x, 0, r.pos.y)))
+		return
 	if finie or not monde.en_jeu:
 		return
 	temps += dt
@@ -302,20 +316,24 @@ func _physics_process(dt: float) -> void:
 				_salve(r, h)
 		r.pos.x = clampf(r.pos.x, Plaine.X0 + 45, Plaine.X1 - 40)
 		r.pos.y = clampf(r.pos.y, Plaine.Z1 + 40, Plaine.Z0 - 40)
-		var modele := _loin if dist > 62.0 else _pres
-		if r.noeud.multimesh.mesh != modele:
-			r.noeud.multimesh.mesh = modele
-		r.noeud.position = Vector3(r.pos.x, 0, r.pos.y)
-		r.noeud.rotation.y = r.cap
-		r.noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if dist < 45.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if r.drapeau.visible:
-			var devant := r.pos + Vector2(0, -RANGS * ECART * 0.75).rotated(-r.cap)
-			r.drapeau.position = Vector3(devant.x, monde.plaine.hauteur(devant.x, devant.y), devant.y)
-			r.drapeau.rotation = Vector3(0.05 * sin(temps * 3.0 + r.pos.x), r.cap, 0.06 * sin(temps * 4.0 + r.pos.y))
+		_place(r, dist)
 	if restants <= 0:
 		finie = true
 		_annonce()
 		vaincue.emit()
+
+
+func _place(r: Regiment, dist: float) -> void:
+	var modele := _loin if dist > 62.0 else _pres
+	if r.noeud.multimesh.mesh != modele:
+		r.noeud.multimesh.mesh = modele
+	r.noeud.position = Vector3(r.pos.x, 0, r.pos.y)
+	r.noeud.rotation.y = r.cap
+	r.noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if dist < 45.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if r.drapeau.visible:
+		var devant := r.pos + Vector2(0, -RANGS * ECART * 0.75).rotated(-r.cap)
+		r.drapeau.position = Vector3(devant.x, monde.plaine.hauteur(devant.x, devant.y), devant.y)
+		r.drapeau.rotation = Vector3(0.05 * sin(temps * 3.0 + r.pos.x), r.cap, 0.06 * sin(temps * 4.0 + r.pos.y))
 
 
 func _salve(r: Regiment, h: Heros) -> void:

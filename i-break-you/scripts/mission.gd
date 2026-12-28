@@ -6,6 +6,7 @@ extends Node3D
 
 signal scene(nom: String, suite: Callable)  ## Un dialogue à jouer, puis ce qui vient après.
 signal radio(qui: String, mine: String, texte: String)  ## Une phrase dans l'oreillette, sans arrêter le jeu.
+signal film(recette: Callable, suite: Callable)  ## Une cinématique (voir films_mission.gd), puis ce qui vient après.
 signal terminee(facture: Facture)
 
 enum E { CAISSES, BARAQUES, RENFORTS, AGENCES, FOURRIERE, CHUTE, BOSS, RETOUR, FIN }
@@ -24,6 +25,8 @@ var baraques: Array[Batiment] = []
 var agences: Array[Batiment] = []
 var fourriere: Batiment
 var chat: Chaton
+var films: FilmsMission
+var _patrouille: Array[Dirigeable] = []
 var _caisses_avant := 0
 var _vagues := 0
 var _renforts: Array[Ennemi] = []
@@ -32,13 +35,17 @@ var _rappel := 0.0
 var _conseil := false
 var _texte := ""
 var _attend := false  ## Un dialogue ou une petite mise en scène est en cours.
-var _sur_epaule := false
 var _miaule := 6.0
 
 
 func prepare() -> void:
 	name = "Mission"
 	monde.add_child(self)
+	films = FilmsMission.pour(monde)
+	for k in 3:  # Au loin, ils tournent : NORMA est partout.
+		var d := Dirigeable.new()
+		add_child(d)
+		_patrouille.append(d)
 	# NORMA n'envoie que ce qui est prévu ici, et le Tamanorme attend d'être livré.
 	monde._renfort = INF
 	for e: Ennemi in monde.ennemis.duplicate():
@@ -51,7 +58,7 @@ func prepare() -> void:
 			elif b.position.z < HAMEAU:
 				agences.append(b)
 	monde.machine.remballe()
-	for b in baraques + agences:  # Deux employés de garde côté rue, trois devant une agence.
+	for b in baraques + agences:  # Deux automates de garde côté rue, trois devant une agence.
 		var large := (b.taille.x * Batiment.T) * 0.5 + 2.2
 		for k in 2 if b in baraques else 3:
 			monde.ajoute_ennemi(Vector3(b.position.x - signf(b.position.x) * large, 0.1, b.position.z + (k - 0.5) * 2.8), Ennemi.Type.ROQUETTE if k == 2 else Ennemi.Type.FUSIL)
@@ -59,6 +66,10 @@ func prepare() -> void:
 
 
 func commence() -> void:
+	_attend = true  # L'interface montre d'abord l'arrivée de NORMA, puis appelle debute().
+
+
+func debute() -> void:
 	_joue("mission_debut", func() -> void: _passe(E.CAISSES))
 
 
@@ -101,6 +112,13 @@ func _joue(nom: String, suite: Callable) -> void:
 		suite.call())
 
 
+func _filme(recette: Callable, suite: Callable) -> void:
+	_attend = true
+	film.emit(recette, func() -> void:
+		_attend = false
+		suite.call())
+
+
 func _passe(e: E) -> void:
 	etape = e
 	_temps = 0.0
@@ -112,8 +130,7 @@ func _passe(e: E) -> void:
 		E.BARAQUES:
 			radio.emit("odile", "poli", "Maintenant, les baraques grises. Les maisons en couleur, c'est chez les gens !")
 		E.RENFORTS:
-			radio.emit("plinthe", "colere", "Personnel de renfort ! Sautez ! Dans l'ordre alphabétique !")
-			_largue()
+			_vague()
 		E.AGENCES:
 			radio.emit("odile", "poli", "C'est au nord, au village. Touche PLANCHE à droite, tu iras plus vite qu'à pied.")
 		E.FOURRIERE:
@@ -125,9 +142,7 @@ func _passe(e: E) -> void:
 			monde.heros.vie = Heros.VIE_MAX
 			monde.machine.reveille()
 		E.RETOUR:
-			_sur_epaule = true
-			chat.pose = Chaton.Pose.PORTE
-			chat.visible = true
+			_perche_chat()
 			radio.emit("josette", "extase", "Je la vois ! Ramène-la à l'étal, mon grand. Doucement !")
 	maj()
 
@@ -149,7 +164,7 @@ func maj() -> void:
 			monde.cible = _plus_proche(debout)
 		E.RENFORTS:
 			_renforts = _renforts.filter(func(e: Variant) -> bool: return is_instance_valid(e) and not e.vole)
-			t = "Renvoie les renforts chez eux (encore %d)" % (_renforts.size() + (VAGUES - _vagues) * PAR_VAGUE)
+			t = "Casse les automates de renfort (encore %d)" % (_renforts.size() + (VAGUES - _vagues) * PAR_VAGUE)
 			monde.cible = _plus_proche(_renforts)
 		E.AGENCES:
 			var debout := agences.filter(func(b: Batiment) -> bool: return not b.detruit)
@@ -185,9 +200,8 @@ func _plus_proche(l: Array) -> Node3D:
 func _process(dt: float) -> void:
 	if etape >= E.FIN:
 		return
-	if _sur_epaule:
-		_porte_chat(dt)
-	if _attend or monde.heros.fige:
+	_tourne_patrouille(dt)
+	if _attend or monde.heros.fige or monde.heros.sieste > 0.0:  # Rien ne se déclenche pendant qu'il dort.
 		return
 	_temps += dt
 	maj()
@@ -204,7 +218,7 @@ func _process(dt: float) -> void:
 				_joue("mission_baraques", func() -> void: _passe(E.RENFORTS))
 		E.RENFORTS:
 			if _vagues < VAGUES and _renforts.size() <= 1:
-				_largue()
+				_vague()
 			elif _vagues >= VAGUES and _renforts.is_empty():
 				_joue("mission_agences", func() -> void: _passe(E.AGENCES))
 		E.AGENCES:
@@ -231,9 +245,16 @@ func _process(dt: float) -> void:
 		radio.emit("odile", "nerveux", "Pas par là ! Demi-tour, l'autre sens. Non, l'AUTRE autre sens.")
 
 
-## Cinq employés en parachute autour de lui.
-func _largue() -> void:
+## Un dirigeable passe, et cinq automates en sautent.
+func _vague() -> void:
 	_vagues += 1
+	_filme(func(c: Cinema) -> void: await films.parachutes(c, _vagues, _largue), func() -> void:
+		if _vagues == 1:
+			radio.emit("odile", "nerveux", "Ils tombent autour de toi ! Attends qu'ils touchent le sol, et bing !"))
+
+
+## Autour de lui, là où ils se poseront.
+func _largue() -> void:
 	var c := monde.heros.position
 	for k in PAR_VAGUE:
 		var a := k * TAU / 5.0 + 0.4 * _vagues
@@ -243,37 +264,13 @@ func _largue() -> void:
 			type = Ennemi.Type.ROQUETTE if _vagues == 2 else Ennemi.Type.MITRAILLEUR
 		monde.ajoute_ennemi(p, type)
 		_renforts.append(monde.ennemis[-1])
-	Jeu.son("alarme", -9.0, 1.2)
 
 
 ## Il descend en ombrelle, et le Tamanorme arrive juste à temps pour tout gâcher.
 func _chat_tombe() -> void:
 	_passe(E.CHUTE)
-	_attend = true
-	chat.pose = Chaton.Pose.CHUTE
-	Jeu.son("miaou", 0.0, 1.2)
-	var m := monde.machine
-	var tw := create_tween()
-	tw.tween_property(chat, "position", chat.position + Vector3(-5.0, -1.6, 2.0), 1.7).set_trans(Tween.TRANS_SINE)
-	tw.parallel().tween_callback(m.livre).set_delay(0.5)
-	tw.tween_callback(func() -> void:
-		Jeu.son("aspire", 0.0)
-		m._souffle.emitting = true
-		chat.pose = Chaton.Pose.PANIQUE)
-	var depart := {"p": Vector3.ZERO}
-	tw.tween_callback(func() -> void: depart.p = chat.position)
-	tw.tween_method(func(u: float) -> void:
-		chat.position = depart.p.lerp(m.bouche(), u) + Vector3.UP * sin(u * PI) * 1.5
-		chat.rotation = Vector3(u * 14.0, u * 9.0, 0)
-		chat.scale = Vector3.ONE * lerpf(1.5, 0.3, u * u), 0.0, 1.0, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func() -> void:
-		chat.visible = false
-		m._souffle.emitting = false
-		monde.destruction.texte(m.bouche() + Vector3.UP * 1.5, "SLURP !", Color(1, 0.5, 0.25), 1.6)
-		Jeu.son("miaou", 0.0, 0.7)
-		m.dit("Objet trop mignon : saisi.", 2.5))
-	tw.tween_interval(1.1)
-	tw.tween_callback(func() -> void: _joue("mission_boss", func() -> void: _passe(E.BOSS)))
+	_filme(func(c: Cinema) -> void: await films.tamanorme(c, chat), func() -> void:
+		_joue("mission_boss", func() -> void: _passe(E.BOSS)))
 
 
 func _sur_piece(titre: String) -> void:
@@ -286,19 +283,27 @@ func _sur_piece(titre: String) -> void:
 		radio.emit("odile", "poli", "Continue ! Chouquette est dans la cuve, sur son dos. Touche l'icône pour la viser.")
 
 
-## Elle s'installe sur ses épaules, et n'en bouge plus.
-func _porte_chat(_dt: float) -> void:
-	var h := monde.heros
-	var haut := (2.35 if h.carrure.tete < 0 else 3.1) * Puissance.echelle(monde.niveau) + 0.06 * sin(Time.get_ticks_msec() * 0.006)
-	chat.scale = Vector3.ONE * 0.85
-	chat.position = h.vue() + Vector3.UP * haut
-	chat.rotation = Vector3(0, h._cap, 0.08 * sin(Time.get_ticks_msec() * 0.004))
+## Elle s'installe sur son épaule, et n'en bouge plus, même quand il court.
+func _perche_chat() -> void:
+	chat.reparent(monde.heros.automate.perchoir, false)
+	chat.transform = Transform3D(Basis(Vector3.UP, 0.12).scaled(Vector3.ONE * 0.62), Vector3.ZERO)
+	chat.pose = Chaton.Pose.PORTE
+	chat.visible = true
+
+
+func _tourne_patrouille(_dt: float) -> void:
+	for k in _patrouille.size():
+		var a := monde.temps * 0.035 + k * TAU / 3.0
+		var d := _patrouille[k]
+		d.position = Vector3(cos(a) * (72.0 + 14.0 * k), 48.0 + 9.0 * k, -70.0 + sin(a) * 95.0)
+		d.rotation.y = -a + PI
 
 
 func _finit() -> void:
-	_sur_epaule = false
 	etape = E.FIN
 	monde.cible = null
+	chat.reparent(self, false)
+	chat.transform = Transform3D()
 	chat.position = monde.magasins[0].position + monde.magasins[0].basis * Vector3(0.5, 1.05, -0.9)
 	chat.rotation = Vector3(0, monde.magasins[0].rotation.y, 0)
 	chat.scale = Vector3.ONE * 1.1
