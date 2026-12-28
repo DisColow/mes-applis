@@ -50,7 +50,8 @@ La seule autorisation est la vibration.
   aussi après une seconde à l'arrêt. Préparer un coup chargé fait ralentir.
   Courir ne casse rien. En sprint, une **aura** apparaît devant lui : tant qu'elle est là, il emporte caisses, clôtures et lampadaires.
 
-- **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, armes, équipement).
+- **Médaillon du niveau**, en haut à gauche : la fiche du héros (muscles, tenue, compétences).
+- **Nom de l'arme**, juste en dessous : l'écran d'équipement.
 - **PLANCHE**, à droite sous la pause : monter sur la planche volante, partout et à tout moment, même en chute ou en vol. **RANGER** pour en descendre.
 
 | Le sprint et son aura | L'aura dorée, qui perce les murs | Le turbo |
@@ -88,7 +89,7 @@ Dans le code : `scripts/mission.gd` (le déroulé), `scripts/casse.gd` (le compt
 ## Sur ordinateur
 
 Flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
-haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
+haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'améliorer, C pour la fiche du héros, I pour l'équipement, Échap pour la pause.
 
 ### Les dialogues
 
@@ -118,7 +119,14 @@ Chacun connaît les mêmes 18 grimaces, et celui qui écoute réagit aussi :
 
 Tout ce qu'on casse rend plus fort, sur **60 niveaux**. Les poings nus n'arrivent qu'à la fin, et les dix derniers niveaux donnent les pouvoirs
 de la démesure (voir plus bas). Un niveau
-ordinaire passe vite, avec un petit titre ; une arme ou un pouvoir s'annonce en grand.
+ordinaire s'annonce avec un petit titre ; une arme ou un pouvoir, en grand.
+
+La montée est lente exprès : chaque niveau coûte plus que le précédent. La première mission se termine vers le niveau 14, et
+raser tout ce qui est à NORMA sur la carte mène vers le niveau 30. La suite est prévue pour les prochaines régions. En
+attendant, le bouton **Jeu libre** du menu propose de partir du niveau 1, 12, 23, 34, 47 ou 52, compétences comprises.
+Le rythme se règle avec `REGULIER`, `PENTE` et `COURBE`, en haut de `scripts/puissance.gd`.
+
+![Le choix du départ](docs/jeu-libre.png)
 
 | Niveaux | Arme | Ce qu'elle casse |
 |---|---|---|
@@ -129,7 +137,7 @@ ordinaire passe vite, avec un petit titre ; une arme ou un pouvoir s'annonce en 
 | 47 à 60 | **Ses poings** | tout, y compris l'acier et le quartier derrière |
 | 56 à 60 | Un grand rouleau de peinture | le fadamantium de Morneville, que même les poings n'entament pas |
 
-Une arme débloquée le reste, et sa force suit le niveau : on en change quand on veut dans la fiche du héros.
+Une arme débloquée le reste, et sa force suit le niveau : on en change quand on veut dans l'écran d'équipement.
 
 | Arme | Caractère |
 |---|---|
@@ -138,7 +146,7 @@ Une arme débloquée le reste, et sa force suit le niveau : on en change quand o
 | Enclume | fait très mal, mais frappe lentement |
 | Camionnette | balaie très large, avec une onde de choc en plus |
 | Poings | rapides et vexants : c'est surtout pour le plaisir |
-| Grand rouleau | à prendre dans la fiche du héros ; la seule arme qui casse le fadamantium |
+| Grand rouleau | à prendre dans l'écran d'équipement ; la seule arme qui casse le fadamantium |
 
 À partir du niveau 47, une arme fait 60 % de dégâts en plus et porte plus loin : entre ces mains-là, elle
 fait plus de carnage que les poings.
@@ -434,7 +442,7 @@ Les compétences ne s'achètent pas : elles restent payées en points. Le mode C
 ### L'équipement
 
 Un casque et une paire de chaussures à la fois, visibles sur lui. Un objet trouvé est enfilé tout de suite si la
-place est libre ; sinon il attend dans la fiche. Le tableau donne l'effet au premier rang. Le mode Cataclysme les donne tous.
+place est libre ; sinon il attend dans l'écran d'équipement, avec un point rouge. Le tableau donne l'effet au premier rang. Le mode Cataclysme les donne tous.
 
 | Objet | Où | Effet |
 |---|---|---|
@@ -444,6 +452,23 @@ place est libre ; sinon il attend dans la fiche. Le tableau donne l'effet au pre
 | Bottes | 4 chatons sauvés | s'écraser au sol touche deux fois plus large |
 | Cuve | Tamanorme démonté | les pouvoirs se rechargent deux fois plus vite |
 | Palmes | un défi de planche terminé | court 15 % plus vite |
+
+Toucher le **nom de l'arme** sous la barre de vie, ou un des trois emplacements de la fiche, ouvre l'écran d'équipement :
+armes, casques, chaussures. Le jeu est en pause, mais Ibrek respire, et un doigt posé sur le décor le fait tourner.
+
+- **Toucher un objet le lui fait essayer.** En dessous, ce que ça change par rapport à ce qu'il porte, en vrais chiffres du
+  jeu (niveau, muscles et compétences compris) : vert s'il y gagne, rouge s'il y perd.
+- **Rien n'est enfilé avant le bouton jaune** (ou un second appui sur la carte). Partir sans confirmer lui rend sa tenue.
+- Ce qu'il n'a pas encore est cadenassé, avec le moyen de l'obtenir et ce que ça donnerait.
+- Un **point rouge** signale un objet trouvé et pas encore regardé.
+
+| Une arme avant de la prendre | Un casque à l'essai |
+|---|---|
+| ![Armes](docs/equipement-armes.png) | ![Casques](docs/equipement-casques.png) |
+| **Les chaussures** | **Une arme pas encore gagnée** |
+| ![Chaussures](docs/equipement-chaussures.png) | ![Arme verrouillée](docs/equipement-verrou.png) |
+| **La fiche et ses trois emplacements** | **Le raccourci, sous la vie** |
+| ![Fiche](docs/fiche.png) | ![En jeu](docs/equipement-jeu.png) |
 
 | Casserole et chaussons | Cône et palmes | Cuve et bottes |
 |---|---|---|
@@ -765,7 +790,13 @@ tombe, ils descendent en ombrelle, et c'est compté. De loin, ils te suivent du 
 
 ![Chouquette, le chaton de mamie Josette](docs/chouquette.png)
 
-Quand il n'a plus de vie, il fait une petite sieste de trois secondes et repart. On ne perd jamais.
+Quand il n'a plus de vie, il fait une petite sieste de trois secondes et se réveille au dernier **point de reprise** : un lit de
+camp, sous une lune jaune quand il est allumé. Il suffit de passer à côté. Il y en a un au départ, puis à l'entrée du village, au
+chantier, au centre-ville, devant le siège, dans la plaine et au pied du mont Bobo ; à Morneville, chaque étage atteint en devient un.
+On ne perd rien : ni pièces, ni niveaux, ni avancée de la mission. Pour en ajouter un en cours de partie :
+`monde.reprises.ajoute(position, "son nom")` (voir `scripts/reprises.gd`).
+
+![Un point de reprise](docs/reprise.png)
 
 **Les ennemis font mal du début à la fin.** Monter de niveau ne protège plus : seuls les points de Résistance et la
 casserole comptent. Une rafale de cinq balles retire environ la moitié de la vie sans Résistance, un quart avec 8 points,
@@ -845,6 +876,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | Fichier (`scripts/`) | Rôle |
 |---|---|
 | `puissance.gd` | les soixante niveaux, réglés sur douze crans, les armes et leur force : c'est ici qu'on règle l'équilibre |
+| `garde_robe.gd` | l'écran d'équipement : essayage et comparaison (les chiffres viennent de `Heros.bilan`) |
 | `carrure.gd` | les muscles, le caractère des armes, l'équipement et leurs effets |
 | `batiment.gd` | blocs, solidité et calcul de ce qui n'est plus soutenu |
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
@@ -925,6 +957,8 @@ godot --headless --path . --fixed-fps 60 -- planche-partout # la planche se sort
 godot --headless --path . --fixed-fps 60 -- objets         # voitures, caisses et mobilier perdent leurs pièces
 godot --headless --path . --fixed-fps 60 -- engins         # char mécanique, enclume et camionnette
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-engins    # leurs images
+godot --headless --path . --fixed-fps 60 -- garde-robe     # l'écran d'équipement
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-garde-robe   # ses images
 godot --headless --path . --fixed-fps 60 -- equipement     # casques et chaussures sur le héros
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-equipement   # leurs images (créer /tmp/vues avant)
 godot --headless --path . --fixed-fps 60 -- chats          # chatons et Chouquette

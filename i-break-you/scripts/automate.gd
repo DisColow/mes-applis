@@ -721,7 +721,7 @@ func _repere_torse(b: Vector3, br: Vector3, tr: Vector3, vr: Vector3) -> Transfo
 
 
 func _porte_arme() -> bool:
-	return h._prise.visible and h._arme_actuelle != Puissance.Arme.POINGS and h._arme_actuelle >= 0
+	return h._prise.visible and h._arme_vue != Puissance.Arme.POINGS and h._arme_vue >= 0
 
 
 ## Par-dessus la posture : ce que font les mains quand il cogne, arme, tire ou porte.

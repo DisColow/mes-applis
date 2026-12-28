@@ -51,6 +51,7 @@ var stats := [0, 0, 0]
 var tete := -1
 var pieds := -1
 var trouves: Array[int] = []
+var neufs: Array[int] = []  ## Trouvés, mais pas encore regardés ni portés.
 var rangs := {}  ## Rang des objets renforcés ; les autres sont au premier.
 
 
@@ -67,6 +68,7 @@ func trouve(o: int) -> bool:
 	if o in trouves:
 		return false
 	trouves.append(o)
+	neufs.append(o)
 	return true
 
 
@@ -76,7 +78,7 @@ func rang(o: int) -> int:
 
 ## L'effet de l'objet s'il est porté, ou sinon.
 func objet(o: int, sinon := 1.0) -> float:
-	return OBJETS[o].v[rang(o) - 1] if tete == o or pieds == o else sinon
+	return OBJETS[o].v[maxi(rang(o), 1) - 1] if tete == o or pieds == o else sinon
 
 
 static func effet_objet(o: int, r: int) -> String:
@@ -91,6 +93,7 @@ static func est_casque(o: int) -> bool:
 func porte(o: int) -> void:
 	if not o in trouves:
 		return
+	neufs.erase(o)
 	if est_casque(o):
 		tete = -1 if tete == o else o
 	else:

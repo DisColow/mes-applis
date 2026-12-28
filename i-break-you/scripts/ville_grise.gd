@@ -729,10 +729,16 @@ func _physics_process(dt: float) -> void:
 		if not _vus.has(k) and heros.is_on_floor():
 			_vus[k] = true
 			defi_annonce.emit(NOMS[k][0], NOMS[k][1])
+			if k > 0:  # Chaque étage atteint devient le point de reprise.
+				reprises.ajoute(heros.position, NOMS[k][0].to_lower().replace("étage", "l'étage"))
 		_maj_objectif()
 
 
 # --- Partie ---------------------------------------------------------------------
+
+func places_reprises() -> Array:
+	return []
+
 
 func commence(niveau_depart := 35) -> void:
 	heros.position = Vector3(0, 0.1, 9)
