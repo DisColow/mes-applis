@@ -60,9 +60,25 @@ La seule autorisation est la vibration.
 ## La première mission
 
 **Première mission**, au menu : « Rendez-nous Chouquette ». NORMA a embarqué le chaton de mamie Josette, trop orange pour le
-règlement. Il faut casser les caisses de NORMA, raser ses quatre baraques grises au hameau, renvoyer trois vagues de renforts, fouiller
+règlement. Il faut casser les caisses de NORMA, raser ses quatre baraques grises au hameau, casser trois vagues d'automates de renfort, fouiller
 ses deux agences du village (à la masse), abattre la fourrière où Chouquette est perchée, la reprendre au Tamanorme et la ramener à
 Josette. La ligne du haut dit quoi faire, la flèche dit où. **Jeu libre** lance l'ancienne partie, sans mission.
+
+Les soldats de NORMA sont des **automates de série, vides** : on ne fait de mal à personne.
+
+Trois moments passent en **cinématique**, avec un bouton **Passer** : l'ouverture (l'armée, l'invasion du hameau, l'arrivée d'Ibrek et
+d'Odile), les renforts qui sautent du dirigeable, et la livraison du Tamanorme. L'ouverture se revoit au menu, bouton **Intro**, et ne
+se rejoue pas quand on relance la mission juste après l'avoir finie.
+
+| L'armée de NORMA | Qui donne les ordres ? |
+|---|---|
+| ![Armée](docs/mission-armee.png) | ![Ombre](docs/mission-ombre.png) |
+| **Le hameau envahi** | **Ibrek et Odile tombent dessus** |
+| ![Voiture](docs/mission-voiture.png) | ![Témoins](docs/mission-temoins.png) |
+| **Les renforts arrivent du ciel** | **Vus d'en bas** |
+| ![Parachutes](docs/mission-parachutes.png) | ![Casseroles](docs/mission-casseroles.png) |
+| **Le Tamanorme** | **Il avale Chouquette** |
+| ![Titre](docs/mission-titre.png) | ![Slurp](docs/mission-slurp.png) |
 
 | Mamie Josette | L'oreillette commente en direct |
 |---|---|
@@ -71,10 +87,12 @@ Josette. La ligne du haut dit quoi faire, la flèche dit où. **Jeu libre** lanc
 | ![Fourrière](docs/mission-fourriere.png) | ![Livraison](docs/mission-livraison.png) |
 | **Le Tamanorme a Chouquette** | **Le retour** |
 | ![Boss](docs/mission-boss.png) | ![Retour](docs/mission-retour.png) |
+| **Chouquette sur l'épaule** | **Elle descend de la fourrière** |
+| ![Épaule](docs/mission-epaule.png) | ![Chute](docs/mission-chute.png) |
 
 ### La facture
 
-Après la mission, NORMA envoie la note : chaque bloc, chaque vitre, chaque employé envolé, et le Tamanorme hors garantie. Plus le total
+Après la mission, NORMA envoie la note : chaque bloc, chaque vitre, chaque automate en miettes, et le Tamanorme hors garantie. Plus le total
 est gros, mieux c'est, et le record est gardé. Ce qui a été cassé **chez les villageois** est compté à part et **retiré du total** :
 on tape sur le gris, pas sur la couleur. À la fin du jeu libre, le bouton **Voir la facture** montre celle de toute la partie.
 
@@ -82,7 +100,7 @@ on tape sur le gris, pas sur la couleur. À la fin du jeu libre, le bouton **Voi
 |---|---|
 | ![Facture en cours](docs/facture-en-cours.png) | ![Facture](docs/facture.png) |
 
-Dans le code : `scripts/mission.gd` (le déroulé), `scripts/casse.gd` (le compteur, par camp), `scripts/facture.gd` (les prix),
+Dans le code : `scripts/mission.gd` (le déroulé), `scripts/cinema.gd` (le lecteur de cinématiques), `scripts/films_mission.gd` (les plans), `scripts/casse.gd` (le compteur, par camp), `scripts/facture.gd` (les prix),
 `scripts/feuille_facture.gd` (l'affichage), `scripts/dialogue/radio.gd` (l'oreillette).
 
 ## Sur ordinateur
@@ -92,9 +110,9 @@ haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'am
 
 ### Les dialogues
 
-La première partie s'ouvre sur une scène façon *visual novel* : des personnages dessinés en 2D, façon dessin
+La première partie s'ouvre, après la cinématique, sur une scène façon *visual novel* : des personnages dessinés en 2D, façon dessin
 animé, posés devant le jeu en 3D. Toucher l'écran affiche toute la réplique, puis passe à la suivante.
-**Passer** saute la scène. Elle ne se joue toute seule qu'une fois ; le bouton **Dialogue** du menu la relance.
+**Passer** saute la scène. Elle ne se joue toute seule qu'une fois ; le bouton **Intro** du menu la relance, cinématique comprise.
 
 | Deux dans la conversation | Gros plan |
 |---|---|
@@ -890,6 +908,7 @@ godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
 godot --headless --path . --fixed-fps 60 -- mission        # un robot joue la première mission, trois fois
+godot --path . --fixed-fps 60 -- captures-films boss 20            # des images d'une cinématique (arrivee, vagues ou boss) dans /tmp/film
 godot --headless --path . --fixed-fps 60 -- casse          # le compteur de casse
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la machine de près, dans /tmp/vues

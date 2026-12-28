@@ -80,6 +80,8 @@ var _pousse := Vector3.ZERO
 var _t := 0.0
 var _pts: Array[Vector3] = []
 var _avant: Array[Vector3] = []
+var humeur := 0.0  ## Pendant une cinématique : -1 furieux, 1 ébahi, le nez en l'air.
+var perchoir := Node3D.new()  ## Sur l'épaule gauche, bien à plat : la place d'un chaton.
 
 
 ## Un ressort amorti : il dépasse un peu sa cible avant de se calmer.
@@ -131,6 +133,7 @@ func _ready() -> void:
 		r.visible = false
 		_rallonge.append(r)
 	_equipe()
+	add_child(perchoir)
 
 
 ## Le côté droit est l'image du gauche dans un miroir : on retourne aussi le sens des triangles.
@@ -286,6 +289,11 @@ func pose(dt: float) -> void:
 		tete_r += Vector3(cos(_t * 11.0), 0, sin(_t * 11.0)) * 0.35 * minf(1.0, h._etourdi)
 		regard = Vector2(cos(_t * 14.0), sin(_t * 14.0))
 		sourcil = 0.9
+	if humeur != 0.0:
+		sourcil = humeur
+		bouche = maxf(bouche, 0.7 * humeur)
+		tete_r = Vector3(0.45 * maxf(humeur, 0.0), 0, 0)
+		regard = Vector2(0, maxf(humeur, 0.0))
 	_place(dt)
 	_cape(dt, ech)
 
@@ -1084,6 +1092,7 @@ func _place(dt: float) -> void:
 
 	var long := _long()
 	var bras: float = g.bras
+	perchoir.transform = Transform3D(Basis(Vector3.UP, tr.y + br.y).slerp(t.basis.orthonormalized(), 0.35), t * (_epaule(0) * Vector3(0.93, mou.y, 1) + Vector3(0, 0.09 + 0.1 * bras, 0.03)))
 	var os_ := 0.75 + 0.25 * bras
 	for k in 2:
 		var s := _cote(k)

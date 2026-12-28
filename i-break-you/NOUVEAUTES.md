@@ -1,3 +1,13 @@
+**La première mission a ses cinématiques.** L'armée de NORMA défile à perte de vue, des dirigeables emportent les couleurs du pays, et le hameau se fait envahir juste quand Ibrek et Odile arrivent. Qui donne les ordres, là-haut ? On n'en voit que l'ombre.
+
+- **Les renforts tombent du ciel** sous la caméra : le dirigeable s'ouvre, et les automates sautent un par un.
+- **Le Tamanorme se fait livrer**, quatorze tonnes d'un coup, avec gros plan et nom en grand.
+- Le bouton **Passer** saute n'importe quelle cinématique.
+
+**Chouquette voyage sur l'épaule d'Ibrek**, bien assise, même quand il court.
+
+**NORMA est plus méchante, et ses soldats sont vides.** Ce sont des automates de série, sans personne dedans : on ne casse que de la ferraille. Les dialogues de la mission sont réécrits, et on apprend d'où vient Ibrek. Enfin, ce qu'Odile en sait.
+
 **Morneville a grandi : tu y es minuscule.** Les rues sont devenues des canyons, comme à pied dans New York. Tours de plus de cent mètres à l'entrée, vingt étages d'immeubles sous chaque plancher, six ascenseurs express, voitures garées au millimètre et une ville qui continue dans la brume. Glisse le doigt vers le haut pour lever les yeux.
 
 **Et elle a l'air vivante.** Ce n'est que de la tôle, mais une **grande pompe** bat au-dessus de l'avenue, des veines avalent le long des façades, les fenêtres s'allument par vagues, les toits respirent et les rues soufflent, tout au même rythme. Le pouls s'emballe quand un étage va tomber. Les pompes se cassent aussi : la ville a alors des palpitations.
@@ -16,7 +26,7 @@ Le cadenas passe au **vert** dès que tu peux casser le mur, et un message te le
 
 **De vrais chatons.** Les chats sont entièrement redessinés : grands yeux, moustaches, chaussettes blanches et queue annelée, en roux, en noir et en blanc. Du haut de leur toit, ils te suivent du regard et te font signe de la patte. Quand le toit s'en va, ils descendent accrochés à une vraie ombrelle, puis font la fête en bas.
 
-**Chouquette a enfin sa tête** : grelot doré, collier rouge, et des grains de sucre sur le dos, comme il se doit. Elle ronronne sur la tête d'Ibrek pendant qu'il la ramène.
+**Chouquette a enfin sa tête** : grelot doré, collier rouge, et des grains de sucre sur le dos, comme il se doit. Elle ronronne sur l'épaule d'Ibrek pendant qu'il la ramène.
 
 **Morneville, la ville grise à étages.** Un bouton du menu mène à la fadeur faite ville : quatre niveaux empilés, tout en gris, avec ses bureaux, sa cantine sans goût, son musée du gris et son parc à regarder. Le but : tout faire tomber.
 
