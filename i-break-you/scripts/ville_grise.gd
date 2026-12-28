@@ -798,6 +798,14 @@ func hauteur_cible() -> float:
 	return 1.4
 
 
+func grande_quete() -> Dictionary:
+	var l := []
+	for k in etages.size():
+		l.append(["Fais tomber l'étage %d" % (k + 1), not etages[k].tient()])
+	l.append(["Finis ce qui reste debout", fini])
+	return {"nom": "Effacer Morneville", "resume": "Une ville entière sans une couleur. Seule la peinture vient à bout de ses piliers.", "etapes": l}
+
+
 func _victoire() -> void:
 	cible = null
 	objectif_change.emit("Morneville : supprimée.")

@@ -45,6 +45,7 @@ var pieces := 0
 var magasins: Array[Magasin] = []
 var livraisons := Livraisons.new()
 var passages := Passages.new()
+var quetes := Quetes.new()
 var _magasin_dit := false
 var structures: Array[Structure] = []
 var prises := Prises.new()
@@ -119,6 +120,8 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	_construit()
+	quetes.monde = self
+	add_child(quetes)
 
 
 func _montagnes() -> void:
@@ -955,6 +958,11 @@ func _maj_objectif() -> void:
 	if t != _objectif:
 		_objectif = t
 		objectif_change.emit(t)
+
+
+## Ce que le carnet montre en grand : nom, résumé et étapes ([texte, faite]). À redéfinir dans un monde à part.
+func grande_quete() -> Dictionary:
+	return quetes.grande()
 
 
 func _victoire() -> void:

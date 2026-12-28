@@ -57,6 +57,9 @@ La seule autorisation est la vibration.
 |---|---|---|
 | ![Sprint](docs/sprint.png) | ![Aura dorée](docs/aura-doree.png) | ![Turbo](docs/turbo.png) |
 
+- **L'étiquette en haut au milieu** : ton objectif. La toucher ouvre le **carnet de quêtes**. Une pastille rouge compte les quêtes que tu n'as pas encore vues.
+- **PARLER** : apparaît à côté des gens qui ont un point d'exclamation doré au-dessus de la tête.
+
 ## La première mission
 
 **Première mission**, au menu : « Rendez-nous Chouquette ». NORMA a embarqué le chaton de mamie Josette, trop orange pour le
@@ -217,6 +220,40 @@ Contre les employés, il balaie tout ce qui est devant sur environ 140°, en fai
 | Glisser sur CASSER | La tour bascule |
 |---|---|
 | ![Coup horizontal](docs/fauche-charge.png) | ![La tour bascule](docs/fauche.png) |
+
+### Les quêtes
+
+| Quelqu'un à qui parler | Sa demande |
+|---|---|
+| ![Parler](docs/quete-parler.png) | ![Demande](docs/quete-demande.png) |
+| **La quête suivie, sa flèche bleue** | **Le carnet** |
+| ![Quête suivie](docs/quete-suivie.png) | ![Carnet](docs/quete-carnet.png) |
+
+**La grande quête** est celle du mode en cours : faire tomber NORMA, la première mission ou Morneville. Sa flèche est jaune.
+**Les petites quêtes** se jouent en jeu libre, dans l'ordre qu'on veut. Une seule est suivie à la fois ; sa flèche est bleue.
+
+| Quête | Qui la donne | Ce qu'il faut faire | Récompense |
+|---|---|---|---|
+| Le grand déballage | Paulette, au hameau | 8 caisses, puis 2 baraques de NORMA | 40 pièces |
+| Minous en l'air | Simone, au hameau | 3 chatons, puis tous les autres | 80 pièces, 1 compétence |
+| La plus belle vue | Yvonne, au hameau | Monter au mont Bobo et revenir raconter | 50 pièces, 1 muscle |
+| Livreur de l'année | commence seule | Trouver la poule et livrer les trois colis | 60 pièces, 1 compétence |
+| Ne pas taper. Vraiment. | la première caisse rouge qui saute | En faire sauter 6 | 50 pièces |
+| Les cinq passages barrés | le mur, quand on le voit | Trouver de quoi passer, casser, se servir | le cadeau du passage |
+
+Ce qui est déjà fait compte : les caisses cassées avant de parler à Paulette ne sont pas perdues. Les quêtes repartent de zéro à chaque partie.
+
+**Ajouter une quête** : une expression suffit, depuis n'importe quel fichier (voir `scripts/quete.gd`). Le carnet, la flèche, le point
+d'exclamation, l'annonce et le paiement suivent tout seuls.
+
+```gdscript
+monde.quetes.ajoute(Quete.new("poules", "Le poulailler", "Trois poules se sont enfuies.")
+    .donnee_par("Huguette", "Elles courent vite, les ingrates.", func() -> Vector3: return Vector3(5, 0, -20))
+    .etape("Rattrape les poules", func() -> int: return poules_rattrapees, 3, func() -> Variant: return poule_la_plus_proche())
+    .donne({"pieces": 30}))
+```
+
+Un monde à part, comme Morneville, donne sa propre grande quête en redéfinissant `Monde.grande_quete()`.
 
 ### Les voitures et le mobilier
 

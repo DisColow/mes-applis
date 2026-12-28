@@ -1,3 +1,7 @@
+**Un carnet de quêtes.** Ton objectif s'affiche en haut de l'écran, une flèche montre où aller. Touche l'objectif pour ouvrir le carnet : la grande quête et ses étapes à gauche, les petites à droite. « Suivre » choisit celle que montre la flèche (jaune pour la grande, bleue pour les petites).
+
+**Dix petites quêtes en jeu libre.** Trois mamies du hameau ont un point d'exclamation doré au-dessus de la tête : approche et touche PARLER. Les livraisons, les caisses rouges et les cinq passages barrés sont aussi devenus des quêtes. Récompenses : pièces, muscle et compétences.
+
 **Les niveaux montent bien plus lentement.** Raser toute la carte mène vers le niveau 30, plus au niveau 60. La première mission se termine vers le niveau 14.
 
 **Choisis ton départ en jeu libre** : niveau 1, 12, 23, 34, 47 ou 52, pour essayer les armes et les pouvoirs de la suite sans attendre.

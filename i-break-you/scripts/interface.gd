@@ -19,10 +19,10 @@ const CREME := Color(1.0, 0.96, 0.87)
 
 var monde: Monde
 var livraisons := LivraisonsVue.new(self)
+var quetes := QuetesVue.new(self)
 var _titre_police: Font = load("res://polices/Bangers.ttf")
 var _police: Font = load("res://polices/LilitaOne.ttf")
 var _hud := Control.new()
-var _objectif := Label.new()
 var _fps := Label.new()
 var _menu := Control.new()
 var _voile := ColorRect.new()
@@ -86,12 +86,6 @@ func _ready() -> void:
 		add_child(c)
 	_hud.draw.connect(_dessine)
 	_hud.visible = false
-	_texte(_objectif, 25, CREME)
-	_objectif.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_objectif.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_objectif.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_objectif.offset_top = 16
-	_hud.add_child(_objectif)
 	_texte(_fps, 20, Color(0.7, 1, 0.7))
 	_fps.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_fps.offset_left = 24
@@ -114,7 +108,7 @@ func branche(m: Monde) -> void:
 	_radio.vide()
 	m.mission_commence.connect(_sur_mission)
 	m.niveau_monte.connect(_sur_niveau)
-	m.objectif_change.connect(_sur_objectif)
+	m.objectif_change.connect(quetes.objectif_change)
 	m.message.connect(_sur_message)
 	m.gagne.connect(_sur_victoire)
 	m.machine_reveillee.connect(_sur_machine)
@@ -123,6 +117,7 @@ func branche(m: Monde) -> void:
 	m.armee_vaincue.connect(_sur_armee_vaincue)
 	m.ville_tombee.connect(_sur_ville_tombee)
 	m.livraisons.finie.connect(livraisons.bilan)
+	quetes.branche(m)
 	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche ton niveau pour t'habiller)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
 	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
 
@@ -522,9 +517,10 @@ func _popup_pause() -> void:
 		_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages),
 		_bouton("Retour au menu", ROUGE, _quitte),
 	]
+	contenu.insert(2, _bouton("Carnet de quêtes", Color(1.0, 0.68, 0.4), quetes.carnet.bind(true)))
 	var p := monde.passages
 	if not p.lieux.is_empty():
-		contenu.insert(2, _bouton("Passages : %d sur %d" % [p.ouverts(), p.lieux.size()], Color(0.55, 0.85, 0.5), _popup_passages))
+		contenu.insert(3, _bouton("Passages : %d sur %d" % [p.ouverts(), p.lieux.size()], Color(0.55, 0.85, 0.5), _popup_passages))
 	_ouvre_popup("PAUSE", contenu)
 
 
@@ -952,7 +948,7 @@ func _ferme_fiche() -> void:
 
 ## Cartes rapides : placer un point sans arrêter de jouer.
 func _pos_carte(k: int) -> Rect2:
-	var y := lerpf(-90.0, 56.0, ease(_cartes, 0.3))
+	var y := lerpf(-90.0, maxf(56.0, quetes.bas() + 6.0), ease(_cartes, 0.3))
 	return Rect2(_hud.size.x / 2 - 264 + k * 180, y, 168, 62)
 
 
@@ -1389,13 +1385,6 @@ func _sur_machine_vaincue() -> void:
 	])
 
 
-func _sur_objectif(t: String) -> void:
-	_objectif.text = t
-	_objectif.pivot_offset = _objectif.size / 2
-	_objectif.scale = Vector2.ONE * 1.25
-	_objectif.create_tween().tween_property(_objectif, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
 func _sur_message(t: String) -> void:
 	_messages.append(t)
 	if not _message_en_cours:
@@ -1614,7 +1603,7 @@ func _input(e: InputEvent) -> void:
 		elif _magasin_vu > 0.7 and _boite_magasin().grow(8).has_point(p):
 			Jeu.son("clic")
 			magasin()
-		elif livraisons.touche(p):
+		elif livraisons.touche(p) or quetes.touche(p):
 			pass
 		elif _touche_carte(p):
 			pass
@@ -1716,8 +1705,12 @@ func _input(e: InputEvent) -> void:
 			KEY_Q, KEY_F:
 				if e.pressed and monde.visee.suivante(-1 if e.physical_keycode == KEY_Q else 1):
 					_bat_visee = 1.0
+			KEY_O:
+				if e.pressed:
+					quetes.ouvre()
 			KEY_N:
 				if e.pressed:
+					quetes.parle()
 					magasin()
 					livraisons.ouvre()
 			KEY_ESCAPE:
@@ -1890,6 +1883,7 @@ func _dessine() -> void:
 	_dessine_habite()
 	_dessine_magasin()
 	livraisons.dessine()
+	quetes.dessine()
 	_dessine_endurance()
 	_jauge(Rect2(92, 28, 250 + 7 * h.carrure.stats[Carrure.C.RESISTANCE], 22), _vie_vue, ROUGE)  # Plus il encaisse, plus elle est longue.
 	_jauge(Rect2(92, 62, 210, 13), _xp_vue, JAUNE)
@@ -2313,7 +2307,7 @@ func _fleche_cible() -> void:
 	if monde.plaine.defi:
 		_fleche_vers(monde.plaine.vise(), int(monde.heros.position.distance_to(monde.plaine.vise())))
 		return
-	if monde.cible == null or monde.fini:
+	if quetes.fleche() or monde.cible == null or monde.fini:
 		return
 	var b := monde.cible
 	var haut := monde.hauteur_cible()
@@ -2324,7 +2318,7 @@ func _fleche_cible() -> void:
 	_fleche_vers(b.global_position + Vector3.UP * haut, int(monde.heros.position.distance_to(b.global_position)))
 
 
-func _fleche_vers(but: Vector3, dist: int) -> void:
+func _fleche_vers(but: Vector3, dist: int, coul := JAUNE) -> void:
 	var cam := monde.camera
 	var ecran := _hud.size
 	var p := cam.unproject_position(but)
@@ -2333,7 +2327,7 @@ func _fleche_vers(but: Vector3, dist: int) -> void:
 	if not derriere and marge.has_point(p):
 		p.y += sin(Time.get_ticks_msec() * 0.006) * 6
 		_hud.draw_colored_polygon(PackedVector2Array([p + Vector2(-19, -24), p + Vector2(19, -24), p + Vector2(0, 8)]), ENCRE)
-		_hud.draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -20), p + Vector2(13, -20), p + Vector2(0, 1)]), JAUNE)
+		_hud.draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -20), p + Vector2(13, -20), p + Vector2(0, 1)]), coul)
 		_mot(p + Vector2(0, -40), "%d m" % dist, 22, CREME)
 		return
 	var milieu := ecran / 2
@@ -2344,5 +2338,5 @@ func _fleche_vers(but: Vector3, dist: int) -> void:
 	var q := (milieu + d * 2000).clamp(marge.position, marge.end)
 	var u := d.orthogonal()
 	_hud.draw_colored_polygon(PackedVector2Array([q + d * 30, q + u * 24 - d * 14, q - u * 24 - d * 14]), ENCRE)
-	_hud.draw_colored_polygon(PackedVector2Array([q + d * 21, q + u * 16 - d * 9, q - u * 16 - d * 9]), JAUNE)
+	_hud.draw_colored_polygon(PackedVector2Array([q + d * 21, q + u * 16 - d * 9, q - u * 16 - d * 9]), coul)
 	_mot(q - d * 38, "%d m" % dist, 20, CREME)

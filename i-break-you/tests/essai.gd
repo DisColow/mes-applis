@@ -65,6 +65,7 @@ extends Node
 ##   film-figurines  enregistre leur marche image par image, dans un dossier donné en plus ;
 
 ##   passages  essaie de contourner chaque passage fermé, puis les ouvre ; captures-passages refait leurs images ;
+##   quetes    vérifie les petites quêtes, le carnet, la flèche et les récompenses ; captures-quetes refait leurs images ;
 ##   ville     vérifie Morneville : fadamantium, rampes, ascenseurs, salles, couleurs et planchers ;
 ##   ville-partie  y joue au niveau 35, avec les gardes et des bombes lancées à la main ;
 ##   ville-chute  fait tomber toute la ville, et affiche le pire temps de calcul ;
@@ -147,6 +148,8 @@ func _ready() -> void:
 		"captures-magasin": await captures_magasin()
 		"passages": await passages()
 		"captures-passages": await captures_passages()
+		"quetes": await quetes()
+		"captures-quetes": await captures_quetes()
 		"ville": await ville()
 		"ville-partie": await ville_partie()
 		"ville-chute": await ville_chute()
@@ -5786,3 +5789,201 @@ func captures_chats() -> void:
 	m.camera.look_at(h.position + Vector3.UP * 2.1)
 	await images(20)
 	await photo("/tmp/vues/chouquette-portee")
+
+
+# --- Les quêtes -----------------------------------------------------------------------
+
+func _entrer(vide := true) -> Monde:
+	var ui: Interface = principal.interface
+	ui.demarre(1)
+	var m := monde()
+	m.sans_arret = true
+	m._renfort = 9999.0
+	if vide:
+		for e: Ennemi in m.ennemis.duplicate():
+			m.retire_ennemi(e)
+	return m
+
+
+func _touche_ecran(p: Vector2) -> void:
+	for appuye: bool in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.index = 3
+		e.position = p
+		e.pressed = appuye
+		principal.interface._input(e)
+
+
+func quetes() -> void:
+	var ui: Interface = principal.interface
+	var m := _entrer()
+	var qs := m.quetes
+	m.machine.set_physics_process(false)
+	await images(30)
+	verifie(qs.liste.size() == 5 + Passages.LIEUX.size(), "%d petites quêtes au catalogue" % qs.liste.size())
+	verifie(qs.suivie == null and qs.en_vue() == null, "au départ, la grande quête est suivie")
+	var caisses := qs.trouve("caisses")
+	verifie(caisses.etat == Quete.Etat.PROPOSEE and qs._signes[caisses].visible, "Paulette attend, avec son point d'exclamation")
+	verifie(qs.trouve("livreur").etat == Quete.Etat.EN_COURS and qs.trouve("artifice").etat == Quete.Etat.CACHEE, "certaines commencent seules, d'autres restent cachées")
+	# Elle parle, il accepte.
+	verifie(qs.proche() == null, "personne à qui parler au départ")
+	m.heros.position = au_sol(5.5, -5.5)
+	await images(40)
+	verifie(qs.proche() == caisses, "à côté de Paulette, on peut parler")
+	_touche_ecran(ui.quetes._boite_parler().get_center())
+	await images(5)
+	verifie(get_tree().paused and ui._popup != null, "le bouton PARLER ouvre sa demande")
+	(ui._popup.find_children("*", "Button", true, false)[0] as Button).pressed.emit()
+	await images(30)
+	verifie(not get_tree().paused and caisses.etat == Quete.Etat.EN_COURS and qs.suivie == caisses, "acceptée, donc suivie")
+	var but: Variant = caisses.but()
+	verifie(but is Vector3 and but.distance_to(m.heros.position) < 60.0, "la flèche mène à une caisse")
+	var cible := m.cible
+	m._maj_objectif()
+	verifie(m.cible == cible, "la grande quête garde sa cible")
+	# Elle avance, puis paie.
+	m.casse.compte("caisse", Casse.Camp.NORMA, 5, Vector3.ZERO)
+	verifie(caisses.objectif() == "Casse les caisses de NORMA (5/8)", "le compteur suit : " + caisses.objectif())
+	m.casse.compte("caisse", Casse.Camp.NORMA, 5, Vector3.ZERO, false)
+	verifie(caisses.compte(0) == 5, "ce que cassent les ennemis ne compte pas")
+	m.casse.compte("caisse", Casse.Camp.NORMA, 4, Vector3.ZERO)
+	await images(30)
+	verifie(caisses.rang == 1 and caisses.but() is Vector3, "deuxième étape : les baraques")
+	var avant := m.pieces
+	for b in m.batiments.filter(func(x: Batiment) -> bool: return x.nom == "la baraque de NORMA").slice(0, 2):
+		b.detruit = true
+	await images(30)
+	verifie(caisses.etat == Quete.Etat.FINIE and m.pieces == avant + 40, "finie : 40 pièces")
+	verifie(qs.suivie == null, "la flèche revient à la grande quête")
+	await images(30)
+	verifie(m.pieces == avant + 40, "payée une seule fois")
+	# Chatons.
+	var minous := qs.trouve("chatons")
+	m.heros.position = au_sol(-6, -33)
+	await images(20)
+	qs.accepte(qs.proche())
+	verifie(minous.etat == Quete.Etat.EN_COURS and minous.but() is Vector3, "Simone envoie vers un chaton")
+	m.chats_sauves = m.chats_total
+	await images(30)
+	verifie(minous.etat == Quete.Etat.FINIE, "tous sauvés, deux étapes d'un coup")
+	# Mont Bobo : par le col, et l'étape franchie le reste.
+	var vue := qs.trouve("sommet")
+	m.heros.position = au_sol(6.5, -49.5)
+	await images(20)
+	qs.accepte(vue)
+	var col: Vector3 = vue.but()
+	verifie(absf(col.x - Montagne.X1) < 0.1 and absf(col.z - Montagne.PASSAGE) < 0.1, "la flèche passe d'abord par le col")
+	verifie(vue.rang == 0, "parler à Yvonne ne suffit pas")
+	m.heros.position = Vector3(Montagne.X1 + 3.0, m.hauteur(Montagne.X1 + 3.0, Montagne.PASSAGE), Montagne.PASSAGE)
+	verifie(vue.but().distance_to(Montagne.SOMMET) < 1.0, "puis elle montre le sommet")
+	m.heros.position = Montagne.SOMMET + Vector3.UP
+	await images(20)
+	verifie(vue.rang == 1, "au sommet, il faut revenir raconter")
+	m.heros.position = au_sol(6.5, -49.5)
+	var muscle := m.heros.carrure.points
+	await images(20)
+	verifie(vue.etat == Quete.Etat.FINIE and m.heros.carrure.points == muscle + 1, "Yvonne paie en muscle")
+	# Livraisons : dans l'ordre qu'on veut.
+	var livreur := qs.trouve("livreur")
+	m.livraisons.finie.disconnect(ui.livraisons.bilan)
+	m.livraisons.finie.emit({"fin": Livraisons.Fin.RATEE, "livraison": 0})
+	await images(20)
+	verifie(livreur.rang == 0, "une livraison ratée ne compte pas")
+	for k: int in [1, 0]:
+		m.livraisons.finie.emit({"fin": Livraisons.Fin.LIVREE, "livraison": k})
+		await images(20)
+	verifie(livreur.rang == 3, "deux colis livrés, reste le cadeau : " + livreur.objectif())
+	# Passages.
+	var jardin := qs.trouve("passage0")
+	m.heros.position = au_sol(0, 8)
+	m.temps = 5.0
+	await images(60)
+	verifie(jardin.etat == Quete.Etat.EN_COURS and jardin.objectif().begins_with("Prends des muscles"), "un mur vu devient une quête : " + jardin.objectif())
+	verifie(jardin.but() == null, "rien à montrer tant qu'il manque de force")
+	qs.suis(jardin)
+	verifie(ui.quetes.fleche(), "la flèche de la grande quête se tait")
+	m.passages.ouvre(0)
+	await images(30)
+	verifie(jardin.rang == 2 and jardin.but() is Vector3, "ouvert : il reste le cadeau")
+	m.passages.lieux[0].pris = true
+	await images(20)
+	verifie(jardin.etat == Quete.Etat.FINIE, "cadeau pris, quête finie")
+	# Une quête ajoutée par un autre fichier, en pleine partie.
+	var etat := {"n": 0}
+	qs.ajoute(Quete.new("essai", "Essai", "Pour voir.").etape("Compte", func() -> int: return etat.n, 2).donne({"pieces": 3}))
+	await images(20)
+	verifie(qs.trouve("essai").etat == Quete.Etat.EN_COURS and qs.neuves() > 0, "une quête ajoutée apparaît toute seule")
+	etat.n = 9
+	await images(20)
+	verifie(qs.trouve("essai").etat == Quete.Etat.FINIE, "et se termine")
+	# Le carnet.
+	m.heros.position = au_sol(0, -14)
+	await images(10)
+	_touche_ecran(ui.quetes._bandeau.get_center())
+	await images(30)
+	verifie(ui._popup != null and get_tree().paused and qs.neuves() == 0, "toucher le bandeau ouvre le carnet")
+	var suivre := ui._popup.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Suivre")
+	verifie(suivre.size() == 1, "une seule quête à suivre encore : le livreur (%d)" % suivre.size())
+	suivre[0].pressed.emit()
+	await images(20)
+	verifie(qs.suivie == livreur and not get_tree().paused, "on choisit la quête suivie")
+	var e := m.grande_quete()
+	verifie(e.etapes.size() == 5 and not e.etapes[0][1], "la grande quête a ses cinq étapes")
+	# Les modes à part n'ont que la leur.
+	ui._quitte()
+	await images(120)
+	ui.demarre(-3)
+	await images(30)
+	m = monde()
+	verifie(m.mission != null and not m.quetes.ouvertes() and m.grande_quete().nom == "Rendez-nous Chouquette", "pendant la mission, seulement la mission")
+	verifie(m.quetes.liste[0].etat == Quete.Etat.CACHEE, "et les petites quêtes attendent")
+	ui._quitte()
+	await images(120)
+	ui.demarre(-35)
+	await images(30)
+	m = monde()
+	verifie(m is VilleGrise and m.quetes.liste.is_empty() and m.grande_quete().etapes.size() == 4, "Morneville a sa propre grande quête")
+
+
+func captures_quetes() -> void:
+	RenderingServer.render_loop_enabled = false
+	var ui: Interface = principal.interface
+	var m := _entrer()
+	ui._menu.visible = false
+	var qs := m.quetes
+	await images(60)
+	m.heros.position = au_sol(3.0, -4.4)
+	m.heros.tourne_vers(Vector3(0.4, 0, -1))
+	m.camera.lacet = -0.35
+	await images(200)
+	await photo("quete-parler")
+	ui.quetes.parle()
+	await images(200)
+	await photo("quete-demande")
+	ui._reprend()
+	qs.accepte(qs.trouve("caisses"))
+	m.casse.compte("caisse", Casse.Camp.NORMA, 3, Vector3.ZERO)
+	m.heros.position = au_sol(0, 2)
+	m.camera.lacet = 0.0
+	m.temps = 5.0
+	await images(150)
+	await photo("quete-suivie")
+	qs.trouve("sommet").etat = Quete.Etat.FINIE
+	qs.trouve("chatons").etat = Quete.Etat.EN_COURS
+	m.chats_sauves = 1
+	ui.quetes.ouvre()
+	await images(60)
+	await photo("quete-carnet")
+	ui._reprend()
+	m.casse.compte("caisse", Casse.Camp.NORMA, 5, Vector3.ZERO)
+	for b in m.batiments.filter(func(x: Batiment) -> bool: return x.nom == "la baraque de NORMA").slice(0, 2):
+		b.detruit = true
+	await images(55)
+	await photo("quete-finie")
+	qs.suis(null)
+	await images(200)
+	await photo("quete-grande")
+	ui.pause()
+	await images(40)
+	await photo("pause")
+	RenderingServer.render_loop_enabled = true
