@@ -166,6 +166,14 @@ func _releve() -> void:
 				var e := q.distance_to(Geometry2D.get_closest_point_to_segment(q, pied - cap * 6.0, pied + cap * 16.0))
 				var k := j * (N + 1) + i
 				_h[k] = lerpf(niv, _h[k], smoothstep(8.0, 24.0, e))
+	for c in Camps.LIEUX:  # Les camps de NORMA sont posés à plat.
+		var niv: float = brut.call(c.centre.x, c.centre.y)
+		var plat: float = c.rayon + Camps.PLAT
+		for j in N + 1:
+			for i in N + 1:
+				var e: float = c.centre.distance_to(Vector2(X0 + i * PAS, Z0 - j * PAS))
+				if e < plat + 16.0:
+					_h[j * (N + 1) + i] = lerpf(niv, _h[j * (N + 1) + i], smoothstep(plat + 3.0, plat + 16.0, e))
 	for j in N + 1:  # Raccord exact avec le sol du hameau.
 		_h[j * (N + 1)] = 0.0
 
@@ -522,7 +530,7 @@ func _foret() -> void:
 				places.append(p)
 	for k in 90:  # Quelques arbres isolés, loin des lignes de conduite.
 		var p := Vector2(_rng.randf_range(X0 + 48, X1 - 30), _rng.randf_range(Z1 + 30, Z0 - 28))
-		if p.distance_to(BOIS) > BOIS_R + 8 and p.distance_to(QUENOTTES) > 46 and _loin(p, route_boucle, 12.0) and _loin(p, _acces(), 10.0) and _libre(p) and _hors_livraisons(p, 4.0):
+		if p.distance_to(BOIS) > BOIS_R + 8 and p.distance_to(QUENOTTES) > 46 and _loin(p, route_boucle, 12.0) and _loin(p, _acces(), 10.0) and _libre(p) and _hors_livraisons(p, 4.0) and not Camps.dedans(p, 14.0):
 			places.append(p)
 	var par_lot: Array = []
 	for k in 10:

@@ -52,7 +52,7 @@ func prepare() -> void:
 		if e.position.z > LIMITE - 12.0:
 			monde.retire_ennemi(e)
 	for b in monde.batiments:
-		if b.camp == Casse.Camp.NORMA and b.position.z > LIMITE:
+		if b.camp == Casse.Camp.NORMA and b.position.z > LIMITE and b.position.x < Plaine.X0:  # Les camps de la plaine attendront.
 			if b.mats[0] == Batiment.Mat.BOIS and b.position.z > HAMEAU:
 				baraques.append(b)
 			elif b.position.z < HAMEAU:

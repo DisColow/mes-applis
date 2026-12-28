@@ -210,7 +210,7 @@ météorites sans se creuser. Le bouton **Cataclysme** du menu donne tout, tout 
 
 Un bâtiment tient debout par ses blocs du bas. Quand trop d'appuis manquent, ce qui est au-dessus **bascule du
 côté du coup et tombe avec la gravité** : il s'écrase par le bas, se casse en deux s'il est grand, abîme les
-bâtiments qu'il touche (ils peuvent tomber à leur tour), assomme les employés dessous et laisse un tas de
+bâtiments qu'il touche (ils peuvent tomber à leur tour), assomme les automates dessous et laisse un tas de
 gravats. On peut aussi taper un pan pendant sa chute.
 
 | La tour bascule | Il ne reste qu'un tas |
@@ -234,7 +234,7 @@ La puissance vient du niveau et des points mis en Force ; la fiche du héros l'a
 | Béton | 200 | 42 | 26 |
 | Acier | 500 | 50 | 40 |
 
-Contre les employés, il balaie tout ce qui est devant sur environ 140°, en faisant un peu moins mal que le coup vertical.
+Contre les automates, il balaie tout ce qui est devant sur environ 140°, en faisant un peu moins mal que le coup vertical.
 
 | Glisser sur CASSER | La tour bascule |
 |---|---|
@@ -258,6 +258,7 @@ Contre les employés, il balaie tout ce qui est devant sur environ 140°, en fai
 | La plus belle vue | Yvonne, au hameau | Monter au mont Bobo et revenir raconter | 50 pièces, 1 muscle |
 | Livreur de l'année | commence seule | Trouver la poule et livrer les trois colis | 60 pièces, 1 compétence |
 | Ne pas taper. Vraiment. | la première caisse rouge qui saute | En faire sauter 6 | 50 pièces |
+| Rendez-nous les couleurs | la Grande Plaine, ou le niveau 4 | Libérer les trois camps de NORMA | 60 pièces, 2 compétences |
 | Chutt, le village qui chuchote | commence seule | Libérer Chutt, depuis le menu | 60 pièces, 1 muscle, une seule fois |
 | Les cinq passages barrés | le mur, quand on le voit | Trouver de quoi passer, casser, se servir | le cadeau du passage |
 
@@ -299,7 +300,7 @@ rester légers : environ 200 triangles chacun.
 ### Les caisses explosives
 
 Vingt-deux caisses rouges attendent au pied des murs, dans la rue et devant le siège de NORMA. **Un coup l'allume et la
-pousse** : on peut donc l'envoyer contre un mur ou dans un groupe d'employés. La mèche dure 1,1 seconde, un cercle rouge
+pousse** : on peut donc l'envoyer contre un mur ou dans un groupe d'automates. La mèche dure 1,1 seconde, un cercle rouge
 de 5,6 m montre ce qui va sauter. L'explosion creuse la base des bâtiments proches, qui **basculent de son côté** : bois,
 brique et béton ne résistent pas, l'acier seulement s'il est tout près. Elle allume les caisses voisines, et un
 bâtiment qui s'écroule sur une caisse l'allume aussi. Les balles perdues de NORMA également.
@@ -353,7 +354,7 @@ souvent deux chemins : cordes et lianes au sud, corniches au nord. Deux bombes a
 
 ### Les combats et les abris
 
-Les employés de NORMA tirent plus juste et plus fort, et trois d'entre eux ont une **grosse attaque, toujours
+Les soldats de NORMA tirent plus juste et plus fort, et trois d'entre eux ont une **grosse attaque, toujours
 annoncée en rouge**. Un point d'exclamation marque celui qui la prépare ; une flèche l'indique s'il est hors
 de l'écran. Il n'y en a qu'une à la fois, deux à partir du niveau 29.
 
@@ -381,7 +382,8 @@ avancer, reculent d'un cran quand elles tirent, se balancent quand on les bouscu
 |---|---|
 | ![Avant](docs/personnages-avant.png) | ![Après](docs/personnages-apres.png) |
 
-- **Socle sombre** : un employé de NORMA. La couleur du costume dit lequel : bleu pour le fusil, violet pour les
+- **Socle sombre** : un soldat de NORMA, un **jouet mécanique en fer-blanc, vide**. Une clé tourne dans son dos, sa tête tient
+  sur un ressort et saute quand il casse ; il n'en sort que des ressorts et des boulons. La couleur du costume dit lequel : bleu pour le fusil, violet pour les
   roquettes, presque noir et bien plus grand pour la mitrailleuse.
 - **Socle vert** : une mamie du village. Il y en a trois, plus une derrière chaque étal du magasin. Elles saluent, commentent la casse et ne tombent jamais.
 
@@ -635,7 +637,7 @@ avant le virage et laisser glisser.
 - **TURBO** : maintenir, ou y glisser le pouce depuis GAZ. La jauge remonte en dérapant, en sautant, en frôlant des arbres, en percutant
   des choses et en glissant sur les tuyaux rouges et blancs (il suffit de retomber dessus).
 - **CASSER**, plus petit, marche aussi en roulant. Les pouvoirs attendent qu'il redescende.
-- Caisses, clôtures, bottes de foin et employés s'envolent sans ralentir la planche. Un arbre part aussi,
+- Caisses, clôtures, bottes de foin et automates s'envolent sans ralentir la planche. Un arbre part aussi,
   mais coûte plus de la moitié de la vitesse. Les rochers, eux, ne cassent pas. À partir du niveau 29, on peut
   traverser un bâtiment.
 
@@ -728,12 +730,12 @@ tourne plus vite quand il roule. Ses tirs et sa résistance n'ont pas changé.
 ### L'armée géante
 
 Le bouton **Armée géante** du menu met le héros, au niveau 60, face à toute l'armée de NORMA dans la
-Grande Plaine : 20 régiments de 120 employés, chacun derrière l'étendard de son service, et 6 chars.
+Grande Plaine : 20 régiments de 120 automates, chacun derrière l'étendard de son service, et 6 chars.
 
 - Un coup chargé en envoie des centaines ; sprinter dans les rangs, ou les traverser sur la planche, suffit aussi.
 - Un régiment réduit à moins d'un tiers s'enfuit.
 - Le sol de la plaine s'arrache, route comprise. Les trous restent jusqu'à la fin de la partie.
-- L'effectif suit le réglage des débris : 1 440, 2 400 ou 3 600 employés.
+- L'effectif suit le réglage des débris : 1 440, 2 400 ou 3 600 automates.
 
 ![Le résultat](docs/armee-balayee.png)
 
@@ -762,6 +764,35 @@ pardonné. Ce que cassent les ennemis n'est jamais reproché au héros, même qu
 
 Tout se règle en haut de `scripts/voisinage.gd`. Un bâtiment est à NORMA sauf si `camp` vaut `Casse.Camp.VILLAGE`. Les maisons
 cassées ne sont pas encore reconstruites, même réparations payées.
+
+### Les camps de NORMA
+
+![Un camp de NORMA](docs/camp-2.png)
+
+Trois camps occupent la Grande Plaine. Une machine à dépression y **avale les couleurs du pays** : herbe, terre et maisons sont
+grises tout autour, et les habitants sont partis.
+
+| Camp | Niveau conseillé | Ce qu'il y a dedans |
+|---|---|---|
+| Le guichet des loyers | 5 | 3 baraques en bois, 1 mirador |
+| La salle d'attente | 12 | 4 bâtiments en brique, 1 mirador |
+| L'usine à gris | 20 | 5 bâtiments en béton, 2 miradors |
+
+- **Pour libérer un camp**, il faut raser ses bâtiments et sa machine. Les pastilles du haut de l'écran montrent ce qu'il reste.
+- **La sirène** sonne cinq secondes après qu'un garde a repéré Ibrek, et appelle deux vagues de renforts. Casser les miradors
+  avant l'empêche.
+- **La couleur revient** par une grande vague qui part du centre. Les murs restants et les clôtures tombent, des maisons
+  colorées poussent, les habitants rentrent chez eux et un arc-en-ciel se lève.
+- Un camp libéré donne des pièces et des points de muscle, et devient un **point de reprise**.
+
+| La sirène | La vague de couleur | Le camp libéré |
+|---|---|---|
+| ![La sirène](docs/camp-sirene.png) | ![La vague](docs/camp-vague.png) | ![Libéré](docs/camp-libre.png) |
+
+Les gardes sont des jouets vides, comme tous les soldats de NORMA. Les maisons qui reviennent portent le drapeau vert : les
+casser fâche les habitants. La pause compte les camps libérés ; ils sont de nouveau gris à la partie suivante.
+
+Pour ajouter un camp, une ligne suffit dans la table `LIEUX` de `scripts/camps.gd`.
 
 ### Les passages barrés
 
@@ -828,7 +859,9 @@ béton. Il faut la faire tomber en entier.
 
 - **On s'y sent minuscule**, comme à pied dans New York : des rues étroites au fond de canyons de vingt étages, des tours
   de plus de cent mètres à l'entrée, un plancher de ville au-dessus de la tête, et d'autres tours dans la brume. La caméra
-  voit plus large et peut lever les yeux. Les passants, tous pareils, marchent au même pas ; bousculés, ils s'excusent.
+  voit plus large et peut lever les yeux.
+- **Personne n'y habite.** Les passants sont des jouets mécaniques en fer-blanc, avec un socle, un cou en ressort et une clé
+  qui tourne dans le dos. Cassés, il n'en sort que des ressorts, des boulons et des engrenages.
 - **On la croirait vivante**, mais ce n'est que de la tôle. Une **grande pompe** bat au milieu de chaque étage, des
   veines annelées avalent le long des façades et des piliers, la lumière des fenêtres monte en vagues au même rythme, les
   soufflets des toits respirent et les rues soufflent. Le pouls s'emballe quand un étage gronde, a des ratés quand on
@@ -856,6 +889,8 @@ ville par terre, M. Plinthe envoie la facture.
 | ![Arrivée](docs/ville-entree.png) | ![Couleurs](docs/ville-couleurs.png) |
 | **Au fond du canyon** | **La grande pompe** |
 | ![Avenue](docs/ville-avenue.png) | ![Pompe](docs/ville-pompe.png) |
+| **Les passants, des jouets à clé** | **Ce qu'il y a dedans** |
+| ![Passants](docs/ville-automates.png) | ![Ressorts](docs/ville-ressorts.png) |
 | **Trois piliers cassés : cours !** | **L'étage tombe** |
 | ![Cours](docs/ville-gronde.png) | ![Chute](docs/ville-chute.png) |
 | **La ville par terre** | **La facture** |
@@ -984,6 +1019,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
+| `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
@@ -991,6 +1027,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `chutt.gd`, `sol_chutt.gd` | Chutt : plan, étapes, bruit, cloche, couleurs mangées et rendues |
 | `oreille.gd`, `cornet.gd`, `chuchoteur.gd`, `poules.gd` | L'Oreille géante, les cornets, les habitants qui chuchotent, les poules en chaussons |
 | `ville_grise.gd`, `sol_gris.gd` | Morneville : plan, points d'intérêt, règles, chute, pouls, couleur qui revient |
+| `rouages.gd` | Ressorts, boulons et engrenages qui jaillissent des automates cassés, pour tout le jeu |
 | `organes.gd`, `foule.gd` | Les veines, pompes et soufflets de Morneville ; ses passants (`ombrages/pouls.gdshaderinc` donne le rythme à tous) |
 | `etage.gd` | un étage : dalles, rampe, ascenseur, piliers, grondement et chute |
 | `couleurs.gd` | bombes et rouleaux de peinture |
@@ -1069,6 +1106,9 @@ godot --headless --path . --fixed-fps 60 -- dialogue       # la scène de dialog
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses images
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
+godot --headless --path . --fixed-fps 60 -- camps        # sirène, renforts, libération, couleur
+godot --headless --path . --fixed-fps 60 -- camp-partie  # un robot libère les trois camps
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-camps   # leurs images
 godot --headless --path . --fixed-fps 60 -- livraisons   # un robot fait les trois livraisons
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-livraisons   # leurs images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près 

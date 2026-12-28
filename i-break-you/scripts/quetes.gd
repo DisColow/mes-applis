@@ -246,9 +246,17 @@ func _catalogue() -> void:
 			func() -> Variant: return plus_proche(monde.objets.filter(func(o: Objet) -> bool: return o.explosif and not o._parti)))
 		.donne({"pieces": 50}))
 
+	ajoute(Quete.new("camps", "Rendez-nous les couleurs", "NORMA a posé ses camps dans la Grande Plaine. Autour, même l'herbe est grise.")
+		.apparait(func() -> bool: return monde.niveau >= 4 or monde.heros.position.x > Plaine.X0)
+		.etape("Libère les camps de NORMA", func() -> int: return monde.camps.liberes(), Camps.LIEUX.size(),
+			func() -> Variant:
+				var c := monde.camps.prochain()
+				return chemin(c.position) if c else null)
+		.donne({"pieces": 60, "savoir": 2}))
+
 	# Chutt est un monde à part : la récompense attend le retour en jeu libre, et ne tombe qu'une fois.
 	ajoute(Quete.new("chutt", "Chutt, le village qui chuchote", "Là-bas, tout le monde murmure. NORMA a posé des oreilles partout.")
-		.apparait(func() -> bool: return not Jeu.cles.has("chutt_payee"))
+		.apparait(func() -> bool: return monde.temps > 45.0 and not Jeu.cles.has("chutt_payee"))
 		.etape("Libère Chutt, depuis le menu", func() -> bool: return Jeu.cles.has(VillageChutt.CLE))
 		.donne({"pieces": 60, "muscle": 1}))
 	finie.connect(func(q: Quete) -> void:

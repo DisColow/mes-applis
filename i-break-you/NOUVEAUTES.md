@@ -1,6 +1,15 @@
 **Un carnet de quêtes.** Ton objectif s'affiche en haut de l'écran, une flèche montre où aller. Touche l'objectif pour ouvrir le carnet : la grande quête et ses étapes à gauche, les petites à droite. « Suivre » choisit celle que montre la flèche (jaune pour la grande, bleue pour les petites).
 
-**Onze petites quêtes en jeu libre.** Trois mamies du hameau ont un point d'exclamation doré au-dessus de la tête : approche et touche PARLER. Les livraisons, les caisses rouges et les cinq passages barrés sont aussi devenus des quêtes. Récompenses : pièces, muscle et compétences.
+**Douze petites quêtes en jeu libre.** Trois mamies du hameau ont un point d'exclamation doré au-dessus de la tête : approche et touche PARLER. Les livraisons, les camps de NORMA, les caisses rouges et les cinq passages barrés sont aussi devenus des quêtes. Récompenses : pièces, muscle et compétences.
+
+**Trois camps de NORMA à raser dans la Grande Plaine.** Leur machine avale les couleurs du pays : tout est gris autour. Rase les bâtiments et la machine, et la couleur revient d'un coup, avec des maisons, un arc-en-ciel et les habitants qui rentrent chez eux.
+
+- Un garde te voit ? La **sirène** sonne cinq secondes plus tard et les renforts arrivent, sauf si tu as cassé le mirador avant.
+- Niveaux conseillés : 5, 12 et 20. Un camp libéré devient un point de reprise.
+
+**Les soldats de NORMA sont des jouets mécaniques, et ils sont vides.** Clé dans le dos, tête sur ressort qui saute quand ils cassent : on ne fait de mal à personne.
+
+**Personne n'habite Morneville.** NORMA l'a remplie de jouets mécaniques en fer-blanc, avec une clé qui tourne dans le dos. Bouscule-les : il n'en sort que des ressorts et des boulons.
 
 **Un écran d'équipement.** Touche le nom de ton arme, sous la barre de vie. Armes, casques, chaussures : touche un objet et Ibrek l'essaie devant toi. En dessous, ce que ça change en vrais chiffres, en vert s'il y gagne, en rouge s'il y perd. Rien n'est enfilé avant le bouton jaune.
 

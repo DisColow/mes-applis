@@ -1,16 +1,17 @@
 class_name Ennemi
 extends CharacterBody3D
-## Les employés très bien équipés de NORMA : fusil, lance-roquettes, char d'assaut ou mitrailleuse.
+## Les soldats de NORMA, très bien équipés : fusil, lance-roquettes, char d'assaut ou mitrailleuse.
+## Ce sont des jouets à ressort : il n'y a personne dedans. Cassés, ils perdent la tête, leurs ressorts et leurs boulons.
 ## Leurs grosses attaques, annoncées, sont dans grosses_attaques.gd.
 ## Ils font tout dans les règles. En face, ça tape avec une enclume.
 
 enum Type { FUSIL, ROQUETTE, CHAR, MITRAILLEUR }
 
-const CRIS_ALERTE := ["Halte ! Formulaire 12-B !", "Cible… en slip ?!", "C'est réglementaire, ça ?",
-	"Feu à volonté ! Poliment !", "Posez cette masse, monsieur."]
-const CRIS_PEUR := ["Il l'a cassé AVEC LES MAINS !", "Je suis en CDD, moi !", "Maman ?",
-	"On avait dit pas les bâtiments !", "Je pose ma RTT !", "Nos balles le chatouillent !"]
-const CRIS_ENVOL := ["Aaaaah !", "Je démissioooonne !", "Belle vue d'iciii !", "Pas la figuuure !", "Ouiiiille !"]
+const CRIS_ALERTE := ["Bzzt. Formulaire 12-B ?", "Cible… en slip. Relecture.", "Clic clic. Intrus.",
+	"Mode poli : désactivé.", "Posez. Cette. Masse."]
+const CRIS_PEUR := ["Erreur : courage introuvable.", "Remontage requis. Vite.", "Notice, page 1 : fuir.",
+	"Garantie expirée. Garantie expirée.", "Calcul des chances… zéro.", "Mon ressort tremble."]
+const CRIS_ENVOL := ["Boiiiing !", "Tic tac tiiiiic…", "Pièce manquante. Toutes.", "Retour à l'usiiine !", "Dzoing !"]
 
 var monde: Monde
 var type := Type.FUSIL
@@ -27,6 +28,8 @@ var _jambes: Array[Node3D] = []
 var _bulle := Label3D.new()
 var _bulle_t := 0.0
 var _alerte := false
+var camp: Camp  ## Il garde un camp : il reste à son poste et ne voit pas loin tant que tout est calme.
+var poste := Vector3.INF
 var occupe := false  ## En pleine grosse attaque.
 var _grosse := 0.0  ## Temps avant d'en demander une autre.
 var _errance := Vector3.ZERO
@@ -35,6 +38,8 @@ var _figurine := false
 var _culbuto := Figurine.Culbuto.new()
 var _couche := false
 var _cle: MeshInstance3D
+
+const TENUES := {"FUSIL": Color(0.3, 0.36, 0.76), "ROQUETTE": Color(0.66, 0.34, 0.62), "MITRAILLEUR": Color(0.36, 0.33, 0.52)}
 
 static var _maillages := {}
 
@@ -55,12 +60,17 @@ static func maillage(quoi: String) -> ArrayMesh:
 			f.boite(Vector3(0.62, 0.7, 0.4), Vector3(0, 0.95, 0), tenue)
 			f.boite(Vector3(0.66, 0.3, 0.46), Vector3(0, 1.02, 0), Color(1.0, 0.56, 0.12))  # Gilet
 			f.boite(Vector3(0.1, 0.34, 0.04), Vector3(0, 0.98, -0.24), Color(0.8, 0.15, 0.2))  # Cravate
-			f.boule(Vector3(0.24, 0.26, 0.24), Vector3(0, 1.5, 0), Color(1.0, 0.8, 0.64), 7, 4)
+			f.boule(Vector3(0.24, 0.26, 0.24), Vector3(0, 1.5, 0), Figurine.FER_BLANC.f7c89a, 7, 4)
 			f.cylindre(0.31, 0.2, 0.24, Vector3(0, 1.7, 0), tenue.darkened(0.2), Vector3.ZERO, 8)
 			f.boite(Vector3(0.34, 0.07, 0.05), Vector3(0, 1.52, -0.22), Color(0.1, 0.1, 0.14))
 			f.cylindre(0.09, 0.09, 0.6, Vector3(0.38, 1.0, -0.2), tenue, Vector3(PI / 2.4, 0, 0))
 			f.cylindre(0.09, 0.09, 0.6, Vector3(-0.3, 1.0, -0.24), tenue, Vector3(PI / 2.4, 0, -0.4))
 			_arme(f, quoi, Vector3.ZERO)
+		"CASSE_FUSIL", "CASSE_ROQUETTE", "CASSE_MITRAILLEUR":
+			tenue = TENUES[quoi.trim_prefix("CASSE_")]
+			Figurine.soldat(f, tenue, tenue.darkened(0.3), true, false)
+		"TETE":
+			Figurine.soldat(f, tenue, tenue, false)
 		"FIGURINE_FUSIL", "FIGURINE_ROQUETTE", "FIGURINE_MITRAILLEUR":
 			var genre := quoi.trim_prefix("FIGURINE_")
 			if genre == "ROQUETTE":
@@ -68,7 +78,7 @@ static func maillage(quoi: String) -> ArrayMesh:
 			elif genre == "MITRAILLEUR":
 				tenue = Color(0.36, 0.33, 0.52)
 				f.cylindre(0.26, 0.26, 0.5, Vector3(0, 0.95, 0.44), Color(0.75, 0.6, 0.2), Vector3(0, 0, PI / 2), 8)
-			Figurine.ajoute(f, "norma", tenue, tenue.darkened(0.3))
+			Figurine.soldat(f, tenue, tenue.darkened(0.3))
 			if genre == "FUSIL":
 				Figurine.ajoute(f, "norma_formulaire")
 			_arme(f, genre, {"FUSIL": Vector3(0.156, -0.17, 0), "ROQUETTE": Vector3(0.2, -0.17, 0), "MITRAILLEUR": Vector3(0.18, -0.06, 0)}[genre])
@@ -146,10 +156,13 @@ func habille() -> void:
 	_modele.add_child(m)
 	_modele.position.y = 0.0
 	_cle = null
-	if type == Type.CHAR:  # Un jouet mécanique : sa clé tourne dans son dos.
+	if type == Type.CHAR or _figurine:  # Des jouets mécaniques : leur clé tourne dans leur dos.
 		_cle = MeshInstance3D.new()
 		_cle.mesh = maillage("CLE")
-		_cle.position = Vector3(0, 0.9, 1.96)
+		_cle.position = Vector3(0, 0.9, 1.96) if type == Type.CHAR else Vector3(0, 0.92, 0.2 if type != Type.MITRAILLEUR else 0.5)
+		if _figurine:
+			_cle.scale = Vector3.ONE * 0.62
+			_cle.visibility_range_end = 45.0
 		_modele.add_child(_cle)
 	if _figurine or type == Type.CHAR:
 		return
@@ -192,12 +205,16 @@ func encaisse(degats: float, elan: Vector3) -> bool:
 			velocity += elan * 0.5
 			_grosse = maxf(_grosse, 1.5)
 			occupe = false  # Un coup l'interrompt.
-			dit("Aïe ! Accident du travail !")
+			dit("Dzing ! Ressort numéro 4 !")
+			Rouages.eclate(monde, position + Vector3.UP * 1.4, elan, 3)
 		else:
 			dit("Dégâts légers. Peinture à refaire.")
 		return true
 	vole = true
 	occupe = false
+	Rouages.eclate(monde, position + Vector3.UP * (1.2 if type == Type.CHAR else 1.0), elan, 14 if type == Type.CHAR else 7)
+	if _figurine:
+		_perd_la_tete(elan)
 	if _parachute:
 		_parachute.visible = false
 	collision_layer = 0
@@ -212,6 +229,12 @@ func encaisse(degats: float, elan: Vector3) -> bool:
 	dit(CRIS_ENVOL.pick_random())
 	Jeu.son("envol", -6.0, 0.7 if type == Type.CHAR else 1.2)
 	return true
+
+
+## La tête saute de son ressort et part de son côté.
+func _perd_la_tete(elan: Vector3) -> void:
+	(_modele.get_child(0) as MeshInstance3D).mesh = maillage("CASSE_" + String(Type.keys()[type]))
+	monde.epaves.lance(maillage("TETE"), _modele.global_transform, elan * 0.4 + Vector3(randf_range(-2, 2), randf_range(8, 12), randf_range(-2, 2)))
 
 
 func _physics_process(dt: float) -> void:
@@ -236,7 +259,9 @@ func _physics_process(dt: float) -> void:
 	velocity.y -= 24.0 * dt
 	var but := Vector3.ZERO
 	var peur := Puissance.cran(monde.niveau) >= 8.0 and type in [Type.FUSIL, Type.ROQUETTE]
-	if dist < 34.0 and h.sieste <= 0.0 and not h.fige:
+	if camp and not _alerte and dist < camp.vue() and dist > 11.0 and absf(position.y - h.position.y) > 9.0:
+		dist = 99.0  # Il ne lève pas la tête.
+	if dist < (camp.vue() if camp else 34.0) and h.sieste <= 0.0 and not h.fige:
 		if not _alerte:
 			_alerte = true
 			_durcit()
@@ -254,7 +279,7 @@ func _physics_process(dt: float) -> void:
 			if randf() < dt * 0.25:
 				dit(CRIS_PEUR.pick_random())
 		elif dist > 15.0:
-			but = u * 3.2
+			but = u * 3.2 if poste == Vector3.INF or position.distance_to(poste) < 24.0 else Vector3.ZERO
 		elif dist < 7.0:
 			but = -u * 2.0
 		_tir -= dt
@@ -264,6 +289,13 @@ func _physics_process(dt: float) -> void:
 		if randf() < dt * 0.4:
 			_errance = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 1.5
 		but = _errance
+		var retour := poste - position
+		retour.y = 0.0
+		if poste != Vector3.INF and retour.length() > 3.0:  # Sa ronde : jamais loin de son poste.
+			but = retour.normalized() * 2.0
+			_errance = Vector3.ZERO
+		if poste != Vector3.INF and but.length() > 0.5:
+			_modele.rotation.y = lerp_angle(_modele.rotation.y, atan2(-but.x, -but.z), minf(1.0, dt * 4.0))
 	if but != Vector3.ZERO and is_on_floor() and monde.sol_sous(position + but.normalized() * 1.5) < position.y - 3.0:
 		but = Vector3.ZERO  # Le bord d'un étage : il s'arrête net, et repartira dans l'autre sens.
 		velocity.x = 0.0
@@ -277,7 +309,7 @@ func _physics_process(dt: float) -> void:
 	if _figurine:
 		_culbuto.avance(dt)
 		Figurine.pose(_modele, _pas, v, _culbuto)
-	if _cle:
+	if _cle and not vole:
 		_cle.rotation.z += dt * (1.2 + 4.0 * v)
 	for i in _jambes.size():
 		_jambes[i].rotation.x = sin(_pas + i * PI) * 0.7 * v

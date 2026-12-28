@@ -96,16 +96,20 @@ func ajoute(m: PrimitiveMesh, t: Transform3D, coul: Color, variation := 0.05) ->
 	return self
 
 
-## Une surface venue d'un fichier 3D, d'une seule couleur.
-func surface(m: Mesh, rang: int, coul: Color) -> void:
+## Une surface venue d'un fichier 3D, d'une seule couleur. Au besoin, seulement ses triangles entre deux hauteurs.
+func surface(m: Mesh, rang: int, coul: Color, de := -INF, a_ := INF, monte := 0.0) -> void:
 	var a := m.surface_get_arrays(rang)
 	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(range(vs.size()))
-	for i in idx:
-		_sommets.append(vs[i])
-		_normales.append(ns[i])
-		_couleurs.append(coul)
+	for t in range(0, idx.size(), 3):
+		var pied := minf(vs[idx[t]].y, minf(vs[idx[t + 1]].y, vs[idx[t + 2]].y))
+		if pied < de or pied >= a_:
+			continue
+		for i: int in [idx[t], idx[t + 1], idx[t + 2]]:
+			_sommets.append(vs[i] + Vector3.UP * monte)
+			_normales.append(ns[i])
+			_couleurs.append(coul)
 
 
 ## Un maillage déjà coloré, à placer.

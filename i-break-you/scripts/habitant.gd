@@ -15,6 +15,8 @@ var teintes := [Color("8a4fb5"), Color("19a3a3")]  ## La robe, puis le gilet.
 var culbuto := Figurine.Culbuto.new()
 var touches := 0
 var marchande := false
+var but := Vector3.INF  ## Il y va en sautillant.
+var accueil: Array = []  ## Ce qu'il dit à la place de bonjour.
 var _modele := Node3D.new()
 var _bulle := Label3D.new()
 var _bulle_t := 0.0
@@ -84,6 +86,15 @@ func _process(dt: float) -> void:
 			monde.bulles -= 1
 	var d := h.position - position
 	d.y = 0.0
+	if but != Vector3.INF:
+		var reste := Vector3(but.x - position.x, 0, but.z - position.z)
+		position += reste.limit_length(4.6 * dt)
+		if reste.length() < 0.2:
+			but = Vector3.INF
+			_joie = 2.5
+		else:
+			d = reste.normalized()
+			_joie = 0.5
 	if d.length() < PORTEE:
 		_modele.rotation.y = lerp_angle(_modele.rotation.y, atan2(-d.x, -d.z), minf(1.0, dt * 5.0))
 		if not _vu and monde.en_jeu and d.length() < 11.0:
@@ -93,7 +104,7 @@ func _process(dt: float) -> void:
 				_joie = 0.0
 				dit(FACHES.pick_random())
 			else:
-				dit((MARCHANDE if marchande else BONJOUR).pick_random())
+				dit((accueil if not accueil.is_empty() else (MARCHANDE if marchande else BONJOUR)).pick_random())
 	_guet -= dt
 	if _guet <= 0.0:
 		_guet = 0.4

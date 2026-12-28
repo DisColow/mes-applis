@@ -1304,7 +1304,7 @@ func _sur_victoire() -> void:
 		_ligne("(Il ne reste plus grand-chose, mais c'est sauvé.)", 21),
 		_ligne("Temps : %d min %02d s" % [m, s]),
 		_ligne("Blocs cassés : %d" % monde.blocs_casses),
-		_ligne("Employés envolés : %d" % monde.ennemis_envoles),
+		_ligne("Automates démontés : %d" % monde.ennemis_envoles),
 		_ligne("Chatons sauvés : %d/%d" % [monde.chats_sauves, monde.chats_total]),
 		_ligne("Habitants : %s, %d pièces de réparations" % [Voisinage.NOMS[monde.voisinage.humeur()].to_lower(), monde.voisinage.payees + monde.voisinage.ardoise]),
 		_bouton("Voir la facture", Color(0.4, 0.82, 0.95), func() -> void:
@@ -1321,7 +1321,7 @@ func _sur_armee_vaincue() -> void:
 	var a := monde.armee
 	_ouvre_popup("ARMÉE BALAYÉE !", [
 		_ligne("(Il croit que c'était l'échauffement.)", 21),
-		_ligne("%d employés renvoyés chez eux" % a.total),
+		_ligne("%d automates rangés dans leur boîte" % a.total),
 		_ligne("Temps : %d min %02d s" % [int(a.temps) / 60, int(a.temps) % 60]),
 		_ligne("Plus beau coup : %d d'un seul geste" % a.meilleur_coup),
 		_bouton("Rester dans la plaine", JAUNE, _reprend),
@@ -1335,7 +1335,7 @@ func _sur_ville_tombee() -> void:
 		_ligne("(Les habitants demandent enfin du papier peint.)", 21),
 		_ligne("Temps : %d min %02d s" % [int(monde.temps) / 60, int(monde.temps) % 60]),
 		_ligne("Blocs cassés : %d" % monde.blocs_casses),
-		_ligne("Employés envolés : %d" % monde.ennemis_envoles),
+		_ligne("Automates démontés : %d" % monde.ennemis_envoles),
 		_bouton("Voir la facture", Color(0.4, 0.82, 0.95), func() -> void:
 			montre_facture(Facture.new(monde, "ville"), [_bouton("Retour au menu", JAUNE, _quitte)])),
 		_bouton("Retour au menu", JAUNE, _quitte),
@@ -1410,6 +1410,8 @@ func _montre_banniere(titre: String, sous: String, duree: float, taille := 1.0) 
 
 
 var _choc_piece := {}
+var _camp: Camp
+var _camp_vu := 0.0
 
 
 func _sur_machine() -> void:
@@ -2035,6 +2037,7 @@ func _dessine() -> void:
 	_compte_armee()
 	_etat_ville()
 	_etat_chutt()
+	_etat_camp()
 	_fleche_cible()
 	_dessine_visee()
 	_dessine_alertes()
@@ -2245,6 +2248,48 @@ func _etat_chutt() -> void:
 	_hud.draw_set_transform(Vector2.ZERO)
 	if sonne:  # C'est le moment : le gros bouton s'illumine.
 		_hud.draw_arc(_pos_frappe(), 96 + 5 * sin(t * 12.0), 0, TAU, 48, Color(JAUNE, 0.9), 7, true)
+## Le camp de NORMA où il se trouve : ce qui tient encore, barré au fur et à mesure, et la sirène.
+func _etat_camp() -> void:
+	var c := monde.camps.proche()
+	_camp_vu = move_toward(_camp_vu, 1.0 if c and not is_instance_valid(_banniere) and monde.plaine.defi == null and monde.livraisons.active < 0 and _popup == null else 0.0, get_process_delta_time() * 4.0)
+	if c:
+		_camp = c
+	if _camp_vu <= 0.0 or not is_instance_valid(_camp):
+		return
+	var m := Vector2(_hud.size.x / 2, lerpf(-70.0, lerpf(124.0, 168.0, ease(_cartes, 0.3)), ease(_camp_vu, 0.3)))
+	_mot(m - Vector2(0, 30), _camp.fiche.nom, 22, CREME, _titre_police)
+	var l := _camp.batiments.size() + _camp.miradors.size() + 1
+	var x := m.x - (l - 1) * 23.0
+	for b in _camp.batiments:
+		_pastille_camp(Vector2(x, m.y + 6), "maison", b.detruit, 1.0 - clampf((1.0 - float(b.restants) / b.total) / 0.55, 0.0, 1.0))
+		x += 46.0
+	_pastille_camp(Vector2(x, m.y + 6), "pompe", _camp.pompe_cassee(), _camp.vie_pompe())
+	x += 46.0
+	for s in _camp.miradors:
+		_pastille_camp(Vector2(x, m.y + 6), "sirene", not _camp.debout(s), 1.0)
+		x += 46.0
+
+
+func _pastille_camp(c: Vector2, quoi: String, casse: bool, vie: float) -> void:
+	var fond := Color(0.42, 0.48, 0.64)
+	if quoi == "sirene" and _camp.etat == Camp.Etat.SIRENE and not casse:
+		fond = ROUGE if int(Time.get_ticks_msec() / 160.0) % 2 else JAUNE
+	_hud.draw_circle(c, 20, Color(ENCRE, 0.45 if casse else 1.0), true, -1, true)
+	if not casse:
+		_hud.draw_circle(c, 15, fond, true, -1, true)
+		if vie < 1.0:
+			_hud.draw_arc(c, 17.5, -PI / 2, -PI / 2 + TAU * vie, 28, ROUGE.lerp(Color(0.5, 0.85, 0.4), vie), 4, true)
+	var t := Color(CREME, 0.5 if casse else 1.0)
+	match quoi:
+		"maison":
+			_hud.draw_colored_polygon(PackedVector2Array([c + Vector2(-10, 0), c + Vector2(0, -9), c + Vector2(10, 0), c + Vector2(7, 0), c + Vector2(7, 8), c + Vector2(-7, 8), c + Vector2(-7, 0)]), t)
+		"pompe":
+			for k in 4:
+				_hud.draw_rect(Rect2(c + Vector2(-6, -9 + k * 4.5), Vector2(12, 4.5)), Color(Color.from_hsv(k * 0.22, 0.75, 1.0), t.a))
+		"sirene":
+			_hud.draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -3), c + Vector2(-3, -3), c + Vector2(6, -9), c + Vector2(6, 9), c + Vector2(-3, 3), c + Vector2(-9, 3)]), t)
+	if casse:
+		_hud.draw_line(c + Vector2(-12, 12), c + Vector2(12, -12), Color(0.5, 0.85, 0.4), 5, true)
 
 
 ## Boutons de la planche, vitesse, et déroulé du défi en cours.
