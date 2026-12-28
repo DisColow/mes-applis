@@ -1,3 +1,13 @@
+**La première mission a ses cinématiques.** L'armée de NORMA défile à perte de vue, des dirigeables emportent les couleurs du pays, et le hameau se fait envahir juste quand Ibrek et Odile arrivent. Qui donne les ordres, là-haut ? On n'en voit que l'ombre.
+
+- **Les renforts tombent du ciel** sous la caméra : le dirigeable s'ouvre, et les automates sautent un par un.
+- **Le Tamanorme se fait livrer**, quatorze tonnes d'un coup, avec gros plan et nom en grand.
+- Le bouton **Passer** saute n'importe quelle cinématique.
+
+**Chouquette voyage sur l'épaule d'Ibrek**, bien assise, même quand il court.
+
+**NORMA est plus méchante, et ses soldats sont vides.** Ce sont des automates de série, sans personne dedans : on ne casse que de la ferraille. Les dialogues de la mission sont réécrits, et on apprend d'où vient Ibrek. Enfin, ce qu'Odile en sait.
+
 **Un écran d'équipement.** Touche le nom de ton arme, sous la barre de vie. Armes, casques, chaussures : touche un objet et Ibrek l'essaie devant toi. En dessous, ce que ça change en vrais chiffres, en vert s'il y gagne, en rouge s'il y perd. Rien n'est enfilé avant le bouton jaune.
 
 Un point rouge signale un objet trouvé et pas encore regardé. Ce qui te manque est cadenassé, avec la façon de l'obtenir. Fais glisser ton doigt sur le décor pour faire tourner Ibrek.
@@ -26,7 +36,7 @@ Le cadenas passe au **vert** dès que tu peux casser le mur, et un message te le
 
 **De vrais chatons.** Les chats sont entièrement redessinés : grands yeux, moustaches, chaussettes blanches et queue annelée, en roux, en noir et en blanc. Du haut de leur toit, ils te suivent du regard et te font signe de la patte. Quand le toit s'en va, ils descendent accrochés à une vraie ombrelle, puis font la fête en bas.
 
-**Chouquette a enfin sa tête** : grelot doré, collier rouge, et des grains de sucre sur le dos, comme il se doit. Elle ronronne sur la tête d'Ibrek pendant qu'il la ramène.
+**Chouquette a enfin sa tête** : grelot doré, collier rouge, et des grains de sucre sur le dos, comme il se doit. Elle ronronne sur l'épaule d'Ibrek pendant qu'il la ramène.
 
 **Morneville, la ville grise à étages.** Un bouton du menu mène à la fadeur faite ville : quatre niveaux empilés, tout en gris, avec ses bureaux, sa cantine sans goût, son musée du gris et son parc à regarder. Le but : tout faire tomber.
 
