@@ -133,7 +133,7 @@ func _construit() -> void:
 func _batiment(ou_: Vector3, blocs: Array, mat: Batiment.Mat, coul: Color, toit: Color, pignon: bool, rng: RandomNumberGenerator) -> Batiment:
 	var b := Batiment.new()
 	b.monde = monde
-	b.nom = "la baraque de NORMA"
+	b.nom = "un bâtiment du camp"
 	b.position = Vector3(ou_.x, _y, ou_.z)
 	monde.add_child(b)
 	b.genere(blocs[0], blocs[1], blocs[2], mat, coul, toit, pignon, rng)
@@ -185,11 +185,11 @@ func _un_nuage(rng: RandomNumberGenerator) -> MeshInstance3D:
 	for k in 11:
 		var p := Vector2.from_angle(k * 2.399963) * r * 0.27 * sqrt(k)
 		var g := rng.randf_range(0.75, 1.15) * r * 0.36
-		f.boule(Vector3(g, g * 0.42, g), Vector3(p.x, rng.randf_range(-1.0, 1.5), p.y), Color(0.47, 0.49, 0.56, 0.0).lightened(rng.randf() * 0.12), 6, 4)
+		f.boule(Vector3(g, g * 0.42, g), Vector3(p.x, rng.randf_range(-1.0, 1.5), p.y), Color(0.6, 0.62, 0.69, 0.0).lightened(rng.randf() * 0.12), 6, 4)
 	var n := f.noeud(false)
 	n.material_override = Formes.materiau_sol()
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.position.y = 22.0 + 6.0 * num
+	n.position.y = 30.0 + 5.0 * num
 	add_child(n)
 	return n
 
@@ -396,6 +396,11 @@ func _au_passage(bord: float) -> void:
 	var quand := func(p: Vector3) -> float: return VAGUE * Vector2(p.x, p.z).distance_to(fiche.centre) / (bord + 4.0)
 	for b in batiments:
 		get_tree().create_timer(quand.call(b.position), false).timeout.connect(b.repeint)
+	for s: Variant in miradors:
+		if debout(s):
+			get_tree().create_timer(quand.call(s.position), false).timeout.connect(func() -> void:
+				if debout(s):
+					s.s_ecroule(s.position - position))
 	for k in _objets.size():
 		var o: Variant = _objets[k]
 		if not is_instance_valid(o) or o._parti:
@@ -478,6 +483,7 @@ func _pousse_maison(k: int) -> void:
 
 ## Des lampions autour de la place, là où était la pompe.
 func _guirlande() -> void:
+	monde.destruction.retire_gravats(position, fiche.rayon * 0.6)  # On a balayé la place.
 	const POTEAUX := 7
 	var f := Formes.new()
 	var r: float = fiche.rayon * 0.34
@@ -499,7 +505,7 @@ func installe_habitants(a_pied: bool) -> void:
 	gens.clear()
 	if not Figurine.active():
 		return
-	const ROBES := [[Color("e0669a"), Color("ffd166")], [Color("3aa17e"), Color("f2f0e6")], [Color("2f7fc4"), Color("f2b632")], [Color("d9512c"), Color("7ad0c0")], [Color("8a4fb5"), Color("ff9a5c")]]
+	const ROBES := [[Color("e0669a"), Color("ffd166")], [Color("3aa17e"), Color("ff7a59")], [Color("2f7fc4"), Color("f2b632")], [Color("d9512c"), Color("7ad0c0")], [Color("8a4fb5"), Color("ff9a5c")]]
 	for k: int in fiche.habitants:
 		var x := Habitant.new()
 		x.monde = monde

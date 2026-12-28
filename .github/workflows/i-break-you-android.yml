@@ -109,6 +109,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 90 -- regularite
       - name: Passages barrés
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- passages
+      - name: Les camps de NORMA
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- camps
       - name: Seul le sprint casse le décor
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- aura
       - name: Sprint et turbo

@@ -484,9 +484,9 @@ func _construit() -> void:
 	_objet("agglo", -8.4, -95.0, 0.4).ecris("Ici, on range les gens", "NORMA")
 	_pose_explosifs()
 	_peuple_plaine()
+	_pose_chantier()
 	camps.monde = self
 	add_child(camps)
-	_pose_chantier()
 	sol.construit()
 	for h in herbes:
 		h.monde = self

@@ -65,6 +65,7 @@ extends Node
 ##   film-figurines  enregistre leur marche image par image, dans un dossier donné en plus ;
 
 ##   passages  essaie de contourner chaque passage fermé, puis les ouvre ; captures-passages refait leurs images ;
+##   camps     vérifie les camps de NORMA : gardes, sirène, renforts, libération, habitants ; captures-camps refait leurs images ;
 ##   ville     vérifie Morneville : fadamantium, rampes, ascenseurs, salles, couleurs et planchers ;
 ##   ville-partie  y joue au niveau 35, avec les gardes et des bombes lancées à la main ;
 ##   ville-chute  fait tomber toute la ville, et affiche le pire temps de calcul ;
@@ -89,6 +90,8 @@ func _ready() -> void:
 	await images(5)
 	match mode:
 		"logique": await logique()
+		"camps": await camps()
+		"captures-camps": await captures_camps()
 		"machine": await machine()
 		"casse": await casse()
 		"mission": await mission()
@@ -1507,7 +1510,7 @@ func explosifs() -> void:
 	for o: Objet in caisses:
 		for b in m.batiments:
 			dedans += int(b.bloc_a(o.position + Vector3.UP * 0.6) >= 0)
-	verifie(caisses.size() == 22 and dedans == 0, "%d caisses, %d dans un mur" % [caisses.size(), dedans])
+	verifie(caisses.size() == 28 and dedans == 0, "%d caisses, %d dans un mur" % [caisses.size(), dedans])
 	# Au niveau 1, une seule caisse abat une tour en béton, de son côté.
 	h.position = au_sol(0, 0)
 	var tour := m.batiments[15]
@@ -1816,11 +1819,12 @@ func chantier() -> void:
 	var m := monde()
 	var h := m.heros
 	_calme()
-	verifie(m.structures.size() == 2 and m.bombes.places.size() == 10, "un échafaudage, une grue, dix bombes avec celles du mont Bobo")
+	verifie(m.structures.size() == 2 + 7 and m.bombes.places.size() == 10, "un échafaudage, une grue, dix bombes avec celles du mont Bobo")
 	await images(30)
 	verifie(m.bombes.places.all(func(l: Dictionary) -> bool: return l.noeud != null) and m.bombes._vol.is_empty(), "les bombes tiennent en place")
 	# L'échafaudage : un saut simple par étage, dès le niveau 1.
 	var e := m.structures[0]
+	var immeuble := e.appui
 	await _pose_heros(e.position + Vector3(0, 0.1, 1.4), Vector3.FORWARD, 1)
 	var monte := 0
 	for k in 5:
@@ -1837,8 +1841,8 @@ func chantier() -> void:
 	await images(60)
 	h.entree = Vector2.ZERO
 	await _au_sol()
-	await _va(m.batiments[-1].position, 120)
-	verifie(m.bombes.stock == 1, "la bombe du toit est ramassée (il est à %s)" % (h.position - m.batiments[-1].position))
+	await _va(immeuble.position, 120)
+	verifie(m.bombes.stock == 1, "la bombe du toit est ramassée (il est à %s)" % (h.position - immeuble.position))
 	# La grue : le colimaçon avec le double saut, puis la flèche jusqu'au bout.
 	var g := m.structures[1]
 	await _pose_heros(g.position + g.basis * Vector3(0.6, 0.6, 4.6), Vector3.FORWARD, 9)
@@ -1901,9 +1905,9 @@ func chantier() -> void:
 	for x in m.batiments:
 		apres += x.restants
 	verifie(not is_instance_valid(g) and apres < avant - 20, "la grue tombe et casse %d blocs" % (avant - apres))
-	m.batiments[-1].fauche(m.batiments[-1].position + Vector3(0, 0.8, 5.5), Vector3.FORWARD, 9.0, 1.25, 999.0, 999, 1, Vector3.ZERO)
+	immeuble.fauche(immeuble.position + Vector3(0, 0.8, 5.5), Vector3.FORWARD, 9.0, 1.25, 999.0, 999, 1, Vector3.ZERO)
 	await images(300)
-	verifie(m.structures.is_empty(), "l'échafaudage tombe avec son immeuble")
+	verifie(m.structures.size() == 7, "l'échafaudage tombe avec son immeuble")
 	# Le bouton : tenir pour viser, relâcher pour lancer.
 	principal.interface._lance(1)
 	await images(120)
@@ -5786,3 +5790,177 @@ func captures_chats() -> void:
 	m.camera.look_at(h.position + Vector3.UP * 2.1)
 	await images(20)
 	await photo("/tmp/vues/chouquette-portee")
+
+
+# --- Les camps de NORMA ------------------------------------------------------------
+
+## Le héros devant l'entrée du camp k, à `d` mètres de la clôture.
+func _devant_camp(k: int, d: float) -> Camp:
+	var m := monde()
+	var c := m.camps.liste[k]
+	var h := m.heros
+	h.fige = false
+	h.velocity = Vector3.ZERO
+	h.position = c.ou(0.0, c.fiche.rayon + d) + Vector3.UP * 0.1
+	var vers := (c.position - h.position).normalized()
+	h.tourne_vers(vers)
+	m.camera._cible = h.position + Vector3.UP * 2
+	m.camera.lacet = atan2(-vers.x, -vers.z)
+	m.camera.tangage = -0.16
+	h.vie = 100.0
+	return c
+
+
+func _casse_camp(c: Camp) -> void:
+	var m := monde()
+	for b in c.batiments:
+		m.frappe_zone(b.position + Vector3.UP * 3, 12.0, 99999.0, Vector3.LEFT * 4)
+		await images(4)
+	if c.debout(c.pompe):
+		m.frappe_zone(c.position + Vector3.UP * 2, 4.0, 99999.0, Vector3.LEFT * 4)
+
+
+func camps() -> void:
+	principal.interface._lance(5)
+	await images(60)
+	_calme()
+	var m := monde()
+	var h := m.heros
+	h.carrure.points = 0
+	verifie(m.camps.liste.size() == 3 and m.camps.reprise() == Vector3.INF and m.camps.liberes() == 0, "trois camps, aucun libéré, aucun point de reprise")
+	for k in 3:
+		var c := m.camps.liste[k]
+		var creux := 0.0
+		for i in 24:
+			for r: float in [0.3, 0.7, 1.0]:
+				creux = maxf(creux, absf(c.ou(i * 15.0, (c.fiche.rayon + Camps.PLAT) * r).y - c.position.y))
+		verifie(creux < 0.35, "%s : le sol est plat (%.2f m)" % [c.fiche.nom, creux])
+		var libre := true
+		for t: PackedVector2Array in [m.plaine.route_boucle, m.plaine._acces()] + Livraisons.traces():
+			libre = libre and m.plaine._loin(c.fiche.centre, t, c.fiche.rayon + 5.0)
+		for t: Vector3 in m.plaine.tremplins + m.plaine.boulons:
+			libre = libre and Vector2(t.x, t.z).distance_to(c.fiche.centre) > c.fiche.rayon
+		verifie(libre, "ni route, ni livraison, ni tremplin dedans")
+		for a in c.batiments.size():
+			for b in a:
+				if c.batiments[a].boite_englobante().grow(0.8).intersects(c.batiments[b].boite_englobante()):
+					verifie(false, "deux baraques se touchent")
+			if c.batiments[a].boite_englobante().grow(4.0 * c.fiche.taille).has_point(c.position):
+				verifie(false, "une baraque touche la pompe")
+		verifie(c.batiments.all(func(b: Batiment) -> bool: return b.camp == Casse.Camp.NORMA), "tout y est à NORMA")
+	# Premier camp : on s'approche sans bruit.
+	var c := _devant_camp(0, 30.0)
+	await images(90)
+	verifie(m.ennemis.size() == c.fiche.gardes.size() and c.etat == Camp.Etat.CALME, "à 30 m : %d gardes, et personne ne l'a vu" % m.ennemis.size())
+	await images(900)
+	verifie(m.ennemis.all(func(e: Ennemi) -> bool: return e.position.distance_to(e.poste) < 9.0), "quinze secondes plus tard, ils sont toujours à leur poste")
+	_devant_camp(0, -4.0)
+	for i in 60:
+		h.vie = 100.0
+		await images(1)
+	verifie(c.etat == Camp.Etat.REPERE, "à l'entrée, il est repéré")
+	for i in 330:
+		h.vie = 100.0
+		await images(1)
+	verifie(c.etat == Camp.Etat.SIRENE, "cinq secondes après, la sirène sonne")
+	var avant := c._gardes.size()
+	for i in 200:
+		h.vie = 100.0
+		await images(1)
+	verifie(c.vagues == 1 and c._gardes.size() > avant, "des renforts tombent du ciel")
+	m.frappe_zone(c.miradors[0].position + Vector3.UP * 2, 2.5, 999.0, Vector3.LEFT * 4)
+	await images(5)
+	verifie(c.sirenes() == 0 and c.etat == Camp.Etat.REPERE, "mirador cassé : la sirène se tait")
+	for i in 900:
+		h.vie = 100.0
+		await images(1)
+	verifie(c.vagues == 1, "et plus personne ne vient")
+	var points := h.carrure.points
+	await _casse_camp(c)
+	await images(30)
+	verifie(c.etat == Camp.Etat.LIBRE and m.camps.liberes() == 1 and h.carrure.points > points, "tout est cassé : camp libéré")
+	await images(420)
+	verifie(m.camps._zones[0].w > m.camps._zones[0].z, "la couleur est revenue jusqu'au bord")
+	verifie(c.maisons.size() == 2 and c.maisons.all(func(b: Batiment) -> bool: return b.camp == Casse.Camp.VILLAGE and absf(b.position.y - c.position.y) < 0.05 and b.restants == b.total), "deux maisons ont poussé, entières et bien posées")
+	verifie(c.gens.size() == 3 and m.camps.reprise().distance_to(c.entree()) < 0.1, "trois habitants rentrent, et on peut reprendre ici")
+	await images(900)
+	verifie(c.gens.all(func(x: Habitant) -> bool: return x.but == Vector3.INF and x.position.distance_to(c.position) < c.fiche.rayon), "ils sont arrivés sur la place")
+	verifie(m.voisinage.colere == 0.0 and m.voisinage.ardoise == 0, "rien ne lui est reproché")
+	m.frappe_zone(c.maisons[0].position + Vector3.UP * 2, 8.0, 999.0, Vector3.LEFT * 4)
+	await images(100)
+	verifie(m.voisinage.colere > 10.0, "mais casser leurs maisons neuves les fâche")
+	m.regle_figurines()
+	verifie(m.habitants.size() == 10, "le réglage Figurines les remet aussi")
+	# La sirène d'abord : personne n'entend rien.
+	c = m.camps.liste[1]
+	m.frappe_zone(c.miradors[0].position + Vector3.UP * 2, 2.5, 999.0, Vector3.LEFT * 4)
+	_devant_camp(1, -4.0)
+	for i in 600:
+		h.vie = 100.0
+		await images(1)
+	verifie(c.etat == Camp.Etat.REPERE and c.vagues == 0, "sirène cassée d'avance : repéré, mais seul contre les gardes")
+	h.position = au_sol(300, -190)
+	await images(420)
+	verifie(c.etat == Camp.Etat.CALME, "parti assez loin, le camp se rendort")
+	# Le dernier, d'un seul coup énorme.
+	c = _devant_camp(2, 10.0)
+	await images(20)
+	m.frappe_zone(c.position, 60.0, 99999.0, Vector3.UP * 4)
+	await images(900)
+	verifie(c.etat == Camp.Etat.LIBRE and c.maisons.size() == 4 and c.maisons.all(func(b: Batiment) -> bool: return b.restants == b.total), "rasé d'un coup : libéré, et les maisons neuves tiennent (%s)" % [c.maisons.map(func(b: Batiment) -> int: return b.total - b.restants)])
+	principal._recommencer()
+	await images(20)
+	monde().commence_armee()
+	await images(5)
+	verifie(monde().camps.liste.is_empty() and monde().camps.proche() == null, "pas de camps pendant l'armée géante")
+
+
+func captures_camps() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(14)
+	await images(60)
+	_calme()
+	var m := monde()
+	var h := m.heros
+	var ui: Interface = principal.interface
+	h.carrure.points = 0
+	h.competences.points = 0
+	m._magasin_dit = true
+	m.camps._dit = true
+	for k in 3:
+		var c := _devant_camp(k, 24.0)
+		ui._messages.clear()
+		m.camera.tangage = -0.1
+		await images(40 if k == 0 else 190)
+		_devant_camp(k, 24.0 if k else 20.0)
+		await images(20)
+		await photo("camp-%d" % (k + 1))
+		print("  appels de dessin : %d, triangles : %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	var c := _devant_camp(0, -3.0)
+	for i in 480:
+		h.vie = 100.0
+		m.camera.lacet = atan2(c.position.x - h.position.x, c.position.z - h.position.z) + PI
+		await images(1)
+		if c.etat == Camp.Etat.SIRENE and c.vagues == 1 and c._compte < 9.6:
+			break
+	await photo("camp-sirene")
+	_devant_camp(0, 9.0)
+	await _casse_camp(c)
+	for i in 400:
+		if c.etat == Camp.Etat.LIBRE:
+			break
+		await images(1)
+	for l: Array in [[80, "camp-vague"], [560, "camp-libre"]]:
+		for i: int in l[0]:
+			if i % 10 == 0:
+				_devant_camp(0, 9.0 if l[1] == "camp-vague" else 13.0)
+				m.camera.tangage = -0.2
+			await images(1)
+		await photo(l[1])
+	for x: float in [0.0, 60.0]:  # Pour comparer : le hameau et la ville.
+		h.position = au_sol(0, -30.0 - 3.0 * x)
+		m.camera.lacet = 0.0
+		await images(40)
+		await photo("/tmp/s/compare-%d" % x)
+		print("  appels de dessin : %d, triangles : %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	RenderingServer.render_loop_enabled = true
