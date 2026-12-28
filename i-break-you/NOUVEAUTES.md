@@ -1,3 +1,7 @@
+**De vrais chatons.** Les chats sont entièrement redessinés : grands yeux, moustaches, chaussettes blanches et queue annelée, en roux, en noir et en blanc. Du haut de leur toit, ils te suivent du regard et te font signe de la patte. Quand le toit s'en va, ils descendent accrochés à une vraie ombrelle, puis font la fête en bas.
+
+**Chouquette a enfin sa tête** : grelot doré, collier rouge, et des grains de sucre sur le dos, comme il se doit. Elle ronronne sur la tête d'Ibrek pendant qu'il la ramène.
+
 **Morneville, la ville grise à étages.** Un bouton du menu mène à la fadeur faite ville : quatre niveaux empilés, tout en gris, avec ses bureaux, sa cantine sans goût, son musée du gris et son parc à regarder. Le but : tout faire tomber.
 
 **Le fadamantium.** Les piliers qui portent chaque étage sont en métal si fade que rien ne l'entame, même au niveau 60. Seule la **couleur** le casse, et NORMA l'a confisquée tout en haut. Monte chercher les **bombes de peinture** et les **rouleaux** à usage limité, redescends, et repeins trois piliers sur quatre. Ensuite, cours : l'étage tombe avec tout ce qu'il porte, et ceux du dessus suivent.

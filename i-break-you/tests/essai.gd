@@ -20,6 +20,7 @@ extends Node
 ##   objets    vérifie que voitures, caisses et abris perdent leurs vraies pièces ;
 ##   captures-objets  refait leurs images ;
 ##   equipement vérifie casques et chaussures ; captures-equipement les montre sur le héros (détails dans /tmp/vues, à créer) ;
+##   chats     vérifie les chatons et Chouquette ; captures-chats les montre dans toutes leurs poses ;
 ##   engins    vérifie le char mécanique ; captures-engins fait les images du char, de l'enclume et de la camionnette ;
 ##   arbres    vérifie que sapins et arbres se déracinent et perdent peu de pièces, forêt comprise ;
 ##   captures-arbres  refait leurs images, et compte les triangles de la forêt ;
@@ -118,6 +119,8 @@ func _ready() -> void:
 		"arbres": await arbres()
 		"engins": await engins()
 		"captures-engins": await captures_engins()
+		"chats": await chats()
+		"captures-chats": await captures_chats()
 		"equipement": await equipement()
 		"captures-equipement": await captures_equipement()
 		"captures-arbres": await captures_arbres()
@@ -374,6 +377,10 @@ func _lis(choix := 0) -> void:
 
 
 ## Un pas du robot de la mission : il suit la flèche et tape.
+var _bloque := 0
+var _etait_la := Vector3.INF
+
+
 func _robot_mission(i: int) -> void:
 	var m := monde()
 	var h := m.heros
@@ -394,7 +401,13 @@ func _robot_mission(i: int) -> void:
 	v.y = 0
 	m.camera.lacet = 0.0
 	var u := v.normalized()
-	if (i / 90) % 5 == 4:  # Il contourne ce qui le bloque.
+	if m.mission.etape == Mission.E.RETOUR:  # Il ne casse plus rien : s'il n'avance pas, il fait le tour, plus large à chaque fois.
+		if i % 180 == 0:
+			_bloque = _bloque + 1 if h.position.distance_to(_etait_la) < 4.0 else 0
+			_etait_la = h.position
+		if _bloque > 0:
+			u = u.rotated(Vector3.UP, (1.6 if _bloque % 4 < 2 else -1.6) if (i % 180) < 130 else 0.0)
+	elif (i / 90) % 5 == 4:  # Il contourne ce qui le bloque.
 		u = u.rotated(Vector3.UP, 0.9)
 	h.entree = Vector2(u.x, u.z)
 	if m.mission.etape != Mission.E.RETOUR:
@@ -406,7 +419,7 @@ func _joue_mission(choix: int) -> Dictionary:
 	var r := {"etapes": {}, "scenes": 0, "i": 0}
 	var derniere := -1
 	var arrivee := 0.0
-	while m.mission and m.mission.etape != Mission.E.FIN and r.i < 60 * 900:
+	while m.mission and m.mission.etape != Mission.E.FIN and r.i < 60 * 400:
 		if _scene_ouverte():
 			r.scenes += 1
 			m.heros.bouton_frappe = false
@@ -451,6 +464,10 @@ func mission() -> void:
 		verifie(m.mission != null and m.mission.etape == Mission.E.FIN, "passage %d : la mission va au bout" % (passage + 1))
 		verifie(m.machine.vaincue and m.chats_sauves >= 1, "le Tamanorme est démonté et Chouquette rentrée")
 		if m.mission == null or m.mission.etape != Mission.E.FIN:
+			print("  le robot est arrêté en %s, cible en %s" % [m.heros.position, m.cible.global_position if m.cible else "rien"])
+			for b in m.batiments:
+				if not b.detruit and b.position.distance_to(m.heros.position) < 12.0:
+					print("  à côté : ", b.position, b.taille)
 			return
 		await images(20)
 		verifie(_scene_ouverte() != null, "Josette remercie")
@@ -5404,3 +5421,89 @@ func captures_livraisons() -> void:
 	await images(40)
 	await photo("livraisons-bilan")
 
+
+
+func chats() -> void:
+	principal.interface._lance(8)
+	await images(30)
+	var m := monde()
+	var h := m.heros
+	verifie(m._chats.size() == m.chats_total and m.chats_total > 0, "%d chatons à sauver" % m.chats_total)
+	var robes := {}
+	for c in m._chats:
+		robes[(c.noeud as Chaton).robe] = true
+	verifie(robes.size() == 3 and not robes.has(Chaton.Robe.CHOUQUETTE), "trois robes différentes, et une seule Chouquette")
+	var c: Dictionary = m._chats[0]
+	var n: Chaton = c.noeud
+	h.position = au_sol(n.position.x + 12.0, n.position.z + 14.0)
+	await images(200)
+	var vers := h.position - n.position
+	verifie(absf(angle_difference(n.rotation.y, atan2(-vers.x, -vers.z))) < 0.15, "perché, il se tourne vers le héros")
+	var haut := 0.0
+	for i in 240:
+		await images(1)
+		haut = maxf(haut, (n._os.patted as Node3D).rotation.z)
+	verifie(haut > 1.8 and not n.ombrelle.visible, "et lui fait signe de la patte")
+	c.batiment.restants = 0
+	await images(3)
+	verifie(n.pose == Chaton.Pose.CHUTE and n.ombrelle.visible, "son toit cassé, il ouvre son ombrelle")
+	for i in 1500:
+		if c.sauve:
+			break
+		await images(1)
+	verifie(c.sauve and n.pose == Chaton.Pose.JOIE and not n.ombrelle.visible, "et fait la fête en bas")
+	verifie(absf(n.position.y - m.sol_sous(n.position)) < 0.05, "les pattes au sol")
+	var chou := Chaton.cree(Chaton.Robe.CHOUQUETTE)
+	m.add_child(chou)
+	verifie(chou._os.corps.get_child_count() == 1 and n._os.corps.get_child_count() == 0, "seule Chouquette a un grelot et du sucre")
+
+
+func captures_chats() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(8)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	m.en_jeu = true
+	m.sans_arret = true
+	principal.interface.visible = false
+	principal.interface.set_process(false)
+	m.camera.set_process(false)
+	_rue_vide()
+	await place(9, -100, Vector3(0, 0, -1), 8)
+	for o: Objet in m.objets:
+		o.visible = false
+	var tous: Array[Chaton] = []
+	var poses := [Chaton.Pose.ASSIS, Chaton.Pose.ASSIS, Chaton.Pose.ASSIS, Chaton.Pose.ASSIS, Chaton.Pose.CHUTE, Chaton.Pose.JOIE]
+	for k in 6:
+		var n := Chaton.cree(([0, 1, 2, 3, 1, 0] as Array)[k] as Chaton.Robe)
+		m.add_child(n)
+		n.position = au_sol(-4.4 + 1.15 * k, -108) + Vector3.UP * (0.6 if k == 4 else -0.08)
+		n.rotation.y = PI
+		n.regarde = m.camera
+		n.pose = poses[k]
+		tous.append(n)
+	m.camera.fov = 50
+	m.camera.position = au_sol(-1.5, -103.9) + Vector3.UP * 1.5
+	m.camera.look_at(au_sol(-1.5, -108) + Vector3.UP * 0.75)
+	await images(33)
+	await photo("chats")
+	m.camera.position = tous[3].position + Vector3(-0.4, 0.95, 1.5)
+	m.camera.look_at(tous[3].position + Vector3.UP * 0.55)
+	await images(20)
+	await photo("chouquette")
+	m.camera.position = tous[3].position + Vector3(0.7, 1.1, -1.5)
+	m.camera.look_at(tous[3].position + Vector3.UP * 0.5)
+	await photo("/tmp/vues/chouquette-dos")
+	h.tourne_vers(Vector3(0, 0, 1))
+	tous[3].pose = Chaton.Pose.PORTE
+	h.position = au_sol(0, -100)
+	await images(60)
+	var haut := 2.35 * Puissance.echelle(m.niveau)
+	tous[3].scale = Vector3.ONE * 0.85
+	tous[3].position = h.vue() + Vector3.UP * haut
+	tous[3].rotation = Vector3(0, h._cap, 0)
+	m.camera.position = h.position + Vector3(-1.2, 2.3, 4.2)
+	m.camera.look_at(h.position + Vector3.UP * 2.1)
+	await images(20)
+	await photo("/tmp/vues/chouquette-portee")

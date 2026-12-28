@@ -23,8 +23,7 @@ var etape := E.CAISSES
 var baraques: Array[Batiment] = []
 var agences: Array[Batiment] = []
 var fourriere: Batiment
-var chat: Node3D
-var _ombrelle: Node3D
+var chat: Chaton
 var _caisses_avant := 0
 var _vagues := 0
 var _renforts: Array[Ennemi] = []
@@ -89,10 +88,8 @@ func _pose_fourriere() -> void:
 	l.rotation.y = -PI / 2
 	l.position = Vector3(-2.75, 5.6, 0)
 	fourriere.add_child(l)
-	chat = Monde.modele_chat(Color(1.0, 0.72, 0.3))
-	_ombrelle = Monde.ombrelle()
-	chat.add_child(_ombrelle)
-	_ombrelle.visible = false
+	chat = Chaton.cree(Chaton.Robe.CHOUQUETTE)
+	chat.regarde = monde.heros
 	chat.position = fourriere.position + Vector3.UP * (fourriere.taille.y - 1) * Batiment.T
 	add_child(chat)
 
@@ -129,6 +126,7 @@ func _passe(e: E) -> void:
 			monde.machine.reveille()
 		E.RETOUR:
 			_sur_epaule = true
+			chat.pose = Chaton.Pose.PORTE
 			chat.visible = true
 			radio.emit("josette", "extase", "Je la vois ! Ramène-la à l'étal, mon grand. Doucement !")
 	maj()
@@ -217,7 +215,7 @@ func _process(dt: float) -> void:
 			if _miaule <= 0.0:
 				_miaule = 7.0
 				Jeu.son("miaou", -4.0, 1.3)
-			chat.rotation.y += dt * 0.4
+			chat.guette(dt)
 			if fourriere.restants < fourriere.total * 0.85:
 				_chat_tombe()
 		E.BOSS:
@@ -252,7 +250,7 @@ func _largue() -> void:
 func _chat_tombe() -> void:
 	_passe(E.CHUTE)
 	_attend = true
-	_ombrelle.visible = true
+	chat.pose = Chaton.Pose.CHUTE
 	Jeu.son("miaou", 0.0, 1.2)
 	var m := monde.machine
 	var tw := create_tween()
@@ -261,7 +259,7 @@ func _chat_tombe() -> void:
 	tw.tween_callback(func() -> void:
 		Jeu.son("aspire", 0.0)
 		m._souffle.emitting = true
-		_ombrelle.visible = false)
+		chat.pose = Chaton.Pose.PANIQUE)
 	var depart := {"p": Vector3.ZERO}
 	tw.tween_callback(func() -> void: depart.p = chat.position)
 	tw.tween_method(func(u: float) -> void:
@@ -304,6 +302,7 @@ func _finit() -> void:
 	chat.position = monde.magasins[0].position + monde.magasins[0].basis * Vector3(0.5, 1.05, -0.9)
 	chat.rotation = Vector3(0, monde.magasins[0].rotation.y, 0)
 	chat.scale = Vector3.ONE * 1.1
+	chat.pose = Chaton.Pose.JOIE
 	monde.chats_sauves += 1
 	monde.chats_total += 1
 	monde.voisinage.calme(Voisinage.CALME_CHAT)

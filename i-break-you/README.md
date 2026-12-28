@@ -718,7 +718,11 @@ ville par terre, M. Plinthe envoie la facture.
 
 Devenir niveau 12, démonter le Tamanorme, puis abattre l'antenne du village, celle de la ville, et le siège de NORMA. Une
 flèche jaune montre la prochaine cible. Des chatons attendent sur certains toits : quand le bâtiment
-tombe, ils descendent en ombrelle, et c'est compté.
+tombe, ils descendent en ombrelle, et c'est compté. De loin, ils te suivent du regard et te font signe de la patte.
+
+![Les chatons : trois robes, Chouquette et son grelot, l'ombrelle et la fête](docs/chats.png)
+
+![Chouquette, le chaton de mamie Josette](docs/chouquette.png)
 
 Quand il n'a plus de vie, il fait une petite sieste de trois secondes et repart. On ne perd jamais.
 
@@ -826,6 +830,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
+| `chaton.gd` | un chaton ou Chouquette : ses robes, ses poses et ses mouvements |
 | `ville_grise.gd`, `sol_gris.gd` | Morneville : plan, points d'intérêt, règles, chute, couleur qui revient |
 | `etage.gd` | un étage : dalles, rampe, ascenseur, piliers, grondement et chute |
 | `couleurs.gd` | bombes et rouleaux de peinture |
@@ -877,6 +882,8 @@ godot --headless --path . --fixed-fps 60 -- engins         # char mécanique, en
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-engins    # leurs images
 godot --headless --path . --fixed-fps 60 -- equipement     # casques et chaussures sur le héros
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-equipement   # leurs images (créer /tmp/vues avant)
+godot --headless --path . --fixed-fps 60 -- chats          # chatons et Chouquette
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chats   # leurs images (créer /tmp/vues avant)
 godot --headless --path . --fixed-fps 60 -- arbres         # arbres cognés, déracinés, forêt
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-arbres    # leurs images
 godot --headless --path . --fixed-fps 60 -- figurines      # sauts, balancement, chute, réglage
@@ -906,6 +913,8 @@ python3 outils/dessin_engins.py DOSSIER                             # redessine 
 python3 outils/modele_arbres.py engins.json modeles/engins.glb      # puis refait leur modèle
 python3 outils/dessin_equipement.py DOSSIER                         # redessine casques et chaussures
 python3 outils/modele_arbres.py equipement.json modeles/equipement.glb  # puis refait leur modèle
+python3 outils/dessin_chats.py DOSSIER                              # redessine les chatons, Chouquette et l'ombrelle
+python3 outils/modele_arbres.py chats.json modeles/chats.glb        # puis refait leur modèle
 python3 outils/dessin_tamanorme.py DOSSIER                          # redessine le Tamanorme, à exporter depuis 3D Builds
 python3 outils/modele_tamanorme.py tamanorme.json modeles/tamanorme.glb   # puis refait son modèle
 godot --headless --path . --fixed-fps 60 -- parcours       # un robot joue la partie entière
