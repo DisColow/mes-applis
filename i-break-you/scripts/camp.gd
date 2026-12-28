@@ -247,7 +247,7 @@ func _process(dt: float) -> void:
 		return
 	if not _vu and d < fiche.rayon + 34.0:
 		_vu = true
-		monde.defi_annonce.emit(fiche.nom, fiche.sous)
+		monde.defi_annonce.emit(fiche.nom, "%s\nNiveau conseillé : %d" % [fiche.sous, fiche.niveau])
 	_alerte(dt, d)
 
 
@@ -387,6 +387,7 @@ func _libere() -> void:
 	tw.tween_callback(func() -> void:
 		revenus = true
 		installe_habitants(true)
+		monde.reprises.ajoute(entree(), "le camp libéré")
 		monde.message.emit("Les habitants rentrent chez eux."))
 	camps.libere.emit(self)
 

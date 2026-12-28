@@ -2153,7 +2153,7 @@ func _etat_camp() -> void:
 		_camp = c
 	if _camp_vu <= 0.0 or not is_instance_valid(_camp):
 		return
-	var m := Vector2(_hud.size.x / 2, lerpf(-70.0, lerpf(92.0, 164.0, ease(_cartes, 0.3)), ease(_camp_vu, 0.3)))
+	var m := Vector2(_hud.size.x / 2, lerpf(-70.0, lerpf(124.0, 168.0, ease(_cartes, 0.3)), ease(_camp_vu, 0.3)))
 	_mot(m - Vector2(0, 30), _camp.fiche.nom, 22, CREME, _titre_police)
 	var l := _camp.batiments.size() + _camp.miradors.size() + 1
 	var x := m.x - (l - 1) * 23.0

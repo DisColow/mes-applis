@@ -69,6 +69,7 @@ extends Node
 
 ##   passages  essaie de contourner chaque passage fermé, puis les ouvre ; captures-passages refait leurs images ;
 ##   camps     vérifie les camps de NORMA : gardes, sirène, renforts, libération, habitants ; captures-camps refait leurs images ;
+##   camp-partie  un robot du niveau conseillé attaque chaque camp, gardes et sirène compris ;
 ##   ville     vérifie Morneville : fadamantium, rampes, ascenseurs, salles, couleurs et planchers ;
 ##   ville-partie  y joue au niveau 35, avec les gardes et des bombes lancées à la main ;
 ##   ville-chute  fait tomber toute la ville, et affiche le pire temps de calcul ;
@@ -94,6 +95,7 @@ func _ready() -> void:
 	match mode:
 		"logique": await logique()
 		"camps": await camps()
+		"camp-partie": await camp_partie()
 		"captures-camps": await captures_camps()
 		"machine": await machine()
 		"casse": await casse()
@@ -6076,7 +6078,7 @@ func camps() -> void:
 	var m := monde()
 	var h := m.heros
 	h.carrure.points = 0
-	verifie(m.camps.liste.size() == 3 and m.camps.reprise() == Vector3.INF and m.camps.liberes() == 0, "trois camps, aucun libéré, aucun point de reprise")
+	verifie(m.camps.liste.size() == 3 and m.camps.liberes() == 0, "trois camps, aucun libéré")
 	for k in 3:
 		var c := m.camps.liste[k]
 		var creux := 0.0
@@ -6131,7 +6133,7 @@ func camps() -> void:
 	await images(420)
 	verifie(m.camps._zones[0].w > m.camps._zones[0].z, "la couleur est revenue jusqu'au bord")
 	verifie(c.maisons.size() == 2 and c.maisons.all(func(b: Batiment) -> bool: return b.camp == Casse.Camp.VILLAGE and absf(b.position.y - c.position.y) < 0.05 and b.restants == b.total), "deux maisons ont poussé, entières et bien posées")
-	verifie(c.gens.size() == 3 and m.camps.reprise().distance_to(c.entree()) < 0.1, "trois habitants rentrent, et on peut reprendre ici")
+	verifie(c.gens.size() == 3 and m.reprises.points[-1].pos.distance_to(c.entree()) < 0.1, "trois habitants rentrent, et on peut reprendre ici")
 	await images(900)
 	verifie(c.gens.all(func(x: Habitant) -> bool: return x.but == Vector3.INF and x.position.distance_to(c.position) < c.fiche.rayon), "ils sont arrivés sur la place")
 	verifie(m.voisinage.colere == 0.0 and m.voisinage.ardoise == 0, "rien ne lui est reproché")
@@ -6162,6 +6164,65 @@ func camps() -> void:
 	monde().commence_armee()
 	await images(5)
 	verifie(monde().camps.liste.is_empty() and monde().camps.proche() == null, "pas de camps pendant l'armée géante")
+
+
+## Un robot sans finesse : la sirène, puis les murs, puis la pompe, en tapant sur les gardes qui gênent.
+func camp_partie() -> void:
+	for k in 3:
+		if k:
+			await principal._recommencer(false)
+			await images(20)
+		principal.interface._menu.visible = false
+		principal.interface._hud.visible = true
+		var m := monde()
+		m.sans_arret = true
+		m.commence(Camps.LIEUX[k].niveau)
+		m.en_jeu = true
+		await images(20)
+		_calme()
+		var c := _devant_camp(k, 12.0)
+		var h := m.heros
+		var i := 0
+		var coince := 0
+		while c.etat != Camp.Etat.LIBRE and i < 60 * 420:
+			i += 1
+			if h.carrure.points > 0:
+				h.carrure.ajoute(h.carrure.points % 3)
+				h.sculpte()
+			var but := c.position
+			if c.sirenes() > 0:
+				but = c.miradors.filter(c.debout)[0].position
+			else:
+				var pres := INF
+				for b in c.batiments:
+					if not b.detruit:
+						for j in range(0, b.cases.size(), 3):
+							var p := b.global_position + b.centre_local(j)
+							if b.vivants[j] and b.cases[j].y == 0 and p.distance_to(h.position) < pres:
+								pres = p.distance_to(h.position)
+								but = p
+			if h.position.distance_to(c.position) > c.fiche.rayon + 25.0:  # Réveillé plus loin : il revient.
+				but = c.entree()
+			for e in m.ennemis:
+				if not e.vole and e.position.distance_to(h.position) < 5.0:
+					but = e.position
+			var d := but - h.position
+			d.y = 0.0
+			var u := d.normalized()
+			coince = coince + 1 if d.length() > 3.5 and Vector2(h.velocity.x, h.velocity.z).length() < 0.6 else 0
+			if coince > 40:
+				u = u.rotated(Vector3.UP, 1.4 if (i / 200) % 2 else -1.4)
+				if coince > 100:
+					coince = 0
+			m.camera.lacet = 0.0
+			h.entree = Vector2(u.x, u.z) if d.length() > 2.2 else Vector2(u.x, u.z) * 0.15
+			h.bouton_frappe = i % 40 < 14 and (d.length() < 5.0 or coince > 20)
+			await images(1)
+		h.bouton_frappe = false
+		h.entree = Vector2.ZERO
+		if c.etat != Camp.Etat.LIBRE:
+			print("  le robot est en %s ; il reste %s" % [h.position - c.position, c.batiments.filter(func(b: Batiment) -> bool: return not b.detruit).map(func(b: Batiment) -> String: return "%s %d/%d" % [b.position - c.position, b.restants, b.total])])
+		verifie(c.etat == Camp.Etat.LIBRE, "%s au niveau %d : libéré en %d s, %d réveils, %d renforts, fini au niveau %d (reste %d)" % [c.fiche.nom, c.fiche.niveau, i / 60, m.reprises.reveils, c.vagues, m.niveau, c.reste()])
 
 
 func captures_camps() -> void:
