@@ -33,6 +33,7 @@ var explosions := Explosions.new()
 var epaves := Epaves.new()
 var bombes := Bombes.new()
 var butin := Butin.new()
+var casse := Casse.new()
 var pieces := 0
 var magasins: Array[Magasin] = []
 var _magasin_dit := false
@@ -361,6 +362,8 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0) -> Objet:
 	if o.modele and quoi not in ["lampadaire", "sapin", "arbre"]:  # Posé à plat sur la pente.
 		var pente := Vector3(hauteur(x - 0.8, z) - hauteur(x + 0.8, z), 1.6, hauteur(x, z - 0.8) - hauteur(x, z + 0.8)).normalized()
 		o.basis = Basis(Quaternion(Vector3.UP, pente)) * o.basis
+	if quoi in Casse.DU_VILLAGE and z > VILLE_Z:
+		o.camp = Casse.Camp.VILLAGE
 	add_child(o)
 	objets.append(o)
 	return o
@@ -385,6 +388,8 @@ func _construit() -> void:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var loin := (k / 2) % 2 == 1
 		_batiment(s * (32.0 if loin else 14.0), -80.0 - (k / 4) * 38.0 - (6.0 if loin else 0.0), 5, 6, 3 + k % 2, Batiment.Mat.BRIQUE, briques[k % 3], toits[(k + 1) % 3], true)
+	for b in batiments:
+		b.camp = Casse.Camp.VILLAGE  # Tout ce qui suit est à NORMA.
 	_batiment(0, -141, 3, 3, 9, Batiment.Mat.BRIQUE, Color(0.85, 0.5, 0.42), Color.WHITE, false, 4, "l'antenne du village")
 	# Ville en béton.
 	for k in 12:

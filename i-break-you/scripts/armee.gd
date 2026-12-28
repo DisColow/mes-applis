@@ -229,6 +229,7 @@ func _retire(r: Regiment, i: int) -> void:
 	r.n -= 1
 	restants -= 1
 	monde.ennemis_envoles += 1
+	monde.casse.compte("employe", Casse.Camp.NORMA, 1, monde.heros.position)
 	r.noeud.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(r.places[i].x, 0, r.places[i].y)))
 
 

@@ -21,6 +21,7 @@ func allume(o: Objet, elan := Vector3.ZERO, delai := MECHE) -> void:
 	if not o._parti:
 		o._parti = true
 		monde.gagne_xp(o.xp)
+		monde.casse.objet(o)
 		_meches.append({"objet": o, "reste": delai, "delai": delai})
 		Jeu.son("vent", -6.0, 2.2)
 	if elan.length() > 1.0:
