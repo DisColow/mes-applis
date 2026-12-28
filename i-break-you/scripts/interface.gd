@@ -492,12 +492,51 @@ func pause() -> void:
 
 
 func _popup_pause() -> void:
-	_ouvre_popup("PAUSE", [
+	var contenu := [
 		_ligne("Même les murs soufflent un peu."),
 		_bouton("Reprendre", JAUNE, _reprend),
 		_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages),
 		_bouton("Retour au menu", ROUGE, _quitte),
-	])
+	]
+	var p := monde.passages
+	if not p.lieux.is_empty():
+		contenu.insert(2, _bouton("Passages : %d sur %d" % [p.ouverts(), p.lieux.size()], Color(0.55, 0.85, 0.5), _popup_passages))
+	_ouvre_popup("PAUSE", contenu)
+
+
+## Les chemins fermés déjà vus : où ils sont, et ce qu'il manque pour y entrer.
+func _popup_passages() -> void:
+	var p := monde.passages
+	var contenu: Array = [_ligne("Des endroits barrés. On y revient plus costaud, ou mieux équipé.", 22)]
+	for k in p.lieux.size():
+		var l := p.lieux[k]
+		var fiche: Dictionary = Passages.LIEUX[k]
+		var bon := p.peut(k)
+		var coul := Color(0.72, 0.92, 0.66) if l.ouvert else (Color(1.0, 0.9, 0.5) if bon and l.annonce else Color(0.94, 0.9, 0.84))
+		var c := PanelContainer.new()
+		var s := _cadre(coul, 16, 4)
+		s.set_content_margin_all(8)
+		s.content_margin_left = 18
+		s.content_margin_right = 18
+		c.add_theme_stylebox_override("panel", s)
+		c.custom_minimum_size.x = 760
+		var rang := HBoxContainer.new()
+		rang.add_theme_constant_override("separation", 24)
+		c.add_child(rang)
+		var nom := _ligne(fiche.nom if l.annonce or l.ouvert else "Pas encore trouvé", 25)
+		nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		rang.add_child(nom)
+		var etat := String(fiche.ou)
+		if l.ouvert:
+			etat = "Ouvert" if l.pris else "Ouvert, il reste un cadeau"
+		elif l.annonce:
+			var manque: String = "Force %d" % fiche.force if fiche.force > 0 else String(Passages.CLES[fiche.cle].ou)
+			etat = "Tu peux le casser !" if bon else "%s : %s" % [fiche.mur, manque]
+		rang.add_child(_ligne(etat, 21))
+		contenu.append(c)
+	contenu.append(_bouton("Retour", Color(0.45, 0.75, 0.9), _popup_pause))
+	_ouvre_popup("PASSAGES", contenu)
 
 
 ## Fiche du héros : la caméra passe devant lui, et chaque choix se voit aussitôt.

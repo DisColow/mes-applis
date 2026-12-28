@@ -63,6 +63,7 @@ extends Node
 ##   captures-figurines  refait leurs images, avant et après ;
 ##   film-figurines  enregistre leur marche image par image, dans un dossier donné en plus ;
 
+##   passages  essaie de contourner chaque passage fermé, puis les ouvre ; captures-passages refait leurs images ;
 ##   ville     vérifie Morneville : fadamantium, rampes, ascenseurs, salles, couleurs et planchers ;
 ##   ville-partie  y joue au niveau 35, avec les gardes et des bombes lancées à la main ;
 ##   ville-chute  fait tomber toute la ville, et affiche le pire temps de calcul ;
@@ -141,6 +142,8 @@ func _ready() -> void:
 		"livraisons": await livraisons()
 		"captures-livraisons": await captures_livraisons()
 		"captures-magasin": await captures_magasin()
+		"passages": await passages()
+		"captures-passages": await captures_passages()
 		"ville": await ville()
 		"ville-partie": await ville_partie()
 		"ville-chute": await ville_chute()
@@ -5404,3 +5407,207 @@ func captures_livraisons() -> void:
 	await images(40)
 	await photo("livraisons-bilan")
 
+
+# --- Passages fermés ---------------------------------------------------------------
+
+## Devant l'entrée d'un passage, tourné vers lui.
+func _devant_passage(k: int, loin := 1.2) -> void:
+	var h := monde().heros
+	var n: Node3D = monde().passages.lieux[k].noeud
+	h.position = n.to_global(Vector3(0, 0, loin))
+	h.position.y = monde().hauteur(h.position.x, h.position.z) + 0.1
+	h.velocity = Vector3.ZERO
+	h.planche.descend() if h.planche.active else null
+	h.tourne_vers(-n.basis.z)
+	monde().camera._cible = h.position + Vector3.UP * 2
+	monde().camera.lacet = Passages.LIEUX[k].cap
+	monde().camera.tangage = -0.2
+
+
+## Où il est, dans le repère du passage : z négatif = entré.
+func _dedans(k: int) -> Vector3:
+	return monde().passages.lieux[k].noeud.to_local(monde().heros.position)
+
+
+func passages() -> void:
+	Jeu.cles.clear()
+	_calme()
+	var m := monde()
+	var h := m.heros
+	var p := m.passages
+	m.commence(1)
+	m.temps = 10.0
+	await images(40)
+	verifie(p.lieux.size() == Passages.LIEUX.size() and p.ouverts() == 0, "cinq passages, tous fermés")
+	verifie(p.lieux[0].annonce, "le premier se voit dès le départ")
+	for k in p.lieux.size():
+		var n: Node3D = p.lieux[k].noeud
+		var fond := n.to_global(Passages.TRESOR)
+		var nom: String = Passages.LIEUX[k].nom
+		verifie(m.jouable(fond).distance_to(fond) > 15.0, "%s : hors de la carte" % nom)
+		# Tout ce qui pourrait le contourner. Niveau 1, sans objet.
+		_devant_passage(k)
+		for essai in 6:
+			await coup(30 if essai % 3 == 2 else 0)
+			await images(50)
+		m.explosions.explose(n.to_global(Vector3(0, 1, 0)))
+		m.frappe_zone(n.to_global(Vector3(0, 2, 0)), 9.0, 999.0, Vector3.UP)
+		h.vie = 100.0
+		h.sieste = 0.0
+		verifie(not p.lieux[k].ouvert, "%s : niveau 1, coups et explosions n'y font rien" % nom)
+		_devant_passage(k)
+		h.entree = Vector2(0, -1)
+		for essai in 5:
+			h.veut_sauter = true
+			await images(14)
+			h.veut_sauter = true
+			await images(40)
+		verifie(_dedans(k).z > -1.0, "%s : ni en sautant ni en s'accrochant (%.1f)" % [nom, _dedans(k).z])
+		h.entree = Vector2.ZERO
+		_devant_passage(k, 14.0)
+		h.monte_descend()
+		h.planche.veut_gaz = true
+		await images(110)
+		h.planche.veut_gaz = false
+		verifie(_dedans(k).z > -1.0, "%s : ni en planche (%.1f)" % [nom, _dedans(k).z])
+		if h.planche.active:
+			h.monte_descend()
+		h.vie = 100.0
+		h.sieste = 0.0
+		h.position = n.to_global(Vector3(0, 60, -20))  # Lâché juste au-dessus.
+		await images(200)
+		var la := _dedans(k)
+		verifie(absf(la.x) > Passages.LARGE or la.z > -1.0, "%s : ni en tombant du ciel (%s)" % [nom, la])
+	# La Force : juste en dessous, puis juste au-dessus.
+	for k in p.lieux.size():
+		var f: Dictionary = Passages.LIEUX[k]
+		if f.force == 0:
+			continue
+		m.niveau = 1
+		while h.force(m.niveau + 1) < int(f.force):
+			m.niveau += 1
+		_devant_passage(k)
+		await images(5)
+		verifie(p.frappe(p.lieux[k].noeud.to_global(Vector3(0, 1, 0)), 3.0) == 1 and not p.lieux[k].ouvert, "%s : fermé au niveau %d (Force %d)" % [f.nom, m.niveau, h.force(m.niveau)])
+		m.niveau += 1
+		m.xp = Puissance.seuil(m.niveau)
+		await images(40)
+		verifie(p.lieux[k].pret and p.lieux[k].titre.text == "FORCE %d" % f.force, "le panneau passe au vert au niveau %d" % m.niveau)
+		await _entre(k)
+	# Les objets : la griffe vient du Tamanorme, la couleur de Morneville.
+	m.niveau = 59
+	verifie(p.frappe(p.lieux[1].noeud.to_global(Vector3(0, 1, 0)), 3.0) == 1 and not p.lieux[1].ouvert, "les pneus rebondissent même au niveau 59")
+	m._sur_machine_vaincue()
+	verifie(Jeu.cles.has("griffe") and p.peut(1) and not p.peut(3), "le Tamanorme donne la griffe, pas la couleur")
+	var chatons := m.chats_sauves
+	await _entre(1)
+	await images(60)
+	verifie(m.chats_sauves == chatons + 1, "le chaton des pneus est sauvé")
+	h.equipe(Puissance.Arme.MASSE)
+	verifie(not p.peut(3), "la Force ne casse pas le fadamantium")
+	h.equipe(Puissance.Arme.ROULEAU)
+	verifie(p.peut(3), "le grand rouleau, si")
+	h.equipe(Puissance.Arme.MASSE)
+	Passages.gagne(Passages.Cle.COULEUR, m)
+	await _entre(3)
+	verifie(p.ouverts() == 5 and p.lieux.all(func(l: Dictionary) -> bool: return l.pris), "tout est ouvert et ramassé")
+	principal.interface.pause()
+	principal.interface._popup_passages()
+	verifie(principal.interface._popup != null, "la liste s'affiche")
+	principal.interface._reprend()
+	var v := await _va_en_ville(60)
+	Jeu.cles.clear()
+	_vire_ennemis()
+	for k in 3:
+		v.bombes._saute(v.etages[2].piliers[k].position + Vector3(0, 2, 2.6))
+		await images(12)
+	for k in 900:
+		if v.etages[2].etat == Etage.Etat.FINI:
+			break
+		await images(1)
+	verifie(Jeu.cles.has("couleur"), "un étage de Morneville tombé donne la couleur")
+	Jeu.cles.clear()
+	Jeu.enregistre()
+
+
+## Casse le mur d'un vrai coup, entre, prend le cadeau et ressort.
+func _entre(k: int) -> void:
+	var m := monde()
+	var h := m.heros
+	var l := m.passages.lieux[k]
+	var nom: String = Passages.LIEUX[k].nom
+	_devant_passage(k)
+	h.fige = false
+	h.vie = 100.0
+	h.sieste = 0.0
+	await images(20)
+	await coup()
+	await images(40)
+	verifie(l.ouvert, "%s : un coup l'ouvre" % nom)
+	var muscle := h.carrure.points
+	var savoir := h.competences.points
+	m.camera.lacet = Passages.LIEUX[k].cap
+	h.entree = Vector2(0, -1)
+	for i in 400:
+		if l.pris:
+			break
+		await images(1)
+	h.entree = Vector2.ZERO
+	await images(30)
+	verifie(l.pris and _dedans(k).z < -15.0, "il entre à pied jusqu'au cadeau (%.1f)" % _dedans(k).z)
+	verifie(h.carrure.points - muscle >= int(Passages.LIEUX[k].muscle) and h.competences.points - savoir >= int(Passages.LIEUX[k].savoir), "et il le reçoit")
+	var lateral: Vector3 = l.noeud.basis.x
+	await _pousse_jusque(lateral, func() -> bool: return false, 120)
+	verifie(absf(_dedans(k).x) <= Passages.LARGE + 0.1 and _dedans(k).z >= -Passages.FOND - 0.1, "les rochers l'arrêtent (%s)" % _dedans(k))
+	h.position = l.noeud.to_global(Vector3(0, 0.2, -12))
+	await _pousse_jusque(l.noeud.basis.z, func() -> bool: return _dedans(k).z > 2.0, 300)
+	verifie(_dedans(k).z > 2.0, "et il ressort (%.1f)" % _dedans(k).z)
+
+
+func captures_passages() -> void:
+	RenderingServer.render_loop_enabled = false
+	Jeu.cles.clear()
+	var ui: Interface = principal.interface
+	await images(60)
+	ui._menu.visible = false
+	ui._hud.visible = true
+	_calme()
+	var m := monde()
+	m.commence(1)
+	await images(500)
+	for k in 5:
+		ui._messages.clear()
+		_devant_passage(k, 7.0)
+		m.camera.tangage = -0.1
+		m.passages.lieux[k].annonce = false
+		await images(150)  # Le temps que passe le message du passage d'avant.
+		await photo("passage-%d" % (k + 1))
+	_devant_passage(1)
+	await images(20)
+	await coup()
+	await images(17)
+	await photo("passage-rebond")
+	await images(160)
+	ui.pause()
+	ui._popup_passages()
+	await images(40)
+	await photo("passages-liste")
+	ui._reprend()
+	await images(30)
+	Jeu.cles = {"griffe": true, "couleur": true}
+	m.niveau = 55
+	m.xp = Puissance.seuil(55)
+	for k in 5:
+		_devant_passage(k, 2.5)
+		await images(15)
+		m.passages.ouvre(k)
+		await images(9)
+		if k == 0:
+			await photo("passage-ouvert")
+		await images(170)
+		_devant_passage(k, -9.0)
+		m.camera.tangage = -0.14
+		await images(60)
+		await photo("passage-dedans-%d" % (k + 1))
+	Jeu.cles.clear()
+	RenderingServer.render_loop_enabled = true

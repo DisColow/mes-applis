@@ -10,6 +10,7 @@ var reglages := {"son": true, "musique": true, "vibrations": true, "ombres": tru
 var meilleur_temps := 0.0
 var records := {}  ## Meilleur temps de chaque défi.
 var factures := {}  ## La plus grosse facture de chaque mission.
+var cles := {}  ## Objets qui ouvrent des passages (voir Passages.CLES), gardés d'une partie à l'autre.
 var scenes_vues := {}  ## Dialogues déjà joués : ils ne se relancent plus tout seuls.
 var _sons := {}
 var _voix: Array[AudioStreamPlayer] = []
@@ -25,6 +26,7 @@ func _ready() -> void:
 			reglages[k] = f.get_value("reglages", k, reglages[k])
 		meilleur_temps = f.get_value("scores", "temps", 0.0)
 		factures = f.get_value("scores", "factures", {})
+		cles = f.get_value("scores", "cles", {})
 		scenes_vues = f.get_value("scores", "scenes", {})
 		records = f.get_value("scores", "defis", {})
 	for n: String in ["baffe", "vent", "casse", "boum", "ting", "tir", "roquette", "saut", "clic", "miaou", "niveau", "envol",
@@ -51,6 +53,7 @@ func enregistre() -> void:
 	f.set_value("scores", "temps", meilleur_temps)
 	f.set_value("scores", "defis", records)
 	f.set_value("scores", "factures", factures)
+	f.set_value("scores", "cles", cles)
 	f.set_value("scores", "scenes", scenes_vues)
 	f.save(FICHIER)
 

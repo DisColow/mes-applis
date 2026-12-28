@@ -1,3 +1,13 @@
+**Des passages barrés, à voir longtemps avant de pouvoir y entrer.** Cinq endroits cachés entre les rochers, chacun fermé par une matière. Une colonne de lumière dépasse du mur, une fenêtre laisse entrevoir le cadeau, et un panneau à cadenas dit ce qui manque.
+
+- **Le jardin de pépé**, juste derrière le départ : mur de brique, **Force 60**.
+- **La réserve de jouets**, à gauche du village : mur de pneus, où tout rebondit, toi compris. Il faut la **griffe du Tamanorme**, gagnée en le démontant, dans la première mission ou ailleurs.
+- **La source aux canards**, à gauche de la ville : béton, **Force 200**.
+- **Le dernier arc-en-ciel**, au fond de la ville : fadamantium. Il faut la **couleur**, gagnée en faisant tomber un étage de Morneville, ou le grand rouleau.
+- **Le hangar secret**, à gauche du siège de NORMA : acier, **Force 500**. NORMA y prépare quelque chose de gros.
+
+Le cadenas passe au **vert** dès que tu peux casser le mur, et un message te le rappelle où que tu sois. Derrière : points de muscle ou de compétence, pièces, et un chaton de plus. La griffe et la couleur restent acquises d'une partie à l'autre. La pause donne la liste des passages trouvés.
+
 **Morneville, la ville grise à étages.** Un bouton du menu mène à la fadeur faite ville : quatre niveaux empilés, tout en gris, avec ses bureaux, sa cantine sans goût, son musée du gris et son parc à regarder. Le but : tout faire tomber.
 
 **Le fadamantium.** Les piliers qui portent chaque étage sont en métal si fade que rien ne l'entame, même au niveau 60. Seule la **couleur** le casse, et NORMA l'a confisquée tout en haut. Monte chercher les **bombes de peinture** et les **rouleaux** à usage limité, redescends, et repeins trois piliers sur quatre. Ensuite, cours : l'étage tombe avec tout ce qu'il porte, et ceux du dessus suivent.

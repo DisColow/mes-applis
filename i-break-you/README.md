@@ -682,6 +682,33 @@ pardonné. Ce que cassent les ennemis n'est jamais reproché au héros, même qu
 Tout se règle en haut de `scripts/voisinage.gd`. Un bâtiment est à NORMA sauf si `camp` vaut `Casse.Camp.VILLAGE`. Les maisons
 cassées ne sont pas encore reconstruites, même réparations payées.
 
+### Les passages barrés
+
+Cinq endroits se voient bien avant de pouvoir y entrer. Chacun est fermé par une matière, avec une fenêtre pour apercevoir
+le cadeau, une colonne de lumière au-dessus et un panneau à cadenas : rouge avec ce qu'il manque, vert quand on peut y aller.
+
+| Passage | Où | Matière | Ce qu'il faut | Cadeau |
+|---|---|---|---|---|
+| Le jardin de pépé | derrière le départ | brique | Force 60 | 2 points de muscle |
+| La réserve de jouets | à gauche du village | pneus | la griffe : démonter le Tamanorme | 2 points de compétence, un chaton |
+| La source aux canards | à gauche de la ville | béton | Force 200 | 3 points de muscle |
+| Le dernier arc-en-ciel | au fond de la ville | fadamantium | la couleur : faire tomber un étage de Morneville, ou le grand rouleau | 4 points de muscle |
+| Le hangar secret | à gauche du siège | acier | Force 500 | 5 points de compétence |
+
+Les seuils de Force sont ceux du coup horizontal. La griffe et la couleur restent acquises d'une partie à l'autre ; les
+passages, eux, se referment à chaque nouvelle partie. Tant qu'un passage est fermé, il n'est pas sur la carte : ni les
+explosions, ni la grimpe, ni la planche, ni le vol ne le contournent. La pause donne la liste de ceux déjà trouvés.
+
+| Brique | Pneus |
+|---|---|
+| ![Le jardin de pépé, fermé](docs/passage-1.png) | ![Les pneus renvoient le coup](docs/passage-rebond.png) |
+| **Béton** | **Fadamantium** |
+| ![La source, fermée](docs/passage-3.png) | ![L'arc-en-ciel, fermé](docs/passage-4.png) |
+| **Le jardin de pépé** | **Le dernier arc-en-ciel** |
+| ![Le jardin](docs/passage-dedans-1.png) | ![L'arc-en-ciel](docs/passage-dedans-4.png) |
+| **Le hangar secret** | **La liste, dans la pause** |
+| ![Le hangar](docs/passage-dedans-5.png) | ![La liste](docs/passages-liste.png) |
+
 ### Morneville, la ville grise
 
 Bouton **Morneville** du menu. NORMA y a bâti la ville idéale : quatre niveaux empilés, tout en gris, en tôle et en
@@ -857,6 +884,8 @@ godot --headless --path . --fixed-fps 60 -- arbre          # arbre de compétenc
 godot --headless --path . --fixed-fps 60 -- butin          # endurance, pièces et burgers
 godot --headless --path . --fixed-fps 60 -- magasin        # étals et achats
 godot --headless --path . --fixed-fps 60 -- ville          # Morneville : règles, rampes, salles, couleurs
+godot --headless --path . --fixed-fps 60 -- passages       # passages barrés : rien ne les contourne, puis on les ouvre
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-passages  # leurs images
 godot --headless --path . --fixed-fps 60 -- ville-partie   # une partie au niveau 35
 godot --headless --path . --fixed-fps 60 -- ville-chute    # toute la ville par terre
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-ville     # ses images

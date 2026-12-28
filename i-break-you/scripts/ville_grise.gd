@@ -47,7 +47,7 @@ func _exit_tree() -> void:
 	for m in [Formes.materiau(), Formes.materiau_sans_trait(), Formes.materiau_sol()]:
 		m.set_shader_parameter("ombre", null)
 		m.set_shader_parameter("ombre_basse", null)
-	for n: Node in [plaine, montagne, livraisons] + herbes:
+	for n: Node in [plaine, montagne, livraisons, passages] + herbes:
 		if is_instance_valid(n) and not n.is_inside_tree():
 			n.queue_free()
 
@@ -474,6 +474,7 @@ func etage_ecrase(e: Etage, fond: float, passagers: Array[Dictionary]) -> void:
 	Jeu.son("sol", 5.0, 0.7)
 	Jeu.vibre(700)
 	gagne_xp(400)
+	Passages.gagne(Passages.Cle.COULEUR, self)
 	casse.compte("etage", Casse.Camp.NORMA, 1, Vector3(0, fond, MILIEU.z))
 	var restent := etages.filter(func(x: Etage) -> bool: return x.etat != Etage.Etat.FINI).size()
 	create_tween().tween_method(_regle_fadeur, _fadeur, restent / 3.0 * 0.9 + 0.1, 3.0)

@@ -44,6 +44,7 @@ var _dormait := false
 var pieces := 0
 var magasins: Array[Magasin] = []
 var livraisons := Livraisons.new()
+var passages := Passages.new()
 var _magasin_dit := false
 var structures: Array[Structure] = []
 var prises := Prises.new()
@@ -176,7 +177,7 @@ func _cretes(ouvertes := true) -> void:
 			return 0.0
 		# Le vallon du mont Bobo, plat, avec ses propres rochers.
 		var vallon := Vector2(maxf(Montagne.X0 - x, x - Montagne.X1), maxf(z - Montagne.Z0, Montagne.Z1 - z)).max(Vector2.ZERO).length()
-		return (smoothstep(0.0, 20.0, vallon) if ouvertes else 1.0) * (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
+		return (smoothstep(0.0, 20.0, vallon) * Passages.creux(x, z) if ouvertes else 1.0) * (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
 	const NI := 25
 	const NJ := 41
 	var hs := PackedFloat32Array()
@@ -215,6 +216,9 @@ func _terrain() -> void:
 	sol.route(-65.0, -3.5, Montagne.PASSAGE + 2.4, Montagne.PASSAGE - 2.4, 0.045, Color(0.95, 0.79, 0.52))
 	for z: float in [-104.0, -178.0, -201.0, -224.0]:
 		sol.route(-54.0, 54.0, z + 3.0, z - 3.0, 0.05, Color(0.53, 0.55, 0.65))
+	for k in range(1, Passages.LIEUX.size()):  # La rue continue jusqu'aux passages fermés.
+		var p: Vector2 = Passages.LIEUX[k].bord
+		sol.route(-64.0, -53.0, p.y + 3.0, p.y - 3.0, 0.05, Color(0.53, 0.55, 0.65))
 	sol.route(3.5, 65.0, Plaine.PASSAGE + 3.6, Plaine.PASSAGE - 3.6, 0.05, Plaine.GOUDRON)
 	sol.route(-24.0, 24.0, -262.0, -308.0, 0.05, Color(0.72, 0.7, 0.84))
 	for k in 34:
@@ -261,9 +265,11 @@ static func teinte_relief(bas: Color, y: float, roche := 14.0, neige := 27.0) ->
 func jouable(p: Vector3) -> Vector3:
 	var mieux := p
 	var loin := INF
-	for r: Rect2 in [Rect2(-BORD_X, FOND_Z, 2 * BORD_X, DEBUT_Z - FOND_Z),
+	var ouvertes := passages.zones()
+	ouvertes.append_array([Rect2(-BORD_X, FOND_Z, 2 * BORD_X, DEBUT_Z - FOND_Z),
 			Rect2(BORD_X, Plaine.Z1 + 12.0, Plaine.X1 - 12.0 - BORD_X, Plaine.Z0 - Plaine.Z1 - 24.0),
-			Rect2(Montagne.X0 + 0.7, Montagne.Z1 + 1.6, -BORD_X - Montagne.X0 - 0.7, Montagne.Z0 - Montagne.Z1 - 3.2)]:
+			Rect2(Montagne.X0 + 0.7, Montagne.Z1 + 1.6, -BORD_X - Montagne.X0 - 0.7, Montagne.Z0 - Montagne.Z1 - 3.2)])
+	for r in ouvertes:
 		var q := Vector3(clampf(p.x, r.position.x, r.end.x), p.y, clampf(p.z, r.position.y, r.end.y))
 		if q.distance_to(p) < loin:
 			loin = q.distance_to(p)
@@ -314,6 +320,9 @@ func hauteur_cible() -> float:
 
 ## Ramène une position dans le monde : la carte du départ, plus la plaine à l'est.
 func borne(avant: Vector3, p: Vector3) -> Vector3:
+	var la := passages.borne(avant, p)
+	if la != Vector3.INF:
+		return la
 	if p.x < -BORD_X and p.z < Montagne.Z0 - 1.5 and p.z > Montagne.Z1 + 1.5:
 		p.x = maxf(p.x, Montagne.X0 + 0.6)
 		return p
@@ -450,7 +459,7 @@ func _construit() -> void:
 		var z := 8.0 - k * 3.3
 		var x := s * _rng.randf_range(42 if z < -66 else 22, 55)
 		var rot := _rng.randf() * TAU
-		if absf(z - Plaine.PASSAGE) > 7.0:  # Rien sur la route de la plaine, ni sur le chemin du mont Bobo.
+		if absf(z - Plaine.PASSAGE) > 7.0 and not Passages.devant(x, z):  # Rien sur la route de la plaine, ni sur le chemin du mont Bobo.
 			_objet("sapin" if k % 3 else "arbre", x, z, rot)
 	for k in 16:
 		var s := -1.0 if k % 2 == 0 else 1.0
@@ -492,6 +501,8 @@ func _construit() -> void:
 	add_child(voisinage)
 	livraisons.monde = self
 	add_child(livraisons)
+	passages.monde = self
+	add_child(passages)
 	_installe_habitants()
 	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 3],
 			[8, -160, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
@@ -776,6 +787,7 @@ func trouve(o: int) -> void:
 
 func _sur_machine_vaincue() -> void:
 	voisinage.calme(Voisinage.CALME_MACHINE)
+	Passages.gagne(Passages.Cle.GRIFFE, self)
 	trouve(Carrure.Objets.CUVE)
 	butin.lache(Butin.Q.PIECE, machine.position, 40)
 	butin.lache(Butin.Q.BURGER, machine.position, 3)
@@ -817,6 +829,7 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 			n += m.frappe(centre, rayon)
 		n += machine.encaisse(centre, rayon, degats, impulsion)
 		n += plaine.frappe(centre, rayon, impulsion)
+		n += passages.frappe(centre, rayon)
 		if armee:
 			n += armee.frappe(centre, rayon, impulsion)
 	for s: Structure in structures.duplicate():
@@ -853,6 +866,7 @@ func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, 
 		n += m.frappe(c, r)
 	n += machine.encaisse(c, r, degats * 0.8, impulsion)
 	n += plaine.frappe(c, r, impulsion)
+	n += passages.frappe(c, r)
 	if armee:
 		n += armee.frappe(c, r, impulsion)
 	for s: Structure in structures.duplicate():
@@ -1086,10 +1100,14 @@ func _anime_chat(c: Dictionary, dt: float) -> void:
 		c.sauve = true
 		n.rotation.z = 0.0
 		c.ombrelle.visible = false
-		chats_sauves += 1
-		voisinage.calme(Voisinage.CALME_CHAT)
-		Jeu.son("miaou", 0.0, 1.2)
-		message.emit("Chaton sauvé ! %d/%d" % [chats_sauves, chats_total])
-		var cadeaux := [Carrure.Objets.CASSEROLE, Carrure.Objets.CHAUSSONS, Carrure.Objets.CONE, Carrure.Objets.BOTTES]
-		if chats_sauves <= cadeaux.size():
-			trouve(cadeaux[chats_sauves - 1])
+		chat_sauve()
+
+
+func chat_sauve() -> void:
+	chats_sauves += 1
+	voisinage.calme(Voisinage.CALME_CHAT)
+	Jeu.son("miaou", 0.0, 1.2)
+	message.emit("Chaton sauvé ! %d/%d" % [chats_sauves, chats_total])
+	var cadeaux := [Carrure.Objets.CASSEROLE, Carrure.Objets.CHAUSSONS, Carrure.Objets.CONE, Carrure.Objets.BOTTES]
+	if chats_sauves <= cadeaux.size():
+		trouve(cadeaux[chats_sauves - 1])
