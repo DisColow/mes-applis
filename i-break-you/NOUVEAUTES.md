@@ -1,6 +1,6 @@
 **Un carnet de quêtes.** Ton objectif s'affiche en haut de l'écran, une flèche montre où aller. Touche l'objectif pour ouvrir le carnet : la grande quête et ses étapes à gauche, les petites à droite. « Suivre » choisit celle que montre la flèche (jaune pour la grande, bleue pour les petites).
 
-**Dix petites quêtes en jeu libre.** Trois mamies du hameau ont un point d'exclamation doré au-dessus de la tête : approche et touche PARLER. Les livraisons, les caisses rouges et les cinq passages barrés sont aussi devenus des quêtes. Récompenses : pièces, muscle et compétences.
+**Onze petites quêtes en jeu libre.** Trois mamies du hameau ont un point d'exclamation doré au-dessus de la tête : approche et touche PARLER. Les livraisons, les caisses rouges et les cinq passages barrés sont aussi devenus des quêtes. Récompenses : pièces, muscle et compétences.
 
 **Un écran d'équipement.** Touche le nom de ton arme, sous la barre de vie. Armes, casques, chaussures : touche un objet et Ibrek l'essaie devant toi. En dessous, ce que ça change en vrais chiffres, en vert s'il y gagne, en rouge s'il y perd. Rien n'est enfilé avant le bouton jaune.
 

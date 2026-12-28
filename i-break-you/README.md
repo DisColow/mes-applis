@@ -258,6 +258,7 @@ Contre les employés, il balaie tout ce qui est devant sur environ 140°, en fai
 | La plus belle vue | Yvonne, au hameau | Monter au mont Bobo et revenir raconter | 50 pièces, 1 muscle |
 | Livreur de l'année | commence seule | Trouver la poule et livrer les trois colis | 60 pièces, 1 compétence |
 | Ne pas taper. Vraiment. | la première caisse rouge qui saute | En faire sauter 6 | 50 pièces |
+| Chutt, le village qui chuchote | commence seule | Libérer Chutt, depuis le menu | 60 pièces, 1 muscle, une seule fois |
 | Les cinq passages barrés | le mur, quand on le voit | Trouver de quoi passer, casser, se servir | le cadeau du passage |
 
 Ce qui est déjà fait compte : les caisses cassées avant de parler à Paulette ne sont pas perdues. Les quêtes repartent de zéro à chaque partie.

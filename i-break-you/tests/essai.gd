@@ -6175,12 +6175,14 @@ func _touche_ecran(p: Vector2) -> void:
 
 
 func quetes() -> void:
+	for c: String in [VillageChutt.CLE, "chutt_payee"]:
+		Jeu.cles.erase(c)
 	var ui: Interface = principal.interface
 	var m := _entrer()
 	var qs := m.quetes
 	m.machine.set_physics_process(false)
 	await images(30)
-	verifie(qs.liste.size() == 5 + Passages.LIEUX.size(), "%d petites quêtes au catalogue" % qs.liste.size())
+	verifie(qs.liste.size() == 6 + Passages.LIEUX.size(), "%d petites quêtes au catalogue" % qs.liste.size())
 	verifie(qs.suivie == null and qs.en_vue() == null, "au départ, la grande quête est suivie")
 	var caisses := qs.trouve("caisses")
 	verifie(caisses.etat == Quete.Etat.PROPOSEE and qs._signes[caisses].visible, "Paulette attend, avec son point d'exclamation")
@@ -6276,6 +6278,9 @@ func quetes() -> void:
 	etat.n = 9
 	await images(20)
 	verifie(qs.trouve("essai").etat == Quete.Etat.FINIE, "et se termine")
+	Jeu.cles[VillageChutt.CLE] = true
+	await images(20)
+	verifie(qs.trouve("chutt").etat == Quete.Etat.FINIE and Jeu.cles.has("chutt_payee"), "Chutt libéré est payé au retour, une seule fois")
 	# Le carnet.
 	m.heros.position = au_sol(0, -14)
 	await images(10)
@@ -6304,6 +6309,8 @@ func quetes() -> void:
 	ui.demarre(-35)
 	await images(30)
 	m = monde()
+	for c: String in [VillageChutt.CLE, "chutt_payee"]:
+		Jeu.cles.erase(c)
 	verifie(m is VilleGrise and m.quetes.liste.is_empty() and m.grande_quete().etapes.size() == 4, "Morneville a sa propre grande quête")
 
 
