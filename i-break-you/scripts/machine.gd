@@ -62,6 +62,8 @@ var parties: Array[Partie] = []
 var vaincue := false
 var active := false  ## Réveillée : le combat est en cours.
 var temps := 0.0
+var _rugit := 0.0
+var _livraison: Tween
 var en_livraison := false  ## Pendant la première mission, elle n'arrive qu'au moment voulu.
 
 var _t := 0.0
@@ -482,15 +484,16 @@ func remballe() -> void:
 
 
 ## Elle tombe du ciel, chez elle, et attend qu'on la réveille.
-func livre() -> void:
+func livre(duree := 0.75) -> void:
 	visible = true
 	collision_layer = 128
 	var bas := CHEZ_LUI + Vector3.UP * monde.hauteur(CHEZ_LUI.x, CHEZ_LUI.z)
-	position = bas + Vector3.UP * 34.0
+	position = bas + Vector3.UP * 45.0 * duree
 	_cap = atan2(-(monde.heros.position.x - bas.x), -(monde.heros.position.z - bas.z))
 	rotation.y = _cap
-	var tw := create_tween()
-	tw.tween_property(self, "position", bas, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_livraison = create_tween()
+	var tw := _livraison
+	tw.tween_property(self, "position", bas, duree).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		monde.destruction.poussiere(bas + Vector3.UP * 0.5, 4.5, Color(0.9, 0.85, 0.75))
 		monde.fissure(bas, 6.0)
@@ -498,6 +501,23 @@ func livre() -> void:
 		monde.destruction.texte(bas + Vector3.UP * 5.5, "LIVRAISON !", Color(1, 0.75, 0.2), 1.6)
 		Jeu.son("boum", 2.0, 0.8)
 		Jeu.vibre(140))
+
+
+## La tête et la trompe se dressent, et tout le quartier l'entend.
+func rugis() -> void:
+	_rugit = 1.5
+	_secoue = 0.7
+	Jeu.son("aspire", 1.0, 0.55)
+	Jeu.son("alarme", -2.0, 0.5)
+
+
+## Déjà au sol : on a passé la cinématique.
+func pose() -> void:
+	if _livraison:
+		_livraison.kill()
+	visible = true
+	collision_layer = 128
+	position = CHEZ_LUI + Vector3.UP * monde.hauteur(CHEZ_LUI.x, CHEZ_LUI.z)
 
 
 ## Les attaques possibles vu les pièces restantes. `devant` vaut 1 en face, -1 derrière.
@@ -940,6 +960,10 @@ func _process(dt: float) -> void:
 			tete = 0.12 + 0.03 * sin(_t * 40.0)
 		Etat.PIETINE:
 			tangage -= 0.12
+	_rugit -= dt
+	if _rugit > 0.0:
+		tete = 0.4 + 0.06 * sin(_pas * 24.0)
+		tangage += 0.12
 	var vit := minf(1.0, dt * 9.0)
 	_caisse.position.y = lerpf(_caisse.position.y, bas + absf(s) * 0.1 * marche, vit)
 	_caisse.position.x = randf_range(-1, 1) * _secoue * 0.25
@@ -972,6 +996,8 @@ func _process(dt: float) -> void:
 			var but := Vector3(-0.3 + 0.1 * sin(_pas * 0.8 + k), 0.12 * sin(_pas * 0.6 + k * 0.9), 0)
 			if tendue:
 				but = Vector3(-0.17 + 0.05 * sin(_t * 30.0 + k), 0, 0)
+			if _rugit > 0.0:
+				but = Vector3(0.38 + 0.08 * sin(_pas * 20.0 + k), 0.1 * sin(_pas * 13.0 + k), 0)
 			if partie("trompe").descellee:
 				but.x -= 0.12
 			_segments[k].rotation = _segments[k].rotation.lerp(but, vit)

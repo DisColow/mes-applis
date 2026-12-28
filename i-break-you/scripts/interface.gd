@@ -30,6 +30,7 @@ var _menu := Control.new()
 var _voile := ColorRect.new()
 var _popup: Control
 var _banniere: Control
+var _encore := false  ## On rejoue la mission dans la foulée.
 var _radio := Radio.new()
 var _messages: Array[String] = []
 var _message_en_cours := false
@@ -319,8 +320,9 @@ func demarre(niveau: int) -> void:
 		glisser.emit()
 	else:
 		jouer.emit(niveau)
-		if niveau == 1 and not Jeu.scenes_vues.has("intro"):
-			dialogue("intro")
+		if niveau == 1 and not Jeu.scenes_vues.has("arrivee"):
+			var films := FilmsMission.pour(monde)
+			filme(films.ouverture, func() -> void: dialogue("arrivee"))
 
 
 # --- Dialogues -----------------------------------------------------------------
@@ -338,11 +340,37 @@ func dialogue(scene: String) -> SceneDialogue:
 	return d
 
 
+## Une cinématique par-dessus la partie : commandes rangées, héros figé, puis tout revient et la suite commence.
+func filme(recette: Callable, suite := Callable()) -> Cinema:
+	_relache()
+	_radio.vide()
+	_hud.visible = false
+	var fige := monde.heros.fige
+	monde.heros.fige = true
+	var c := Cinema.new()
+	c.interface = self
+	c.monde = monde
+	add_child(c)
+	move_child(c, _voile.get_index())
+	c.finie.connect(func() -> void:
+		monde.heros.fige = fige
+		_hud.visible = true
+		if suite.is_valid():
+			suite.call())
+	c.joue(recette)
+	return c
+
+
 ## Depuis le menu.
 func revoit_intro() -> void:
 	_rideau(func() -> void:
 		_menu.visible = false
-		_ouvre_dialogue("intro").finie.connect(montre_menu))
+		var films := FilmsMission.pour(monde)
+		filme(films.ouverture, func() -> void:
+			_hud.visible = false
+			_ouvre_dialogue("arrivee").finie.connect(func() -> void:
+				films.queue_free()
+				montre_menu())))
 
 
 func _ouvre_dialogue(scene: String) -> SceneDialogue:
@@ -363,16 +391,23 @@ func _sur_mission(m: Mission) -> void:
 	m.radio.connect(_radio.dit)
 	m.scene.connect(func(nom: String, suite: Callable) -> void:
 		_radio.vide()
-		if nom == "mission_debut" and not Jeu.scenes_vues.has("intro"):  # On fait d'abord les présentations.
-			dialogue("intro").finie.connect(func() -> void: dialogue(nom).finie.connect(suite))
-		else:
-			dialogue(nom).finie.connect(suite))
+		dialogue(nom).finie.connect(suite))
+	m.film.connect(filme)
 	m.terminee.connect(func(f: Facture) -> void: montre_facture(f, [
 		_bouton("Continuer librement", JAUNE, func() -> void:
 			m.rends_la_main()
 			_reprend(), 360.0),
 		_bouton("Rejouer la mission", Color(0.4, 0.82, 0.95), func() -> void: _rejoue(-3), 360.0),
 		_bouton("Retour au menu", ROUGE, _quitte, 360.0)]))
+	if _encore:  # Il vient de la finir : on ne lui remontre pas tout.
+		_encore = false
+		m.debute.call_deferred()
+		return
+	filme(m.films.ouverture, func() -> void:
+		if Jeu.scenes_vues.has("arrivee"):
+			m.debute()
+		else:  # On fait d'abord les présentations.
+			dialogue("arrivee").finie.connect(m.debute))
 
 
 func montre_facture(f: Facture, boutons: Array) -> void:
@@ -390,6 +425,7 @@ func montre_facture(f: Facture, boutons: Array) -> void:
 
 func _rejoue(quoi: int) -> void:
 	_ferme_popup()
+	_encore = true
 	_rideau(func() -> void: rejouer.emit(quoi))
 
 
