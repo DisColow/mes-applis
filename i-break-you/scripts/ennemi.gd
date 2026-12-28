@@ -264,6 +264,11 @@ func _physics_process(dt: float) -> void:
 		if randf() < dt * 0.4:
 			_errance = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 1.5
 		but = _errance
+	if but != Vector3.ZERO and is_on_floor() and monde.sol_sous(position + but.normalized() * 1.5) < position.y - 3.0:
+		but = Vector3.ZERO  # Le bord d'un étage : il s'arrête net, et repartira dans l'autre sens.
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_errance = -_errance
 	velocity.x = move_toward(velocity.x, but.x, dt * 20.0)
 	velocity.z = move_toward(velocity.z, but.z, dt * 20.0)
 	move_and_slide()
