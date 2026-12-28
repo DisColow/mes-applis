@@ -19,6 +19,7 @@ const CREME := Color(1.0, 0.96, 0.87)
 
 var monde: Monde
 var livraisons := LivraisonsVue.new(self)
+var garde_robe := GardeRobe.new(self)
 var _titre_police: Font = load("res://polices/Bangers.ttf")
 var _police: Font = load("res://polices/LilitaOne.ttf")
 var _hud := Control.new()
@@ -60,6 +61,9 @@ var _turbo_vu := 1.0
 var _cartes := 0.0  ## Apparition des trois cartes de caractéristiques.
 var _carte_prise := [0.0, 0.0, 0.0]
 var _vue_jeu := Transform3D()
+var _vue_dir := Vector3.ZERO  ## D'où la caméra regarde le héros, fiche ouverte.
+var _vue_loin := 0.0
+var _cadrage: Tween
 var _lampe: OmniLight3D
 var _centre_manche := Vector2.ZERO
 var _pos_manche := Vector2.ZERO
@@ -123,7 +127,7 @@ func branche(m: Monde) -> void:
 	m.armee_vaincue.connect(_sur_armee_vaincue)
 	m.ville_tombee.connect(_sur_ville_tombee)
 	m.livraisons.finie.connect(livraisons.bilan)
-	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche ton niveau pour t'habiller)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
+	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche le nom de ton arme pour t'équiper)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
 	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
 
 
@@ -564,7 +568,8 @@ func _popup_passages() -> void:
 
 
 ## Fiche du héros : la caméra passe devant lui, et chaque choix se voit aussitôt.
-func fiche() -> void:
+## ecran : ce qui s'ouvre à droite, sa fiche ou sa garde-robe.
+func fiche(ecran := _popup_fiche) -> void:
 	if not _joue():
 		return
 	_relache()
@@ -585,11 +590,10 @@ func fiche() -> void:
 		if l > loin + 0.5:
 			loin = l
 			mieux = d
-	var pos := vise + mieux.normalized() * loin
-	var but := Transform3D(Basis.looking_at(vise - pos), pos)
-	but.origin += but.basis.x * loin * 0.44  # Il se tient à gauche, le panneau à droite.
-	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(cam, "global_transform", but, 0.45)
+	_vue_dir = mieux.normalized()
+	_vue_loin = loin
+	cadre_heros()
+	var pos := vise + _vue_dir * loin
 	_lampe = OmniLight3D.new()  # Un peu de lumière de face, sinon il pose à contre-jour.
 	_lampe.omni_range = 16.0
 	_lampe.omni_attenuation = 0.4
@@ -597,7 +601,19 @@ func fiche() -> void:
 	_lampe.position = pos + Vector3.UP * 2.0
 	monde.add_child(_lampe)
 	_lampe.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(_lampe, "light_energy", 0.75, 0.4)
-	_popup_fiche()
+	ecran.call()
+
+
+## Le regard se pose à cette hauteur du héros, plus ou moins près. Il se tient à gauche, le panneau à droite.
+func cadre_heros(haut := 1.35, pres := 1.0) -> void:
+	var vise := monde.heros.global_position + Vector3.UP * haut * Puissance.echelle(monde.niveau)
+	var loin := _vue_loin * pres
+	var but := Transform3D(Basis.looking_at(-_vue_dir), vise + _vue_dir * loin)
+	but.origin += but.basis.x * loin * 0.44
+	if _cadrage:
+		_cadrage.kill()
+	_cadrage = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_cadrage.tween_property(monde.camera, "global_transform", but, 0.45)
 
 
 func _dit_force() -> String:
@@ -658,37 +674,7 @@ func _popup_fiche() -> void:
 			j.queue_redraw())
 	majs.append(func() -> void:
 		reste.text = "Prochain niveau, prochain muscle." if c.points == 0 else ("1 point de muscle à placer" if c.points == 1 else "%d points de muscle à placer" % c.points))
-	var armes := HBoxContainer.new()
-	armes.add_theme_constant_override("separation", 7)
-	for a in Puissance.DEBLOCAGES.size():
-		var ouvert := monde.niveau >= Puissance.deblocage(a) or (a == Puissance.Arme.ROULEAU and h.rouleau_coups > 0)
-		var b := _petit(Carrure.ARMES[a].court if ouvert else "Niv. %d" % Puissance.deblocage(a), CREME, 98, func() -> void:
-			h.equipe(a)
-			detail.text = Carrure.ARMES[a].effet + ("" if monde.niveau < Puissance.deblocage(Puissance.Arme.POINGS) or a == Puissance.Arme.POINGS else ". À ton niveau : carnage")
-			Jeu.son("vent", -2.0)
-			maj.call())
-		b.disabled = not ouvert
-		majs.append(func() -> void: _coche(b, h._arme_actuelle == a, JAUNE))
-		armes.add_child(b)
-	var objets := GridContainer.new()
-	objets.columns = 3
-	objets.add_theme_constant_override("h_separation", 7)
-	objets.add_theme_constant_override("v_separation", 7)
-	for o in Carrure.OBJETS.size():
-		var a_lui := o in c.trouves
-		var b := _petit((Carrure.OBJETS[o].court + (" %d" % c.rang(o) if c.rang(o) > 1 else "")) if a_lui else "?", CREME, 199, func() -> void:
-			if a_lui:
-				c.porte(o)
-				h.habille()
-				detail.text = Carrure.effet_objet(o, c.rang(o))
-				Jeu.son("clic", 0.0, 0.8)
-				maj.call()
-			else:
-				detail.text = "Pas encore trouvé. Il faut : %s, ou %d pièces" % [Carrure.OBJETS[o].d_ou, Carrure.OBJETS[o].prix])
-		if not a_lui:
-			b.modulate.a = 0.6
-		majs.append(func() -> void: _coche(b, c.tete == o or c.pieds == o, Color(0.6, 0.85, 0.5)))
-		objets.add_child(b)
+	var tenue := garde_robe.resume()
 	maj.call()
 	var pied := HBoxContainer.new()
 	pied.add_theme_constant_override("separation", 14)
@@ -697,7 +683,8 @@ func _popup_fiche() -> void:
 	pied.add_child(_bouton("Retourner casser", JAUNE, _ferme_fiche, 310))
 	pied.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	detail.text = _dit_force()
-	_ouvre_popup("LE COSTAUD", [reste, stats, armes, objets, detail, pied], CREME, 0.42, 0.0)
+	_ouvre_popup("LE COSTAUD", [reste, stats, detail, tenue, pied], CREME, 0.42, 0.0)
+	garde_robe.pose_sur(_popup)
 
 
 ## L'arbre de compétences. Ouvert depuis la fiche, il y revient ; depuis le jeu, il rend la main.
@@ -941,6 +928,9 @@ func _coche(b: Button, oui: bool, coul: Color, sinon := Color(0.92, 0.88, 0.8)) 
 
 func _ferme_fiche() -> void:
 	_ferme_popup()
+	garde_robe.repose()
+	if _cadrage:
+		_cadrage.kill()
 	if is_instance_valid(_lampe):
 		_lampe.queue_free()
 	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
@@ -1608,6 +1598,8 @@ func _input(e: InputEvent) -> void:
 		elif p.distance_to(Vector2(62, 54)) < 48:
 			Jeu.son("clic")
 			fiche()
+		elif garde_robe.touche(p):
+			pass
 		elif _arbre_vu > 0.8 and p.distance_to(_pos_arbre()) < 44:
 			Jeu.son("clic")
 			arbre()
@@ -1696,6 +1688,9 @@ func _input(e: InputEvent) -> void:
 			KEY_C:
 				if e.pressed:
 					fiche()
+			KEY_I:
+				if e.pressed:
+					fiche(garde_robe.ouvre)
 			KEY_U:
 				if e.pressed:
 					atelier()
@@ -1763,6 +1758,7 @@ func _lance_pouvoir(p: int) -> void:
 
 
 func _process(dt: float) -> void:
+	garde_robe.anime(dt)
 	for p in 4:
 		_eclat[p] = move_toward(_eclat[p], 0.0, dt * 3.5)
 		if monde:
@@ -1898,8 +1894,7 @@ func _dessine() -> void:
 	var pts := h.carrure.points
 	_disque(Vector2(92, 84), 13, ROUGE if pts > 0 else CREME)  # Toucher le médaillon ouvre la fiche.
 	_mot(Vector2(92, 84), str(pts) if pts > 0 else "+", 18, CREME if pts > 0 else JAUNE)
-	_hud.draw_string_outline(_police, Vector2(114, 102), Puissance.NOMS_ARMES[h._arme_actuelle], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 6, ENCRE)
-	_hud.draw_string(_police, Vector2(114, 102), Puissance.NOMS_ARMES[h._arme_actuelle], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, CREME)
+	garde_robe.dessine()
 	# Pause.
 	var pp := _pos_pause()
 	_disque(pp, 28, CREME, 0.9)

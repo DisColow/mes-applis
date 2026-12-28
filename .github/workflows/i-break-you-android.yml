@@ -91,6 +91,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- engins
       - name: Casques et chaussures
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- equipement
+      - name: Écran d'équipement
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- garde-robe
       - name: Chatons et Chouquette
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- chats
       - name: Arbres et forêt

@@ -1,3 +1,7 @@
+**Un écran d'équipement.** Touche le nom de ton arme, sous la barre de vie. Armes, casques, chaussures : touche un objet et Ibrek l'essaie devant toi. En dessous, ce que ça change en vrais chiffres, en vert s'il y gagne, en rouge s'il y perd. Rien n'est enfilé avant le bouton jaune.
+
+Un point rouge signale un objet trouvé et pas encore regardé. Ce qui te manque est cadenassé, avec la façon de l'obtenir. Fais glisser ton doigt sur le décor pour faire tourner Ibrek.
+
 **Les niveaux montent bien plus lentement.** Raser toute la carte mène vers le niveau 30, plus au niveau 60. La première mission se termine vers le niveau 14.
 
 **Choisis ton départ en jeu libre** : niveau 1, 12, 23, 34, 47 ou 52, pour essayer les armes et les pouvoirs de la suite sans attendre.
