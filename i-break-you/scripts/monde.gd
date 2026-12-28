@@ -40,6 +40,7 @@ var siestes := 0
 var _dormait := false
 var pieces := 0
 var magasins: Array[Magasin] = []
+var livraisons := Livraisons.new()
 var _magasin_dit := false
 var structures: Array[Structure] = []
 var prises := Prises.new()
@@ -448,6 +449,8 @@ func _construit() -> void:
 	add_child(machine)
 	for k in [1, 4, 9, 12, 19, 24]:
 		_chat(batiments[k])
+	livraisons.monde = self
+	add_child(livraisons)
 	_installe_habitants()
 	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 3],
 			[8, -160, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
@@ -556,7 +559,7 @@ func _peuple_plaine() -> void:
 	for k in 22:
 		var a := k * 2.399963
 		var p := Vector2(225, -120) + Vector2(cos(a), sin(a) * 0.9) * 13.0 * sqrt(k + 1.0)
-		if plaine._loin(p, r, 9.0):
+		if plaine._loin(p, r, 9.0) and plaine._hors_livraisons(p, 3.4):
 			_objet("botte", p.x, p.y, _rng.randf() * TAU)
 
 
@@ -605,6 +608,13 @@ func _installe_habitants() -> void:
 		n.marchande = true
 		n.teintes = [Color("c2417a"), Color("ffd166")]
 		n.position = x.place_marchande()
+		add_child(n)
+		habitants.append(n)
+	for x: Array in livraisons.habitants():  # Celles qui attendent leur colis dans la plaine.
+		var n := Habitant.new()
+		n.monde = self
+		n.teintes = x[1]
+		n.position = Vector3(x[0].x, 0, x[0].y)
 		add_child(n)
 		habitants.append(n)
 
@@ -952,7 +962,8 @@ func _process(dt: float) -> void:
 	if not _magasin_dit and mission == null and pieces >= 40 and armee == null:
 		_magasin_dit = true
 		message.emit("Josette vend de tout, à gauche dans le hameau.")
-	_renfort -= dt
+	if livraisons.active < 0:  # Personne ne vient embêter un livreur.
+		_renfort -= dt
 	if _renfort <= 0.0:
 		_renfort = 7.5
 		_envoie_renfort()

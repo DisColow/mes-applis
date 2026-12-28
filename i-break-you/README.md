@@ -564,6 +564,36 @@ d'amélioration, un défi terminé en donne deux, l'or un de plus. La clé en ha
 moteur, ressorts, accroche, turbo, trois crans chacun. Même au maximum, elle continue de déraper.
 Les améliorations durent le temps d'une partie ; les records des défis sont gardés.
 
+### Les livraisons fragiles
+
+Pour une fois, il ne faut rien casser. Le comptoir est à l'entrée de la Grande Plaine, à droite de la route ; le mode
+**Planche volante** du menu commence juste devant. Le bouton **LIVRER** apparaît quand on s'approche.
+
+| Le comptoir, tenu par la poule | Le choix |
+|---|---|
+| ![Comptoir](docs/livraisons-comptoir.png) | ![Choix](docs/livraisons-choix.png) |
+| **Les œufs dans la forêt** | **La pièce montée va tomber** |
+| ![Œufs](docs/livraisons-0.png) | ![Pièce montée](docs/livraisons-penche.png) |
+| **NORMA ouvre son cadeau** | **Le bilan** |
+| ![Explosion](docs/livraisons-norma.png) | ![Bilan](docs/livraisons-bilan.png) |
+
+La cargaison tient en équilibre sur la tête d'Ibrek et garde son élan : accélérer, freiner, tourner, retomber ou cogner
+la fait pencher. La jauge sous les icônes montre l'équilibre. Pleine, un morceau tombe, ou deux si le choc est gros.
+Des flèches orange au sol montrent le chemin. À l'arrivée, il faut presque s'arrêter dans le rond jaune.
+
+| Livraison | Cargaison | Chez | Argent | Or |
+|---|---|---|---|---|
+| Les œufs de Josette | 6 œufs | Huguette, dans la clairière du Bois aux Mille Bosses | 45 s | 32 s |
+| La pièce montée | 5 étages, qui penchent lentement et longtemps | Berthe, au milieu des Quenottes | 30 s | 20 s |
+| Un cadeau pour NORMA | une bombe à 3 mèches, très nerveuse | le guichet de NORMA, derrière le bois | 66 s | 47 s |
+
+Le **pourboire** compte chaque morceau entier et le temps, moins 2 pièces par chose cassée en route. L'argent demande la
+moitié de la cargaison, l'or demande tout intact et rien de cassé. Le premier or de chaque livraison donne un point
+d'atelier. Les records sont gardés. Ranger la planche abandonne la livraison.
+
+Le catalogue, les tracés et les réglages de balancement sont en haut de `scripts/livraisons.gd`, l'écran dans
+`scripts/livraisons_vue.gd`.
+
 ### Le Tamanorme
 
 Entre le hameau et le village, un tamanoir-aspirateur de 14 tonnes nettoie la route. On le démonte
@@ -794,6 +824,8 @@ godot --headless --path . --fixed-fps 60 -- dialogue       # la scène de dialog
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses images
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
+godot --headless --path . --fixed-fps 60 -- livraisons   # un robot fait les trois livraisons
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-livraisons   # leurs images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près 
 python3 outils/modele_planche.py planche.json modeles/planche.glb   # refait le modèle depuis l'export de 3D Builds
 python3 outils/dessin_objets.py DOSSIER                             # redessine les objets de rue, à exporter depuis 3D Builds

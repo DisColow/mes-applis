@@ -621,6 +621,9 @@ func _planche(v: Vector3) -> void:
 	var ouf := sin(_t * (16.0 if libre else 3.5)) * (0.4 if libre else 0.1)
 	for k in 2:
 		var s := _cote(k)
+		if h.monde.livraisons.active >= 0:  # Il tient sa cargaison du bout des doigts.
+			_bras_angles(k, Vector3(0.5, 0, (2.45 + 0.05 * sin(_t * 9.0 + k)) * s), 0.55)
+			continue
 		_bras_angles(k, Vector3(0.35, 0, (1.05 + ouf * s + pl._penche * s * 0.8) * s), 0.55)
 	vif = 11.0
 	bouche = 0.75 if libre or pl.pousse else 0.25
@@ -724,7 +727,7 @@ func _porte_arme() -> bool:
 ## Par-dessus la posture : ce que font les mains quand il cogne, arme, tire ou porte.
 func _haut_du_corps() -> void:
 	var occupe := h.grimpe.accroche() or h._roule >= 0.0 or h.sieste > 0.0 or h.acro._salto >= 0.0 or h._pouvoir >= 0
-	h._prise.visible = h._arrachage <= 0.0 and h.porte == null and not h.grimpe.accroche() and not h.fardeau.occupe()
+	h._prise.visible = h._arrachage <= 0.0 and h.porte == null and not h.grimpe.accroche() and not h.fardeau.occupe() and h.monde.livraisons.active < 0
 	var arme := _porte_arme()
 	if arme:  # Au repos, elle est posée sur l'épaule.
 		arme_dir = Vector3(0.12, 0.55, 0.83)
