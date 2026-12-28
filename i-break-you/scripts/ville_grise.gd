@@ -11,8 +11,8 @@ const MILIEU := Vector3(0, 0, -110)
 const NORD := -200.0
 const SUD := 12.0
 const RUES := [-25.0, -47.0, -70.0, -94.0, -118.0, -142.0, -168.0]  ## Les rues qui croisent l'avenue.
-const NOMS := [["REZ-DE-CHAUSSÉE", "Le Stock. Tout y est rangé, même les gens."], ["ÉTAGE 1", "Les Bureaux. Merci de soupirer en silence."],
-	["ÉTAGE 2", "Les Logements. Un seul modèle, en gris."], ["ÉTAGE 3", "La Direction. Les couleurs sont sous clé."]]
+const NOMS := [["REZ-DE-CHAUSSÉE", "Le Stock. Tout y est rangé, même les passants."], ["ÉTAGE 1", "Les Bureaux. Des automates y soupirent, à la chaîne."],
+	["ÉTAGE 2", "Les Logements. Personne n'y a jamais logé."], ["ÉTAGE 3", "La Direction. Les couleurs sont sous clé."]]
 const GRIS_NIVEAUX := [[Color("8d9299"), Color("a0a4a9"), Color("7f868f")], [Color("a9afb6"), Color("b9bdc1"), Color("9aa2ab")],
 	[Color("b5b6b8"), Color("a6a8ab"), Color("c1c3c5")], [Color("cdd2d8"), Color("bcc4cd"), Color("dadde0")]]
 const OMBRE := Color(0.5, 0.54, 0.78)  ## Les ombres du monde ordinaire (ombrages/encre.gdshaderinc).
@@ -330,7 +330,7 @@ func _rez_de_chaussee() -> void:
 		var z := -10.0 - k * 12.6
 		if absf(z + 42.8) > 6.0 and absf(z + 177.0) > 6.0:
 			_pose("citadine" if k % 3 else "fourgon", 0, 2.6 if k % 2 else -2.6, z, 0.0, Color(0.7, 0.73, 0.77))
-	_pose("agglo", 0, 5.2, 1.0, -0.25).ecris("Ville zéro émotion", "MORNEVILLE")
+	_pose("agglo", 0, 5.2, 1.0, -0.25).ecris("0 habitant. 4 012 jouets à clé", "MORNEVILLE")
 	_pose("interdit", 0, -5.2, -2.0, 0.25).ecris("COULEURS INTERDITES\nEmpilé par NORMA")
 	_pose("direction", 0, 9.0, 8.0, -0.2).ecris("Ou l'ascenseur, au bout de l'avenue", "Étage 1")
 	_pose("danger", 0, 5.4, -98.0, -0.3).ecris("PILIERS INCASSABLES\nVraiment, cette fois")
@@ -377,7 +377,7 @@ func _logements() -> void:
 		_pose("bancgris", 2, -26.0 + k * 17.0, -146.5, PI)
 	bombes.pose(Vector3(16, HAUT * 2, -146.5), true)
 	_pose("interdit", 2, -8.0, -139.0, PI + 0.2).ecris("PARC À REGARDER\nPas trop longtemps")
-	_pose("agglo", 2, 5.2, -86.0, 0.2).ecris("Un voisin = un bonjour maximum", "LOGEMENTS")
+	_pose("agglo", 2, 5.2, -86.0, 0.2).ecris("Appartements témoins, sans témoin", "LOGEMENTS")
 	_pose("direction", 2, -5.2, -84.0, 0.4).ecris("Ascenseur seulement : l'escalier plaisait", "Étage 3")
 
 
@@ -746,6 +746,13 @@ func commence(niveau_depart := 35) -> void:
 		heros.equipe(Puissance.Arme.POINGS)  # Une camionnette sur l'épaule cacherait les tours.
 	if niveau_depart >= Puissance.deblocage(Puissance.Arme.ROULEAU):
 		heros.equipe(Puissance.Arme.ROULEAU)
+	get_tree().create_timer(6.0, false).timeout.connect(_rassure)
+
+
+## On casse une ville, jamais des gens : autant le dire d'entrée.
+func _rassure() -> void:
+	if en_jeu:
+		message.emit("Personne n'habite ici : que des jouets mécaniques. Tu peux tout casser.")
 
 
 ## Tant de blocs tombent d'un coup qu'il passerait dieu en deux piliers : ici, l'expérience compte moins.
