@@ -17,6 +17,8 @@ func _ready() -> void:
 	interface.glisser.connect(func() -> void: monde.commence_planche())
 	interface.bataille.connect(func() -> void: monde.commence_armee())
 	interface.visiter.connect(_visite)
+	interface.mission.connect(func() -> void: monde.commence_mission())
+	interface.rejouer.connect(_rejoue)
 	interface.recommencer.connect(_recommencer)
 	interface.mesurer.connect(_mesurer)
 	interface.branche(monde)
@@ -61,7 +63,7 @@ func _mesurer() -> void:
 	move_child(banc, interface.get_index())
 
 
-func _recommencer() -> void:
+func _recommencer(menu := true) -> void:
 	if banc:
 		banc.queue_free()
 		banc = null
@@ -70,7 +72,13 @@ func _recommencer() -> void:
 	await monde.tree_exited
 	_nouveau_monde()
 	interface.branche(monde)
-	interface.montre_menu()
+	if menu:
+		interface.montre_menu()
+
+
+func _rejoue(quoi: int) -> void:
+	await _recommencer(false)
+	interface.demarre(quoi)
 
 
 func _notification(quoi: int) -> void:

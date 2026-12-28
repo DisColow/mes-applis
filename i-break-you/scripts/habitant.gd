@@ -4,7 +4,9 @@ extends Node3D
 
 const PORTEE := 18.0
 const BONJOUR := ["Bonjour mon grand !", "Mets donc un pantalon.", "Tu as mangé, au moins ?", "Vas-y, casse, je regarde."]
-const CASSE := ["Ma véranda !", "Il est assuré, lui ?", "Oh, la belle bleue !", "C'était porteur, ça.", "J'ai rien vu, continue !"]
+const FACHES := ["C'est toi qui casses les maisons ?", "On t'a vu, tu sais.", "Tu vas me réparer ça, oui ?", "Ma sœur dort dehors, bravo."]
+const CHEZ_NOUS := ["Pas chez nous !", "Ma véranda !", "On habite là, nous !", "Le drapeau, tu l'as vu, le drapeau ?", "Je vais le dire à Josette !"]
+const CASSE := ["Bien fait pour eux !", "Il est assuré, lui ?", "Oh, la belle bleue !", "C'était porteur, ça.", "J'ai rien vu, continue !"]
 const MARCHANDE := ["Approche, approche !", "J'ai des palmes à ta pointure.", "Des sous, mon grand ?"]
 const TOUCHE := ["On ne tape pas les mamies !", "Même pas mal !", "J'ai connu pire en 58.", "Attention à mes poireaux !"]
 
@@ -19,7 +21,7 @@ var _bulle_t := 0.0
 var _pas := 0.0
 var _joie := 0.0
 var _vu := false
-var _blocs := -1
+var _blocs := [-1, -1]  ## Ce qui reste debout autour : chez NORMA, puis chez les gens.
 var _guet := 0.0
 var _voisins: Array[Batiment] = []
 
@@ -60,6 +62,11 @@ func _exit_tree() -> void:
 		monde.bulles -= 1
 
 
+## Ils changent d'avis sur le héros : ils le lui diront à son prochain passage.
+func change_humeur() -> void:
+	_vu = false
+
+
 ## Un coup la fait balancer, sans plus.
 func bouscule() -> void:
 	touches += 1
@@ -82,14 +89,24 @@ func _process(dt: float) -> void:
 		if not _vu and monde.en_jeu and d.length() < 11.0:
 			_vu = true
 			_joie = 1.4
-			dit((MARCHANDE if marchande else BONJOUR).pick_random())
+			if monde.voisinage.humeur() >= Voisinage.H.FACHES:
+				_joie = 0.0
+				dit(FACHES.pick_random())
+			else:
+				dit((MARCHANDE if marchande else BONJOUR).pick_random())
 	_guet -= dt
 	if _guet <= 0.0:
 		_guet = 0.4
-		var n := 0
+		var n := [0, 0]
+		var lui := false
 		for b in _voisins:
-			n += b.restants
-		if _blocs >= 0 and n < _blocs - 3:
+			n[b.camp] += b.restants
+			lui = lui or (b.camp == Casse.Camp.VILLAGE and b.par_heros)
+		if _blocs[1] >= 0 and n[1] < _blocs[1] - 3 and lui:  # On n'applaudit pas chez soi.
+			_joie = 0.0
+			culbuto.pousse(3.0)
+			dit(CHEZ_NOUS.pick_random())
+		elif _blocs[0] >= 0 and n[0] < _blocs[0] - 3:
 			if _joie <= 0.0:
 				dit(CASSE.pick_random())
 			_joie = 1.6

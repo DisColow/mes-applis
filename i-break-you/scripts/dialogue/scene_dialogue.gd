@@ -6,7 +6,7 @@ extends Control
 signal finie
 
 const VITESSE := 42.0  ## Lettres par seconde.
-const COULEURS := {"ibrek": Color(0.25, 0.6, 1.0), "odile": Color(1.0, 0.66, 0.16), "plinthe": Color(0.66, 0.68, 0.74)}
+const COULEURS := {"ibrek": Color(0.25, 0.6, 1.0), "odile": Color(1.0, 0.66, 0.16), "plinthe": Color(0.66, 0.68, 0.74), "josette": Color(0.95, 0.5, 0.72)}
 
 var interface: Interface  ## Prête ses boutons et ses polices.
 var _file: Array = []
@@ -81,9 +81,13 @@ func _place(qui: String) -> Vector2:
 	return Vector2(size.x * (0.5 + _cote(qui) * 0.255), size.y - (456 if qui == _qui else 432))
 
 
+static func portrait(qui: String) -> Portrait:
+	return {"ibrek": PortraitHeros, "odile": PortraitOdile, "plinthe": PortraitPlinthe, "josette": PortraitJosette}[qui].new()
+
+
 func _acteur(qui: String) -> Portrait:
 	if not _acteurs.has(qui):
-		var p: Portrait = {"ibrek": PortraitHeros, "odile": PortraitOdile, "plinthe": PortraitPlinthe}[qui].new()
+		var p: Portrait = portrait(qui)
 		p.regard = -0.5 * _cote(qui)
 		p.position = _place(qui) + Vector2(_cote(qui) * size.x * 0.5, 0)
 		_plateau.add_child(p)

@@ -2,6 +2,11 @@ extends Node
 ## Essais du jeu, lancés avec :  godot --path . -- <mode>
 ##   logique   vérifie la solidité des bâtiments, l'effondrement et la progression ;
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
+##   casse     vérifie le compteur de casse : camps, matières, pans qui tombent, qui a tapé ;
+##   voisins   vérifie ce que coûte la casse chez les habitants, et comment se faire pardonner ;
+##   captures-voisins  refait leurs images ;
+##   mission   un robot joue la première mission jusqu'à la facture, puis la rejoue ;
+##   captures-mission  refait ses images, de Josette à la facture ;
 ##   combat    vérifie les abris et les grosses attaques ;
 ##   captures-combat  refait leurs images ;
 ##   zones     compare les zones dessinées au sol à ce qui est vraiment touché ;
@@ -20,6 +25,7 @@ extends Node
 ##   captures-arbres  refait leurs images, et compte les triangles de la forêt ;
 ##   acrobaties  vérifie le double saut, le vol plané, le plongeon et la tête dure ;
 ##   butin     vérifie l'endurance, les pièces et les burgers ; captures-butin refait leurs images ;
+##   livraisons  un robot livre les œufs, la pièce montée et le cadeau, trop vite puis en douceur ; captures-livraisons refait leurs images ;
 ##   magasin   vérifie les étals, chaque achat et les effets ; captures-magasin refait leurs images ;
 ##   arbre     vérifie l'arbre de compétences : points, prix, ordre, panneau ; captures-arbre refait ses images ;
 ##   captures-acrobaties  refait leurs images ;
@@ -82,6 +88,9 @@ func _ready() -> void:
 	match mode:
 		"logique": await logique()
 		"machine": await machine()
+		"casse": await casse()
+		"mission": await mission()
+		"captures-mission": await captures_mission()
 		"captures-machine": await captures_machine()
 		"captures-tamanorme": await captures_tamanorme()
 		"captures": await captures()
@@ -129,11 +138,15 @@ func _ready() -> void:
 		"butin": await butin()
 		"captures-butin": await captures_butin()
 		"magasin": await magasin()
+		"livraisons": await livraisons()
+		"captures-livraisons": await captures_livraisons()
 		"captures-magasin": await captures_magasin()
 		"ville": await ville()
 		"ville-partie": await ville_partie()
 		"ville-chute": await ville_chute()
 		"captures-ville": await captures_ville()
+		"voisins": await voisins()
+		"captures-voisins": await captures_voisins()
 		"captures-arbre": await captures_arbre()
 		"captures-turbo": await captures_turbo()
 		"mesure-vol": await mesure_vol()
@@ -299,6 +312,274 @@ func logique() -> void:
 		m.frappe_zone(a.position + Vector3(0, 3, 3), 16.0, 500.0, Vector3.FORWARD * 10)
 		await images(4)
 	verifie(m.fini, "la partie est gagnée quand les trois tours de NORMA sont tombées")
+
+
+## Le compteur de casse : rien ne doit lui échapper, et chacun ses dégâts.
+func casse() -> void:
+	var m := monde()
+	m.en_jeu = true
+	m.machine.set_physics_process(false)
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	for k in m.batiments.size():
+		if (m.batiments[k].camp == Casse.Camp.VILLAGE) != (k < 14):
+			verifie(false, "camp du bâtiment %d" % k)
+	var perdus := {}
+	var ruines: Array[Batiment] = []
+	m.casse.bloc_perdu.connect(func(b: Batiment, n: int) -> void: perdus[b] = int(perdus.get(b, 0)) + n)
+	m.casse.batiment_ruine.connect(func(b: Batiment) -> void: ruines.append(b))
+	var maison := m.batiments[0]
+	var tour := m.batiments[20]
+	for b: Batiment in [maison, tour]:  # Tout le rez-de-chaussée : le reste tombe par pans.
+		for i in b.total:
+			if b.cases[i].y == 0:
+				b._retire(i)
+	await images(10)
+	verifie(maison.restants == 0 and perdus.get(maison, 0) == maison.total, "maison rasée : tous ses blocs comptés, pans compris (%d/%d)" % [perdus.get(maison, 0), maison.total])
+	verifie(m.casse.combien_de("bois", Casse.Camp.VILLAGE) == maison.total and m.casse.combien_de("bois", Casse.Camp.NORMA) == 0, "le bois du hameau est au village")
+	verifie(m.casse.combien_de("beton", Casse.Camp.NORMA) >= tour.total * 0.8 and m.casse.combien_de("beton", Casse.Camp.VILLAGE) == 0, "le béton de la ville est à NORMA")
+	verifie(m.casse.combien_de("vitre", Casse.Camp.VILLAGE) == maison._vitres.size(), "les vitres sont comptées")
+	verifie(ruines.count(maison) == 1 and ruines.count(tour) == 1, "chaque ruine s'annonce une seule fois")
+	var autre := m.batiments[1]
+	autre.par_heros = false
+	var avant := m.casse.combien_de("bois", Casse.Camp.VILLAGE)
+	for i in 5:
+		autre._retire(i)
+	await images(4)
+	verifie(perdus.get(autre, 0) >= 5 and m.casse.combien_de("bois", Casse.Camp.VILLAGE) == avant, "ce que NORMA casse n'est pas compté au héros")
+	var caisses := m.objets.filter(func(o: Objet) -> bool: return o.quoi == "caisse")
+	caisses[0].encaisse(99.0, Vector3.UP, m)
+	caisses[1].use(999.0, Vector3.UP, m)
+	verifie(m.casse.combien_de("caisse", Casse.Camp.NORMA) == 1, "une caisse cassée par le héros, l'autre par un tir")
+	var voiture: Objet = m.objets.filter(func(o: Objet) -> bool: return o.vehicule and o.position.z > Monde.VILLE_Z)[0]
+	voiture.encaisse(99.0, Vector3.UP, m)
+	verifie(m.casse.combien_de(voiture.quoi, Casse.Camp.VILLAGE) == 1, "une voiture du village")
+	m.ajoute_ennemi(Vector3(0, 1, 0), Ennemi.Type.ROQUETTE)
+	m.ennemis[-1].encaisse(99.0, Vector3.UP * 5.0)
+	verifie(m.casse.combien_de("roquettiste", Casse.Camp.NORMA) == 1, "un employé renvoyé")
+	await _essai_ardoise()
+
+
+## Lit le dialogue ouvert en entier. choix : le bouton pris à chaque question.
+func _lis(choix := 0) -> void:
+	var d := _scene_ouverte()
+	while is_instance_valid(d) and not d._fin:
+		if d._choix:
+			await images(30)
+			if is_instance_valid(d) and d._choix:
+				d._choix.get_child(choix).pressed.emit()
+		else:
+			d.avance()
+		await images(10)
+
+
+## Un pas du robot de la mission : il suit la flèche et tape.
+func _robot_mission(i: int) -> void:
+	var m := monde()
+	var h := m.heros
+	h.bouton_frappe = false
+	if h.carrure.points > 0:
+		h.carrure.ajoute(h.carrure.points % 3)
+		h.sculpte()
+	if m.cible == null or not is_instance_valid(m.cible):
+		h.entree = Vector2.ZERO
+		return
+	if m.mission.etape == Mission.E.BOSS:
+		_robot_machine(i)
+		return
+	var but := m.cible.global_position
+	if m.cible is Batiment:
+		but = _bloc_bas(m.cible, h.position)
+	var v := but - h.position
+	v.y = 0
+	m.camera.lacet = 0.0
+	var u := v.normalized()
+	if (i / 90) % 5 == 4:  # Il contourne ce qui le bloque.
+		u = u.rotated(Vector3.UP, 0.9)
+	h.entree = Vector2(u.x, u.z)
+	if m.mission.etape != Mission.E.RETOUR:
+		h.bouton_frappe = i % 26 < 5 or i % 260 < 50
+
+
+func _joue_mission(choix: int) -> Dictionary:
+	var m := monde()
+	var r := {"etapes": {}, "scenes": 0, "i": 0}
+	var derniere := -1
+	var arrivee := 0.0
+	while m.mission and m.mission.etape != Mission.E.FIN and r.i < 60 * 900:
+		if _scene_ouverte():
+			r.scenes += 1
+			m.heros.bouton_frappe = false
+			m.heros.entree = Vector2.ZERO
+			await _lis(choix)
+			await images(40)
+			continue
+		if m.mission.etape != derniere:
+			if derniere >= 0:
+				r.etapes[Mission.E.keys()[derniere]] = roundi(m.temps - arrivee)
+			arrivee = m.temps
+			derniere = m.mission.etape
+		r.i += 1
+		_robot_mission(r.i)
+		await get_tree().physics_frame
+	m.heros.bouton_frappe = false
+	m.heros.entree = Vector2.ZERO
+	return r
+
+
+func mission() -> void:
+	verifie(Facture.euros(1234567) == "1 234 567 €" and Facture.euros(-900) == "- 900 €" and Facture.euros(1000) == "1 000 €", "les sommes se lisent bien")
+	Jeu.factures.clear()
+	Jeu.scenes_vues.clear()
+	var ecran: Interface = principal.interface
+	ecran._lance(-3)
+	await images(60)
+	var m := monde()
+	verifie(m.mission != null and _scene_ouverte() != null and m.heros.fige, "la mission s'ouvre sur l'intro")
+	verifie(m.mission.baraques.size() == 4 and m.mission.agences.size() == 2, "quatre baraques et deux agences à raser (%d, %d)" % [m.mission.baraques.size(), m.mission.agences.size()])
+	verifie((m.mission.baraques + m.mission.agences).all(func(b: Batiment) -> bool: return b.camp == Casse.Camp.NORMA), "aucune maison du village dans les objectifs")
+	verifie(m.machine.encaisse(m.machine.position, 9.0, 99.0, Vector3.UP) == 0 and not m.machine.visible, "le Tamanorme n'est pas encore là")
+	var depart := m.heros.position
+	m.heros.position = m.livraisons.sol(Livraisons.COMPTOIR)
+	verifie(not m.livraisons.proche(), "pas de livraison tant que Chouquette n'est pas rentrée")
+	m.heros.position = depart
+	for passage in 3:
+		seed(40 + passage)
+		var r := await _joue_mission(passage)
+		m = monde()
+		print("  passage %d : %.0f s de jeu, niveau %d, %d dialogues, siestes %d, étapes %s" % [passage + 1, m.temps, m.niveau, r.scenes, m.siestes, r.etapes])
+		verifie(m.mission != null and m.mission.etape == Mission.E.FIN, "passage %d : la mission va au bout" % (passage + 1))
+		verifie(m.machine.vaincue and m.chats_sauves >= 1, "le Tamanorme est démonté et Chouquette rentrée")
+		if m.mission == null or m.mission.etape != Mission.E.FIN:
+			return
+		await images(20)
+		verifie(_scene_ouverte() != null, "Josette remercie")
+		await _lis()
+		await images(60)
+		var p := ecran._popup as FeuilleFacture
+		verifie(p != null and get_tree().paused, "la facture arrive, le jeu attend")
+		if p == null:
+			return
+		var f := p.facture
+		var somme := 0
+		for l in f.lignes:
+			somme += int(l.total)
+		for l in f.lignes:
+			print("    %-40s %4d x %6d = %8d" % [l.nom, l.combien, l.prix, l.total])
+		print("    village -%d, total %d, record %d, %s" % [f.ardoise, f.total, f.record, f.rang()])
+		verifie(somme == f.degats and f.total == maxi(0, f.degats - f.ardoise), "les lignes font le total")
+		if passage == 0:
+			verifie(f.nouveau and f.record == 0 and Jeu.factures[Mission.NOM] == f.total, "premier record enregistré")
+			await images(400)
+		else:
+			await images(60)
+			var e := InputEventMouseButton.new()
+			e.pressed = true
+			p._gui_input(e)
+		await images(40)
+		verifie(p.finie and p._tampon.visible and p._somme.text == Facture.euros(f.total), "le tampon tombe et le bon total est affiché")
+		verifie(not (p._bas.get_child(0) as Button).disabled, "les boutons marchent")
+		if passage < 2:
+			Jeu.factures[Mission.NOM] = 1 if passage == 0 else 99999999
+			(p._bas.get_child(1) as Button).pressed.emit()
+			await images(60)
+			verifie(monde() != m and monde().mission != null and _scene_ouverte() != null, "on peut la rejouer tout de suite")
+		else:
+			verifie(not f.nouveau and f.record == 99999999, "un record plus haut reste à battre")
+			(p._bas.get_child(0) as Button).pressed.emit()
+			await images(30)
+			verifie(m.mission == null and not get_tree().paused and m.en_jeu and m.cible == m._antennes[0], "ou continuer librement, vers l'antenne")
+
+
+## Les dégâts chez les gens : comptés à part, au double, et retirés.
+func _essai_ardoise() -> void:
+	var m := monde()
+	var avant := Facture.new(m, "essai")
+	for k in 10:
+		m.batiments[2]._retire(k)
+	await images(4)
+	var f := Facture.new(m, "essai")
+	verifie(avant.total - f.total >= 10 * int(Facture.PRIX.bois[1]) and avant.total - f.total == f.ardoise - avant.ardoise and f.degats == avant.degats, "casser chez les gens fait baisser le total (%d)" % f.total)
+	Jeu.factures.erase("essai")
+
+
+func captures_mission() -> void:
+	RenderingServer.render_loop_enabled = false
+	var ecran: Interface = principal.interface
+	await images(60)
+	await photo("menu")
+	ecran._lance(-3)
+	await images(150)
+	await photo("mission-josette")
+	var m := monde()
+	await _lis()
+	await images(60)
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.heros.vie = 100.0
+	m.mission._passe(Mission.E.BARAQUES)
+	await images(110)
+	await photo("mission-radio")
+	for b in m.mission.baraques:
+		b.detruit = true
+	await images(20)
+	await _lis()
+	await images(130)
+	m.camera.tangage = 0.1
+	await images(20)
+	await photo("mission-renforts")
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.mission._joue("mission_fourriere", func() -> void: m.mission._passe(Mission.E.FOURRIERE))
+	await images(20)
+	await _lis()
+	m.heros.position = au_sol(4, -60)
+	m.heros.tourne_vers(Vector3(1, 0, -0.6))
+	m.camera.lacet = -1.0
+	m.camera.tangage = -0.05
+	await images(80)
+	m.camera.tangage = 0.02
+	await images(10)
+	await photo("mission-fourriere")
+	m.mission._chat_tombe()
+	await images(80)
+	m.camera.lacet = 0.4
+	await images(50)
+	await photo("mission-livraison")
+	await images(100)
+	await _lis()
+	await images(60)
+	await photo("mission-boss")
+	for p in m.machine.parties.duplicate():
+		m.machine._detache(p, Vector3.UP * 4.0)
+	m.machine._sort_noyau()
+	m.machine._envole(Vector3.FORWARD * 9.0)
+	await images(130)
+	await _lis()
+	m.heros.position = au_sol(0, -34)
+	m.camera.lacet = 0.3
+	m.heros.entree = Vector2(0.1, 1)
+	await images(50)
+	await photo("mission-retour")
+	m.heros.entree = Vector2.ZERO
+	for k in 260:
+		m.casse.compte("bois", Casse.Camp.NORMA, 1, Vector3.ZERO)
+	m.casse.compte("vitre", Casse.Camp.NORMA, 17, Vector3.ZERO)
+	m.casse.compte("employe", Casse.Camp.NORMA, 18, Vector3.ZERO)
+	m.casse.compte("caisse", Casse.Camp.NORMA, 9, Vector3.ZERO)
+	m.casse.compte("brique", Casse.Camp.NORMA, 44, Vector3.ZERO)
+	m.casse.compte("barriere", Casse.Camp.NORMA, 2, Vector3.ZERO)
+	m.casse.compte("explosif", Casse.Camp.NORMA, 2, Vector3.ZERO)
+	m.casse.compte("cloture", Casse.Camp.VILLAGE, 5, Vector3.ZERO)
+	Jeu.factures[Mission.NOM] = 61200
+	m.heros.position = au_sol(-7.5, -20.6)
+	await images(20)
+	await _lis()
+	await images(100)
+	await photo("facture-en-cours")
+	await images(400)
+	await photo("facture")
+	RenderingServer.render_loop_enabled = true
 
 
 func photo(nom: String) -> void:
@@ -2266,6 +2547,181 @@ func magasin() -> void:
 	verifie(m.butin.au_sol[0].size() == 15, "un cadeau déjà acheté devient des pièces")
 
 
+## Casser chez les gens : réparations, colère, prix. Et tout ce qui ne doit pas être reproché au héros.
+func voisins() -> void:
+	var m := monde()
+	var h := m.heros
+	var v := m.voisinage
+	var ui: Interface = principal.interface
+	ui._menu.visible = false
+	ui._hud.visible = true
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	h.fige = false
+	m.camera.menu = false
+	m.en_jeu = true
+	verifie(v._drapeaux.size() == 14, "un drapeau sur chaque maison habitée")
+	for x in m.magasins:
+		for b in m.batiments:
+			if b.nom.contains("baraque") and b.position.distance_to(x.position) < 8.0:
+				verifie(false, "une baraque gêne %s" % x.enseigne)
+	# Chez NORMA : de l'expérience, et personne ne râle.
+	m.pieces = 100
+	var baraque: Batiment = m.batiments.filter(func(b: Batiment) -> bool: return b.nom.contains("baraque"))[0]
+	m.frappe_zone(baraque.position + Vector3.UP, 6.0, 999.0, Vector3.LEFT * 4)
+	await images(10)
+	verifie(baraque.detruit and v.colere == 0.0 and m.pieces >= 100 and m.xp > 0, "une baraque de NORMA : que du bonheur")
+	# Les ennemis cassent une maison : pas sa faute, même quand elle finit de tomber plus tard.
+	var maison := m.batiments[0]
+	m.frappe_zone(maison.position + Vector3.UP, 6.0, 999.0, Vector3.LEFT * 4, false)
+	await images(200)
+	verifie(maison.detruit and v.colere == 0.0 and v.ardoise == 0 and v.payees == 0, "maison rasée par NORMA : rien ne lui est reproché")
+	var c := Objet.cree("explosif")
+	c.position = m.batiments[2].position + Vector3(5.0, 0, 0)
+	m.add_child(c)
+	m.objets.append(c)
+	c.use(999.0, Vector3.ZERO, m)
+	await images(150)
+	verifie(m.batiments[2].restants < m.batiments[2].total and v.colere == 0.0, "caisse allumée par un tir ennemi : pas sa faute non plus")
+	h.position = au_sol(9.2, -31)
+	h.bouton_frappe = true
+	await images(20)
+	verifie(v.alerte > 0.9, "il lève sa masse devant une maison habitée : le drapeau prévient")
+	h.bouton_frappe = false
+	h.charge = 0.0
+	h.position = au_sol(0, 8)
+	await images(40)
+	verifie(v.alerte == 0.0, "loin des maisons, plus d'alerte")
+	# Le héros rase une maison : 15 pièces, de la colère, aucune expérience.
+	m.butin.au_sol = [[], []]
+	h.position = au_sol(0, 8)
+	m.pieces = 100
+	maison = m.batiments[3]
+	m.frappe_zone(maison.position + Vector3.UP * 2, 9.0, 999.0, Vector3.LEFT * 4)
+	await images(200)
+	verifie(maison.restants == 0 and m.pieces == 85, "une maison du hameau rasée : 15 pièces de réparations (reste %d)" % m.pieces)
+	verifie(absf(v.colere - Voisinage.PAR_MAISON) < 0.5 and v.humeur() == Voisinage.H.AGACES, "les habitants sont agacés (%.1f)" % v.colere)
+	verifie(range(maison.total).all(func(i: int) -> bool: return maison.gain(i) == 0) and baraque.gain(0) > 0, "et casser chez les gens n'apprend rien")
+	verifie(Magasin.article(m, 0, 0).prix == 38, "la casserole passe de 30 à %d pièces" % Magasin.article(m, 0, 0).prix)
+	# Fauchée ou emportée par un pan : le compte est le même.
+	maison = m.batiments[5]
+	m.fauche_zone(maison.position + Vector3(-5.5, 0.8, 0), Vector3.RIGHT, 9.0, 1.25, 999.0, 999, 1, Vector3.ZERO)
+	await images(500)
+	verifie(absf(v.colere - Voisinage.PAR_MAISON * (1.0 + 1.0 - float(maison.restants) / maison.total)) < 0.6, "fauchée, elle compte pareil (%.1f)" % v.colere)
+	# Le chaton d'abord.
+	var avant := v.colere
+	maison = m.batiments[4]
+	var n := 0
+	for i in range(maison.total - 1, -1, -1):
+		if maison.vivants[i] and n < int(maison.total * 0.17):
+			maison._retire(i)
+			n += 1
+	await images(5)
+	verifie(v.colere <= avant, "un bout de toit cassé pour un chaton est pardonné")
+	await images(700)
+	verifie(m.chats_sauves == 1 and absf(v.colere - (avant - Voisinage.CALME_CHAT)) < 0.6, "et le chaton sauvé les calme (%.1f, puis %.1f ; %d/%d blocs, %d sauvé)" % [avant, v.colere, maison.restants, maison.total, m.chats_sauves])
+	# Plus un sou : l'ardoise, remboursée par les pièces suivantes.
+	m.pieces = 10
+	maison = m.batiments[7]
+	m.frappe_zone(maison.position + Vector3.UP * 3, 12.0, 999.0, Vector3.LEFT * 4)
+	await images(200)
+	verifie(m.pieces == 0 and v.ardoise >= 28 and v.ardoise <= 31, "une maison en brique coûte 40 : il en doit encore %d" % v.ardoise)
+	v.recoit(20)
+	verifie(m.pieces == 0 and v.ardoise <= 11, "les pièces ramassées remboursent d'abord")
+	v.recoit(20)
+	verifie(v.ardoise == 0 and m.pieces > 8, "puis elles sont de nouveau à lui (%d)" % m.pieces)
+	# Tout le village : furieux, prix doublés, et ça ne dépasse pas.
+	for k in [6, 8, 9, 10, 11]:
+		m.frappe_zone(m.batiments[k].position + Vector3.UP * 3, 12.0, 999.0, Vector3.LEFT * 4)
+		await images(30)
+	await images(100)
+	verifie(v.colere == 100.0 and v.humeur() == Voisinage.H.FURIEUX and Magasin.article(m, 0, 0).prix == 60, "furieux : tout coûte le double")
+	verifie(ui._humeur_vue > 0.9, "et leur tête s'affiche sous la bourse")
+	for r in 3:
+		ui._popup_magasin(r, Magasin.FACHEES[3][0])
+		await images(3)
+		verifie(get_viewport().get_visible_rect().encloses(ui._popup.get_child(0).get_child(0).get_global_rect()), "rayon %s : tout tient" % Magasin.RAYONS[r])
+	ui._reprend()
+	# Se faire pardonner.
+	m.pieces = 40
+	verifie(Magasin.achete(m, 2, Magasin.E.GALETTES) and m.pieces == 0 and v.colere == 75.0, "des galettes pour tous : ils se calment")
+	for k in 25:
+		m.ajoute_ennemi(Vector3(0, 1, -30), 0)
+		m.ennemis[-1].encaisse(999.0, Vector3.UP * 5.0)
+	verifie(v.colere == 0.0 and v.humeur() == Voisinage.H.CONTENTS, "vingt-cinq soldats renvoyés : tout est pardonné")
+	m.pieces = 100
+	verifie(Magasin.article(m, 0, 0).prix == 30 and not Magasin.achete(m, 2, Magasin.E.GALETTES), "les prix sont revenus, les galettes attendront")
+	ui._sur_victoire()
+	await images(30)
+	verifie(get_viewport().get_visible_rect().encloses(ui._popup.get_child(0).get_child(0).get_global_rect()), "le bilan de fin tient dans l'écran")
+
+
+func captures_voisins() -> void:
+	var m := monde()
+	var h := m.heros
+	var ui: Interface = principal.interface
+	ui._menu.visible = false
+	ui._hud.visible = true
+	ui._touches = true
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.active = false
+	m.en_jeu = true
+	h.fige = false
+	m.camera.menu = false
+	m._magasin_dit = true
+	place(0, 6, Vector3.FORWARD, 9)
+	h.carrure.points = 0
+	for i in 50:
+		m.machine.active = false
+		m.visee.lache()
+		m.camera.lacet = -0.25
+		await images(1)
+	await photo("voisins-drapeaux")
+	place(9.2, -31, Vector3.RIGHT, 12)
+	h.carrure.points = 0
+	for o: Objet in m.objets.duplicate():
+		if o.position.distance_to(m.batiments[3].position) < 10.0:
+			m.objets.erase(o)
+			o.queue_free()
+	for i in 160:
+		m.machine.active = false
+		m.visee.lache()
+		m.camera.lacet = -PI / 2 + 0.75
+		h.bouton_frappe = i > 100
+		await images(1)
+	await photo("voisins-alerte")
+	h.charge = 0.0
+	h.bouton_frappe = false
+	m.voisinage.colere = 0.0
+	m.pieces = 12
+	place(6.5, -33, Vector3.RIGHT, 12)
+	h.carrure.points = 0
+	for i in 88:
+		m.machine.active = false
+		m.visee.lache()
+		m.camera.lacet = -PI / 2 + 0.75
+		if i == 20:
+			m.voisinage.calme(-45.0)
+		if i == 28:
+			m.frappe_zone(m.batiments[3].position + Vector3(-3.5, 1.5, 0), 3.4, 999.0, Vector3.RIGHT * 6)
+		await images(1)
+	await photo("voisins-reparations")
+	var x := m.magasins[0]
+	var devant := x.position + x.basis * Vector3(-0.4, 0, -3.8)
+	place(devant.x, devant.z, Vector3.LEFT, 14)
+	h.carrure.points = 0
+	m.pieces = 214
+	await images(20)
+	ui._popup_magasin(2, Magasin.FACHEES[2][1])
+	await images(25)
+	await photo("voisins-magasin")
+
+
 func captures_magasin() -> void:
 	var m := monde()
 	var h := m.heros
@@ -2894,7 +3350,7 @@ func parcours() -> void:
 				mieux = d
 				cible = o.position
 		for b in m.batiments:
-			if b.detruit:
+			if b.detruit or b.camp == Casse.Camp.VILLAGE:  # Un gentil robot : il ne casse que chez NORMA.
 				continue
 			var d: float = b.position.distance_to(h.position) + float(Batiment.PV[b.mats[0]]) * 6.0 / Puissance.degats(m.niveau) + (400.0 if b.mats[0] == 3 and m.niveau < 45 else 0.0)
 			if d < mieux:
@@ -2949,6 +3405,7 @@ func parcours() -> void:
 	print("pouvoirs lancés : %d, sol creusé : %d points" % [lances, m.sol.creuse_total])
 	verifie(lances >= 5, "les pouvoirs reviennent assez souvent")
 	print("siestes forcées : %d" % siestes)
+	print("voisinage : colère %.0f, %d pièces de réparations" % [m.voisinage.colere, m.voisinage.payees + m.voisinage.ardoise])
 	print("fin à %.0f s, niveau %d, %d blocs, %d envolés, chatons %d/%d" % [m.temps, m.niveau, m.blocs_casses, m.ennemis_envoles, m.chats_sauves, m.chats_total])
 	verifie(m.fini, "le robot finit la partie")
 
@@ -4261,7 +4718,7 @@ func figurines() -> void:
 	m._renfort = 999.0
 	for e: Ennemi in m.ennemis.duplicate():
 		m.retire_ennemi(e)
-	verifie(m.habitants.size() == 5, "trois mamies au village, et deux marchandes")
+	verifie(m.habitants.size() == 7, "trois mamies au village, deux marchandes, et deux qui attendent un colis")
 	var mamie := m.habitants[0]
 	await place(mamie.position.x - 5.0, mamie.position.z, Vector3.RIGHT, 5)
 	await images(30)
@@ -4301,7 +4758,7 @@ func figurines() -> void:
 	Jeu.reglages.figurines = true
 	m.regle_figurines()
 	await images(3)
-	verifie(m.ennemis[-1]._figurine and m.habitants.size() == 5, "et remet les figurines")
+	verifie(m.ennemis[-1]._figurine and m.habitants.size() == 7, "et remet les figurines")
 	for loin: bool in [false, true]:
 		var n := Armee.maillage(true, loin).surface_get_array_len(0) / 3
 		verifie(n <= (95 if loin else 130), "un soldat de l'armée tient en %d triangles%s" % [n, " de loin" if loin else ""])
@@ -4728,7 +5185,7 @@ func captures_ville() -> void:
 		await images(1)
 	for k in 5:
 		await images(32)
-		await photo("/tmp/vues/chute%d" % k)
+		await photo("ville-chute" if k == 3 else "/tmp/vues/chute%d" % k)
 		await _compte_image("la chute %d" % k)
 	_met(Vector3(0, 0.1, 8), Vector3.FORWARD)
 	for k: int in [0, 1, 2]:
@@ -4748,3 +5205,202 @@ func captures_ville() -> void:
 	await photo("ville-fin")
 	await images(200)
 	await photo("ville-victoire")
+	ui.montre_facture(Facture.new(v, "ville"), [])
+	await images(400)
+	await photo("ville-facture")
+
+
+# --- Livraisons fragiles ---------------------------------------------------------
+
+func _prepare_livraisons() -> void:
+	var m := monde()
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.active = false
+	m.en_jeu = true
+	m.camera.menu = false
+	m.niveau = 12
+	m.heros.change_niveau(12)
+	m.heros.carrure.points = 0
+	m.heros.competences.points = 0
+	m.heros.fige = false
+	m._magasin_dit = true
+	principal.interface._menu.visible = false
+	principal.interface._hud.visible = true
+	principal.interface._touches = true
+
+
+## Conduit une livraison jusqu'au bout. Un pilote doux donne du gaz par petits coups et freine tôt.
+func _livraison(k: int, vmax: float, limite := 60 * 150, jusqua := Callable()) -> Dictionary:
+	var m := monde()
+	var l := m.livraisons
+	var h := m.heros
+	var bilan := []
+	var recoit := func(b: Dictionary) -> void: bilan.append(b)
+	l.finie.connect(recoit)
+	l.demarre(k)
+	var pts := Plaine.spline(Livraisons.CATALOGUE[k].route, false, 1.0)
+	var fin: Vector2 = pts[-1]
+	var pire := 0.0
+	var i := 0
+	for n in limite:
+		if l.active < 0 or (jusqua.is_valid() and jusqua.call()):
+			break
+		var p := Vector2(h.position.x, h.position.z)
+		while i < pts.size() - 1 and pts[i + 1].distance_to(p) <= pts[i].distance_to(p):
+			i += 1
+		var v := Vector2(h.velocity.x, h.velocity.z)
+		var j := mini(i + 3 + int(v.length() * 0.45), pts.size() - 1)
+		var d := (pts[j] - p).normalized()
+		var vise := minf(vmax, sqrt(2.0 * 6.0 * maxf(p.distance_to(fin) - 3.0, 0.5)))
+		var loin := mini(i + 5 + int(v.length() * 1.1), pts.size() - 1)  # Le virage qui vient.
+		if loin > i + 2:
+			var tourne := absf(d.angle_to((pts[loin] - pts[maxi(loin - 3, 0)]).normalized()))
+			vise = minf(vise, lerpf(vmax, minf(vmax, 9.0), clampf(tourne / 1.1, 0.0, 1.0)))
+		var ecart := wrapf(atan2(-d.x, -d.y) - h._cap, -PI, PI)
+		h.entree = h.entree.move_toward(Vector2(clampf(-ecart * 2.2, -1.0, 1.0), 0), 7.0 / 60.0)
+		h.planche.veut_frein = v.length() > vise + 2.5
+		h.planche.veut_gaz = v.length() < vise and absf(ecart) < 1.5
+		pire = maxf(pire, l.force())
+		m.camera._sans_toucher = 5.0
+		await images(1)
+	_leve()
+	var attente := 0
+	while bilan.is_empty() and attente < 420 and not jusqua.is_valid():
+		await images(1)
+		attente += 1
+	l.finie.disconnect(recoit)
+	if bilan.is_empty():
+		return {"fin": -1, "reste": l.reste, "temps": l.temps, "casses": l.casses, "medaille": 0, "pire": pire}
+	bilan[0].pire = pire
+	print("%s à %.0f m/s : %s" % [Livraisons.CATALOGUE[k].nom, vmax, bilan[0]])
+	principal.interface._reprend()
+	return bilan[0]
+
+
+func livraisons() -> void:
+	_prepare_livraisons()
+	var m := monde()
+	var h := m.heros
+	var l := m.livraisons
+	var ui: Interface = principal.interface
+	var records: Dictionary = Jeu.records.duplicate()
+	for k in 3:
+		for q: String in ["PIECES", "MEDAILLE"]:
+			Jeu.records.erase(Livraisons.cle(k, q))
+		verifie(m.plaine._hors_livraisons(Vector2(-500, 0), 3.0), "tracé %d : %.0f m" % [k, Livraisons.longueur(k)])
+	# Le comptoir, le bouton, la fenêtre.
+	h.position = au_sol(112, -38)
+	await images(40)
+	verifie(l.proche() and ui.livraisons._bouton_vu > 0.9, "le bouton LIVRER apparaît devant le comptoir")
+	_doigt(ui.livraisons.boite().get_center(), true)
+	await images(30)
+	verifie(get_tree().paused and ui._popup != null, "il ouvre le choix, jeu en pause")
+	verifie(get_viewport().get_visible_rect().encloses(ui._popup.get_child(0).get_child(0).get_global_rect()), "la fenêtre tient dans l'écran")
+	ui.livraisons.part(0)
+	await get_tree().create_timer(1.0).timeout
+	verifie(l.active == 0 and l.reste == 6 and h.planche.active and not get_tree().paused, "départ sur la planche avec six œufs")
+	await images(60)
+	verifie(l.temps == 0.0 and l.reste == 6, "le chrono attend le départ, et rien ne tombe à l'arrêt")
+	# Une conduite normale ne casse rien ; une brusquerie, si.
+	h.planche.veut_gaz = true
+	await images(70)
+	verifie(l.reste == 6 and l.temps > 0.5, "plein gaz en ligne droite : les œufs tiennent (%.2f)" % l.force())
+	h.planche.veut_gaz = false
+	l._avant = h.avant() * 22.0  # Comme un arbre pris de face.
+	h.velocity = h.avant() * 9.0
+	await images(60)
+	verifie(l.reste < 6 and l.reste > 2, "un choc à pleine vitesse casse des œufs, pas tous (reste %d)" % l.reste)
+	h.monte_descend()
+	await images(5)
+	verifie(l.active < 0 and h._casque.visible, "descendre de la planche abandonne la livraison")
+	for k in 3:
+		var b := await _livraison(k, 15.0)
+		verifie(b.fin == Livraisons.Fin.LIVREE and b.reste * 2 >= int(Livraisons.CATALOGUE[k].unites) and b.casses <= 1, "%s : livré en douceur (reste %d, %.1f s, médaille %d)" % [Livraisons.CATALOGUE[k].nom, b.reste, b.temps, b.medaille])
+	verifie(m.pieces > 0 and Jeu.records.has(Livraisons.cle(0)), "le pourboire est versé et le record gardé (%d pièces)" % m.pieces)
+	verifie(l.pourboire(0, 6, 10.0, 0) > l.pourboire(0, 6, 10.0, 3) and l.pourboire(0, 1, 500.0, 40) == 1, "casser en route coûte, sans jamais rien devoir")
+	verifie(l.medaille(0, 6, 30.0, 0) == 3 and l.medaille(0, 6, 30.0, 1) == 2 and l.medaille(0, 1, 30.0, 0) == 1, "l'or demande tout intact et rien de cassé")
+	# Tout perdre : le bilan propose de recommencer.
+	l.demarre(0)
+	await images(30)
+	var ratee := []
+	l.finie.connect(func(b: Dictionary) -> void: ratee.append(b), CONNECT_ONE_SHOT)
+	for k in 8:
+		l.secoue(Vector3(14, 0, 0))
+		await images(60)
+	await images(120)
+	verifie(ratee.size() == 1 and ratee[0].fin == Livraisons.Fin.RATEE and get_tree().paused, "plus d'œufs : c'est raté, et on peut recommencer")
+	ui._reprend()
+	Jeu.records = records
+	Jeu.enregistre()
+
+
+func captures_livraisons() -> void:
+	_prepare_livraisons()
+	var m := monde()
+	var h := m.heros
+	var l := m.livraisons
+	var ui: Interface = principal.interface
+	RenderingServer.render_loop_enabled = false
+	h.position = au_sol(112.5, -40)
+	h.tourne_vers(Vector3(0.6, 0, 0.8))
+	m.camera._cible = h.position + Vector3.UP * 2
+	for i in 60:
+		m.camera.lacet = atan2(-0.62, -0.78)
+		m.camera.tangage = -0.12
+		await images(1)
+	await photo("livraisons-comptoir")
+	ui.livraisons.ouvre()
+	await images(40)
+	await photo("livraisons-choix")
+	ui._reprend()
+	for k in 3:
+		var stop: Array = [[330, -150], [186, -211], [404, -158]][k]
+		await _livraison(k, 14.0, 60 * 90, func() -> bool: return Vector2(h.position.x, h.position.z).distance_to(Vector2(stop[0], stop[1])) < 9.0)
+		await photo("livraisons-%d" % k)
+	await _livraison(0, 14.0, 60 * 90, func() -> bool: return l.fin_de(0).distance_to(h.position) < 7.5)
+	h.planche.veut_frein = true
+	for i in 75:
+		if l.active < 0:
+			break
+		await images(1)
+	h.planche.veut_frein = false
+	h.velocity = Vector3.ZERO
+	var vers := l.sol(Livraisons.CATALOGUE[0].chez) - h.position
+	for i in 45:
+		m.camera.lacet = atan2(-vers.x, -vers.z) - 0.3
+		m.camera._sans_toucher = 0.0
+		await images(1)
+	await photo("livraisons-arrivee")
+	l.demarre(1)  # Un départ propre, puis une secousse : on voit pencher, puis tomber.
+	await images(170)
+	h.velocity = h.avant() * 14.0
+	l._avant = h.velocity
+	h.planche.veut_gaz = true
+	await images(45)
+	l.secoue(m.camera.global_transform.basis.x * 6.0)
+	await images(18)
+	await photo("livraisons-penche")
+	h.planche.veut_gaz = false
+	await _livraison(2, 14.0, 60 * 90, func() -> bool: return l.fin_de(2).distance_to(h.position) < 7.0)
+	h.planche.veut_frein = true
+	for i in 90:
+		m.camera._sans_toucher = 5.0
+		await images(1)
+		if l.active < 0:
+			break
+	h.planche.veut_frein = false
+	h.velocity = Vector3.ZERO
+	vers = l.sol(Livraisons.CATALOGUE[2].chez) - h.position
+	for i in 162:
+		m.camera.lacet = atan2(-vers.x, -vers.z) + 0.3
+		m.camera._sans_toucher = 0.0
+		await images(1)
+	await photo("livraisons-norma")
+	await images(200)
+	ui._reprend()
+	l.range_tout()
+	ui.livraisons.bilan({"fin": 0, "livraison": 0, "reste": 5, "temps": 52.3, "casses": 1, "pieces": 24, "medaille": 2, "record": true, "ordre": l._ordre})
+	await images(40)
+	await photo("livraisons-bilan")
+

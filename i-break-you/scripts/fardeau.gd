@@ -101,6 +101,7 @@ func _arrache() -> void:
 	if ids.size() < BLOCS_MIN:
 		return
 	b.souche = true
+	b.par_heros = true
 	charge = Morceau.new()
 	charge.monde = h.monde
 	charge.tenu = true

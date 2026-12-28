@@ -28,6 +28,11 @@ var taille := Vector3i.ZERO
 var total := 0
 var restants := 0
 var detruit := false
+var camp := Casse.Camp.NORMA
+var par_heros := true  ## Le dernier coup reçu venait du héros.
+var ruine := false  ## A perdu la moitié de ses blocs.
+var _pertes := {}  ## Ce qui est tombé depuis le dernier compte (voir Casse).
+var _blocs_perdus := 0
 var blocs := {}  ## Vector3i -> indice
 var cases: Array[Vector3i] = []
 var genres := PackedInt32Array()
@@ -249,6 +254,11 @@ func _pose_vitre(i: int, x: int, z: int, p: int, porte := false) -> void:
 	_teintes.append(Color(0.62, 0.3, 0.16) if porte else (Color(1.0, 0.86, 0.4) if allumee else Color(0.55, 0.88, 1.0)))
 
 
+## L'expérience d'un bloc. Casser chez les gens n'apprend rien.
+func gain(i: int) -> int:
+	return 0 if camp == Casse.Camp.VILLAGE else int(XP[mats[i]])
+
+
 ## À appeler une fois les blocs posés et le nœud placé dans la scène.
 func finalise() -> void:
 	total = cases.size()
@@ -343,10 +353,12 @@ func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) ->
 				pv[i] -= degats * (1.0 - 0.5 * d / r)
 				if pv[i] <= 0.0:
 					_retire(i)
-					monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, XP[mats[i]])
+					monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, gain(i))
 				else:
 					var usure := 1.0 - pv[i] / float(PV[mats[i]])
 					_multi[genres[i]].set_instance_color(_place[i], couleurs[i].darkened(usure * 0.5))
+	if touches > 0:
+		par_heros = monde.fautif
 	return touches
 
 
@@ -363,7 +375,7 @@ func _colore(centre: Vector3, rayon: float, impulsion: Vector3) -> int:
 		if vivants[i] and absf(global_position.y + centre_local(i).y - centre.y) < rayon + T * 0.5:
 			_retire(i)
 			n += 1
-			monde.bloc_casse(global_position + centre_local(i), Color.from_hsv(randf(), 0.75, 1.0), impulsion, XP[mats[i]])
+			monde.bloc_casse(global_position + centre_local(i), Color.from_hsv(randf(), 0.75, 1.0), impulsion, gain(i))
 	if n > 0:
 		monde.peint(self, centre)
 	return n
@@ -425,11 +437,12 @@ func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degat
 		for i in cases.size():
 			if vivants[i] and cases[i].y < couches and (cases[i].x if selon_x else cases[i].z) != fond:
 				touches.append(i)
+	par_heros = monde.fautif
 	for i in touches:
 		pv[i] -= degats
 		if pv[i] <= 0.0 or dun_coup:
 			_retire(i)
-			monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, XP[mats[i]])
+			monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, gain(i))
 		else:
 			_multi[genres[i]].set_instance_color(_place[i], couleurs[i].darkened((1.0 - pv[i] / float(PV[mats[i]])) * 0.5))
 	return touches.size()
@@ -507,9 +520,13 @@ func _abat(vers: Vector3) -> void:
 func _retire(i: int) -> void:
 	vivants[i] = 0
 	restants -= 1
+	_blocs_perdus += 1
+	var quoi: String = Casse.MATIERES[mats[i]]
+	_pertes[quoi] = int(_pertes.get(quoi, 0)) + 1
 	var nul := Transform3D(Basis.from_scale(Vector3.ZERO), centre_local(i))
 	_multi[genres[i]].set_instance_transform(_place[i], nul)
 	if _vitre[i] >= 0:
+		_pertes["vitre"] = int(_pertes.get("vitre", 0)) + 1
 		_multi[Genre.VITRE].set_instance_transform(_vitre[i], nul)
 	PhysicsServer3D.body_set_shape_disabled(_corps, i, true)
 	if not _a_verifier:
@@ -564,6 +581,7 @@ func mine(vide: Callable) -> void:
 			var p := global_position + centre_local(i)
 			if vide.call(p.x, p.z):
 				_sans_sol[i] = true
+				par_heros = monde.fautif
 				if not _a_verifier:
 					_a_verifier = true
 					verifie.call_deferred()
@@ -601,3 +619,9 @@ func verifie() -> void:
 	if not detruit and restants < total * 0.45:
 		detruit = true
 		monde.batiment_detruit(self)
+	if _blocs_perdus > 0:
+		var pertes := _pertes
+		var blocs_ := _blocs_perdus
+		_pertes = {}
+		_blocs_perdus = 0
+		monde.casse.batiment(self, pertes, blocs_)

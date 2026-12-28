@@ -268,7 +268,7 @@ func ajoute_morceau(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> vo
 		var gain := 0
 		for i in indices:
 			debris(b.global_position + b.centre_local(i), b.couleurs[i], Vector3.ZERO)
-			gain += Batiment.XP[b.mats[i]]
+			gain += b.gain(i)
 		monde.gagne_xp(gain)
 		return
 	var m := Morceau.new()

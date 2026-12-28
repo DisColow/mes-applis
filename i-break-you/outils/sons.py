@@ -120,3 +120,4 @@ f = np.interp(s, [0, .3, .42, .55, .7, .85, 1.0, 1.15, 1.5], [330, 340, 520, 380
 p = 2 * np.pi * np.cumsum(f) / F
 x = (np.sin(p) + .7 * np.sin(2 * p) + .5 * np.sin(3 * p) + .25 * np.sin(5 * p)) * (1 + .3 * np.sin(2 * np.pi * 7 * s))
 ecrit("tarzan", np.tanh(x) * np.minimum(1, s * 14) * np.minimum(1, (d - s) * 5), .55)
+syllabe("voix_josette", 212, [(720, 6, 1), (1750, 7, .8), (3100, 9, .35)], .1, .16, .16)  # À la fin : le tirage des autres ne bouge pas.

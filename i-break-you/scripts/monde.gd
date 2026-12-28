@@ -13,6 +13,7 @@ signal defi_annonce(titre: String, sous: String)
 signal objet_trouve(o: int)
 signal armee_vaincue
 signal ville_tombee
+signal mission_commence(m: Mission)
 
 const BORD_X := 58.0
 ## Où se tiennent les mamies du village, avec la couleur de leur robe et de leur gilet.
@@ -34,8 +35,15 @@ var explosions := Explosions.new()
 var epaves := Epaves.new()
 var bombes := Bombes.new()
 var butin := Butin.new()
+var casse := Casse.new()
+var voisinage := Voisinage.new()
+var fautif := true  ## Faux pendant qu'un coup des ennemis porte : les habitants ne le reprochent pas au héros.
+var mission: Mission  ## Seulement pendant la première mission.
+var siestes := 0
+var _dormait := false
 var pieces := 0
 var magasins: Array[Magasin] = []
+var livraisons := Livraisons.new()
 var _magasin_dit := false
 var structures: Array[Structure] = []
 var prises := Prises.new()
@@ -397,6 +405,8 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0) -> Objet:
 	if o.modele and quoi not in ["lampadaire", "sapin", "arbre"]:  # Posé à plat sur la pente.
 		var pente := Vector3(hauteur(x - 0.8, z) - hauteur(x + 0.8, z), 1.6, hauteur(x, z - 0.8) - hauteur(x, z + 0.8)).normalized()
 		o.basis = Basis(Quaternion(Vector3.UP, pente)) * o.basis
+	if quoi in Casse.DU_VILLAGE and z > VILLE_Z:
+		o.camp = Casse.Camp.VILLAGE
 	add_child(o)
 	objets.append(o)
 	return o
@@ -421,6 +431,8 @@ func _construit() -> void:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var loin := (k / 2) % 2 == 1
 		_batiment(s * (32.0 if loin else 14.0), -80.0 - (k / 4) * 38.0 - (6.0 if loin else 0.0), 5, 6, 3 + k % 2, Batiment.Mat.BRIQUE, briques[k % 3], toits[(k + 1) % 3], true)
+	for b in batiments:
+		b.camp = Casse.Camp.VILLAGE  # Tout ce qui suit est à NORMA.
 	_batiment(0, -141, 3, 3, 9, Batiment.Mat.BRIQUE, Color(0.85, 0.5, 0.42), Color.WHITE, false, 4, "l'antenne du village")
 	# Ville en béton.
 	for k in 12:
@@ -432,6 +444,7 @@ func _construit() -> void:
 	_batiment(0, -286, 7, 7, 16, Batiment.Mat.ACIER, Color(0.5, 0.54, 0.82), Color(0.88, 0.2, 0.2), false, 6, "le siège de NORMA")
 	for k in 4:
 		_batiment(-30.0 + 60.0 * (k % 2), -272.0 - 24.0 * (k / 2), 4, 4, 5, Batiment.Mat.ACIER, Color(0.58, 0.62, 0.86), Color(0.88, 0.2, 0.2), false)
+	_pose_baraques()
 	for k in 46:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var z := 8.0 - k * 3.3
@@ -456,6 +469,8 @@ func _construit() -> void:
 	_objet("agglo", -6.2, -68.0, 0.3).ecris("0 dégât depuis 412 jours", "VILLAGE")
 	_objet("agglo", 6.6, -152.5, -0.3).ecris("Masses interdites", "VILLE")
 	_objet("danger", -7.0, -254.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
+	_objet("agglo", 8.2, 1.6, -0.5).ecris("Bientôt partout", "NORMA")
+	_objet("agglo", -8.4, -95.0, 0.4).ecris("Ici, on range les gens", "NORMA")
 	_pose_explosifs()
 	_peuple_plaine()
 	_pose_chantier()
@@ -472,6 +487,11 @@ func _construit() -> void:
 	add_child(machine)
 	for k in [1, 4, 9, 12, 19, 24]:
 		_chat(batiments[k])
+		voisinage.pardonne(batiments[k])
+	voisinage.monde = self
+	add_child(voisinage)
+	livraisons.monde = self
+	add_child(livraisons)
 	_installe_habitants()
 	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 3],
 			[8, -160, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
@@ -487,6 +507,18 @@ func _structure(s: Structure, pos: Vector3, cap := 0.0) -> Structure:
 	add_child(s)
 	structures.append(s)
 	return s
+
+
+## NORMA s'installe chez les gens : quatre baraques grises au hameau et deux agences au village.
+## C'est là-dessus qu'on tape au début, plutôt que sur les maisons des habitants.
+func _pose_baraques() -> void:
+	var tirage := _rng.state  # Le reste du décor garde sa place.
+	var rouge := Color(0.88, 0.2, 0.2)
+	for p: Vector2 in [Vector2(13, -3.2), Vector2(12.5, -22), Vector2(-12, -57), Vector2(12, -57)]:
+		_batiment(p.x, p.y, 4, 4, 2, Batiment.Mat.BOIS, Color(0.6, 0.63, 0.78), rouge, false, 0, "la baraque de NORMA")
+	for x: float in [-14.0, 14.0]:
+		_batiment(x, -99, 5, 5, 3, Batiment.Mat.BRIQUE, Color(0.55, 0.58, 0.76), rouge, false, 0, "l'agence de NORMA")
+	_rng.state = tirage
 
 
 ## Entre le village et la ville : un immeuble avec son échafaudage, une grue, et des bombes tout en haut.
@@ -568,13 +600,12 @@ func _peuple_plaine() -> void:
 	for k in 22:
 		var a := k * 2.399963
 		var p := Vector2(225, -120) + Vector2(cos(a), sin(a) * 0.9) * 13.0 * sqrt(k + 1.0)
-		if plaine._loin(p, r, 9.0):
+		if plaine._loin(p, r, 9.0) and plaine._hors_livraisons(p, 3.4):
 			_objet("botte", p.x, p.y, _rng.randf() * TAU)
 
 
-func _chat(b: Batiment) -> void:
-	var c := Color(0.95, 0.6, 0.25) if chats_total % 2 == 0 else Color(0.3, 0.3, 0.36)
-	var n := Formes.new() \
+static func modele_chat(c: Color) -> MeshInstance3D:
+	return Formes.new() \
 		.boule(Vector3(0.28, 0.24, 0.42), Vector3(0, 0.3, 0), c, 7, 4) \
 		.boule(Vector3(0.26, 0.24, 0.22), Vector3(0, 0.6, -0.36), c, 7, 4) \
 		.cylindre(0.09, 0.0, 0.18, Vector3(-0.14, 0.86, -0.36), c.darkened(0.2), Vector3.ZERO, 4) \
@@ -582,11 +613,19 @@ func _chat(b: Batiment) -> void:
 		.cylindre(0.05, 0.03, 0.6, Vector3(0, 0.62, 0.45), c, Vector3(0.3, 0, 0), 5) \
 		.boite(Vector3(0.06, 0.08, 0.03), Vector3(-0.1, 0.63, -0.57), Color(0.2, 0.9, 0.5)) \
 		.boite(Vector3(0.06, 0.08, 0.03), Vector3(0.1, 0.63, -0.57), Color(0.2, 0.9, 0.5)).noeud()
+
+
+static func ombrelle() -> MeshInstance3D:
+	return Formes.new().cylindre(0.75, 0.05, 0.35, Vector3(0, 1.75, 0), Color(0.95, 0.35, 0.5), Vector3.ZERO, 8) \
+		.cylindre(0.025, 0.025, 1.3, Vector3(0, 1.1, 0), Color.WHITE, Vector3.ZERO, 4).noeud()
+
+
+func _chat(b: Batiment) -> void:
+	var n := modele_chat(Color(0.95, 0.6, 0.25) if chats_total % 2 == 0 else Color(0.3, 0.3, 0.36))
 	n.scale = Vector3.ONE * 1.5
 	n.position = b.position + Vector3(0, b.taille.y * Batiment.T, 0)
 	add_child(n)
-	var o := Formes.new().cylindre(0.75, 0.05, 0.35, Vector3(0, 1.75, 0), Color(0.95, 0.35, 0.5), Vector3.ZERO, 8) \
-		.cylindre(0.025, 0.025, 1.3, Vector3(0, 1.1, 0), Color.WHITE, Vector3.ZERO, 4).noeud()
+	var o := ombrelle()
 	o.visible = false
 	n.add_child(o)
 	_chats.append({"noeud": n, "ombrelle": o, "batiment": b, "tombe": false, "sauve": false})
@@ -610,6 +649,13 @@ func _installe_habitants() -> void:
 		n.marchande = true
 		n.teintes = [Color("c2417a"), Color("ffd166")]
 		n.position = x.place_marchande()
+		add_child(n)
+		habitants.append(n)
+	for x: Array in livraisons.habitants():  # Celles qui attendent leur colis dans la plaine.
+		var n := Habitant.new()
+		n.monde = self
+		n.teintes = x[1]
+		n.position = Vector3(x[0].x, 0, x[0].y)
 		add_child(n)
 		habitants.append(n)
 
@@ -674,6 +720,15 @@ func commence_rencontre() -> void:
 	commence(NIVEAU_MACHINE)
 
 
+func commence_mission() -> void:
+	mission = Mission.new()
+	mission.monde = self
+	mission.prepare()
+	commence()
+	mission_commence.emit(mission)
+	mission.commence()
+
+
 ## Toute l'armée de NORMA, dans la plaine, contre un seul héros au sommet de sa forme.
 func commence_armee() -> void:
 	for e: Ennemi in ennemis.duplicate():
@@ -720,6 +775,7 @@ func trouve(o: int) -> void:
 
 
 func _sur_machine_vaincue() -> void:
+	voisinage.calme(Voisinage.CALME_MACHINE)
 	trouve(Carrure.Objets.CUVE)
 	butin.lache(Butin.Q.PIECE, machine.position, 40)
 	butin.lache(Butin.Q.BURGER, machine.position, 3)
@@ -731,8 +787,11 @@ func _sur_machine_vaincue() -> void:
 ## Frappe tout ce qui se trouve dans une sphère. Renvoie le nombre de choses touchées.
 func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector3, vient_du_heros := true) -> int:
 	var n := 0
+	var avant := fautif
+	fautif = fautif and vient_du_heros
 	for b in batiments:
 		n += b.frappe(centre, rayon, degats, impulsion)
+	fautif = avant
 	if n > 0:
 		destruction.poussiere(centre, minf(rayon, 4.0) * 0.7, Color(0.88, 0.82, 0.72))
 		Jeu.son("casse", -4.0)
@@ -828,7 +887,8 @@ func fissure(pos: Vector3, rayon: float) -> void:
 
 func bloc_casse(pos: Vector3, coul: Color, impulsion: Vector3, gain: int) -> void:
 	blocs_casses += 1
-	butin.bloc(pos)
+	if gain > 0:
+		butin.bloc(pos)
 	destruction.debris(pos, coul, impulsion * randf_range(0.5, 1.0))
 	gagne_xp(gain)
 
@@ -873,11 +933,14 @@ func gagne_xp(n: int) -> void:
 func _maj_objectif() -> void:
 	if fini or not en_jeu:
 		return
+	if mission:  # Elle a ses propres objectifs.
+		mission.maj()
+		return
 	cible = null
 	if armee:
 		objectif_change.emit("Renvoie-les tous chez eux")
 		return
-	var t := "Casse tout pour devenir costaud (niveau %d)" % NIVEAU_MACHINE
+	var t := "Casse ce qui est à NORMA pour devenir costaud (niveau %d)" % NIVEAU_MACHINE
 	if niveau >= NIVEAU_MACHINE or _antennes[0].detruit:
 		for a in _antennes:
 			if not a.detruit:
@@ -939,10 +1002,14 @@ func _process(dt: float) -> void:
 	if not en_jeu or fini or heros.fige:
 		return
 	temps += dt
-	if not _magasin_dit and pieces >= 40 and armee == null:
+	if heros.sieste > 0.0 and not _dormait:
+		siestes += 1
+	_dormait = heros.sieste > 0.0
+	if not _magasin_dit and mission == null and pieces >= 40 and armee == null:
 		_magasin_dit = true
 		message.emit("Josette vend de tout, à gauche dans le hameau.")
-	_renfort -= dt
+	if livraisons.active < 0:  # Personne ne vient embêter un livreur.
+		_renfort -= dt
 	if _renfort <= 0.0:
 		_renfort = 7.5
 		_envoie_renfort()
@@ -1015,11 +1082,12 @@ func _anime_chat(c: Dictionary, dt: float) -> void:
 	var bas := sol_sous(n.position)
 	n.position.y = maxf(bas, n.position.y - dt * 2.6)
 	n.rotation.z = sin(Time.get_ticks_msec() * 0.003) * 0.25
-	if n.position.y <= bas:
+	if n.position.y <= bas + 0.01:  # Arrondi : sans marge, certains chatons ne touchaient jamais le sol.
 		c.sauve = true
 		n.rotation.z = 0.0
 		c.ombrelle.visible = false
 		chats_sauves += 1
+		voisinage.calme(Voisinage.CALME_CHAT)
 		Jeu.son("miaou", 0.0, 1.2)
 		message.emit("Chaton sauvé ! %d/%d" % [chats_sauves, chats_total])
 		var cadeaux := [Carrure.Objets.CASSEROLE, Carrure.Objets.CHAUSSONS, Carrure.Objets.CONE, Carrure.Objets.BOTTES]

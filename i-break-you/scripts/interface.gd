@@ -7,7 +7,9 @@ signal rencontre
 signal glisser
 signal bataille
 signal visiter(niveau: int)  ## La ville grise.
+signal mission
 signal recommencer
+signal rejouer(quoi: int)  ## Un monde neuf, puis directement cette partie (voir _lance).
 signal mesurer
 
 const ENCRE := Color(0.1, 0.07, 0.17)
@@ -16,6 +18,7 @@ const ROUGE := Color(0.93, 0.27, 0.24)
 const CREME := Color(1.0, 0.96, 0.87)
 
 var monde: Monde
+var livraisons := LivraisonsVue.new(self)
 var _titre_police: Font = load("res://polices/Bangers.ttf")
 var _police: Font = load("res://polices/LilitaOne.ttf")
 var _hud := Control.new()
@@ -25,6 +28,7 @@ var _menu := Control.new()
 var _voile := ColorRect.new()
 var _popup: Control
 var _banniere: Control
+var _radio := Radio.new()
 var _messages: Array[String] = []
 var _message_en_cours := false
 
@@ -93,6 +97,8 @@ func _ready() -> void:
 	_fps.offset_left = 24
 	_fps.offset_top = -40
 	_hud.add_child(_fps)
+	_radio.interface = self
+	_hud.add_child(_radio)
 	_construit_menu()
 	_voile.color = ENCRE
 	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -105,6 +111,8 @@ func branche(m: Monde) -> void:
 	_xp_vue = 0.0
 	_vie_vue = 1.0
 	_messages.clear()
+	_radio.vide()
+	m.mission_commence.connect(_sur_mission)
 	m.niveau_monte.connect(_sur_niveau)
 	m.objectif_change.connect(_sur_objectif)
 	m.message.connect(_sur_message)
@@ -114,6 +122,7 @@ func branche(m: Monde) -> void:
 	m.machine_vaincue.connect(_sur_machine_vaincue)
 	m.armee_vaincue.connect(_sur_armee_vaincue)
 	m.ville_tombee.connect(_sur_ville_tombee)
+	m.livraisons.finie.connect(livraisons.bilan)
 	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche ton niveau pour t'habiller)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
 	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
 
@@ -202,7 +211,7 @@ func _construit_menu() -> void:
 	_texte(s, 25, CREME)
 	v.add_child(s)
 	for paire: Array in [
-		[_bouton("Jouer", JAUNE, func() -> void: _lance(1), 440.0), _bouton("Dialogue", Color(1.0, 0.62, 0.75), revoit_intro, 220.0)],
+		[_bouton("Première mission", JAUNE, func() -> void: _lance(-3)), _bouton("Jeu libre", Color(1.0, 0.68, 0.4), func() -> void: _lance(1), 172.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 144.0)],
 		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
 		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
 		[_bouton("Morneville, la ville grise", Color(0.76, 0.79, 0.84), _choisit_ville, 440.0), _bouton("Banc d'essai", Color(0.6, 0.85, 0.5), _explique_mesure, 220.0)],
@@ -253,22 +262,28 @@ func _choisit_ville() -> void:
 
 
 func _lance(niveau: int) -> void:
-	_rideau(func() -> void:
-		_menu.visible = false
-		_hud.visible = true
-		_relache()
-		if niveau == 0:
-			rencontre.emit()
-		elif niveau == -2:
-			bataille.emit()
-		elif niveau <= -35:
-			visiter.emit(-niveau)
-		elif niveau < 0:
-			glisser.emit()
-		else:
-			jouer.emit(niveau)
-			if niveau == 1 and not Jeu.scenes_vues.has("intro"):
-				dialogue("intro"))
+	_rideau(func() -> void: demarre(niveau))
+
+
+## La partie choisie, une fois le rideau fermé. Zéro ou moins : un mode à part.
+func demarre(niveau: int) -> void:
+	_menu.visible = false
+	_hud.visible = true
+	_relache()
+	if niveau == 0:
+		rencontre.emit()
+	elif niveau == -2:
+		bataille.emit()
+	elif niveau == -3:
+		mission.emit()
+	elif niveau <= -35:
+		visiter.emit(-niveau)
+	elif niveau < 0:
+		glisser.emit()
+	else:
+		jouer.emit(niveau)
+		if niveau == 1 and not Jeu.scenes_vues.has("intro"):
+			dialogue("intro")
 
 
 # --- Dialogues -----------------------------------------------------------------
@@ -303,6 +318,42 @@ func _ouvre_dialogue(scene: String) -> SceneDialogue:
 		Jeu.scenes_vues[scene] = true
 		Jeu.enregistre())
 	return d
+
+
+# --- Mission ------------------------------------------------------------------
+
+func _sur_mission(m: Mission) -> void:
+	m.radio.connect(_radio.dit)
+	m.scene.connect(func(nom: String, suite: Callable) -> void:
+		_radio.vide()
+		if nom == "mission_debut" and not Jeu.scenes_vues.has("intro"):  # On fait d'abord les présentations.
+			dialogue("intro").finie.connect(func() -> void: dialogue(nom).finie.connect(suite))
+		else:
+			dialogue(nom).finie.connect(suite))
+	m.terminee.connect(func(f: Facture) -> void: montre_facture(f, [
+		_bouton("Continuer librement", JAUNE, func() -> void:
+			m.rends_la_main()
+			_reprend(), 360.0),
+		_bouton("Rejouer la mission", Color(0.4, 0.82, 0.95), func() -> void: _rejoue(-3), 360.0),
+		_bouton("Retour au menu", ROUGE, _quitte, 360.0)]))
+
+
+func montre_facture(f: Facture, boutons: Array) -> void:
+	_relache()
+	_ferme_popup(false)
+	get_tree().paused = true
+	var p := FeuilleFacture.new()
+	p.interface = self
+	p.facture = f
+	p.boutons = boutons
+	_popup = p
+	add_child(p)
+	move_child(p, _voile.get_index())
+
+
+func _rejoue(quoi: int) -> void:
+	_ferme_popup()
+	_rideau(func() -> void: rejouer.emit(quoi))
 
 
 # --- Banc d'essai --------------------------------------------------------------
@@ -708,6 +759,61 @@ func _dessine_pieces() -> void:
 	_mot(p + Vector2(-30 - l / 2, 0), str(n), 28, CREME)
 
 
+## Il va taper chez des gens : le drapeau vert vient s'agiter au-dessus de sa tête.
+func _dessine_habite() -> void:
+	var a := monde.voisinage.alerte
+	if a <= 0.0:
+		return
+	var e := Puissance.echelle(monde.niveau)
+	var p := monde.camera.unproject_position(monde.heros.vue() + Vector3.UP * 3.3 * e).clamp(Vector2(260, 190), _hud.size - Vector2(480, 260))
+	p.x += 4.0 * sin(Time.get_ticks_msec() * 0.03)
+	var t := Vector2(236, 50) * ease(a, 0.3)
+	_hud.draw_style_box(_boite_ronde(ENCRE, 18), Rect2(p - t / 2 - Vector2(5, 5), t + Vector2(10, 14)))
+	_hud.draw_style_box(_boite_ronde(Voisinage.VERT, 14), Rect2(p - t / 2, t))
+	if a < 0.6:
+		return
+	var c := p + Vector2(-92, 0)
+	for s: float in [-1.0, 1.0]:
+		_hud.draw_circle(c + Vector2(6 * s, -4), 8, CREME, true, -1, true)
+	_hud.draw_colored_polygon(PackedVector2Array([c + Vector2(-13, 0), c + Vector2(13, 0), c + Vector2(0, 15)]), CREME)
+	_mot(p + Vector2(18, 0), "ON Y HABITE !", 27, CREME, _titre_police)
+
+
+## La tête des habitants, sous la bourse, dès qu'il a cassé chez eux : de moins en moins contente.
+func _dessine_humeur() -> void:
+	var v := monde.voisinage
+	var dt := get_process_delta_time()
+	_humeur_vue = move_toward(_humeur_vue, 1.0 if v.colere > 0.5 or v.ardoise > 0 else 0.0, dt * 3.0)
+	if v.colere > _colere_vue + 0.5:
+		_humeur_bat = 1.0
+	_colere_vue = move_toward(_colere_vue, v.colere, dt * 60.0) if v.colere > _colere_vue else v.colere
+	_humeur_bat = maxf(0.0, _humeur_bat - dt * 2.5)
+	if _humeur_vue <= 0.0:
+		return
+	var a := ease(_humeur_vue, 0.3)
+	var u := v.colere / 100.0
+	var p := Vector2(_hud.size.x - 128 + 5.0 * _humeur_bat * sin(Time.get_ticks_msec() * 0.05), 112)
+	var r := (22.0 + 6.0 * _humeur_bat) * a
+	_disque(p, r, Color(0.55, 0.86, 0.42).lerp(JAUNE, minf(u * 2.5, 1.0)).lerp(ROUGE, clampf(u * 2.0 - 0.6, 0.0, 1.0)))
+	var e := r / 22.0
+	for s: float in [-1.0, 1.0]:
+		_hud.draw_circle(p + Vector2(8 * s, -2) * e, 3.0 * e, ENCRE, true, -1, true)
+		_hud.draw_line(p + Vector2(13 * s, -8 - 5 * u) * e, p + Vector2(4 * s, -9 + 5 * u) * e, ENCRE, 3.0 * e, true)
+	var bouche := PackedVector2Array()
+	for k in 9:
+		var x := (k - 4) / 4.0
+		bouche.append(p + Vector2(8 * x, 10 + (1.0 - x * x) * lerpf(4.0, -6.0, minf(u * 1.6, 1.0))) * e)
+	_hud.draw_polyline(bouche, ENCRE, 3.0 * e, true)
+	var mots: Array[String] = []
+	if v.hausse() > 0:
+		mots.append("prix +%d %%" % v.hausse())
+	if v.ardoise > 0:
+		mots.append("tu dois %d" % v.ardoise)
+	for k in mots.size():
+		var l := _police.get_string_size(mots[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		_mot(p + Vector2(-34 - l / 2, (k - (mots.size() - 1) * 0.5) * 25.0), mots[k], 20, CREME)
+
+
 ## Un anneau à côté du héros, seulement quand il n'est pas plein.
 func _dessine_endurance() -> void:
 	var h := monde.heros
@@ -880,7 +986,8 @@ func magasin() -> void:
 		return
 	_relache()
 	get_tree().paused = true
-	_popup_magasin(0, Magasin.BIENVENUE.pick_random())
+	var fachees: Array = Magasin.FACHEES[monde.voisinage.humeur()]
+	_popup_magasin(0, (Magasin.BIENVENUE if fachees.is_empty() else fachees).pick_random())
 
 
 func _maillage_article(rayon: int, k: int) -> Mesh:
@@ -895,6 +1002,11 @@ func _maillage_article(rayon: int, k: int) -> Mesh:
 			return Formes.new().lisse().cylindre(0.3, 0.24, 0.8, Vector3.ZERO, Color(0.45, 0.82, 0.3), Vector3.ZERO, 12) \
 				.cylindre(0.32, 0.32, 0.08, Vector3(0, 0.42, 0), Color(0.95, 0.95, 0.95), Vector3.ZERO, 12) \
 				.cylindre(0.04, 0.04, 0.5, Vector3(0.1, 0.62, 0), Color(0.95, 0.36, 0.3), Vector3(0, 0, -0.25), 6).maillage()
+		Magasin.E.GALETTES:
+			var f := Formes.new().lisse().cylindre(0.5, 0.42, 0.06, Vector3(0, -0.3, 0), Color(0.95, 0.95, 1.0), Vector3.ZERO, 16)
+			for i in 4:
+				f.cylindre(0.34, 0.34, 0.12, Vector3(0.04 * (i % 2), -0.2 + i * 0.15, 0.03 * (i % 3)), Color(0.93, 0.66, 0.3).lightened(0.12 * (i % 2)), Vector3.ZERO, 14)
+			return f.boule(Vector3(0.1, 0.08, 0.1), Vector3(0, 0.36, 0), Color(0.9, 0.25, 0.3), 8, 5).maillage()
 	return Formes.new().lisse().cylindre(0.27, 0.27, 0.85, Vector3.ZERO, Color(0.85, 0.3, 0.35), Vector3.ZERO, 12) \
 		.cylindre(0.2, 0.24, 0.24, Vector3(0, 0.54, 0), Color(0.92, 0.92, 0.96), Vector3.ZERO, 12) \
 		.boite(Vector3(0.1, 0.5, 0.16), Vector3(0.34, 0, 0), Color(0.3, 0.26, 0.4)).maillage()
@@ -1100,6 +1212,9 @@ func _sur_victoire() -> void:
 		_ligne("Blocs cassés : %d" % monde.blocs_casses),
 		_ligne("Employés envolés : %d" % monde.ennemis_envoles),
 		_ligne("Chatons sauvés : %d/%d" % [monde.chats_sauves, monde.chats_total]),
+		_ligne("Habitants : %s, %d pièces de réparations" % [Voisinage.NOMS[monde.voisinage.humeur()].to_lower(), monde.voisinage.payees + monde.voisinage.ardoise]),
+		_bouton("Voir la facture", Color(0.4, 0.82, 0.95), func() -> void:
+			montre_facture(Facture.new(monde, "libre"), [_bouton("Retour au menu", JAUNE, _quitte)])),
 		_bouton("Retour au menu", JAUNE, _quitte),
 	])
 
@@ -1127,6 +1242,8 @@ func _sur_ville_tombee() -> void:
 		_ligne("Temps : %d min %02d s" % [int(monde.temps) / 60, int(monde.temps) % 60]),
 		_ligne("Blocs cassés : %d" % monde.blocs_casses),
 		_ligne("Employés envolés : %d" % monde.ennemis_envoles),
+		_bouton("Voir la facture", Color(0.4, 0.82, 0.95), func() -> void:
+			montre_facture(Facture.new(monde, "ville"), [_bouton("Retour au menu", JAUNE, _quitte)])),
 		_bouton("Retour au menu", JAUNE, _quitte),
 	])
 
@@ -1434,6 +1551,8 @@ func _input(e: InputEvent) -> void:
 		elif _magasin_vu > 0.7 and _boite_magasin().grow(8).has_point(p):
 			Jeu.son("clic")
 			magasin()
+		elif livraisons.touche(p):
+			pass
 		elif _touche_carte(p):
 			pass
 		elif p.distance_to(_pos_planche()) < 58:
@@ -1537,6 +1656,7 @@ func _input(e: InputEvent) -> void:
 			KEY_N:
 				if e.pressed:
 					magasin()
+					livraisons.ouvre()
 			KEY_ESCAPE:
 				if e.pressed:
 					pause()
@@ -1607,13 +1727,13 @@ func _process(dt: float) -> void:
 		_pedales[k] = lerpf(_pedales[k], 1.0 if appuye else 0.0, minf(1, dt * 20))
 	_enfonce = lerpf(_enfonce, 1.0 if monde.heros.bouton_frappe else 0.0, minf(1, dt * 20))
 	_saut = 1.0 if monde.heros.planche.veut_bondir else maxf(0.0, _saut - dt * 5)
-	_cartes = move_toward(_cartes, 1.0 if monde.heros.carrure.points > 0 and monde.plaine.defi == null and not monde.heros.fige else 0.0, dt * 3)
+	_cartes = move_toward(_cartes, 1.0 if monde.heros.carrure.points > 0 and monde.plaine.defi == null and monde.livraisons.active < 0 and not monde.heros.fige else 0.0, dt * 3)
 	for k in 3:
 		_carte_prise[k] = maxf(0.0, _carte_prise[k] - dt * 4)
 	_presse_planche = maxf(0.0, _presse_planche - dt * 4)
 	_bascule = move_toward(_bascule, 1.0 if monde.heros.planche.active else 0.0, dt * 5)
 	_turbo_vu = lerpf(_turbo_vu, monde.heros.planche.turbo, minf(1, dt * 14))
-	_arbre_vu = move_toward(_arbre_vu, 1.0 if monde.heros.competences.disponibles() > 0 and monde.plaine.defi == null and not monde.heros.fige else 0.0, dt * 3)
+	_arbre_vu = move_toward(_arbre_vu, 1.0 if monde.heros.competences.disponibles() > 0 and monde.plaine.defi == null and monde.livraisons.active < 0 and not monde.heros.fige else 0.0, dt * 3)
 	_vie_vue = lerpf(_vie_vue, monde.heros.vie / Heros.VIE_MAX, minf(1, dt * 8))
 	_xp_vue = lerpf(_xp_vue, _fraction_xp(), minf(1, dt * 8))
 	_fps.visible = Jeu.reglages.fps
@@ -1665,6 +1785,9 @@ func _jauge(r: Rect2, part: float, coul: Color) -> void:
 var _boites := {}
 var _arbre_vu := 0.0
 var _pieces_vues := 0
+var _humeur_vue := 0.0
+var _colere_vue := 0.0
+var _humeur_bat := 0.0
 var _magasin_vu := 0.0
 var _pieces_bat := 0.0
 var _endurance_vue := 0.0
@@ -1700,7 +1823,10 @@ func _dessine() -> void:
 	_dessine_douleur()
 	_dessine_arbre()
 	_dessine_pieces()
+	_dessine_humeur()
+	_dessine_habite()
 	_dessine_magasin()
+	livraisons.dessine()
 	_dessine_endurance()
 	_jauge(Rect2(92, 28, 250 + 7 * h.carrure.stats[Carrure.C.RESISTANCE], 22), _vie_vue, ROUGE)  # Plus il encaisse, plus elle est longue.
 	_jauge(Rect2(92, 62, 210, 13), _xp_vue, JAUNE)
@@ -2119,6 +2245,8 @@ func _dessine_pouvoir(p: int) -> void:
 
 ## Flèche au bord de l'écran (ou marqueur sur la cible) vers le prochain bâtiment à abattre.
 func _fleche_cible() -> void:
+	if livraisons.fleche():
+		return
 	if monde.plaine.defi:
 		_fleche_vers(monde.plaine.vise(), int(monde.heros.position.distance_to(monde.plaine.vise())))
 		return

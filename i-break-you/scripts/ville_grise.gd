@@ -47,7 +47,7 @@ func _exit_tree() -> void:
 	for m in [Formes.materiau(), Formes.materiau_sans_trait(), Formes.materiau_sol()]:
 		m.set_shader_parameter("ombre", null)
 		m.set_shader_parameter("ombre_basse", null)
-	for n: Node in [plaine, montagne] + herbes:
+	for n: Node in [plaine, montagne, livraisons] + herbes:
 		if is_instance_valid(n) and not n.is_inside_tree():
 			n.queue_free()
 
@@ -90,6 +90,9 @@ func _construit() -> void:
 	machine.visible = false
 	machine.process_mode = PROCESS_MODE_DISABLED
 	add_child(machine)
+	voisinage.monde = self  # Personne à fâcher ici, et rien à livrer : ils restent là pour l'interface.
+	add_child(voisinage)
+	livraisons.monde = self
 	_taches.transform_format = MultiMesh.TRANSFORM_3D
 	_taches.use_colors = true
 	_taches.mesh = Formes.new().lisse().cylindre(1.0, 0.94, 0.05, Vector3.ZERO, Color.WHITE, Vector3.ZERO, 9).maillage(false)
@@ -453,6 +456,11 @@ func etage_ecrase(e: Etage, fond: float, passagers: Array[Dictionary]) -> void:
 		if absf(x.position.y - fond) < 6.0 and r.has_point(Vector2(x.position.x, x.position.z)):
 			x.encaisse(999.0, Vector3(randf_range(-9, 9), 7, randf_range(-9, 9)))
 	(bombes as Couleurs).redescend(e.y - 1.0, fond, r)
+	for k in _taches.instance_count:  # Les taches de peinture descendent avec le plancher.
+		var t := _taches.get_instance_transform(k)
+		if t.origin.y > e.y - 1.0:
+			t.origin.y = fond + 0.06 + 0.008 * (k % 9)
+			_taches.set_instance_transform(k, t)
 	_gravats(e, fond, r)
 	for k in 9:
 		destruction.poussiere(Vector3(r.position.x + r.size.x * (0.1 + 0.4 * (k % 3)), fond + 1.5, r.position.y + r.size.y * (0.1 + 0.4 * (k / 3))), 9.0, Color(0.82, 0.83, 0.85))
@@ -466,6 +474,7 @@ func etage_ecrase(e: Etage, fond: float, passagers: Array[Dictionary]) -> void:
 	Jeu.son("sol", 5.0, 0.7)
 	Jeu.vibre(700)
 	gagne_xp(400)
+	casse.compte("etage", Casse.Camp.NORMA, 1, Vector3(0, fond, MILIEU.z))
 	var restent := etages.filter(func(x: Etage) -> bool: return x.etat != Etage.Etat.FINI).size()
 	create_tween().tween_method(_regle_fadeur, _fadeur, restent / 3.0 * 0.9 + 0.1, 3.0)
 	_maj_objectif()

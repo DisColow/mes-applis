@@ -13,6 +13,9 @@ var solidite := 8.0  ## Ce qu'il supporte des tirs ennemis (une balle vaut 1).
 var abri := false  ## Solide : on ne passe pas au travers, on se cache derrière.
 var explosif := false  ## Un coup l'allume au lieu de le casser (voir explosions.gd).
 var vehicule := false
+var quoi := ""  ## Le nom donné à cree().
+var camp := Casse.Camp.NORMA
+var par_heros := true  ## Faux si c'est un tir ennemi qui l'achève.
 var modele := ""  ## Son nom dans Modeles ; vide s'il est dessiné ici.
 var teinte := Color.WHITE
 var perdues: Array[String] = []  ## Les pièces déjà arrachées.
@@ -25,6 +28,7 @@ var _age := 0.0
 ## nuance : la couleur imposée, pour un arbre qui sort de la forêt ; tirée au sort sinon.
 static func cree(quoi: String, nuance := Color.TRANSPARENT) -> Objet:
 	var o := Objet.new()
+	o.quoi = quoi
 	var f := Formes.new()
 	var t := Vector3.ONE
 	match quoi:
@@ -289,6 +293,7 @@ func encaisse(degats: float, impulsion: Vector3, monde: Monde) -> bool:
 			return true
 		_parti = true
 		monde.gagne_xp(xp)
+		monde.casse.objet(self)
 		monde.butin.decor(self)
 		if fragile:
 			_abime(99, impulsion, monde)
@@ -322,6 +327,7 @@ func use(degats: float, elan: Vector3, monde: Monde) -> void:
 			for k in 8:
 				monde.destruction.debris(global_position + Vector3(randf_range(-1.4, 1.4), randf_range(0.2, 1.6), randf_range(-0.5, 0.5)), couleur, elan * 0.5)
 			monde.destruction.texte(global_position + Vector3.UP * 2.4, "CRAC !", Color(1, 0.8, 0.4), 1.2)
+		par_heros = false
 		encaisse(999.0, elan, monde)
 		return
 	if abri:

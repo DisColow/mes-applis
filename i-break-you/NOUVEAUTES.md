@@ -1,3 +1,25 @@
+**Morneville, la ville grise à étages.** Un bouton du menu mène à la fadeur faite ville : quatre niveaux empilés, tout en gris, avec ses bureaux, sa cantine sans goût, son musée du gris et son parc à regarder. Le but : tout faire tomber.
+
+**Le fadamantium.** Les piliers qui portent chaque étage sont en métal si fade que rien ne l'entame, même au niveau 60. Seule la **couleur** le casse, et NORMA l'a confisquée tout en haut. Monte chercher les **bombes de peinture** et les **rouleaux** à usage limité, redescends, et repeins trois piliers sur quatre. Ensuite, cours : l'étage tombe avec tout ce qu'il porte, et ceux du dessus suivent.
+
+**Le grand rouleau**, sixième arme, niveau 56 : il casse le fadamantium autant qu'on veut. Le menu propose les deux façons d'y aller, niveau 35 pour chercher la couleur, ou niveau 60 avec le rouleau. La facture finale se compte en millions.
+
+**Casser chez les gens se paie.** Les maisons à **drapeau vert**, au hameau et au village, sont habitées. Les abîmer coûte des pièces de réparations, n'apporte plus d'expérience et fâche les habitants : les prix du magasin montent, jusqu'au double. Ce que cassent les ennemis ne t'est pas reproché.
+
+**Se faire pardonner** : renvoie des ennemis, sauve des chatons, réussis une livraison, démonte le Tamanorme ou offre des galettes, à l'épicerie.
+
+**Corrigé** : certains chatons ne finissaient jamais d'atterrir.
+
+**La première mission : « Rendez-nous Chouquette ».** NORMA a embarqué le chaton de mamie Josette. Caisses, baraques grises, renforts en parachute, agences du village, fourrière, puis le Tamanorme, qui avale tout ce qui est mignon : une vraie histoire, avec un début, une fin et six dialogues. Bouton **Première mission** au menu ; l'ancienne partie s'appelle maintenant **Jeu libre**.
+
+**La facture.** À la fin, M. Plinthe envoie la note de tout ce que tu as cassé, au bloc près. Plus elle est salée, mieux c'est : le record est gardé. Ce qui est cassé chez les villageois est retiré du total.
+
+**Mamie Josette parle**, avec son poireau, et une **oreillette** en bas de l'écran laisse Odile et M. Plinthe commenter sans arrêter le jeu.
+
+**NORMA s'installe chez les gens** : quatre baraques grises au hameau et deux agences au village, à casser sans remords.
+
+**Les livraisons fragiles.** À l'entrée de la Grande Plaine, la poule de Josette tient un comptoir : approche-toi et touche **LIVRER**. Ibrek part en planche avec la cargaison en équilibre sur la tête, et elle penche à chaque coup de gaz, de frein ou de volant. Trois livraisons : les **œufs** pour Huguette au cœur de la forêt, la **pièce montée** au milieu des Quenottes, et un **cadeau pour NORMA** qui fait tic tac. Le pourboire dépend de ce qui arrive entier, du temps, et de ce que tu casses en route.
+
 **Des ennemis plus dangereux.** Balles, roquettes, obus et Tamanorme font bien plus mal, à tous les niveaux. Monter de niveau ne protège plus : il faut de la Résistance, un abri, une roulade ou un burger. Les bords de l'écran rougissent à chaque coup reçu.
 
 **Le magasin.** Josette tient un étal au hameau, Ginette un autre à l'entrée de la ville. Approche-toi et touche **MAGASIN**. On y achète l'équipement, qui se **renforce** aussi deux fois, les améliorations de la planche, et de quoi tenir : burger, bombe, jus de mollet, thermos. Le mode Cataclysme commence avec 600 pièces pour essayer.

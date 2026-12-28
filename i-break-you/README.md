@@ -25,6 +25,8 @@ monde de bâtiments tristes et d'antennes. Il va donc sauver le monde de la seul
 | ![Armée](docs/armee.png) | ![Coup](docs/armee-coup.png) |
 | **Interdit de casser** | **Entrée du village** |
 | ![Interdiction](docs/panneau-1.png) | ![Agglomération](docs/panneau-2.png) |
+| **Morneville, la ville grise** | **Un pilier repeint** |
+| ![Morneville](docs/ville.png) | ![Pilier repeint](docs/ville-peinture.png) |
 | **Pause** | **Réglages** |
 | ![Pause](docs/pause.png) | ![Réglages](docs/reglages.png) |
 
@@ -55,7 +57,37 @@ La seule autorisation est la vibration.
 |---|---|---|
 | ![Sprint](docs/sprint.png) | ![Aura dorée](docs/aura-doree.png) | ![Turbo](docs/turbo.png) |
 
-Sur ordinateur : flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
+## La première mission
+
+**Première mission**, au menu : « Rendez-nous Chouquette ». NORMA a embarqué le chaton de mamie Josette, trop orange pour le
+règlement. Il faut casser les caisses de NORMA, raser ses quatre baraques grises au hameau, renvoyer trois vagues de renforts, fouiller
+ses deux agences du village (à la masse), abattre la fourrière où Chouquette est perchée, la reprendre au Tamanorme et la ramener à
+Josette. La ligne du haut dit quoi faire, la flèche dit où. **Jeu libre** lance l'ancienne partie, sans mission.
+
+| Mamie Josette | L'oreillette commente en direct |
+|---|---|
+| ![Josette](docs/mission-josette.png) | ![Oreillette](docs/mission-radio.png) |
+| **La fourrière** | **La livraison** |
+| ![Fourrière](docs/mission-fourriere.png) | ![Livraison](docs/mission-livraison.png) |
+| **Le Tamanorme a Chouquette** | **Le retour** |
+| ![Boss](docs/mission-boss.png) | ![Retour](docs/mission-retour.png) |
+
+### La facture
+
+Après la mission, NORMA envoie la note : chaque bloc, chaque vitre, chaque employé envolé, et le Tamanorme hors garantie. Plus le total
+est gros, mieux c'est, et le record est gardé. Ce qui a été cassé **chez les villageois** est compté à part et **retiré du total** :
+on tape sur le gris, pas sur la couleur. À la fin du jeu libre, le bouton **Voir la facture** montre celle de toute la partie.
+
+| Les lignes tombent une à une | Nouveau record |
+|---|---|
+| ![Facture en cours](docs/facture-en-cours.png) | ![Facture](docs/facture.png) |
+
+Dans le code : `scripts/mission.gd` (le déroulé), `scripts/casse.gd` (le compteur, par camp), `scripts/facture.gd` (les prix),
+`scripts/feuille_facture.gd` (l'affichage), `scripts/dialogue/radio.gd` (l'oreillette).
+
+## Sur ordinateur
+
+Flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
 haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'améliorer, C pour la fiche du héros, Échap pour la pause.
 
 ### Les dialogues
@@ -95,6 +127,7 @@ ordinaire passe vite, avec un petit titre ; une arme ou un pouvoir s'annonce en 
 | 23 à 33 | Une enclume sur un poteau | brique d'un coup, béton avec patience |
 | 34 à 46 | Une camionnette sur un lampadaire | tours en béton, avec une onde de choc |
 | 47 à 60 | **Ses poings** | tout, y compris l'acier et le quartier derrière |
+| 56 à 60 | Un grand rouleau de peinture | le fadamantium de Morneville, que même les poings n'entament pas |
 
 Une arme débloquée le reste, et sa force suit le niveau : on en change quand on veut dans la fiche du héros.
 
@@ -105,6 +138,7 @@ Une arme débloquée le reste, et sa force suit le niveau : on en change quand o
 | Enclume | fait très mal, mais frappe lentement |
 | Camionnette | balaie très large, avec une onde de choc en plus |
 | Poings | rapides et vexants : c'est surtout pour le plaisir |
+| Grand rouleau | à prendre dans la fiche du héros ; la seule arme qui casse le fadamantium |
 
 À partir du niveau 47, une arme fait 60 % de dégâts en plus et porte plus loin : entre ces mains-là, elle
 fait plus de carnage que les poings.
@@ -393,7 +427,7 @@ s'approchant, un gros bouton **MAGASIN** apparaît (touche N au clavier). Rien n
 - **Planche** : les mêmes améliorations qu'à l'atelier, pour 40, 80 puis 140 pièces. Les points des boulons et des
   défis marchent toujours.
 - **Épicerie** : burger maison (12, toute la vie), grosse bombe (35), jus de mollet (25, une minute de sprint sans
-  fatigue) et thermos (30, tous les pouvoirs rechargés).
+  fatigue), thermos (30, tous les pouvoirs rechargés) et galettes pour tous (20, elles calment les habitants).
 
 Les compétences ne s'achètent pas : elles restent payées en points. Le mode Cataclysme commence avec 600 pièces.
 
@@ -534,6 +568,36 @@ d'amélioration, un défi terminé en donne deux, l'or un de plus. La clé en ha
 moteur, ressorts, accroche, turbo, trois crans chacun. Même au maximum, elle continue de déraper.
 Les améliorations durent le temps d'une partie ; les records des défis sont gardés.
 
+### Les livraisons fragiles
+
+Pour une fois, il ne faut rien casser. Le comptoir est à l'entrée de la Grande Plaine, à droite de la route ; le mode
+**Planche volante** du menu commence juste devant. Le bouton **LIVRER** apparaît quand on s'approche.
+
+| Le comptoir, tenu par la poule | Le choix |
+|---|---|
+| ![Comptoir](docs/livraisons-comptoir.png) | ![Choix](docs/livraisons-choix.png) |
+| **Les œufs dans la forêt** | **La pièce montée va tomber** |
+| ![Œufs](docs/livraisons-0.png) | ![Pièce montée](docs/livraisons-penche.png) |
+| **NORMA ouvre son cadeau** | **Le bilan** |
+| ![Explosion](docs/livraisons-norma.png) | ![Bilan](docs/livraisons-bilan.png) |
+
+La cargaison tient en équilibre sur la tête d'Ibrek et garde son élan : accélérer, freiner, tourner, retomber ou cogner
+la fait pencher. La jauge sous les icônes montre l'équilibre. Pleine, un morceau tombe, ou deux si le choc est gros.
+Des flèches orange au sol montrent le chemin. À l'arrivée, il faut presque s'arrêter dans le rond jaune.
+
+| Livraison | Cargaison | Chez | Argent | Or |
+|---|---|---|---|---|
+| Les œufs de Josette | 6 œufs | Huguette, dans la clairière du Bois aux Mille Bosses | 45 s | 32 s |
+| La pièce montée | 5 étages, qui penchent lentement et longtemps | Berthe, au milieu des Quenottes | 30 s | 20 s |
+| Un cadeau pour NORMA | une bombe à 3 mèches, très nerveuse | le guichet de NORMA, derrière le bois | 66 s | 47 s |
+
+Le **pourboire** compte chaque morceau entier et le temps, moins 2 pièces par chose cassée en route. L'argent demande la
+moitié de la cargaison, l'or demande tout intact et rien de cassé. Le premier or de chaque livraison donne un point
+d'atelier. Les records sont gardés. Ranger la planche abandonne la livraison.
+
+Le catalogue, les tracés et les réglages de balancement sont en haut de `scripts/livraisons.gd`, l'écran dans
+`scripts/livraisons_vue.gd`.
+
 ### Le Tamanorme
 
 Entre le hameau et le village, un tamanoir-aspirateur de 14 tonnes nettoie la route. On le démonte
@@ -592,6 +656,64 @@ Grande Plaine : 20 régiments de 120 employés, chacun derrière l'étendard de 
 
 ![Le résultat](docs/armee-balayee.png)
 
+### Les maisons habitées
+
+Au hameau et au village, les maisons à **drapeau vert** sont habitées. Tout le reste est à NORMA : les baraques grises au
+toit rouge, les antennes, la ville, le siège. Là, on casse sans remords.
+
+| Drapeaux verts et baraque grise | Il lève sa masse au mauvais endroit |
+|---|---|
+| ![Le hameau et ses drapeaux](docs/voisins-drapeaux.png) | ![On y habite](docs/voisins-alerte.png) |
+| **Les réparations** | **Les prix quand ils sont fâchés** |
+| ![Réparations](docs/voisins-reparations.png) | ![Le magasin plus cher](docs/voisins-magasin.png) |
+
+Abîmer une maison habitée a trois conséquences, en proportion de ce qui est cassé :
+
+- **Des réparations** : 15 pièces pour une maison en bois, 40 pour une en brique. S'il n'a pas assez, il doit le reste, et
+  les pièces suivantes y passent d'abord.
+- **De la colère** : 22 points par maison, sur 100. Les prix du magasin montent de 25 % dès 10 points, 50 % dès 40 et
+  100 % dès 70. Une petite tête sous la bourse montre leur humeur.
+- **Rien à gagner** : ni expérience, ni pièces cachées dans les murs.
+
+Pour se faire pardonner : renvoyer un ennemi (3 points, 9 pour un char), sauver un chaton (15), réussir une livraison fragile (10),
+démonter le Tamanorme (30) ou offrir des **galettes** à l'épicerie (25). Quand un chaton attend sur le toit, le premier cinquième de la maison est
+pardonné. Ce que cassent les ennemis n'est jamais reproché au héros, même quand ça s'écroule plus tard.
+
+Tout se règle en haut de `scripts/voisinage.gd`. Un bâtiment est à NORMA sauf si `camp` vaut `Casse.Camp.VILLAGE`. Les maisons
+cassées ne sont pas encore reconstruites, même réparations payées.
+
+### Morneville, la ville grise
+
+Bouton **Morneville** du menu. NORMA y a bâti la ville idéale : quatre niveaux empilés, tout en gris, en tôle et en
+béton. Il faut la faire tomber en entier.
+
+- **Le fadamantium** : chaque étage repose sur quatre piliers dans ce métal si fade que rien ne l'entame. Ni les poings
+  du niveau 60, ni la météorite, ni le sprint. Il lui faut de la **couleur**.
+- **Les couleurs sont en haut.** Bombes de peinture (à lancer avec le bouton BOMBE, trois en poche au plus) et rouleaux
+  jetables (deux coups) attendent dans les étages : la réserve « Couleurs confisquées » du troisième, l'école, le parc,
+  le musée, quelques toits. Une colonne de lumière les signale. Une bombe ou un coup de rouleau casse un pilier.
+  Elles reviennent après un moment, et descendent avec leur étage s'il tombe.
+- **Trois piliers sur quatre**, et l'étage gronde quatre secondes. La zone rouge montre où il va tomber : cours. Il descend
+  avec ses immeubles, ses bancs et ses gardes, entraîne tous les étages du dessus, et écrase ce qu'il y a dessous.
+- **Tout le reste casse comme d'habitude**, planchers compris : deux plongeons au même endroit ouvrent un trou.
+- **La couleur revient** dans le ciel, le sol et les ombres à chaque étage tombé.
+- **On monte** par trois rampes ou trois ascenseurs. Au rez-de-chaussée le Stock, puis les Bureaux, les Logements et la
+  Direction. Six salles où entrer : l'entrepôt, l'espace ouvert, le musée du gris, la cantine, l'école du silence et la réserve.
+- À gauche de l'écran, la ville en petit : quatre piliers par étage, colorés quand ils sont cassés. Le point jaune, c'est toi.
+
+Deux départs : **niveau 35**, sans couleur, pour aller la chercher ; ou **niveau 60**, avec le grand rouleau. Une fois la
+ville par terre, M. Plinthe envoie la facture.
+
+| L'arrivée | La réserve des couleurs |
+|---|---|
+| ![Arrivée](docs/ville-entree.png) | ![Couleurs](docs/ville-couleurs.png) |
+| **Trois piliers cassés : cours !** | **L'étage tombe** |
+| ![Cours](docs/ville-gronde.png) | ![Chute](docs/ville-chute.png) |
+| **La ville par terre** | **La facture** |
+| ![Fin](docs/ville-fin.png) | ![Facture](docs/ville-facture.png) |
+| **Les deux départs** | **Bilan** |
+| ![Menu](docs/ville-menu.png) | ![Bilan](docs/ville-victoire.png) |
+
 ### Le but
 
 Devenir niveau 12, démonter le Tamanorme, puis abattre l'antenne du village, celle de la ville, et le siège de NORMA. Une
@@ -616,7 +738,7 @@ les objets deux fois), puis les ombres, puis réduire les débris.
 Le bouton vert du menu lance un banc d'essai de 3 minutes environ au plus. Il sert à choisir combien de
 débris le jeu peut se permettre.
 
-1. Couper l'économie d'énergie, puis toucher **Mesurer mon téléphone** et **Lancer la mesure**.
+1. Couper l'économie d'énergie, puis toucher **Banc d'essai** et **Lancer la mesure**.
 2. Ne plus toucher à rien. Les débris tombent en ville par paliers : 0, 60, 140, 260, 400, 600, 800,
    1 100, 1 500, 2 000. Chaque palier dure 9 secondes, dont 6 mesurées.
 3. Le jeu recommence sans les ombres. Une série s'arrête dès que la moyenne passe sous 20 images par seconde.
@@ -662,6 +784,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - Les soldats traversent les tremplins, les rochers et les arbres.
 - Le Poco F7 a été mesuré avant l'ajout des pouvoirs, du sol arraché, de la plaine et de l'armée.
 - L'équilibre entre force, résistance et vitesse n'a été essayé que par des robots.
+- Morneville n'a été essayée que par des robots, et la chute d'un étage entier n'a pas été mesurée sur un vrai téléphone.
 - Les ennemis ne contournent pas les bâtiments.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
   hésiter. Sa difficulté pour une vraie personne reste à vérifier.
@@ -703,6 +826,9 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
+| `ville_grise.gd`, `sol_gris.gd` | Morneville : plan, points d'intérêt, règles, chute, couleur qui revient |
+| `etage.gd` | un étage : dalles, rampe, ascenseur, piliers, grondement et chute |
+| `couleurs.gd` | bombes et rouleaux de peinture |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |
 | `modeles.gd` | voitures, caisses, mobilier et arbres venus de 3D Builds, pièce par pièce |
 | `figurine.gd`, `habitant.gd` | les figurines sur socle, leurs sauts et leur balancement ; les mamies du village |
@@ -720,6 +846,8 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 godot --headless --path . --import                         # une fois
 godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
+godot --headless --path . --fixed-fps 60 -- mission        # un robot joue la première mission, trois fois
+godot --headless --path . --fixed-fps 60 -- casse          # le compteur de casse
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la machine de près, dans /tmp/vues
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
@@ -728,6 +856,10 @@ godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passiv
 godot --headless --path . --fixed-fps 60 -- arbre          # arbre de compétences, sprint à travers l'acier
 godot --headless --path . --fixed-fps 60 -- butin          # endurance, pièces et burgers
 godot --headless --path . --fixed-fps 60 -- magasin        # étals et achats
+godot --headless --path . --fixed-fps 60 -- ville          # Morneville : règles, rampes, salles, couleurs
+godot --headless --path . --fixed-fps 60 -- ville-partie   # une partie au niveau 35
+godot --headless --path . --fixed-fps 60 -- ville-chute    # toute la ville par terre
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-ville     # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-acrobaties # leurs images
 godot --headless --path . --fixed-fps 60 -- chantier       # un robot grimpe partout et lance des bombes
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chantier  # leurs images
@@ -762,6 +894,8 @@ godot --headless --path . --fixed-fps 60 -- dialogue       # la scène de dialog
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses images
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
+godot --headless --path . --fixed-fps 60 -- livraisons   # un robot fait les trois livraisons
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-livraisons   # leurs images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près 
 python3 outils/modele_planche.py planche.json modeles/planche.glb   # refait le modèle depuis l'export de 3D Builds
 python3 outils/dessin_objets.py DOSSIER                             # redessine les objets de rue, à exporter depuis 3D Builds

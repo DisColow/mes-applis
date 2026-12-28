@@ -4,7 +4,7 @@ extends StaticBody3D
 ## Le catalogue et les achats sont ici ; la fenêtre est dans interface.gd (_popup_magasin).
 
 enum R { EQUIPEMENT, PLANCHE, EPICERIE }
-enum E { BURGER, BOMBE, JUS, THERMOS }
+enum E { BURGER, BOMBE, JUS, THERMOS, GALETTES }
 
 const RAYONS := ["Équipement", "Planche", "Épicerie"]
 const COULEURS := [Color(0.95, 0.5, 0.4), Color(0.4, 0.82, 0.95), Color(0.6, 0.85, 0.5)]
@@ -18,9 +18,11 @@ const EPICERIE := [
 	{"nom": "Grosse bombe", "effet": "Une de plus en poche, trois au maximum", "prix": 35},
 	{"nom": "Jus de mollet", "effet": "Sprint sans fatigue pendant une minute", "prix": 25},
 	{"nom": "Thermos", "effet": "Tous les pouvoirs rechargés. Ne pas demander ce que c'est", "prix": 30},
+	{"nom": "Galettes pour tous", "effet": "Calme les habitants fâchés", "prix": 20},
 ]
 const MERCIS := ["Et la monnaie, mon grand.", "Ça te va à ravir.", "Tu ne casses rien en sortant !", "Je te mets un sac ?"]
 const FAUCHE := ["Pas de crédit, même pour les héros.", "Reviens avec des sous."]
+const FACHEES := [[], ["Pour toi, c'est un peu plus cher. Tu sais pourquoi."], ["Les casseurs paient plus cher.", "Et ma véranda, on en parle ?"], ["Le double. Et estime-toi heureux.", "Tiens, le démolisseur. Sors tes sous."]]
 const BIENVENUE := ["On touche avec les yeux.", "Fais comme chez toi. Enfin non.", "Tout est garanti jusqu'à la porte."]
 
 var monde: Monde
@@ -119,6 +121,9 @@ static func article(m: Monde, rayon: int, k: int) -> Dictionary:
 					a.bloque = "Déjà bu"
 				E.THERMOS when range(4).all(func(i: int) -> bool: return p.pret(i) or not p.debloque(i)):
 					a.bloque = "Pas besoin"
+				E.GALETTES when m.voisinage.colere <= 0.0:
+					a.bloque = "Tout va bien"
+	a.prix = m.voisinage.prix(a.prix)
 	return a
 
 
@@ -154,6 +159,8 @@ static func achete(m: Monde, rayon: int, k: int) -> bool:
 					h.tonus = TONUS
 					h.endurance = 1.0
 					h.essouffle = false
+				E.GALETTES:
+					m.voisinage.calme(Voisinage.CALME_GALETTES)
 				E.THERMOS:
 					for p in 4:
 						if h.pouvoirs.debloque(p):
