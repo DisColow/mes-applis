@@ -396,6 +396,7 @@ func _construit() -> void:
 	_batiment(0, -286, 7, 7, 16, Batiment.Mat.ACIER, Color(0.5, 0.54, 0.82), Color(0.88, 0.2, 0.2), false, 6, "le siège de NORMA")
 	for k in 4:
 		_batiment(-30.0 + 60.0 * (k % 2), -272.0 - 24.0 * (k / 2), 4, 4, 5, Batiment.Mat.ACIER, Color(0.58, 0.62, 0.86), Color(0.88, 0.2, 0.2), false)
+	_pose_baraques()
 	for k in 46:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var z := 8.0 - k * 3.3
@@ -420,6 +421,8 @@ func _construit() -> void:
 	_objet("agglo", -6.2, -68.0, 0.3).ecris("0 dégât depuis 412 jours", "VILLAGE")
 	_objet("agglo", 6.6, -152.5, -0.3).ecris("Masses interdites", "VILLE")
 	_objet("danger", -7.0, -254.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
+	_objet("agglo", 8.2, 1.6, -0.5).ecris("Bientôt partout", "NORMA")
+	_objet("agglo", -8.4, -95.0, 0.4).ecris("Ici, on range les gens", "NORMA")
 	_pose_explosifs()
 	_peuple_plaine()
 	_pose_chantier()
@@ -451,6 +454,18 @@ func _structure(s: Structure, pos: Vector3, cap := 0.0) -> Structure:
 	add_child(s)
 	structures.append(s)
 	return s
+
+
+## NORMA s'installe chez les gens : quatre baraques grises au hameau et deux agences au village.
+## C'est là-dessus qu'on tape au début, plutôt que sur les maisons des habitants.
+func _pose_baraques() -> void:
+	var tirage := _rng.state  # Le reste du décor garde sa place.
+	var rouge := Color(0.88, 0.2, 0.2)
+	for p: Vector2 in [Vector2(13, -3.2), Vector2(12.5, -22), Vector2(-12, -57), Vector2(12, -57)]:
+		_batiment(p.x, p.y, 4, 4, 2, Batiment.Mat.BOIS, Color(0.6, 0.63, 0.78), rouge, false, 0, "la baraque de NORMA")
+	for x: float in [-14.0, 14.0]:
+		_batiment(x, -99, 5, 5, 3, Batiment.Mat.BRIQUE, Color(0.55, 0.58, 0.76), rouge, false, 0, "l'agence de NORMA")
+	_rng.state = tirage
 
 
 ## Entre le village et la ville : un immeuble avec son échafaudage, une grue, et des bombes tout en haut.
