@@ -2294,7 +2294,7 @@ func _fleche_cible() -> void:
 	var b := monde.cible
 	var haut := monde.hauteur_cible()
 	if b is Batiment:
-		haut = b.taille.y * Batiment.T + 3.0
+		haut = b.taille.y * b.cote + 3.0
 	elif monde.machine.active and monde.machine.etat != Machine.Etat.NOYAU and monde.heros.position.distance_to(b.global_position) < 18.0:
 		return  # Assez près : on ne voit que lui.
 	_fleche_vers(b.global_position + Vector3.UP * haut, int(monde.heros.position.distance_to(b.global_position)))

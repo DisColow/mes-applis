@@ -141,6 +141,13 @@ func boite(taille: Vector3, pos: Vector3, coul: Color, rot := Vector3.ZERO) -> F
 	return ajoute(m, Transform3D(Basis.from_euler(rot), pos), coul)
 
 
+## Un rectangle droit, tourné vers +z ou -z.
+func plan(taille: Vector2, pos: Vector3, coul: Color, sens := 1.0) -> Formes:
+	var m := QuadMesh.new()
+	m.size = taille
+	return ajoute(m, Transform3D(Basis() if sens > 0.0 else Basis(Vector3.UP, PI), pos), coul)
+
+
 func boule(rayon: Vector3, pos: Vector3, coul: Color, cotes := 7, anneaux := 4) -> Formes:
 	var m := SphereMesh.new()
 	m.radius = 1.0

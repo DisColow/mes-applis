@@ -5,16 +5,20 @@ extends Monde
 ## Les couleurs confisquées sont rangées tout en haut. Il faut donc monter les chercher, redescendre, repeindre
 ## trois piliers sur quatre, et courir : l'étage tombe avec tout ce qu'il porte.
 
-const HAUT := 24.0  ## Entre deux étages.
+const HAUT := 65.6  ## Entre deux étages : une tour de vingt étages tient dessous.
+const PLAFOND := 19  ## Le plus haut qu'un immeuble puisse monter sous un plancher, en grands panneaux.
 const MILIEU := Vector3(0, 0, -110)
 const NORD := -200.0
 const SUD := 12.0
+const RUES := [-25.0, -47.0, -70.0, -94.0, -118.0, -142.0, -168.0]  ## Les rues qui croisent l'avenue.
 const NOMS := [["REZ-DE-CHAUSSÉE", "Le Stock. Tout y est rangé, même les gens."], ["ÉTAGE 1", "Les Bureaux. Merci de soupirer en silence."],
 	["ÉTAGE 2", "Les Logements. Un seul modèle, en gris."], ["ÉTAGE 3", "La Direction. Les couleurs sont sous clé."]]
 const GRIS_NIVEAUX := [[Color("8d9299"), Color("a0a4a9"), Color("7f868f")], [Color("a9afb6"), Color("b9bdc1"), Color("9aa2ab")],
 	[Color("b5b6b8"), Color("a6a8ab"), Color("c1c3c5")], [Color("cdd2d8"), Color("bcc4cd"), Color("dadde0")]]
 const OMBRE := Color(0.5, 0.54, 0.78)  ## Les ombres du monde ordinaire (ombrages/encre.gdshaderinc).
 const OMBRE_BASSE := Color(0.6, 0.46, 0.6)
+const COINS := [Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1)]
+const APPUIS := [Vector2(38, 48), Vector2(30, 30), Vector2(20, 18)]  ## Écart des quatre piliers au centre, par étage.
 const DEBOUT_FIN := 0.04  ## Sous cette part de la ville encore debout, elle est tombée.
 
 var etages: Array[Etage] = []
@@ -30,8 +34,12 @@ var _fadeur := 1.0
 var _taches := MultiMesh.new()
 var _tache := 0
 var _ciel: ShaderMaterial
-var _par_bombe := false
-var _dit_couleur := false
+var pouls := 0.0  ## Avance d'une unité par battement. Voir ombrages/pouls.gdshaderinc.
+var pompes: Array[Dictionary] = []  ## Le cœur de chaque étage : {noeud, pv, etage}
+var _rythmes: Array[ShaderMaterial] = [Organes.matiere(), Batiment.verre()]
+var _soufflets: Array[Node3D] = []
+var _lointains: Array[Node3D] = []
+var foule := Foule.new()
 
 
 func _init() -> void:
@@ -44,7 +52,7 @@ func _init() -> void:
 
 func _exit_tree() -> void:
 	super()
-	for m in [Formes.materiau(), Formes.materiau_sans_trait(), Formes.materiau_sol()]:
+	for m in [Formes.materiau(), Formes.materiau_sans_trait(), Formes.materiau_sol(), Organes.matiere(), Batiment.verre()]:
 		m.set_shader_parameter("ombre", null)
 		m.set_shader_parameter("ombre_basse", null)
 	for n: Node in [plaine, montagne, livraisons, passages] + herbes:
@@ -67,18 +75,53 @@ func _ambiance() -> void:
 
 func _terrain() -> void:
 	_cretes(false)
-	var bitume := Color(0.46, 0.48, 0.52)
-	sol.route(-6.0, 6.0, 20.0, NORD, 0.04, bitume)
-	for z: float in [-44.0, -104.0, -162.0]:
-		sol.route(-56.0, 56.0, z + 3.5, z - 3.5, 0.05, bitume)
+	var bitume := Color(0.42, 0.44, 0.48)
+	var trottoir := Color(0.78, 0.8, 0.83)
+	sol.route(-6.0, 6.0, 20.0, NORD, 0.04, trottoir)
+	sol.route(-3.6, 3.6, 20.0, NORD, 0.06, bitume)
+	for z: float in RUES:
+		sol.route(-56.0, 56.0, z + 2.2, z - 2.2, 0.05, bitume)
+		for k in 5:  # Passages piétons, au cordeau.
+			sol.route(-3.2 + k * 1.4, -2.5 + k * 1.4, z + 5.4, z + 3.0, 0.08, Color(0.9, 0.92, 0.94))
 	for k in 32:
-		sol.route(-0.2, 0.2, 10.0 - k * 6.4, 7.0 - k * 6.4, 0.07, Color(0.88, 0.9, 0.92))
+		sol.route(-0.12, 0.12, 10.0 - k * 6.4, 7.0 - k * 6.4, 0.07, Color(0.88, 0.9, 0.92))
 	sol.monde = self
 	add_child(sol)
 	_nuages_ciel()
-	for n in nuages:  # Au-dessus de la tour de la Direction.
-		n.position.y += 62.0
+	for n in nuages:  # Ils passent à mi-hauteur, autour de la ville.
+		n.position.x = (1.0 if n.position.x > 0.0 else -1.0) * (78.0 + absf(fmod(n.position.x, 90.0)))
+		n.position.y += 40.0
+		if n.position.z > -110.0:  # Pas devant la caméra qui filme les chutes.
+			n.position.z -= 170.0
+		n.scale *= 1.5
 	_mer(Color(0.6, 0.64, 0.68))
+	_ville_au_loin()
+
+
+## La ville continue dans la brume, à perte de vue. À chaque étage tombé, un tiers s'y enfonce.
+func _ville_au_loin() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	var m := ShaderMaterial.new()
+	m.shader = load("res://ombrages/lointain.gdshader")
+	_rythmes.append(m)
+	for g in 3:
+		var f := Formes.new()
+		for k in 34:
+			var p := Vector2(r.randf_range(-250, 250), r.randf_range(-430, 170))
+			while absf(p.x) < 128.0 and p.y < 75.0 and p.y > -245.0:
+				p = Vector2(r.randf_range(-250, 250), r.randf_range(-430, 170))
+			var l := r.randf_range(18, 34)
+			var h := r.randf_range(90, 270)
+			var c := Color(0.62, 0.65, 0.7).lightened(r.randf() * 0.2)
+			f.boite(Vector3(l, h, l), Vector3(p.x, h * 0.5 - 14.0, p.y), c)
+			if k % 2:
+				f.boite(Vector3(l * 0.55, h * 0.3, l * 0.55), Vector3(p.x, h * 1.1 - 14.0, p.y), c.lightened(0.08))
+		var n := f.noeud(false)
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+		_lointains.append(n)
 
 
 func _construit() -> void:
@@ -103,8 +146,11 @@ func _construit() -> void:
 	n.multimesh = _taches
 	n.material_override = Formes.materiau_sans_trait()
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.custom_aabb = AABB(Vector3(-80, -20, -230), Vector3(160, 200, 270))
+	n.custom_aabb = AABB(Vector3(-80, -20, -230), Vector3(160, 400, 270))
 	add_child(n)
+	destruction.grosseur = 1.7
+	foule.ville = self
+	add_child(foule)
 	_pose_etages()
 	_rez_de_chaussee()
 	_bureaux()
@@ -117,38 +163,74 @@ func _construit() -> void:
 
 
 func _pose_etages() -> void:
-	var a := Etage.new().prepare(1, HAUT, 0, -110, 14, 16, Color(0.76, 0.78, 0.82))
-	a.troue(6, 7, 2, 2)  # Le Puits : du premier, on voit le rez-de-chaussée, et on peut y sauter.
-	a.rampe = {"x0": -27.0, "x1": -17.0, "z0": 2.0, "z1": -46.0, "palier": -46.0, "y0": 0.0, "y1": HAUT}
-	var b := Etage.new().prepare(2, HAUT * 2, 0, -110, 10, 11, Color(0.79, 0.8, 0.82))
-	b.rampe = {"x0": 40.2, "x1": 49.2, "z0": -76.0, "z1": -124.0, "palier": -133.0, "y0": HAUT, "y1": HAUT * 2}
+	var a := Etage.new().prepare(1, HAUT, 0, -110, 12, 16, Color(0.76, 0.78, 0.82))
+	a.troue(5, 7, 2, 2)  # Le Puits : du premier, on voit le rez-de-chaussée, et on peut y sauter.
+	a.rampe = {"x0": 48.0, "x1": 57.0, "z0": 9.0, "z1": -104.0, "palier": -113.0, "y0": 0.0, "y1": HAUT}
+	var b := Etage.new().prepare(2, HAUT * 2, 0, -110, 9, 11, Color(0.79, 0.8, 0.82))
+	b.rampe = {"x0": -44.5, "x1": -36.0, "z0": -52.0, "z1": -145.0, "palier": -154.0, "y0": HAUT, "y1": HAUT * 2}
 	var c := Etage.new().prepare(3, HAUT * 3, 0, -110, 7, 7, Color(0.86, 0.88, 0.9))
-	c.rampe = {"x0": -36.2, "x1": -28.2, "z0": -76.0, "z1": -124.0, "palier": -133.0, "y0": HAUT * 2, "y1": HAUT * 3}
-	var appuis := [Vector2(34, 40), Vector2(24, 28), Vector2(16, 16)]
 	etages = [a, b, c]
 	for k in 3:
 		var e := etages[k]
 		e.ville = self
 		if k > 0:
-			for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-				etages[k - 1].arme(s.x * appuis[k].x, -110 + s.y * appuis[k].y)
+			for s: Vector2 in COINS:
+				etages[k - 1].arme(s.x * APPUIS[k].x, -110 + s.y * APPUIS[k].y)
 	for k in 3:
 		var e := etages[k]
 		e.construit()
 		add_child(e)
-		for s: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+		for s: Vector2 in COINS:
 			var p := Batiment.new()
 			p.monde = self
+			p.cote = Batiment.GRAND
 			p.nom = "un pilier de l'étage %d" % (k + 1)
-			p.position = Vector3(s.x * appuis[k].x, k * HAUT, -110 + s.y * appuis[k].y)
+			p.position = Vector3(s.x * APPUIS[k].x, k * HAUT, -110 + s.y * APPUIS[k].y)
 			add_child(p)
-			p.genere_pilier(14)
+			p.genere_pilier(20)
 			p.finalise()
 			batiments.append(p)
 			e.piliers.append(p)
-	a.pose_ascenseur(24, -42.8, 0.0)
-	b.pose_ascenseur(-43.3, -100, HAUT)
-	c.pose_ascenseur(31.3, -100, HAUT * 2)
+		# Deux ascenseurs express par étage, au milieu de l'avenue, l'un quand l'autre n'est pas là.
+		var bord := e.nz * Etage.T * 0.5 + 3.2
+		e.pose_ascenseur(0, -110 + bord, k * HAUT)
+		e.pose_ascenseur(0, -110 - bord, k * HAUT)
+		_organes(e, k)
+
+
+## Le cœur de l'étage, pendu au-dessus du carrefour, et les artères qui en partent vers les quatre piliers.
+func _organes(e: Etage, k: int) -> void:
+	var gris := Color(0.6, 0.63, 0.69)
+	var bas := k * HAUT
+	var plafond := (k + 1) * HAUT - Etage.EP - 1.6
+	var r := 7.0 - k
+	var coeur := Vector3(0, bas + 33.0, -110)
+	var n := Organes.pompe(r)
+	n.position = coeur
+	e.add_child(n)
+	pompes.append({"noeud": n, "pv": 600.0, "etage": e, "rayon": r})
+	var arteres := []
+	for i in 4:
+		var s: Vector2 = COINS[i]
+		var pied := Vector3(s.x * APPUIS[k].x, 0, -110 + s.y * APPUIS[k].y)
+		var vers := Vector3(-pied.x, 0, -110 - pied.z).normalized()
+		var arrivee := pied + vers * 7.4
+		arteres.append([PackedVector3Array([coeur + Vector3(s.x * r * 0.35, r * 0.9, s.y), coeur + Vector3(s.x * 3.5, 14.0, s.y * 3.0),
+			Vector3(s.x * 6.5, plafond, -110 + s.y * 8.0), Vector3(pied.x * 0.7, plafond - 0.6, lerpf(-110.0, pied.z, 0.62)), Vector3(arrivee.x, plafond, arrivee.z)]), 1.05, 0.0])
+		var a0 := atan2(vers.z, vers.x)
+		var tours := []
+		for j in 2:  # Autour du pilier, deux veines qui descendent en se croisant.
+			var pts := PackedVector3Array()
+			for u in 19:
+				var a := a0 + j * PI + (1.0 if j else -1.0) * u * 0.6
+				pts.append(Vector3(cos(a) * 7.3, plafond - bas - u * (plafond - bas) / 18.0, sin(a) * 7.3))
+			tours.append([pts, 0.62, 60.0])
+		var veines := Organes.tuyaux(tours, gris.lightened(0.12), 1.6)
+		veines.set_meta("organe", true)
+		e.piliers[i].add_child(veines)
+	for x: float in [-3.4, 3.4]:  # Et deux gaines qui suivent l'avenue au plafond.
+		arteres.append([PackedVector3Array([Vector3(x, plafond + 0.6, e.z0 - 2.0), Vector3(x, plafond + 0.2, -84.0), Vector3(x * 1.8, plafond + 0.6, -110.0), Vector3(x, plafond + 0.2, -134.0), Vector3(x, plafond + 0.6, e.z0 - e.nz * Etage.T + 2.0)]), 0.55, 20.0])
+	e.add_child(Organes.tuyaux(arteres, gris))
 
 
 func _teinte(k: int) -> Color:
@@ -159,14 +241,41 @@ func _immeuble(k: int, x: float, z: float, l: int, p: int, h: int, ant := 0) -> 
 	var b := Batiment.new()
 	b.monde = self
 	b.fade = true
+	b.cote = Batiment.GRAND
 	b.position = Vector3(x, k * HAUT, z)
 	add_child(b)
 	b.genere(l, p, h, Batiment.Mat.ACIER if k == 3 or (l + h) % 3 == 0 else Batiment.Mat.BETON, _teinte(k), Color(0.62, 0.65, 0.7), false, _rng)
 	if ant > 0:
 		b.antenne(ant, Color(0.5, 0.53, 0.58))
+	elif (l + p) % 2 == 0 or h > 22:
+		var s := Organes.soufflet(5.0)
+		s.position.y = h * b.cote
+		s.set_meta("organe", true)
+		b.add_child(s)
+		_soufflets.append(s)
+	if absf(x) > 10.0 and absf(x) < 20.0:
+		_veine(b, -signf(x) * (l * b.cote * 0.5 + 0.35), p * b.cote * 0.5 - 1.3, h * b.cote)
 	b.finalise()
 	batiments.append(b)
 	return b
+
+
+## Une artère sort du trottoir, grimpe la façade côté avenue, et se ramifie d'un angle à l'autre.
+func _veine(b: Batiment, x: float, z: float, h: float) -> void:
+	var s := 1.0 if _rng.randf() < 0.5 else -1.0
+	var tronc := PackedVector3Array([Vector3(x * 1.12, 0.1, z * s), Vector3(x, 3.0, z * s)])
+	var chemins := []
+	for k in range(1, int(h / 16.0) + 1):
+		var y := minf(k * 16.0, h)
+		tronc.append(Vector3(x, y, z * s + _rng.randf_range(-0.5, 0.5)))
+		if y < h - 9.0:
+			chemins.append([PackedVector3Array([Vector3(x, y, z * s), Vector3(x, y + 3.2, z * s * 0.5), Vector3(x, y + 3.6, -z * s * 0.4), Vector3(x, y + 9.0, -z * s)]), 0.24, y])
+	tronc.append(Vector3(x, h, z * s))
+	tronc.append(Vector3(x * 0.8, h + 0.6, z * s * 0.7))
+	chemins.append([tronc, 0.5, 0.0])
+	var n := Organes.tuyaux(chemins, Color(0.66, 0.69, 0.75), 1.5)
+	n.set_meta("organe", true)
+	b.add_child(n)
 
 
 ## Un bâtiment où l'on entre, avec son enseigne au-dessus de chaque porte.
@@ -204,91 +313,164 @@ func _pose(quoi: String, k: int, x: float, z: float, rot := 0.0, nuance := Color
 	return o
 
 
+## Tout ce qui borde l'avenue est collé au trottoir : on marche au fond d'un canyon.
 func _rez_de_chaussee() -> void:
-	for c: Array in [[-46, -24, 6, 6, 8], [44, -22, 6, 6, 6], [-42, -58, 5, 5, 10], [14, -62, 5, 5, 8], [48, -58, 5, 5, 11],
-			[-14, -84, 5, 6, 12], [16, -86, 6, 5, 7], [-47, -90, 5, 6, 9], [47, -88, 5, 6, 12], [48, -124, 5, 7, 8],
-			[-48, -122, 5, 6, 11], [-13, -146, 5, 5, 9], [14, -148, 6, 5, 12], [-46, -178, 6, 5, 7], [-18, -178, 6, 5, 10], [18, -178, 6, 5, 8], [46, -178, 6, 5, 11]]:
+	for c: Array in [[-14, -14, 5, 5, 34], [14, -14, 5, 5, 40], [-38, -14, 5, 5, 26], [38, -14, 5, 5, 22], [-14, -36, 5, 5, 42], [14, -36, 5, 5, 30], [-38, -36, 5, 5, 36], [38, -36, 5, 5, 33],
+			[-14, -58, 5, 5, 18], [14, -58, 5, 5, 19], [-14, -82, 5, 5, 19], [14, -82, 5, 5, 16], [38, -82, 5, 5, 18], [-38, -82, 5, 5, 15],
+			[14, -106, 5, 5, 18], [38, -106, 5, 5, 14], [-38, -106, 5, 5, 19], [-14, -130, 5, 5, 17], [14, -130, 5, 5, 19], [-38, -130, 5, 5, 18],
+			[-14, -154, 5, 5, 19], [14, -154, 5, 5, 15], [-14, -182, 5, 5, 38], [14, -182, 5, 5, 31], [-38, -182, 5, 5, 28], [38, -182, 5, 5, 41]]:
 		_immeuble(0, c[0], c[1], c[2], c[3], c[4])
-	_salle(0, "Entrepôt numéro 7", -23, -122, 8, 12, 5)
+	_salle(0, "Entrepôt numéro 7", -14, -106, 9, 10, 11)
 	for k in 6:
-		_pose("etagere", 0, -26.2 if k % 2 else -19.8, -115.5 - (k / 2) * 5.5, PI / 2)
-	# Le parking : douze fois la même voiture, bien alignées.
+		_pose("etagere", 0, -18.4 if k % 2 else -9.6, -101.5 - (k / 2) * 4.5, PI / 2)
+	# Le parking : la même voiture, encore et encore.
 	for k in 12:
-		_pose("citadine", 0, 14.0 + (k % 4) * 6.0, -112.5 - (k / 4) * 7.0, 0.0, Color(0.62, 0.65, 0.69))
-	_pose("agglo", 0, 9.0, -8.0, -0.25).ecris("Ville zéro émotion", "MORNEVILLE")
-	_pose("interdit", 0, -9.0, -14.0, 0.25).ecris("COULEURS INTERDITES\nEmpilé par NORMA")
-	_pose("direction", 0, -13.5, 3.0, 0.2).ecris("Rampe en panne depuis 2009", "Étage 1")
-	_pose("danger", 0, 10.0, -100.0, -0.3).ecris("PILIERS INCASSABLES\nVraiment, cette fois")
-	for k in 7:
-		_pose("lampadaire", 0, 7.4 if k % 2 else -7.4, -20.0 - k * 24.0, PI / 2 * (1.0 if k % 2 else -1.0))
-	for p: Vector2 in [Vector2(-4, -36), Vector2(4, -52), Vector2(-5, -76), Vector2(5, -128), Vector2(-4, -160)]:
-		_pose(["barriere", "benne"][int(p.y) % 2], 0, p.x, p.y, 0.2)
+		_pose("citadine", 0, 31.0 + (k % 4) * 4.6, -124.5 - (k / 4) * 6.0, 0.0, Color(0.62, 0.65, 0.69))
+	for k in 14:  # Et le long de l'avenue, garée au millimètre.
+		var z := -10.0 - k * 12.6
+		if absf(z + 42.8) > 6.0 and absf(z + 177.0) > 6.0:
+			_pose("citadine" if k % 3 else "fourgon", 0, 2.6 if k % 2 else -2.6, z, 0.0, Color(0.7, 0.73, 0.77))
+	_pose("agglo", 0, 5.2, 1.0, -0.25).ecris("Ville zéro émotion", "MORNEVILLE")
+	_pose("interdit", 0, -5.2, -2.0, 0.25).ecris("COULEURS INTERDITES\nEmpilé par NORMA")
+	_pose("direction", 0, 9.0, 8.0, -0.2).ecris("Ou l'ascenseur, au bout de l'avenue", "Étage 1")
+	_pose("danger", 0, 5.4, -98.0, -0.3).ecris("PILIERS INCASSABLES\nVraiment, cette fois")
+	for k in 12:
+		_pose("lampadaire", 0, 5.7 if k % 2 else -5.7, -6.0 - k * 15.0, PI / 2 * (1.0 if k % 2 else -1.0))
 
 
 func _bureaux() -> void:
-	for c: Array in [[0, -57, 5, 5, 6], [-46, -57, 6, 5, 8], [46, -57, 6, 5, 10], [-50, -76, 4, 6, 9], [-50, -128, 4, 7, 12],
-			[0, -139, 6, 5, 9], [-41, -165, 6, 6, 12], [-14, -165, 6, 6, 8], [14, -165, 6, 6, 14], [41, -164, 6, 6, 9]]:
+	for c: Array in [[-14, -54, 5, 5, 26], [14, -54, 5, 5, 34], [40, -54, 4, 5, 22], [14, -78, 5, 5, 17], [-14, -78, 5, 5, 19], [40, -97, 5, 4, 28],
+			[14, -126, 5, 5, 18], [-14, -148, 5, 4, 16], [14, -148, 5, 4, 19], [40, -122, 5, 4, 20], [-38, -166, 5, 5, 36], [-14, -167, 5, 4, 24], [14, -167, 5, 4, 38], [39, -166, 5, 5, 27]]:
 		_immeuble(1, c[0], c[1], c[2], c[3], c[4])
-	_salle(1, "Espace ouvert, fenêtres fermées", 0, -84, 9, 9, 5)
+	_salle(1, "Espace ouvert, fenêtres fermées", 15, -102, 9, 9, 10)
 	for k in 9:
-		_pose("bureau", 1, -4.4 + (k % 3) * 4.4, -80.5 - (k / 3) * 3.4, PI if k % 2 else 0.0)
-	_pose("photocopieuse", 1, 5.6, -78.4)
-	var musee := _salle(1, "Musée du gris", -25, -110, 8, 11, 5)
-	for k in 8:
-		_pose("toile", 1, -30.0 if k % 2 else -20.0, -104.0 - (k / 2) * 4.0, PI / 2 * (1.0 if k % 2 else -1.0))
-	(bombes as Couleurs).pose_rouleau(musee.position)  # La pièce maîtresse, exposée comme une horreur.
-	_salle(1, "Cantine sans goût", 25, -110, 8, 11, 5)
+		_pose("bureau", 1, 10.6 + (k % 3) * 4.4, -98.6 - (k / 3) * 3.4, PI if k % 2 else 0.0)
+	_pose("photocopieuse", 1, 20.6, -96.4)
+	var musee := _salle(1, "Musée du gris", -16, -102, 8, 9, 10)
 	for k in 6:
-		_pose("bancgris", 1, 22.0 + (k % 2) * 6.0, -105.0 - (k / 2) * 5.0)
-	bombes.pose(Vector3(0, HAUT + 10 * Batiment.T - Batiment.T, -139))
-	_pose("agglo", 1, -9.5, -50.0, 0.2).ecris("Sourire : sur rendez-vous", "BUREAUX")
-	_pose("danger", 1, 10.6, -98.5, -0.4).ecris("LE PUITS\nNe pas y jeter d'espoir")
-	_pose("direction", 1, 36.5, -72.0, -0.3).ecris("Par la terrasse est", "Étage 2")
+		_pose("toile", 1, -21.0 if k % 2 else -11.0, -98.0 - (k / 2) * 4.0, PI / 2 * (1.0 if k % 2 else -1.0))
+	(bombes as Couleurs).pose_rouleau(musee.position)  # La pièce maîtresse, exposée comme une horreur.
+	var cantine := _salle(1, "Cantine sans goût", -16, -125, 8, 10, 10)
+	for k in 6:
+		_pose("bancgris", 1, -19.0 + (k % 2) * 6.0, -120.5 - (k / 2) * 4.0)
+	bombes.pose(cantine.position + Vector3(0, 0, -5.0), true)
+	bombes.pose(Vector3(27, HAUT, -112), true)
+	_pose("agglo", 1, -5.0, -50.0, 0.2).ecris("Sourire : sur rendez-vous", "BUREAUX")
+	_pose("danger", 1, 9.6, -112.5, -0.4).ecris("LE PUITS\nNe pas y jeter d'espoir")
+	_pose("direction", 1, -27.0, -51.0, 0.3).ecris("Par la rampe ouest", "Étage 2")
+	for k in 6:
+		_pose("lampadaire", 1, 5.6 if k % 2 else -5.6, -56.0 - k * 20.0, PI / 2 * (1.0 if k % 2 else -1.0))
 
 
 func _logements() -> void:
-	for c: Array in [[-24, -75, 5, 5, 6], [0, -75, 6, 5, 8], [22, -75, 5, 5, 5], [-19, -110, 3, 5, 9], [22, -111, 4, 5, 10], [0, -90, 5, 4, 7]]:
+	for c: Array in [[-14, -74, 5, 4, 24], [14, -74, 5, 4, 30], [15, -110, 5, 5, 19], [-32, -110, 2, 6, 17], [32, -110, 2, 6, 15], [31, -74, 3, 4, 20], [-31, -74, 3, 4, 27]]:
 		_immeuble(2, c[0], c[1], c[2], c[3], c[4])
-	_salle(2, "École du silence", 0, -112, 9, 11, 5)
+	var ecole := _salle(2, "École du silence", -15, -110, 9, 11, 10)
 	for k in 9:
-		_pose("bureau", 2, -4.4 + (k % 3) * 4.4, -108.0 - (k / 3) * 3.6)
-	bombes.pose(Vector3(0, HAUT * 2, -105), true)
-	bombes.pose(Vector3(22, HAUT * 2 + 10 * Batiment.T, -111))
+		_pose("bureau", 2, -19.4 + (k % 3) * 4.4, -106.0 - (k / 3) * 3.6)
+	bombes.pose(ecole.position + Vector3(0, 0, 5.5), true)
+	bombes.pose(Vector3(26, HAUT * 2, -110), true)
 	# Le parc à regarder : des arbres en tôle, et des bancs tournés vers le mur.
 	for k in 14:
-		_pose("arbregris", 2, -33.0 + (k % 7) * 11.0, -141.0 - (k / 7) * 8.0)
+		_pose("arbregris", 2, -31.5 + (k % 7) * 10.5, -142.5 - (k / 7) * 8.0)
 	for k in 4:
-		_pose("bancgris", 2, -24.0 + k * 16.0, -145.0, PI)
-	bombes.pose(Vector3(5, HAUT * 2, -145.0), true)
-	_pose("interdit", 2, -8.0, -136.0, PI + 0.2).ecris("PARC À REGARDER\nPas trop longtemps")
-	_pose("agglo", 2, 34.0, -118.0, 0.6).ecris("Un voisin = un bonjour maximum", "LOGEMENTS")
-	_pose("direction", 2, -24.0, -83.5, 0.4).ecris("Par la terrasse ouest", "Étage 3")
+		_pose("bancgris", 2, -26.0 + k * 17.0, -146.5, PI)
+	bombes.pose(Vector3(16, HAUT * 2, -146.5), true)
+	_pose("interdit", 2, -8.0, -139.0, PI + 0.2).ecris("PARC À REGARDER\nPas trop longtemps")
+	_pose("agglo", 2, 5.2, -86.0, 0.2).ecris("Un voisin = un bonjour maximum", "LOGEMENTS")
+	_pose("direction", 2, -5.2, -84.0, 0.4).ecris("Ascenseur seulement : l'escalier plaisait", "Étage 3")
 
 
 func _direction() -> void:
-	var tour := _immeuble(3, 0, -120, 7, 7, 15, 7)
+	var tour := _immeuble(3, 0, -120, 7, 7, 34, 8)
 	tour.nom = "la tour de la Direction"
-	for c: Array in [[-18, -112, 4, 4, 6], [19, -120, 4, 4, 8], [20, -90, 4, 4, 4]]:
+	for c: Array in [[-20, -92, 4, 4, 14], [20, -92, 4, 4, 19], [-20, -126, 4, 4, 22], [20, -126, 4, 4, 16]]:
 		_immeuble(3, c[0], c[1], c[2], c[3], c[4])
-	_salle(3, "Couleurs confisquées", 0, -95, 9, 9, 5)
+	_salle(3, "Couleurs confisquées", 0, -97, 9, 9, 9)
 	for k in 6:
-		_pose("bocaux", 3, -5.1 if k % 2 else 5.1, -91.0 - (k / 2) * 4.0, PI / 2)
+		_pose("bocaux", 3, -5.1 if k % 2 else 5.1, -93.0 - (k / 2) * 4.0, PI / 2)
 	for x: float in [-3.3, 0.0, 3.3]:
-		bombes.pose(Vector3(x, HAUT * 3, -96.5), true)
-	(bombes as Couleurs).pose_rouleau(Vector3(-18, HAUT * 3 + 6 * Batiment.T, -112))
-	_pose("interdit", 3, 6.5, -85.0, -0.2).ecris("COULEURS CONFISQUÉES\nEntrée interdite aux joyeux")
-	_pose("agglo", 3, -21.5, -127.0, 0.5).ecris("Essuyez-vous les pieds et le sourire", "DIRECTION")
-	for k in [16, 33, 40]:
-		if k < batiments.size() and not batiments[k].fada:
-			_chat(batiments[k])
+		bombes.pose(Vector3(x, HAUT * 3, -98.5), true)
+	(bombes as Couleurs).pose_rouleau(Vector3(-20, HAUT * 3, -109))
+	_pose("interdit", 3, 6.5, -87.0, -0.2).ecris("COULEURS CONFISQUÉES\nEntrée interdite aux joyeux")
+	_pose("agglo", 3, -8.5, -85.0, 0.4).ecris("Essuyez-vous les pieds et le sourire", "DIRECTION")
+	for nom_: String in ["Entrepôt numéro 7", "Cantine sans goût", "École du silence"]:
+		_chat(salles[nom_])
 
 
 func _gardes() -> void:
-	for p: Array in [[0, 0, -30, 0], [0, -5, -64, 0], [0, 5, -96, 1], [0, -8, -132, 0], [0, 6, -168, 3], [0, 30, -100, 2],
-			[1, -12, -66, 0], [1, 14, -70, 1], [1, 36, -94, 0], [1, -38, -112, 3], [1, 10, -126, 0], [1, -26, -152, 1], [1, 28, -152, 2],
-			[2, 10, -82, 0], [2, 30, -92, 3], [2, -10, -98, 0], [2, 12, -132, 1], [2, -28, -138, 0],
-			[3, 12, -86, 3], [3, -12, -86, 1], [3, 12, -108, 0], [3, -10, -106, 0]]:
+	for p: Array in [[0, 0, -24, 0], [0, -3, -48, 0], [0, 3, -70, 1], [0, -26, -94, 0], [0, 3, -118, 0], [0, 26, -118, 2], [0, 0, -142, 3], [0, -3, -166, 0],
+			[1, 0, -56, 0], [1, 4, -66, 1], [1, 28, -66, 0], [1, -27, -92, 3], [1, 9.8, -115, 0], [1, 0, -137, 0], [1, 0, -146, 1], [1, 26, -157, 2],
+			[2, 0, -84, 0], [2, 0, -98, 3], [2, 5, -122, 0], [2, 4, -130, 1], [2, -20, -140, 0],
+			[3, 12, -84, 3], [3, -11, -84, 1], [3, 14, -108, 0], [3, -14, -112, 0]]:
 		ajoute_ennemi(Vector3(p[1], p[0] * HAUT + 0.1, p[2]), p[3])
+
+
+# --- Le pouls -------------------------------------------------------------------
+
+func _process(dt: float) -> void:
+	super(dt)
+	var tombes := 0
+	var gronde := false
+	for e in etages:
+		tombes += int(not e.tient())
+		gronde = gronde or e.etat == Etage.Etat.GRONDE
+	if tombes == 3:  # Plus rien ne bat.
+		return
+	var avant := pouls
+	var battues := 0
+	for p in pompes:
+		battues += int(p.pv > 0.0)
+	pouls += dt * (1.5 if gronde else 0.5 + 0.16 * tombes) * (1.0 if battues > 0 else 0.6 + 0.5 * sin(horloge * 2.3))
+	for m in _rythmes:
+		m.set_shader_parameter("pouls", fposmod(pouls, 1000.0))
+	var u := fposmod(pouls, 1.0)
+	var coup := exp(-pow((u - 0.12) / 0.07, 2.0)) + 0.6 * exp(-pow((u - 0.36) / 0.08, 2.0))
+	var pres := INF
+	for p in pompes:
+		if p.pv > 0.0 and p.etage.tient():
+			p.noeud.scale = Vector3(1.0 + 0.1 * coup, 1.0 - 0.05 * coup, 1.0 + 0.1 * coup)
+			pres = minf(pres, p.noeud.position.distance_to(heros.position))
+	if en_jeu and not heros.fige:
+		for t: float in [0.12, 0.36]:
+			if pres < 95.0 and fposmod(avant, 1.0) < t and u >= t:
+				Jeu.son("sol", lerpf(-9.0, -26.0, pres / 95.0) - (4.0 if t > 0.3 else 0.0), 0.42 if t < 0.3 else 0.34)
+	# Une respiration pour quatre battements : les toits se soulèvent, puis les rues soufflent.
+	var souffle := 0.5 + 0.5 * sin(pouls * TAU * 0.25)
+	for s in _soufflets:
+		if is_instance_valid(s) and s.visible:
+			s.scale.y = 0.72 + 0.55 * souffle
+	var q := pouls * 0.25 - 0.25
+	if en_jeu and floorf(q) > floorf(avant * 0.25 - 0.25):
+		var bas := sol_sous(heros.position)
+		var rue := snappedf(heros.position.z - 8.0, 12.0)
+		for x: float in [-5.0, 5.0]:
+			destruction.poussiere(Vector3(x, bas + 0.4, rue), 1.7, Color(0.9, 0.92, 0.95))
+		Jeu.son("vent", -20.0, 0.5)
+
+
+## Le cœur aussi se casse. Sans lui, la ville a des ratés.
+func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector3, vient_du_heros := true) -> int:
+	var n := super(centre, rayon, degats, impulsion, vient_du_heros)
+	for p in pompes:
+		if p.pv <= 0.0 or not p.etage.tient() or p.noeud.global_position.distance_to(centre) > rayon + p.rayon:
+			continue
+		p.pv -= degats
+		n += 1
+		destruction.poussiere(centre, 2.0, Color(0.9, 0.92, 0.95))
+		Jeu.son("ting", 0.0, 0.4)
+		if p.pv <= 0.0:
+			var ici: Vector3 = p.noeud.global_position
+			p.noeud.visible = false
+			for k in 16:
+				destruction.debris(ici + Vector3(randf_range(-4, 4), randf_range(-4, 4), randf_range(-4, 4)), Color(0.7, 0.73, 0.78), impulsion * 0.4)
+			for k in 3:
+				destruction.poussiere(ici, 7.0, Color(0.92, 0.94, 0.97))
+			destruction.texte(ici, "ARYTHMIE !", Color(0.85, 0.9, 1.0), 4.0)
+			secousse(ici, 1.0)
+			gagne_xp(500)
+			message.emit("Grande pompe cassée. La ville a des palpitations.")
+	return n
 
 
 # --- Où est le sol --------------------------------------------------------------
@@ -397,7 +579,7 @@ func eclabousse(ici: Vector3, rayon: float, n: int) -> void:
 
 func batiment_detruit(b: Batiment) -> void:
 	for t in b.get_children():
-		if t is Label3D:
+		if t is Label3D or t.has_meta("organe"):
 			t.visible = false
 	for e in etages:
 		if b in e.piliers and e.etat == Etage.Etat.TIENT:
@@ -425,7 +607,7 @@ func lache(e: Etage, axe: Vector3) -> void:
 		etages[k].tombe(axe)
 	var c := MILIEU + Vector3.UP * (e.y * 0.55)
 	var cote := 1.0 if heros.position.x >= 0.0 else -1.0
-	camera.filme(Vector3(38.0 * cote, e.y * 0.8 + 16.0, 6.0), c, 3.6)
+	camera.filme(Vector3(112.0 * cote, e.y * 0.8 + 34.0, -14.0), c, 5.2)
 	heros.protege = true
 	for x: Ennemi in ennemis.duplicate():
 		if x.position.y > e.haut() - 1.0:
@@ -478,6 +660,8 @@ func etage_ecrase(e: Etage, fond: float, passagers: Array[Dictionary]) -> void:
 	casse.compte("etage", Casse.Camp.NORMA, 1, Vector3(0, fond, MILIEU.z))
 	var restent := etages.filter(func(x: Etage) -> bool: return x.etat != Etage.Etat.FINI).size()
 	create_tween().tween_method(_regle_fadeur, _fadeur, restent / 3.0 * 0.9 + 0.1, 3.0)
+	var au_loin := _lointains[restent]
+	create_tween().tween_property(au_loin, "position:y", -320.0, 7.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_maj_objectif()
 
 
@@ -487,8 +671,8 @@ func _gravats(e: Etage, fond: float, r: Rect2) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = Formes.new().boite(Vector3(4.2, 0.7, 3.4), Vector3.ZERO, Color.WHITE).maillage()
-	mm.instance_count = 70
-	for k in 70:
+	mm.instance_count = 100
+	for k in 100:
 		var p := Vector3(r.position.x + randf() * r.size.x, fond + randf_range(0.0, 0.25), r.position.y + randf() * r.size.y)
 		if sol_sous(p + Vector3.UP) < fond - 1.0:
 			p.y = -50.0  # Au-dessus du Puits.
@@ -507,7 +691,7 @@ func _gravats(e: Etage, fond: float, r: Rect2) -> void:
 func _regle_fadeur(f: float) -> void:
 	_fadeur = f
 	Formes.materiau_sol().set_shader_parameter("fadeur", f)
-	for m in [Formes.materiau(), Formes.materiau_sans_trait(), Formes.materiau_sol()]:  # Même les ombres sont grises.
+	for m in [Formes.materiau(), Formes.materiau_sans_trait(), Formes.materiau_sol(), Organes.matiere(), Batiment.verre()]:  # Même les ombres sont grises.
 		m.set_shader_parameter("ombre", OMBRE.lerp(Color(0.64, 0.66, 0.71), f))
 		m.set_shader_parameter("ombre_basse", OMBRE_BASSE.lerp(Color(0.6, 0.61, 0.64), f))
 	_ciel.set_shader_parameter("fadeur", f)
@@ -526,7 +710,7 @@ func _physics_process(dt: float) -> void:
 	var partis := 0
 	for k in range(_file.size() - 1, -1, -1):
 		_file[k].t -= dt
-		if _file[k].t <= 0.0 and partis < 2:  # Pas plus de deux à la fois : l'image ne doit pas se figer.
+		if _file[k].t <= 0.0 and partis < 1:  # Un seul à la fois : l'image ne doit pas se figer.
 			partis += 1
 			var x: Dictionary = _file.pop_at(k)
 			x.b.ecroule(x.vers)
@@ -553,10 +737,13 @@ func _physics_process(dt: float) -> void:
 func commence(niveau_depart := 35) -> void:
 	heros.position = Vector3(0, 0.1, 9)
 	super(niveau_depart)
+	camera.pietonne = true
+	camera.tangage = 0.1
 	if niveau_depart < Puissance.MAX:  # On arrive en cours de jeu : ses points sont déjà répartis, à parts égales.
 		while heros.carrure.points > 0:
 			heros.carrure.ajoute(heros.carrure.points % 3)
 		heros.change_niveau(niveau)
+		heros.equipe(Puissance.Arme.POINGS)  # Une camionnette sur l'épaule cacherait les tours.
 	if niveau_depart >= Puissance.deblocage(Puissance.Arme.ROULEAU):
 		heros.equipe(Puissance.Arme.ROULEAU)
 
@@ -619,7 +806,7 @@ func _victoire() -> void:
 	for k in 60:
 		eclabousse(Vector3(randf_range(-50, 50), 1, randf_range(-185, 0)), 4.0, 1)
 	Jeu.son("niveau", 2.0)
-	camera.filme(Vector3(20, 22, 14), Vector3(0, 26, -120), 5.0)
+	camera.filme(Vector3(20, 26, 16), Vector3(0, 30, -120), 5.0)
 	await get_tree().create_timer(5.5).timeout
 	heros.fige = true
 	ville_tombee.emit()

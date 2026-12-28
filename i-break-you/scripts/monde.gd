@@ -618,7 +618,7 @@ func _peuple_plaine() -> void:
 func _chat(b: Batiment) -> void:
 	var n := Chaton.cree(chats_total % 3 as Chaton.Robe)
 	n.scale = Vector3.ONE * 1.5
-	n.position = b.position + Vector3(0, b.taille.y * Batiment.T, 0)
+	n.position = b.position + Vector3(0, b.taille.y * b.cote, 0)
 	add_child(n)
 	_chats.append({"noeud": n, "batiment": b, "tombe": false, "sauve": false})
 	chats_total += 1
@@ -898,7 +898,7 @@ func abat(b: Batiment, indices: PackedInt32Array, vers: Vector3, charniere: Vect
 	blocs_casses += indices.size()
 	destruction.abat(b, indices, vers, charniere, sans_appui)
 	if indices.size() > 30:
-		destruction.texte(b.global_position + Vector3.UP * minf(b.taille.y * Batiment.T * 0.6, 8.0), ["ÇA TOMBE !", "BOIS !", "CHAUD DEVANT !", "ATTENTION LES DOIGTS !"].pick_random(), Color(1, 0.85, 0.2), 1.8)
+		destruction.texte(b.global_position + Vector3.UP * minf(b.taille.y * b.cote * 0.6, 8.0), ["ÇA TOMBE !", "BOIS !", "CHAUD DEVANT !", "ATTENTION LES DOIGTS !"].pick_random(), Color(1, 0.85, 0.2), 1.8)
 
 
 func batiment_detruit(b: Batiment) -> void:

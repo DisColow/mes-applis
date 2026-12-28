@@ -1,3 +1,9 @@
+**Morneville a grandi : tu y es minuscule.** Les rues sont devenues des canyons, comme à pied dans New York. Tours de plus de cent mètres à l'entrée, vingt étages d'immeubles sous chaque plancher, six ascenseurs express, voitures garées au millimètre et une ville qui continue dans la brume. Glisse le doigt vers le haut pour lever les yeux.
+
+**Et elle a l'air vivante.** Ce n'est que de la tôle, mais une **grande pompe** bat au-dessus de l'avenue, des veines avalent le long des façades, les fenêtres s'allument par vagues, les toits respirent et les rues soufflent, tout au même rythme. Le pouls s'emballe quand un étage va tomber. Les pompes se cassent aussi : la ville a alors des palpitations.
+
+**Des passants**, tous pareils, tous au même pas. Bouscule-les : ils s'excusent.
+
 **Des passages barrés, à voir longtemps avant de pouvoir y entrer.** Cinq endroits cachés entre les rochers, chacun fermé par une matière. Une colonne de lumière dépasse du mur, une fenêtre laisse entrevoir le cadeau, et un panneau à cadenas dit ce qui manque.
 
 - **Le jardin de pépé**, juste derrière le départ : mur de brique, **Force 60**.

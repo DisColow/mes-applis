@@ -151,6 +151,7 @@ func _ready() -> void:
 		"ville-partie": await ville_partie()
 		"ville-chute": await ville_chute()
 		"captures-ville": await captures_ville()
+		"captures-rue": await captures_rue()
 		"voisins": await voisins()
 		"captures-voisins": await captures_voisins()
 		"captures-arbre": await captures_arbre()
@@ -4943,25 +4944,28 @@ func ville() -> void:
 	_vire_ennemis()
 	verifie(h._arme_actuelle == Puissance.Arme.ROULEAU, "au niveau 60, on arrive avec le grand rouleau")
 	print("        %d bâtiments, %d blocs, %d objets" % [v.batiments.size(), v._blocs, v.objets.size()])
-	# On monte à pied, par les trois rampes.
+	# On monte à pied, par les deux rampes.
 	h.equipe(Puissance.Arme.POINGS)
 	_met(Vector3(-22, 0.1, 6), Vector3.FORWARD)
 	for e in v.etages:
 		var r := e.rampe
+		if r.is_empty():  # Au dernier étage, ascenseur obligatoire.
+			continue
 		var cx: float = (r.x0 + r.x1) * 0.5
 		_met(Vector3(cx, r.y0 + 0.1, minf(r.z0 + 3.0, 10.0)), Vector3.FORWARD)
 		await images(10)
-		var ok := await _marche(cx, r.palier + (1.5 if r.palier < r.z1 else -4.0), 900)
+		var ok := await _marche(cx, r.palier + (1.5 if r.palier < r.z1 else -4.0), 1800)
 		if r.palier < r.z1:  # Sur le palier, on tourne vers le plancher.
 			ok = ok and await _marche(signf(-cx) * -(absf(cx) - 9.0), r.palier + 4.5, 400)
 		verifie(ok and absf(h.position.y - e.haut()) < 0.6, "la rampe mène à l'étage %d (hauteur %.1f)" % [e.num, h.position.y])
 	# Les ascenseurs portent.
 	for e in v.etages:
-		var a: Vector3 = e._asc
-		_met(Vector3(a.x, e.ascenseur.position.y + 0.3, a.z), Vector3.FORWARD)
+		var a: Vector3 = e.ascenseurs[0].corps.position
+		_met(a + Vector3.UP * 0.3, Vector3.FORWARD)
+		a.y = e.ascenseurs[0].bas
 		var bas := INF
 		var haut := -INF
-		for i in 900:
+		for i in 1060:
 			await images(1)
 			bas = minf(bas, h.position.y)
 			haut = maxf(haut, h.position.y)
@@ -4982,6 +4986,17 @@ func ville() -> void:
 		await images(6)
 		var ok := await _marche(b.position.x, b.position.z + b.taille.z * 0.8 - 3.0, 260)
 		verifie(ok and b.restants == b.total, "on entre dans « %s » sans rien casser" % nom)
+	# Elle a un pouls, qui survit mal à la casse de ses pompes, et des passants qu'on bouscule.
+	var pouls := v.pouls
+	await images(120)
+	verifie(v.pouls > pouls + 0.6, "la ville bat (%.2f battement en deux secondes)" % (v.pouls - pouls))
+	v.frappe_zone(v.pompes[0].noeud.global_position, 3.0, 5000.0, Vector3.FORWARD)
+	verifie(v.pompes[0].pv <= 0.0 and not v.pompes[0].noeud.visible and v.pompes[1].pv > 0.0, "une grande pompe se casse")
+	_met(Vector3(4.9, 0.1, -30), Vector3.FORWARD)
+	for i in 5:
+		await coup()
+		await images(25)
+	verifie(Array(v.foule._haut).any(func(y: float) -> bool: return y != 0.0), "un coup de poing fait s'envoler des passants")
 	# Le fadamantium.
 	var p := v.etages[0].piliers[0]
 	h.equipe(Puissance.Arme.POINGS)
@@ -5020,7 +5035,7 @@ func ville() -> void:
 	# Le plancher.
 	var e := v.etages[1]
 	var n := e.dalles_restantes
-	_met(Vector3(12, e.haut() + 0.1, -131), Vector3.FORWARD)
+	_met(Vector3(8, e.haut() + 0.1, -134), Vector3.FORWARD)
 	v.fissure(h.position, 5.0)
 	verifie(e.dalles_restantes == n, "un premier plongeon fend seulement les dalles")
 	v.fissure(h.position, 5.0)
@@ -5049,7 +5064,7 @@ func ville_chute() -> void:
 	verifie(v.etages[1].tient() and v.etages[0].tient(), "les étages du dessous tiennent")
 	await images(150)
 	for l: Dictionary in v.bombes.places + (v.bombes as Couleurs).rouleaux:
-		if l.pos.y > 50.0:
+		if l.pos.y > VilleGrise.HAUT * 2.0 + 10.0:
 			verifie(false, "couleur restée en l'air en %v" % l.pos)
 	print("        ville debout : %.0f %%" % (v.debout * 100))
 	# Puis le premier, qui porte le deuxième.
@@ -5067,6 +5082,8 @@ func ville_chute() -> void:
 		var t1 := Time.get_ticks_usec()
 		await images(1)
 		pire = maxf(pire, (Time.get_ticks_usec() - t1) / 1000.0)
+		if OS.has_environment("DETAIL") and Time.get_ticks_usec() - t1 > 25000:
+			print("        image %d : %.0f ms, dont physique %.0f" % [i, (Time.get_ticks_usec() - t1) / 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
 	print("        pendant l'écrasement : %.1f ms de moyenne par image, pire calcul %.1f ms" % [(Time.get_ticks_usec() - t0) / 240000.0, pire])
 	for i in 400:
 		if v.etages[1].etat == Etage.Etat.FINI:
@@ -5108,7 +5125,7 @@ func ville_partie() -> void:
 	var hauts := {}
 	for e in v.ennemis:
 		hauts[e.get_instance_id()] = e.position.y
-	_met(Vector3(6, 48.1, -98), Vector3.FORWARD)
+	_met(Vector3(4, VilleGrise.HAUT * 2.0 + 0.2, -92), Vector3.FORWARD)
 	var vie := h.vie
 	var touche := false
 	for i in 900:
@@ -5157,6 +5174,39 @@ func _compte_image(quoi: String) -> void:
 
 
 ## Sans dessin entre les images : à lancer avec --fixed-fps 60.
+## Un tour rapide à hauteur d'homme.
+func captures_rue() -> void:
+	RenderingServer.render_loop_enabled = false
+	var v := await _va_en_ville(35)
+	_vire_ennemis()
+	for c: Array in [["entree", 0, 9, 0.12], ["avenue", 1, -62, -0.1], ["puits", -1, -96, 0.0], ["etage1", 0, -60, 0.15], ["etage3", 6, -84, 0.3]]:
+		var y: float = {"etage1": VilleGrise.HAUT, "etage3": VilleGrise.HAUT * 3}.get(c[0], 0.0)
+		_met(Vector3(c[1], y + 0.2, c[2]), Vector3.FORWARD)
+		v.camera.lacet = c[3]
+		v.camera.tangage = 0.35 if c[0] == "puits" else 0.12
+		await images(110)
+		await photo("/tmp/vues/rue-" + c[0])
+		await _compte_image(c[0])
+	await _photo_pompe("/tmp/vues/pompe")
+
+
+## Le cœur de la ville, en plein battement.
+func _photo_pompe(nom: String) -> void:
+	var v: VilleGrise = principal.monde
+	principal.interface._hud.visible = false
+	v.camera._film_k = 1.0
+	v.camera.filme(Vector3(3, 14, -82), Vector3(0, 36, -110), 20.0)
+	await images(4)
+	for i in 200:
+		if fposmod(v.pouls, 1.0) > 0.1 and fposmod(v.pouls, 1.0) < 0.14:
+			break
+		await images(1)
+	await photo(nom)
+	v.camera._film = {}
+	v.camera._film_k = 0.0
+	principal.interface._hud.visible = true
+
+
 func captures_ville() -> void:
 	RenderingServer.render_loop_enabled = false
 	var ui: Interface = principal.interface
@@ -5174,8 +5224,9 @@ func captures_ville() -> void:
 	var h := v.heros
 	_vire_ennemis()
 	ui._hud.visible = false
-	await _vue_ville("ville", Vector3(72, 52, 34), Vector3(0, 36, -96))
+	await _vue_ville("ville", Vector3(118, 150, 64), Vector3(0, 104, -110))
 	await _compte_image("la ville entière")
+	await _photo_pompe("ville-pompe")
 	v.camera._film = {}
 	v.camera._film_k = 0.0
 	ui._hud.visible = true
@@ -5185,11 +5236,11 @@ func captures_ville() -> void:
 	await images(200)
 	await photo("ville-entree")
 	await _compte_image("l'entrée")
-	_met(Vector3(0.6, 72.1, -89.6), Vector3.FORWARD)
+	_met(Vector3(0.6, VilleGrise.HAUT * 3.0 + 0.2, -89.6), Vector3.FORWARD)
 	await images(170)
 	await photo("ville-couleurs")
 	# Un pilier du deuxième étage, une bombe, puis les deux autres.
-	_met(Vector3(20, 24.1, -72), Vector3(0.25, 0, -1))
+	_met(Vector3(22, VilleGrise.HAUT + 0.2, -66), Vector3(0.25, 0, -1))
 	v.bombes.stock = 1
 	await images(170)
 	v.bombes._saute(v.etages[1].piliers[1].position + Vector3(0, 2, 2.6))
@@ -5198,7 +5249,7 @@ func captures_ville() -> void:
 	await images(50)
 	for k: int in [0, 2]:
 		v.bombes._saute(v.etages[1].piliers[k].position + Vector3(0, 2, 2.6))
-	_met(Vector3(6, 24.1, -52), Vector3.FORWARD)
+	_met(Vector3(3, VilleGrise.HAUT + 0.2, -52), Vector3.FORWARD)
 	await images(150)
 	await photo("ville-gronde")
 	while v.etages[1].etat == Etage.Etat.GRONDE:

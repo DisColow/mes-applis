@@ -17,6 +17,7 @@ var _choc := false
 var vitesse := Vector3.ZERO
 var axe := Vector3.RIGHT  ## Axe horizontal autour duquel il bascule.
 var tour := 0.0  ## Vitesse de bascule.
+var cote := Batiment.T
 var restants := 0
 var total := 0
 var blocs := PackedVector3Array()
@@ -58,6 +59,7 @@ func prepare(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 	position = b.transform * centre
 	basis = b.basis
 	mur = b.mur
+	cote = b.cote
 	par_heros = b.par_heros
 	for i in indices:
 		blocs.append(b.centre_local(i) - centre)
@@ -112,14 +114,14 @@ func _ready() -> void:
 		bas = minf(bas, blocs[i].y)
 		haut = maxf(haut, blocs[i].y)
 		_rayon = maxf(_rayon, blocs[i].length())
-	_haut = haut - bas + Batiment.T
+	_haut = haut - bas + cote
 	comptes.append(vitres.size())
 	for g in 5:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.use_custom_data = Batiment.est_toit(g)
-		mm.mesh = Batiment.formes()[g]
+		mm.mesh = Batiment.modeles(cote)[g]
 		mm.instance_count = comptes[g]
 		_multi.append(mm)
 		if comptes[g] == 0:
@@ -166,7 +168,7 @@ func _physics_process(dt: float) -> void:
 	monde.fautif = true
 	if not _ecrases.is_empty():
 		_ecrase()
-	if restants <= maxi(3, total / 16) or age > 8.0:
+	if restants <= maxi(3, total / 16) or age > 8.0 + _haut * 0.05:
 		for i in total:
 			if vivants[i]:
 				_ecrases.append(i)
@@ -311,7 +313,7 @@ func _fend() -> void:
 	var pris := PackedInt32Array()
 	var centre := Vector3.ZERO
 	for i in total:
-		if vivants[i] and blocs[i].y > milieu + Batiment.T * 0.8 * sin(blocs[i].x * 1.9 + blocs[i].z * 1.3):
+		if vivants[i] and blocs[i].y > milieu + cote * 0.8 * sin(blocs[i].x * 1.9 + blocs[i].z * 1.3):
 			pris.append(i)
 			centre += blocs[i]
 	if pris.size() < 20 or pris.size() > restants - 12:
@@ -329,6 +331,7 @@ func _fend() -> void:
 		_cache(i)
 	restants -= pris.size()
 	haut.monde = monde
+	haut.cote = cote
 	haut.basis = basis
 	haut.position = position + basis * centre
 	haut.vitesse = vitesse + _bascule_de(centre) + Vector3.UP * 1.5

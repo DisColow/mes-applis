@@ -714,6 +714,13 @@ explosions, ni la grimpe, ni la planche, ni le vol ne le contournent. La pause d
 Bouton **Morneville** du menu. NORMA y a bâti la ville idéale : quatre niveaux empilés, tout en gris, en tôle et en
 béton. Il faut la faire tomber en entier.
 
+- **On s'y sent minuscule**, comme à pied dans New York : des rues étroites au fond de canyons de vingt étages, des tours
+  de plus de cent mètres à l'entrée, un plancher de ville au-dessus de la tête, et d'autres tours dans la brume. La caméra
+  voit plus large et peut lever les yeux. Les passants, tous pareils, marchent au même pas ; bousculés, ils s'excusent.
+- **On la croirait vivante**, mais ce n'est que de la tôle. Une **grande pompe** bat au milieu de chaque étage, des
+  veines annelées avalent le long des façades et des piliers, la lumière des fenêtres monte en vagues au même rythme, les
+  soufflets des toits respirent et les rues soufflent. Le pouls s'emballe quand un étage gronde, a des ratés quand on
+  casse les pompes, et s'arrête avec le dernier étage.
 - **Le fadamantium** : chaque étage repose sur quatre piliers dans ce métal si fade que rien ne l'entame. Ni les poings
   du niveau 60, ni la météorite, ni le sprint. Il lui faut de la **couleur**.
 - **Les couleurs sont en haut.** Bombes de peinture (à lancer avec le bouton BOMBE, trois en poche au plus) et rouleaux
@@ -724,7 +731,8 @@ béton. Il faut la faire tomber en entier.
   avec ses immeubles, ses bancs et ses gardes, entraîne tous les étages du dessus, et écrase ce qu'il y a dessous.
 - **Tout le reste casse comme d'habitude**, planchers compris : deux plongeons au même endroit ouvrent un trou.
 - **La couleur revient** dans le ciel, le sol et les ombres à chaque étage tombé.
-- **On monte** par trois rampes ou trois ascenseurs. Au rez-de-chaussée le Stock, puis les Bureaux, les Logements et la
+- **On monte** par deux longues rampes, ou par six ascenseurs au milieu de l'avenue, deux par étage. Au troisième,
+  ascenseur obligatoire : l'escalier plaisait. Au rez-de-chaussée le Stock, puis les Bureaux, les Logements et la
   Direction. Six salles où entrer : l'entrepôt, l'espace ouvert, le musée du gris, la cantine, l'école du silence et la réserve.
 - À gauche de l'écran, la ville en petit : quatre piliers par étage, colorés quand ils sont cassés. Le point jaune, c'est toi.
 
@@ -734,6 +742,8 @@ ville par terre, M. Plinthe envoie la facture.
 | L'arrivée | La réserve des couleurs |
 |---|---|
 | ![Arrivée](docs/ville-entree.png) | ![Couleurs](docs/ville-couleurs.png) |
+| **Au fond du canyon** | **La grande pompe** |
+| ![Avenue](docs/ville-avenue.png) | ![Pompe](docs/ville-pompe.png) |
 | **Trois piliers cassés : cours !** | **L'étage tombe** |
 | ![Cours](docs/ville-gronde.png) | ![Chute](docs/ville-chute.png) |
 | **La ville par terre** | **La facture** |
@@ -858,7 +868,8 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les renforts, les chatons |
 | `chaton.gd` | un chaton ou Chouquette : ses robes, ses poses et ses mouvements |
-| `ville_grise.gd`, `sol_gris.gd` | Morneville : plan, points d'intérêt, règles, chute, couleur qui revient |
+| `ville_grise.gd`, `sol_gris.gd` | Morneville : plan, points d'intérêt, règles, chute, pouls, couleur qui revient |
+| `organes.gd`, `foule.gd` | Les veines, pompes et soufflets de Morneville ; ses passants (`ombrages/pouls.gdshaderinc` donne le rythme à tous) |
 | `etage.gd` | un étage : dalles, rampe, ascenseur, piliers, grondement et chute |
 | `couleurs.gd` | bombes et rouleaux de peinture |
 | `banc.gd` | le banc d'essai : paliers, mesures, rapport |

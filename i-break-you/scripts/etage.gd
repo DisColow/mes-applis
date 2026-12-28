@@ -9,7 +9,7 @@ const T := 8.0  ## Côté d'une dalle.
 const EP := 1.6
 const DELAI := 4.0  ## Le temps de sortir de dessous.
 const GRAVITE := 13.0
-const PENTE_LARGE := 8.0
+const CYCLE := 17.0  ## Un aller-retour d'ascenseur.
 
 var ville: Node  ## La VilleGrise.
 var num := 1
@@ -22,12 +22,10 @@ var coul := Color(0.72, 0.74, 0.78)
 var etat := Etat.TIENT
 var piliers: Array[Batiment] = []
 var rampe := {}  ## x0, x1, z0 (bas), z1 (haut), y0, y1
-var ascenseur: AnimatableBody3D
+var ascenseurs: Array[Dictionary] = []  ## {corps, bas, phase}
 var descente := 0.0  ## De combien il est déjà tombé.
 var dalles_total := 0
 var dalles_restantes := 0
-var _asc := Vector3.ZERO
-var _asc_haut := 0.0
 var _vivantes := PackedByteArray()
 var _usure := PackedByteArray()
 var _armee := PackedByteArray()  ## Sous un pilier, la dalle est en fadamantium.
@@ -105,8 +103,10 @@ func appui(p: Vector3) -> float:
 		var h: float = lerpf(rampe.y0, rampe.y1, clampf((rampe.z0 - p.z) / (rampe.z0 - rampe.z1), 0.0, 1.0)) - descente
 		if h <= lim:
 			mieux = maxf(mieux, h)
-	if is_instance_valid(ascenseur) and absf(p.x - _asc.x) < 3.0 and absf(p.z - _asc.z) < 3.0 and ascenseur.global_position.y <= lim:
-		mieux = maxf(mieux, ascenseur.global_position.y)
+	for a in ascenseurs:
+		var c: Vector3 = a.corps.global_position
+		if absf(p.x - c.x) < 3.0 and absf(p.z - c.z) < 3.0 and c.y <= lim:
+			mieux = maxf(mieux, c.y)
 	return mieux
 
 
@@ -162,7 +162,7 @@ func _monte_multi(mm: MultiMesh, m: Mesh, ombre: bool) -> void:
 func _montre(k: int) -> void:
 	var t := Transform3D(Basis(), _place(k)) if _vivantes[k] else Transform3D(Basis.from_scale(Vector3.ZERO), _place(k))
 	_dalles.set_instance_transform(k, t)
-	var c := coul.darkened(0.05 * ((k % nx + k / nx) % 2) + 0.16 * _usure[k])
+	var c := (Color(0.5, 0.53, 0.58) if absf(_place(k).x) < T * 0.75 else coul).darkened(0.05 * ((k % nx + k / nx) % 2) + 0.16 * _usure[k])
 	_dalles.set_instance_color(k, Color(0.45, 0.5, 0.6) if _armee[k] else c)
 	_neons.set_instance_transform(k, t if (k % nx + k / nx) % 2 else Transform3D(Basis.from_scale(Vector3.ZERO), _place(k)))
 	_neons.set_instance_color(k, Color.WHITE)
@@ -213,9 +213,8 @@ func _pose_rampe() -> void:
 
 
 func pose_ascenseur(x: float, z: float, bas: float) -> void:
-	_asc = Vector3(x, bas, z)
-	_asc_haut = y
-	ascenseur = AnimatableBody3D.new()
+	var ascenseur := AnimatableBody3D.new()
+	ascenseurs.append({"corps": ascenseur, "bas": bas, "phase": 0.5 * ascenseurs.size()})
 	ascenseur.collision_layer = 1
 	ascenseur.collision_mask = 0
 	ascenseur.sync_to_physics = false
@@ -232,16 +231,20 @@ func pose_ascenseur(x: float, z: float, bas: float) -> void:
 			f.boite(Vector3(1.5, 0.05, 0.34), Vector3(s * 0.5, 0.03, 1.1 - k * 1.1), Color(0.95, 0.97, 1.0), Vector3(0, s * -0.6, 0))
 	ascenseur.add_child(f.noeud())
 	add_child(ascenseur)
-	ascenseur.position = _asc
+	ascenseur.position = Vector3(x, bas, z)
 	var g := Formes.new()
 	for s: float in [-1.0, 1.0]:
-		g.boite(Vector3(0.35, y - bas, 0.35), Vector3(x + s * 3.1, (y + bas) * 0.5, z + 3.1), Color(0.6, 0.63, 0.7))
+		for t: float in [-1.0, 1.0]:
+			g.boite(Vector3(0.35, y - bas, 0.35), Vector3(x + s * 3.1, (y + bas) * 0.5, z + t * 3.1), Color(0.6, 0.63, 0.7))
+	for k in range(1, int((y - bas) / 6.0) + 1):  # Des cerceaux qui défilent pendant la montée.
+		for s: float in [-1.0, 1.0]:
+			g.boite(Vector3(0.25, 0.3, 6.2), Vector3(x + s * 3.1, bas + k * 6.0, z), Color(0.8, 0.83, 0.88))
 	add_child(g.noeud())
 
 
 func arme(x: float, z: float) -> void:
-	for dx: float in [-2.4, 2.4]:
-		for dz: float in [-2.4, 2.4]:
+	for dx: float in [-4.6, 0.0, 4.6]:
+		for dz: float in [-4.6, 0.0, 4.6]:
 			var k := _case(x + dx, z + dz)
 			if k >= 0:
 				_armee[k] = 1
@@ -347,10 +350,10 @@ func _physics_process(dt: float) -> void:
 				elif is_instance_valid(p.o) and not p.o._parti:
 					p.o.transform = transform * p.de
 			return
-	if is_instance_valid(ascenseur) and etat != Etat.FINI:
-		var u := fposmod(ville.horloge / 13.0 + num * 0.3, 1.0)
-		var k := smoothstep(0.2, 0.45, u) - smoothstep(0.7, 0.95, u)
-		ascenseur.position.y = lerpf(_asc.y + 0.25, _asc_haut, k)
+	for a in ascenseurs:
+		var u := fposmod(ville.horloge / CYCLE + num * 0.3 + a.phase, 1.0)
+		var k := smoothstep(0.14, 0.5, u) - smoothstep(0.64, 1.0, u)
+		a.corps.position.y = lerpf(a.bas + 0.25, y, k)
 
 
 ## Avant de céder : poussière qui tombe du plafond, craquements, et zone rouge dessous.
@@ -376,11 +379,12 @@ func _ecrase(fond: float) -> void:
 	for k in nx * nz:
 		shape_owner_set_disabled(k, true)
 	var points := PackedVector3Array()
-	for k in 34:
+	for k in 60:
 		points.append(Vector3(x0 + randf() * nx * T, fond + randf_range(1.0, 4.0), z0 - randf() * nz * T))
 	ville.destruction.dalles(points, coul)
-	if is_instance_valid(ascenseur):
-		ascenseur.queue_free()
+	for a in ascenseurs:
+		a.corps.queue_free()
+	ascenseurs.clear()
 	ville.etage_ecrase(self, fond, _passagers)
 	_passagers.clear()
 	# Le reste du plancher disparaît dans la poussière, sans rester une image entière en l'air.

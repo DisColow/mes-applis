@@ -26,6 +26,7 @@ var _places_gravats := PackedVector3Array()
 var _gravat := 0
 var _ondes: Array[Dictionary] = []
 var _textes := 0
+var grosseur := 1.0  ## Des gravats à la taille des blocs.
 var _plaques: Array[Dictionary] = []
 var _multi_plaques := MultiMesh.new()
 
@@ -41,7 +42,7 @@ func _ready() -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = _multi
 	mi.material_override = Formes.materiau()
-	mi.custom_aabb = AABB(Vector3(-400, -20, -500), Vector3(800, 300, 1000))
+	mi.custom_aabb = AABB(Vector3(-400, -20, -500), Vector3(800, 460, 1000))
 	add_child(mi)
 	_multi_plaques.transform_format = MultiMesh.TRANSFORM_3D
 	_multi_plaques.use_colors = true
@@ -316,7 +317,7 @@ func gravat(pos: Vector3, coul: Color) -> void:
 	var y := monde.sol_sous(pos)
 	if pos.y > y + 3.0:
 		return
-	var t := randf_range(0.5, 1.5)
+	var t := randf_range(0.5, 1.5) * grosseur
 	var p := Vector3(pos.x + randf_range(-1, 1), y + t * 0.12, pos.z + randf_range(-1, 1))
 	_multi_gravats.set_instance_transform(_gravat, Transform3D(Basis.from_euler(Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))).scaled_local(Vector3(t, t * 0.7, t * 0.9)), p))
 	_multi_gravats.set_instance_color(_gravat, coul.darkened(randf() * 0.2))

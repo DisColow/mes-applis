@@ -7,6 +7,7 @@ extends Node3D
 ## Physique : un seul corps statique, une boîte partagée par bloc.
 
 const T := 1.6  ## Côté d'un bloc, en mètres.
+const GRAND := 3.2  ## Côté des grands panneaux de Morneville.
 const PORTEE := 3  ## Porte-à-faux maximal, en blocs, avant que ça tombe.
 const APPUI_MIN := 0.42  ## Part du rez-de-chaussée sous laquelle tout le bâtiment s'écroule.
 const VOISINS: Array[Vector3i] = [Vector3i.UP, Vector3i.DOWN, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]
@@ -17,12 +18,15 @@ const PV := [1.0, 4.0, 16.0, 40.0, 60.0]
 const XP := [1, 2, 3, 4, 5]
 
 static var _formes: Array[Mesh] = []
-static var _boite: RID
+static var _panneaux: Array[Mesh] = []
+static var _verre: ShaderMaterial
+static var _boites := {}  ## Côté du bloc -> forme de collision.
 
 var monde: Node  ## Reçoit bloc_casse(), ajoute_morceau() et batiment_detruit().
 var nom := ""
 var fada := false  ## Entièrement en fadamantium : aucune force ne le casse ni ne le soulève.
 var fade := false  ## Fenêtres grises et froides, façon ville de NORMA.
+var cote := T  ## Côté de ses blocs. Les tours de Morneville sont en grands panneaux, deux fois plus gros.
 var portee := PORTEE  ## Une salle au grand plafond porte plus loin.
 var taille := Vector3i.ZERO
 var total := 0
@@ -74,6 +78,34 @@ static func formes() -> Array[Mesh]:
 	return _formes
 
 
+## Les grands panneaux gris : un cube nu, et une façade de quatre petites fenêtres. Vues de la rue, elles
+## disent la vraie taille de la tour.
+static func panneaux() -> Array[Mesh]:
+	if _panneaux.is_empty():
+		var c := Formes.new().boite(Vector3.ONE * GRAND, Vector3.ZERO, Color.WHITE).maillage()
+		_panneaux = [c, c, c, c]
+		var v := Formes.new().lisse(false)
+		for x: float in [-0.75, 0.75]:
+			for y: float in [-0.8, 0.8]:
+				for s: float in [-1.0, 1.0]:  # Que des plans : il y en a des milliers.
+					v.plan(Vector2(1.02, 1.16), Vector3(x, y, 0.03 * s), Color(0.2, 0.22, 0.27), s)
+					v.plan(Vector2(0.86, 0.98), Vector3(x, y, 0.06 * s), Color.WHITE, s)
+		_panneaux.append(v.maillage(false))
+	return _panneaux
+
+
+static func modeles(c: float) -> Array[Mesh]:
+	return formes() if is_equal_approx(c, T) else panneaux()
+
+
+## Les vitres de Morneville : elles s'allument par vagues, au rythme du pouls de la ville.
+static func verre() -> ShaderMaterial:
+	if _verre == null:
+		_verre = ShaderMaterial.new()
+		_verre.shader = load("res://ombrages/vitre_grise.gdshader")
+	return _verre
+
+
 ## Un pan de toit à 45°, en rangées de tuiles, avec le mur qui monte jusque dessous.
 static func _toit(genre: Genre) -> ArrayMesh:
 	var f := Formes.new()
@@ -109,17 +141,17 @@ static func est_toit(g: int) -> bool:
 	return g != Genre.CUBE and g != Genre.VITRE
 
 
-static func boite() -> RID:
-	if not _boite.is_valid():
-		_boite = PhysicsServer3D.box_shape_create()
-		PhysicsServer3D.shape_set_data(_boite, Vector3.ONE * T * 0.49)
-	return _boite
+static func boite(c := T) -> RID:
+	if not _boites.has(c):
+		_boites[c] = PhysicsServer3D.box_shape_create()
+		PhysicsServer3D.shape_set_data(_boites[c], Vector3.ONE * c * 0.49)
+	return _boites[c]
 
 
 static func libere_boite() -> void:
-	if _boite.is_valid():
-		PhysicsServer3D.free_rid(_boite)
-		_boite = RID()
+	for c: float in _boites:
+		PhysicsServer3D.free_rid(_boites[c])
+	_boites.clear()
 
 
 func _case(c: Vector3i, genre: Genre, mat: Mat, coul: Color) -> int:
@@ -157,7 +189,7 @@ func genere(l: int, p: int, h: int, mat: Mat, coul: Color, coul_toit: Color, pig
 				var i := _case(Vector3i(x, y, z), Genre.CUBE, mat, c)
 				if porte:
 					_pose_vitre(i, x, z, p, true)
-				elif bord and _a_une_fenetre(x, y, z, l, p, mat):
+				elif bord and (_facade(x, y, z, l, p) if cote > T else _a_une_fenetre(x, y, z, l, p, mat)):
 					_pose_vitre(i, x, z, p)
 	if pignon:
 		var k := 0
@@ -234,9 +266,14 @@ static func _a_une_fenetre(x: int, y: int, z: int, l: int, p: int, mat: Mat) -> 
 	return y % (3 if mat >= Mat.BETON else 2) == 1
 
 
+## Une tour en grands panneaux a des fenêtres partout, sauf aux angles et au rez-de-chaussée.
+static func _facade(x: int, y: int, z: int, l: int, p: int) -> bool:
+	return y > 0 and not ((x == 0 or x == l - 1) and (z == 0 or z == p - 1))
+
+
 func _pose_vitre(i: int, x: int, z: int, p: int, porte := false) -> void:
 	var o := centre_local(i)
-	var d := T * 0.5
+	var d := cote * 0.5
 	var t := Transform3D(Basis(), o + Vector3(0, 0, d))
 	if z == 0:
 		t.origin = o - Vector3(0, 0, d)
@@ -275,7 +312,7 @@ func finalise() -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.use_custom_data = est_toit(g)
-		mm.mesh = formes()[g]
+		mm.mesh = modeles(cote)[g]
 		mm.instance_count = comptes[g]
 		_multi.append(mm)
 		if comptes[g] == 0:
@@ -284,6 +321,8 @@ func finalise() -> void:
 		n.multimesh = mm
 		n.material_override = Formes.materiau()
 		if g == Genre.VITRE:
+			if fade:
+				n.material_override = verre()
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 	_corps = PhysicsServer3D.body_create()
@@ -296,7 +335,7 @@ func finalise() -> void:
 		_multi[genres[i]].set_instance_color(_place[i], couleurs[i])
 		if est_toit(genres[i]):
 			_multi[genres[i]].set_instance_custom_data(_place[i], mur)
-		PhysicsServer3D.body_add_shape(_corps, boite(), Transform3D(Basis(), o))
+		PhysicsServer3D.body_add_shape(_corps, boite(cote), Transform3D(Basis(), o))
 	for v in _vitres.size():
 		_multi[Genre.VITRE].set_instance_transform(v, _vitres[v])
 		_multi[Genre.VITRE].set_instance_color(v, _teintes[v])
@@ -313,18 +352,18 @@ func _exit_tree() -> void:
 
 func centre_local(i: int) -> Vector3:
 	var c := cases[i]
-	return Vector3((c.x - (taille.x - 1) * 0.5) * T, (c.y + 0.5) * T, (c.z - (taille.z - 1) * 0.5) * T)
+	return Vector3((c.x - (taille.x - 1) * 0.5) * cote, (c.y + 0.5) * cote, (c.z - (taille.z - 1) * 0.5) * cote)
 
 
 ## Le bloc encore debout à cet endroit (repère global), ou -1.
 func bloc_a(p: Vector3) -> int:
 	var l := p - global_position
-	var i: int = blocs.get(Vector3i(roundi(l.x / T + (taille.x - 1) * 0.5), roundi(l.y / T - 0.5), roundi(l.z / T + (taille.z - 1) * 0.5)), -1)
+	var i: int = blocs.get(Vector3i(roundi(l.x / cote + (taille.x - 1) * 0.5), roundi(l.y / cote - 0.5), roundi(l.z / cote + (taille.z - 1) * 0.5)), -1)
 	return i if i >= 0 and vivants[i] else -1
 
 
 func boite_englobante() -> AABB:
-	var s := Vector3(taille) * T
+	var s := Vector3(taille) * cote
 	return AABB(global_position - Vector3(s.x * 0.5, 0, s.z * 0.5), s)
 
 
@@ -335,8 +374,8 @@ func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) ->
 	if fada:
 		return _colore(centre, rayon, impulsion)
 	var l := centre - global_position
-	var o := Vector3(l.x / T + (taille.x - 1) * 0.5, l.y / T - 0.5, l.z / T + (taille.z - 1) * 0.5)
-	var r := rayon / T + 0.5
+	var o := Vector3(l.x / cote + (taille.x - 1) * 0.5, l.y / cote - 0.5, l.z / cote + (taille.z - 1) * 0.5)
+	var r := rayon / cote + 0.5
 	var touches := 0
 	if Vector2(impulsion.x, impulsion.z).length() > 1.0:
 		_elan = impulsion
@@ -372,7 +411,7 @@ func _colore(centre: Vector3, rayon: float, impulsion: Vector3) -> int:
 		return 1
 	var n := 0
 	for i in cases.size():
-		if vivants[i] and absf(global_position.y + centre_local(i).y - centre.y) < rayon + T * 0.5:
+		if vivants[i] and absf(global_position.y + centre_local(i).y - centre.y) < rayon + cote * 0.5:
 			_retire(i)
 			n += 1
 			monde.bloc_casse(global_position + centre_local(i), Color.from_hsv(randf(), 0.75, 1.0), impulsion, gain(i))
@@ -390,8 +429,9 @@ func ecroule(elan: Vector3) -> void:
 	if ids.is_empty():
 		return
 	souche = true
+	PhysicsServer3D.body_set_space(_corps, RID())  # Tout part d'un coup : inutile d'éteindre les blocs un par un.
 	for i in ids:
-		_retire(i)
+		_retire(i, false)
 	monde.ajoute_morceau(self, ids, elan)
 
 
@@ -409,13 +449,14 @@ func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degat
 		return 0
 	if fada:
 		return _colore(centre + a * minf(portee, 2.0), portee * 0.8, impulsion)
-	var bas := floori((centre.y - global_position.y) / T)
+	var bas := floori((centre.y - global_position.y) / cote)
+	couches = maxi(1, ceili(couches * T / cote))
 	var touches := PackedInt32Array()
 	for x in taille.x:
 		for z in taille.z:
-			var p := Vector2(global_position.x - centre.x + (x - (taille.x - 1) * 0.5) * T, global_position.z - centre.z + (z - (taille.z - 1) * 0.5) * T)
+			var p := Vector2(global_position.x - centre.x + (x - (taille.x - 1) * 0.5) * cote, global_position.z - centre.z + (z - (taille.z - 1) * 0.5) * cote)
 			var l := p.length()
-			if l - T * 0.5 > portee or (l > T * 1.3 and absf(p.angle_to(Vector2(a.x, a.z))) > demi_angle):
+			if l - cote * 0.5 > portee or (l > cote * 1.3 and absf(p.angle_to(Vector2(a.x, a.z))) > demi_angle):
 				continue
 			for y in range(maxi(bas, 0), bas + couches):
 				var i: int = blocs.get(Vector3i(x, y, z), -1)
@@ -477,14 +518,14 @@ func _desequilibre() -> Vector3:
 	poids /= n
 	if appuis.is_empty():
 		return _entaille
-	var pire := -T * 0.6
+	var pire := -cote * 0.6
 	var vers := Vector3.ZERO
 	for k in 16:
 		var d := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16.0)
 		var tient := -INF
 		for s in appuis:
 			tient = maxf(tient, d.dot(s - poids))
-		var vide := -(tient + T * 0.5)
+		var vide := -(tient + cote * 0.5)
 		if vide > pire:
 			pire = vide
 			vers = d
@@ -507,9 +548,9 @@ func _abat(vers: Vector3) -> void:
 			haut.append(i)
 			poids += centre_local(i)
 		else:
-			bord = maxf(bord, vers.dot(centre_local(i)) + T * 0.5)
+			bord = maxf(bord, vers.dot(centre_local(i)) + cote * 0.5)
 	poids /= haut.size()
-	var charniere := Vector3(poids.x, T, poids.z)
+	var charniere := Vector3(poids.x, cote, poids.z)
 	if bord > -INF:
 		charniere += vers * (minf(bord, vers.dot(poids)) - vers.dot(poids))
 	for i in haut:
@@ -517,7 +558,7 @@ func _abat(vers: Vector3) -> void:
 	monde.abat(self, haut, vers, global_position + charniere, bord == -INF)
 
 
-func _retire(i: int) -> void:
+func _retire(i: int, solide := true) -> void:
 	vivants[i] = 0
 	restants -= 1
 	_blocs_perdus += 1
@@ -528,7 +569,8 @@ func _retire(i: int) -> void:
 	if _vitre[i] >= 0:
 		_pertes["vitre"] = int(_pertes.get("vitre", 0)) + 1
 		_multi[Genre.VITRE].set_instance_transform(_vitre[i], nul)
-	PhysicsServer3D.body_set_shape_disabled(_corps, i, true)
+	if solide:
+		PhysicsServer3D.body_set_shape_disabled(_corps, i, true)
 	if not _a_verifier:
 		_a_verifier = true
 		verifie.call_deferred()

@@ -21,6 +21,7 @@ var _roulis := 0.0
 var _vu_de := 0.0
 var _film := {}  ## Plan large le temps d'une grande chute : d'où, vers où, temps restant.
 var _film_k := 0.0
+var pietonne := false  ## Au pied des tours : plus près, plus large, et le regard peut monter.
 
 
 func _ready() -> void:
@@ -31,7 +32,7 @@ func _ready() -> void:
 
 func tourne(d: Vector2) -> void:
 	lacet -= d.x * 0.0055
-	tangage = clampf(tangage - d.y * 0.004, -1.3 if monde.heros.envol.vole else -1.1, 0.5 if monde.heros.envol.vole else 0.12)
+	tangage = clampf(tangage - d.y * 0.004, -1.3 if monde.heros.envol.vole else -1.1, 0.5 if monde.heros.envol.vole else (0.85 if pietonne else 0.12))
 	_sans_toucher = 0.0
 
 
@@ -157,6 +158,10 @@ func _process(dt: float) -> void:
 	_accroche = h.envol.vole or h.envol.meteore >= 0.0
 	var arriere := Basis.from_euler(Vector3(tangage, lacet, 0)) * Vector3(0, 0, 1)
 	var voulu := 6.4 + 0.62 * Puissance.cran(monde.niveau) + 1.6 * allure + _suit_chute(dt) + (2.5 if h.grimpe.accroche() else 0.0) + _large
+	if pietonne and not h.envol.vole and not h.planche.active:
+		voulu *= 0.94
+		if _sans_toucher > 1.6 and h.entree.length() > 0.3:
+			tangage = lerpf(tangage, 0.04, minf(1.0, dt * 0.7))
 	var q := PhysicsRayQueryParameters3D.create(_cible, _cible + arriere * (voulu + 0.4), 1 | 2)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if not r.is_empty():
@@ -170,7 +175,7 @@ func _process(dt: float) -> void:
 	var a := _tremble * _tremble
 	h_offset = randf_range(-1, 1) * a * 0.55
 	v_offset = randf_range(-1, 1) * a * 0.55
-	fov = lerpf(fov, 62.0 + 10.0 * h.charge + 11.0 * allure + (9.0 if h.planche.pousse else 0.0) + 14.0 * h.envol.elan + 12.0 * h.envol.turbo + 9.0 * h.sprint + (16.0 if h.envol.meteore > 0.35 else 0.0), minf(1.0, dt * 6.0))
+	fov = lerpf(fov, (74.0 if pietonne else 62.0) + 10.0 * h.charge + 11.0 * allure + (9.0 if h.planche.pousse else 0.0) + 14.0 * h.envol.elan + 12.0 * h.envol.turbo + 9.0 * h.sprint + (16.0 if h.envol.meteore > 0.35 else 0.0), minf(1.0, dt * 6.0))
 
 
 func debut() -> void:

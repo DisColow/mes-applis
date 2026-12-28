@@ -113,7 +113,7 @@ func _arrache() -> void:
 	_bas = 0.0
 	for p in charge.blocs:
 		_bas = maxf(_bas, -p.y)
-	_bas += Batiment.T * 0.5
+	_bas += charge.cote * 0.5
 	_depuis = charge.transform
 	_cap0 = h._cap
 	_pris = 0.0
