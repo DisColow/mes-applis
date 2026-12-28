@@ -1,7 +1,7 @@
 class_name Voisinage
 extends Node3D
 ## Les gens du hameau et du village. Casser chez eux se paie : les réparations d'abord, puis leur colère, qui
-## fait monter les prix des mamies. Renvoyer les ennemis, sauver les chatons ou offrir des galettes les calme.
+## fait monter les prix des mamies. Renvoyer les ennemis, sauver les chatons, livrer ou offrir des galettes les calme.
 ## Leurs maisons portent un drapeau vert. Ce que cassent les ennemis n'est jamais reproché au héros.
 
 signal humeur_change(avant: int, maintenant: int)
@@ -17,6 +17,7 @@ const POUR_LE_CHAT := 0.2  ## Part d'une maison qu'ils pardonnent quand un chato
 const CALME_ENNEMI := 3.0
 const CALME_CHAT := 15.0
 const CALME_MACHINE := 30.0
+const CALME_LIVRAISON := 10.0
 const CALME_GALETTES := 25.0
 const VERT := Color(0.3, 0.74, 0.4)
 const ROUGE := Color(0.95, 0.3, 0.26)

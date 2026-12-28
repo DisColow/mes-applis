@@ -17,6 +17,7 @@ const ROUGE := Color(0.93, 0.27, 0.24)
 const CREME := Color(1.0, 0.96, 0.87)
 
 var monde: Monde
+var livraisons := LivraisonsVue.new(self)
 var _titre_police: Font = load("res://polices/Bangers.ttf")
 var _police: Font = load("res://polices/LilitaOne.ttf")
 var _hud := Control.new()
@@ -119,6 +120,7 @@ func branche(m: Monde) -> void:
 	m.machine.piece_perdue.connect(_sur_piece)
 	m.machine_vaincue.connect(_sur_machine_vaincue)
 	m.armee_vaincue.connect(_sur_armee_vaincue)
+	m.livraisons.finie.connect(livraisons.bilan)
 	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche ton niveau pour t'habiller)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
 	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
 
@@ -1516,6 +1518,8 @@ func _input(e: InputEvent) -> void:
 		elif _magasin_vu > 0.7 and _boite_magasin().grow(8).has_point(p):
 			Jeu.son("clic")
 			magasin()
+		elif livraisons.touche(p):
+			pass
 		elif _touche_carte(p):
 			pass
 		elif p.distance_to(_pos_planche()) < 58:
@@ -1619,6 +1623,7 @@ func _input(e: InputEvent) -> void:
 			KEY_N:
 				if e.pressed:
 					magasin()
+					livraisons.ouvre()
 			KEY_ESCAPE:
 				if e.pressed:
 					pause()
@@ -1687,13 +1692,13 @@ func _process(dt: float) -> void:
 		_pedales[k] = lerpf(_pedales[k], 1.0 if appuye else 0.0, minf(1, dt * 20))
 	_enfonce = lerpf(_enfonce, 1.0 if monde.heros.bouton_frappe else 0.0, minf(1, dt * 20))
 	_saut = 1.0 if monde.heros.planche.veut_bondir else maxf(0.0, _saut - dt * 5)
-	_cartes = move_toward(_cartes, 1.0 if monde.heros.carrure.points > 0 and monde.plaine.defi == null and not monde.heros.fige else 0.0, dt * 3)
+	_cartes = move_toward(_cartes, 1.0 if monde.heros.carrure.points > 0 and monde.plaine.defi == null and monde.livraisons.active < 0 and not monde.heros.fige else 0.0, dt * 3)
 	for k in 3:
 		_carte_prise[k] = maxf(0.0, _carte_prise[k] - dt * 4)
 	_presse_planche = maxf(0.0, _presse_planche - dt * 4)
 	_bascule = move_toward(_bascule, 1.0 if monde.heros.planche.active else 0.0, dt * 5)
 	_turbo_vu = lerpf(_turbo_vu, monde.heros.planche.turbo, minf(1, dt * 14))
-	_arbre_vu = move_toward(_arbre_vu, 1.0 if monde.heros.competences.disponibles() > 0 and monde.plaine.defi == null and not monde.heros.fige else 0.0, dt * 3)
+	_arbre_vu = move_toward(_arbre_vu, 1.0 if monde.heros.competences.disponibles() > 0 and monde.plaine.defi == null and monde.livraisons.active < 0 and not monde.heros.fige else 0.0, dt * 3)
 	_vie_vue = lerpf(_vie_vue, monde.heros.vie / Heros.VIE_MAX, minf(1, dt * 8))
 	_xp_vue = lerpf(_xp_vue, _fraction_xp(), minf(1, dt * 8))
 	_fps.visible = Jeu.reglages.fps
@@ -1786,6 +1791,7 @@ func _dessine() -> void:
 	_dessine_humeur()
 	_dessine_habite()
 	_dessine_magasin()
+	livraisons.dessine()
 	_dessine_endurance()
 	_jauge(Rect2(92, 28, 250 + 7 * h.carrure.stats[Carrure.C.RESISTANCE], 22), _vie_vue, ROUGE)  # Plus il encaisse, plus elle est longue.
 	_jauge(Rect2(92, 62, 210, 13), _xp_vue, JAUNE)
@@ -2165,6 +2171,8 @@ func _dessine_pouvoir(p: int) -> void:
 
 ## Flèche au bord de l'écran (ou marqueur sur la cible) vers le prochain bâtiment à abattre.
 func _fleche_cible() -> void:
+	if livraisons.fleche():
+		return
 	if monde.plaine.defi:
 		_fleche_vers(monde.plaine.vise(), int(monde.heros.position.distance_to(monde.plaine.vise())))
 		return

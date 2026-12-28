@@ -25,6 +25,7 @@ extends Node
 ##   captures-arbres  refait leurs images, et compte les triangles de la forêt ;
 ##   acrobaties  vérifie le double saut, le vol plané, le plongeon et la tête dure ;
 ##   butin     vérifie l'endurance, les pièces et les burgers ; captures-butin refait leurs images ;
+##   livraisons  un robot livre les œufs, la pièce montée et le cadeau, trop vite puis en douceur ; captures-livraisons refait leurs images ;
 ##   magasin   vérifie les étals, chaque achat et les effets ; captures-magasin refait leurs images ;
 ##   arbre     vérifie l'arbre de compétences : points, prix, ordre, panneau ; captures-arbre refait ses images ;
 ##   captures-acrobaties  refait leurs images ;
@@ -132,6 +133,8 @@ func _ready() -> void:
 		"butin": await butin()
 		"captures-butin": await captures_butin()
 		"magasin": await magasin()
+		"livraisons": await livraisons()
+		"captures-livraisons": await captures_livraisons()
 		"captures-magasin": await captures_magasin()
 		"voisins": await voisins()
 		"captures-voisins": await captures_voisins()
@@ -427,6 +430,10 @@ func mission() -> void:
 	verifie(m.mission.baraques.size() == 4 and m.mission.agences.size() == 2, "quatre baraques et deux agences à raser (%d, %d)" % [m.mission.baraques.size(), m.mission.agences.size()])
 	verifie((m.mission.baraques + m.mission.agences).all(func(b: Batiment) -> bool: return b.camp == Casse.Camp.NORMA), "aucune maison du village dans les objectifs")
 	verifie(m.machine.encaisse(m.machine.position, 9.0, 99.0, Vector3.UP) == 0 and not m.machine.visible, "le Tamanorme n'est pas encore là")
+	var depart := m.heros.position
+	m.heros.position = m.livraisons.sol(Livraisons.COMPTOIR)
+	verifie(not m.livraisons.proche(), "pas de livraison tant que Chouquette n'est pas rentrée")
+	m.heros.position = depart
 	for passage in 3:
 		seed(40 + passage)
 		var r := await _joue_mission(passage)
@@ -4702,7 +4709,7 @@ func figurines() -> void:
 	m._renfort = 999.0
 	for e: Ennemi in m.ennemis.duplicate():
 		m.retire_ennemi(e)
-	verifie(m.habitants.size() == 5, "trois mamies au village, et deux marchandes")
+	verifie(m.habitants.size() == 7, "trois mamies au village, deux marchandes, et deux qui attendent un colis")
 	var mamie := m.habitants[0]
 	await place(mamie.position.x - 5.0, mamie.position.z, Vector3.RIGHT, 5)
 	await images(30)
@@ -4742,7 +4749,7 @@ func figurines() -> void:
 	Jeu.reglages.figurines = true
 	m.regle_figurines()
 	await images(3)
-	verifie(m.ennemis[-1]._figurine and m.habitants.size() == 5, "et remet les figurines")
+	verifie(m.ennemis[-1]._figurine and m.habitants.size() == 7, "et remet les figurines")
 	for loin: bool in [false, true]:
 		var n := Armee.maillage(true, loin).surface_get_array_len(0) / 3
 		verifie(n <= (95 if loin else 130), "un soldat de l'armée tient en %d triangles%s" % [n, " de loin" if loin else ""])
@@ -4869,3 +4876,199 @@ func equipement() -> void:
 		await images(1)
 		pli = maxf(pli, h._chausses[2].global_basis.z.normalized().angle_to(h._chausses[0].global_basis.z.normalized()))
 	verifie(pli > 0.15, "et plient avec les orteils en courant (%.2f)" % pli)
+
+
+# --- Livraisons fragiles ---------------------------------------------------------
+
+func _prepare_livraisons() -> void:
+	var m := monde()
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.active = false
+	m.en_jeu = true
+	m.camera.menu = false
+	m.niveau = 12
+	m.heros.change_niveau(12)
+	m.heros.carrure.points = 0
+	m.heros.competences.points = 0
+	m.heros.fige = false
+	m._magasin_dit = true
+	principal.interface._menu.visible = false
+	principal.interface._hud.visible = true
+	principal.interface._touches = true
+
+
+## Conduit une livraison jusqu'au bout. Un pilote doux donne du gaz par petits coups et freine tôt.
+func _livraison(k: int, vmax: float, limite := 60 * 150, jusqua := Callable()) -> Dictionary:
+	var m := monde()
+	var l := m.livraisons
+	var h := m.heros
+	var bilan := []
+	var recoit := func(b: Dictionary) -> void: bilan.append(b)
+	l.finie.connect(recoit)
+	l.demarre(k)
+	var pts := Plaine.spline(Livraisons.CATALOGUE[k].route, false, 1.0)
+	var fin: Vector2 = pts[-1]
+	var pire := 0.0
+	var i := 0
+	for n in limite:
+		if l.active < 0 or (jusqua.is_valid() and jusqua.call()):
+			break
+		var p := Vector2(h.position.x, h.position.z)
+		while i < pts.size() - 1 and pts[i + 1].distance_to(p) <= pts[i].distance_to(p):
+			i += 1
+		var v := Vector2(h.velocity.x, h.velocity.z)
+		var j := mini(i + 3 + int(v.length() * 0.45), pts.size() - 1)
+		var d := (pts[j] - p).normalized()
+		var vise := minf(vmax, sqrt(2.0 * 6.0 * maxf(p.distance_to(fin) - 3.0, 0.5)))
+		var loin := mini(i + 5 + int(v.length() * 1.1), pts.size() - 1)  # Le virage qui vient.
+		if loin > i + 2:
+			var tourne := absf(d.angle_to((pts[loin] - pts[maxi(loin - 3, 0)]).normalized()))
+			vise = minf(vise, lerpf(vmax, minf(vmax, 9.0), clampf(tourne / 1.1, 0.0, 1.0)))
+		var ecart := wrapf(atan2(-d.x, -d.y) - h._cap, -PI, PI)
+		h.entree = h.entree.move_toward(Vector2(clampf(-ecart * 2.2, -1.0, 1.0), 0), 7.0 / 60.0)
+		h.planche.veut_frein = v.length() > vise + 2.5
+		h.planche.veut_gaz = v.length() < vise and absf(ecart) < 1.5
+		pire = maxf(pire, l.force())
+		m.camera._sans_toucher = 5.0
+		await images(1)
+	_leve()
+	var attente := 0
+	while bilan.is_empty() and attente < 420 and not jusqua.is_valid():
+		await images(1)
+		attente += 1
+	l.finie.disconnect(recoit)
+	if bilan.is_empty():
+		return {"fin": -1, "reste": l.reste, "temps": l.temps, "casses": l.casses, "medaille": 0, "pire": pire}
+	bilan[0].pire = pire
+	print("%s à %.0f m/s : %s" % [Livraisons.CATALOGUE[k].nom, vmax, bilan[0]])
+	principal.interface._reprend()
+	return bilan[0]
+
+
+func livraisons() -> void:
+	_prepare_livraisons()
+	var m := monde()
+	var h := m.heros
+	var l := m.livraisons
+	var ui: Interface = principal.interface
+	var records: Dictionary = Jeu.records.duplicate()
+	for k in 3:
+		for q: String in ["PIECES", "MEDAILLE"]:
+			Jeu.records.erase(Livraisons.cle(k, q))
+		verifie(m.plaine._hors_livraisons(Vector2(-500, 0), 3.0), "tracé %d : %.0f m" % [k, Livraisons.longueur(k)])
+	# Le comptoir, le bouton, la fenêtre.
+	h.position = au_sol(112, -38)
+	await images(40)
+	verifie(l.proche() and ui.livraisons._bouton_vu > 0.9, "le bouton LIVRER apparaît devant le comptoir")
+	_doigt(ui.livraisons.boite().get_center(), true)
+	await images(30)
+	verifie(get_tree().paused and ui._popup != null, "il ouvre le choix, jeu en pause")
+	verifie(get_viewport().get_visible_rect().encloses(ui._popup.get_child(0).get_child(0).get_global_rect()), "la fenêtre tient dans l'écran")
+	ui.livraisons.part(0)
+	await get_tree().create_timer(1.0).timeout
+	verifie(l.active == 0 and l.reste == 6 and h.planche.active and not get_tree().paused, "départ sur la planche avec six œufs")
+	await images(60)
+	verifie(l.temps == 0.0 and l.reste == 6, "le chrono attend le départ, et rien ne tombe à l'arrêt")
+	# Une conduite normale ne casse rien ; une brusquerie, si.
+	h.planche.veut_gaz = true
+	await images(70)
+	verifie(l.reste == 6 and l.temps > 0.5, "plein gaz en ligne droite : les œufs tiennent (%.2f)" % l.force())
+	h.planche.veut_gaz = false
+	l._avant = h.avant() * 22.0  # Comme un arbre pris de face.
+	h.velocity = h.avant() * 9.0
+	await images(60)
+	verifie(l.reste < 6 and l.reste > 2, "un choc à pleine vitesse casse des œufs, pas tous (reste %d)" % l.reste)
+	h.monte_descend()
+	await images(5)
+	verifie(l.active < 0 and h._casque.visible, "descendre de la planche abandonne la livraison")
+	for k in 3:
+		var b := await _livraison(k, 15.0)
+		verifie(b.fin == Livraisons.Fin.LIVREE and b.reste * 2 >= int(Livraisons.CATALOGUE[k].unites) and b.casses <= 1, "%s : livré en douceur (reste %d, %.1f s, médaille %d)" % [Livraisons.CATALOGUE[k].nom, b.reste, b.temps, b.medaille])
+	verifie(m.pieces > 0 and Jeu.records.has(Livraisons.cle(0)), "le pourboire est versé et le record gardé (%d pièces)" % m.pieces)
+	verifie(l.pourboire(0, 6, 10.0, 0) > l.pourboire(0, 6, 10.0, 3) and l.pourboire(0, 1, 500.0, 40) == 1, "casser en route coûte, sans jamais rien devoir")
+	verifie(l.medaille(0, 6, 30.0, 0) == 3 and l.medaille(0, 6, 30.0, 1) == 2 and l.medaille(0, 1, 30.0, 0) == 1, "l'or demande tout intact et rien de cassé")
+	# Tout perdre : le bilan propose de recommencer.
+	l.demarre(0)
+	await images(30)
+	var ratee := []
+	l.finie.connect(func(b: Dictionary) -> void: ratee.append(b), CONNECT_ONE_SHOT)
+	for k in 8:
+		l.secoue(Vector3(14, 0, 0))
+		await images(60)
+	await images(120)
+	verifie(ratee.size() == 1 and ratee[0].fin == Livraisons.Fin.RATEE and get_tree().paused, "plus d'œufs : c'est raté, et on peut recommencer")
+	ui._reprend()
+	Jeu.records = records
+	Jeu.enregistre()
+
+
+func captures_livraisons() -> void:
+	_prepare_livraisons()
+	var m := monde()
+	var h := m.heros
+	var l := m.livraisons
+	var ui: Interface = principal.interface
+	RenderingServer.render_loop_enabled = false
+	h.position = au_sol(112.5, -40)
+	h.tourne_vers(Vector3(0.6, 0, 0.8))
+	m.camera._cible = h.position + Vector3.UP * 2
+	for i in 60:
+		m.camera.lacet = atan2(-0.62, -0.78)
+		m.camera.tangage = -0.12
+		await images(1)
+	await photo("livraisons-comptoir")
+	ui.livraisons.ouvre()
+	await images(40)
+	await photo("livraisons-choix")
+	ui._reprend()
+	for k in 3:
+		var stop: Array = [[330, -150], [186, -211], [404, -158]][k]
+		await _livraison(k, 14.0, 60 * 90, func() -> bool: return Vector2(h.position.x, h.position.z).distance_to(Vector2(stop[0], stop[1])) < 9.0)
+		await photo("livraisons-%d" % k)
+	await _livraison(0, 14.0, 60 * 90, func() -> bool: return l.fin_de(0).distance_to(h.position) < 7.5)
+	h.planche.veut_frein = true
+	for i in 75:
+		if l.active < 0:
+			break
+		await images(1)
+	h.planche.veut_frein = false
+	h.velocity = Vector3.ZERO
+	var vers := l.sol(Livraisons.CATALOGUE[0].chez) - h.position
+	for i in 45:
+		m.camera.lacet = atan2(-vers.x, -vers.z) - 0.3
+		m.camera._sans_toucher = 0.0
+		await images(1)
+	await photo("livraisons-arrivee")
+	l.demarre(1)  # Un départ propre, puis une secousse : on voit pencher, puis tomber.
+	await images(170)
+	h.velocity = h.avant() * 14.0
+	l._avant = h.velocity
+	h.planche.veut_gaz = true
+	await images(45)
+	l.secoue(m.camera.global_transform.basis.x * 6.0)
+	await images(18)
+	await photo("livraisons-penche")
+	h.planche.veut_gaz = false
+	await _livraison(2, 14.0, 60 * 90, func() -> bool: return l.fin_de(2).distance_to(h.position) < 7.0)
+	h.planche.veut_frein = true
+	for i in 90:
+		m.camera._sans_toucher = 5.0
+		await images(1)
+		if l.active < 0:
+			break
+	h.planche.veut_frein = false
+	h.velocity = Vector3.ZERO
+	vers = l.sol(Livraisons.CATALOGUE[2].chez) - h.position
+	for i in 162:
+		m.camera.lacet = atan2(-vers.x, -vers.z) + 0.3
+		m.camera._sans_toucher = 0.0
+		await images(1)
+	await photo("livraisons-norma")
+	await images(200)
+	ui._reprend()
+	l.range_tout()
+	ui.livraisons.bilan({"fin": 0, "livraison": 0, "reste": 5, "temps": 52.3, "casses": 1, "pieces": 24, "medaille": 2, "record": true, "ordre": l._ordre})
+	await images(40)
+	await photo("livraisons-bilan")
+

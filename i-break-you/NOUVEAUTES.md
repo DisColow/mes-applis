@@ -1,6 +1,6 @@
 **Casser chez les gens se paie.** Les maisons à **drapeau vert**, au hameau et au village, sont habitées. Les abîmer coûte des pièces de réparations, n'apporte plus d'expérience et fâche les habitants : les prix du magasin montent, jusqu'au double. Ce que cassent les ennemis ne t'est pas reproché.
 
-**Se faire pardonner** : renvoie des ennemis, sauve des chatons, démonte le Tamanorme ou offre des galettes, à l'épicerie.
+**Se faire pardonner** : renvoie des ennemis, sauve des chatons, réussis une livraison, démonte le Tamanorme ou offre des galettes, à l'épicerie.
 
 **Corrigé** : certains chatons ne finissaient jamais d'atterrir.
 
@@ -11,6 +11,8 @@
 **Mamie Josette parle**, avec son poireau, et une **oreillette** en bas de l'écran laisse Odile et M. Plinthe commenter sans arrêter le jeu.
 
 **NORMA s'installe chez les gens** : quatre baraques grises au hameau et deux agences au village, à casser sans remords.
+
+**Les livraisons fragiles.** À l'entrée de la Grande Plaine, la poule de Josette tient un comptoir : approche-toi et touche **LIVRER**. Ibrek part en planche avec la cargaison en équilibre sur la tête, et elle penche à chaque coup de gaz, de frein ou de volant. Trois livraisons : les **œufs** pour Huguette au cœur de la forêt, la **pièce montée** au milieu des Quenottes, et un **cadeau pour NORMA** qui fait tic tac. Le pourboire dépend de ce qui arrive entier, du temps, et de ce que tu casses en route.
 
 **Des ennemis plus dangereux.** Balles, roquettes, obus et Tamanorme font bien plus mal, à tous les niveaux. Monter de niveau ne protège plus : il faut de la Résistance, un abri, une roulade ou un burger. Les bords de l'écran rougissent à chaque coup reçu.
 
