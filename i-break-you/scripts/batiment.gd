@@ -25,6 +25,11 @@ var taille := Vector3i.ZERO
 var total := 0
 var restants := 0
 var detruit := false
+var camp := Casse.Camp.NORMA
+var par_heros := true  ## Le dernier coup reçu venait du héros.
+var ruine := false  ## A perdu la moitié de ses blocs.
+var _pertes := {}  ## Ce qui est tombé depuis le dernier compte (voir Casse).
+var _blocs_perdus := 0
 var blocs := {}  ## Vector3i -> indice
 var cases: Array[Vector3i] = []
 var genres := PackedInt32Array()
@@ -426,9 +431,13 @@ func _abat(vers: Vector3) -> void:
 func _retire(i: int) -> void:
 	vivants[i] = 0
 	restants -= 1
+	_blocs_perdus += 1
+	var quoi: String = Casse.MATIERES[mats[i]]
+	_pertes[quoi] = int(_pertes.get(quoi, 0)) + 1
 	var nul := Transform3D(Basis.from_scale(Vector3.ZERO), centre_local(i))
 	_multi[genres[i]].set_instance_transform(_place[i], nul)
 	if _vitre[i] >= 0:
+		_pertes["vitre"] = int(_pertes.get("vitre", 0)) + 1
 		_multi[Genre.VITRE].set_instance_transform(_vitre[i], nul)
 	PhysicsServer3D.body_set_shape_disabled(_corps, i, true)
 	if not _a_verifier:
@@ -520,3 +529,9 @@ func verifie() -> void:
 	if not detruit and restants < total * 0.45:
 		detruit = true
 		monde.batiment_detruit(self)
+	if _blocs_perdus > 0:
+		var pertes := _pertes
+		var blocs_ := _blocs_perdus
+		_pertes = {}
+		_blocs_perdus = 0
+		monde.casse.batiment(self, pertes, blocs_)

@@ -2,6 +2,7 @@ extends Node
 ## Essais du jeu, lancés avec :  godot --path . -- <mode>
 ##   logique   vérifie la solidité des bâtiments, l'effondrement et la progression ;
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
+##   casse     vérifie le compteur de casse : camps, matières, pans qui tombent, qui a tapé ;
 ##   combat    vérifie les abris et les grosses attaques ;
 ##   captures-combat  refait leurs images ;
 ##   zones     compare les zones dessinées au sol à ce qui est vraiment touché ;
@@ -77,6 +78,7 @@ func _ready() -> void:
 	match mode:
 		"logique": await logique()
 		"machine": await machine()
+		"casse": await casse()
 		"captures-machine": await captures_machine()
 		"captures-tamanorme": await captures_tamanorme()
 		"captures": await captures()
@@ -290,6 +292,51 @@ func logique() -> void:
 		m.frappe_zone(a.position + Vector3(0, 3, 3), 16.0, 500.0, Vector3.FORWARD * 10)
 		await images(4)
 	verifie(m.fini, "la partie est gagnée quand les trois tours de NORMA sont tombées")
+
+
+## Le compteur de casse : rien ne doit lui échapper, et chacun ses dégâts.
+func casse() -> void:
+	var m := monde()
+	m.en_jeu = true
+	m.machine.set_physics_process(false)
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	for k in m.batiments.size():
+		if (m.batiments[k].camp == Casse.Camp.VILLAGE) != (k < 14):
+			verifie(false, "camp du bâtiment %d" % k)
+	var perdus := {}
+	var ruines: Array[Batiment] = []
+	m.casse.bloc_perdu.connect(func(b: Batiment, n: int) -> void: perdus[b] = int(perdus.get(b, 0)) + n)
+	m.casse.batiment_ruine.connect(func(b: Batiment) -> void: ruines.append(b))
+	var maison := m.batiments[0]
+	var tour := m.batiments[20]
+	for b: Batiment in [maison, tour]:  # Tout le rez-de-chaussée : le reste tombe par pans.
+		for i in b.total:
+			if b.cases[i].y == 0:
+				b._retire(i)
+	await images(10)
+	verifie(maison.restants == 0 and perdus.get(maison, 0) == maison.total, "maison rasée : tous ses blocs comptés, pans compris (%d/%d)" % [perdus.get(maison, 0), maison.total])
+	verifie(m.casse.combien_de("bois", Casse.Camp.VILLAGE) == maison.total and m.casse.combien_de("bois", Casse.Camp.NORMA) == 0, "le bois du hameau est au village")
+	verifie(m.casse.combien_de("beton", Casse.Camp.NORMA) >= tour.total * 0.8 and m.casse.combien_de("beton", Casse.Camp.VILLAGE) == 0, "le béton de la ville est à NORMA")
+	verifie(m.casse.combien_de("vitre", Casse.Camp.VILLAGE) == maison._vitres.size(), "les vitres sont comptées")
+	verifie(ruines.count(maison) == 1 and ruines.count(tour) == 1, "chaque ruine s'annonce une seule fois")
+	var autre := m.batiments[1]
+	autre.par_heros = false
+	var avant := m.casse.combien_de("bois", Casse.Camp.VILLAGE)
+	for i in 5:
+		autre._retire(i)
+	await images(4)
+	verifie(perdus.get(autre, 0) >= 5 and m.casse.combien_de("bois", Casse.Camp.VILLAGE) == avant, "ce que NORMA casse n'est pas compté au héros")
+	var caisses := m.objets.filter(func(o: Objet) -> bool: return o.quoi == "caisse")
+	caisses[0].encaisse(99.0, Vector3.UP, m)
+	caisses[1].use(999.0, Vector3.UP, m)
+	verifie(m.casse.combien_de("caisse", Casse.Camp.NORMA) == 1, "une caisse cassée par le héros, l'autre par un tir")
+	var voiture: Objet = m.objets.filter(func(o: Objet) -> bool: return o.vehicule and o.position.z > Monde.VILLE_Z)[0]
+	voiture.encaisse(99.0, Vector3.UP, m)
+	verifie(m.casse.combien_de(voiture.quoi, Casse.Camp.VILLAGE) == 1, "une voiture du village")
+	m.ajoute_ennemi(Vector3(0, 1, 0), Ennemi.Type.ROQUETTE)
+	m.ennemis[-1].encaisse(99.0, Vector3.UP * 5.0)
+	verifie(m.casse.combien_de("roquettiste", Casse.Camp.NORMA) == 1, "un employé renvoyé")
 
 
 func photo(nom: String) -> void:
