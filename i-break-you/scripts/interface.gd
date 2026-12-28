@@ -1772,6 +1772,7 @@ func _process(dt: float) -> void:
 		t.rotation = sin(Time.get_ticks_msec() * 0.0016) * 0.012
 	if not _hud.visible or monde == null:
 		return
+	_surveille_sieste()
 	# Pendant un plan large, les commandes s'effacent : on regarde.
 	_hud.modulate.a = move_toward(_hud.modulate.a, 0.0 if monde.camera.filme_encore() else 1.0, dt * 3.0)
 	if monde.temps < 0.2:
@@ -1848,6 +1849,7 @@ func _jauge(r: Rect2, part: float, coul: Color) -> void:
 var _boites := {}
 var _arbre_vu := 0.0
 var _pieces_vues := 0
+var _reveil := false  ## Le rideau est déjà parti pour cette sieste.
 var _humeur_vue := 0.0
 var _colere_vue := 0.0
 var _humeur_bat := 0.0
@@ -1877,6 +1879,16 @@ func _mot(p: Vector2, t: String, taille: int, coul: Color, police: Font = null) 
 func _disque(p: Vector2, r: float, coul: Color, a := 1.0) -> void:
 	_hud.draw_circle(p + Vector2(0, 5), r + 5, Color(ENCRE, a), true, -1, true)
 	_hud.draw_circle(p, r, Color(coul, a), true, -1, true)
+
+
+## Le rideau passe juste au moment où il se réveille ailleurs.
+func _surveille_sieste() -> void:
+	var s := monde.heros.sieste
+	if s <= 0.0 or s > 0.3:
+		_reveil = _reveil and s > 0.0
+	elif not _reveil and not monde.heros.fige:
+		_reveil = true
+		_rideau(func() -> void: pass)
 
 
 func _dessine() -> void:

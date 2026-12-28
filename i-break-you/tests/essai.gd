@@ -3,6 +3,8 @@ extends Node
 ##   logique   vérifie la solidité des bâtiments, l'effondrement et la progression ;
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
 ##   casse     vérifie le compteur de casse : camps, matières, pans qui tombent, qui a tapé ;
+##   reprise   vérifie les points de reprise : où il se réveille, et ce qu'il garde ;
+##   captures-reprise  refait leurs images ;
 ##   voisins   vérifie ce que coûte la casse chez les habitants, et comment se faire pardonner ;
 ##   captures-voisins  refait leurs images ;
 ##   mission   un robot joue la première mission jusqu'à la facture, puis la rejoue ;
@@ -153,6 +155,8 @@ func _ready() -> void:
 		"captures-ville": await captures_ville()
 		"captures-rue": await captures_rue()
 		"voisins": await voisins()
+		"reprise": await reprise()
+		"captures-reprise": await captures_reprise()
 		"captures-voisins": await captures_voisins()
 		"captures-arbre": await captures_arbre()
 		"captures-turbo": await captures_turbo()
@@ -2586,6 +2590,129 @@ func magasin() -> void:
 	m.butin.au_sol = [[], []]
 	m.trouve(Carrure.Objets.CASSEROLE)
 	verifie(m.butin.au_sol[0].size() == 15, "un cadeau déjà acheté devient des pièces")
+
+
+## Plus de vie : il se réveille au dernier lit de camp passé, et il n'a rien perdu.
+func reprise() -> void:
+	principal.interface._lance(1)
+	await images(60)
+	var m := monde()
+	var h := m.heros
+	var r := m.reprises
+	m.sans_arret = true
+	m._renfort = 999.0
+	m.machine.set_physics_process(false)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	h.fige = false
+	verifie(r.points.size() == Reprises.PLACES.size() + 1 and r.points[r.actif].nom == "le départ", "un lit au départ, déjà allumé, et %d autres" % Reprises.PLACES.size())
+	for p in r.points:
+		for b in m.batiments:
+			if b.boite_englobante().grow(1.2).has_point(p.noeud.position + Vector3.UP):
+				verifie(false, "le lit « %s » est dans un mur" % p.nom)
+		for o in m.objets:
+			if o.position.distance_to(p.noeud.position) < 1.9:
+				verifie(false, "le lit « %s » touche un objet (%s)" % [p.nom, o.quoi])
+	var meurt := func() -> void:
+		h.repit = 0.0
+		h.vie = 1.0
+		h.blesse(50.0)
+		await images(215)
+	h.position = au_sol(0, -40)
+	await images(5)
+	m.pieces = 33
+	m.xp = 40
+	await meurt.call()
+	verifie(h.position.distance_to(r.points[-1].pos) < 5.0 and h.vie == 100.0 and h.sieste <= 0.0, "K.-O. au hameau : il se réveille au départ (%s)" % h.position.round())
+	verifie(m.pieces == 33 and m.xp == 40, "sans rien perdre")
+	h.repit = 1.0
+	h.blesse(50.0)
+	verifie(h.vie == 100.0, "et rien ne le blesse au réveil")
+	for k in Reprises.PLACES.size():
+		var ou: Vector3 = r.points[k].noeud.position
+		h.position = au_sol(ou.x - 2.0, ou.z)
+		await images(4)
+		verifie(r.actif == k, "passer « %s » l'allume" % r.points[k].nom)
+		h.position = au_sol(ou.x * 0.5, ou.z - 12.0)
+		await meurt.call()
+		verifie(h.position.distance_to(ou) < 7.0, "et il s'y réveille (à %.1f m)" % h.position.distance_to(ou))
+	# Un mur ou un trou à la place du lit.
+	h.position = au_sol(8.6, -224)
+	await images(4)
+	m.arrache_sol(r.points[r.actif].pos, 9.0, 4.0, Vector3.ZERO)
+	h.position = au_sol(0, -200)
+	await meurt.call()
+	verifie(absf(h.position.y - m.sol_sous(h.position)) < 1.0, "sol arraché : il se réveille au fond du trou, pas dans le vide")
+	# Le Tamanorme campe devant le lit du village.
+	h.position = au_sol(6.8, -70.5)
+	await images(4)
+	m.machine.active = true
+	m.machine.position = Vector3(0, 0, -66)
+	h.position = au_sol(0, -60)
+	h.repit = 0.0
+	verifie(r.actif == 0 and r.choisi() != 0, "Tamanorme à côté du lit : on prend celui d'avant")
+	m.machine.active = false
+	# Une scène démarre pendant la sieste : il reste là.
+	h.position = au_sol(0, -20)
+	h.vie = 1.0
+	h.blesse(50.0)
+	await images(30)
+	h.fige = true
+	await images(200)
+	verifie(h.position.distance_to(au_sol(0, -20)) < 2.0, "une scène en cours n'est pas interrompue")
+	h.fige = false
+	# Un camp libéré ajoute le sien.
+	var avant := r.points.size()
+	r.ajoute(au_sol(20, -30), "un camp libéré")
+	h.position = au_sol(0, -10)
+	await meurt.call()
+	verifie(r.points.size() == avant + 1 and h.position.distance_to(au_sol(20, -30)) < 6.0, "un point ajouté en cours de partie sert tout de suite")
+	# À Morneville, chaque étage atteint en devient un.
+	principal._visite(35)
+	await images(60)
+	m = monde()
+	h = m.heros
+	r = m.reprises
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	verifie(r.points.size() == 1 and r.actif == 0, "Morneville : un lit en bas")
+	h.position = Vector3(0, VilleGrise.HAUT + 1.5, -100)
+	await images(60)
+	verifie(r.points.size() == 2 and r.actif == 1, "un autre à l'étage 1")
+	var la := h.position
+	h.position += Vector3(6, 0, 20)
+	h.repit = 0.0
+	h.vie = 1.0
+	h.blesse(50.0)
+	await images(215)
+	verifie(h.position.distance_to(la) < 5.0, "et il s'y réveille (à %.1f m)" % h.position.distance_to(la))
+
+
+func captures_reprise() -> void:
+	var m := monde()
+	var h := m.heros
+	principal.interface._menu.visible = false
+	principal.interface._hud.visible = true
+	principal.interface._touches = true
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	m.en_jeu = true
+	h.fige = false
+	m.camera.menu = false
+	m._magasin_dit = true
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.voisinage._prevenu = true
+	place(6.2, -66.0, Vector3(0.5, 0, -1).normalized(), 9)
+	h.carrure.points = 0
+	for i in 70:
+		m.machine.active = false
+		m.visee.lache()
+		m.camera.lacet = -0.55
+		m.reprises.points[0].lune.rotation.y = -0.4
+		await images(1)
+	await photo("reprise")
 
 
 ## Casser chez les gens : réparations, colère, prix. Et tout ce qui ne doit pas être reproché au héros.

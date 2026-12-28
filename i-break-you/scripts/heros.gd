@@ -41,6 +41,7 @@ var _depart_chute := 0.0  ## Hauteur d'où il a commencé à s'écraser.
 var vie := VIE_MAX
 var charge := 0.0
 var sieste := 0.0
+var repit := 0.0  ## Au réveil, rien ne le blesse pendant un instant.
 var fige := false  ## Vrai dans le menu et à la fin : il attend, l'air content.
 
 var _cap := 0.0
@@ -368,7 +369,7 @@ func _annonce_esquive() -> void:
 ## Face à NORMA, son niveau ne le protège pas : seuls les points de Résistance et la casserole comptent.
 ## Un seul coup ne met jamais K.-O. un héros en pleine forme.
 func blesse(d: float, de_norma := true) -> void:
-	if fige or sieste > 0.0:
+	if fige or sieste > 0.0 or repit > 0.0:
 		return
 	if intouchable():
 		_annonce_esquive()
@@ -560,6 +561,7 @@ func _physics_process(dt: float) -> void:
 	if Engine.get_physics_frames() % 20 == 0:
 		_suit_force(n)
 	_sans_coup += dt
+	repit = maxf(0.0, repit - dt)
 	douleur = maxf(0.0, douleur - dt * 1.6)
 	roulade_repos = maxf(0.0, roulade_repos - dt)
 	if sieste > 0.0:
@@ -568,6 +570,8 @@ func _physics_process(dt: float) -> void:
 		if sieste <= 0.0:
 			_zzz.visible = false
 			vie = VIE_MAX
+			if not fige:  # Une scène a commencé pendant la sieste : elle le garde où il est.
+				monde.reprises.ramene()
 	elif _sans_coup > 4.0 / sqrt(carrure.aplomb()):
 		vie = minf(VIE_MAX, vie + dt * 15.0 * carrure.aplomb())
 	var libre := not fige and sieste <= 0.0

@@ -1,5 +1,7 @@
 **Les niveaux montent bien plus lentement.** Raser toute la carte mène vers le niveau 30, plus au niveau 60. La première mission se termine vers le niveau 14.
 
+**Des points de reprise** : passe à côté d'un lit de camp pour l'allumer. Quand Ibrek n'a plus de vie, il s'y réveille, sans rien perdre. À Morneville, chaque étage atteint en est un.
+
 **Choisis ton départ en jeu libre** : niveau 1, 12, 23, 34, 47 ou 52, pour essayer les armes et les pouvoirs de la suite sans attendre.
 
 **Morneville a grandi : tu y es minuscule.** Les rues sont devenues des canyons, comme à pied dans New York. Tours de plus de cent mètres à l'entrée, vingt étages d'immeubles sous chaque plancher, six ascenseurs express, voitures garées au millimètre et une ville qui continue dans la brume. Glisse le doigt vers le haut pour lever les yeux.

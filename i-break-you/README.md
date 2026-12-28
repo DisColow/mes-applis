@@ -768,7 +768,13 @@ tombe, ils descendent en ombrelle, et c'est compté. De loin, ils te suivent du 
 
 ![Chouquette, le chaton de mamie Josette](docs/chouquette.png)
 
-Quand il n'a plus de vie, il fait une petite sieste de trois secondes et repart. On ne perd jamais.
+Quand il n'a plus de vie, il fait une petite sieste de trois secondes et se réveille au dernier **point de reprise** : un lit de
+camp, sous une lune jaune quand il est allumé. Il suffit de passer à côté. Il y en a un au départ, puis à l'entrée du village, au
+chantier, au centre-ville, devant le siège, dans la plaine et au pied du mont Bobo ; à Morneville, chaque étage atteint en devient un.
+On ne perd rien : ni pièces, ni niveaux, ni avancée de la mission. Pour en ajouter un en cours de partie :
+`monde.reprises.ajoute(position, "son nom")` (voir `scripts/reprises.gd`).
+
+![Un point de reprise](docs/reprise.png)
 
 **Les ennemis font mal du début à la fin.** Monter de niveau ne protège plus : seuls les points de Résistance et la
 casserole comptent. Une rafale de cinq balles retire environ la moitié de la vie sans Résistance, un quart avec 8 points,
