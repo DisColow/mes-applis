@@ -1,0 +1,243 @@
+class_name Cinema
+extends Control
+## Une petite cinématique : bandes noires, plans de caméra, sous-titres et carton de titre. Le bouton « Passer »
+## la finit d'un coup. Une recette (voir films_mission.gd) enchaîne les plans avec await ; si on passe, elle se
+## déroule jusqu'au bout sans attendre : elle doit donc toujours laisser le jeu dans son état final.
+
+signal finie
+
+const BANDE := 0.13  ## Hauteur d'une bande, en part de l'écran.
+const VOIX := {"odile": "voix_odile", "ibrek": "voix_ibrek", "norma": "voix_plinthe", "ombre": "voix_plinthe", "josette": "voix_josette"}
+const NOMS := {"odile": "ODILE", "ibrek": "IBREK", "norma": "HAUT-PARLEUR", "ombre": "???", "josette": "MAMIE JOSETTE"}
+const TEINTES := {"odile": Color(1.0, 0.72, 0.3), "ibrek": Color(0.5, 0.78, 1.0), "norma": Color(0.8, 0.82, 0.88), "ombre": Color(0.86, 0.3, 0.34), "josette": Color(1.0, 0.65, 0.82)}
+
+var interface: Interface
+var monde: Monde
+var camera := Camera3D.new()
+var passe := false  ## Tout s'enchaîne sans attendre.
+var _bandes := 0.0
+var _finit := false
+var _tremble := 0.0
+var _flash := 0.0
+var _texte := Label.new()
+var _qui := Label.new()
+var _voix := ""
+var _hauteur := 1.0
+var _lettres := 0.0
+var _blip := 0.0
+var _tait := 0.0
+var _passer: Button
+var _grand := ""  ## Le carton de titre.
+var _petit := ""
+var _carton := -1.0  ## Son âge, ou -1.
+var _carton_duree := 0.0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
+	theme = interface._hud.theme
+	interface._texte(_qui, 30, Color.WHITE, true)
+	interface._texte(_texte, 32, Interface.CREME)
+	for l: Label in [_qui, _texte]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.visible = false
+		add_child(l)
+	_passer = interface._petit("Passer", Color(0.8, 0.77, 0.72), 130.0, arrete)
+	add_child(_passer)
+	camera.near = 0.1
+	camera.far = 420.0
+	camera.fov = 55.0
+	monde.add_child(camera)
+	camera.global_transform = monde.camera.global_transform
+	camera.make_current()
+
+
+func joue(recette: Callable) -> void:
+	await recette.call(self)
+	_termine()
+
+
+## Le bouton « Passer ».
+func arrete() -> void:
+	passe = true
+
+
+func _termine() -> void:
+	_finit = true
+	mouse_filter = MOUSE_FILTER_IGNORE
+	_passer.visible = false
+	_texte.visible = false
+	_qui.visible = false
+	if monde.camera.is_inside_tree():
+		monde.camera.make_current()
+	camera.queue_free()
+	finie.emit()
+	create_tween().tween_property(self, "_bandes", 0.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN).finished.connect(queue_free)
+
+
+# --- Ce qu'une recette peut demander --------------------------------------------
+
+## Un plan : `ou` donne [position, point regardé] selon l'avancement, de 0 à 1.
+func plan(duree: float, ou: Callable, fov := 55.0, fov_fin := 0.0) -> void:
+	var t := 0.0
+	while true:
+		var u := minf(t / duree, 1.0)
+		var p: Array = ou.call(u)
+		if p[0].distance_squared_to(p[1]) > 0.01:
+			camera.look_at_from_position(p[0], p[1])
+		camera.fov = lerpf(fov, fov_fin if fov_fin > 0.0 else fov, u)
+		if passe or t >= duree:
+			return
+		await get_tree().process_frame
+		t += get_process_delta_time()
+
+
+## D'une place à une autre, départ et arrivée en douceur.
+static func glisse(p0: Vector3, v0: Vector3, p1: Vector3, v1: Vector3) -> Callable:
+	return func(u: float) -> Array:
+		var k := smoothstep(0.0, 1.0, u)
+		return [p0.lerp(p1, k), v0.lerp(v1, k)]
+
+
+func attends(duree: float) -> void:
+	var t := 0.0
+	while t < duree and not passe:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+
+
+## Un sous-titre. Sans personne : c'est le narrateur.
+func dis(qui: String, t: String, duree := 3.2) -> void:
+	if passe:
+		return
+	_voix = VOIX.get(qui, "")
+	_hauteur = {"norma": 0.72, "ombre": 0.45}.get(qui, 1.0)
+	_qui.text = NOMS.get(qui, "")
+	_qui.add_theme_color_override("font_color", TEINTES.get(qui, Color.WHITE))
+	_texte.text = t
+	_texte.visible_characters = 0
+	_texte.visible = true
+	_qui.visible = _qui.text != ""
+	_lettres = 0.0
+	_tait = duree
+
+
+## Le nom d'un personnage, claqué en grand sous son portrait.
+func titre(grand: String, petit: String, duree := 3.0) -> void:
+	if passe:
+		return
+	_grand = grand
+	_petit = petit
+	_carton = 0.0
+	_carton_duree = duree
+
+
+func secoue(force: float) -> void:
+	_tremble = maxf(_tremble, force)
+
+
+func eclair(force := 1.0) -> void:
+	_flash = force
+
+
+## Rapproche la caméra de ce qu'elle regarde s'il y a un mur entre les deux.
+func degage(de: Vector3, vers: Vector3) -> Vector3:
+	var q := PhysicsRayQueryParameters3D.create(de, vers, 1 | 2)
+	var r := monde.get_world_3d().direct_space_state.intersect_ray(q)
+	return vers if r.is_empty() else (r.position as Vector3).lerp(de, 0.12)
+
+
+# --- Dessin ---------------------------------------------------------------------
+
+func _process(dt: float) -> void:
+	if not _finit:
+		_bandes = move_toward(_bandes, 1.0, dt * 3.5)
+	_tremble = maxf(0.0, _tremble - dt * 1.6)
+	if is_instance_valid(camera):
+		camera.h_offset = randf_range(-1, 1) * _tremble * _tremble * 0.6
+		camera.v_offset = randf_range(-1, 1) * _tremble * _tremble * 0.6
+	_flash = maxf(0.0, _flash - dt * 3.2)
+	if _carton >= 0.0:
+		_carton += dt
+		if _carton > _carton_duree + 0.3:
+			_carton = -1.0
+	var bas := size.y * (1.0 - BANDE)
+	_passer.position = Vector2(size.x - 158, 24)
+	if _texte.visible:
+		var n := _texte.text.length()
+		if _lettres < n:
+			_lettres = minf(_lettres + dt * 46.0, n)
+			_texte.visible_characters = int(_lettres)
+			_blip -= dt
+			if _blip <= 0.0 and _voix != "":
+				_blip = 0.09
+				Jeu.son(_voix, -9.0, _hauteur)
+		_texte.size = Vector2(size.x, 0)
+		_texte.position = Vector2(0, bas + size.y * BANDE * 0.5 - 18)
+		_qui.size = Vector2(size.x, 0)
+		_qui.position = Vector2(0, bas - 46)
+		_tait -= dt
+		if _tait <= 0.0:
+			_texte.visible = false
+			_qui.visible = false
+	queue_redraw()
+
+
+func _draw() -> void:
+	var h := size.y * BANDE * ease(_bandes, 0.4)
+	draw_rect(Rect2(0, 0, size.x, h), Interface.ENCRE)
+	draw_rect(Rect2(0, size.y - h, size.x, h), Interface.ENCRE)
+	if _flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 0.97, 0.88, _flash * 0.85))
+	if _carton >= 0.0:
+		_dessine_carton()
+
+
+static func _bande(x: float, y: float, l: float, h: float, biais: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x + biais, y), Vector2(x + l + biais, y), Vector2(x + l - biais, y + h), Vector2(x - biais, y + h)])
+
+
+## Une bande d'encre barrée de rouge traverse l'écran, le nom tombe dessus lettre par lettre, puis le sous-titre.
+func _dessine_carton() -> void:
+	var t := _carton
+	var sort := clampf((t - _carton_duree) / 0.3, 0.0, 1.0)
+	var part := sort * sort * size.x * 1.3
+	var entre := 1.0 - pow(1.0 - clampf(t / 0.22, 0.0, 1.0), 3.0)
+	var police := interface._titre_police
+	var taille := int(size.y * 0.2)
+	var large := police.get_string_size(_grand, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+	if large > size.x * 0.7:
+		taille = int(taille * size.x * 0.7 / large)
+		large = size.x * 0.7
+	var y := size.y * 0.635
+	var h := size.y * 0.175
+	draw_set_transform(Vector2(0, 0), -0.035)
+	draw_colored_polygon(_bande(-size.x * 1.25 * (1.0 - entre) - 60 + part, y + 20, size.x * 0.86, h, 26), Interface.ROUGE)
+	draw_colored_polygon(_bande(-size.x * 1.4 * (1.0 - entre) - 60 + part, y + 6, size.x * 0.84, h, 26), Interface.ENCRE)
+	draw_colored_polygon(_bande(-size.x * 1.5 * (1.0 - entre) - 60 + part, y - 4, size.x * 0.8, 6, 2), Interface.JAUNE)
+	var x := size.x * 0.06 + part
+	for k in _grand.length():
+		var u := clampf((t - 0.16 - k * 0.028) / 0.13, 0.0, 1.0)
+		var c := _grand[k]
+		var l := police.get_string_size(c, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+		if u > 0.0:
+			var gros := lerpf(2.4, 1.0, u * u)
+			var pied := Vector2(x + l * 0.5, y + h * 0.9)
+			draw_set_transform_matrix(Transform2D(-0.035, Vector2.ZERO) * Transform2D(0.0, Vector2.ONE * gros, 0.0, pied))
+			var p := Vector2(-l * 0.5, 0)
+			draw_string_outline(police, p + Vector2(5, 6), c, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, 26, Color(Interface.ROUGE, u))
+			draw_string_outline(police, p, c, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, 24, Color(Interface.ENCRE, u))
+			draw_string(police, p, c, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, Color(Interface.JAUNE, u))
+		x += l
+	var v := clampf((t - 0.45) / 0.25, 0.0, 1.0)
+	if v > 0.0:
+		v = 1.0 - pow(1.0 - v, 3.0)
+		var tp := int(size.y * 0.043)
+		var lp := interface._police.get_string_size(_petit, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 60
+		var px := lerpf(size.x * 1.1, size.x * 0.1, v) + part
+		draw_set_transform(Vector2.ZERO, -0.035)
+		draw_colored_polygon(_bande(px + 5, y + h + 11, lp, tp * 1.75, 9), Interface.ENCRE)
+		draw_colored_polygon(_bande(px, y + h + 4, lp, tp * 1.75, 9), Interface.JAUNE)
+		draw_string(interface._police, Vector2(px + 30, y + h + 4 + tp * 1.25), _petit, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, Interface.ENCRE)
+	draw_set_transform(Vector2.ZERO, 0.0)

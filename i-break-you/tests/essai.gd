@@ -8,6 +8,7 @@ extends Node
 ##   voisins   vérifie ce que coûte la casse chez les habitants, et comment se faire pardonner ;
 ##   captures-voisins  refait leurs images ;
 ##   mission   un robot joue la première mission jusqu'à la facture, puis la rejoue ;
+##   captures-films [arrivee|vagues|boss] [n]  une image toutes les n (40) des cinématiques, dans /tmp/film, à créer ;
 ##   captures-mission  refait ses images, de Josette à la facture ;
 ##   combat    vérifie les abris et les grosses attaques ;
 ##   captures-combat  refait leurs images ;
@@ -89,7 +90,7 @@ func _ready() -> void:
 	Jeu.applique_musique()
 	Jeu.set_process(false)
 	Competences.automatique = not mode in ["arbre", "captures-arbre", "captures-butin"]
-	Jeu.scenes_vues["intro"] = true  # Les parties d'essai commencent sans dialogue.
+	Jeu.scenes_vues["arrivee"] = true  # Les parties d'essai commencent sans dialogue.
 	await images(5)
 	match mode:
 		"logique": await logique()
@@ -97,6 +98,7 @@ func _ready() -> void:
 		"casse": await casse()
 		"mission": await mission()
 		"captures-mission": await captures_mission()
+		"captures-films": await captures_films()
 		"captures-machine": await captures_machine()
 		"captures-tamanorme": await captures_tamanorme()
 		"captures": await captures()
@@ -406,6 +408,16 @@ func _lis(choix := 0) -> void:
 		await images(10)
 
 
+## Passe les dialogues jusqu'à ce que la mission en soit là.
+func _lis_jusqu_a(la: Callable) -> void:
+	for k in 200:
+		if la.call():
+			return
+		await _lis()
+		await images(5)
+	verifie(false, "la mission avance")
+
+
 ## Un pas du robot de la mission : il suit la flèche et tape.
 var _bloque := 0
 var _etait_la := Vector3.INF
@@ -444,12 +456,33 @@ func _robot_mission(i: int) -> void:
 		h.bouton_frappe = i % 26 < 5 or i % 260 < 50
 
 
+func _film() -> Cinema:
+	for c in principal.interface.get_children():
+		if c is Cinema and not c._finit and not c.is_queued_for_deletion():
+			return c
+	return null
+
+
+func _passe_film() -> void:
+	if _film():
+		_film()._passer.pressed.emit()
+	await images(6)
+
+
 func _joue_mission(choix: int) -> Dictionary:
 	var m := monde()
 	var r := {"etapes": {}, "scenes": 0, "i": 0}
 	var derniere := -1
 	var arrivee := 0.0
 	while m.mission and m.mission.etape != Mission.E.FIN and r.i < 60 * 400:
+		if _film():
+			r.films = r.get("films", 0) + 1
+			if choix > 0:  # La première fois, il regarde tout ; ensuite, il passe.
+				await _passe_film()
+			else:
+				while _film():
+					await images(5)
+			continue
 		if _scene_ouverte():
 			r.scenes += 1
 			m.heros.bouton_frappe = false
@@ -478,7 +511,9 @@ func mission() -> void:
 	ecran._lance(-3)
 	await images(60)
 	var m := monde()
-	verifie(m.mission != null and _scene_ouverte() != null and m.heros.fige, "la mission s'ouvre sur l'intro")
+	verifie(m.mission != null and _film() != null and m.heros.fige, "la mission s'ouvre sur l'arrivée de NORMA")
+	await _passe_film()
+	verifie(_scene_ouverte() != null and m.heros.fige and m.camera.current, "puis Odile et Ibrek se parlent")
 	verifie(m.mission.baraques.size() == 4 and m.mission.agences.size() == 2, "quatre baraques et deux agences à raser (%d, %d)" % [m.mission.baraques.size(), m.mission.agences.size()])
 	verifie((m.mission.baraques + m.mission.agences).all(func(b: Batiment) -> bool: return b.camp == Casse.Camp.NORMA), "aucune maison du village dans les objectifs")
 	verifie(m.machine.encaisse(m.machine.position, 9.0, 99.0, Vector3.UP) == 0 and not m.machine.visible, "le Tamanorme n'est pas encore là")
@@ -550,50 +585,99 @@ func _essai_ardoise() -> void:
 	Jeu.factures.erase("essai")
 
 
+## Regarde les cinématiques en accéléré, pour régler les plans.
+func captures_films() -> void:
+	RenderingServer.render_loop_enabled = false
+	var quoi: String = OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 else ""
+	var pas := int(OS.get_cmdline_user_args()[2]) if OS.get_cmdline_user_args().size() > 2 else 40
+	principal.interface._lance(-3)
+	await images(20)
+	var m := monde()
+	if quoi in ["", "arrivee"]:
+		await _filme_tout("arrivee", pas)
+	else:
+		await _passe_film()
+	await images(10)
+	await _lis()
+	await images(30)
+	m.heros.position = au_sol(1, -26)
+	m.heros.tourne_vers(Vector3(0, 0, -1))
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	if quoi in ["", "vagues"]:
+		for k in 2:
+			m.mission._vague()
+			await _filme_tout("vague%d" % (k + 1), pas)
+			await images(200)
+			await photo("/tmp/film/vague%d-apres" % (k + 1))
+			for e in m.ennemis.duplicate():
+				m.retire_ennemi(e)
+	if quoi in ["", "boss"]:
+		for b in m.mission.baraques:
+			b.frappe(b.position, 30.0, 999.0, Vector3.UP)
+		m.mission._passe(Mission.E.FOURRIERE)
+		m.heros.position = au_sol(6, -57)
+		m.heros.tourne_vers(Vector3(1, 0, -1))
+		await images(30)
+		m.mission._chat_tombe()
+		await _filme_tout("boss", pas)
+	RenderingServer.render_loop_enabled = true
+
+
+func _filme_tout(nom: String, pas: int) -> void:
+	var k := 0
+	while _film():
+		await photo("/tmp/film/%s-%02d" % [nom, k])
+		await images(pas)
+		k += 1
+
+
 func captures_mission() -> void:
 	RenderingServer.render_loop_enabled = false
 	var ecran: Interface = principal.interface
 	await images(60)
 	await photo("menu")
 	ecran._lance(-3)
+	await images(40)
+	var m := monde()
+	await _photos_film({500: "mission-armee", 760: "mission-ombre", 1165: "mission-voiture", 1500: "mission-temoins"})
+	await images(10)
+	await _lis()
 	await images(150)
 	await photo("mission-josette")
-	var m := monde()
 	await _lis()
 	await images(60)
 	for e in m.ennemis.duplicate():
 		m.retire_ennemi(e)
-	m.heros.vie = 100.0
+	for b in m.mission.baraques:
+		for k in b.total:
+			b._retire(k)
+	m.heros.position = au_sol(0, -24)
 	m.mission._passe(Mission.E.BARAQUES)
 	await images(110)
 	await photo("mission-radio")
-	for b in m.mission.baraques:
-		b.detruit = true
-	await images(20)
-	await _lis()
-	await images(130)
-	m.camera.tangage = 0.1
-	await images(20)
-	await photo("mission-renforts")
+	await _lis_jusqu_a(func() -> bool: return _film() != null)
+	await _photos_film({110: "mission-dirigeable", 200: "mission-parachutes", 390: "mission-casseroles"})
+	await images(10)
 	for e in m.ennemis.duplicate():
 		m.retire_ennemi(e)
-	m.mission._joue("mission_fourriere", func() -> void: m.mission._passe(Mission.E.FOURRIERE))
-	await images(20)
+	m.mission._vagues = Mission.VAGUES
+	m.mission._renforts.clear()
+	await images(10)
 	await _lis()
+	await images(60)
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.mission._passe(Mission.E.FOURRIERE)
 	m.heros.position = au_sol(4, -60)
 	m.heros.tourne_vers(Vector3(1, 0, -0.6))
 	m.camera.lacet = -1.0
-	m.camera.tangage = -0.05
-	await images(80)
 	m.camera.tangage = 0.02
-	await images(10)
+	await images(90)
+	m.camera.tangage = 0.02
 	await photo("mission-fourriere")
 	m.mission._chat_tombe()
-	await images(80)
-	m.camera.lacet = 0.4
-	await images(50)
-	await photo("mission-livraison")
-	await images(100)
+	await _photos_film({60: "mission-chute", 262: "mission-livraison", 400: "mission-titre", 590: "mission-slurp"})
 	await _lis()
 	await images(60)
 	await photo("mission-boss")
@@ -601,13 +685,29 @@ func captures_mission() -> void:
 		m.machine._detache(p, Vector3.UP * 4.0)
 	m.machine._sort_noyau()
 	m.machine._envole(Vector3.FORWARD * 9.0)
-	await images(130)
-	await _lis()
+	await _lis_jusqu_a(func() -> bool: return m.mission.etape == Mission.E.RETOUR)
 	m.heros.position = au_sol(0, -34)
 	m.camera.lacet = 0.3
 	m.heros.entree = Vector2(0.1, 1)
 	await images(50)
 	await photo("mission-retour")
+	m.camera.lacet = PI - 0.5
+	m.heros.entree = Vector2(0.0, -1)
+	await images(40)
+	var oeil := Camera3D.new()
+	oeil.fov = 40
+	m.add_child(oeil)
+	for cote in 2:  # Le chaton de près : de face, puis de dos.
+		var h := m.heros
+		var devant: Vector3 = h.automate.global_basis.z.normalized() * (-1.0 if cote == 0 else 1.0)
+		var la := h.global_position + Vector3.UP * 1.9
+		oeil.look_at_from_position(la + devant * 3.6 + devant.cross(Vector3.UP) * 1.3 + Vector3.UP * 0.4, la)
+		oeil.make_current()
+		principal.interface._hud.visible = false
+		await photo("mission-epaule" if cote == 0 else "/tmp/film/epaule-dos")
+	m.camera.make_current()
+	oeil.queue_free()
+	principal.interface._hud.visible = true
 	m.heros.entree = Vector2.ZERO
 	for k in 260:
 		m.casse.compte("bois", Casse.Camp.NORMA, 1, Vector3.ZERO)
@@ -627,6 +727,23 @@ func captures_mission() -> void:
 	await images(400)
 	await photo("facture")
 	RenderingServer.render_loop_enabled = true
+
+
+## Des images d'une cinématique, à tel ou tel moment (en images depuis son début).
+func _photos_film(quand: Dictionary) -> void:
+	for attente in 90:
+		if not _film():
+			await images(1)
+	var k := 0
+	while _film():
+		if quand.has(k):
+			await photo(quand[k])
+			k += 3
+		else:
+			await images(1)
+			k += 1
+		if k > quand.keys().max() + 10 and _film():
+			await _passe_film()
 
 
 func photo(nom: String) -> void:
@@ -4614,6 +4731,9 @@ func dialogue() -> void:
 	Jeu.scenes_vues.clear()
 	principal.interface._lance(1)
 	await images(60)
+	verifie(_film() != null and _scene_ouverte() == null, "la première partie s'ouvre sur la cinématique")
+	await _passe_film()
+	await images(20)
 	for choix in 3:
 		var d := _scene_ouverte()
 		verifie(d != null and h.fige and not principal.interface._hud.visible, "choix %d : la scène s'ouvre, héros figé" % (choix + 1))
@@ -4646,10 +4766,10 @@ func dialogue() -> void:
 		verifie(deborde == "", "tout le texte tient dans la boîte (%s)" % deborde)
 		verifie(not h.fige and principal.interface._hud.visible, "les commandes reviennent")
 		if choix < 2:
-			principal.interface.dialogue("intro")
+			principal.interface.dialogue("arrivee")
 			await images(20)
-	verifie(Jeu.scenes_vues.has("intro"), "la scène ne se relancera pas toute seule")
-	principal.interface.dialogue("intro")
+	verifie(Jeu.scenes_vues.has("arrivee"), "la scène ne se relancera pas toute seule")
+	principal.interface.dialogue("arrivee")
 	await images(30)
 	_scene_ouverte()._passer.pressed.emit()
 	await images(60)
@@ -4659,11 +4779,12 @@ func dialogue() -> void:
 func captures_dialogue() -> void:
 	# Sans rendu entre deux photos : bien plus rapide sans carte graphique (à lancer avec --fixed-fps).
 	RenderingServer.render_loop_enabled = false
+	Jeu.scenes_vues["arrivee"] = true  # Sans la cinématique.
 	principal.interface._lance(1)
 	await images(60)
-	principal.interface.dialogue("intro")
+	principal.interface.dialogue("arrivee")
 	var d := _scene_ouverte()
-	var garde := {0: "dialogue", 1: "dialogue-pense", 2: "dialogue-crac", 7: "dialogue-ibrek", 11: "dialogue-surpris", 12: "dialogue-odile", 13: "dialogue-pleure", 14: "dialogue-plinthe", 17: "dialogue-gris", 19: "dialogue-choix", 20: "dialogue-hurle", 22: "dialogue-fond"}
+	var garde := {0: "dialogue", 1: "dialogue-pense", 2: "dialogue-surpris", 9: "dialogue-crac", 14: "dialogue-ibrek", 17: "dialogue-odile", 19: "dialogue-hurle", 20: "dialogue-pleure", 21: "dialogue-plinthe", 24: "dialogue-gris", 26: "dialogue-choix", 29: "dialogue-fond"}
 	var tout := OS.get_cmdline_user_args().size() > 1  # Avec un dossier en plus : toutes les répliques, pour relire.
 	var k := 0
 	while is_instance_valid(d) and not d._fin:
@@ -4690,7 +4811,7 @@ func film_dialogue() -> void:
 	principal.interface._menu.visible = false
 	principal.interface._lance(1)
 	await images(30)
-	principal.interface.dialogue("intro")
+	principal.interface.dialogue("arrivee")
 	var d := _scene_ouverte()
 	while is_instance_valid(d) and not d._fin:
 		if d._choix:
