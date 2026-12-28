@@ -11,6 +11,8 @@ const PRIX := {
 	"mitrailleur": ["Employé costaud, envolé", 850],
 	"roquettiste": ["Employé à roquettes, envolé", 620],
 	"employe": ["Employé envolé, taxi du retour", 340],
+	"oreille": ["Oreille géante, modèle unique", 42000],
+	"cornet": ["Cornet acoustique, écoute comprise", 3200],
 	"etage": ["Étage de ville, livré à plat", 250000],
 	"fada": ["Bloc de fadamantium, impossible", 1500],
 	"acier": ["Bloc d'acier incassable, cassé", 900],
@@ -45,7 +47,7 @@ var nouveau := false
 func _init(m: Monde, nom: String) -> void:
 	mission = nom
 	var n := _regroupe(m.casse.totaux[Casse.Camp.NORMA])
-	if not m is VilleGrise:  # Là-bas, la machine n'est pas de la partie.
+	if not (m is VilleGrise or m is VillageChutt):  # Là-bas, la machine n'est pas de la partie.
 		n.piece = m.machine.parties.size() - m.machine.restantes()
 		n.tamanorme = int(m.machine.vaincue)
 	n.sieste = m.siestes

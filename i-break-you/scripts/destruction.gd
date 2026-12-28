@@ -8,6 +8,7 @@ const GRAVATS := 420
 const ECLATS_PAR_IMAGE := 26
 const PLAQUES_MAX := 90
 
+var chuchote := false  ## Les onomatopées, en tout petit.
 var monde: Monde
 var actifs := 0
 var renouvelle := Callable()  ## Banc d'essai : appelé avec l'indice d'un débris arrivé en fin de vie.
@@ -351,6 +352,9 @@ func texte(pos: Vector3, mot: String, coul: Color, taille := 1.0) -> void:
 	if _textes >= 7:
 		return
 	_textes += 1
+	if chuchote and taille < 3.0:  # À Chutt, même les onomatopées chuchotent.
+		mot = "(%s)" % mot.to_lower().replace(" !", "")
+		taille *= 0.6
 	var l := Label3D.new()
 	l.text = mot
 	l.font = load("res://polices/Bangers.ttf")

@@ -8,6 +8,7 @@ signal glisser
 signal bataille
 signal visiter(niveau: int)  ## La ville grise.
 signal mission
+signal chutt  ## Le village qui chuchote.
 signal recommencer
 signal rejouer(quoi: int)  ## Un monde neuf, puis directement cette partie (voir _lance).
 signal mesurer
@@ -122,6 +123,12 @@ func branche(m: Monde) -> void:
 	m.machine_vaincue.connect(_sur_machine_vaincue)
 	m.armee_vaincue.connect(_sur_armee_vaincue)
 	m.ville_tombee.connect(_sur_ville_tombee)
+	if m is VillageChutt:
+		m.radio.connect(_radio.dit)
+		m.scene.connect(func(nom: String, suite: Callable) -> void:
+			_radio.vide()
+			dialogue(nom).finie.connect(suite))
+		m.village_sauve.connect(_sur_chutt_sauve)
 	m.livraisons.finie.connect(livraisons.bilan)
 	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche ton niveau pour t'habiller)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
 	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
@@ -214,8 +221,8 @@ func _construit_menu() -> void:
 		[_bouton("Première mission", JAUNE, func() -> void: _lance(-3)), _bouton("Jeu libre", Color(1.0, 0.68, 0.4), _choisit_depart, 172.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 144.0)],
 		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
 		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
-		[_bouton("Morneville, la ville grise", Color(0.76, 0.79, 0.84), _choisit_ville, 440.0), _bouton("Banc d'essai", Color(0.6, 0.85, 0.5), _explique_mesure, 220.0)],
-		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages)]]:
+		[_bouton("Chutt, on y chuchote", Color(0.72, 0.68, 0.98), func() -> void: _lance(-4)), _bouton("Morneville, ville grise", Color(0.76, 0.79, 0.84), _choisit_ville)],
+		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages), _bouton("Banc d'essai", Color(0.6, 0.85, 0.5), _explique_mesure)]]:
 		var rang := HBoxContainer.new()
 		rang.add_theme_constant_override("separation", 14)
 		for c: Button in paire:
@@ -300,6 +307,8 @@ func demarre(niveau: int) -> void:
 		bataille.emit()
 	elif niveau == -3:
 		mission.emit()
+	elif niveau == -4:
+		chutt.emit()
 	elif niveau <= -35:
 		visiter.emit(-niveau)
 	elif niveau < 0:
@@ -1311,6 +1320,24 @@ func _sur_ville_tombee() -> void:
 	])
 
 
+func _sur_chutt_sauve() -> void:
+	_relache()
+	var v: VillageChutt = monde
+	v.heros.fige = true
+	var boutons: Array[Button] = [
+		_bouton("RESTER UN PEU", JAUNE, func() -> void:
+			_ferme_popup()
+			v.heros.fige = false
+			v.reste()),
+		_bouton("Retour au menu", ROUGE, _quitte)]
+	_ouvre_popup("CHUTT A RETROUVÉ SA VOIX !", [
+		_ligne("(Les villages voisins l'ont entendue aussi.)", 21),
+		_ligne("Temps : %d min %02d s" % [int(v.temps) / 60, int(v.temps) % 60]),
+		_ligne("Pas un bruit de trop : le Dormeur n'a rien entendu !" if v.reveils == 0 else "Le Dormeur s'est réveillé %d fois" % v.reveils),
+		_ligne("Couleur rendue : le ROUGE", 28),
+	] + boutons)
+
+
 # --- Annonces ------------------------------------------------------------------
 
 func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
@@ -1970,6 +1997,7 @@ func _dessine() -> void:
 	_dessine_cartes()
 	_compte_armee()
 	_etat_ville()
+	_etat_chutt()
 	_fleche_cible()
 	_dessine_visee()
 	_dessine_alertes()
@@ -2132,6 +2160,54 @@ func _etat_ville() -> void:
 		_hud.draw_circle(Vector2(100 - 89, 184 + 44 * 3 + 4), 6, JAUNE, true, -1, true)
 	if monde.heros.rouleau_coups > 0:
 		_mot(Vector2(130, 340), "Rouleau : %d coup%s" % [monde.heros.rouleau_coups, "s" if monde.heros.rouleau_coups > 1 else ""], 22, Color(1.0, 0.6, 0.85))
+
+
+## La jauge de bruit, avec son oreille, et la cloche qui approche. Pendant le combat, elle mesure le vacarme.
+func _etat_chutt() -> void:
+	var v := monde as VillageChutt
+	if v == null or v.fini or v.etape == VillageChutt.E.ARRIVEE or v.etape > VillageChutt.E.OREILLE or is_instance_valid(_banniere):
+		return
+	var t := Time.get_ticks_msec() * 0.001
+	var part := v.bruit / VillageChutt.BRUIT_MAX
+	var combat := not v.discret()
+	var m := Vector2(_hud.size.x / 2, lerpf(78.0, 150.0, ease(_cartes, 0.3)))
+	var coul := Color(0.5, 0.85, 0.6).lerp(JAUNE, minf(1.0, part * 2.0)).lerp(ROUGE, maxf(0.0, part * 2.0 - 1.0))
+	if combat:
+		coul = JAUNE.lerp(Color(1.0, 0.5, 0.2), part)
+	elif v.couvert():
+		coul = Color(0.5, 0.8, 1.0)
+	var e := m + Vector2(-172, 0) + Vector2(sin(t * 50.0), cos(t * 43.0)) * (3.0 * smoothstep(0.55, 1.0, part))
+	_jauge(Rect2(m.x - 140, m.y - 9, 300, 18), v.oreille.sourde / Oreille.SOURDE if v.oreille.sourde > 0.0 else part, ROUGE if v.oreille.sourde > 0.0 else coul)
+	_disque(e, 23.0 + 5.0 * part, Color(0.98, 0.76, 0.72))  # L'oreille.
+	_hud.draw_arc(e + Vector2(1, -2), 13, -2.7, 1.5, 18, ENCRE, 4, true)
+	_hud.draw_arc(e + Vector2(0, 0), 6, -2.4, 1.9, 12, ENCRE, 4, true)
+	var dit := "Bruit"
+	if v.oreille.sourde > 0.0:
+		dit = "SOURDE ! TAPE !"
+	elif combat:
+		dit = "VACARME : fais-en plus !"
+	elif v.couvert():
+		dit = "LA CLOCHE COUVRE TOUT : TAPE !"
+	elif part > 0.6:
+		dit = "chut… chut… CHUT !"
+	_mot(m + Vector2(10, 27), dit, 20, CREME)
+	if combat:
+		_jauge(Rect2(m.x - 110, m.y + 46, 240, 12), v.oreille.vie, Color(0.95, 0.55, 0.6))
+		return
+	if not v._clochette.visible:
+		return
+	var o := m + Vector2(200, 0)  # La cloche : l'anneau se remplit jusqu'à la prochaine volée.
+	var sonne := v.cloche > 0.0
+	_disque(o, 23.0 + (4.0 * absf(sin(t * 9.0)) if sonne else 0.0), JAUNE if sonne else CREME)
+	var part_c := v.cloche / VillageChutt.CLOCHE_DURE if sonne else 1.0 - v.cloche_t / VillageChutt.CLOCHE_TOUS
+	_hud.draw_arc(o, 29, -PI / 2, -PI / 2 + TAU * clampf(part_c, 0.0, 1.0), 32, JAUNE, 6, true)
+	var a := 0.4 * sin(t * 12.0) if sonne else 0.0
+	_hud.draw_set_transform(o, a)
+	_hud.draw_colored_polygon(PackedVector2Array([Vector2(-5, -12), Vector2(5, -12), Vector2(9, 5), Vector2(13, 9), Vector2(-13, 9), Vector2(-9, 5)]), ENCRE)
+	_hud.draw_circle(Vector2(0, 12), 4, ENCRE, true, -1, true)
+	_hud.draw_set_transform(Vector2.ZERO)
+	if sonne:  # C'est le moment : le gros bouton s'illumine.
+		_hud.draw_arc(_pos_frappe(), 96 + 5 * sin(t * 12.0), 0, TAU, 48, Color(JAUNE, 0.9), 7, true)
 
 
 ## Boutons de la planche, vitesse, et déroulé du défi en cours.

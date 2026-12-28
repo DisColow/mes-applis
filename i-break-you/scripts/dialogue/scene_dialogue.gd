@@ -6,7 +6,8 @@ extends Control
 signal finie
 
 const VITESSE := 42.0  ## Lettres par seconde.
-const COULEURS := {"ibrek": Color(0.25, 0.6, 1.0), "odile": Color(1.0, 0.66, 0.16), "plinthe": Color(0.66, 0.68, 0.74), "josette": Color(0.95, 0.5, 0.72)}
+const COULEURS := {"ibrek": Color(0.25, 0.6, 1.0), "odile": Color(1.0, 0.66, 0.16), "plinthe": Color(0.66, 0.68, 0.74), "josette": Color(0.95, 0.5, 0.72),
+	"philomene": Color(0.3, 0.76, 0.72), "diva": Color(0.3, 0.76, 0.72)}  ## « diva » : Philomène, une fois sa voix retrouvée.
 
 var interface: Interface  ## Prête ses boutons et ses polices.
 var _file: Array = []
@@ -82,7 +83,7 @@ func _place(qui: String) -> Vector2:
 
 
 static func portrait(qui: String) -> Portrait:
-	return {"ibrek": PortraitHeros, "odile": PortraitOdile, "plinthe": PortraitPlinthe, "josette": PortraitJosette}[qui].new()
+	return {"ibrek": PortraitHeros, "odile": PortraitOdile, "plinthe": PortraitPlinthe, "josette": PortraitJosette, "philomene": PortraitPhilomene, "diva": PortraitPhilomene}[qui].new()
 
 
 func _acteur(qui: String) -> Portrait:
