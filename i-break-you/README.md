@@ -790,7 +790,7 @@ grises tout autour, et les habitants sont partis.
 | ![La sirène](docs/camp-sirene.png) | ![La vague](docs/camp-vague.png) | ![Libéré](docs/camp-libre.png) |
 
 Les gardes sont des jouets vides, comme tous les soldats de NORMA. Les maisons qui reviennent portent le drapeau vert : les
-casser fâche les habitants. La pause compte les camps libérés ; ils sont de nouveau gris à la partie suivante.
+casser fâche les habitants. Le carnet de quêtes compte les camps libérés ; ils sont de nouveau gris à la partie suivante.
 
 Pour ajouter un camp, une ligne suffit dans la table `LIEUX` de `scripts/camps.gd`.
 
