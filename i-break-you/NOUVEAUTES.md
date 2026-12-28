@@ -1,3 +1,11 @@
+**Casser chez les gens se paie.** Les maisons à **drapeau vert**, au hameau et au village, sont habitées. Les abîmer coûte des pièces de réparations, n'apporte plus d'expérience et fâche les habitants : les prix du magasin montent, jusqu'au double. Ce que cassent les ennemis ne t'est pas reproché.
+
+**Se faire pardonner** : renvoie des ennemis, sauve des chatons, démonte le Tamanorme ou offre des galettes, à l'épicerie.
+
+**Des baraques grises de NORMA** au hameau et au village, pour casser sans fâcher personne.
+
+**Corrigé** : certains chatons ne finissaient jamais d'atterrir.
+
 **Des ennemis plus dangereux.** Balles, roquettes, obus et Tamanorme font bien plus mal, à tous les niveaux. Monter de niveau ne protège plus : il faut de la Résistance, un abri, une roulade ou un burger. Les bords de l'écran rougissent à chaque coup reçu.
 
 **Le magasin.** Josette tient un étal au hameau, Ginette un autre à l'entrée de la ville. Approche-toi et touche **MAGASIN**. On y achète l'équipement, qui se **renforce** aussi deux fois, les améliorations de la planche, et de quoi tenir : burger, bombe, jus de mollet, thermos. Le mode Cataclysme commence avec 600 pièces pour essayer.

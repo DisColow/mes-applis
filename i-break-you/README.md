@@ -393,7 +393,7 @@ s'approchant, un gros bouton **MAGASIN** apparaît (touche N au clavier). Rien n
 - **Planche** : les mêmes améliorations qu'à l'atelier, pour 40, 80 puis 140 pièces. Les points des boulons et des
   défis marchent toujours.
 - **Épicerie** : burger maison (12, toute la vie), grosse bombe (35), jus de mollet (25, une minute de sprint sans
-  fatigue) et thermos (30, tous les pouvoirs rechargés).
+  fatigue), thermos (30, tous les pouvoirs rechargés) et galettes pour tous (20, elles calment les habitants).
 
 Les compétences ne s'achètent pas : elles restent payées en points. Le mode Cataclysme commence avec 600 pièces.
 
@@ -591,6 +591,32 @@ Grande Plaine : 20 régiments de 120 employés, chacun derrière l'étendard de 
 - L'effectif suit le réglage des débris : 1 440, 2 400 ou 3 600 employés.
 
 ![Le résultat](docs/armee-balayee.png)
+
+### Les maisons habitées
+
+Au hameau et au village, les maisons à **drapeau vert** sont habitées. Tout le reste est à NORMA : les baraques grises au
+toit rouge, les antennes, la ville, le siège. Là, on casse sans remords.
+
+| Drapeaux verts et baraque grise | Il lève sa masse au mauvais endroit |
+|---|---|
+| ![Le hameau et ses drapeaux](docs/voisins-drapeaux.png) | ![On y habite](docs/voisins-alerte.png) |
+| **Les réparations** | **Les prix quand ils sont fâchés** |
+| ![Réparations](docs/voisins-reparations.png) | ![Le magasin plus cher](docs/voisins-magasin.png) |
+
+Abîmer une maison habitée a trois conséquences, en proportion de ce qui est cassé :
+
+- **Des réparations** : 15 pièces pour une maison en bois, 40 pour une en brique. S'il n'a pas assez, il doit le reste, et
+  les pièces suivantes y passent d'abord.
+- **De la colère** : 22 points par maison, sur 100. Les prix du magasin montent de 25 % dès 10 points, 50 % dès 40 et
+  100 % dès 70. Une petite tête sous la bourse montre leur humeur.
+- **Rien à gagner** : ni expérience, ni pièces cachées dans les murs.
+
+Pour se faire pardonner : renvoyer un ennemi (3 points, 9 pour un char), sauver un chaton (15), démonter le Tamanorme (30) ou
+offrir des **galettes** à l'épicerie (25). Quand un chaton attend sur le toit, le premier cinquième de la maison est
+pardonné. Ce que cassent les ennemis n'est jamais reproché au héros, même quand ça s'écroule plus tard.
+
+Tout se règle en haut de `scripts/voisinage.gd`. Un bâtiment est à NORMA sauf si `camp` vaut `Casse.Camp.VILLAGE`. Les maisons
+cassées ne sont pas encore reconstruites, même réparations payées.
 
 ### Le but
 

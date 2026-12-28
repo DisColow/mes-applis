@@ -41,6 +41,7 @@ var _voisins: Array[Batiment] = []
 var _ecrases := PackedInt32Array()
 var _attente := 0  ## Pas avant le prochain nuage et le prochain bruit.
 var _fendu := false
+var par_heros := true  ## Ce qu'il écrase est la faute de qui l'a fait tomber.
 var _souche: Batiment  ## Fauché : ce qui reste planté, qu'il ne peut pas heurter.
 var _pivote := false  ## Il tourne encore autour de sa charnière.
 var _charniere := Vector3.ZERO
@@ -56,11 +57,12 @@ func prepare(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 	centre /= indices.size()
 	position = b.position + centre
 	mur = b.mur
+	par_heros = b.par_heros
 	for i in indices:
 		blocs.append(b.centre_local(i) - centre)
 		genres.append(b.genres[i])
 		couleurs.append(b.couleurs[i])
-		gains.append(Batiment.XP[b.mats[i]])
+		gains.append(b.gain(i))
 		if b._vitre[i] >= 0:
 			var v := b._vitres[b._vitre[i]]
 			vitres[blocs.size() - 1] = Transform3D(v.basis, v.origin - b.centre_local(i))
@@ -156,9 +158,11 @@ func _physics_process(dt: float) -> void:
 			if b != _souche and b.restants > 0 and b.boite_englobante().grow(_rayon).has_point(position):
 				_voisins.append(b)
 	_ecrases.clear()
+	monde.fautif = par_heros
 	_heurte()
 	if _pas % 2 == 0:
 		_touche_sol()
+	monde.fautif = true
 	if not _ecrases.is_empty():
 		_ecrase()
 	if restants <= maxi(3, total / 16) or age > 8.0:
@@ -331,6 +335,7 @@ func _fend() -> void:
 	haut.tour = tour * 1.3 + 0.15
 	haut._penche = _penche
 	haut._souche = _souche
+	haut.par_heros = par_heros
 	haut.age = 0.2
 	haut._fendu = pris.size() < CASSE_MIN * 2
 	monde.destruction.poussiere(position + basis * Vector3(0, milieu, 0), 3.0, couleurs[pris[0]].lightened(0.35))

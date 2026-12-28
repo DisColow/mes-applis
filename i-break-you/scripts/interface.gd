@@ -688,6 +688,61 @@ func _dessine_pieces() -> void:
 	_mot(p + Vector2(-30 - l / 2, 0), str(n), 28, CREME)
 
 
+## Il va taper chez des gens : le drapeau vert vient s'agiter au-dessus de sa tête.
+func _dessine_habite() -> void:
+	var a := monde.voisinage.alerte
+	if a <= 0.0:
+		return
+	var e := Puissance.echelle(monde.niveau)
+	var p := monde.camera.unproject_position(monde.heros.vue() + Vector3.UP * 3.3 * e).clamp(Vector2(260, 190), _hud.size - Vector2(480, 260))
+	p.x += 4.0 * sin(Time.get_ticks_msec() * 0.03)
+	var t := Vector2(236, 50) * ease(a, 0.3)
+	_hud.draw_style_box(_boite_ronde(ENCRE, 18), Rect2(p - t / 2 - Vector2(5, 5), t + Vector2(10, 14)))
+	_hud.draw_style_box(_boite_ronde(Voisinage.VERT, 14), Rect2(p - t / 2, t))
+	if a < 0.6:
+		return
+	var c := p + Vector2(-92, 0)
+	for s: float in [-1.0, 1.0]:
+		_hud.draw_circle(c + Vector2(6 * s, -4), 8, CREME, true, -1, true)
+	_hud.draw_colored_polygon(PackedVector2Array([c + Vector2(-13, 0), c + Vector2(13, 0), c + Vector2(0, 15)]), CREME)
+	_mot(p + Vector2(18, 0), "ON Y HABITE !", 27, CREME, _titre_police)
+
+
+## La tête des habitants, sous la bourse, dès qu'il a cassé chez eux : de moins en moins contente.
+func _dessine_humeur() -> void:
+	var v := monde.voisinage
+	var dt := get_process_delta_time()
+	_humeur_vue = move_toward(_humeur_vue, 1.0 if v.colere > 0.5 or v.ardoise > 0 else 0.0, dt * 3.0)
+	if v.colere > _colere_vue + 0.5:
+		_humeur_bat = 1.0
+	_colere_vue = move_toward(_colere_vue, v.colere, dt * 60.0) if v.colere > _colere_vue else v.colere
+	_humeur_bat = maxf(0.0, _humeur_bat - dt * 2.5)
+	if _humeur_vue <= 0.0:
+		return
+	var a := ease(_humeur_vue, 0.3)
+	var u := v.colere / 100.0
+	var p := Vector2(_hud.size.x - 128 + 5.0 * _humeur_bat * sin(Time.get_ticks_msec() * 0.05), 112)
+	var r := (22.0 + 6.0 * _humeur_bat) * a
+	_disque(p, r, Color(0.55, 0.86, 0.42).lerp(JAUNE, minf(u * 2.5, 1.0)).lerp(ROUGE, clampf(u * 2.0 - 0.6, 0.0, 1.0)))
+	var e := r / 22.0
+	for s: float in [-1.0, 1.0]:
+		_hud.draw_circle(p + Vector2(8 * s, -2) * e, 3.0 * e, ENCRE, true, -1, true)
+		_hud.draw_line(p + Vector2(13 * s, -8 - 5 * u) * e, p + Vector2(4 * s, -9 + 5 * u) * e, ENCRE, 3.0 * e, true)
+	var bouche := PackedVector2Array()
+	for k in 9:
+		var x := (k - 4) / 4.0
+		bouche.append(p + Vector2(8 * x, 10 + (1.0 - x * x) * lerpf(4.0, -6.0, minf(u * 1.6, 1.0))) * e)
+	_hud.draw_polyline(bouche, ENCRE, 3.0 * e, true)
+	var mots: Array[String] = []
+	if v.hausse() > 0:
+		mots.append("prix +%d %%" % v.hausse())
+	if v.ardoise > 0:
+		mots.append("tu dois %d" % v.ardoise)
+	for k in mots.size():
+		var l := _police.get_string_size(mots[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		_mot(p + Vector2(-34 - l / 2, (k - (mots.size() - 1) * 0.5) * 25.0), mots[k], 20, CREME)
+
+
 ## Un anneau à côté du héros, seulement quand il n'est pas plein.
 func _dessine_endurance() -> void:
 	var h := monde.heros
@@ -860,7 +915,8 @@ func magasin() -> void:
 		return
 	_relache()
 	get_tree().paused = true
-	_popup_magasin(0, Magasin.BIENVENUE.pick_random())
+	var fachees: Array = Magasin.FACHEES[monde.voisinage.humeur()]
+	_popup_magasin(0, (Magasin.BIENVENUE if fachees.is_empty() else fachees).pick_random())
 
 
 func _maillage_article(rayon: int, k: int) -> Mesh:
@@ -875,6 +931,11 @@ func _maillage_article(rayon: int, k: int) -> Mesh:
 			return Formes.new().lisse().cylindre(0.3, 0.24, 0.8, Vector3.ZERO, Color(0.45, 0.82, 0.3), Vector3.ZERO, 12) \
 				.cylindre(0.32, 0.32, 0.08, Vector3(0, 0.42, 0), Color(0.95, 0.95, 0.95), Vector3.ZERO, 12) \
 				.cylindre(0.04, 0.04, 0.5, Vector3(0.1, 0.62, 0), Color(0.95, 0.36, 0.3), Vector3(0, 0, -0.25), 6).maillage()
+		Magasin.E.GALETTES:
+			var f := Formes.new().lisse().cylindre(0.5, 0.42, 0.06, Vector3(0, -0.3, 0), Color(0.95, 0.95, 1.0), Vector3.ZERO, 16)
+			for i in 4:
+				f.cylindre(0.34, 0.34, 0.12, Vector3(0.04 * (i % 2), -0.2 + i * 0.15, 0.03 * (i % 3)), Color(0.93, 0.66, 0.3).lightened(0.12 * (i % 2)), Vector3.ZERO, 14)
+			return f.boule(Vector3(0.1, 0.08, 0.1), Vector3(0, 0.36, 0), Color(0.9, 0.25, 0.3), 8, 5).maillage()
 	return Formes.new().lisse().cylindre(0.27, 0.27, 0.85, Vector3.ZERO, Color(0.85, 0.3, 0.35), Vector3.ZERO, 12) \
 		.cylindre(0.2, 0.24, 0.24, Vector3(0, 0.54, 0), Color(0.92, 0.92, 0.96), Vector3.ZERO, 12) \
 		.boite(Vector3(0.1, 0.5, 0.16), Vector3(0.34, 0, 0), Color(0.3, 0.26, 0.4)).maillage()
@@ -1080,6 +1141,7 @@ func _sur_victoire() -> void:
 		_ligne("Blocs cassés : %d" % monde.blocs_casses),
 		_ligne("Employés envolés : %d" % monde.ennemis_envoles),
 		_ligne("Chatons sauvés : %d/%d" % [monde.chats_sauves, monde.chats_total]),
+		_ligne("Habitants : %s, %d pièces de réparations" % [Voisinage.NOMS[monde.voisinage.humeur()].to_lower(), monde.voisinage.payees + monde.voisinage.ardoise]),
 		_bouton("Retour au menu", JAUNE, _quitte),
 	])
 
@@ -1632,6 +1694,9 @@ func _jauge(r: Rect2, part: float, coul: Color) -> void:
 var _boites := {}
 var _arbre_vu := 0.0
 var _pieces_vues := 0
+var _humeur_vue := 0.0
+var _colere_vue := 0.0
+var _humeur_bat := 0.0
 var _magasin_vu := 0.0
 var _pieces_bat := 0.0
 var _endurance_vue := 0.0
@@ -1667,6 +1732,8 @@ func _dessine() -> void:
 	_dessine_douleur()
 	_dessine_arbre()
 	_dessine_pieces()
+	_dessine_humeur()
+	_dessine_habite()
 	_dessine_magasin()
 	_dessine_endurance()
 	_jauge(Rect2(92, 28, 250 + 7 * h.carrure.stats[Carrure.C.RESISTANCE], 22), _vie_vue, ROUGE)  # Plus il encaisse, plus elle est longue.

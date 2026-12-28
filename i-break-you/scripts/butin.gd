@@ -142,7 +142,7 @@ func _physics_process(dt: float) -> void:
 
 func _ramasse(q: int, ou: Vector3) -> void:
 	if q == Q.PIECE:
-		monde.pieces += 1
+		monde.voisinage.recoit(1)
 		_serie = mini(_serie + 1, 14)
 		_serie_t = 0.8
 		Jeu.son("ting", -5.0, 1.1 + 0.05 * _serie)

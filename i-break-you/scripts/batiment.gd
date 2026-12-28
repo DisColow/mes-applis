@@ -218,6 +218,11 @@ func _pose_vitre(i: int, x: int, z: int, p: int, porte := false) -> void:
 	_teintes.append(Color(0.62, 0.3, 0.16) if porte else (Color(1.0, 0.86, 0.4) if allumee else Color(0.55, 0.88, 1.0)))
 
 
+## L'expérience d'un bloc. Casser chez les gens n'apprend rien.
+func gain(i: int) -> int:
+	return 0 if camp == Casse.Camp.VILLAGE else int(XP[mats[i]])
+
+
 ## À appeler une fois les blocs posés et le nœud placé dans la scène.
 func finalise() -> void:
 	total = cases.size()
@@ -310,10 +315,12 @@ func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) ->
 				pv[i] -= degats * (1.0 - 0.5 * d / r)
 				if pv[i] <= 0.0:
 					_retire(i)
-					monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, XP[mats[i]])
+					monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, gain(i))
 				else:
 					var usure := 1.0 - pv[i] / float(PV[mats[i]])
 					_multi[genres[i]].set_instance_color(_place[i], couleurs[i].darkened(usure * 0.5))
+	if touches > 0:
+		par_heros = monde.fautif
 	return touches
 
 
@@ -351,11 +358,12 @@ func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degat
 		for i in cases.size():
 			if vivants[i] and cases[i].y < couches and (cases[i].x if selon_x else cases[i].z) != fond:
 				touches.append(i)
+	par_heros = monde.fautif
 	for i in touches:
 		pv[i] -= degats
 		if pv[i] <= 0.0 or dun_coup:
 			_retire(i)
-			monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, XP[mats[i]])
+			monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, gain(i))
 		else:
 			_multi[genres[i]].set_instance_color(_place[i], couleurs[i].darkened((1.0 - pv[i] / float(PV[mats[i]])) * 0.5))
 	return touches.size()
@@ -492,6 +500,7 @@ func mine(sol: Sol) -> void:
 			var p := global_position + centre_local(i)
 			if sol.trou(p.x, p.z) > 0.8:
 				_sans_sol[i] = true
+				par_heros = monde.fautif
 				if not _a_verifier:
 					_a_verifier = true
 					verifie.call_deferred()

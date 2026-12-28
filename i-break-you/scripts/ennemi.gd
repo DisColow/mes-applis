@@ -206,6 +206,7 @@ func encaisse(degats: float, elan: Vector3) -> bool:
 	_tour = Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9)) * lourd
 	monde.gagne_xp({Type.CHAR: 60, Type.MITRAILLEUR: 30}.get(type, 12))
 	monde.ennemis_envoles += 1
+	monde.voisinage.calme(Voisinage.CALME_ENNEMI * (3.0 if type == Type.CHAR else 1.0))
 	monde.casse.compte(Casse.EMPLOYES[type], Casse.Camp.NORMA, 1, position)
 	monde.butin.ennemi(type, position)
 	dit(CRIS_ENVOL.pick_random())

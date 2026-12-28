@@ -34,6 +34,8 @@ var epaves := Epaves.new()
 var bombes := Bombes.new()
 var butin := Butin.new()
 var casse := Casse.new()
+var voisinage := Voisinage.new()
+var fautif := true  ## Faux pendant qu'un coup des ennemis porte : les habitants ne le reprochent pas au héros.
 var pieces := 0
 var magasins: Array[Magasin] = []
 var _magasin_dit := false
@@ -444,6 +446,9 @@ func _construit() -> void:
 	add_child(machine)
 	for k in [1, 4, 9, 12, 19, 24]:
 		_chat(batiments[k])
+		voisinage.pardonne(batiments[k])
+	voisinage.monde = self
+	add_child(voisinage)
 	_installe_habitants()
 	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 3],
 			[8, -160, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
@@ -704,6 +709,7 @@ func trouve(o: int) -> void:
 
 
 func _sur_machine_vaincue() -> void:
+	voisinage.calme(Voisinage.CALME_MACHINE)
 	trouve(Carrure.Objets.CUVE)
 	butin.lache(Butin.Q.PIECE, machine.position, 40)
 	butin.lache(Butin.Q.BURGER, machine.position, 3)
@@ -715,8 +721,11 @@ func _sur_machine_vaincue() -> void:
 ## Frappe tout ce qui se trouve dans une sphère. Renvoie le nombre de choses touchées.
 func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector3, vient_du_heros := true) -> int:
 	var n := 0
+	var avant := fautif
+	fautif = fautif and vient_du_heros
 	for b in batiments:
 		n += b.frappe(centre, rayon, degats, impulsion)
+	fautif = avant
 	if n > 0:
 		destruction.poussiere(centre, minf(rayon, 4.0) * 0.7, Color(0.88, 0.82, 0.72))
 		Jeu.son("casse", -4.0)
@@ -812,7 +821,8 @@ func fissure(pos: Vector3, rayon: float) -> void:
 
 func bloc_casse(pos: Vector3, coul: Color, impulsion: Vector3, gain: int) -> void:
 	blocs_casses += 1
-	butin.bloc(pos)
+	if gain > 0:
+		butin.bloc(pos)
 	destruction.debris(pos, coul, impulsion * randf_range(0.5, 1.0))
 	gagne_xp(gain)
 
@@ -861,7 +871,7 @@ func _maj_objectif() -> void:
 	if armee:
 		objectif_change.emit("Renvoie-les tous chez eux")
 		return
-	var t := "Casse tout pour devenir costaud (niveau %d)" % NIVEAU_MACHINE
+	var t := "Casse ce qui est à NORMA pour devenir costaud (niveau %d)" % NIVEAU_MACHINE
 	if niveau >= NIVEAU_MACHINE or _antennes[0].detruit:
 		for a in _antennes:
 			if not a.detruit:
@@ -999,11 +1009,12 @@ func _anime_chat(c: Dictionary, dt: float) -> void:
 	var bas := sol.hauteur(n.position.x, n.position.z)
 	n.position.y = maxf(bas, n.position.y - dt * 2.6)
 	n.rotation.z = sin(Time.get_ticks_msec() * 0.003) * 0.25
-	if n.position.y <= bas:
+	if n.position.y <= bas + 0.01:  # Arrondi : sans marge, certains chatons ne touchaient jamais le sol.
 		c.sauve = true
 		n.rotation.z = 0.0
 		c.ombrelle.visible = false
 		chats_sauves += 1
+		voisinage.calme(Voisinage.CALME_CHAT)
 		Jeu.son("miaou", 0.0, 1.2)
 		message.emit("Chaton sauvé ! %d/%d" % [chats_sauves, chats_total])
 		var cadeaux := [Carrure.Objets.CASSEROLE, Carrure.Objets.CHAUSSONS, Carrure.Objets.CONE, Carrure.Objets.BOTTES]

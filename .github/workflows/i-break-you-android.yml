@@ -51,6 +51,8 @@ jobs:
         run: godot --headless --path . --import
       - name: Essais des règles
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- logique
+      - name: Casser chez les habitants
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- voisins
       - name: Compteur de casse
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- casse
       - name: Un robot démonte la machine

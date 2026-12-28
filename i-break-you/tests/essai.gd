@@ -3,6 +3,8 @@ extends Node
 ##   logique   vérifie la solidité des bâtiments, l'effondrement et la progression ;
 ##   captures  joue tout seul et enregistre des images dans docs/ (et captures-pouvoirs pour le reste) ;
 ##   casse     vérifie le compteur de casse : camps, matières, pans qui tombent, qui a tapé ;
+##   voisins   vérifie ce que coûte la casse chez les habitants, et comment se faire pardonner ;
+##   captures-voisins  refait leurs images ;
 ##   combat    vérifie les abris et les grosses attaques ;
 ##   captures-combat  refait leurs images ;
 ##   zones     compare les zones dessinées au sol à ce qui est vraiment touché ;
@@ -127,6 +129,8 @@ func _ready() -> void:
 		"captures-butin": await captures_butin()
 		"magasin": await magasin()
 		"captures-magasin": await captures_magasin()
+		"voisins": await voisins()
+		"captures-voisins": await captures_voisins()
 		"captures-arbre": await captures_arbre()
 		"captures-turbo": await captures_turbo()
 		"mesure-vol": await mesure_vol()
@@ -2304,6 +2308,178 @@ func magasin() -> void:
 	verifie(m.butin.au_sol[0].size() == 15, "un cadeau déjà acheté devient des pièces")
 
 
+## Casser chez les gens : réparations, colère, prix. Et tout ce qui ne doit pas être reproché au héros.
+func voisins() -> void:
+	var m := monde()
+	var h := m.heros
+	var v := m.voisinage
+	var ui: Interface = principal.interface
+	ui._menu.visible = false
+	ui._hud.visible = true
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.position = Vector3(-50, 0, 8)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m._renfort = 999.0
+	h.fige = false
+	m.camera.menu = false
+	m.en_jeu = true
+	verifie(v._drapeaux.size() == 14, "un drapeau sur chaque maison habitée")
+	for x in m.magasins:
+		for b in m.batiments:
+			if b.nom.contains("baraque") and b.position.distance_to(x.position) < 8.0:
+				verifie(false, "une baraque gêne %s" % x.enseigne)
+	# Chez NORMA : de l'expérience, et personne ne râle.
+	m.pieces = 100
+	var baraque: Batiment = m.batiments.filter(func(b: Batiment) -> bool: return b.nom.contains("baraque"))[0]
+	m.frappe_zone(baraque.position + Vector3.UP, 6.0, 999.0, Vector3.LEFT * 4)
+	await images(10)
+	verifie(baraque.detruit and v.colere == 0.0 and m.pieces >= 100 and m.xp > 0, "une baraque de NORMA : que du bonheur")
+	# Les ennemis cassent une maison : pas sa faute, même quand elle finit de tomber plus tard.
+	var maison := m.batiments[0]
+	m.frappe_zone(maison.position + Vector3.UP, 6.0, 999.0, Vector3.LEFT * 4, false)
+	await images(200)
+	verifie(maison.detruit and v.colere == 0.0 and v.ardoise == 0 and v.payees == 0, "maison rasée par NORMA : rien ne lui est reproché")
+	var c := Objet.cree("explosif")
+	c.position = m.batiments[2].position + Vector3(5.0, 0, 0)
+	m.add_child(c)
+	m.objets.append(c)
+	c.use(999.0, Vector3.ZERO, m)
+	await images(150)
+	verifie(m.batiments[2].restants < m.batiments[2].total and v.colere == 0.0, "caisse allumée par un tir ennemi : pas sa faute non plus")
+	h.position = au_sol(9.2, -31)
+	h.bouton_frappe = true
+	await images(20)
+	verifie(v.alerte > 0.9, "il lève sa masse devant une maison habitée : le drapeau prévient")
+	h.bouton_frappe = false
+	h.charge = 0.0
+	h.position = au_sol(0, 8)
+	await images(40)
+	verifie(v.alerte == 0.0, "loin des maisons, plus d'alerte")
+	# Le héros rase une maison : 15 pièces, de la colère, aucune expérience.
+	m.butin.au_sol = [[], []]
+	h.position = au_sol(0, 8)
+	m.pieces = 100
+	maison = m.batiments[3]
+	m.frappe_zone(maison.position + Vector3.UP * 2, 9.0, 999.0, Vector3.LEFT * 4)
+	await images(200)
+	verifie(maison.restants == 0 and m.pieces == 85, "une maison du hameau rasée : 15 pièces de réparations (reste %d)" % m.pieces)
+	verifie(absf(v.colere - Voisinage.PAR_MAISON) < 0.5 and v.humeur() == Voisinage.H.AGACES, "les habitants sont agacés (%.1f)" % v.colere)
+	verifie(range(maison.total).all(func(i: int) -> bool: return maison.gain(i) == 0) and baraque.gain(0) > 0, "et casser chez les gens n'apprend rien")
+	verifie(Magasin.article(m, 0, 0).prix == 38, "la casserole passe de 30 à %d pièces" % Magasin.article(m, 0, 0).prix)
+	# Fauchée ou emportée par un pan : le compte est le même.
+	maison = m.batiments[5]
+	m.fauche_zone(maison.position + Vector3(-5.5, 0.8, 0), Vector3.RIGHT, 9.0, 1.25, 999.0, 999, 1, Vector3.ZERO)
+	await images(500)
+	verifie(absf(v.colere - Voisinage.PAR_MAISON * (1.0 + 1.0 - float(maison.restants) / maison.total)) < 0.6, "fauchée, elle compte pareil (%.1f)" % v.colere)
+	# Le chaton d'abord.
+	var avant := v.colere
+	maison = m.batiments[4]
+	var n := 0
+	for i in range(maison.total - 1, -1, -1):
+		if maison.vivants[i] and n < int(maison.total * 0.17):
+			maison._retire(i)
+			n += 1
+	await images(5)
+	verifie(v.colere <= avant, "un bout de toit cassé pour un chaton est pardonné")
+	await images(700)
+	verifie(m.chats_sauves == 1 and absf(v.colere - (avant - Voisinage.CALME_CHAT)) < 0.6, "et le chaton sauvé les calme (%.1f, puis %.1f ; %d/%d blocs, %d sauvé)" % [avant, v.colere, maison.restants, maison.total, m.chats_sauves])
+	# Plus un sou : l'ardoise, remboursée par les pièces suivantes.
+	m.pieces = 10
+	maison = m.batiments[7]
+	m.frappe_zone(maison.position + Vector3.UP * 3, 12.0, 999.0, Vector3.LEFT * 4)
+	await images(200)
+	verifie(m.pieces == 0 and v.ardoise >= 28 and v.ardoise <= 31, "une maison en brique coûte 40 : il en doit encore %d" % v.ardoise)
+	v.recoit(20)
+	verifie(m.pieces == 0 and v.ardoise <= 11, "les pièces ramassées remboursent d'abord")
+	v.recoit(20)
+	verifie(v.ardoise == 0 and m.pieces > 8, "puis elles sont de nouveau à lui (%d)" % m.pieces)
+	# Tout le village : furieux, prix doublés, et ça ne dépasse pas.
+	for k in [6, 8, 9, 10, 11]:
+		m.frappe_zone(m.batiments[k].position + Vector3.UP * 3, 12.0, 999.0, Vector3.LEFT * 4)
+		await images(30)
+	await images(100)
+	verifie(v.colere == 100.0 and v.humeur() == Voisinage.H.FURIEUX and Magasin.article(m, 0, 0).prix == 60, "furieux : tout coûte le double")
+	verifie(ui._humeur_vue > 0.9, "et leur tête s'affiche sous la bourse")
+	for r in 3:
+		ui._popup_magasin(r, Magasin.FACHEES[3][0])
+		await images(3)
+		verifie(get_viewport().get_visible_rect().encloses(ui._popup.get_child(0).get_child(0).get_global_rect()), "rayon %s : tout tient" % Magasin.RAYONS[r])
+	ui._reprend()
+	# Se faire pardonner.
+	m.pieces = 40
+	verifie(Magasin.achete(m, 2, Magasin.E.GALETTES) and m.pieces == 0 and v.colere == 75.0, "des galettes pour tous : ils se calment")
+	for k in 25:
+		m.ajoute_ennemi(Vector3(0, 1, -30), 0)
+		m.ennemis[-1].encaisse(999.0, Vector3.UP * 5.0)
+	verifie(v.colere == 0.0 and v.humeur() == Voisinage.H.CONTENTS, "vingt-cinq soldats renvoyés : tout est pardonné")
+	m.pieces = 100
+	verifie(Magasin.article(m, 0, 0).prix == 30 and not Magasin.achete(m, 2, Magasin.E.GALETTES), "les prix sont revenus, les galettes attendront")
+
+
+func captures_voisins() -> void:
+	var m := monde()
+	var h := m.heros
+	var ui: Interface = principal.interface
+	ui._menu.visible = false
+	ui._hud.visible = true
+	ui._touches = true
+	m.sans_arret = true
+	m.machine.set_physics_process(false)
+	m.machine.active = false
+	m.en_jeu = true
+	h.fige = false
+	m.camera.menu = false
+	m._magasin_dit = true
+	place(0, 6, Vector3.FORWARD, 9)
+	h.carrure.points = 0
+	for i in 50:
+		m.machine.active = false
+		m.visee.lache()
+		m.camera.lacet = -0.25
+		await images(1)
+	await photo("voisins-drapeaux")
+	place(9.2, -31, Vector3.RIGHT, 12)
+	h.carrure.points = 0
+	for o: Objet in m.objets.duplicate():
+		if o.position.distance_to(m.batiments[3].position) < 10.0:
+			m.objets.erase(o)
+			o.queue_free()
+	for i in 160:
+		m.machine.active = false
+		m.visee.lache()
+		m.camera.lacet = -PI / 2 + 0.75
+		h.bouton_frappe = i > 100
+		await images(1)
+	await photo("voisins-alerte")
+	h.charge = 0.0
+	h.bouton_frappe = false
+	m.voisinage.colere = 0.0
+	m.pieces = 12
+	place(6.5, -33, Vector3.RIGHT, 12)
+	h.carrure.points = 0
+	for i in 88:
+		m.machine.active = false
+		m.visee.lache()
+		m.camera.lacet = -PI / 2 + 0.75
+		if i == 20:
+			m.voisinage.calme(-45.0)
+		if i == 28:
+			m.frappe_zone(m.batiments[3].position + Vector3(-3.5, 1.5, 0), 3.4, 999.0, Vector3.RIGHT * 6)
+		await images(1)
+	await photo("voisins-reparations")
+	var x := m.magasins[0]
+	var devant := x.position + x.basis * Vector3(-0.4, 0, -3.8)
+	place(devant.x, devant.z, Vector3.LEFT, 14)
+	h.carrure.points = 0
+	m.pieces = 214
+	await images(20)
+	ui._popup_magasin(2, Magasin.FACHEES[2][1])
+	await images(25)
+	await photo("voisins-magasin")
+
+
 func captures_magasin() -> void:
 	var m := monde()
 	var h := m.heros
@@ -2932,7 +3108,7 @@ func parcours() -> void:
 				mieux = d
 				cible = o.position
 		for b in m.batiments:
-			if b.detruit:
+			if b.detruit or b.camp == Casse.Camp.VILLAGE:  # Un gentil robot : il ne casse que chez NORMA.
 				continue
 			var d: float = b.position.distance_to(h.position) + float(Batiment.PV[b.mats[0]]) * 6.0 / Puissance.degats(m.niveau) + (400.0 if b.mats[0] == 3 and m.niveau < 45 else 0.0)
 			if d < mieux:
@@ -2987,6 +3163,7 @@ func parcours() -> void:
 	print("pouvoirs lancés : %d, sol creusé : %d points" % [lances, m.sol.creuse_total])
 	verifie(lances >= 5, "les pouvoirs reviennent assez souvent")
 	print("siestes forcées : %d" % siestes)
+	print("voisinage : colère %.0f, %d pièces de réparations" % [m.voisinage.colere, m.voisinage.payees + m.voisinage.ardoise])
 	print("fin à %.0f s, niveau %d, %d blocs, %d envolés, chatons %d/%d" % [m.temps, m.niveau, m.blocs_casses, m.ennemis_envoles, m.chats_sauves, m.chats_total])
 	verifie(m.fini, "le robot finit la partie")
 

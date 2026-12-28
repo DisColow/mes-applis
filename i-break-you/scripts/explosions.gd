@@ -50,10 +50,10 @@ func _physics_process(dt: float) -> void:
 		var ici := o.global_position + Vector3.UP * 0.6
 		monde.objets.erase(o)
 		o.queue_free()
-		explose(ici)
+		explose(ici, RAYON, DEGATS, o.par_heros)
 
 
-func explose(ici: Vector3, rayon := RAYON, degats := DEGATS) -> void:
+func explose(ici: Vector3, rayon := RAYON, degats := DEGATS, par_heros := true) -> void:
 	total += 1
 	chaine += 1
 	_derniere = 0.0
@@ -66,9 +66,12 @@ func explose(ici: Vector3, rayon := RAYON, degats := DEGATS) -> void:
 		if o.explosif and not o._parti:
 			var l := o.global_position.distance_to(ici)
 			if l < rayon * 1.5:
+				o.par_heros = par_heros
 				allume(o, Vector3.ZERO, 0.12 + 0.03 * l)
 	monde.bombes.souffle(ici, rayon)
+	monde.fautif = par_heros
 	monde.frappe_zone(ici, rayon, degats, Vector3.UP * 0.9)
+	monde.fautif = true
 	monde.destruction.souffle(ici, rayon * 1.3, Vector3.UP * 9.0)
 	if expose:
 		h.blesse(BLESSURE, false)
