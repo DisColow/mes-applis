@@ -19,6 +19,8 @@ var _accroche := false
 var _tourne := 0.0
 var _roulis := 0.0
 var _vu_de := 0.0
+var _film := {}  ## Plan large le temps d'une grande chute : d'où, vers où, temps restant.
+var _film_k := 0.0
 
 
 func _ready() -> void:
@@ -35,6 +37,27 @@ func tourne(d: Vector2) -> void:
 
 func secoue(force: float) -> void:
 	_tremble = minf(1.1, maxf(_tremble, force))
+
+
+## Plan large : la caméra quitte le héros, regarde, puis revient en douceur.
+func filme(de: Vector3, vers: Vector3, duree: float) -> void:
+	_film = {"de": de, "vers": vers, "reste": duree}
+
+
+func filme_encore() -> bool:
+	return not _film.is_empty() and _film.reste > 0.0
+
+
+func _plan_large(dt: float) -> void:
+	if _film.is_empty():
+		return
+	_film.reste -= dt
+	_film_k = move_toward(_film_k, 1.0 if _film.reste > 0.0 else 0.0, dt * 1.7)
+	if _film_k <= 0.0:
+		_film = {}
+		return
+	var but := Transform3D(Basis.looking_at(_film.vers - _film.de), _film.de)
+	global_transform = global_transform.interpolate_with(but, smoothstep(0.0, 1.0, _film_k))
 
 
 func regarde_tomber(m: Morceau) -> void:
@@ -142,6 +165,7 @@ func _process(dt: float) -> void:
 	position = _cible + arriere * _recul
 	_roulis = lerpf(_roulis, h.envol._vire * 0.1 if h.envol.vole else 0.0, 1.0 - exp(-5.0 * dt))
 	basis = Basis.from_euler(Vector3(tangage, lacet, _roulis))
+	_plan_large(dt)
 	_tremble = maxf(0.0, _tremble - dt * 1.9)
 	var a := _tremble * _tremble
 	h_offset = randf_range(-1, 1) * a * 0.55

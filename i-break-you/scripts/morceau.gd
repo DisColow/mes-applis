@@ -54,7 +54,8 @@ func prepare(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 	for i in indices:
 		centre += b.centre_local(i)
 	centre /= indices.size()
-	position = b.position + centre
+	position = b.transform * centre
+	basis = b.basis
 	mur = b.mur
 	for i in indices:
 		blocs.append(b.centre_local(i) - centre)
@@ -88,7 +89,7 @@ func _bascule_sur_pivot(dt: float) -> void:
 	basis = (Basis(axe, tour * dt) * basis).orthonormalized()
 	_levier = _levier.rotated(axe, tour * dt)
 	if _descend:
-		_charniere.y = maxf(monde.hauteur(_charniere.x, _charniere.z), _charniere.y - 5.0 * dt)
+		_charniere.y = maxf(monde.sol_sous(_charniere), _charniere.y - 5.0 * dt)
 	position = _charniere + _levier
 	vitesse = axe.cross(_levier) * tour
 	_pivote = _penche < 1.25
@@ -205,7 +206,7 @@ func _percute(ici: Vector3) -> void:
 
 
 func _touche_sol() -> void:
-	var lim := monde.hauteur(position.x, position.z) + 0.45 - position.y
+	var lim := monde.sol_sous(position) + 0.45 - position.y
 	if lim < -_rayon:
 		return
 	var avant_choc := _ecrases.size()
@@ -215,7 +216,7 @@ func _touche_sol() -> void:
 			vivants[i] = 0
 			_ecrases.append(i)
 	if lance and not _choc and _ecrases.size() > avant_choc:
-		_percute(Vector3(position.x, monde.hauteur(position.x, position.z) + 1.0, position.z))
+		_percute(Vector3(position.x, monde.sol_sous(position) + 1.0, position.z))
 
 
 ## Quelques blocs par pas, à tour de rôle, cherchent un bâtiment sur leur chemin.

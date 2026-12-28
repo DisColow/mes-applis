@@ -61,6 +61,18 @@ static func cree(quoi: String, nuance := Color.TRANSPARENT) -> Objet:
 			o.couleur = Color(0.93, 0.78, 0.38)
 			f.cylindre(0.85, 0.85, 1.4, Vector3(0, 0.85, 0), o.couleur, Vector3(PI / 2, 0, 0), 9)
 			f.cylindre(0.45, 0.45, 1.44, Vector3(0, 0.85, 0), o.couleur.darkened(0.15), Vector3(PI / 2, 0, 0), 9)
+		"arbregris":  # Un arbre homologué par NORMA : cubique, en tôle, sans feuilles qui tombent.
+			t = Vector3(1.8, 4.2, 1.8)
+			o.couleur = Color(0.72, 0.75, 0.79)
+			o.rayon = 0.9
+			o.fragile = false
+			o.pv = 2.0
+			o.solidite = 20.0
+			o.xp = 3
+			f.boite(Vector3(1.5, 0.3, 1.5), Vector3(0, 0.15, 0), Color(0.55, 0.58, 0.63))
+			f.boite(Vector3(0.34, 1.5, 0.34), Vector3(0, 1.0, 0), Color(0.46, 0.49, 0.55))
+			f.boite(Vector3(2.1, 1.3, 2.1), Vector3(0, 2.3, 0), o.couleur)
+			f.boite(Vector3(1.5, 1.2, 1.5), Vector3(0, 3.55, 0), o.couleur.lightened(0.18))
 		"arbre", "sapin":
 			t = Vector3(0.8, 3.4, 0.8)
 			o.rayon = 0.35
@@ -111,6 +123,63 @@ static func cree(quoi: String, nuance := Color.TRANSPARENT) -> Objet:
 			o.pv = 6.0
 			o.solidite = 70.0
 			o.abri = true
+		"bureau":  # Tout ce qui suit meuble la ville grise.
+			t = Vector3(2.0, 1.5, 1.0)
+			o.couleur = Color(0.72, 0.74, 0.77)
+			f.boite(Vector3(2.0, 0.1, 1.0), Vector3(0, 0.8, 0), o.couleur)
+			for x: float in [-0.9, 0.9]:
+				f.boite(Vector3(0.1, 0.8, 0.9), Vector3(x, 0.4, 0), o.couleur.darkened(0.2))
+			f.boite(Vector3(0.75, 0.5, 0.08), Vector3(0.3, 1.2, -0.15), Color(0.3, 0.32, 0.36))
+			f.boite(Vector3(0.65, 0.4, 0.04), Vector3(0.3, 1.2, -0.09), Color(0.85, 0.88, 0.9))
+			f.boite(Vector3(0.36, 0.3, 0.3), Vector3(-0.55, 1.0, 0), Color(0.92, 0.93, 0.95))
+			o.rayon = 1.1
+		"photocopieuse":
+			t = Vector3(1.3, 1.5, 1.0)
+			o.couleur = Color(0.82, 0.84, 0.86)
+			f.boite(Vector3(1.3, 1.1, 1.0), Vector3(0, 0.55, 0), o.couleur)
+			f.boite(Vector3(1.34, 0.14, 1.04), Vector3(0, 1.2, 0), Color(0.4, 0.42, 0.46))
+			f.boite(Vector3(0.7, 0.06, 0.6), Vector3(0.85, 0.75, 0), Color(0.95, 0.95, 0.96))
+			for k in 3:
+				f.boite(Vector3(1.0, 0.03, 0.03), Vector3(0, 0.25 + 0.25 * k, 0.51), Color(0.45, 0.47, 0.5))
+			o.rayon = 0.9
+			o.pv = 2.0
+		"etagere":
+			t = Vector3(3.0, 3.0, 1.0)
+			o.couleur = Color(0.6, 0.62, 0.66)
+			for x: float in [-1.45, 1.45]:
+				f.boite(Vector3(0.1, 3.0, 1.0), Vector3(x, 1.5, 0), o.couleur.darkened(0.25))
+			for k in 4:
+				f.boite(Vector3(3.0, 0.08, 1.0), Vector3(0, 0.1 + 0.95 * k, 0), o.couleur)
+				for j in 3 if k < 3 else 0:
+					f.boite(Vector3(0.75, 0.6, 0.75), Vector3(-0.95 + 0.95 * j, 0.45 + 0.95 * k, 0), Color(0.74, 0.75, 0.77).darkened(0.07 * ((j + k) % 3)))
+			o.rayon = 1.5
+			o.pv = 2.0
+			o.xp = 6
+		"toile":
+			t = Vector3(2.0, 2.5, 0.5)
+			o.couleur = Color(0.8, 0.82, 0.84)
+			for x: float in [-0.6, 0.6]:
+				f.boite(Vector3(0.08, 2.3, 0.08), Vector3(x, 1.1, -0.12), Color(0.45, 0.46, 0.5), Vector3(-0.08, 0, 0))
+			f.boite(Vector3(2.0, 1.4, 0.1), Vector3(0, 1.75, 0), Color(0.35, 0.36, 0.4))
+			f.boite(Vector3(1.8, 1.2, 0.06), Vector3(0, 1.75, 0.04), [Color(0.62, 0.63, 0.65), Color(0.66, 0.67, 0.69), Color(0.7, 0.71, 0.73)].pick_random())
+			o.rayon = 0.9
+		"bancgris":
+			t = Vector3(2.4, 0.9, 0.7)
+			o.couleur = Color(0.7, 0.72, 0.75)
+			f.boite(Vector3(2.4, 0.16, 0.7), Vector3(0, 0.5, 0), o.couleur)
+			for x: float in [-0.9, 0.9]:
+				f.boite(Vector3(0.2, 0.45, 0.6), Vector3(x, 0.22, 0), o.couleur.darkened(0.3))
+			o.rayon = 1.0
+		"bocaux":  # Des couleurs confisquées : les seules de toute la ville.
+			t = Vector3(2.8, 2.6, 0.8)
+			o.couleur = Color.from_hsv(randf(), 0.75, 1.0)
+			o.xp = 10
+			for k in 3:
+				f.boite(Vector3(2.8, 0.08, 0.8), Vector3(0, 0.2 + 0.85 * k, 0), Color(0.55, 0.57, 0.62))
+				for j in 4:
+					f.cylindre(0.25, 0.25, 0.55, Vector3(-1.02 + 0.68 * j, 0.52 + 0.85 * k, 0), Color.from_hsv(fposmod(j * 0.25 + k * 0.09, 1.0), 0.78, 1.0), Vector3.ZERO, 9)
+					f.cylindre(0.27, 0.27, 0.08, Vector3(-1.02 + 0.68 * j, 0.83 + 0.85 * k, 0), Color(0.9, 0.92, 0.95), Vector3.ZERO, 9)
+			o.rayon = 1.3
 		"interdit", "danger", "agglo", "direction":
 			t = Vector3(2.0, 2.9, 0.2)
 			o.couleur = Color(0.96, 0.96, 0.98)

@@ -21,6 +21,7 @@ const ARMES := [
 	{"court": "Enclume", "effet": "Lourde : fait très mal, frappe lentement", "d": 1.7, "r": 0.95, "v": 0.8, "o": 0},
 	{"court": "Camionnette", "effet": "Énorme : balaie très large", "d": 1.1, "r": 1.3, "v": 0.8, "o": 1},
 	{"court": "Poings", "effet": "Pour le plaisir : rapides et vexants", "d": 1.0, "r": 1.0, "v": 1.25, "o": 0},
+	{"court": "Rouleau", "effet": "Repeint tout, même le fadamantium", "d": 1.2, "r": 1.15, "v": 0.95, "o": 0},
 ]
 const FORCE_FINALE := 1.6  ## Quand les poings arrivent, une arme dans ces mains-là fait un carnage.
 

@@ -135,11 +135,15 @@ func _avance(k: int, dt: float) -> void:
 	n.rotation.x += dt * 7.0
 	monde.zones.disque(b.cle, _chute(n.position, b.vit), RAYON, Zones.DANGER, 0.7)
 	n.position = vers
-	if not r.is_empty() or vers.y < monde.hauteur(vers.x, vers.z):
+	if not r.is_empty() or vers.y < monde.sol_sous(vers):
 		_vol.remove_at(k)
 		n.queue_free()
 		var ici: Vector3 = vers if r.is_empty() else r.position + r.normal * 0.5
-		monde.explosions.explose(ici, RAYON, DEGATS)
+		_saute(ici)
+
+
+func _saute(ici: Vector3) -> void:
+	monde.explosions.explose(ici, RAYON, DEGATS)
 
 
 ## Une explosion à côté d'une bombe posée la fait partir aussi.

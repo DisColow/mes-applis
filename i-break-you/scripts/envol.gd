@@ -125,7 +125,7 @@ func _vole(dt: float) -> void:
 			vers = maxf(vers, 46.0 * fois)
 	if not descend and allure > 3.0:  # En rase-mottes, il suit les collines au lieu de les raboter.
 		var ici := h.position + plat * 0.45
-		var sol := maxf(h.monde.hauteur(ici.x, ici.z), h.monde.hauteur(h.position.x, h.position.z))
+		var sol := maxf(h.monde.sol_sous(ici), h.monde.sol_sous(h.position))
 		if h.position.y < sol + 2.0:
 			vers = maxf(vers, (sol + 2.0 - h.position.y) * 5.0)
 	h.velocity = Vector3(plat.x, lerpf(h.velocity.y, vers, 1.0 - exp(-(2.4 if absf(vers) > 1.0 else 3.4) * dt)), plat.z)

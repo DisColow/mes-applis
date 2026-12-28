@@ -64,6 +64,9 @@ var _plante_duree := 0.75
 var _au_sol := true
 var _sans_coup := 99.0
 var _arme_actuelle := -1
+var rouleau_coups := 0  ## Coups restants du rouleau jetable de la ville grise.
+var _arme_avant := 0
+var protege := false  ## Pendant qu'on regarde un étage tomber : rien ne lui arrive.
 var _derniere_debloquee := -1
 var _tassement := 0.0
 var pouvoirs := Pouvoirs.new()
@@ -159,6 +162,13 @@ static func maillage_arme(a: Puissance.Arme) -> ArrayMesh:
 		Puissance.Arme.ENCLUME:
 			f.cylindre(0.08, 0.08, 1.8, Vector3(0, -0.6, 0), bois.darkened(0.2))
 			Modeles.ajoute(f, "enclume", Transform3D(Basis(Vector3.BACK, PI), Vector3(0, -1.2, 0)))  # La tête en bas : la table cogne.
+		Puissance.Arme.ROULEAU:
+			f.cylindre(0.07, 0.07, 1.7, Vector3(0, -0.45, 0), Color(0.95, 0.95, 0.98))
+			f.cylindre(0.1, 0.1, 0.5, Vector3(0, 0.1, 0), Color(0.2, 0.18, 0.3))
+			f.boite(Vector3(0.09, 0.09, 0.95), Vector3(0, -1.3, -0.4), fer)
+			f.boite(Vector3(0.09, 0.5, 0.09), Vector3(0, -1.5, -0.86), fer)
+			for k in 6:  # Il goutte encore de toutes les couleurs.
+				f.cylindre(0.36, 0.36, 0.27, Vector3(0, -1.72, -0.67 + k * 0.27), Color.from_hsv(k / 6.0, 0.75, 1.0), Vector3(PI / 2, 0, 0), 10)
 		Puissance.Arme.CAMIONNETTE:
 			f.cylindre(0.1, 0.1, 2.4, Vector3(0, -0.8, 0), fer)
 			Modeles.ajoute(f, "camionnette", Transform3D(Basis(), Vector3(0, -3.4, 0)))
@@ -177,6 +187,23 @@ func change_niveau(n: int) -> void:
 	if neuve != _derniere_debloquee:  # Sinon, on respecte l'arme choisie dans la fiche.
 		_derniere_debloquee = neuve
 		equipe(neuve)
+
+
+## Un rouleau jetable : il repeint quelques fois, puis il rend l'arme d'avant.
+func prend_rouleau(coups: int) -> void:
+	if rouleau_coups <= 0 and _arme_actuelle != Puissance.Arme.ROULEAU:
+		_arme_avant = _arme_actuelle
+	rouleau_coups += coups
+	equipe(Puissance.Arme.ROULEAU)
+
+
+func _use_rouleau() -> void:
+	if rouleau_coups <= 0:
+		return
+	rouleau_coups -= 1
+	if rouleau_coups == 0 and monde.niveau < Puissance.deblocage(Puissance.Arme.ROULEAU):
+		monde.message.emit("Rouleau à sec. Il en faut un autre.")
+		equipe(_arme_avant as Puissance.Arme)
 
 
 ## Prend une arme déjà débloquée. Les anciennes restent bonnes : leur force suit le niveau.
@@ -327,7 +354,7 @@ func roule() -> bool:
 
 
 func intouchable() -> bool:
-	return _pouvoir >= 0 or envol.meteore >= 0.0 or fardeau._effort >= 0.0 or (_roule >= 0.0 and _roule < ROULADE_ABRI)
+	return protege or _pouvoir >= 0 or envol.meteore >= 0.0 or fardeau._effort >= 0.0 or (_roule >= 0.0 and _roule < ROULADE_ABRI)
 
 
 ## Une attaque qui aurait dû faire mal : on le dit une fois par roulade.
@@ -696,7 +723,9 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 		_frappe += dt
 		if not _touche and _frappe > _duree * 0.45:
 			_touche = true
+			monde.couleur = _arme_actuelle == Puissance.Arme.ROULEAU
 			_impact(n)
+			monde.couleur = false
 		if _frappe > _duree:
 			_frappe = -1.0
 

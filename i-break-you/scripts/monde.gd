@@ -12,6 +12,7 @@ signal machine_vaincue
 signal defi_annonce(titre: String, sous: String)
 signal objet_trouve(o: int)
 signal armee_vaincue
+signal ville_tombee
 
 const BORD_X := 58.0
 ## Où se tiennent les mamies du village, avec la couleur de leur robe et de leur gilet.
@@ -72,6 +73,7 @@ var _rng := RandomNumberGenerator.new()
 var _soleil := DirectionalLight3D.new()
 var _objectif := ""
 var _arret := false
+var couleur := false  ## Vrai le temps d'un coup de peinture : le fadamantium cède.
 var sans_arret := false  ## Essais accélérés : le temps ralenti y fausserait les durées.
 
 
@@ -97,8 +99,7 @@ func _ready() -> void:
 	add_child(bombes)
 	prises.monde = self
 	add_child(prises)
-	montagne.monde = self
-	add_child(montagne)
+	_montagnes()
 	heros.monde = self
 	heros.fige = true
 	heros.position = Vector3(0, 0.1, 6)
@@ -111,7 +112,13 @@ func _ready() -> void:
 	_construit()
 
 
+func _montagnes() -> void:
+	montagne.monde = self
+	add_child(montagne)
+
+
 func _ambiance() -> void:
+	Formes.materiau_sol().set_shader_parameter("fadeur", 0.0)  # Partagé : la ville grise a pu le changer.
 	var env := ambiance
 	var ciel := Sky.new()
 	var mat := ShaderMaterial.new()
@@ -149,7 +156,8 @@ func regle_ombres(actives: bool = Jeu.reglages.ombres) -> void:
 	_soleil.shadow_enabled = actives
 
 
-func _terrain() -> void:
+## Les montagnes tout autour, qu'on ne fait que regarder. `ouvertes` : il manque le côté de la plaine et le vallon du mont Bobo.
+func _cretes(ouvertes := true) -> void:
 	var bruit := FastNoiseLite.new()
 	bruit.seed = 4
 	bruit.frequency = 0.012
@@ -160,7 +168,7 @@ func _terrain() -> void:
 			return 0.0
 		# Le vallon du mont Bobo, plat, avec ses propres rochers.
 		var vallon := Vector2(maxf(Montagne.X0 - x, x - Montagne.X1), maxf(z - Montagne.Z0, Montagne.Z1 - z)).max(Vector2.ZERO).length()
-		return smoothstep(0.0, 20.0, vallon) * (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
+		return (smoothstep(0.0, 20.0, vallon) if ouvertes else 1.0) * (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
 	const NI := 25
 	const NJ := 41
 	var hs := PackedFloat32Array()
@@ -174,7 +182,7 @@ func _terrain() -> void:
 		for j in NJ - 1:
 			if i >= 7 and i < 17 and j >= 6 and j < 32:
 				continue  # La zone de jeu, gérée par Sol.
-			if i >= 17 and j >= 3:
+			if ouvertes and i >= 17 and j >= 3:
 				continue  # La Grande Plaine, avec ses propres collines.
 			var p: Array[Vector3] = []
 			var n4: Array[Vector3] = []
@@ -186,6 +194,14 @@ func _terrain() -> void:
 				c4.append(teinte_relief(sol._herbe(q.x, q.z), q.y))
 			for t: Array in [[0, 3, 2], [0, 2, 1]]:
 				g.lisse3([p[t[0]], p[t[1]], p[t[2]]], [n4[t[0]], n4[t[1]], n4[t[2]]], [c4[t[0]], c4[t[1]], c4[t[2]]])
+	var n := g.noeud(false)
+	n.material_override = Formes.materiau_sol()
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+
+
+func _terrain() -> void:
+	_cretes()
 	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.95, 0.79, 0.52))
 	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.5, 0.52, 0.62))
 	sol.route(-65.0, -3.5, Montagne.PASSAGE + 2.4, Montagne.PASSAGE - 2.4, 0.045, Color(0.95, 0.79, 0.52))
@@ -195,22 +211,22 @@ func _terrain() -> void:
 	sol.route(-24.0, 24.0, -262.0, -308.0, 0.05, Color(0.72, 0.7, 0.84))
 	for k in 34:
 		sol.route(-0.2, 0.2, -68.0 - k * 6.0, -71.0 - k * 6.0, 0.07, Color(1, 0.95, 0.7))
-	var n := g.noeud(false)
-	n.material_override = Formes.materiau_sol()
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(n)
 	sol.monde = self
 	add_child(sol)
 	plaine.monde = self
 	add_child(plaine)
 	_nuages_ciel()
+	_mer(Color(0.3, 0.7, 0.95))
+
+
+func _mer(coul: Color) -> void:
 	var mer := MeshInstance3D.new()  # Vu d'en haut, le monde est une île.
 	var eau := PlaneMesh.new()
 	eau.size = Vector2(6000, 6000)
 	mer.mesh = eau
 	var bleu := StandardMaterial3D.new()
 	bleu.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bleu.albedo_color = Color(0.3, 0.7, 0.95)
+	bleu.albedo_color = coul
 	mer.material_override = bleu
 	mer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mer.position = Vector3(180, -13, -150)
@@ -266,6 +282,26 @@ func sol_sous(p: Vector3) -> float:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2, Vector3(p.x, -1, p.z), 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	return 0.0 if r.is_empty() else r.position.y
+
+
+## La même, avant que le sol soit creusé.
+func neuf_sous(p: Vector3) -> float:
+	return hauteur_neuve(p.x, p.z)
+
+
+## Un coup sur du fadamantium sans couleur : ça sonne, et c'est tout. La ville grise y répond (voir ville_grise.gd).
+func tinte(_pos: Vector3) -> void:
+	pass
+
+
+## Du fadamantium vient de céder à la couleur.
+func peint(_b: Batiment, _pos: Vector3) -> void:
+	pass
+
+
+## Ce qui s'affiche au-dessus de la cible quand ce n'est ni un bâtiment ni la machine.
+func hauteur_cible() -> float:
+	return machine.hauteur() + 0.6
 
 
 ## Ramène une position dans le monde : la carte du départ, plus la plaine à l'est.
@@ -333,7 +369,7 @@ func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) ->
 	destruction.retire_gravats(pos, rayon)
 	for b in batiments:
 		if b.restants > 0 and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, b.position.y + 1.0, pos.z)):
-			b.mine(sol)
+			b.mine(func(x: float, z: float) -> bool: return sol.trou(x, z) > 0.8)
 	for o: Objet in objets.duplicate():
 		if not o._parti and (sol.trou(o.position.x, o.position.z) > 0.6 if o.position.x < Plaine.X0 else plaine.trou(o.position.x, o.position.z) > 0.6):
 			o.encaisse(999.0, dir * 8.0 + Vector3.UP * 6.0, self)
@@ -976,7 +1012,7 @@ func _anime_chat(c: Dictionary, dt: float) -> void:
 			c.ombrelle.visible = true
 			Jeu.son("miaou")
 		return
-	var bas := sol.hauteur(n.position.x, n.position.z)
+	var bas := sol_sous(n.position)
 	n.position.y = maxf(bas, n.position.y - dt * 2.6)
 	n.rotation.z = sin(Time.get_ticks_msec() * 0.003) * 0.25
 	if n.position.y <= bas:

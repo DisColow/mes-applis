@@ -6,6 +6,7 @@ signal jouer(niveau: int)
 signal rencontre
 signal glisser
 signal bataille
+signal visiter(niveau: int)  ## La ville grise.
 signal recommencer
 signal mesurer
 
@@ -112,6 +113,7 @@ func branche(m: Monde) -> void:
 	m.machine.piece_perdue.connect(_sur_piece)
 	m.machine_vaincue.connect(_sur_machine_vaincue)
 	m.armee_vaincue.connect(_sur_armee_vaincue)
+	m.ville_tombee.connect(_sur_ville_tombee)
 	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche ton niveau pour t'habiller)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
 	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
 
@@ -203,7 +205,8 @@ func _construit_menu() -> void:
 		[_bouton("Jouer", JAUNE, func() -> void: _lance(1), 440.0), _bouton("Dialogue", Color(1.0, 0.62, 0.75), revoit_intro, 220.0)],
 		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
 		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
-		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages), _bouton("Mesurer mon téléphone", Color(0.6, 0.85, 0.5), _explique_mesure)]]:
+		[_bouton("Morneville, la ville grise", Color(0.76, 0.79, 0.84), _choisit_ville, 440.0), _bouton("Banc d'essai", Color(0.6, 0.85, 0.5), _explique_mesure, 220.0)],
+		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages)]]:
 		var rang := HBoxContainer.new()
 		rang.add_theme_constant_override("separation", 14)
 		for c: Button in paire:
@@ -234,6 +237,21 @@ func montre_menu() -> void:
 		k += 1
 
 
+## Deux façons d'y aller : monter chercher la couleur, ou venir avec le grand rouleau de la fin du jeu.
+func _choisit_ville() -> void:
+	_ouvre_popup("MORNEVILLE", [
+		_ligne("La fadeur faite ville, sur quatre niveaux. Il faut tout faire tomber."),
+		_ligne("Ses piliers sont en fadamantium : aucune force ne les casse.\nSeule la couleur y arrive, et NORMA la garde tout en haut.", 22),
+		_bouton("Monter la chercher (niveau 35)", JAUNE, func() -> void:
+			_ferme_popup()
+			_lance(-35), 520.0),
+		_bouton("Venir avec le grand rouleau (niveau %d)" % Puissance.MAX, ROUGE, func() -> void:
+			_ferme_popup()
+			_lance(-Puissance.MAX), 520.0),
+		_bouton("Retour", Color(0.45, 0.75, 0.9), _ferme_popup, 520.0),
+	])
+
+
 func _lance(niveau: int) -> void:
 	_rideau(func() -> void:
 		_menu.visible = false
@@ -243,6 +261,8 @@ func _lance(niveau: int) -> void:
 			rencontre.emit()
 		elif niveau == -2:
 			bataille.emit()
+		elif niveau <= -35:
+			visiter.emit(-niveau)
 		elif niveau < 0:
 			glisser.emit()
 		else:
@@ -526,9 +546,9 @@ func _popup_fiche() -> void:
 		reste.text = "Prochain niveau, prochain muscle." if c.points == 0 else ("1 point de muscle à placer" if c.points == 1 else "%d points de muscle à placer" % c.points))
 	var armes := HBoxContainer.new()
 	armes.add_theme_constant_override("separation", 7)
-	for a in 5:
-		var ouvert := monde.niveau >= Puissance.deblocage(a)
-		var b := _petit(Carrure.ARMES[a].court if ouvert else "Niv. %d" % Puissance.deblocage(a), CREME, 117, func() -> void:
+	for a in Puissance.DEBLOCAGES.size():
+		var ouvert := monde.niveau >= Puissance.deblocage(a) or (a == Puissance.Arme.ROULEAU and h.rouleau_coups > 0)
+		var b := _petit(Carrure.ARMES[a].court if ouvert else "Niv. %d" % Puissance.deblocage(a), CREME, 98, func() -> void:
 			h.equipe(a)
 			detail.text = Carrure.ARMES[a].effet + ("" if monde.niveau < Puissance.deblocage(Puissance.Arme.POINGS) or a == Puissance.Arme.POINGS else ". À ton niveau : carnage")
 			Jeu.son("vent", -2.0)
@@ -1100,6 +1120,17 @@ func _sur_armee_vaincue() -> void:
 	])
 
 
+func _sur_ville_tombee() -> void:
+	_relache()
+	_ouvre_popup("MORNEVILLE EST TOMBÉE !", [
+		_ligne("(Les habitants demandent enfin du papier peint.)", 21),
+		_ligne("Temps : %d min %02d s" % [int(monde.temps) / 60, int(monde.temps) % 60]),
+		_ligne("Blocs cassés : %d" % monde.blocs_casses),
+		_ligne("Employés envolés : %d" % monde.ennemis_envoles),
+		_bouton("Retour au menu", JAUNE, _quitte),
+	])
+
+
 # --- Annonces ------------------------------------------------------------------
 
 func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
@@ -1558,6 +1589,8 @@ func _process(dt: float) -> void:
 		t.rotation = sin(Time.get_ticks_msec() * 0.0016) * 0.012
 	if not _hud.visible or monde == null:
 		return
+	# Pendant un plan large, les commandes s'effacent : on regarde.
+	_hud.modulate.a = move_toward(_hud.modulate.a, 0.0 if monde.camera.filme_encore() else 1.0, dt * 3.0)
 	if monde.temps < 0.2:
 		_niveau_vu = monde.niveau
 	if not _touches and _joue():  # Clavier, pour essayer sur ordinateur (ZQSD, WASD ou flèches).
@@ -1747,6 +1780,7 @@ func _dessine() -> void:
 	_dessine_planche()
 	_dessine_cartes()
 	_compte_armee()
+	_etat_ville()
 	_fleche_cible()
 	_dessine_visee()
 	_dessine_alertes()
@@ -1876,6 +1910,41 @@ func _compte_armee() -> void:
 	_jauge(Rect2(m.x - 150, m.y + 26, 300, 14), float(a.restants) / a.total, ROUGE)
 
 
+## Morneville : ce qui tient encore, et les quatre piliers de chaque étage, empilés comme la ville.
+func _etat_ville() -> void:
+	var v := monde as VilleGrise
+	if v == null or v.fini or is_instance_valid(_banniere):
+		return
+	var m := Vector2(_hud.size.x / 2, lerpf(74.0, 146.0, ease(_cartes, 0.3)))
+	_jauge(Rect2(m.x - 150, m.y - 8, 300, 16), v.debout, Color(0.78, 0.81, 0.86))
+	_mot(m + Vector2(0, 26), "Ville debout : %d %%" % ceili(v.debout * 100.0), 20, CREME)
+	var ici := v.niveau_de(monde.heros.position)
+	for k in 3:
+		var e := v.etages[2 - k]
+		var large := 92.0 + 30.0 * k
+		var o := Vector2(100, 184 + 44 * k)
+		var gronde := e.etat == Etage.Etat.GRONDE
+		var c := Color(0.8, 0.83, 0.88)
+		if not e.tient():
+			c = Color(ENCRE, 0.25)
+		elif gronde:
+			c = ROUGE if int(Time.get_ticks_msec() / 140.0) % 2 else JAUNE
+		_hud.draw_style_box(_boite_ronde(ENCRE if e.tient() else Color(ENCRE, 0.2), 6), Rect2(o.x - large * 0.5 - 3, o.y - 3, large + 6, 16))
+		_hud.draw_style_box(_boite_ronde(c, 4), Rect2(o.x - large * 0.5, o.y, large, 10))
+		if ici == e.num:  # Il est sur ce plancher-là.
+			_hud.draw_circle(o + Vector2(-large * 0.5 - 13, 4), 6, JAUNE, true, -1, true)
+		for j in 4:
+			var p := o + Vector2((j - 1.5) * large * 0.25, 25)
+			var casse := e.piliers[j].detruit or e.piliers[j].restants == 0
+			if e.tient():
+				_hud.draw_style_box(_boite_ronde(ENCRE, 4), Rect2(p.x - 8, p.y - 11, 16, 24))
+				_hud.draw_style_box(_boite_ronde(Color.from_hsv(j * 0.24 + 0.02, 0.7, 1.0) if casse else Color(0.6, 0.64, 0.72), 3), Rect2(p.x - 5, p.y - 8, 10, 18))
+	if ici == 0:
+		_hud.draw_circle(Vector2(100 - 89, 184 + 44 * 3 + 4), 6, JAUNE, true, -1, true)
+	if monde.heros.rouleau_coups > 0:
+		_mot(Vector2(130, 340), "Rouleau : %d coup%s" % [monde.heros.rouleau_coups, "s" if monde.heros.rouleau_coups > 1 else ""], 22, Color(1.0, 0.6, 0.85))
+
+
 ## Boutons de la planche, vitesse, et déroulé du défi en cours.
 func _dessine_planche() -> void:
 	var pl := monde.heros.planche
@@ -1943,6 +2012,9 @@ func _dessine_bombe() -> void:
 	var r := 40.0 * ease(_bombe_vue, 0.4) * (0.88 if monde.bombes.vise else 1.0)
 	_disque(c, r, Color(1.0, 0.62, 0.2), 0.92)
 	_hud.draw_circle(c + Vector2(-2, 4), r * 0.5, ENCRE, true, -1, true)
+	if monde is VilleGrise:  # Ici, elles sont pleines de peinture.
+		for k in 5:
+			_hud.draw_arc(c + Vector2(-2, 4), r * 0.34, k * TAU / 5, (k + 1) * TAU / 5, 8, Color.from_hsv(k / 5.0, 0.75, 1.0), r * 0.26, true)
 	_hud.draw_circle(c + Vector2(-9, -3), r * 0.12, CREME, true, -1, true)
 	_hud.draw_line(c + Vector2(6, -13), c + Vector2(15, -24), ENCRE, 5, true)
 	_hud.draw_circle(c + Vector2(16, -26), 5.0 + 2.0 * sin(Time.get_ticks_msec() * 0.02), JAUNE, true, -1, true)
@@ -2053,7 +2125,7 @@ func _fleche_cible() -> void:
 	if monde.cible == null or monde.fini:
 		return
 	var b := monde.cible
-	var haut := monde.machine.hauteur() + 0.6
+	var haut := monde.hauteur_cible()
 	if b is Batiment:
 		haut = b.taille.y * Batiment.T + 3.0
 	elif monde.machine.active and monde.machine.etat != Machine.Etat.NOYAU and monde.heros.position.distance_to(b.global_position) < 18.0:

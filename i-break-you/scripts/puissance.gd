@@ -29,18 +29,18 @@ const TITRES := [
 	"Cadastre volant", "La Lune s'inquiète", "Météorite officielle", "Extinction polie", "Dieu, mais en slip",
 ]
 
-enum Arme { MAILLET, MASSE, ENCLUME, CAMIONNETTE, POINGS }
-const DEBLOCAGES := [1, 12, 23, 34, 47]  ## Premier niveau de chaque arme.
+enum Arme { MAILLET, MASSE, ENCLUME, CAMIONNETTE, POINGS, ROULEAU }
+const DEBLOCAGES := [1, 12, 23, 34, 47, 56]  ## Premier niveau de chaque arme.
 const NOMS_ARMES := ["Le maillet de pépé", "Une masse de chantier", "Une enclume sur un poteau",
-	"Une camionnette sur un lampadaire", "SES POINGS"]
+	"Une camionnette sur un lampadaire", "SES POINGS", "Le grand rouleau de peinture"]
 const REPLIQUES := ["Moi taper. Monde sauvé.", "Plus gros marteau = plus gros gentil.",
 	"Enclume lourde ? Ah bon.", "Moi emprunter camion. Moi rendre après.",
-	"Camion garé. Mains suffire."]
+	"Camion garé. Mains suffire.", "Moi mettre couleur. Fort."]
 
 
 ## Force à atteindre pour faucher d'un seul coup la base d'un bâtiment, selon sa matière (voir Batiment.Mat).
-const FORCES := [22, 60, 200, 500]
-const MATIERES := ["le bois", "la brique", "le béton", "l'acier"]
+const FORCES := [22, 60, 200, 500, 1 << 40]  ## Aucune Force ne suffit pour le fadamantium.
+const MATIERES := ["le bois", "la brique", "le béton", "l'acier", "le fadamantium"]
 
 
 ## À partir du niveau ULTIME, un coup chargé emporte le sol sur ce nombre de pas (8 m chacun environ).
@@ -70,7 +70,7 @@ static func degats(n: int) -> float:
 ## Nombre de matières que cette Force fauche d'un coup : le bois d'abord, l'acier en dernier.
 static func fauchables(force: int) -> int:
 	var k := 0
-	while k < FORCES.size() and force >= int(FORCES[k]):
+	while k < FORCES.size() - 1 and force >= int(FORCES[k]):
 		k += 1
 	return k
 
@@ -101,7 +101,7 @@ static func deblocage(a: int) -> int:
 
 static func arme(n: int) -> Arme:
 	var a := Arme.MAILLET
-	for k in DEBLOCAGES.size():
+	for k in Arme.POINGS + 1:  # Le rouleau, lui, se choisit : les poings restent la récompense de la fin.
 		if n >= int(DEBLOCAGES[k]):
 			a = k as Arme
 	return a

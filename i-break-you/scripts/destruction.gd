@@ -155,11 +155,21 @@ func plaques(pos: Vector3, rayon: float, dir: Vector3) -> void:
 		var a := randf() * TAU
 		var o := Vector3(cos(a), 0, sin(a)) * rayon * sqrt(randf()) * 0.9
 		var dessus := monde.sol._surface(pos.x + o.x, pos.z + o.z) if pos.x + o.x < Plaine.X0 else Plaine.PALE
-		_plaques.append({"pos": Vector3(pos.x, monde.hauteur_neuve(pos.x, pos.z), pos.z) + o,
+		_plaques.append({"pos": Vector3(pos.x, monde.neuf_sous(pos), pos.z) + o,
 			"vit": dir * randf_range(6, 20) + o * 0.9 + Vector3.UP * randf_range(9, 24),
 			"rot": Basis.from_euler(Vector3(randf(), randf(), randf())), "axe": Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized(),
 			"tour": randf_range(1.5, 6.0), "taille": randf_range(1.2, 3.6) * clampf(rayon / 8.0, 0.6, 1.3),
 			"coul": [dessus, Sol.TERRE, Sol.ROCHE.lightened(0.15)].pick_random(), "age": 0.0})
+
+
+## Un étage qui se brise : de gros morceaux de dalle partent dans tous les sens.
+func dalles(points: PackedVector3Array, coul: Color) -> void:
+	for p in points:
+		if _plaques.size() >= PLAQUES_MAX:
+			return
+		_plaques.append({"pos": p, "vit": Vector3(randf_range(-11, 11), randf_range(7, 20), randf_range(-11, 11)),
+			"rot": Basis.from_euler(Vector3(randf(), randf(), randf())), "axe": Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized(),
+			"tour": randf_range(1.0, 4.0), "taille": randf_range(2.0, 5.0), "coul": coul.darkened(randf() * 0.25), "age": 0.0})
 
 
 func _anime_plaques(dt: float) -> void:
@@ -169,7 +179,7 @@ func _anime_plaques(dt: float) -> void:
 		p.vit.y -= 20.0 * dt
 		p.pos += p.vit * dt
 		p.rot = p.rot.rotated(p.axe, p.tour * dt)
-		if p.vit.y < 0.0 and p.pos.y < monde.hauteur(p.pos.x, p.pos.z) - 0.4 or p.age > 6.0:
+		if p.vit.y < 0.0 and p.pos.y < monde.sol_sous(p.pos) - 0.4 or p.age > 6.0:
 			if randf() < 0.4:
 				poussiere(p.pos + Vector3.UP * 0.6, p.taille * 0.6, Color(0.72, 0.6, 0.48))
 			_plaques.remove_at(k)
@@ -202,7 +212,7 @@ func _physics_process(dt: float) -> void:
 			monde.arrache_sol(o.pos, (5.5 + o.fait * 0.8) * (0.6 + 0.4 * fin), (4.2 + o.fait * 0.35) * fin, o.dir)
 			monde.secousse(monde.heros.position, 0.75)
 			o.fait += 1
-		poussiere(Vector3(o.pos.x, monde.hauteur(o.pos.x, o.pos.z) + 0.5, o.pos.z), o.rayon * 0.7, Color(0.85, 0.78, 0.65))
+		poussiere(Vector3(o.pos.x, monde.sol_sous(o.pos) + 0.5, o.pos.z), o.rayon * 0.7, Color(0.85, 0.78, 0.65))
 		if o.pas <= 0:
 			_ondes.remove_at(k)
 

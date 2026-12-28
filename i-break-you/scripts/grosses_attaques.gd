@@ -77,7 +77,7 @@ func lance(e: Ennemi, genre: int) -> void:
 
 
 func bombarde(p: Vector3, delai: float, rayon := 3.0) -> void:
-	p.y = monde.hauteur(p.x, p.z)
+	p.y = monde.sol_sous(Vector3(p.x, monde.heros.position.y, p.z))
 	var obus := MeshInstance3D.new()
 	obus.mesh = Formes.new().boite(Vector3(1.0, 1.3, 0.35), Vector3.ZERO, Color(0.85, 0.2, 0.2)) \
 		.boite(Vector3(1.05, 0.3, 0.37), Vector3(0, 0.2, 0), Color.WHITE).maillage()  # Un gros classeur.

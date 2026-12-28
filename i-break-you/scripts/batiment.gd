@@ -11,16 +11,19 @@ const PORTEE := 3  ## Porte-à-faux maximal, en blocs, avant que ça tombe.
 const APPUI_MIN := 0.42  ## Part du rez-de-chaussée sous laquelle tout le bâtiment s'écroule.
 const VOISINS: Array[Vector3i] = [Vector3i.UP, Vector3i.DOWN, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]
 
-enum Mat { BOIS, BRIQUE, BETON, ACIER }
+enum Mat { BOIS, BRIQUE, BETON, ACIER, FADA }  ## FADA : le fadamantium, qui ne cède qu'à la couleur (voir Monde.couleur).
 enum Genre { CUBE, PENTE_G, PENTE_D, FAITE, VITRE }
-const PV := [1.0, 4.0, 16.0, 40.0]
-const XP := [1, 2, 3, 4]
+const PV := [1.0, 4.0, 16.0, 40.0, 60.0]
+const XP := [1, 2, 3, 4, 5]
 
 static var _formes: Array[Mesh] = []
 static var _boite: RID
 
 var monde: Node  ## Reçoit bloc_casse(), ajoute_morceau() et batiment_detruit().
 var nom := ""
+var fada := false  ## Entièrement en fadamantium : aucune force ne le casse ni ne le soulève.
+var fade := false  ## Fenêtres grises et froides, façon ville de NORMA.
+var portee := PORTEE  ## Une salle au grand plafond porte plus loin.
 var taille := Vector3i.ZERO
 var total := 0
 var restants := 0
@@ -173,9 +176,39 @@ func genere(l: int, p: int, h: int, mat: Mat, coul: Color, coul_toit: Color, pig
 	else:
 		for x in l:  # Muret au bord du toit-terrasse.
 			for z in p:
-				if (x == 0 or z == 0 or x == l - 1 or z == p - 1) and (x + z) % 2 == 0:
+				if not fade and (x == 0 or z == 0 or x == l - 1 or z == p - 1) and (x + z) % 2 == 0:
 					_case(Vector3i(x, h, z), Genre.CUBE, mat, coul_toit)
 		taille.y = h + 1
+
+
+## Une grande salle vide où l'on entre : deux portes larges face à face, un plafond, et des vitres en haut.
+func genere_salle(l: int, p: int, h: int, mat: Mat, coul: Color, coul_toit: Color, rng: RandomNumberGenerator) -> void:
+	taille = Vector3i(l, h + 1, p)
+	mur = coul
+	portee = maxi(PORTEE, mini(l, p) / 2)
+	for y in h + 1:
+		for x in l:
+			for z in p:
+				var bord := x == 0 or z == 0 or x == l - 1 or z == p - 1
+				if y < h and not bord:
+					continue
+				if y < 3 and (z == 0 or z == p - 1) and absf(x - (l - 1) * 0.5) < 1.9:
+					continue
+				var i := _case(Vector3i(x, y, z), Genre.CUBE, mat, (coul_toit if y == h else coul).lightened(rng.randf() * 0.06))
+				if bord and y == h - 1 and (x + z) % 2 == 1 and not ((x == 0 or x == l - 1) and (z == 0 or z == p - 1)):
+					_pose_vitre(i, x, z, p)
+
+
+## Un poteau plein, creux au milieu, tout en fadamantium et cerclé de clair.
+func genere_pilier(h: int) -> void:
+	taille = Vector3i(3, h, 3)
+	fada = true
+	for y in h:
+		for x in 3:
+			for z in 3:
+				if x != 1 or z != 1:
+					var cercle := y % 5 == 1
+					_case(Vector3i(x, y, z), Genre.CUBE, Mat.FADA, Color(0.86, 0.9, 0.96) if cercle else Color(0.4, 0.45, 0.56).lightened(0.07 * ((x + y + z) % 2)))
 
 
 ## Ajoute une colonne au centre du toit (antenne des tours de NORMA).
@@ -210,6 +243,9 @@ func _pose_vitre(i: int, x: int, z: int, p: int, porte := false) -> void:
 	_vitre[i] = _vitres.size()
 	_vitres.append(t)
 	var allumee := _vitres.size() % 7 == 0
+	if fade:
+		_teintes.append(Color(0.5, 0.53, 0.58) if porte else (Color(0.93, 0.95, 0.97) if allumee else Color(0.6, 0.65, 0.7)))
+		return
 	_teintes.append(Color(0.62, 0.3, 0.16) if porte else (Color(1.0, 0.86, 0.4) if allumee else Color(0.55, 0.88, 1.0)))
 
 
@@ -286,6 +322,8 @@ func boite_englobante() -> AABB:
 func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) -> int:
 	if restants == 0 or not boite_englobante().grow(rayon).has_point(centre):
 		return 0
+	if fada:
+		return _colore(centre, rayon, impulsion)
 	var l := centre - global_position
 	var o := Vector3(l.x / T + (taille.x - 1) * 0.5, l.y / T - 0.5, l.z / T + (taille.z - 1) * 0.5)
 	var r := rayon / T + 0.5
@@ -312,12 +350,53 @@ func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) ->
 	return touches
 
 
+## Le fadamantium : la couleur en efface une tranche entière, le reste ne lui fait rien.
+func _colore(centre: Vector3, rayon: float, impulsion: Vector3) -> int:
+	var b := boite_englobante()
+	if centre.clamp(b.position, b.end).distance_to(centre) > rayon:
+		return 0
+	if not monde.couleur:
+		monde.tinte(centre.clamp(b.position, b.end))
+		return 1
+	var n := 0
+	for i in cases.size():
+		if vivants[i] and absf(global_position.y + centre_local(i).y - centre.y) < rayon + T * 0.5:
+			_retire(i)
+			n += 1
+			monde.bloc_casse(global_position + centre_local(i), Color.from_hsv(randf(), 0.75, 1.0), impulsion, XP[mats[i]])
+	if n > 0:
+		monde.peint(self, centre)
+	return n
+
+
+## Tout ce qui tient encore part d'un bloc : son étage vient de s'écraser.
+func ecroule(elan: Vector3) -> void:
+	var ids := PackedInt32Array()
+	for i in cases.size():
+		if vivants[i]:
+			ids.append(i)
+	if ids.is_empty():
+		return
+	souche = true
+	for i in ids:
+		_retire(i)
+	monde.ajoute_morceau(self, ids, elan)
+
+
+## Le bâtiment suit son étage qui tombe.
+func deplace(t: Transform3D) -> void:
+	transform = t
+	PhysicsServer3D.body_set_state(_corps, PhysicsServer3D.BODY_STATE_TRANSFORM, t)
+
+
 ## Coup horizontal au ras du sol, depuis `centre` : un éventail tourné vers `a`. Il entaille la base, et le
 ## bâtiment finit par basculer du côté entaillé, comme un arbre. Avec assez de force pour sa matière,
 ## un seul coup la traverse de part en part. Renvoie le nombre de blocs touchés.
 func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degats: float, force: int, couches: int, impulsion: Vector3) -> int:
 	if restants == 0 or not boite_englobante().grow(portee).has_point(centre):
 		return 0
+	if fada:
+		return _colore(centre + a * minf(portee, 2.0), portee * 0.8, impulsion)
 	var bas := floori((centre.y - global_position.y) / T)
 	var touches := PackedInt32Array()
 	for x in taille.x:
@@ -358,7 +437,7 @@ func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degat
 
 ## Une explosion au pied du mur : si elle emporte assez d'appuis, il basculera de son côté.
 func mine_base(ici: Vector3, rayon: float) -> void:
-	if restants == 0 or not boite_englobante().grow(rayon).has_point(ici) or ici.y - global_position.y > rayon * 0.7:
+	if restants == 0 or fada or not boite_englobante().grow(rayon).has_point(ici) or ici.y - global_position.y > rayon * 0.7:
 		return
 	var vers := Vector3(ici.x - global_position.x, 0, ici.z - global_position.z)
 	if vers.length() > 0.5:
@@ -401,6 +480,8 @@ func _desequilibre() -> Vector3:
 
 ## Il bascule d'un bloc autour de ses derniers appuis, qui restent plantés comme une souche.
 func _abat(vers: Vector3) -> void:
+	if fada and not monde.couleur:
+		return
 	souche = true
 	_elan = vers * 6.0
 	var haut := PackedInt32Array()
@@ -443,7 +524,7 @@ func non_soutenus() -> PackedInt32Array:
 	cout.resize(cases.size())
 	cout.fill(99)
 	var paliers: Array[PackedInt32Array] = []
-	for k in PORTEE + 1:
+	for k in portee + 1:
 		paliers.append(PackedInt32Array())
 	var au_sol := 0
 	for i in cases.size():
@@ -454,7 +535,7 @@ func non_soutenus() -> PackedInt32Array:
 	if not souche and au_sol < _appuis * APPUI_MIN:
 		cout.fill(99)
 		paliers[0].clear()
-	for k in PORTEE + 1:
+	for k in portee + 1:
 		var n := 0
 		while n < paliers[k].size():
 			var i := paliers[k][n]
@@ -466,7 +547,7 @@ func non_soutenus() -> PackedInt32Array:
 				if j < 0 or not vivants[j]:
 					continue
 				var c := k if v == Vector3i.UP else k + 1
-				if c <= PORTEE and c < cout[j]:
+				if c <= portee and c < cout[j]:
 					cout[j] = c
 					paliers[c].append(j)
 	var r := PackedInt32Array()
@@ -477,11 +558,11 @@ func non_soutenus() -> PackedInt32Array:
 
 
 ## Le sol s'est ouvert dessous : les blocs du bas qui pendent dans le vide ne portent plus rien.
-func mine(sol: Sol) -> void:
+func mine(vide: Callable) -> void:
 	for i in cases.size():
 		if cases[i].y == 0 and vivants[i] and not _sans_sol.has(i):
 			var p := global_position + centre_local(i)
-			if sol.trou(p.x, p.z) > 0.8:
+			if vide.call(p.x, p.z):
 				_sans_sol[i] = true
 				if not _a_verifier:
 					_a_verifier = true

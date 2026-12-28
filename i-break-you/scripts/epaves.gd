@@ -42,7 +42,7 @@ func _process(dt: float) -> void:
 		var v: Vector3 = o.v
 		v.y -= 22.0 * dt
 		p += v * dt
-		var sol := monde.hauteur(p.x, p.z) + float(o.rayon)
+		var sol := monde.sol_sous(p) + float(o.rayon)
 		var tour: Vector3 = o.tour
 		if p.y < sol:
 			p.y = sol

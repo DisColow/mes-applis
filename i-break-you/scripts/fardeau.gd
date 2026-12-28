@@ -42,7 +42,7 @@ func _cherche() -> void:
 		return
 	var mieux := 3.6
 	for b in h.monde.batiments:
-		if b.restants < BLOCS_MIN:
+		if b.restants < BLOCS_MIN or b.fada:
 			continue
 		var bo := b.boite_englobante()
 		var d := h.position.clamp(bo.position, bo.end).distance_to(h.position)
@@ -147,7 +147,7 @@ func _montre_ou() -> void:
 	for k in 80:
 		v.y -= Morceau.GRAVITE * 0.06
 		p += v * 0.06
-		var arret := p.y - _bas < h.monde.hauteur(p.x, p.z)
+		var arret := p.y - _bas < h.monde.sol_sous(p)
 		if not arret and k > 3:
 			for b in h.monde.batiments:
 				if b.restants > 0 and b.boite_englobante().has_point(p):
@@ -155,7 +155,7 @@ func _montre_ou() -> void:
 					break
 		if arret:
 			break
-	h.monde.zones.disque("jet", Vector3(p.x, h.monde.hauteur(p.x, p.z) + 1.0, p.z), charge.souffle(), Zones.HEROS, 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008))
+	h.monde.zones.disque("jet", Vector3(p.x, h.monde.sol_sous(p) + 1.0, p.z), charge.souffle(), Zones.HEROS, 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008))
 
 
 func jette() -> bool:

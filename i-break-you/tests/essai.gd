@@ -57,6 +57,11 @@ extends Node
 ##   captures-figurines  refait leurs images, avant et après ;
 ##   film-figurines  enregistre leur marche image par image, dans un dossier donné en plus ;
 
+##   ville     vérifie Morneville : fadamantium, rampes, ascenseurs, salles, couleurs et planchers ;
+##   ville-partie  y joue au niveau 35, avec les gardes et des bombes lancées à la main ;
+##   ville-chute  fait tomber toute la ville, et affiche le pire temps de calcul ;
+##   captures-ville  refait ses images ;
+
 signal fin_image  ## Tout est en place, juste avant le dessin.
 
 var principal: Node
@@ -125,6 +130,10 @@ func _ready() -> void:
 		"captures-butin": await captures_butin()
 		"magasin": await magasin()
 		"captures-magasin": await captures_magasin()
+		"ville": await ville()
+		"ville-partie": await ville_partie()
+		"ville-chute": await ville_chute()
+		"captures-ville": await captures_ville()
 		"captures-arbre": await captures_arbre()
 		"captures-turbo": await captures_turbo()
 		"mesure-vol": await mesure_vol()
@@ -4419,3 +4428,323 @@ func equipement() -> void:
 		await images(1)
 		pli = maxf(pli, h._chausses[2].global_basis.z.normalized().angle_to(h._chausses[0].global_basis.z.normalized()))
 	verifie(pli > 0.15, "et plient avec les orteils en courant (%.2f)" % pli)
+
+
+# --- Morneville, la ville grise --------------------------------------------------
+
+func _va_en_ville(niveau: int) -> VilleGrise:
+	principal.interface._menu.visible = false
+	principal.interface._hud.visible = true
+	principal.interface._touches = true
+	principal._visite(niveau)
+	await images(12)
+	var v: VilleGrise = principal.monde
+	v.sans_arret = true
+	return v
+
+
+func _met(p: Vector3, vers: Vector3) -> void:
+	var h := monde().heros
+	h.position = p
+	h.velocity = Vector3.ZERO
+	h.tourne_vers(vers)
+	monde().camera._cible = p + Vector3.UP * 2
+	monde().camera.lacet = atan2(-vers.x, -vers.z)
+	monde().camera.tangage = -0.2
+
+
+func _vire_ennemis() -> void:
+	for e: Ennemi in monde().ennemis.duplicate():
+		monde().ennemis.erase(e)
+		e.queue_free()
+
+
+## Les règles : ce que le fadamantium supporte, ce qui le casse, et où l'on peut aller.
+func ville() -> void:
+	var v := await _va_en_ville(60)
+	var h := v.heros
+	_vire_ennemis()
+	verifie(h._arme_actuelle == Puissance.Arme.ROULEAU, "au niveau 60, on arrive avec le grand rouleau")
+	print("        %d bâtiments, %d blocs, %d objets" % [v.batiments.size(), v._blocs, v.objets.size()])
+	# On monte à pied, par les trois rampes.
+	h.equipe(Puissance.Arme.POINGS)
+	_met(Vector3(-22, 0.1, 6), Vector3.FORWARD)
+	for e in v.etages:
+		var r := e.rampe
+		var cx: float = (r.x0 + r.x1) * 0.5
+		_met(Vector3(cx, r.y0 + 0.1, minf(r.z0 + 3.0, 10.0)), Vector3.FORWARD)
+		await images(10)
+		var ok := await _marche(cx, r.palier + (1.5 if r.palier < r.z1 else -4.0), 900)
+		if r.palier < r.z1:  # Sur le palier, on tourne vers le plancher.
+			ok = ok and await _marche(signf(-cx) * -(absf(cx) - 9.0), r.palier + 4.5, 400)
+		verifie(ok and absf(h.position.y - e.haut()) < 0.6, "la rampe mène à l'étage %d (hauteur %.1f)" % [e.num, h.position.y])
+	# Les ascenseurs portent.
+	for e in v.etages:
+		var a: Vector3 = e._asc
+		_met(Vector3(a.x, e.ascenseur.position.y + 0.3, a.z), Vector3.FORWARD)
+		var bas := INF
+		var haut := -INF
+		for i in 900:
+			await images(1)
+			bas = minf(bas, h.position.y)
+			haut = maxf(haut, h.position.y)
+		verifie(bas < a.y + 1.0 and haut > e.y - 0.8, "l'ascenseur de l'étage %d fait l'aller-retour (%.1f à %.1f)" % [e.num, bas, haut])
+	# Les couleurs se ramassent toutes, et sont bien posées sur quelque chose.
+	for l: Dictionary in v.bombes.places + (v.bombes as Couleurs).rouleaux:
+		_met(l.pos + Vector3(1.0, 0.2, 0), Vector3.LEFT)
+		v.bombes.stock = 0
+		h.rouleau_coups = 0
+		await images(25)
+		verifie(v.bombes.stock > 0 or h.rouleau_coups > 0, "couleur ramassée en %v" % l.pos)
+	h.rouleau_coups = 0
+	h.equipe(Puissance.Arme.POINGS)
+	# On entre dans les salles.
+	for nom: String in v.salles:
+		var b: Batiment = v.salles[nom]
+		_met(b.position + Vector3(0, 0.1, b.taille.z * 0.8 + 3.0), Vector3.FORWARD)
+		await images(6)
+		var ok := await _marche(b.position.x, b.position.z + b.taille.z * 0.8 - 3.0, 260)
+		verifie(ok and b.restants == b.total, "on entre dans « %s » sans rien casser" % nom)
+	# Le fadamantium.
+	var p := v.etages[0].piliers[0]
+	h.equipe(Puissance.Arme.POINGS)
+	_met(p.position + Vector3(0, 0.1, 4.6), Vector3.FORWARD)
+	for i in 4:
+		await coup()
+		await images(30)
+	await coup(80)
+	await images(60)
+	verifie(p.restants == p.total, "les poings de niveau 60 ne lui font rien")
+	v.arrache_sol(p.position + Vector3(0, 0, 4), 14.0, 5.0, Vector3.FORWARD)
+	await images(60)
+	verifie(p.restants == p.total, "arracher le sol ne le fait pas tomber")
+	var immeuble: Batiment = null
+	for b in v.batiments:
+		if not b.fada and b.taille.y >= 8 and b.position.y < 1.0:
+			immeuble = b
+			break
+	immeuble.frappe(immeuble.position + Vector3(0, 2, 0), 9.0, 5000.0, Vector3.FORWARD)
+	await images(90)
+	verifie(immeuble.restants < immeuble.total, "un immeuble gris, lui, casse")
+	# Une bombe de peinture.
+	v.bombes._saute(p.position + Vector3(0, 2, 2.6))
+	await images(30)
+	verifie(p.restants == 0 or p.detruit, "une bombe de peinture casse un pilier entier")
+	verifie(v.etages[0].casses() == 1 and v.etages[0].etat == Etage.Etat.TIENT, "l'étage tient sur trois piliers")
+	# Le rouleau jetable, porté à la main.
+	var q := v.etages[0].piliers[1]
+	h.prend_rouleau(2)
+	_met(q.position + Vector3(0, 0.1, 4.4), Vector3.FORWARD)
+	await images(10)
+	await coup()
+	await images(60)
+	verifie(q.detruit or q.restants == 0, "un coup de rouleau casse un pilier (reste %d coup)" % h.rouleau_coups)
+	verifie(h.rouleau_coups == 1, "il use bien un coup")
+	# Le plancher.
+	var e := v.etages[1]
+	var n := e.dalles_restantes
+	_met(Vector3(12, e.haut() + 0.1, -131), Vector3.FORWARD)
+	v.fissure(h.position, 5.0)
+	verifie(e.dalles_restantes == n, "un premier plongeon fend seulement les dalles")
+	v.fissure(h.position, 5.0)
+	await images(70)
+	print("        ", h.position, " vitesse ", h.velocity)
+	verifie(e.dalles_restantes < n and h.position.y < e.haut() - 5.0, "le deuxième passe à travers (%d dalles)" % (n - e.dalles_restantes))
+
+
+## La ville tombe, étage par étage, du bas vers le haut puis d'un seul coup.
+func ville_chute() -> void:
+	var v := await _va_en_ville(60)
+	var h := v.heros
+	_vire_ennemis()
+	_met(Vector3(0, 0.1, -92), Vector3.FORWARD)
+	var pire := 0.0
+	# Le dernier étage d'abord : il tombe sur celui du dessous, qui tient.
+	for k in 3:
+		v.bombes._saute(v.etages[2].piliers[k].position + Vector3(0, 2, 2.6))
+		await images(12)
+	verifie(v.etages[2].etat == Etage.Etat.GRONDE, "trois piliers cassés : l'étage 3 gronde")
+	var vues := 0
+	while v.etages[2].etat != Etage.Etat.FINI and vues < 900:
+		await images(1)
+		vues += 1
+	verifie(v.etages[2].etat == Etage.Etat.FINI, "il tombe (%d images)" % vues)
+	verifie(v.etages[1].tient() and v.etages[0].tient(), "les étages du dessous tiennent")
+	await images(150)
+	for l: Dictionary in v.bombes.places + (v.bombes as Couleurs).rouleaux:
+		if l.pos.y > 50.0:
+			verifie(false, "couleur restée en l'air en %v" % l.pos)
+	print("        ville debout : %.0f %%" % (v.debout * 100))
+	# Puis le premier, qui porte le deuxième.
+	_met(Vector3(0, 0.1, -92), Vector3.FORWARD)
+	h.vie = h.vie_max() if h.has_method("vie_max") else h.vie
+	for k in 3:
+		v.bombes._saute(v.etages[0].piliers[k].position + Vector3(0, 2, 2.6))
+		await images(12)
+	vues = 0
+	while v.etages[0].etat != Etage.Etat.FINI and vues < 900:
+		await images(1)
+		vues += 1
+	var t0 := Time.get_ticks_usec()
+	for i in 240:
+		var t1 := Time.get_ticks_usec()
+		await images(1)
+		pire = maxf(pire, (Time.get_ticks_usec() - t1) / 1000.0)
+	print("        pendant l'écrasement : %.1f ms de moyenne par image, pire calcul %.1f ms" % [(Time.get_ticks_usec() - t0) / 240000.0, pire])
+	for i in 400:
+		if v.etages[1].etat == Etage.Etat.FINI:
+			break
+		await images(1)
+	verifie(v.etages.all(func(x: Etage) -> bool: return x.etat == Etage.Etat.FINI), "le deuxième l'a suivi : plus aucun étage")
+	verifie(h.vie > 0.0 and h.position.y > -6.0 and h.position.y < 12.0, "le héros a tout pris sur la tête et tient debout (vie %.0f, hauteur %.1f)" % [h.vie, h.position.y])
+	await images(300)
+	verifie(not h.protege, "le héros n'est plus protégé une fois la poussière retombée")
+	print("        ville debout : %.0f %%, objectif : %s" % [v.debout * 100, v._objectif])
+	verifie(v.debout > VilleGrise.DEBOUT_FIN, "il reste des immeubles à finir à la main")
+	var gagne := [false]
+	v.ville_tombee.connect(func() -> void: gagne[0] = true)
+	for b in v.batiments:
+		if b.restants > 0:
+			b.ecroule(Vector3.FORWARD)
+	await images(500)
+	verifie(gagne[0], "tout est par terre : la ville est tombée (%.1f %%)" % (v.debout * 100))
+	principal._recommencer()
+	await images(10)
+	verifie(not principal.monde is VilleGrise, "on retrouve le monde ordinaire au menu")
+
+
+func _vue_ville(nom: String, de: Vector3, vers: Vector3) -> void:
+	monde().camera._film_k = 1.0
+	monde().camera.filme(de, vers, 9.0)
+	await images(4)
+	await photo(nom)
+
+
+## Une vraie partie au niveau 35 : des gardes à chaque étage, une bombe lancée à la main, un étage qui tombe.
+func ville_partie() -> void:
+	var v := await _va_en_ville(35)
+	v.sans_arret = false
+	var h := v.heros
+	verifie(h.carrure.points == 0, "au niveau 35, les points de muscle sont déjà placés")
+	verifie(h._arme_actuelle != Puissance.Arme.ROULEAU and v.bombes.stock == 0, "on arrive sans couleur")
+	verifie(v.cible != null and v._objectif.begins_with("Monte"), "l'objectif envoie chercher la couleur")
+	var hauts := {}
+	for e in v.ennemis:
+		hauts[e.get_instance_id()] = e.position.y
+	_met(Vector3(6, 48.1, -98), Vector3.FORWARD)
+	var vie := h.vie
+	var touche := false
+	for i in 900:
+		await images(1)
+		touche = touche or h.vie < vie
+	verifie(touche, "les gardes de l'étage attaquent (vie %.0f)" % h.vie)
+	var tombes := 0
+	for e in v.ennemis:
+		if e.position.y < hauts.get(e.get_instance_id(), -INF) - 4.0:
+			tombes += 1
+	verifie(tombes == 0, "aucun garde ne tombe de son étage (%d)" % tombes)
+	verifie(v.ennemis.all(func(e: Ennemi) -> bool: return e.position.y > -2.0), "aucun ne passe sous le sol")
+	_vire_ennemis()
+	v.bombes.stock = 3
+	h.vie = Heros.VIE_MAX
+	h.sieste = 0.0
+	var e := v.etages[1]
+	for k in 3:
+		var p := e.piliers[k]
+		_met(p.position + Vector3(0, 0.1, 13.0), Vector3.FORWARD)
+		await images(20)
+		v.bombes.vise = true
+		await images(4)
+		v.bombes.lance()
+		await images(140)
+	verifie(e.casses() == 3, "trois bombes lancées à la main, trois piliers cassés (%d)" % e.casses())
+	print("        niveau %d après les piliers" % v.niveau)
+	_met(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	for i in 700:
+		await images(1)
+		if e.etat == Etage.Etat.FINI:
+			break
+	await images(300)
+	verifie(e.etat == Etage.Etat.FINI and v.etages[2].etat == Etage.Etat.FINI, "l'étage 2 tombe, et le 3 avec")
+	verifie(h.vie > 50.0, "à l'écart, le héros n'a rien")
+	print("        niveau %d, ville debout %.0f %%, objectif : %s" % [v.niveau, v.debout * 100, v._objectif])
+
+
+func _compte_image(quoi: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	await images(2)
+	await RenderingServer.frame_post_draw
+	print("        %s : %d appels de dessin, %d k triangles" % [quoi, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+	RenderingServer.render_loop_enabled = false
+
+
+## Sans dessin entre les images : à lancer avec --fixed-fps 60.
+func captures_ville() -> void:
+	RenderingServer.render_loop_enabled = false
+	var ui: Interface = principal.interface
+	await images(60)
+	ui._choisit_ville()
+	await images(40)
+	await photo("ville-menu")
+	ui._ferme_popup()
+	await images(30)
+	await _compte_image("le menu du jeu ordinaire")
+	place(0, Monde.VILLE_Z + 30.0, Vector3.FORWARD, 20)
+	await images(30)
+	await _compte_image("la ville ordinaire")
+	var v := await _va_en_ville(35)
+	var h := v.heros
+	_vire_ennemis()
+	ui._hud.visible = false
+	await _vue_ville("ville", Vector3(72, 52, 34), Vector3(0, 36, -96))
+	await _compte_image("la ville entière")
+	v.camera._film = {}
+	v.camera._film_k = 0.0
+	ui._hud.visible = true
+	_met(Vector3(0, 0.1, 9), Vector3.FORWARD)
+	v.camera.lacet = 0.12
+	v.camera.tangage = 0.08
+	await images(200)
+	await photo("ville-entree")
+	await _compte_image("l'entrée")
+	_met(Vector3(0.6, 72.1, -89.6), Vector3.FORWARD)
+	await images(170)
+	await photo("ville-couleurs")
+	# Un pilier du deuxième étage, une bombe, puis les deux autres.
+	_met(Vector3(20, 24.1, -72), Vector3(0.25, 0, -1))
+	v.bombes.stock = 1
+	await images(170)
+	v.bombes._saute(v.etages[1].piliers[1].position + Vector3(0, 2, 2.6))
+	await images(9)
+	await photo("ville-peinture")
+	await images(50)
+	for k: int in [0, 2]:
+		v.bombes._saute(v.etages[1].piliers[k].position + Vector3(0, 2, 2.6))
+	_met(Vector3(6, 24.1, -52), Vector3.FORWARD)
+	await images(150)
+	await photo("ville-gronde")
+	while v.etages[1].etat == Etage.Etat.GRONDE:
+		await images(1)
+	for k in 5:
+		await images(32)
+		await photo("/tmp/vues/chute%d" % k)
+		await _compte_image("la chute %d" % k)
+	_met(Vector3(0, 0.1, 8), Vector3.FORWARD)
+	for k: int in [0, 1, 2]:
+		v.bombes._saute(v.etages[0].piliers[k].position + Vector3(0, 2, 2.6))
+	await images(20)
+	while v.etages[0].etat == Etage.Etat.GRONDE:
+		await images(1)
+	for k in 5:
+		await images(30)
+		await photo("/tmp/vues/chute%d" % (k + 5))
+	await images(240)
+	await photo("/tmp/vues/apres")
+	for b in v.batiments:
+		if b.restants > 0:
+			b.ecroule(Vector3.FORWARD)
+	await images(260)
+	await photo("ville-fin")
+	await images(200)
+	await photo("ville-victoire")

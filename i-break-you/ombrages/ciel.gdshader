@@ -5,6 +5,7 @@ uniform vec3 milieu : source_color = vec3(0.36, 0.72, 1.0);
 uniform vec3 horizon : source_color = vec3(0.8, 0.93, 1.0);
 uniform vec3 soleil : source_color = vec3(1.0, 0.97, 0.86);
 uniform vec3 vers_soleil = vec3(-0.5, 0.72, 0.45);
+uniform float fadeur = 0.0;
 uniform sampler2D taches : repeat_enable, filter_linear;
 
 float bruit(vec2 p) {
@@ -44,5 +45,6 @@ void sky() {
 	float pres = 0.01 + 0.085 * bruit(vec2(tour * 8.0, 0.27)) + 0.016 * bruit(vec2(tour * 31.0, 0.8));
 	c = mix(c, vec3(0.5, 0.7, 0.92), smoothstep(0.0, 0.003, pres - h));
 
-	COLOR = mix(c, soleil, smoothstep(0.988, 0.99, a));
+	c = mix(c, soleil, smoothstep(0.988, 0.99, a));
+	COLOR = mix(c, vec3(mix(0.8, dot(c, vec3(0.3, 0.55, 0.15)), 0.4)) * vec3(0.95, 0.98, 1.02), fadeur);
 }

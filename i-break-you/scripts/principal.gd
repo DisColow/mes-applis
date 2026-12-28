@@ -16,6 +16,7 @@ func _ready() -> void:
 	interface.rencontre.connect(func() -> void: monde.commence_rencontre())
 	interface.glisser.connect(func() -> void: monde.commence_planche())
 	interface.bataille.connect(func() -> void: monde.commence_armee())
+	interface.visiter.connect(_visite)
 	interface.recommencer.connect(_recommencer)
 	interface.mesurer.connect(_mesurer)
 	interface.branche(monde)
@@ -32,6 +33,18 @@ func _nouveau_monde() -> void:
 	monde = Monde.new()
 	add_child(monde)
 	move_child(monde, 0)
+
+
+## La ville grise a son propre monde : on range l'autre d'abord.
+func _visite(niveau: int) -> void:
+	var avant := monde
+	remove_child(avant)
+	avant.queue_free()
+	monde = VilleGrise.new()
+	add_child(monde)
+	move_child(monde, 0)
+	interface.branche(monde)
+	monde.commence(niveau)
 
 
 func _jouer(niveau: int) -> void:
