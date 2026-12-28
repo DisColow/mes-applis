@@ -6287,6 +6287,8 @@ func quetes() -> void:
 	m = monde()
 	verifie(m.mission != null and not m.quetes.ouvertes() and m.grande_quete().nom == "Rendez-nous Chouquette", "pendant la mission, seulement la mission")
 	verifie(m.quetes.liste[0].etat == Quete.Etat.CACHEE, "et les petites quêtes attendent")
+	_passe_film()  # On ne quitte pas une cinématique en route.
+	await images(30)
 	ui._quitte()
 	await images(120)
 	ui.demarre(-35)
@@ -6313,7 +6315,7 @@ func captures_quetes() -> void:
 	ui._reprend()
 	qs.accepte(qs.trouve("caisses"))
 	m.casse.compte("caisse", Casse.Camp.NORMA, 3, Vector3.ZERO)
-	m.heros.position = au_sol(0, 2)
+	m.heros.position = au_sol(-1, -7)  # Loin du lit de camp, qui boucherait la vue.
 	m.camera.lacet = 0.0
 	m.temps = 5.0
 	await images(150)
