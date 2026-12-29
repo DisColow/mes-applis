@@ -220,6 +220,8 @@ func joue() -> void:
 	ed.annule()
 	v.call(bati != null and ed.carte.vide() and ed.peut_refaire(), "annuler remet la carte d'avant")
 
+	await foret()
+	bazar()
 	retouche()
 	var depuis := Time.get_ticks_msec()
 	ed._refait_sol()
@@ -322,6 +324,69 @@ func joue() -> void:
 	pc.arrete()
 
 
+## Le pinceau de forêt se remplit tout de suite, sans figer l'éditeur ni coller les arbres.
+func foret() -> void:
+	ed.regle_rayon(30.0)
+	ed.force = 0.5
+	var pire := 0
+	var total := Time.get_ticks_msec()
+	ed.outil = Editeur.Outil.FORET
+	ed._commence()
+	ed._sol = Vector3(250, 0, -110)
+	ed._prepare_semis()
+	var images := 0
+	for k in 60:
+		var t := Time.get_ticks_msec()
+		ed._plante(1.0 / 60.0)
+		pire = maxi(pire, Time.get_ticks_msec() - t)
+		if k == 20:
+			images = ed.carte.ajoute.size()
+	var n := ed.carte.ajoute.size()
+	print("forêt : %d arbres, dont %d en un tiers de seconde, au pire %d ms par image" % [n, images, pire])
+	essai.verifie(n > 60 and images > n * 0.85, "la forêt se remplit en un tiers de seconde (%d arbres)" % n)
+	var serres := 0
+	for a in ed.carte.ajoute:
+		for b in ed.carte.ajoute:
+			if a.id < b.id and Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z)) < 5.0:
+				serres += 1
+	essai.verifie(serres == 0, "sans arbres collés")
+	total = Time.get_ticks_msec()
+	ed._tire = ""
+	ed._valide(false)
+	print("fin du coup de pinceau : %d ms" % (Time.get_ticks_msec() - total))
+	ed.outil = Editeur.Outil.CHOISIR
+	ed.annule()
+	essai.verifie(ed.carte.vide(), "et s'annule d'un coup")
+	ed._refaits.clear()
+	ed.regle_rayon(9.0)
+	await essai.images(2)
+
+
+## Chaque objet de la palette se fabrique, tient dans sa boîte de choc, et revient du fichier.
+func bazar() -> void:
+	var ranges := {}
+	for t: String in Bazar.TIROIRS:
+		for k: String in Bazar.TIROIRS[t]:
+			essai.verifie(not ranges.has(k), "%s rangé deux fois" % k) if ranges.has(k) else null
+			ranges[k] = true
+	var manque := (Carte.OBJETS.keys() + Bazar.FICHES.keys()).filter(func(k: String) -> bool: return not ranges.has(k))
+	essai.verifie(manque.is_empty() and ranges.size() > 70, "les %d objets sont tous dans un tiroir %s" % [ranges.size(), manque])
+	var faux := []
+	for k: String in ranges:
+		var o := Objet.cree(k)
+		ed.monde.add_child(o)
+		var b := EditeurVue._boite(o, Transform3D.IDENTITY)
+		var t: Vector3 = Bazar.FICHES[k].t if Bazar.a(k) else b.size
+		if b.size.y < 0.3 or b.position.y < -1.0 or absf(b.end.y - t.y) > 0.5 or absf(b.size.x - t.x) > 1.1 or absf(b.size.z - t.z) > 1.1:
+			if Bazar.a(k) and k != "drapeau":
+				faux.append("%s %s / %s" % [k, b.size.snappedf(0.1), t])
+		o.free()
+	essai.verifie(faux.is_empty(), "chaque objet tient dans sa boîte de choc\n%s" % "\n".join(faux))
+	var c := Carte.new()
+	c.ajoute = [{"id": 1, "genre": "objet", "quoi": "canard", "x": 0.0, "z": 0.0, "rot": 0.0}]
+	essai.verifie(Carte.lis(c.en_texte()).ajoute.size() == 1, "un objet du bazar revient du fichier")
+
+
 ## Attend sans dessiner : sans carte graphique, c'est le dessin qui coûte. (Demande --fixed-fps.)
 func patiente(n: int) -> void:
 	RenderingServer.render_loop_enabled = false
@@ -381,8 +446,21 @@ func captures() -> void:
 	ed.prend_modele("metier", "eglise")
 	regarde.call(Vector2(10, -60), 80.0, -0.3)
 	await photo("editeur-batiments")
+	ed.vue._defile.scroll_vertical = 590
+	ed.prend_modele("metier", "roue")
+	regarde.call(Vector2(170, -120), 70.0, -0.3)
+	await photo("editeur-casse")
 	ed.prend_outil(Editeur.Outil.OBJETS)
 	await photo("editeur-objets")
+	ed.vue._tiroir = "À casser"
+	ed.vue._outil_vu = -1
+	ed.vue._maj()
+	await photo("editeur-casser")
+	ed.prend_outil(Editeur.Outil.FORET)
+	regarde.call(Vector2(235, -110), 110.0, 0.3)
+	trait_(Editeur.Outil.FORET, Vector2(235, -110), 1.0)
+	ed.prend_outil(Editeur.Outil.FORET)
+	await photo("editeur-foret")
 	ed.prend_outil(Editeur.Outil.RELIEF)
 	regarde.call(Vector2(235, -60), 110.0, 0.3)
 	await photo("editeur-relief")
@@ -396,3 +474,30 @@ func captures() -> void:
 	await photo("editeur-envoi")
 	ed.vue.aide()
 	await photo("editeur-aide")
+
+
+## Tous les objets de la palette côte à côte, pour les juger d'un coup d'œil.
+func planche() -> void:
+	await ouvre()
+	ed.vue.visible = false
+	ed.set_process(false)
+	var tous := []
+	for t: String in Bazar.TIROIRS:
+		tous.append_array(Bazar.TIROIRS[t].filter(func(k: String) -> bool: return Bazar.a(k)))
+	for page in 4:
+		var mis := []
+		for k in range(page * 16, mini(tous.size(), page * 16 + 16)):
+			var o := Objet.cree(tous[k])
+			var i := k % 16
+			ed.monde.add_child(o)
+			var ou := Vector2(200 + (i % 4) * 5.5, -95 + (i / 4) * 5.5)
+			o.position = Vector3(ou.x, ed.monde.hauteur(ou.x, ou.y), ou.y)
+			o.rotation.y = 0.5
+			mis.append(o)
+		ed.cam.global_position = Vector3(208, ed.monde.hauteur(208, -80) + 17, -62)
+		ed.cam.look_at(Vector3(208, ed.monde.hauteur(208, -87) + 1.5, -87))
+		await patiente(3)
+		await essai.images(3)
+		await essai.photo("/tmp/bazar-%d" % page)
+		for o: Node in mis:
+			o.queue_free()
