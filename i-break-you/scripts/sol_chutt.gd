@@ -14,6 +14,7 @@ func _init() -> void:  # Pas de super() : ce village a son propre relief.
 	for j in NZ:
 		for i in NX:
 			_base[j * NX + i] = _pente(X0 + i * PAS, Z0 - j * PAS, bruit)
+	_brut = _base.duplicate()
 	_hauteurs = _base.duplicate()
 
 

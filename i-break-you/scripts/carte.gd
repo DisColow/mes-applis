@@ -48,6 +48,9 @@ static var _gardee: Carte
 static var _lue := false
 
 var nom := "Ma carte"
+var zone := "monde"  ## La carte du jeu que ces retouches concernent (voir Mondes).
+var theme := "prairie"  ## Le sol d'une zone créée dans l'éditeur.
+var zones := {}  ## Dans la grande carte : id -> les retouches de chaque autre zone. Un seul fichier porte tout le monde.
 var date := 0.0
 var contre := 0.0  ## Reçue sur le téléphone : la date du monde officiel qu'elle remplace.
 var bouge := {}  ## clé -> [x, z, rotation], et [largeur, profondeur] en plus pour un bâtiment
@@ -69,6 +72,20 @@ static func courante() -> Carte:
 		_lue = true
 		_gardee = choisis(ouvre(RECUE), ouvre(LIVREE))
 	return _gardee
+
+
+## Les retouches d'une zone. Vides si l'éditeur n'y a jamais touché.
+static func pour(id: String) -> Carte:
+	var c := courante()
+	if id == "monde":
+		return c
+	return c.zones[id] if c.zones.has(id) else neuve(id)
+
+
+static func neuve(id: String) -> Carte:
+	var c := Carte.new()
+	c.zone = id
+	return c
 
 
 static func choisis(du_pc: Carte, officielle: Carte) -> Carte:
@@ -120,6 +137,8 @@ func empreinte() -> int:
 
 
 static func nom_objet(quoi: String) -> String:
+	if quoi == "portail":
+		return "Portail vers une zone"
 	return Bazar.FICHES[quoi].nom if Bazar.a(quoi) else OBJETS.get(quoi, quoi.capitalize())
 
 
@@ -143,6 +162,13 @@ func en_dictionnaire() -> Dictionary:
 		"relief": {"sol": _range(relief.sol), "plaine": _range(relief.plaine)}, "peinture": {"sol": _range(peinture.sol), "plaine": _range(peinture.plaine)}}
 	if contre > 0.0:
 		d.contre = contre
+	if zone != "monde":
+		d.zone = zone
+		d.theme = theme
+	if not zones.is_empty():
+		d.zones = {}
+		for id: String in zones:
+			d.zones[id] = zones[id].en_dictionnaire()
 	return d
 
 
@@ -190,6 +216,17 @@ static func lis(texte: String) -> Carte:
 
 static func depuis(d: Dictionary) -> Carte:
 	var c := Carte.new()
+	c.zone = str(d.get("zone", "monde")).left(40)
+	c.theme = str(d.get("theme", "prairie"))
+	if not Mondes.THEMES.has(c.theme):
+		c.theme = "prairie"
+	var z: Variant = d.get("zones")
+	if z is Dictionary and c.zone == "monde":
+		for id: Variant in z:
+			if id is String and id != "monde" and id.length() <= 40 and z[id] is Dictionary and c.zones.size() < Mondes.MAX + Mondes.FIXES.size():
+				z[id].erase("zones")
+				c.zones[id] = depuis(z[id])
+				c.zones[id].zone = id
 	c.nom = str(d.get("nom", c.nom)).left(60)
 	c.date = float(d.date) if _nombre(d.get("date")) else 0.0
 	c.contre = float(d.contre) if _nombre(d.get("contre")) else 0.0
@@ -235,6 +272,8 @@ static func _ajout(x: Variant) -> Dictionary:
 				a.dessus = str(x.get("dessus", "")).left(40)
 			if _nombre(x.get("e")):
 				a.e = clampf(x.e, 0.5, 3.0)
+		"portail":
+			a.vers = str(x.get("vers", "")).left(40)
 		"ennemi":
 			if not ENNEMIS.has(quoi):
 				return {}
@@ -281,6 +320,9 @@ func copie() -> Carte:
 	var c := Carte.new()
 	c.nom = nom
 	c.date = date
+	c.zone = zone
+	c.theme = theme
+	c.zones = zones  # Partagées : annuler ici ne défait rien ailleurs.
 	c.bouge = bouge.duplicate(true)
 	c.enleve = enleve.duplicate()
 	c.ajoute.assign(ajoute.map(func(a: Dictionary) -> Dictionary: return a.duplicate()))
@@ -336,9 +378,11 @@ static func fige(x: float, z: float) -> bool:
 	if x > Plaine.X0:
 		var bord := minf(minf(x - Plaine.X0 - 12.0, Plaine.X1 - x - 6.0), minf(Plaine.Z0 - z - 6.0, z - Plaine.Z1 - 6.0))
 		return bord < 0.0 or Camps.dedans(Vector2(x, z), Camps.PLAT + 3.0) or (x < 95.0 and absf(z - Plaine.PASSAGE) < 9.0)
-	if x < Sol.X0 + 9.0 or x > -Sol.X0 - 9.0 or z > Sol.Z0 - 10.0 or z < Sol.Z0 - (Sol.NZ - 1) * Sol.PAS + 10.0:
-		return true
-	return Barrages.reserve(x, z)
+	return au_bord(x, z) or Barrages.reserve(x, z)
+
+
+static func au_bord(x: float, z: float) -> bool:
+	return x < Sol.X0 + 9.0 or x > -Sol.X0 - 9.0 or z > Sol.Z0 - 10.0 or z < Sol.Z0 - (Sol.NZ - 1) * Sol.PAS + 10.0
 
 
 ## Peut-on poser quelque chose ici ? Vide si oui, sinon la raison.

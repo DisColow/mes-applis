@@ -27,6 +27,17 @@ func _ready() -> void:
 		add_child(e)
 
 
+## Un portail : le monde d'après se construit derrière un écran de chargement, avec le même héros.
+func _voyage(vers: String) -> void:
+	var de := monde.zone
+	monde.heros.fige = true
+	interface.passe_portail(Mondes.nom(vers), func() -> void:
+		var d := monde.sauve()
+		_change_monde(Mondes.cree(vers))
+		monde.debarque(d, de)
+		interface.en_partie())
+
+
 func _branche_interface() -> void:
 	interface = Interface.new()
 	interface.monde = monde
@@ -49,18 +60,24 @@ func _branche_interface() -> void:
 	interface.reprendre.connect(_reprends)
 	interface.mesurer.connect(_mesurer)
 	interface.carte_changee.connect(_recommencer)
+	interface.voyage.connect(_voyage)
 	interface.branche(monde)
 
 
 ## L'éditeur essaie sa carte : une vraie partie, à l'endroit regardé, tous barrages ouverts.
-func essaie(ici: Vector2, cap: float, niveau: int) -> void:
+func essaie(ici: Vector2, cap: float, niveau: int, zone := "monde") -> void:
 	Barrages.leves = true
 	Sauvegarde.sur_disque = false
-	_nouveau_monde()
+	monde = Mondes.cree(zone)
+	add_child(monde)
+	move_child(monde, 0)
 	_branche_interface()
 	monde.heros.position = Vector3(ici.x, monde.hauteur(ici.x, ici.y) + 0.3, ici.y)
 	interface.en_partie()
+	interface.leve_voile()
 	monde.commence(niveau)
+	if zone != "monde":  # Certaines cartes ont leur propre départ.
+		monde.heros.position = Vector3(ici.x, monde.hauteur(ici.x, ici.y) + 0.3, ici.y)
 	monde.heros.tourne_vers(Vector3(-sin(cap), 0, -cos(cap)))
 	monde.camera.lacet = cap
 
@@ -102,6 +119,8 @@ func _au_hameau() -> void:
 static func _monde_pour(d: Dictionary) -> Monde:
 	if d.has("debut"):
 		return Debut.new()
+	if d.has("zone") and Mondes.visitable(d.zone):
+		return Mondes.cree(d.zone)
 	var partie: int = d.partie
 	return VillageChutt.new() if partie == -4 else (VilleGrise.new() if partie <= -35 else Monde.new())
 
@@ -109,6 +128,11 @@ static func _monde_pour(d: Dictionary) -> Monde:
 ## Un monde neuf, où l'on remet la partie telle qu'elle était à la sauvegarde. C'est ce que coûte une panne, et aussi « Continuer ».
 func _reprends(d: Dictionary) -> void:
 	get_tree().paused = false
+	if d.has("zone") and not Mondes.visitable(d.zone) and d.get("ailleurs", {}).has("monde"):
+		var chez_lui: Dictionary = d.ailleurs.monde.duplicate()  # Sa zone n'existe plus : on le remet dans la grande carte.
+		for k: String in Monde.JOUEUR:
+			chez_lui[k] = d[k]
+		d = chez_lui
 	_change_monde(_monde_pour(d))
 	monde.reprend(d)
 	interface.en_partie()

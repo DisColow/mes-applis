@@ -112,6 +112,8 @@ func _ready() -> void:
 	await images(5)
 	match mode:
 		"editeur": await _editeur().joue()
+		"mondes": await _editeur().zones()
+		"captures-mondes": await _editeur().captures_zones()
 		"planche-bazar": await _editeur().planche()
 		"captures-editeur": await _editeur().captures()
 		"barrages": await barrages()
