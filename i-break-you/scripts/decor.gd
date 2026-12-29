@@ -10,6 +10,7 @@ var coul := Color.WHITE
 var gros := 1.0  ## Rayon, pour savoir quand il touche le sol et combien de débris il fait.
 var appuis := PackedInt32Array()
 var clignote: Node3D  ## Un gyrophare : ce nœud s'allume et s'éteint.
+var tourne: Node3D  ## Les ailes d'un moulin : ce nœud tourne sur lui-même.
 var tombe := false
 var _t := 0.0
 var _vitesse := Vector3.ZERO
@@ -19,12 +20,15 @@ var _tour := 0.0
 
 func _ready() -> void:
 	set_physics_process(tombe)
-	set_process(clignote != null)
+	set_process(clignote != null or tourne != null)
 
 
 func _process(dt: float) -> void:
 	_t += dt
-	clignote.visible = fmod(_t, 0.7) < 0.35
+	if clignote:
+		clignote.visible = fmod(_t, 0.7) < 0.35
+	if tourne and not tombe:
+		tourne.rotate_z(-0.7 * dt)
 
 
 func perdu(b: Batiment) -> bool:

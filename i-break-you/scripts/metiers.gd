@@ -22,6 +22,16 @@ const FICHES := {
 		"parties": [["boutique", -0.8, -5.6], ["auvent", -0.8, 3.2], ["totem", 8.4, 6.4]]},
 	"centrale": {"nom": "la centrale électrique", "emprise": Vector2i(24, 16), "camp": Casse.Camp.NORMA,
 		"parties": [["centrale", -9.6, 8.0], ["refroidisseur", -9.6, -4.8], ["refroidisseur", 8.0, -3.2], ["cheminee", 1.6, 8.6], ["pylone", 14.4, 9.6]]},
+	# Les maisons : `maison` dit que leur construction est dans maisons.gd. Elles ne sont pas dans PLACES, c'est l'éditeur qui les pose.
+	"chaumiere": {"nom": "la chaumière", "maison": true, "emprise": Vector2i(9, 7), "camp": Casse.Camp.VILLAGE, "parties": [["chaumiere", 0, 0]]},
+	"colombages": {"nom": "la maison à colombages", "maison": true, "emprise": Vector2i(6, 6), "camp": Casse.Camp.VILLAGE, "parties": [["colombages", 0, 0]]},
+	"chalet": {"nom": "le chalet", "maison": true, "emprise": Vector2i(9, 7), "camp": Casse.Camp.VILLAGE, "parties": [["chalet", 0, 0]]},
+	"ferme": {"nom": "la ferme", "maison": true, "emprise": Vector2i(12, 9), "camp": Casse.Camp.VILLAGE, "parties": [["grange", -4.0, 0], ["silo", 6.4, -1.6]]},
+	"moulin": {"nom": "le moulin à vent", "maison": true, "emprise": Vector2i(7, 7), "camp": Casse.Camp.VILLAGE, "parties": [["moulin", 0, 0]]},
+	"villa": {"nom": "la villa moderne", "maison": true, "emprise": Vector2i(11, 10), "camp": Casse.Camp.VILLAGE, "parties": [["villa", 0, -1.6]]},
+	"pilotis": {"nom": "la cabane sur pilotis", "maison": true, "emprise": Vector2i(7, 8), "camp": Casse.Camp.VILLAGE, "parties": [["pilotis", 0, 0]]},
+	"champignon": {"nom": "la maison champignon", "maison": true, "emprise": Vector2i(9, 9), "camp": Casse.Camp.VILLAGE, "parties": [["champignon", 0, 0]]},
+	"rangee": {"nom": "les maisons de ville", "maison": true, "emprise": Vector2i(9, 6), "camp": Casse.Camp.VILLAGE, "parties": [["rangee", 0, 0]]},
 }
 
 ## Où ils sont sur la carte : [métier, x, z, quarts de tour]. 0 = façade vers +z, 1 = vers +x.
@@ -48,7 +58,10 @@ static func construit(quoi: String, quart: int, monde: Node, rng: RandomNumberGe
 		b.nom = fiche.nom
 		b.metier = quoi
 		b.camp = fiche.camp
-		(Callable(Metiers, "_" + p[0])).call(b, rng)
+		if fiche.has("maison"):
+			Callable(Maisons, p[0]).call(b, rng)
+		else:
+			Callable(Metiers, "_" + p[0]).call(b, rng)
 		b.tourne(quart)
 		b.position = Basis(Vector3.UP, posmod(quart, 4) * PI / 2) * Vector3(p[1], 0, p[2])
 		if not tout.is_empty():

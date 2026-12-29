@@ -156,6 +156,7 @@ func _ready() -> void:
 		"chats": await chats()
 		"metiers": await metiers()
 		"captures-metiers": await captures_metiers()
+		"captures-maisons": await captures_metiers(true)
 		"carte": await carte()
 		"captures-chats": await captures_chats()
 		"equipement": await equipement()
@@ -7990,8 +7991,15 @@ func captures_camps() -> void:
 	RenderingServer.render_loop_enabled = true
 
 
-func captures_metiers() -> void:
-	RenderingServer.render_loop_enabled = false
+## Le terrain est dessiné une fois pour toutes : ce qu'on pose après coup l'a aplani sans qu'il se voie.
+func _sol_a_jour() -> void:
+	var s := monde().sol
+	s._a_refaire.assign(range(Sol.COLONNES * Sol.RANGEES))
+	s.redessine(Sol.COLONNES * Sol.RANGEES)
+
+
+func captures_metiers(maisons := false) -> void:
+	RenderingServer.render_loop_enabled = false  # À lancer avec --fixed-fps.
 	principal.interface._lance(8)
 	await images(60)
 	var m := monde()
@@ -8002,10 +8010,15 @@ func captures_metiers() -> void:
 	m.camera.set_process(false)
 	m.heros.position = au_sol(0, -100)
 	m.camera.fov = 50
-	for b in m.batiments:
-		if b.metier == "" or b.principal:
+	if maisons:
+		for quoi: String in Metiers.FICHES:
+			if Metiers.FICHES[quoi].has("maison"):
+				m.pose_metier(quoi, 30.0, -20.0, 0)
+		_sol_a_jour()
+	for b in m.batiments.duplicate():
+		if b.metier == "" or b.principal or Metiers.FICHES[b.metier].has("maison") != maisons:
 			continue
-		var p: Array = Metiers.PLACES.filter(func(q: Array) -> bool: return q[0] == b.metier)[0]
+		var p: Array = [b.metier, 30.0, -20.0, 0] if maisons else Metiers.PLACES.filter(func(q: Array) -> bool: return q[0] == b.metier)[0]
 		var e := Vector2(Metiers.emprise(b.metier, 0)) * Batiment.T
 		var cap := Basis(Vector3.UP, p[3] * PI / 2)
 		var c := au_sol(p[1], p[2])
@@ -8021,7 +8034,27 @@ func captures_metiers() -> void:
 			m.camera.position = c + cap * Vector3(sin(v[1]), 0, cos(v[1])) * (maxf(e.x, haut * 1.5) * 1.05 + 5.0) * v[2] + Vector3.UP * (haut * 0.55 + 3.0)
 			m.camera.look_at(c + Vector3.UP * haut * 0.42)
 			await images(4)
-			await photo(("metier-" if v[0] == "" else "/tmp/vues/") + b.metier + v[0])
+			await photo((("maison-" if maisons else "metier-") if v[0] == "" else "/tmp/vues/") + b.metier + v[0])
+	if maisons:  # Un hameau fait avec les neuf.
+		for x in m.batiments:
+			x.visible = false
+		for o: Objet in m.objets:
+			o.visible = o.quoi in ["lampadaire", "cloture"] or (absf(o.position.x) > 24.0 and o.quoi in ["sapin", "arbre"])
+		for a: Array in [["chaumiere", -14, -12, 1], ["colombages", 11, -14, 3], ["chalet", -14, -29, 1], ["rangee", 11.5, -28, 3], ["moulin", -27, -21, 0], ["ferme", 17, -56, 0],
+				["champignon", 26, -20, 3], ["villa", -15, -52, 1], ["pilotis", 27, -36, 3]]:
+			m.pose_metier(a[0], a[1], a[2], a[3])
+		_sol_a_jour()
+		m.camera.position = au_sol(3, 12) + Vector3.UP * 13
+		m.camera.look_at(au_sol(0, -26) + Vector3.UP * 3)
+		await images(4)
+		await photo("maisons-hameau")
+		var cabane: Batiment = m.batiments[-1]
+		m.camera.position = cabane.position + Vector3(20, 6, 9)
+		m.camera.look_at(cabane.position + Vector3.UP * 4)
+		cabane.fauche(cabane.position + Vector3(-6.4, 1.0, 0), Vector3(1, 0, 0), 14.0, 1.2, 999.0, 100000, 1, Vector3(8, 2, 0))
+		await images(34)
+		await photo("maison-chute")
+		return
 	# Et quand ils s'écroulent.
 	for o: Objet in m.objets:
 		o.visible = true
@@ -8071,7 +8104,7 @@ func metiers() -> void:
 	m.en_jeu = true
 	m.sans_arret = true
 	var les: Array[Batiment] = m.batiments.filter(func(b: Batiment) -> bool: return b.metier != "")
-	verifie(Metiers.FICHES.keys().all(func(q: String) -> bool: return les.any(func(b: Batiment) -> bool: return b.metier == q)), "les %d métiers sont sur la carte" % Metiers.FICHES.size())
+	verifie(Metiers.FICHES.keys().filter(func(q: String) -> bool: return not Metiers.FICHES[q].has("maison")).all(func(q: String) -> bool: return les.any(func(b: Batiment) -> bool: return b.metier == q)), "les métiers sont tous sur la carte")
 	var blocs := 0
 	for b in les:
 		blocs += b.total
@@ -8086,6 +8119,16 @@ func metiers() -> void:
 			if x != b and x.boite_englobante().grow(-0.05 if x.metier == b.metier else 0.4).intersects(b.boite_englobante().grow(-0.1)):
 				verifie(false, "%s ne touche pas %s" % [b.nom, x.nom if x.nom else str(x.position)])
 	print("   en tout, %d blocs de plus" % blocs)
+	# Les maisons ne sont que dans l'éditeur : on les pose ici dans la plaine.
+	var rang := 0
+	for quoi: String in Metiers.FICHES:
+		if not Metiers.FICHES[quoi].has("maison"):
+			continue
+		var b := m.pose_metier(quoi, 150.0 + 26.0 * (rang % 5), -90.0 - 34.0 * (rang / 5), rang % 4)
+		rang += 1
+		for x: Batiment in [b] + b.annexes:
+			les.append(x)
+			verifie(x.non_soutenus().is_empty(), "%s : %d blocs, %d décors, %d en l'air" % [quoi, x.total, x.decors.size(), x.non_soutenus().size()])
 	# Chaque quart de tour donne le même bâtiment, tourné.
 	var hasard := RandomNumberGenerator.new()
 	for quoi: String in Metiers.FICHES:

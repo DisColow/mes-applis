@@ -296,8 +296,13 @@ func _fait_palette() -> void:
 		Editeur.Outil.CHOISIR:
 			_palette.add_child(ligne("Prends une chose sur la carte pour la déplacer, la tourner ou l'enlever.\n\nMolette : approcher\nClic droit tenu : tourner la vue\nMolette tenue, ou ZQSD : avancer\nF : aller à ce qui est pris", 15))
 		Editeur.Outil.BATIMENTS:
-			_grille(Metiers.FICHES.keys().map(func(k: String) -> Array: return ["metier", k, Editeur.nom_metier(k)])
-				+ Carte.MAISONS.keys().map(func(k: String) -> Array: return ["batiment", k, Carte.MAISONS[k].nom]))
+			var vers := func(k: String) -> Array: return ["metier", k, Editeur.nom_metier(k)]
+			_palette.add_child(ligne("Maisons", 18))
+			_grille(Metiers.FICHES.keys().filter(func(k: String) -> bool: return Metiers.FICHES[k].has("maison")).map(vers))
+			_palette.add_child(ligne("Lieux", 18))
+			_grille(Metiers.FICHES.keys().filter(func(k: String) -> bool: return not Metiers.FICHES[k].has("maison")).map(vers))
+			_palette.add_child(ligne("À régler", 18))
+			_grille(Carte.MAISONS.keys().map(func(k: String) -> Array: return ["batiment", k, Carte.MAISONS[k].nom]))
 			_palette.add_child(ligne("Une fois posés, les maisons, immeubles et tours changent de taille et de couleurs.", 14))
 		Editeur.Outil.OBJETS:
 			_grille(Carte.OBJETS.keys().map(func(k: String) -> Array: return ["objet", k, Carte.OBJETS[k]]))
