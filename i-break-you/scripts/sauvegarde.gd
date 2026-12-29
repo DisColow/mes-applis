@@ -14,7 +14,7 @@ signal faite(etape: bool)
 const VERSION := 1
 const RYTHME := 120.0  ## Entre deux sauvegardes automatiques.
 const POSE := 0.4  ## Le temps que les récompenses de l'étape tombent.
-const CASES := {"mission": "Première mission", "libre": "Jeu libre", "ville": "Morneville", "chutt": "Chutt"}
+const CASES := {"histoire": "Histoire", "mission": "Première mission", "libre": "Jeu libre", "ville": "Morneville", "chutt": "Chutt"}
 
 static var sur_disque := true
 static var dossier := "user://parties"
@@ -30,6 +30,8 @@ var _demandee := -1.0
 static func case_de(partie: int) -> String:
 	if partie > 0 and partie < Puissance.MAX:  # Le Cataclysme est une démonstration.
 		return "libre"
+	if partie == -5:
+		return "histoire"
 	return "mission" if partie == -3 else ("chutt" if partie == -4 else ("ville" if partie <= -35 else ""))
 
 

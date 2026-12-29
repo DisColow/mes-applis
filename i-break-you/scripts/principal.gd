@@ -21,6 +21,10 @@ func _ready() -> void:
 	interface.chutt.connect(func() -> void:
 		_change_monde(VillageChutt.new())
 		monde.commence(VillageChutt.NIVEAU))
+	interface.histoire.connect(func() -> void:
+		_change_monde(Debut.new())
+		monde.commence())
+	interface.hameau.connect(_au_hameau)
 	interface.rejouer.connect(_rejoue)
 	interface.recommencer.connect(_recommencer)
 	interface.reprendre.connect(_reprends)
@@ -52,14 +56,26 @@ func _change_monde(m: Monde) -> void:
 	interface.branche(monde)
 
 
-static func _monde_pour(partie: int) -> Monde:
+## La fin de la route : le hameau, avec sa mission, dans le monde ordinaire.
+func _au_hameau() -> void:
+	var sous := monde.pieces
+	_change_monde(Monde.new())
+	monde.histoire = true
+	monde.pieces = sous
+	monde.commence_mission()
+
+
+static func _monde_pour(d: Dictionary) -> Monde:
+	if d.has("debut"):
+		return Debut.new()
+	var partie: int = d.partie
 	return VillageChutt.new() if partie == -4 else (VilleGrise.new() if partie <= -35 else Monde.new())
 
 
 ## Un monde neuf, où l'on remet la partie telle qu'elle était à la sauvegarde. C'est ce que coûte une panne, et aussi « Continuer ».
 func _reprends(d: Dictionary) -> void:
 	get_tree().paused = false
-	_change_monde(_monde_pour(d.partie))
+	_change_monde(_monde_pour(d))
 	monde.reprend(d)
 	interface.en_partie()
 

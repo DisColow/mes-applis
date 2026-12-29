@@ -69,7 +69,7 @@ func _ready() -> void:
 
 
 func joue(scene: String) -> void:
-	_file = Repliques.SCENES[scene].duplicate()
+	_file = Repliques.scene(scene)
 	_suivante()
 
 

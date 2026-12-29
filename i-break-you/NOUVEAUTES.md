@@ -1,3 +1,9 @@
+**Le mode Histoire commence.** Un film montre le monde heureux d'avant NORMA, puis Odile trouve Ibrek à la décharge, le traîne jusqu'à son atelier et le répare.
+
+- **Un entraînement dans la cour** : neuf gestes à essayer, avec un doigt qui montre le bouton. « Passer » si tu connais déjà.
+- **Odile te dit qui elle cherche** : pépé, son grand-père, enlevé par NORMA. La route mène au hameau de mamie Josette.
+- **La planche volante se mérite** : dans l'histoire, elle arrive après le premier village. En jeu libre, rien ne change.
+
 **L'ouverture se lit à ton rythme.** Touche l'écran pour passer à la suite : plus aucune phrase ne file avant la fin. La réplique vient d'abord, et la catastrophe tombe quand tu touches. Les plans sont plus longs, avec un fondu entre les lieux, et on marche au milieu de l'armée.
 
 **Un carnet de quêtes.** Ton objectif s'affiche en haut de l'écran, une flèche montre où aller. Touche l'objectif pour ouvrir le carnet : la grande quête et ses étapes à gauche, les petites à droite. « Suivre » choisit celle que montre la flèche (jaune pour la grande, bleue pour les petites).

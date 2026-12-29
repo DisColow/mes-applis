@@ -2,6 +2,7 @@ class_name Odile
 extends Node3D
 ## Odile en figurine, au bord du hameau : grandes lunettes, casque sur les oreilles, tasse à la main.
 
+var marche := 0.0  ## Son allure : de 0, elle attend, à 1, elle trotte.
 var _modele := Node3D.new()
 var _culbuto := Figurine.Culbuto.new()
 var _t := 0.0
@@ -72,5 +73,5 @@ func sursaute() -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	_culbuto.avance(minf(dt, 0.03))
-	Figurine.pose(_modele, _t * 8.0, 0.0, _culbuto)
+	Figurine.pose(_modele, _t * 9.0, marche, _culbuto)
 	_modele.rotation.z += 0.02 * sin(_t * 1.6)

@@ -61,6 +61,37 @@ La seule autorisation est la vibration.
 - **L'étiquette en haut au milieu** : ton objectif. La toucher ouvre le **carnet de quêtes**. Une pastille rouge compte les quêtes que tu n'as pas encore vues.
 - **PARLER** : apparaît à côté des gens qui ont un point d'exclamation doré au-dessus de la tête.
 
+## Le mode histoire
+
+**Histoire**, au menu. Un film montre le monde d'avant, quand chaque village avait sa couleur, jusqu'au jour où NORMA arrive. Puis Odile
+trouve Ibrek à la décharge, le ramène à son atelier sur une porte et le répare.
+
+Vient l'**entraînement**, dans la cour : marcher, regarder, sauter, casser, coup chargé, faucher, attaque piquée, roulade, sprint. Une carte dit quoi
+faire et un doigt montre le bouton. La leçon suivante arrive quand le geste est réussi, et **Passer** va droit à la suite.
+
+Odile explique alors ce qu'elle cherche : **pépé**, son grand-père horloger, enlevé par NORMA. La route mène au hameau de mamie Josette, où se joue la
+première mission. La **planche volante** n'arrive qu'après ce premier village (en jeu libre, elle est là tout de suite).
+La partie se garde dans sa propre case, « Histoire ».
+
+| Le monde d'avant | La recette de la tarte |
+|---|---|
+| ![Village](docs/histoire-village.png) | ![Tarte](docs/histoire-tarte.png) |
+| **Jusqu'au jour où** | **NORMA prend les couleurs** |
+| ![Dirigeables](docs/histoire-jour.png) | ![Gris](docs/histoire-gris.png) |
+| **La décharge** | **Odile trouve Ibrek** |
+| ![Décharge](docs/histoire-decharge.png) | ![Trouvé](docs/histoire-trouve.png) |
+| **L'atelier** | **Un tour de clé** |
+| ![Atelier](docs/histoire-atelier.png) | ![Clé](docs/histoire-cle.png) |
+| **Première leçon** | **Faucher** |
+| ![Marcher](docs/histoire-marcher.png) | ![Faucher](docs/histoire-faucher.png) |
+| **Esquiver les coussins** | **La quête d'Odile** |
+| ![Roulade](docs/histoire-roulade.png) | ![Pépé](docs/histoire-pepe.png) |
+| **La route du hameau** | **La planche, après le premier village** |
+| ![Route](docs/histoire-route.png) | ![Planche](docs/histoire-planche.png) |
+
+Dans le code : `scripts/debut.gd` (la décharge et les leçons, mode d'emploi en haut du fichier), `scripts/sol_debut.gd` (le terrain), `scripts/films_histoire.gd` (les
+deux films), `scripts/lecon_vue.gd` (la carte et le doigt), les textes `histoire_…` dans `scripts/dialogue/repliques.gd`. Essais : `histoire`, `captures-histoire`.
+
 ## La première mission
 
 **Première mission**, au menu : « Rendez-nous Chouquette ». NORMA a embarqué le chaton de mamie Josette, trop orange pour le

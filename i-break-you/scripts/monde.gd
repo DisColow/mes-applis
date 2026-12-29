@@ -44,6 +44,7 @@ var _dormait := false
 var reprises := Reprises.new()
 var sauvegarde := Sauvegarde.new()
 var partie := 0  ## Le code du mode, celui d'Interface.demarre.
+var histoire := false  ## Vrai dans le mode histoire, du début (debut.gd) à la suite, dans ce monde-ci.
 var _modele := {}  ## Le monde tel qu'il vient d'être construit : c'est par leur rang qu'une sauvegarde nomme les choses.
 var pieces := 0
 var magasins: Array[Magasin] = []
@@ -745,7 +746,8 @@ func commence_rencontre() -> void:
 
 
 func commence_mission() -> void:
-	partie = -3
+	partie = -5 if histoire else -3
+	heros.planche.verrouillee = histoire  # Elle vient après ce premier village.
 	mission = Mission.new()
 	mission.monde = self
 	mission.prepare()
@@ -1144,7 +1146,7 @@ func sauvable() -> bool:
 
 ## Le monde ordinaire et ce qu'il contient. Morneville et Chutt y ajoutent le leur.
 func sauve() -> Dictionary:
-	var d := {"partie": partie, "date": Time.get_unix_time_from_system(), "carte": _signature(), "rencontre": rencontre,
+	var d := {"partie": partie, "date": Time.get_unix_time_from_system(), "carte": _signature(), "rencontre": rencontre, "histoire": histoire,
 		"niveau": niveau, "xp": xp, "pieces": pieces, "blocs": blocs_casses, "envoles": ennemis_envoles, "chats_sauves": chats_sauves, "temps": temps, "siestes": siestes,
 		"magasin": _magasin_dit, "chats": _chats.map(func(c: Dictionary) -> Array: return [c.tombe, c.sauve]), "chats_extra": chats_total - int(_modele.chats),
 		"batiments": _modele.batiments.map(func(b: Variant) -> Variant: return b.sauve() if is_instance_valid(b) else null),
@@ -1188,6 +1190,7 @@ func reprend(d: Dictionary) -> void:
 func charge(d: Dictionary) -> void:
 	partie = d.partie
 	rencontre = d.rencontre
+	histoire = d.get("histoire", false)
 	niveau = d.niveau
 	xp = d.xp
 	pieces = d.pieces

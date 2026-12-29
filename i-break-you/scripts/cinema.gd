@@ -139,7 +139,7 @@ func lis(duree: float, ou: Callable, fov := 55.0, fov_fin := 0.0, pret := 0.5) -
 	_qui.visible = false
 	allure = 1.0
 	if _carton >= 0.0:
-		_carton = maxf(_carton, _carton_duree)
+		_carton = maxf(_carton, _carton_duree + 0.01)
 
 
 func _tout_ecrit() -> bool:
@@ -260,9 +260,7 @@ func _process(dt: float) -> void:
 	_aide.modulate.a = move_toward(_aide.modulate.a, 1.0 if _invite > 0.6 and _lus < 2 else 0.0, dt * 4.0)
 	_flash = maxf(0.0, _flash - dt * 3.2)
 	if _carton >= 0.0:
-		_carton += dt
-		if _tient:
-			_carton = minf(_carton, _carton_duree)
+		_carton = minf(_carton + dt, _carton_duree) if _tient and _carton <= _carton_duree else _carton + dt
 		if _carton > _carton_duree + 0.3:
 			_carton = -1.0
 	var bas := size.y * (1.0 - BANDE)

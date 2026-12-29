@@ -138,7 +138,7 @@ func _passe(e: E) -> void:
 		E.RENFORTS:
 			_vague()
 		E.AGENCES:
-			radio.emit("odile", "poli", "C'est au nord, au village. Touche PLANCHE à droite, tu iras plus vite qu'à pied.")
+			radio.emit("odile", "poli", "C'est au nord, au village. Suis la rue, et touche SPRINT : c'est tout droit." if monde.heros.planche.verrouillee else "C'est au nord, au village. Touche PLANCHE à droite, tu iras plus vite qu'à pied.")
 		E.FOURRIERE:
 			_pose_fourriere()
 			monde.heros.vie = Heros.VIE_MAX

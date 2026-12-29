@@ -81,6 +81,8 @@ var _t := 0.0
 var _pts: Array[Vector3] = []
 var _avant: Array[Vector3] = []
 var humeur := 0.0  ## Pendant une cinématique : -1 furieux, 1 ébahi, le nez en l'air.
+var eteint := false  ## À la décharge : les yeux fermés, plus un souffle. Il pend, ou il gît (Heros.gisant).
+var tour_cle := 0.0  ## Éteint, c'est quelqu'un d'autre qui tourne sa clé : tours par seconde.
 var perchoir := Node3D.new()  ## Sur l'épaule gauche, bien à plat : la place d'un chaton.
 
 
@@ -256,7 +258,9 @@ func pose(dt: float) -> void:
 	regard = Vector2(clampf(-_vire * 0.25, -1, 1), 0)
 	cle = 0.25
 	_neutre()
-	if h.panne.active():
+	if eteint:
+		_pend_mort()
+	elif h.panne.active():
 		h.panne.pose(self)
 	elif h.planche.active:
 		_planche(v)
@@ -297,6 +301,30 @@ func pose(dt: float) -> void:
 	_place(dt)
 	_cape(dt, ech)
 	h.panne.disperse(self, dt)
+
+
+## Personne à l'intérieur : la tête tombe, les bras pendent.
+func _pend_mort() -> void:
+	_repos = 0.0
+	var couche := h.gisant > 0.5
+	if not couche:
+		torse_r = Vector3(-0.5, 0, 0.05)
+		tete_r = Vector3(-0.5, 0, 0.14)
+		bassin.y -= 0.05
+	else:
+		tete_r = Vector3(0, 0.4, 0)
+	for k in 2:
+		_bras_angles(k, Vector3(0.0 if couche else 0.5, 0, (0.4 if couche else 0.08) * _cote(k)), 0.15)
+		if couche:
+			_jambe_angles(k, 0.03, 0.1, 0.16)
+	cle = tour_cle
+	bouche = 0.3
+
+
+## Un bras en moins, tant qu'Odile ne l'a pas retrouvé.
+func montre_bras(k: int, oui: bool) -> void:
+	for nom: String in ["bras", "muscle_bras", "verin_bras", "tige_bras", "avbras", "muscle_avbras", "main"]:
+		_cotes[k][nom].visible = oui
 
 
 func _neutre() -> void:
@@ -723,7 +751,7 @@ func _haut_du_corps() -> void:
 		h._prise.visible = h.panne.r >= 0.0 or h.panne.t < Panne.CASSE
 		return
 	var occupe := h.grimpe.accroche() or h._roule >= 0.0 or h.sieste > 0.0 or h.acro._salto >= 0.0 or h._pouvoir >= 0
-	h._prise.visible = h._arrachage <= 0.0 and h.porte == null and not h.grimpe.accroche() and not h.fardeau.occupe() and h.monde.livraisons.active < 0
+	h._prise.visible = not h.mains_vides and h._arrachage <= 0.0 and h.porte == null and not h.grimpe.accroche() and not h.fardeau.occupe() and h.monde.livraisons.active < 0
 	var arme := _porte_arme()
 	if arme:  # Au repos, elle est posée sur l'épaule.
 		arme_dir = Vector3(0.12, 0.55, 0.83)
@@ -1073,7 +1101,7 @@ func _place(dt: float) -> void:
 	var tete := Transform3D(t.basis * Basis.from_euler(tt), cou)
 	_met(_os.tete, tete)
 	_met(_os.machoire, tete * Transform3D(Basis(Vector3.RIGHT, -0.5 * _bouche), Vector3(0, 0.172, 0)))
-	var clin := 0.12 if fposmod(_t, 3.7) < 0.1 else 1.0
+	var clin := 0.12 if eteint or fposmod(_t, 3.7) < 0.1 else 1.0
 	_met(_os.sourcil, tete * Transform3D(Basis(Vector3.RIGHT, 0.25 * minf(_sourcil, 0.0)), Vector3(0, 0.372 + (0.055 if _sourcil > 0.0 else 0.045) * _sourcil, -0.245)))
 	_met(_os.pupilles, tete * Transform3D(Basis(), Vector3(_regard.x * 0.026, 0.29 + _regard.y * 0.022, -0.262)), Vector3(1, clin, 1))
 	_met(_os.cle, t * Transform3D(Basis(Vector3.BACK, _cle), Vector3(0, 0.4, 0.335) * gt), Vector3(1.5, 1.5, 1.25))  # Grosse : c'est de dos qu'on le voit.

@@ -104,6 +104,8 @@ static func article(m: Monde, rayon: int, k: int) -> Dictionary:
 			a.rang = n
 			a.rangs = Planche.MAX
 			a.effet = Planche.EFFETS[k]
+			if m.heros.planche.verrouillee:
+				a.bloque = "Sans planche ?"
 			a.prix = PRIX_PLANCHE[mini(n, Planche.MAX - 1)]
 			a.verbe = "Améliorer"
 			if n >= Planche.MAX:
