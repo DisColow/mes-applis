@@ -299,8 +299,10 @@ func _fait_palette() -> void:
 			var vers := func(k: String) -> Array: return ["metier", k, Editeur.nom_metier(k)]
 			_palette.add_child(ligne("Maisons", 18))
 			_grille(Metiers.FICHES.keys().filter(func(k: String) -> bool: return Metiers.FICHES[k].has("maison")).map(vers))
+			_palette.add_child(ligne("À casser", 18))
+			_grille(Metiers.FICHES.keys().filter(func(k: String) -> bool: return Metiers.FICHES[k].has("surprise")).map(vers))
 			_palette.add_child(ligne("Lieux", 18))
-			_grille(Metiers.FICHES.keys().filter(func(k: String) -> bool: return not Metiers.FICHES[k].has("maison")).map(vers))
+			_grille(Metiers.FICHES.keys().filter(func(k: String) -> bool: return not Metiers.FICHES[k].has("maison") and not Metiers.FICHES[k].has("surprise")).map(vers))
 			_palette.add_child(ligne("À régler", 18))
 			_grille(Carte.MAISONS.keys().map(func(k: String) -> Array: return ["batiment", k, Carte.MAISONS[k].nom]))
 			_palette.add_child(ligne("Une fois posés, les maisons, immeubles et tours changent de taille et de couleurs.", 14))

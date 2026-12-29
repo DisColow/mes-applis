@@ -22,6 +22,7 @@ const PRIX := {
 	"vitre": ["Vitre, vue sur parking", 75],
 	"caisse": ["Caisse, contenu confidentiel", 110],
 	"pompe": ["Pompe à essence, plein compris", 380],
+	"quille_geante": ["Quille géante, partie en orbite", 240],
 	"explosif": ["Caisse rouge « Ne pas taper »", 260],
 	"abri": ["Abri réglementaire", 400],
 	"panneau": ["Panneau « Merci de ne rien casser »", 150],
