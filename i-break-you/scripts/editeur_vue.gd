@@ -305,7 +305,7 @@ func _fait_palette() -> void:
 			_grille(Carte.MAISONS.keys().map(func(k: String) -> Array: return ["batiment", k, Carte.MAISONS[k].nom]))
 			_palette.add_child(ligne("Une fois posés, les maisons, immeubles et tours changent de taille et de couleurs.", 14))
 		Editeur.Outil.OBJETS:
-			_grille(Carte.OBJETS.keys().map(func(k: String) -> Array: return ["objet", k, Carte.OBJETS[k]]))
+			_tiroirs()
 		Editeur.Outil.ENNEMIS:
 			_grille(Carte.ENNEMIS.keys().map(func(k: String) -> Array: return ["ennemi", k, Carte.ENNEMIS[k]]))
 			_palette.add_child(ligne("Ils sont là en jeu libre. La première mission a ses propres ennemis au village.", 14))
@@ -318,19 +318,84 @@ func _fait_palette() -> void:
 				l.append([Carte.PEINTURES[k].nom, k, Color(Carte.PEINTURES[k].c, 1.0)])
 			l.append(["Comme avant", -1])
 			_choix_uni(l, editeur.couleur, func(v: int) -> void: editeur.couleur = v)
-			_glissieres(false)
+			_glissieres("")
 		Editeur.Outil.FORET:
 			_choix_uni([["Planter", 1], ["Éclaircir", 0]], int(editeur.plante), func(v: int) -> void: editeur.plante = v == 1)
-			_glissieres()
+			_palette.add_child(ligne("Arbres", 15))
+			_choix_uni([["Mélangés", 0], ["Sapins", 1], ["Feuillus", 2]], editeur.essence, func(v: int) -> void: editeur.essence = v)
+			_glissieres("Densité")
+
+
+## Les objets, rangés par tiroirs. En chercher un par son nom les ouvre tous.
+var _tiroir := "Nature"
+
+
+func _tiroirs() -> void:
+	var cherche := LineEdit.new()
+	cherche.placeholder_text = "Chercher…"
+	cherche.clear_button_enabled = true
+	cherche.custom_minimum_size.y = 36
+	cherche.add_theme_font_size_override("font_size", 16)
+	cherche.add_theme_color_override("font_color", ENCRE)
+	cherche.add_theme_color_override("font_placeholder_color", Color(ENCRE, 0.45))
+	cherche.add_theme_color_override("caret_color", ENCRE)
+	for e: String in ["normal", "focus"]:
+		cherche.add_theme_stylebox_override(e, cadre(Color.WHITE if e == "focus" else Color(1.0, 0.98, 0.93), 12, 3))
+	_palette.add_child(cherche)
+	var dedans := VBoxContainer.new()
+	dedans.add_theme_constant_override("separation", 8)
+	_palette.add_child(dedans)
+	var remplit := func(mot: String) -> void:
+		for c in dedans.get_children():
+			c.queue_free()
+		_tuiles = {}
+		if mot.strip_edges() != "":
+			var l := []
+			for t: String in Bazar.TIROIRS:
+				for k: String in Bazar.TIROIRS[t]:
+					if _simple(mot) in _simple(Carte.nom_objet(k) + " " + t):
+						l.append(["objet", k, Carte.nom_objet(k)])
+			if l.is_empty():
+				dedans.add_child(ligne("Rien de ce nom.", 15, Color(ENCRE, 0.6)))
+			else:
+				_grille(l, dedans)
+			return
+		_choix_uni(range(Bazar.TIROIRS.size()).map(func(k: int) -> Array: return [Bazar.TIROIRS.keys()[k], k]), Bazar.TIROIRS.keys().find(_tiroir), func(v: int) -> void:
+			_tiroir = Bazar.TIROIRS.keys()[v]
+			_ouvre_tiroir(dedans), dedans)
+		_ouvre_tiroir(dedans)
+	cherche.text_changed.connect(remplit)
+	cherche.text_submitted.connect(func(_t: String) -> void: cherche.release_focus())
+	remplit.call("")
+
+
+func _ouvre_tiroir(dedans: Control) -> void:
+	var avant := dedans.get_node_or_null("tiroir")
+	if avant:
+		avant.name = "ferme"
+		avant.queue_free()
+	_tuiles = {}
+	var g := _grille(Bazar.TIROIRS[_tiroir].map(func(k: String) -> Array: return ["objet", k, Carte.nom_objet(k)]), dedans)
+	g.name = "tiroir"
+	g.modulate.a = 0.0
+	g.create_tween().tween_property(g, "modulate:a", 1.0, 0.16)
+
+
+## Sans majuscules ni accents, pour chercher.
+static func _simple(t: String) -> String:
+	t = t.to_lower()
+	for p: Array in [["é", "e"], ["è", "e"], ["ê", "e"], ["â", "a"], ["à", "a"], ["î", "i"], ["ô", "o"], ["û", "u"], ["ç", "c"]]:
+		t = t.replace(p[0], p[1])
+	return t
 
 
 ## Des tuiles avec l'image de chaque modèle.
-func _grille(l: Array) -> void:
+func _grille(l: Array, ou: Control = _palette) -> GridContainer:
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 6)
 	g.add_theme_constant_override("v_separation", 6)
-	_palette.add_child(g)
+	ou.add_child(g)
 	for x: Array in l:
 		var cle := "%s/%s" % [x[0], x[1]]
 		var b := bouton("", Color(0.98, 0.91, 0.78), func() -> void: editeur.prend_modele(x[0], x[1]))
@@ -355,13 +420,14 @@ func _grille(l: Array) -> void:
 			_a_photographier.append([x[0], x[1], i])
 		_tuiles[cle] = b
 		g.add_child(b)
+	return g
 
 
 ## Un seul bouton allumé à la fois. Chaque choix : [nom, valeur], et une couleur si c'est de la peinture.
-func _choix_uni(l: Array, actuel: int, action: Callable) -> void:
+func _choix_uni(l: Array, actuel: int, action: Callable, ou: Control = _palette) -> void:
 	var g := GridContainer.new()
 	g.columns = 2
-	_palette.add_child(g)
+	ou.add_child(g)
 	var tous: Array[Button] = []
 	for x: Array in l:
 		var b := bouton(x[0], CREME, Callable(), 98)
@@ -387,11 +453,11 @@ func _choix_uni(l: Array, actuel: int, action: Callable) -> void:
 			peint.call(b.get_meta("v")))
 
 
-func _glissieres(avec_force := true) -> void:
+func _glissieres(force := "Force") -> void:
 	_palette.add_child(ligne("Taille du pinceau", 15))
 	_taille = _glissiere(2.0, 45.0, editeur.rayon, func(v: float) -> void: editeur.regle_rayon(v))
-	if avec_force:
-		_palette.add_child(ligne("Force", 15))
+	if force != "":
+		_palette.add_child(ligne(force, 15))
 		_glissiere(0.0, 1.0, editeur.force, func(v: float) -> void: editeur.force = v)
 
 

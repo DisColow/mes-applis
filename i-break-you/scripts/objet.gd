@@ -242,6 +242,10 @@ static func cree(quoi: String, nuance := Color.TRANSPARENT) -> Objet:
 			o.couleur = Color(0.96, 0.96, 0.98)
 			_panneau(f, quoi)
 			o.set_meta("panneau", quoi)
+		_:
+			if Bazar.a(quoi):
+				t = Bazar.regle(o, quoi)
+				Bazar.dessine(f, quoi)
 	if Modeles.a(quoi):
 		o.modele = quoi
 		o.teinte = Modeles.teinte(quoi) if nuance == Color.TRANSPARENT else nuance
