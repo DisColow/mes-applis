@@ -890,8 +890,20 @@ func coup(charge := 0) -> void:
 ## Menu, réglages et pause.
 func captures_menu() -> void:
 	RenderingServer.render_loop_enabled = false
+	Sauvegarde.dossier = "user://essai_parties"
+	Sauvegarde.sur_disque = true
+	principal.interface.demarre(12)
+	await images(60)
+	monde().sauvegarde.prend()
+	principal.interface.recommencer.emit()
 	await images(90)
 	await photo("menu")
+	principal.interface._lance(12)
+	await images(40)
+	await photo("partie-en-cours")
+	principal.interface._ferme_popup(false)
+	Sauvegarde.efface("libre")
+	Sauvegarde.sur_disque = false
 	principal.interface._choisit_depart()
 	await images(40)
 	await photo("jeu-libre")
@@ -1008,9 +1020,10 @@ func combat() -> void:
 	m.objets.erase(o)
 	o.queue_free()
 	e = _duel(Ennemi.Type.MITRAILLEUR, -16.0)
+	var tombes := _tombes
 	m.attaques.lance(e, GrossesAttaques.RAFALE)
 	await images(260)
-	verifie(h.vie < 80.0, "à découvert, la rafale fait mal (%.0f de vie restante)" % h.vie)
+	verifie(h.vie < 80.0 or _tombes > tombes, "à découvert, la rafale fait mal (%.0f de vie restante)" % h.vie)
 	e = _duel(Ennemi.Type.MITRAILLEUR, -16.0)
 	e.pv = 50.0
 	m.attaques.lance(e, GrossesAttaques.RAFALE)
@@ -3054,22 +3067,25 @@ func captures_reprise() -> void:
 		m.camera.lacet = -0.3
 		await images(1)
 		if i == 45:
-			await photo("/tmp/vues/sauvegarde")
+			await photo("sauvegarde")
 	await photo("reprise")
 	h.position = au_sol(0, -48)
 	await images(40)
 	h.repit = 0.0
 	h.vie = 1.0
 	h.blesse(50.0)
-	var vues := 0
+	var photos := {}
 	for i in 420:
 		await images(1)
-		if principal.interface._iris.get_child_count() > 0:
-			await photo("/tmp/vues/mot-%d" % i)
-		if i % 12 == 0:
-			await photo("/tmp/vues/panne-%02d" % vues)
-
-			vues += 1
+		if i == 105:
+			await photo("panne")
+		if not photos.has("ecran") and principal.interface._iris.get_child_count() > 0:
+			photos.ecran = true
+			await photo("panne-ecran")
+		if not photos.has("cle") and monde() != m and monde().heros.panne.r > 1.15:
+			photos.cle = true
+			await photo("remontage")
+			return
 
 
 ## Casser chez les gens : réparations, colère, prix. Et tout ce qui ne doit pas être reproché au héros.
