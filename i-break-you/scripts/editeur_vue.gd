@@ -51,10 +51,6 @@ var _plan_sale := true
 var _plan_t := 0.0
 
 
-static func nom_metier(quoi: String) -> String:
-	return quoi
-
-
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	var t := Theme.new()
@@ -286,9 +282,9 @@ func _fait_palette() -> void:
 		Editeur.Outil.CHOISIR:
 			_palette.add_child(ligne("Prends une chose sur la carte pour la déplacer, la tourner ou l'enlever.\n\nMolette : approcher\nClic droit tenu : tourner la vue\nMolette tenue, ou ZQSD : avancer\nF : aller à ce qui est pris", 15))
 		Editeur.Outil.BATIMENTS:
-			_grille(Carte.MAISONS.keys().map(func(k: String) -> Array: return ["batiment", k, Carte.MAISONS[k].nom]))
-			_ajoute_metiers()
-			_palette.add_child(ligne("Une fois posé, prends-le pour changer sa taille et ses couleurs.", 14))
+			_grille(Metiers.FICHES.keys().map(func(k: String) -> Array: return ["metier", k, Editeur.nom_metier(k)])
+				+ Carte.MAISONS.keys().map(func(k: String) -> Array: return ["batiment", k, Carte.MAISONS[k].nom]))
+			_palette.add_child(ligne("Une fois posés, les maisons, immeubles et tours changent de taille et de couleurs.", 14))
 		Editeur.Outil.OBJETS:
 			_grille(Carte.OBJETS.keys().map(func(k: String) -> Array: return ["objet", k, Carte.OBJETS[k]]))
 		Editeur.Outil.ENNEMIS:
@@ -307,10 +303,6 @@ func _fait_palette() -> void:
 		Editeur.Outil.FORET:
 			_choix_uni([["Planter", 1], ["Éclaircir", 0]], int(editeur.plante), func(v: int) -> void: editeur.plante = v == 1)
 			_glissieres()
-
-
-func _ajoute_metiers() -> void:
-	pass
 
 
 ## Des tuiles avec l'image de chaque modèle.

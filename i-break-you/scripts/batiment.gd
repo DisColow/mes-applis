@@ -57,6 +57,12 @@ var _sans_sol := {}
 var _a_verifier := false
 var _entaille := Vector3.ZERO  ## Côté où sa base a été fauchée : il basculera par là.
 var souche := false  ## Abattu : seuls quelques blocs du bas restent plantés.
+var poses := {}  ## Blocs qui ne sont pas de simples cubes bien droits : indice -> Transform3D par rapport à leur case.
+var decors: Array[Decor] = []  ## Enseignes, portes, cloches : elles tombent avec ce qui les tient.
+var metier := ""  ## Son identifiant dans Metiers.FICHES, ou vide.
+var annexes: Array[Batiment] = []  ## Les autres morceaux du même lieu : une tour de la centrale, l'auvent de la station.
+var principal: Batiment  ## Pour une annexe : le bâtiment qui la commande.
+var drapeau := Vector3.INF  ## Où planter le drapeau des habitants ; sinon, au bord du toit.
 var _elan := Vector3.ZERO  ## Dernier coup reçu : le bâtiment tombe de ce côté.
 
 
@@ -339,7 +345,7 @@ func finalise() -> void:
 	PhysicsServer3D.body_set_collision_mask(_corps, 0)
 	for i in total:
 		var o := centre_local(i)
-		_multi[genres[i]].set_instance_transform(_place[i], Transform3D(Basis(), o))
+		_multi[genres[i]].set_instance_transform(_place[i], pose(i))
 		_multi[genres[i]].set_instance_color(_place[i], couleurs[i])
 		if est_toit(genres[i]):
 			_multi[genres[i]].set_instance_custom_data(_place[i], mur)
@@ -378,6 +384,40 @@ func _exit_tree() -> void:
 func centre_local(i: int) -> Vector3:
 	var c := cases[i]
 	return Vector3((c.x - (taille.x - 1) * 0.5) * cote, (c.y + 0.5) * cote, (c.z - (taille.z - 1) * 0.5) * cote)
+
+
+## Où dessiner un bloc. Sa case, elle, reste droite : c'est elle qui porte ses voisins et qui arrête le héros.
+func pose(i: int) -> Transform3D:
+	var o := centre_local(i)
+	if not poses.has(i):
+		return Transform3D(Basis(), o)
+	var p: Transform3D = poses[i]
+	return Transform3D(p.basis, o + p.origin)
+
+
+## Tourne tout par quarts de tour, avant finalise() : les blocs restent sur la grille.
+func tourne(quart: int) -> void:
+	quart = posmod(quart, 4)
+	if quart == 0:
+		return
+	var b := Basis(Vector3.UP, quart * PI / 2)
+	for k in quart:
+		blocs.clear()
+		for i in cases.size():
+			var c := cases[i]
+			cases[i] = Vector3i(c.z, c.y, taille.x - 1 - c.x)
+			blocs[cases[i]] = i
+		taille = Vector3i(taille.z, taille.y, taille.x)
+	for i in cases.size():
+		if poses.has(i) or est_toit(genres[i]):
+			var p: Transform3D = poses.get(i, Transform3D())
+			poses[i] = Transform3D(b * p.basis, b * p.origin)
+	for v in _vitres.size():
+		_vitres[v] = Transform3D(b * _vitres[v].basis, b * _vitres[v].origin)
+	for d in decors:
+		d.transform = Transform3D(b) * d.transform
+	if drapeau != Vector3.INF:
+		drapeau = b * drapeau
 
 
 ## Le bloc encore debout à cet endroit (repère global), ou -1.
@@ -507,6 +547,8 @@ func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degat
 	if dun_coup:  # Tout le bas s'en va, sauf la rangée du fond : c'est la charnière.
 		var selon_x := absf(vers.x) / taille.x > absf(vers.z) / taille.z
 		var fond := (0 if vers.x > 0.0 else taille.x - 1) if selon_x else (0 if vers.z > 0.0 else taille.z - 1)
+		if (taille.x if selon_x else taille.z) == 1:
+			fond = -1  # Trop mince pour une charnière : un pylône, un panneau.
 		touches.clear()
 		for i in cases.size():
 			if vivants[i] and cases[i].y < couches and (cases[i].x if selon_x else cases[i].z) != fond:
@@ -701,6 +743,10 @@ func verifie() -> void:
 				_retire(i)
 			monde.ajoute_morceau(self, groupe, _elan)
 		_a_verifier = false
+	for d: Decor in decors.duplicate():  # Ce qu'un pan entier n'a pas emporté avec lui.
+		if d.perdu(self):
+			decors.erase(d)
+			d.lache(_elan)
 	if not detruit and restants < total * 0.45:
 		detruit = true
 		monde.batiment_detruit(self)
@@ -748,5 +794,9 @@ func charge(d: Variant) -> void:
 		if _vitre[i] >= 0:
 			_multi[Genre.VITRE].set_instance_transform(_vitre[i], nul)
 		PhysicsServer3D.body_set_shape_disabled(_corps, i, true)
+	for k: Decor in decors.duplicate():
+		if k.perdu(self):
+			decors.erase(k)
+			k.queue_free()
 	if restants > 0:
 		PhysicsServer3D.body_set_space(_corps, get_world_3d().space)

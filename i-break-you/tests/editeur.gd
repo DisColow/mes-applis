@@ -117,13 +117,21 @@ func retouche() -> void:
 	ed.regle(m, "mur", Color("338cc7"))
 	essai.verifie(m.noeud.taille.y > 6 and m.ajout.h == 6, "elle gagne des étages")
 	pose("batiment", "beton", Vector2(300, -20))
+	prends(chose("metier", "eglise", Vector2(-37, -19)))
+	essai.verifie(tire(Vector2(-37, -36)), "l'église se déplace")
+	prends(chose("metier", "station", Vector2(37, -55)))
+	ed.supprime()
+	prends(chose("metier", "caserne", Vector2(34, -113)))
+	ed.tourne(2.0)
+	var h := pose("metier", "hopital", Vector2(330, -100), PI / 2)
+	essai.verifie(h != null and ed.emprise(h) == Vector2i(8, 17), "un hôpital se pose dans la Grande Plaine")
 	ed.regle(pose("objet", "agglo", Vector2(5, 9), 0.4), "dessus", "CHEZ PO")
 	pose("ennemi", "2", Vector2(30, 6))
 	ed._rng.seed = 5
-	trait_(Editeur.Outil.FORET, Vector2(330, -40), 1.0)
+	trait_(Editeur.Outil.FORET, Vector2(330, -40), 3.0)
 	trait_(Editeur.Outil.FORET, Vector2(-40, 0), 1.0)
 	ed.pinceau = Editeur.Pinceau.MONTER
-	trait_(Editeur.Outil.RELIEF, Vector2(-35, -70), 1.0)
+	trait_(Editeur.Outil.RELIEF, Vector2(-42, -95), 1.0)
 	trait_(Editeur.Outil.RELIEF, Vector2(230, -60), 1.0)
 	ed.pinceau = Editeur.Pinceau.LISSER
 	trait_(Editeur.Outil.RELIEF, Vector2(230, -60))
@@ -177,7 +185,10 @@ func joue() -> void:
 	v.call(ecart(vu.sol, neuf.sol) > 5.0 and ecart(vu.plaine, neuf.plaine) > 3.0, "le relief a bien changé")
 	var places := []
 	for c in ed.choses:
-		if c.noeud and not ed.enlevee(c):
+		if c.genre == "metier" and not ed.enlevee(c):
+			for b: Node3D in c.noeud.get_children():
+				places.append(["batiment" if b is Batiment else "objet", c.quoi, b.global_position])
+		elif c.noeud and c.noeud.visible:
 			places.append([c.genre, c.quoi, c.noeud.position])
 	var vivants := ed.choses.filter(func(c: Editeur.Chose) -> bool: return c.genre == "foret" and ed.monde.plaine.arbres[c.k].vivant).size()
 	var plantes := ed.carte.ajoute.filter(func(a: Dictionary) -> bool: return a.quoi in ["sapin", "arbre"] and a.x > Plaine.X0).size()
@@ -200,19 +211,10 @@ func joue() -> void:
 		ed.annule()
 	var retour := releve(ed.monde)
 	v.call(ed.carte.vide() and ecart(retour.sol, neuf.sol) < 0.001 and ecart(retour.plaine, neuf.plaine) < 0.001, "tout annuler (%d fois) rend le monde d'origine" % n)
-	print("ZZ vide ", ed.carte.vide(), " ", ecart(retour.sol, neuf.sol), " ", ecart(retour.plaine, neuf.plaine), " ", ed.carte.en_texte().left(600))
 	while ed.peut_refaire():
 		ed.refais()
 	v.call(ed.carte.en_texte() == relue.en_texte().replace("\"date\":%s" % JSON.stringify(relue.date), "\"date\":%s" % JSON.stringify(ed.carte.date)), "tout refaire rend la carte retouchée")
-	for q in 1:
-		var t1 := ed.carte.en_texte()
-		var t2 := relue.en_texte()
-		for k in t1.length():
-			if t1[k] != t2[k]:
-				print("ZZ ", t1.substr(k-40,90), "\nZZ ", t2.substr(k-40,90))
-				break
 	ed.remplace(relue)
-	print("ZZ remplace ", ecart(vu.sol, releve(ed.monde).sol))
 
 	# Le vrai jeu montre la même chose.
 	ed.vise = Vector2(0, 0)
@@ -232,7 +234,7 @@ func joue() -> void:
 			perdus.append(x)
 	v.call(perdus.is_empty(), "chaque bâtiment et chaque objet est à la même place (%d perdus : %s)" % [perdus.size(), str(perdus.slice(0, 3))])
 	v.call(jeu.plaine.arbres.filter(func(a: Dictionary) -> bool: return a.vivant).size() == vivants + plantes, "la forêt aussi, avec les arbres plantés")
-	v.call(jeu.batiments.filter(func(b: Batiment) -> bool: return b.has_meta("ajout")).size() == 2 and jeu.objets.any(func(o: Objet) -> bool: return o.get_children().any(func(l: Node) -> bool: return l is Label3D and l.text == "CHEZ PO")), "les ajouts sont là, panneau compris")
+	v.call(jeu.batiments.filter(func(b: Batiment) -> bool: return b.has_meta("ajout")).size() == 3 and jeu.objets.any(func(o: Objet) -> bool: return o.get_children().any(func(l: Node) -> bool: return l is Label3D and l.text == "CHEZ PO")), "les ajouts sont là, panneau compris")
 	jeu.sans_arret = true
 	var mien: Batiment = jeu.batiments.filter(func(b: Batiment) -> bool: return b.has_meta("ajout"))[0]
 	jeu.frappe_zone(mien.position + Vector3.UP * 2, 9.0, 999.0, Vector3.LEFT * 5)

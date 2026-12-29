@@ -28,6 +28,8 @@ var vivants := PackedByteArray()
 var vitres := {}  ## Indice du bloc -> place de sa vitre par rapport à lui.
 var _places_vitres := {}
 var teintes := {}  ## Indice du bloc -> couleur de sa vitre ou de sa porte.
+var poses := {}  ## Indice du bloc -> sa pose, s'il n'est pas un simple cube (voir Batiment.poses).
+var decors := {}  ## Indice du bloc -> les enseignes et autres objets qu'il emporte.
 var mur := Color.WHITE
 var age := 0.0
 var _places := PackedInt32Array()
@@ -61,7 +63,11 @@ func prepare(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 	mur = b.mur
 	cote = b.cote
 	par_heros = b.par_heros
+	var rangs := {}
 	for i in indices:
+		rangs[i] = blocs.size()
+		if b.poses.has(i):
+			poses[blocs.size()] = b.poses[i]
 		blocs.append(b.centre_local(i) - centre)
 		genres.append(b.genres[i])
 		couleurs.append(b.couleurs[i])
@@ -70,11 +76,27 @@ func prepare(b: Batiment, indices: PackedInt32Array, elan: Vector3) -> void:
 			var v := b._vitres[b._vitre[i]]
 			vitres[blocs.size() - 1] = Transform3D(v.basis, v.origin - b.centre_local(i))
 			teintes[blocs.size() - 1] = b._teintes[b._vitre[i]]
+	for d: Decor in b.decors.duplicate():
+		if d.perdu(b):
+			for i in d.appuis:
+				if rangs.has(i):
+					b.decors.erase(d)
+					b.remove_child(d)
+					d.position -= centre
+					_emporte(d, rangs[i])
+					break
 	elan.y = 0.0
 	if elan.length() < 1.0:
 		elan = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
 	axe = Vector3.UP.cross(elan.normalized())
 	tour = randf_range(0.14, 0.26)
+
+
+func _emporte(d: Decor, i: int) -> void:
+	if not decors.has(i):
+		decors[i] = []
+	decors[i].append(d)
+	add_child(d)
 
 
 ## Bascule autour d'un point du monde, comme un arbre, au lieu de tomber sur lui-même.
@@ -138,7 +160,8 @@ func _ready() -> void:
 		_multi[4].set_instance_transform(_places_vitres[i], Transform3D(t.basis, t.origin + blocs[i]))
 		_multi[4].set_instance_color(_places_vitres[i], teintes[i])
 	for i in total:
-		_multi[genres[i]].set_instance_transform(_places[i], Transform3D(Basis(), blocs[i]))
+		var p: Transform3D = poses.get(i, Transform3D())
+		_multi[genres[i]].set_instance_transform(_places[i], Transform3D(p.basis, p.origin + blocs[i]))
 		_multi[genres[i]].set_instance_color(_places[i], couleurs[i])
 		if Batiment.est_toit(genres[i]):
 			_multi[genres[i]].set_instance_custom_data(_places[i], mur)
@@ -261,6 +284,10 @@ func _cache(i: int) -> void:
 	_multi[genres[i]].set_instance_transform(_places[i], nul)
 	if _places_vitres.has(i):
 		_multi[4].set_instance_transform(_places_vitres[i], nul)
+	if decors.has(i):
+		for d: Decor in decors[i]:
+			d.eclate()
+		decors.erase(i)
 
 
 func _bascule_de(local: Vector3) -> Vector3:
@@ -327,6 +354,14 @@ func _fend() -> void:
 		if vitres.has(i):
 			haut.vitres[haut.blocs.size() - 1] = vitres[i]
 			haut.teintes[haut.blocs.size() - 1] = teintes[i]
+		if poses.has(i):
+			haut.poses[haut.blocs.size() - 1] = poses[i]
+		if decors.has(i):
+			for d: Decor in decors[i]:
+				remove_child(d)
+				d.position -= centre
+				haut._emporte(d, haut.blocs.size() - 1)
+			decors.erase(i)
 		vivants[i] = 0
 		_cache(i)
 	restants -= pris.size()

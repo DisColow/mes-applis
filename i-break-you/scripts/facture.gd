@@ -21,6 +21,7 @@ const PRIX := {
 	"bois": ["Planche peinte en gris", 95],
 	"vitre": ["Vitre, vue sur parking", 75],
 	"caisse": ["Caisse, contenu confidentiel", 110],
+	"pompe": ["Pompe à essence, plein compris", 380],
 	"explosif": ["Caisse rouge « Ne pas taper »", 260],
 	"abri": ["Abri réglementaire", 400],
 	"panneau": ["Panneau « Merci de ne rien casser »", 150],
@@ -30,7 +31,7 @@ const PRIX := {
 	"dossier": ["Frais d'impression de cette facture", 12],
 }
 const FAMILLES := {"barriere": "abri", "sacs": "abri", "benne": "abri", "interdit": "panneau", "danger": "panneau", "agglo": "panneau",
-	"direction": "panneau", "citadine": "vehicule", "tacot": "vehicule", "fourgon": "vehicule", "grillage": "mobilier", "cloture": "mobilier", "botte": "mobilier", "lampadaire": "mobilier",
+	"direction": "panneau", "citadine": "vehicule", "tacot": "vehicule", "fourgon": "vehicule", "pompiers": "vehicule", "grillage": "mobilier", "cloture": "mobilier", "botte": "mobilier", "lampadaire": "mobilier",
 	"bureau": "mobilier", "photocopieuse": "mobilier", "etagere": "mobilier", "toile": "mobilier", "bancgris": "mobilier", "bocaux": "mobilier", "arbregris": "mobilier"}
 const VILLAGE := ["acier", "beton", "brique", "bois", "vitre", "vehicule", "mobilier"]  ## Au même prix, mais en moins.
 const RANGS := [[0, "Client décevant"], [25000, "Client maladroit"], [60000, "Client prometteur"], [75000, "Client ruineux"], [90000, "Fléau agréé NORMA"], [120000, "Catastrophe avec carte de fidélité"]]

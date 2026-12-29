@@ -52,6 +52,7 @@ var livraisons := Livraisons.new()
 var plan: Carte  ## Les retouches de l'éditeur, dans ce monde-ci seulement (ni Morneville, ni Chutt).
 var elements: Array[Dictionary] = []  ## Dans l'éditeur : tout ce qui peut être pris à la souris.
 var rang_ajouts := 0  ## Dans l'éditeur : après combien de replats viennent ceux de ses bâtiments.
+var _couches := []  ## Les objets posés pendant la construction : [objet, x, z, rotation, place].
 var _fixe := true  ## Ce qui se pose en ce moment appartient à l'histoire : l'éditeur n'y touche pas.
 var _cles := {}
 var _jetes: Array[Node] = []
@@ -485,6 +486,11 @@ func pose_ajout(a: Dictionary) -> Node3D:
 			b.camp = Casse.Camp.VILLAGE if a.camp == 0 else Casse.Camp.NORMA
 			b.set_meta("ajout", true)
 			n = b
+		"metier":
+			if not Metiers.FICHES.has(a.quoi):
+				return null
+			n = pose_metier(a.quoi, a.x, a.z, Carte.quart(a.rot))
+			n.set_meta("ajout", true)
 		"objet":
 			n = _objet(a.quoi, a.x, a.z, a.rot)
 			if a.quoi in Carte.PANNEAUX:
@@ -508,6 +514,52 @@ func _pose_ajouts(genres: Array) -> void:
 	_fixe = false
 
 
+## Un bâtiment à métier (voir Metiers), avec ses annexes et ce qui est garé devant. Renvoie le principal.
+func pose_metier(quoi: String, x: float, z: float, quart := 0) -> Batiment:
+	var place := _replat(x, z, Metiers.emprise(quoi, quart))
+	return _bati_metier(quoi, place, quart)
+
+
+func _bati_metier(quoi: String, place: Vector3, quart: int) -> Batiment:
+	var demi := Vector2(Metiers.emprise(quoi, quart)) * Batiment.T * 0.5
+	var hasard := RandomNumberGenerator.new()  # À lui : le reste du décor garde sa place.
+	hasard.seed = hash([quoi, roundi(place.x), roundi(place.z)])
+	var tout := Metiers.construit(quoi, quart, self, hasard)
+	for b in tout:
+		b.position += place
+		add_child(b)
+		b.finalise()
+		batiments.append(b)
+	for o: Objet in objets.duplicate():  # Un arbre ne pousse pas dans un mur. Ce que l'éditeur a déplacé exprès reste.
+		if not o.has_meta("bouge") and Metiers.recouvre(place, demi, o.position):
+			objets.erase(o)
+			remove_child(o)
+			o.queue_free()
+	var cap := posmod(quart, 4) * PI / 2
+	for a: Array in Metiers.alentours(quoi):
+		var p := place + Basis(Vector3.UP, cap) * Vector3(a[1], 0, a[2])
+		var o := _objet(a[0], p.x, p.z, cap + a[3], "", a[4] if a.size() > 4 else Color.TRANSPARENT)
+		o.camp = tout[0].camp
+	return tout[0]
+
+
+## Ceux du monde d'origine, sauf si l'éditeur les a déplacés ou retirés. Dans l'éditeur, c'est lui qui les construit.
+func _pose_metiers() -> void:
+	for p: Array in Metiers.PLACES:
+		_fixe = false
+		var cle := _cle("metier-" + p[0], p[1], p[2])
+		_fixe = true
+		var ici: Array = plan.bouge.get(cle, [p[1], p[2], p[3] * PI / 2])
+		var quart := Carte.quart(ici[2])
+		var rang := sol._replats.size()
+		var place := _replat(ici[0], ici[1], Metiers.emprise(p[0], quart))
+		if Carte.edition:
+			var e := Metiers.emprise(p[0], 0)
+			_note({"cle": cle, "genre": "metier", "quoi": p[0], "noeud": null, "base": [p[1], p[2], p[3] * PI / 2], "rang": rang, "fiche": {"l": e.x, "p": e.y, "nom": ""}})
+		elif not plan.enleve.has(cle):
+			_bati_metier(p[0], place, quart)
+
+
 ## Un objet posé par terre, à plat sur la pente.
 func couche(o: Objet, x: float, z: float, rot: float) -> void:
 	o.transform = Transform3D(Basis(Vector3.UP, rot), Vector3(x, hauteur(x, z), z))
@@ -516,8 +568,16 @@ func couche(o: Objet, x: float, z: float, rot: float) -> void:
 		o.basis = Basis(Quaternion(Vector3.UP, pente)) * o.basis
 
 
+## Les replats faits après coup ont changé le sol sous certains objets : on les repose dessus.
+func _recouche() -> void:
+	for c: Array in _couches:
+		if is_instance_valid(c[0]) and not c[0].is_queued_for_deletion() and c[0].transform == c[4]:
+			couche(c[0], c[1], c[2], c[3])
+	_couches.clear()
+
+
 ## repere : une clé pour l'éditeur, quand sa place dépend d'autre chose.
-func _objet(quoi: String, x: float, z: float, rot := 0.0, repere := "") -> Objet:
+func _objet(quoi: String, x: float, z: float, rot := 0.0, repere := "", nuance := Color.TRANSPARENT) -> Objet:
 	var cle := _cle(repere if repere else quoi, x if repere == "" else 0.0, z if repere == "" else 0.0)
 	var base := [x, z, rot]
 	var enleve := cle != "" and plan.enleve.has(cle)
@@ -525,11 +585,14 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0, repere := "") -> Objet
 		x = plan.bouge[cle][0]
 		z = plan.bouge[cle][1]
 		rot = plan.bouge[cle][2]
-	var o := Objet.cree(quoi)
+	var o := Objet.cree(quoi, nuance)
+	if cle != "" and plan.bouge.has(cle):
+		o.set_meta("bouge", true)
 	if enleve and not Carte.edition:
 		_jetes.append(o)
 		return o
 	couche(o, x, z, rot)
+	_couches.append([o, x, z, rot, o.transform])
 	if quoi in Casse.DU_VILLAGE and z > VILLE_Z:
 		o.camp = Casse.Camp.VILLAGE
 	add_child(o)
@@ -609,8 +672,10 @@ func _construit() -> void:
 	_peuple_plaine()
 	_fixe = true
 	_pose_chantier()
+	_pose_metiers()
 	_pose_ajouts(["batiment", "metier"])
 	_fixe = true
+	_recouche()
 	camps.monde = self
 	add_child(camps)
 	sol.construit()

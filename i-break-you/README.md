@@ -782,6 +782,31 @@ Grande Plaine : 20 régiments de 120 automates, chacun derrière l'étendard de 
 
 ![Le résultat](docs/armee-balayee.png)
 
+### Les bâtiments à métier
+
+![La caserne de pompiers](docs/metier-caserne.png)
+![Le commissariat](docs/metier-commissariat.png)
+![L'hôpital](docs/metier-hopital.png)
+![L'église](docs/metier-eglise.png)
+![Le garage](docs/metier-garage.png)
+![La station essence](docs/metier-station.png)
+![La centrale électrique](docs/metier-centrale.png)
+
+Sept lieux se reconnaissent à leur fonction. L'église, le garage et la station essence sont au hameau, la caserne et le
+commissariat au village, l'hôpital et la centrale au fond de la ville. Le commissariat et la centrale appartiennent à NORMA,
+les autres aux habitants.
+
+Ils sont faits des mêmes blocs que les maisons, donc ils cassent, basculent et s'écroulent pareil. Les tours rondes sont des
+blocs tournés et ajustés un par un. Enseignes, portes, cloche et gyrophares sont accrochés à des blocs : ils se décrochent
+quand plus de la moitié sont cassés, ou partent avec le pan qui les porte. Les pompes à essence explosent comme les caisses rouges.
+
+![Le clocher bascule](docs/metier-chute-eglise.png)
+![La centrale s'écroule](docs/metier-chute-centrale.png)
+![L'enseigne de la police se décroche](docs/metier-chute-enseigne.png)
+
+Tout est dans `scripts/metiers.gd` : `FICHES` (le catalogue), `PLACES` (où ils sont sur la carte), et une fonction de
+construction par bâtiment. `monde.pose_metier("eglise", x, z, quart)` en pose un ; il ne tourne que par quarts de tour.
+
 ### Les maisons habitées
 
 Au hameau et au village, les maisons à **drapeau vert** sont habitées. Tout le reste est à NORMA : les baraques grises au
@@ -1182,6 +1207,8 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-garde-robe   # s
 godot --headless --path . --fixed-fps 60 -- equipement     # casques et chaussures sur le héros
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-equipement   # leurs images (créer /tmp/vues avant)
 godot --headless --path . --fixed-fps 60 -- chats          # chatons et Chouquette
+godot --headless --path . --fixed-fps 60 -- metiers                    # bâtiments à métier : place, enseignes, quarts de tour, chutes
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-metiers # leurs images (créer /tmp/vues avant)
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chats   # leurs images (créer /tmp/vues avant)
 godot --headless --path . --fixed-fps 60 -- arbres         # arbres cognés, déracinés, forêt
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-arbres    # leurs images

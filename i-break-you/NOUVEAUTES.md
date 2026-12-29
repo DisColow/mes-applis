@@ -1,3 +1,12 @@
+**Sept bâtiments qu'on reconnaît du premier coup d'œil**, répartis sur la carte. Ils cassent bloc par bloc et s'écroulent comme les autres, et tout ce qui est accroché dessus tombe aussi.
+
+- **L'église**, au hameau : clocher avec sa cloche, horloges, rosace, vitraux, toit pointu.
+- **Le garage** et **la station essence**, au hameau : pneu géant sur le toit, voiture sur le pont, prix très chers. Les pompes explosent.
+- **La caserne de pompiers** et **la police**, au village : tour, sirène, portes rouges et camion à échelle ; énorme gyrophare et barreaux aux fenêtres.
+- **L'hôpital** et **la centrale électrique**, en ville : toit à hélicoptère et urgences ; deux tours qui fument, cheminée rayée, pylône et transformateurs.
+
+La police et la centrale sont à NORMA : tape dedans. Les cinq autres sont aux habitants, avec leur drapeau vert.
+
 **Le mode Histoire commence.** Un film montre le monde heureux d'avant NORMA, puis Odile trouve Ibrek à la décharge, le traîne jusqu'à son atelier et le répare.
 
 - **Un entraînement dans la cour** : neuf gestes à essayer, avec un doigt qui montre le bouton. « Passer » si tu connais déjà.

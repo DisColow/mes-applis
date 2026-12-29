@@ -165,6 +165,9 @@ func _ouvre_monde() -> void:
 		c.fiche = e.get("fiche", {})
 		c.rang = e.get("rang", 0)
 		choses.append(c)
+		if c.genre == "metier":  # Droit une fois pour toutes : le tourner, c'est tourner le tout.
+			c.noeud = fabrique({"genre": "metier", "quoi": c.quoi}, monde, monde)
+			continue
 		par_noeud[c.noeud] = c
 		if c.genre == "batiment" and Carte.quart(place(c)[2]) % 2:
 			var l: int = c.fiche.l
@@ -194,7 +197,7 @@ func _ouvre_monde() -> void:
 	_fixes = []
 	var mobiles := {}
 	for c in choses:
-		if c.genre == "batiment" and not Carte.dans_plaine(place(c)[0]):
+		if est_batiment(c) and not Carte.dans_plaine(place(c)[0]):
 			mobiles[c.rang] = true
 	for k in monde.sol._replats.size():
 		if not mobiles.has(k):
@@ -237,7 +240,7 @@ func place(c: Chose) -> Array:
 		return [c.ajout.x, c.ajout.z, c.ajout.rot]
 	if carte.bouge.has(c.cle):
 		return carte.bouge[c.cle].slice(0, 3)
-	return base(c)
+	return base(c).duplicate()
 
 
 func base(c: Chose) -> Array:
@@ -273,10 +276,20 @@ func nom_de(c: Chose) -> String:
 				return c.fiche.nom[0].to_upper() + c.fiche.nom.substr(1)
 			return Carte.MAISONS[["bois", "brique", "beton", "acier"][c.fiche.mat]].nom
 		"metier":
-			return EditeurVue.nom_metier(c.quoi)
+			return nom_metier(c.quoi)
 		"ennemi":
 			return Carte.ENNEMIS[c.quoi]
 	return Carte.OBJETS.get(c.quoi, c.quoi.capitalize())
+
+
+## « la caserne de pompiers » devient « Caserne de pompiers ».
+static func nom_metier(quoi: String) -> String:
+	if not Metiers.FICHES.has(quoi):
+		return quoi.capitalize()
+	var n: String = Metiers.FICHES[quoi].nom
+	for a: String in ["la ", "le ", "l'"]:
+		n = n.trim_prefix(a)
+	return n[0].to_upper() + n.substr(1)
 
 
 func _chose_ajoutee(a: Dictionary) -> Chose:
@@ -294,7 +307,7 @@ func _fiche(a: Dictionary) -> Dictionary:
 	var f := a.duplicate()
 	f.erase("x")
 	f.erase("z")
-	f.rot = Carte.quart(a.rot) if a.genre in ["batiment", "metier"] else 0
+	f.rot = Carte.quart(a.rot) if a.genre == "batiment" else 0
 	return f
 
 
@@ -306,6 +319,21 @@ static func fabrique(a: Dictionary, m: Monde, parent: Node) -> Node3D:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = int(a.get("id", 1)) * 7919 + 13
 			return _fabrique_batiment(m, parent, e.x, e.y, a.h, Carte.MAISONS[a.quoi].mat, a.mur, a.toit, a.pignon, 0, rng)
+		"metier":
+			var tout := Node3D.new()
+			parent.add_child(tout)
+			if Metiers.FICHES.has(a.quoi):
+				var rng := RandomNumberGenerator.new()
+				rng.seed = hash(a.quoi)
+				for b in Metiers.construit(a.quoi, 0, m, rng):
+					tout.add_child(b)
+					b.finalise()
+				for g: Array in Metiers.alentours(a.quoi):
+					var o := Objet.cree(g[0], g[4] if g.size() > 4 else Color.TRANSPARENT)
+					o.set_meta("alentour", [g[1], g[2], g[3]])
+					o.transform = Transform3D(Basis(Vector3.UP, g[3]), Vector3(g[1], 0, g[2]))
+					tout.add_child(o)
+			return tout
 		"objet":
 			var o := Objet.cree(a.quoi)
 			parent.add_child(o)
@@ -397,9 +425,11 @@ func _pose_noeud(c: Chose, p: Array) -> void:
 		monde.plaine._lots[a.lot].multimesh.set_instance_transform(a.i, Transform3D(c.socle if a.vivant else Basis.from_scale(Vector3.ONE * 0.001), a.p))
 		return
 	if est_batiment(c):
-		if c.ajout == null:
+		if c.ajout == null and c.genre == "batiment":
 			_refait_origine(c)
 		c.noeud.position = Vector3(p[0], monde.hauteur(p[0], p[1]) if Carte.dans_plaine(p[0]) or c.haut == INF else c.haut, p[1])
+		if c.genre == "metier":
+			_pose_alentours(c.noeud, p)
 	elif c.genre == "objet":
 		monde.couche(c.noeud, p[0], p[1], p[2])
 		if c.ajout and c.quoi in ["sapin", "arbre"]:
@@ -407,7 +437,30 @@ func _pose_noeud(c: Chose, p: Array) -> void:
 	else:
 		c.noeud.position = Vector3(p[0], monde.hauteur(p[0], p[1]) + 0.1, p[1])
 		c.noeud.rotation.y = p[2]
-	c.noeud.visible = not enlevee(c)
+	c.noeud.visible = not enlevee(c) and not _recouvert(c, p)
+
+
+## Tourne un bâtiment à métier, et met sur le sol ce qui est garé devant.
+func _pose_alentours(n: Node3D, p: Array) -> void:
+	n.rotation.y = Carte.quart(p[2]) * PI / 2
+	for o in n.get_children():
+		if o.has_meta("alentour"):
+			var g: Array = o.get_meta("alentour")
+			var ici := Vector3(p[0], 0, p[1]) + n.basis * Vector3(g[0], 0, g[1])
+			monde.couche(o, ici.x, ici.z, n.rotation.y + g[2])
+			o.transform = n.transform.affine_inverse() * o.transform
+
+
+## Un objet d'origine sous un bâtiment à métier : le jeu l'enlève (voir Monde.pose_metier).
+func _recouvert(c: Chose, p: Array) -> bool:
+	if c.genre != "objet" or c.ajout or carte.bouge.has(c.cle):
+		return false
+	for m in choses:
+		if m.genre == "metier" and not enlevee(m):
+			var q := place(m)
+			if Metiers.recouvre(Vector3(q[0], 0, q[1]), Vector2(emprise(m)) * Batiment.T * 0.5, Vector3(p[0], 0, p[1])):
+				return true
+	return false
 
 
 func _accorde_suiveurs() -> void:
@@ -695,7 +748,9 @@ func ajout_comme(c: Chose) -> Dictionary:
 		return c.ajout.duplicate()
 	var p := place(c)
 	var a := {"id": 0, "genre": "objet" if c.genre == "foret" else c.genre, "quoi": c.quoi, "x": p[0], "z": p[1], "rot": p[2]}
-	if c.genre == "batiment":
+	if c.genre == "metier":
+		pass
+	elif c.genre == "batiment":
 		var f: Dictionary = c.fiche
 		a.merge({"quoi": ["bois", "brique", "beton", "acier"][f.mat], "l": f.l, "p": f.p, "h": f.h, "mur": f.mur, "toit": f.toit, "pignon": f.pignon,
 			"camp": 0 if c.noeud.camp == Casse.Camp.VILLAGE else 1}, true)
@@ -744,7 +799,7 @@ func remet_en_place() -> void:
 		return
 	for c: Chose in l:
 		var b := base(c)
-		if est_batiment(c) and _refus_bati(Vector2i(c.fiche.l, c.fiche.p), b[0], b[1], l) != "":
+		if est_batiment(c) and _refus_bati(Vector2i(c.fiche.p, c.fiche.l) if Carte.quart(b[2]) % 2 else Vector2i(c.fiche.l, c.fiche.p), b[0], b[1], l) != "":
 			dit.emit("Sa place d'origine est prise.", true)
 			return
 	_commence()
@@ -807,7 +862,7 @@ func _montre_fantome() -> void:
 func _suit_fantome() -> void:
 	if _fantome:
 		_fantome.position = Vector3(_sol.x, monde.hauteur(_sol.x, _sol.z), _sol.z)
-		_fantome.rotation.y = 0.0 if modele.genre in ["batiment", "metier"] else _rot
+		_fantome.rotation.y = 0.0 if modele.genre == "batiment" else _rot
 
 
 func _refus_modele() -> String:
@@ -1005,6 +1060,13 @@ func _boite_de(c: Chose) -> Array:
 	if c.genre == "foret":
 		var a: Dictionary = monde.plaine.arbres[c.k]
 		return [Transform3D(Basis(), a.p), AABB(Vector3(-1.1, 0, -1.1) * a.e, Vector3(2.2, 4.4, 2.2) * a.e)]
+	if c.genre == "metier":
+		var e := Vector2(emprise(c)) * Batiment.T
+		var haut := 4.0
+		for b in c.noeud.get_children():
+			if b is Batiment:
+				haut = maxf(haut, b.taille.y * Batiment.T)
+		return [Transform3D(Basis(), c.noeud.position), AABB(Vector3(-e.x * 0.5, 0, -e.y * 0.5), Vector3(e.x, haut, e.y))]
 	if est_batiment(c):
 		var s := Vector3(c.noeud.taille) * Batiment.T
 		return [Transform3D(Basis(), c.noeud.position), AABB(Vector3(-s.x * 0.5, 0, -s.z * 0.5), s)]
@@ -1022,7 +1084,7 @@ func _sous_souris() -> Chose:
 	var mieux: Chose = null
 	var loin: float = _sol.distance_to(r[0]) + 2.0
 	for c in choses:
-		if enlevee(c) or (c.genre == "foret" and not monde.plaine.arbres[c.k].vivant):
+		if enlevee(c) or (c.genre != "foret" and not c.noeud.visible) or (c.genre == "foret" and not monde.plaine.arbres[c.k].vivant):
 			continue
 		var b := _boite_de(c)
 		var t: Transform3D = b[0].affine_inverse()
@@ -1278,6 +1340,8 @@ func _montre_ailleurs(c: Chose, p: Array) -> void:
 		monde.couche(c.noeud, p[0], p[1], p[2])
 	else:
 		c.noeud.position = Vector3(p[0], monde.hauteur(p[0], p[1]), p[1])
+		if c.genre == "metier":
+			_pose_alentours(c.noeud, p)
 
 
 func _place_camera(dt: float) -> void:
@@ -1357,9 +1421,14 @@ func essaie() -> void:
 	var ici := vise
 	if Carte.refus(ici.x, ici.y) != "":
 		ici = Vector2(0, 6)
-	for b in monde.batiments + choses.filter(est_batiment).map(func(c: Chose) -> Batiment: return c.noeud):  # Pas dans un mur.
-		if is_instance_valid(b) and b.visible and b.boite_englobante().grow(1.0).has_point(Vector3(ici.x, b.global_position.y + 1.0, ici.y)):
-			ici = Vector2(b.position.x, b.position.z + b.taille.z * b.cote * 0.5 + 3.0)
+	var murs := _batis_fixes.duplicate()
+	for c in choses:
+		if est_batiment(c) and not enlevee(c):
+			var d := Vector2(emprise(c)) * Batiment.T
+			murs.append(Rect2(Vector2(place(c)[0], place(c)[1]) - d * 0.5, d))
+	for r: Rect2 in murs:  # Pas dans un mur.
+		if r.grow(1.0).has_point(ici):
+			ici = Vector2(r.get_center().x, r.end.y + 3.0)
 	en_essai = true
 	_ferme_monde()
 	await get_tree().process_frame

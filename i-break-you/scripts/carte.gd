@@ -272,6 +272,8 @@ static func emprise(a: Dictionary) -> Vector2i:
 	var t := Vector2i(5, 5)
 	if a.genre == "batiment":
 		t = Vector2i(a.l, a.p)
+	elif Metiers.FICHES.has(a.quoi):
+		t = Metiers.emprise(a.quoi, 0)
 	return Vector2i(t.y, t.x) if quart(a.rot) % 2 else t
 
 
@@ -291,7 +293,7 @@ func replats_plaine() -> Array:
 		if b.size() == 5 and dans_plaine(b[0]) and not enleve.has(k):
 			l.append([Vector2(b[0], b[1]), Vector2(b[3], b[4]) * Batiment.T * 0.5])
 	for a in ajoute:
-		if a.genre in ["batiment", "metier"] and dans_plaine(a.x):
+		if (a.genre == "batiment" or (a.genre == "metier" and Metiers.FICHES.has(a.quoi))) and dans_plaine(a.x):
 			l.append([Vector2(a.x, a.z), Vector2(emprise(a)) * Batiment.T * 0.5])
 	return l
 
