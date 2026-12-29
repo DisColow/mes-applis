@@ -95,7 +95,9 @@ Sans Wi-Fi, copier `monde.json` sur le téléphone et choisir « Ouvrir un fichi
 siège, les baraques et les agences de NORMA se déplacent, mais ne s'enlèvent pas. Morneville, Chutt et le début de l'histoire ne s'éditent pas.
 Une partie commencée sur une autre carte ne reprend que le héros et sa progression, pas les dégâts.
 
-**Pour livrer une carte avec le jeu**, à tout le monde : la mettre dans `cartes/monde.json`.
+**Le monde officiel du jeu** : Po le dessine dans l'éditeur, puis « Donner à Claude » dit comment remettre `monde.json`. Il va dans `cartes/monde.json`, et la
+mise à jour suivante l'apporte à tout le monde. Avant de publier, rejouer l'histoire dessus : `godot --headless --path . --fixed-fps 60 -- mission monde-officiel`
+(aussi `parcours` et `livraisons`). Une carte reçue avant sur le téléphone laisse la place au monde officiel s'il est plus récent.
 
 Dans le code : `scripts/carte.gd` (les retouches, et leur fichier), `scripts/editeur.gd` et `scripts/editeur_vue.gd` (l'éditeur et son écran), `scripts/partage.gd`
 (l'envoi par Wi-Fi). L'éditeur est le même projet, exporté avec l'option `editeur` ; pour l'ouvrir depuis Godot : `godot --path . -- ouvre-editeur`.

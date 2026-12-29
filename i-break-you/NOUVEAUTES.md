@@ -5,6 +5,7 @@
 - **Modèle le relief**, peins le sol, plante des forêts au pinceau.
 - **F5** essaie la carte tout de suite, là où tu regardes. Tout s'enregistre tout seul, et « Annuler » revient en arrière.
 - **Envoyer au téléphone** : sur le jeu Android, bouton **Ma carte**, puis « Recevoir du PC ». Il suffit d'être sur le même Wi-Fi.
+- **Donner à Claude** : ta carte devient le monde officiel du jeu, à la mise à jour suivante.
 
 **Sept bâtiments qu'on reconnaît du premier coup d'œil**, répartis sur la carte. Ils cassent bloc par bloc et s'écroulent comme les autres, et tout ce qui est accroché dessus tombe aussi.
 

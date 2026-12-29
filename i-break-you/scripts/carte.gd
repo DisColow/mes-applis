@@ -6,7 +6,8 @@ extends RefCounted
 ## Chaque chose du monde d'origine a une clé faite de sa nature et de sa place d'origine (« caisse@-31,-66 », en décimètres) :
 ## ajouter autre chose au monde dans une mise à jour ne casse pas les cartes déjà faites. Une clé inconnue est ignorée.
 ##
-## Le jeu prend la première qu'il trouve : celle reçue du PC (user://carte.json), puis celle livrée avec lui (res://cartes/monde.json).
+## La carte livrée avec le jeu (res://cartes/monde.json) est son monde officiel, dessiné par Po. Celle reçue du PC (user://carte.json)
+## passe devant, jusqu'à ce qu'une mise à jour apporte un monde officiel plus récent.
 
 const VERSION := 1
 const RECUE := "user://carte.json"
@@ -46,6 +47,7 @@ static var _lue := false
 
 var nom := "Ma carte"
 var date := 0.0
+var contre := 0.0  ## Reçue sur le téléphone : la date du monde officiel qu'elle remplace.
 var bouge := {}  ## clé -> [x, z, rotation], et [largeur, profondeur] en plus pour un bâtiment
 var enleve := {}  ## clé -> true
 var ajoute: Array[Dictionary] = []  ## {id, genre, quoi, x, z, rot, …}
@@ -62,12 +64,30 @@ static func courante() -> Carte:
 		return Carte.new()
 	if not _lue:
 		_lue = true
-		_gardee = ouvre(RECUE)
-		if _gardee == null:
-			_gardee = ouvre(LIVREE)
-		if _gardee == null:
-			_gardee = Carte.new()
+		_gardee = choisis(ouvre(RECUE), ouvre(LIVREE))
 	return _gardee
+
+
+static func choisis(du_pc: Carte, officielle: Carte) -> Carte:
+	if officielle == null:
+		officielle = Carte.new()
+	return du_pc if du_pc and (du_pc.date > officielle.date or du_pc.contre == officielle.date) else officielle
+
+
+## Garde une carte venue du PC. Elle vaut pour le monde officiel d'aujourd'hui, même si elle est plus vieille que lui.
+func garde_recue() -> bool:
+	var o := ouvre(LIVREE)
+	contre = o.date if o else 0.0
+	relis()
+	return enregistre(RECUE)
+
+
+## Joue-t-on sur une carte venue du PC ?
+static func recue_en_place() -> bool:
+	if not recue():
+		return false
+	var c := ouvre(RECUE)
+	return c != null and choisis(c, ouvre(LIVREE)) == c
 
 
 static func relis() -> void:
@@ -112,8 +132,11 @@ func en_dictionnaire() -> Dictionary:
 		aj.append(c)
 	var l := enleve.keys()
 	l.sort()
-	return {"version": VERSION, "nom": nom, "date": date, "bouge": bouge.duplicate(true), "enleve": l, "ajoute": aj,
+	var d := {"version": VERSION, "nom": nom, "date": date, "bouge": bouge.duplicate(true), "enleve": l, "ajoute": aj,
 		"relief": {"sol": _range(relief.sol), "plaine": _range(relief.plaine)}, "peinture": {"sol": _range(peinture.sol), "plaine": _range(peinture.plaine)}}
+	if contre > 0.0:
+		d.contre = contre
+	return d
 
 
 ## Une grille clairsemée, à plat : [point, valeur, point, valeur…].
@@ -162,6 +185,7 @@ static func depuis(d: Dictionary) -> Carte:
 	var c := Carte.new()
 	c.nom = str(d.get("nom", c.nom)).left(60)
 	c.date = float(d.date) if _nombre(d.get("date")) else 0.0
+	c.contre = float(d.contre) if _nombre(d.get("contre")) else 0.0
 	var b: Variant = d.get("bouge")
 	if b is Dictionary:
 		for k: Variant in b:

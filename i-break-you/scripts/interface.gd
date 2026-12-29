@@ -550,13 +550,13 @@ func _rejoue(quoi: int) -> void:
 func _popup_carte() -> void:
 	var c := Carte.courante()
 	var contenu := [_ligne("Retouche le monde sur ton PC avec l'éditeur,\npuis reçois-le ici.", 24)]
-	if Carte.recue():
+	if Carte.recue_en_place():
 		var t := Time.get_datetime_dict_from_unix_time(int(c.date) + Time.get_time_zone_from_system().bias * 60)
 		contenu.append(_ligne("Ta carte du %d/%02d à %dh%02d est en place." % [t.day, t.month, t.hour, t.minute], 22))
 	contenu.append(_bouton("Recevoir du PC", JAUNE, _recois_carte))
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
 		contenu.append(_bouton("Ouvrir un fichier", Color(0.45, 0.75, 0.9), _ouvre_carte))
-	if Carte.recue():
+	if Carte.recue_en_place():
 		contenu.append(_bouton("Remettre la carte du jeu", ROUGE, func() -> void:
 			Carte.oublie_recue()
 			_carte_changee("LA CARTE DU JEU", "Le monde est redevenu comme avant.")))
@@ -601,10 +601,9 @@ func _ouvre_carte() -> void:
 
 
 func _prends_carte(c: Carte) -> void:
-	if not c.enregistre(Carte.RECUE):
+	if not c.garde_recue():
 		_ouvre_popup("RATÉ", [_ligne("Impossible de garder la carte sur ce téléphone.", 24), _bouton("Retour", JAUNE, _popup_carte)])
 		return
-	Carte.relis()
 	_carte_changee("NOUVELLE CARTE !", "Ton monde est en place.\nLance « Jeu libre » pour le visiter.")
 
 
