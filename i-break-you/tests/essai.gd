@@ -77,6 +77,7 @@ extends Node
 ##   quetes    vérifie les petites quêtes, le carnet, la flèche et les récompenses ; captures-quetes refait leurs images ;
 ##   camps     vérifie les camps de NORMA : gardes, sirène, renforts, libération, habitants ; captures-camps refait leurs images ;
 ##   camp-partie  un robot du niveau conseillé attaque chaque camp, gardes et sirène compris ;
+##   attractions  casse les six attractions et vérifie leur réaction ; captures-attractions refait leurs images ;
 ##   metiers   vérifie caserne, centrale, commissariat, hôpital, église, garage et station : place, enseignes, chutes ;
 ##   captures-metiers  refait leurs images ;  carte  photographie la carte vue du ciel, dans /tmp/vues ;
 ##   ville     vérifie Morneville : fadamantium, rampes, ascenseurs, salles, couleurs et planchers ;
@@ -111,6 +112,7 @@ func _ready() -> void:
 	await images(5)
 	match mode:
 		"editeur": await _editeur().joue()
+		"planche-bazar": await _editeur().planche()
 		"captures-editeur": await _editeur().captures()
 		"barrages": await barrages()
 		"captures-barrages": await captures_barrages()
@@ -157,6 +159,8 @@ func _ready() -> void:
 		"metiers": await metiers()
 		"captures-metiers": await captures_metiers()
 		"captures-maisons": await captures_metiers(true)
+		"attractions": await attractions()
+		"captures-attractions": await captures_attractions()
 		"carte": await carte()
 		"captures-chats": await captures_chats()
 		"equipement": await equipement()
@@ -7149,6 +7153,7 @@ func captures_abords() -> void:
 		cam.look_at_from_position(de, vers)
 		cam.make_current()
 		await photo(nom)
+		print("%s : %d triangles, %d appels de dessin" % [nom, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	for k in 5:
 		var n: Node3D = m.passages.lieux[k].noeud
 		await vue.call("abords-%d" % (k + 1), n.to_global(Vector3(5.0 if k == 2 else 9.0, 5.5, 13.0 if k == 2 else 21.0)), n.to_global(Vector3(0, 3.6, 0)))
@@ -8121,6 +8126,155 @@ func captures_metiers(maisons := false) -> void:
 		await images(400)
 
 
+## Les attractions à casser : chacune tient debout, puis fait son numéro. Une partie sauvegardée s'en souvient.
+func attractions() -> void:
+	principal.interface._lance(8)
+	await images(40)
+	var m := monde()
+	m.en_jeu = true
+	m.sans_arret = true
+	m.heros.fige = true
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	var les := {}
+	var rang := 0
+	for quoi: String in Metiers.FICHES:
+		if not Metiers.FICHES[quoi].has("surprise"):
+			continue
+		var b := m.pose_metier(quoi, 150.0 + 45.0 * (rang % 3), -85.0 - 60.0 * (rang / 3), rang % 4)
+		les[quoi] = b
+		rang += 1
+		for x: Batiment in [b] + b.annexes:
+			verifie(x.non_soutenus().is_empty(), "%s %s : %d blocs, %d décors, %d en l'air" % [quoi, x.taille, x.total, x.decors.size(), x.non_soutenus().size()])
+	await images(10)
+	for quoi: String in les:
+		var b: Batiment = les[quoi]
+		var s := b.surprise
+		verifie(s != null and not s.faite, "%s : rien ne part tout seul" % quoi)
+		var face := s.global_basis.z
+		m.heros.position = b.position + face * 16.0
+		m.heros.position.y = m.hauteur(m.heros.position.x, m.heros.position.z)
+		var avant := m.objets.filter(func(o: Objet) -> bool: return o.quoi == "quille_geante").size()
+		var c := b.position + face * (Vector2(b.taille.x, b.taille.z).x * 0.5 if absf(face.x) > 0.5 else b.taille.z * 0.5) * Batiment.T + Vector3.UP
+		if quoi in ["dominos"]:
+			m.frappe_zone(c, 1.0, 1.0, -face * 5.0)
+		elif quoi == "bowling":
+			m.frappe_zone(s.roulant.global_position, 0.6, 1.0, -face * 5.0)
+		else:
+			m.fauche_zone(c, -face, 12.0, 1.2, 999.0, 100000, 1, -face * 8.0)
+		var pire := 0.0
+		var somme := 0.0
+		var n := 0
+		var vu := {}
+		for i in 700:
+			var t := Time.get_ticks_usec()
+			await images(1)
+			var ms := (Time.get_ticks_usec() - t) / 1000.0
+			pire = maxf(pire, ms)
+			somme += ms
+			n += 1
+			for x in m.get_children():
+				if x is Vague or x is Billes or x is Feux or x is Roulant:
+					vu[x.get_script().get_global_name()] = maxf(vu.get(x.get_script().get_global_name(), 0.0), (Vector2(x.position.x, x.position.z) - Vector2(b.position.x, b.position.z)).length() if x is Roulant else 1.0)
+		print("   %s : image moyenne %.1f ms, pire %.0f ms, %s" % [quoi, somme / n, pire, vu])
+		match quoi:
+			"chateau_eau": verifie(vu.has("Vague"), "la cuve tombe, la vague part")
+			"dominos": verifie(([b] + b.annexes).all(func(x: Batiment) -> bool: return x.restants == 0), "une pichenette : les sept dominos sont tombés")
+			"bowling":
+				var reste := m.objets.filter(func(o: Objet) -> bool: return o.quoi == "quille_geante" and not o._parti).size()
+				verifie(vu.get("Roulant", 0.0) > 20.0 and avant == 10 and reste == 0, "la boule traverse : %d quilles, il en reste %d" % [avant, reste])
+				verifie(b.annexes[0].restants < b.annexes[0].total, "et finit dans le fronton (%d blocs sur %d)" % [b.annexes[0].restants, b.annexes[0].total])
+			"roue": verifie(vu.get("Roulant", 0.0) > 25.0, "la roue s'en va à %.0f m" % vu.get("Roulant", 0.0))
+			"distributeur": verifie(vu.has("Billes") and m.billes.is_empty() == (m.billes.size() == 0), "les boules de gomme se répandent")
+			"artifices": verifie(vu.has("Feux"), "les fusées partent")
+		if quoi != "dominos":
+			var d: Dictionary = b.sauve()
+			var double := Metiers.construit(quoi, 0, m, RandomNumberGenerator.new())
+			for x in double:
+				x.position += b.position + Vector3.UP * 300.0
+				m.add_child(x)
+				x.finalise()
+			double[0].charge(d)
+			await images(5)
+			verifie(double[0].surprise.faite and not is_instance_valid(double[0].surprise.roulant), "%s : une partie reprise ne la rejoue pas" % quoi)
+			for x in double:
+				x.queue_free()
+	await images(500)
+	verifie(m.billes.is_empty() and m.get_children().filter(func(x: Node) -> bool: return x is Vague or x is Billes or x is Feux or x is Roulant).is_empty(), "tout finit par disparaître")
+	verifie(m.destruction.find_children("*", "Decor", true, false).is_empty(), "aucun décor ne traîne")
+
+
+func captures_attractions() -> void:
+	principal.interface._lance(8)
+	await images(40)
+	var m := monde()
+	m.en_jeu = false
+	principal.interface.visible = false
+	m.camera.set_physics_process(false)
+	m.camera.set_process(false)
+	m.heros.position = au_sol(0, -100)
+	m.camera.fov = 50
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	for x in m.batiments:  # Le terrain vague qu'il faut pour en voir une seule à la fois.
+		x.efface()
+	for o: Objet in m.objets:
+		o.queue_free()
+	m.objets.clear()
+	m.machine.visible = false
+	m.voisinage.visible = false
+	# Entre deux photos, on calcule sans dessiner. Il faut --fixed-fps ; à enlever si le jeu a un jour des particules GPU.
+	var attend := func(n: int) -> void:
+		RenderingServer.render_loop_enabled = false
+		await images(maxi(n - 5, 1))
+		RenderingServer.render_loop_enabled = true
+		await images(5)
+	for quoi: String in Metiers.FICHES:
+		if not Metiers.FICHES[quoi].has("surprise"):
+			continue
+		m.destruction.retire_gravats(au_sol(0, -30), 200.0)
+		var b := m.pose_metier(quoi, 0.0, -30.0, 0)
+		_sol_a_jour()
+		var e := Vector2(Metiers.emprise(quoi, 0)) * Batiment.T
+		var haut := 0.0
+		for x: Batiment in [b] + b.annexes:
+			haut = maxf(haut, x.taille.y * Batiment.T)
+		if quoi == "roue":
+			haut = 16.0
+		var c := au_sol(0, -30)
+		var loin := maxf(maxf(e.x, haut * 1.3), e.y * 0.8) * 1.1 + 7.0
+		var a := 0.6 if e.y < 20.0 else 1.0
+		m.camera.position = c + Vector3(sin(a), 0, cos(a)) * loin + Vector3.UP * (haut * 0.6 + 3.0)
+		m.camera.look_at(c + Vector3.UP * haut * 0.4)
+		await images(4)
+		await photo("casse-" + quoi)
+		m.en_jeu = true
+		m.sans_arret = true
+		var face := Vector3(0, 0, 1)
+		var p := b.position + face * b.taille.z * 0.5 * Batiment.T + Vector3.UP
+		m.heros.visible = false
+		if quoi == "dominos":
+			m.frappe_zone(p, 1.0, 1.0, -face * 5.0)
+		elif quoi == "bowling":
+			m.frappe_zone(b.surprise.roulant.global_position, 0.6, 1.0, -face * 5.0)
+		else:
+			m.fauche_zone(p, -face, 12.0, 1.2, 999.0, 100000, 1, -face * 8.0)
+		if quoi in ["roue", "artifices", "chateau_eau", "distributeur"]:
+			m.camera.position = c + Vector3(sin(a), 0, cos(a)) * loin * 1.5 + Vector3.UP * (haut * 0.7 + 4.0)
+			m.camera.look_at(c + Vector3.UP * haut * (0.8 if quoi == "artifices" else 0.3))
+		var temps: Array = {"chateau_eau": [60, 110, 150], "dominos": [50, 150, 270], "bowling": [70, 110, 160], "roue": [40, 90, 150], "distributeur": [40, 80, 130], "artifices": [70, 130, 220]}[quoi]
+		var fait := 0
+		for k in 3:
+			await attend.call(temps[k] - fait)
+			fait = temps[k]
+			await photo("/tmp/vues/%s-%d" % [quoi, k])
+		await attend.call(900)
+		for x: Batiment in [b] + b.annexes:
+			x.efface()
+		for o: Objet in m.objets:
+			o.visible = false
+
+
 ## La carte vue du ciel, et ce qui se chevauche.
 func carte() -> void:
 	RenderingServer.render_loop_enabled = false
@@ -8147,7 +8301,7 @@ func metiers() -> void:
 	m.en_jeu = true
 	m.sans_arret = true
 	var les: Array[Batiment] = m.batiments.filter(func(b: Batiment) -> bool: return b.metier != "")
-	verifie(Metiers.FICHES.keys().filter(func(q: String) -> bool: return not Metiers.FICHES[q].has("maison")).all(func(q: String) -> bool: return les.any(func(b: Batiment) -> bool: return b.metier == q)), "les métiers sont tous sur la carte")
+	verifie(Metiers.FICHES.keys().filter(func(q: String) -> bool: return not Metiers.FICHES[q].has("maison") and not Metiers.FICHES[q].has("surprise")).all(func(q: String) -> bool: return les.any(func(b: Batiment) -> bool: return b.metier == q)), "les métiers sont tous sur la carte")
 	var blocs := 0
 	for b in les:
 		blocs += b.total

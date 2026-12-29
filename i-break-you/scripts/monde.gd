@@ -72,6 +72,8 @@ var nuages: Array[MeshInstance3D] = []
 var batiments: Array[Batiment] = []
 var ennemis: Array[Ennemi] = []
 var objets: Array[Objet] = []
+var surprises: Array[Surprise] = []  ## Celles des attractions (voir Amusements).
+var billes: Array[Billes] = []
 var objets_partis: Array[Objet] = []
 const NIVEAU_MACHINE := 12  ## Avec la masse de chantier.
 const NIVEAU_SIEGE := 25
@@ -530,6 +532,8 @@ func _bati_metier(quoi: String, place: Vector3, quart: int) -> Batiment:
 		add_child(b)
 		b.finalise()
 		batiments.append(b)
+	if tout[0].surprise:
+		surprises.append(tout[0].surprise)
 	for o: Objet in objets.duplicate():  # Un arbre ne pousse pas dans un mur. Ce que l'éditeur a déplacé exprès reste.
 		if not o.has_meta("bouge") and Metiers.recouvre(place, demi, o.position):
 			objets.erase(o)
@@ -1038,6 +1042,10 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 	var n := 0
 	var avant := fautif
 	fautif = fautif and vient_du_heros
+	for x in surprises:
+		n += x.frappe(centre, rayon, impulsion)
+	for x in billes:
+		n += x.frappe(centre, rayon, impulsion)
 	for b in batiments:
 		if not barrages.abrite(b.position):
 			n += b.frappe(centre, rayon, degats, impulsion)
@@ -1080,6 +1088,10 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 ## Coup horizontal du héros : un éventail au ras du sol, large mais moins fort que le coup vertical.
 func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degats: float, force: int, couches: int, impulsion: Vector3) -> int:
 	var n := 0
+	for x in surprises:
+		n += x.frappe(centre + a * portee * 0.5, portee * 0.5, a * 9.0)
+	for x in billes:
+		n += x.frappe(centre + a * portee * 0.5, portee * 0.5, a * 9.0)
 	for b in batiments:
 		if not barrages.abrite(b.position):
 			n += b.fauche(centre, a, portee, demi_angle, degats * 1.3, force, couches, impulsion)

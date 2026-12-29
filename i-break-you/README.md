@@ -75,6 +75,8 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 | ![Éditeur](docs/editeur.png) | ![Maison](docs/editeur-maison.png) |
 | **Les bâtiments à poser** | **Les objets** |
 | ![Bâtiments](docs/editeur-batiments.png) | ![Objets](docs/editeur-objets.png) |
+| **Neuf tiroirs d'objets, et une recherche** | **Une forêt en un coup de pinceau** |
+| ![À casser](docs/editeur-casser.png) | ![Forêt](docs/editeur-foret.png) |
 | **Le relief** | **Peindre le sol** |
 | ![Relief](docs/editeur-relief.png) | ![Peindre](docs/editeur-peindre.png) |
 | **Envoyer au téléphone** | **« Ma carte », sur le téléphone** |
@@ -101,7 +103,8 @@ mise à jour suivante l'apporte à tout le monde. Avant de publier, rejouer l'hi
 
 Dans le code : `scripts/carte.gd` (les retouches, et leur fichier), `scripts/editeur.gd` et `scripts/editeur_vue.gd` (l'éditeur et son écran), `scripts/partage.gd`
 (l'envoi par Wi-Fi). L'éditeur est le même projet, exporté avec l'option `editeur` ; pour l'ouvrir depuis Godot : `godot --path . -- ouvre-editeur`.
-Essais : `editeur`, `captures-editeur`.
+Les objets de la palette sont dans `scripts/bazar.gd` : une ligne dans `FICHES`, un dessin dans `dessine()`, une place dans `TIROIRS`.
+Essais : `editeur`, `captures-editeur`, `planche-bazar` (tous les objets du bazar côte à côte).
 
 ## Le mode histoire
 
@@ -866,6 +869,29 @@ habitants, et se cassent bloc par bloc : faucher les poteaux de la cabane la fai
 
 Une fonction par modèle dans `scripts/maisons.gd`, et une fiche marquée `"maison": true` dans `Metiers.FICHES`, qui l'ajoute toute seule à la
 palette. Les identifiants ne doivent plus changer : les cartes enregistrées s'y réfèrent.
+
+### Les structures à casser
+
+| Avant | Après un coup |
+|---|---|
+| ![Le château d'eau et sa vague](docs/casse-chateau_eau.png) Le château d'eau et sa vague | ![En action](docs/casse-chateau_eau-chute.png) |
+| ![Les dominos géants](docs/casse-dominos.png) Les dominos géants | ![En action](docs/casse-dominos-chute.png) |
+| ![Le bowling géant](docs/casse-bowling.png) Le bowling géant | ![En action](docs/casse-bowling-chute.png) |
+| ![La grande roue](docs/casse-roue.png) La grande roue | ![En action](docs/casse-roue-chute.png) |
+| ![Le distributeur de boules de gomme](docs/casse-distributeur.png) Le distributeur de boules de gomme | ![En action](docs/casse-distributeur-chute.png) |
+| ![Le stand de feux d'artifice](docs/casse-artifices.png) Le stand de feux d'artifice | ![En action](docs/casse-artifices-chute.png) |
+
+Elles se posent dans l'éditeur : « Bâtiments », rubrique « À casser ». Aucune n'est placée d'avance dans le monde.
+
+![Dans l'éditeur](docs/editeur-casse.png)
+
+- La vague pousse ennemis, objets et héros, et peut faire tomber un domino. La boule, la roue et les fusées qui se trompent de sens cassent ce qu'elles touchent.
+- Les dominos tombent dans le sens du coup : l'un après l'autre, chacun attend que le précédent le touche. Le dernier mesure 16 mètres.
+- La boule et la roue roulent en suivant le relief, au plus 14 secondes. Un coup les renvoie.
+- Dans une partie sauvegardée, une attraction déjà partie ne se rejoue pas.
+
+Les modèles sont dans `scripts/amusements.gd`, leurs réactions dans `scripts/surprise.gd` (avec `roulant.gd`, `vague.gd`, `billes.gd`, `feux.gd`). Pour en ajouter une :
+une fiche marquée `"surprise": true` dans `Metiers.FICHES`, une fonction qui pose ses blocs, et un cas dans `Surprise`. Essais : `attractions`, `captures-attractions`.
 
 ### Les maisons habitées
 

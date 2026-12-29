@@ -63,6 +63,7 @@ var metier := ""  ## Son identifiant dans Metiers.FICHES, ou vide.
 var annexes: Array[Batiment] = []  ## Les autres morceaux du même lieu : une tour de la centrale, l'auvent de la station.
 var principal: Batiment  ## Pour une annexe : le bâtiment qui la commande.
 var drapeau := Vector3.INF  ## Où planter le drapeau des habitants ; sinon, au bord du toit.
+var surprise: Surprise  ## Ce qui arrive quand on casse une attraction.
 var _elan := Vector3.ZERO  ## Dernier coup reçu : le bâtiment tombe de ce côté.
 
 
@@ -508,6 +509,22 @@ func ecroule(elan: Vector3) -> void:
 	monde.ajoute_morceau(self, ids, elan)
 
 
+## Tout tombe d'un bloc, comme un domino, autour de l'arête posée au sol.
+func renverse(vers: Vector3) -> Morceau:
+	var ids := PackedInt32Array()
+	for i in cases.size():
+		if vivants[i]:
+			ids.append(i)
+	souche = true
+	_elan = vers * 6.0
+	par_heros = monde.fautif
+	for i in ids:
+		_retire(i)
+	var n: int = monde.destruction.morceaux.size()
+	monde.abat(self, ids, vers, global_position + vers * 0.3 * cote, false)
+	return monde.destruction.morceaux.back() if monde.destruction.morceaux.size() > n else null
+
+
 ## Le bâtiment suit son étage qui tombe.
 func deplace(t: Transform3D) -> void:
 	transform = t
@@ -747,6 +764,9 @@ func verifie() -> void:
 		if d.perdu(self):
 			decors.erase(d)
 			d.lache(_elan)
+	var s := principal.surprise if principal else surprise
+	if s:
+		s.regarde()
 	if not detruit and restants < total * 0.45:
 		detruit = true
 		monde.batiment_detruit(self)
@@ -798,5 +818,7 @@ func charge(d: Variant) -> void:
 		if k.perdu(self):
 			decors.erase(k)
 			k.queue_free()
+	if surprise:
+		surprise.charge()
 	if restants > 0:
 		PhysicsServer3D.body_set_space(_corps, get_world_3d().space)

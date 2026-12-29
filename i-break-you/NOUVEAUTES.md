@@ -5,6 +5,21 @@
 - **Le tunnel** traverse une vraie falaise d'un bord à l'autre de la carte. Clôture du pont et terrasse du siège refaites aussi.
 - Pour ouvrir, rien ne change, et aucun objet de la carte n'a bougé.
 
+**Six structures à casser juste pour le plaisir.** Dans l'éditeur : « Bâtiments », rubrique « À casser ». À toi de les placer, puis F5 pour essayer.
+
+- **Le château d'eau** : fauche ses pattes, la cuve s'écrase et une vague emporte tout autour.
+- **Les dominos géants** : une pichenette sur le premier, et les sept tombent, de plus en plus grands.
+- **Le bowling géant** : pousse la boule du haut de sa rampe. Dix quilles, et un vrai « STRIKE ! ».
+- **La grande roue** : sans ses pieds, elle s'en va en roulant et écrase ce qu'elle croise. Un coup la renvoie ailleurs.
+- **Le distributeur de boules de gomme** : 64 boules qui rebondissent partout, et que tu peux taper.
+- **Le stand de feux d'artifice** : tout part en même temps, et quelques fusées se trompent de sens.
+
+**L'éditeur de monde : bien plus de choses à poser, et une forêt qui pousse d'un coup.**
+
+- **Une soixantaine d'objets en plus** : fontaine, puits, statue, tracteur, silo, bus, kiosque, mirador, conteneur, échafaudage, barils explosifs, quilles, dominos, canard et gâteau géants… Tout se casse ou s'envole.
+- **Rangés dans neuf tiroirs** (nature, jardin, ferme, rue, chantier, NORMA…), avec une recherche par nom.
+- **L'outil Forêt** remplit tout le pinceau en un instant, sans jamais coller deux arbres. Tu choisis la densité, et si tu veux des sapins, des feuillus ou les deux.
+
 **Neuf modèles de maisons à poser dans l'éditeur.** Elles sont dans « Bâtiments », rubrique « Maisons ». À toi de les placer : aucune n'est encore dans le monde.
 
 - **À la campagne** : la chaumière et son puits, la ferme avec grange et silo, le moulin dont les ailes tournent, le chalet enneigé.
