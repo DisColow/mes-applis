@@ -130,3 +130,7 @@ ecrit("chant", np.tanh((np.sin(p) + .6 * np.sin(2 * p) + .45 * np.sin(3 * p) + .
 craie = np.random.default_rng(12); s = t(.09)                      # La craie sur l'ardoise de Philomène
 ecrit("voix_philomene", (grave(craie.uniform(-1, 1, len(s)), .6) - grave(craie.uniform(-1, 1, len(s)), .2)) * np.sin(np.pi * s / .09) + .12 * np.sin(2 * np.pi * 2900 * s) * np.exp(-s * 40), .4)
 syllabe("voix_diva", 330, [(800, 6, 1), (1300, 7, .9), (2900, 9, .5)], .12, -.1, .08)
+# La panne d'Ibrek : l'échappement qui ralentit, puis le ressort qui saute.
+ecrit("tic", (np.sin(2 * np.pi * 3100 * t(.05)) + .8 * np.sin(2 * np.pi * 1450 * t(.05)) + .5 * np.random.default_rng(11).uniform(-1, 1, len(t(.05)))) * np.exp(-t(.05) * 110), .6)
+s = t(.95); f = (190 + 240 * s) * (1 + .22 * np.sin(2 * np.pi * (17 - 7 * s) * s))
+ecrit("boing", (np.sin(2 * np.pi * np.cumsum(f) / F) + .45 * np.sin(4 * np.pi * np.cumsum(f) / F)) * np.exp(-s * 3.6), .8)

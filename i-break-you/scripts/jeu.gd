@@ -34,7 +34,7 @@ func _ready() -> void:
 		records = f.get_value("scores", "defis", {})
 	for n: String in ["baffe", "vent", "casse", "boum", "ting", "tir", "roquette", "saut", "clic", "miaou", "niveau", "envol",
 			"rot", "toupie", "pret", "sol", "foule",
-			"tarzan", "aspire", "arrache", "alarme", "voix_ibrek", "voix_odile", "voix_plinthe", "voix_josette", "cloche", "chant", "voix_philomene", "voix_diva"]:
+			"tarzan", "aspire", "arrache", "alarme", "voix_ibrek", "voix_odile", "voix_plinthe", "voix_josette", "cloche", "chant", "voix_philomene", "voix_diva", "tic", "boing"]:
 		_sons[n] = load("res://sons/%s.wav" % n)
 	for i in 14:
 		var v := AudioStreamPlayer.new()

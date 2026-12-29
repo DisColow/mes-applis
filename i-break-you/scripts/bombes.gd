@@ -155,3 +155,28 @@ func souffle(ici: Vector3, rayon: float) -> void:
 			l.noeud = null
 			l.attente = RETOUR
 			_vol.append({"noeud": n, "vit": (l.pos - ici).normalized() * 5.0 + Vector3.UP * 9.0, "cle": "bombe%d" % n.get_instance_id()})
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+func sauve() -> Dictionary:
+	return {"stock": stock, "places": places.map(func(l: Dictionary) -> Array: return [l.pos, l.roche, l.noeud != null, l.attente])}
+
+
+func charge(d: Dictionary) -> void:
+	stock = d.stock
+	for l in places:
+		if l.noeud:
+			l.noeud.queue_free()
+	places.clear()
+	for l: Array in d.places:
+		pose(l[0] - Vector3.UP * 0.75, l[1])
+		_vide(places[-1], l[2], l[3])
+
+
+## Déjà ramassée : elle reviendra en son temps.
+func _vide(l: Dictionary, la: bool, attente: float) -> void:
+	if not la:
+		l.noeud.queue_free()
+		l.noeud = null
+		l.attente = attente

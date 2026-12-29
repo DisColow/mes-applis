@@ -185,3 +185,29 @@ func _process(dt: float) -> void:
 			monde.destruction.texte(_note_ou, "RÉPARATIONS : -%d" % _note, Color(1.0, 0.42, 0.34), 1.5)
 			Jeu.son("ting", -2.0, 0.6)
 			_note = 0
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+func sauve() -> Dictionary:
+	var pardons := {}
+	for b: Batiment in _pardon:
+		pardons[monde.batiments.find(b)] = _pardon[b]
+	return {"colere": colere, "ardoise": ardoise, "payees": payees, "pardons": pardons, "prevenu": _prevenu}
+
+
+## Après les bâtiments : les drapeaux des maisons cassées s'en vont sans bruit.
+func charge(d: Dictionary) -> void:
+	colere = d.colere
+	ardoise = d.ardoise
+	payees = d.payees
+	_prevenu = d.prevenu
+	for k: int in d.pardons:
+		if k >= 0 and k < monde.batiments.size():
+			_pardon[monde.batiments[k]] = d.pardons[k]
+	for x in _drapeaux:
+		if not x.tombe and x.batiment.restants < x.batiment.total * 0.55:
+			x.tombe = true
+			x.noeud.queue_free()
+	for h in monde.habitants:
+		h.change_humeur()

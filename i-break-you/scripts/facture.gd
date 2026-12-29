@@ -26,7 +26,7 @@ const PRIX := {
 	"panneau": ["Panneau « Merci de ne rien casser »", 150],
 	"vehicule": ["Véhicule de service, plié", 2400],
 	"mobilier": ["Mobilier urbain", 130],
-	"sieste": ["Sieste sur la voie publique", 15],
+	"sieste": ["Panne de ressort en pleine rue", 15],
 	"dossier": ["Frais d'impression de cette facture", 12],
 }
 const FAMILLES := {"barriere": "abri", "sacs": "abri", "benne": "abri", "interdit": "panneau", "danger": "panneau", "agglo": "panneau",

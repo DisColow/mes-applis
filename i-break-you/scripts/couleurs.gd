@@ -125,3 +125,20 @@ func redescend(depuis: float, sur: float, boite: Rect2) -> void:
 			l.roche = true
 		if l.noeud:
 			l.noeud.position = l.pos
+
+
+func sauve() -> Dictionary:
+	var d := super()
+	d.rouleaux = rouleaux.map(func(l: Dictionary) -> Array: return [l.pos, l.noeud != null, l.attente])
+	return d
+
+
+func charge(d: Dictionary) -> void:
+	super(d)
+	for l in rouleaux:
+		if l.noeud:
+			l.noeud.queue_free()
+	rouleaux.clear()
+	for l: Array in d.rouleaux:
+		pose_rouleau(l[0] - Vector3.UP * 1.9)
+		_vide(rouleaux[-1], l[1], l[2])

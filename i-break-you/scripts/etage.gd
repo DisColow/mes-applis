@@ -406,3 +406,30 @@ func _ecrase(fond: float) -> void:
 	for c in get_children():
 		if c is Node3D:
 			c.visible = false
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+func sauve() -> Dictionary:
+	return {"fini": etat == Etat.FINI, "descente": descente, "dalles": _vivantes, "usure": _usure}
+
+
+func charge(d: Dictionary) -> void:
+	_vivantes = d.dalles
+	_usure = d.usure
+	descente = d.descente
+	dalles_restantes = _vivantes.count(1)
+	for k in nx * nz:
+		shape_owner_set_disabled(k, d.fini or _vivantes[k] == 0)
+		_montre(k)
+	if not d.fini:
+		return
+	etat = Etat.FINI
+	dalles_restantes = 0
+	collision_layer = 0
+	for a in ascenseurs:
+		a.corps.queue_free()
+	ascenseurs.clear()
+	for c in get_children():
+		if c is Node3D:
+			c.visible = false

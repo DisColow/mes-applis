@@ -17,6 +17,7 @@ var _dessus := 0.0
 var _ecart := Vector3.ZERO  ## En vol : son retard sur le héros.
 var _accroche := false
 var _tourne := 0.0
+var _retour := 0.0  ## Où elle regardera une fois le héros remonté.
 var _roulis := 0.0
 var _vu_de := 0.0
 var _film := {}  ## Plan large le temps d'une grande chute : d'où, vers où, temps restant.
@@ -145,6 +146,9 @@ func _process(dt: float) -> void:
 			var epaule := 0.3 * clampf((12.0 - l) / 8.0, 0.0, 1.0)  # Un peu de biais de près : sinon il cache la pièce.
 			lacet = lerp_angle(lacet, atan2(-d.x, -d.z) + epaule, minf(1.0, dt * 6.0 * clampf(l / 5.0, 0.3, 1.0)))
 		tangage = lerpf(tangage, -0.3, minf(1.0, dt * 3.0))
+	if h.panne.r >= 0.0 and _sans_toucher > 0.2:
+		lacet = lerp_angle(_retour + 1.0, _retour, smoothstep(1.0, Panne.REMONTE, h.panne.r))
+		tangage = lerpf(-0.2, -0.36 if not pietonne else 0.1, smoothstep(1.0, Panne.REMONTE, h.panne.r))
 	var e := Puissance.echelle(monde.niveau)
 	var but := h.vue() + Vector3.UP * (1.9 * e + _dessus)
 	if h.envol.vole or h.envol.meteore >= 0.0:
@@ -162,6 +166,8 @@ func _process(dt: float) -> void:
 		voulu *= 0.94
 		if _sans_toucher > 1.6 and h.entree.length() > 0.3:
 			tangage = lerpf(tangage, 0.04, minf(1.0, dt * 0.7))
+	if h.panne.active():  # De près : on veut voir les pièces.
+		voulu = 4.6 * e
 	var q := PhysicsRayQueryParameters3D.create(_cible, _cible + arriere * (voulu + 0.4), 1 | 2)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if not r.is_empty():
@@ -176,6 +182,15 @@ func _process(dt: float) -> void:
 	h_offset = randf_range(-1, 1) * a * 0.55
 	v_offset = randf_range(-1, 1) * a * 0.55
 	fov = lerpf(fov, (74.0 if pietonne else 62.0) + 10.0 * h.charge + 11.0 * allure + (9.0 if h.planche.pousse else 0.0) + 14.0 * h.envol.elan + 12.0 * h.envol.turbo + 9.0 * h.sprint + (16.0 if h.envol.meteore > 0.35 else 0.0), minf(1.0, dt * 6.0))
+
+
+## On le remonte : elle le montre de trois quarts dos, tout près, puis reprend sa place en tournant.
+func au_remontage(cap: float) -> void:
+	lacet = cap + 1.0
+	_retour = cap
+	_cible = monde.heros.position + Vector3.UP * 1.9
+	_recul = 4.2
+	tangage = -0.2
 
 
 func debut() -> void:

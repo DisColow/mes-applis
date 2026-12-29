@@ -176,3 +176,9 @@ func _process(dt: float) -> void:
 	_pivot.rotation.x = 0.22 * mou * sin(_t * 4.0) - 0.12 * _choc
 	var souffle := 1.0 + 0.025 * sin(_t * 1.7)
 	_pivot.scale = Vector3(1.0 + 0.14 * _choc, souffle - 0.1 * _choc, 1.0)
+
+
+func deja_a_terre() -> void:
+	a_terre = true
+	active = false
+	rotation.z = -PI * 0.47

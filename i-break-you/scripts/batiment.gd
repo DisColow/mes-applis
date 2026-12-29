@@ -32,6 +32,7 @@ var taille := Vector3i.ZERO
 var total := 0
 var restants := 0
 var detruit := false
+var intact := true  ## Jamais abîmé : rien à sauvegarder.
 var camp := Casse.Camp.NORMA
 var par_heros := true  ## Le dernier coup reçu venait du héros.
 var ruine := false  ## A perdu la moitié de ses blocs.
@@ -404,6 +405,7 @@ func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) ->
 					var usure := 1.0 - pv[i] / float(PV[mats[i]])
 					_multi[genres[i]].set_instance_color(_place[i], couleurs[i].darkened(usure * 0.5))
 	if touches > 0:
+		intact = false
 		par_heros = monde.fautif
 	return touches
 
@@ -425,6 +427,13 @@ func _colore(centre: Vector3, rayon: float, impulsion: Vector3) -> int:
 	if n > 0:
 		monde.peint(self, centre)
 	return n
+
+
+## Après une reteinte, qui efface l'usure : on la remet.
+func charge_couleurs() -> void:
+	for i in cases.size():
+		if vivants[i] and pv[i] < float(PV[mats[i]]):
+			_multi[genres[i]].set_instance_color(_place[i], couleurs[i].darkened((1.0 - pv[i] / float(PV[mats[i]])) * 0.5))
 
 
 ## Tout ce qui tient encore part d'un bloc : son étage vient de s'écraser.
@@ -486,6 +495,7 @@ func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degat
 			if vivants[i] and cases[i].y < couches and (cases[i].x if selon_x else cases[i].z) != fond:
 				touches.append(i)
 	par_heros = monde.fautif
+	intact = false
 	for i in touches:
 		pv[i] -= degats
 		if pv[i] <= 0.0 or dun_coup:
@@ -574,6 +584,7 @@ func repeint() -> void:
 
 
 func _retire(i: int, solide := true) -> void:
+	intact = false
 	vivants[i] = 0
 	restants -= 1
 	_blocs_perdus += 1
@@ -682,3 +693,43 @@ func verifie() -> void:
 		_pertes = {}
 		_blocs_perdus = 0
 		monde.casse.batiment(self, pertes, blocs_)
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+## Ce qu'il en reste, ou null si rien ne l'a touché.
+func sauve() -> Variant:
+	if _a_verifier:
+		verifie()
+	if intact and _sans_sol.is_empty():
+		return null
+	return {"vivants": vivants, "pv": pv, "souche": souche, "detruit": detruit, "ruine": ruine, "heros": par_heros, "entaille": _entaille, "vide": PackedInt32Array(_sans_sol.keys())}
+
+
+func charge(d: Variant) -> void:
+	if d == null or d.vivants.size() != cases.size():
+		return
+	intact = false
+	souche = d.souche
+	detruit = d.detruit
+	ruine = d.ruine
+	par_heros = d.heros
+	_entaille = d.entaille
+	pv = d.pv
+	for i: int in d.vide:
+		_sans_sol[i] = true
+	PhysicsServer3D.body_set_space(_corps, RID())
+	for i in cases.size():
+		if d.vivants[i]:
+			if pv[i] < float(PV[mats[i]]):
+				_multi[genres[i]].set_instance_color(_place[i], couleurs[i].darkened((1.0 - pv[i] / float(PV[mats[i]])) * 0.5))
+			continue
+		vivants[i] = 0
+		restants -= 1
+		var nul := Transform3D(Basis.from_scale(Vector3.ZERO), centre_local(i))
+		_multi[genres[i]].set_instance_transform(_place[i], nul)
+		if _vitre[i] >= 0:
+			_multi[Genre.VITRE].set_instance_transform(_vitre[i], nul)
+		PhysicsServer3D.body_set_shape_disabled(_corps, i, true)
+	if restants > 0:
+		PhysicsServer3D.body_set_space(_corps, get_world_3d().space)

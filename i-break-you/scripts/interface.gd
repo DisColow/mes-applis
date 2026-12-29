@@ -10,6 +10,7 @@ signal visiter(niveau: int)  ## La ville grise.
 signal mission
 signal chutt  ## Le village qui chuchote.
 signal recommencer
+signal reprendre(partie: Dictionary)  ## Une partie sauvegardée (voir sauvegarde.gd).
 signal rejouer(quoi: int)  ## Un monde neuf, puis directement cette partie (voir _lance).
 signal mesurer
 
@@ -28,6 +29,8 @@ var _hud := Control.new()
 var _fps := Label.new()
 var _menu := Control.new()
 var _voile := ColorRect.new()
+var _iris := ColorRect.new()  ## Se referme en rond sur le héros en panne.
+var _suite: Button  ## « Continuer », au menu.
 var _popup: Control
 var _banniere: Control
 var _encore := false  ## On rejoue la mission dans la foulée.
@@ -104,6 +107,15 @@ func _ready() -> void:
 	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_voile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_voile)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://ombrages/iris.gdshader")
+	m.set_shader_parameter("encre", ENCRE)
+	m.set_shader_parameter("bord", JAUNE)
+	_iris.material = m
+	_iris.visible = false
+	_iris.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_iris.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_iris)
 
 
 func branche(m: Monde) -> void:
@@ -112,6 +124,9 @@ func branche(m: Monde) -> void:
 	_vie_vue = 1.0
 	_messages.clear()
 	_radio.vide()
+	_panne_vue = false
+	_sauve_vu = 0.0
+	m.sauvegarde.faite.connect(func(_etape: bool) -> void: _sauve_vu = 2.2)
 	m.mission_commence.connect(_sur_mission)
 	m.niveau_monte.connect(_sur_niveau)
 	m.objectif_change.connect(quetes.objectif_change)
@@ -228,6 +243,9 @@ func _construit_menu() -> void:
 		for c: Button in paire:
 			rang.add_child(c)
 		v.add_child(rang)
+	_suite = _bouton("", Color(0.5, 0.88, 0.45), _continue, 674.0)
+	v.add_child(_suite)
+	v.move_child(_suite, 2)
 	for c: Control in v.get_children():
 		if c is Button:
 			c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -236,6 +254,10 @@ func _construit_menu() -> void:
 func montre_menu() -> void:
 	_hud.visible = false
 	_menu.visible = true
+	var l := Sauvegarde.parties()
+	_suite.visible = not l.is_empty()
+	if not l.is_empty():
+		_suite.text = "CONTINUER : %s" % _nom_partie(l[0])
 	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_voile.position = Vector2.ZERO
 	_voile.color.a = 1.0
@@ -247,6 +269,8 @@ func montre_menu() -> void:
 	await get_tree().process_frame
 	var k := 0
 	for c: Control in _menu.get_node("Colonne").get_children():
+		if not c.visible:
+			continue
 		c.pivot_offset = Vector2(0, c.size.y / 2)
 		c.scale = Vector2(0.01, 0.6)
 		c.create_tween().tween_property(c, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12 + k * 0.08)
@@ -292,8 +316,53 @@ func _choisit_ville() -> void:
 	])
 
 
+## S'il y a déjà une partie dans ce mode, on ne l'écrase pas sans demander.
 func _lance(niveau: int) -> void:
-	_rideau(func() -> void: demarre(niveau))
+	var d := Sauvegarde.ouvre(Sauvegarde.case_de(niveau))
+	if d.is_empty():
+		_rideau(func() -> void: demarre(niveau))
+		return
+	_ouvre_popup("PARTIE EN COURS", [
+		_ligne("%s\n%s" % [_nom_partie(d), Sauvegarde.age(d)]),
+		_bouton("Continuer", JAUNE, _continue_partie.bind(d), 460.0),
+		_bouton("Recommencer du début", ROUGE, func() -> void:
+			_ferme_popup()
+			Sauvegarde.efface(Sauvegarde.case_de(niveau))
+			_rideau(func() -> void: demarre(niveau)), 460.0),
+		_bouton("Retour", Color(0.45, 0.75, 0.9), _ferme_popup, 460.0),
+	])
+
+
+func _nom_partie(d: Dictionary) -> String:
+	return "%s, niveau %d" % [Sauvegarde.CASES[Sauvegarde.case_de(d.partie)], d.niveau]
+
+
+func _continue_partie(d: Dictionary) -> void:
+	_ferme_popup()
+	_rideau(func() -> void: reprendre.emit(d))
+
+
+## Une seule partie en cours : on y retourne tout de suite. Plusieurs : laquelle ?
+func _continue() -> void:
+	var l := Sauvegarde.parties()
+	if l.size() == 1:
+		_continue_partie(l[0])
+		return
+	var contenu: Array = [_ligne("Quelle partie ?")]
+	for d in l:
+		contenu.append(_bouton("%s\n%s" % [_nom_partie(d), Sauvegarde.age(d)], JAUNE if d == l[0] else Color(1.0, 0.68, 0.4), _continue_partie.bind(d), 520.0))
+		contenu[-1].add_theme_font_size_override("font_size", 25)
+	contenu.append(_bouton("Retour", Color(0.45, 0.75, 0.9), _ferme_popup, 520.0))
+	_ouvre_popup("CONTINUER", contenu)
+
+
+## Le monde est prêt : on reprend les commandes.
+func en_partie() -> void:
+	_menu.visible = false
+	_hud.visible = true
+	_relache()
+	_niveau_vu = monde.niveau
+	_xp_vue = _fraction_xp()
 
 
 ## La partie choisie, une fois le rideau fermé. Zéro ou moins : un mode à part.
@@ -388,12 +457,17 @@ func _sur_mission(m: Mission) -> void:
 		_radio.vide()
 		dialogue(nom).finie.connect(suite))
 	m.film.connect(filme)
+	m.terminee.connect(func(_f: Facture) -> void: Sauvegarde.efface("mission"))
 	m.terminee.connect(func(f: Facture) -> void: montre_facture(f, [
 		_bouton("Continuer librement", JAUNE, func() -> void:
 			m.rends_la_main()
 			_reprend(), 360.0),
 		_bouton("Rejouer la mission", Color(0.4, 0.82, 0.95), func() -> void: _rejoue(-3), 360.0),
 		_bouton("Retour au menu", ROUGE, _quitte, 360.0)]))
+	if m.reprise:
+		if not monde.sauvegarde.existe() and m.etape == Mission.E.CAISSES and m._attend:
+			m.debute.call_deferred()
+		return
 	if _encore:  # Il vient de la finir : on ne lui remontre pas tout.
 		_encore = false
 		m.debute.call_deferred()
@@ -1248,7 +1322,14 @@ func _reprend() -> void:
 	_ferme_popup()
 
 
+## Avant de quitter : on garde la partie là où elle en est.
+func garde() -> void:
+	if monde.sauvegarde.possible():
+		monde.sauvegarde.prend()
+
+
 func _quitte() -> void:
+	garde()
 	_ferme_popup()
 	_rideau(func() -> void: recommencer.emit())
 
@@ -1298,6 +1379,7 @@ func _reglages() -> void:
 
 func _sur_victoire() -> void:
 	_relache()
+	Sauvegarde.efface("libre")
 	var m := int(monde.temps) / 60
 	var s := int(monde.temps) % 60
 	_ouvre_popup("MONDE SAUVÉ !", [
@@ -1331,6 +1413,7 @@ func _sur_armee_vaincue() -> void:
 
 func _sur_ville_tombee() -> void:
 	_relache()
+	Sauvegarde.efface("ville")
 	_ouvre_popup("MORNEVILLE EST TOMBÉE !", [
 		_ligne("(Les habitants demandent enfin du papier peint.)", 21),
 		_ligne("Temps : %d min %02d s" % [int(monde.temps) / 60, int(monde.temps) % 60]),
@@ -1344,6 +1427,7 @@ func _sur_ville_tombee() -> void:
 
 func _sur_chutt_sauve() -> void:
 	_relache()
+	Sauvegarde.efface("chutt")
 	var v: VillageChutt = monde
 	v.heros.fige = true
 	var boutons: Array[Button] = [
@@ -1826,9 +1910,9 @@ func _process(dt: float) -> void:
 		t.rotation = sin(Time.get_ticks_msec() * 0.0016) * 0.012
 	if not _hud.visible or monde == null:
 		return
-	_surveille_sieste()
+	_surveille_panne(dt)
 	# Pendant un plan large, les commandes s'effacent : on regarde.
-	_hud.modulate.a = move_toward(_hud.modulate.a, 0.0 if monde.camera.filme_encore() else 1.0, dt * 3.0)
+	_hud.modulate.a = move_toward(_hud.modulate.a, 0.0 if monde.camera.filme_encore() or (monde.heros.panne.active() and not monde.heros.fige) else 1.0, dt * 3.0)
 	if monde.temps < 0.2:
 		_niveau_vu = monde.niveau
 	if not _touches and _joue():  # Clavier, pour essayer sur ordinateur (ZQSD, WASD ou flèches).
@@ -1903,7 +1987,8 @@ func _jauge(r: Rect2, part: float, coul: Color) -> void:
 var _boites := {}
 var _arbre_vu := 0.0
 var _pieces_vues := 0
-var _reveil := false  ## Le rideau est déjà parti pour cette sieste.
+var _panne_vue := false  ## L'écran se referme déjà pour cette panne.
+var _sauve_vu := 0.0  ## Le petit mot « Sauvegardé ».
 var _humeur_vue := 0.0
 var _colere_vue := 0.0
 var _humeur_bat := 0.0
@@ -1936,13 +2021,97 @@ func _disque(p: Vector2, r: float, coul: Color, a := 1.0) -> void:
 
 
 ## Le rideau passe juste au moment où il se réveille ailleurs.
-func _surveille_sieste() -> void:
-	var s := monde.heros.sieste
-	if s <= 0.0 or s > 0.3:
-		_reveil = _reveil and s > 0.0
-	elif not _reveil and not monde.heros.fige:
-		_reveil = true
-		_rideau(func() -> void: pass)
+func _surveille_panne(dt: float) -> void:
+	_sauve_vu = maxf(0.0, _sauve_vu - dt)
+	var h := monde.heros
+	if _panne_vue or not h.panne.iris() or h.fige or monde.fini:
+		return
+	_panne_vue = true
+	_perd_la_partie()
+
+
+## L'écran se referme sur sa tête, le monde revient à la dernière sauvegarde, et l'écran se rouvre sur la borne.
+func _perd_la_partie() -> void:
+	_relache()
+	_radio.vide()
+	var d := monde.sauvegarde.lis()
+	if not d.is_empty():
+		d.siestes = monde.siestes  # Ses pannes restent sur la facture, et le temps ne revient pas en arrière.
+		d.temps = maxf(d.temps, monde.temps)
+	var perdu := monde.sauvegarde.depuis
+	var tete: Node3D = monde.heros.automate._os.tete
+	_vise_iris(tete.global_position)
+	_iris.visible = true
+	_iris.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tw := create_tween()
+	tw.tween_method(_ouvre_iris, 1.6, 0.13, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.16)
+	tw.tween_method(_ouvre_iris, 0.13, -0.05, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	await tw.finished
+	var mots := _mot_de_panne(perdu, d.is_empty())
+	var depuis := Time.get_ticks_msec()
+	await get_tree().process_frame
+	await get_tree().process_frame  # Le mot doit être à l'écran avant que le monde se reconstruise.
+	if d.is_empty():
+		rejouer.emit(monde.partie)
+	else:
+		reprendre.emit(d)
+	await get_tree().create_timer(maxf(0.05, 1.1 - (Time.get_ticks_msec() - depuis) / 1000.0)).timeout
+	mots.queue_free()
+	if monde.heros.panne.r >= 0.0:
+		monde.heros.panne.r = 0.0  # Le remontage commence quand on le voit.
+	await get_tree().process_frame
+	_vise_iris(monde.heros.position + Vector3.UP * 1.5)
+	tw = create_tween()
+	tw.tween_method(_ouvre_iris, -0.02, 1.6, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await tw.finished
+	_iris.visible = false
+	_iris.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _ouvre_iris(r: float) -> void:
+	(_iris.material as ShaderMaterial).set_shader_parameter("rayon", r)
+
+
+func _vise_iris(p: Vector3) -> void:
+	var l := get_viewport().get_visible_rect().size
+	var c := monde.camera.unproject_position(p) / l if not monde.camera.is_position_behind(p) else Vector2(0.5, 0.5)
+	var m: ShaderMaterial = _iris.material
+	m.set_shader_parameter("centre", c.clamp(Vector2(0.15, 0.2), Vector2(0.85, 0.8)))
+	m.set_shader_parameter("format", l.x / l.y)
+
+
+## Sur l'écran noir : ce que la panne vient de coûter.
+func _mot_de_panne(perdu: float, tout: bool) -> Control:
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	v.grow_vertical = Control.GROW_DIRECTION_BOTH
+	v.add_theme_constant_override("separation", 6)
+	var sous := "Retour à la dernière sauvegarde, %s plus tôt" % (("%d s" % maxi(1, int(perdu))) if perdu < 60.0 else "%d min %02d s" % [int(perdu) / 60, int(perdu) % 60])
+	for x: Array in [["RESSORT À PLAT", 78, JAUNE, true], ["On recommence du début" if tout else sous, 30, CREME, false]]:
+		var l := Label.new()
+		l.text = x[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_texte(l, x[1], x[2], x[3])
+		v.add_child(l)
+	_iris.add_child(v)
+	return v
+
+
+## Un petit mot, une clé qui tourne : la partie vient d'être gardée.
+func _dessine_sauvegarde() -> void:
+	if _sauve_vu <= 0.0:
+		return
+	var a := minf(1.0, minf((2.2 - _sauve_vu) * 6.0, _sauve_vu * 3.0))
+	var p := Vector2(_hud.size.x * 0.5, _hud.size.y - 34.0 + 50.0 * (1.0 - ease(a, 0.4)))
+	_hud.draw_style_box(_boite_ronde(Color(ENCRE, 0.85 * a), 19), Rect2(p - Vector2(98, 19), Vector2(196, 38)))
+	var o := p - Vector2(74, 0)
+	var x := absf(cos((2.2 - _sauve_vu) * 5.0))  # Une clé vue de face, qui tourne sur elle-même.
+	_hud.draw_line(o + Vector2(0, 2), o + Vector2(0, 13), Color(JAUNE, a), 4.0, true)
+	for s: float in [-1.0, 1.0]:
+		_hud.draw_circle(o + Vector2(6.5 * s * x, -5), 5.5, Color(JAUNE, a), true, -1, true)
+	_mot(p + Vector2(14, 0), "Sauvegardé", 23, Color(CREME, a))
 
 
 func _dessine() -> void:
@@ -1957,6 +2126,7 @@ func _dessine() -> void:
 	_dessine_magasin()
 	livraisons.dessine()
 	quetes.dessine()
+	_dessine_sauvegarde()
 	_dessine_endurance()
 	_jauge(Rect2(92, 28, 250 + 7 * h.carrure.stats[Carrure.C.RESISTANCE], 22), _vie_vue, ROUGE)  # Plus il encaisse, plus elle est longue.
 	_jauge(Rect2(92, 62, 210, 13), _xp_vue, JAUNE)

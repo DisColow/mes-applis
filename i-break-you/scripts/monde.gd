@@ -42,6 +42,9 @@ var mission: Mission  ## Seulement pendant la première mission.
 var siestes := 0
 var _dormait := false
 var reprises := Reprises.new()
+var sauvegarde := Sauvegarde.new()
+var partie := 0  ## Le code du mode, celui d'Interface.demarre.
+var _modele := {}  ## Le monde tel qu'il vient d'être construit : c'est par leur rang qu'une sauvegarde nomme les choses.
 var pieces := 0
 var magasins: Array[Magasin] = []
 var livraisons := Livraisons.new()
@@ -126,6 +129,11 @@ func _ready() -> void:
 	add_child(quetes)
 	reprises.monde = self
 	add_child(reprises)
+	_modele = {"batiments": [], "objets": [], "structures": [], "ennemis": [], "chats": chats_total}
+	for l: Array in [["batiments", batiments], ["objets", objets], ["structures", structures], ["ennemis", ennemis]]:
+		_modele[l[0]].append_array(l[1])
+	sauvegarde.monde = self
+	add_child(sauvegarde)
 
 
 func _montagnes() -> void:
@@ -690,7 +698,7 @@ func retire_ennemi(e: Ennemi) -> void:
 	e.queue_free()
 
 
-## Les lits de camp posés d'avance (voir Reprises).
+## Les bornes posées d'avance (voir Reprises).
 func places_reprises() -> Array:
 	return Reprises.PLACES
 
@@ -700,6 +708,8 @@ func sol_pose(p: Vector2) -> Vector3:
 
 
 func commence(niveau_depart := 1) -> void:
+	if partie == 0 and not rencontre:
+		partie = niveau_depart
 	heros.fige = false
 	heros.tourne_vers(Vector3.FORWARD)
 	en_jeu = true
@@ -721,6 +731,7 @@ func commence(niveau_depart := 1) -> void:
 				heros.pouvoirs.remplis(p)
 		niveau_monte.emit(niveau, true)
 	_maj_objectif()
+	sauvegarde.demande()
 
 
 ## Commence juste devant la machine, avec la première masse.
@@ -734,6 +745,7 @@ func commence_rencontre() -> void:
 
 
 func commence_mission() -> void:
+	partie = -3
 	mission = Mission.new()
 	mission.monde = self
 	mission.prepare()
@@ -747,6 +759,7 @@ func commence_armee() -> void:
 	camps.range_tout()
 	for e: Ennemi in ennemis.duplicate():
 		retire_ennemi(e)
+	partie = -2
 	heros.position = Vector3(200, plaine.hauteur(200, -44) + 0.2, -44)
 	armee = Armee.new()
 	armee.monde = self
@@ -767,6 +780,7 @@ func commence_armee() -> void:
 
 ## Commence sur la planche, à l'entrée de la plaine.
 func commence_planche() -> void:
+	partie = -1
 	heros.position = Vector3(104, hauteur(104, Plaine.PASSAGE) + 0.7, Plaine.PASSAGE)
 	commence(NIVEAU_MACHINE)
 	heros.tourne_vers(Vector3.RIGHT)
@@ -925,6 +939,7 @@ func abat(b: Batiment, indices: PackedInt32Array, vers: Vector3, charniere: Vect
 
 func batiment_detruit(b: Batiment) -> void:
 	if b in _antennes:
+		sauvegarde.demande()
 		message.emit("%s est tombé%s !" % [b.nom[0].to_upper() + b.nom.substr(1), "" if b.nom.begins_with("le ") else "e"])
 		secousse(heros.position, 1.0)
 	_maj_objectif()
@@ -1118,3 +1133,145 @@ func chat_sauve() -> void:
 	var cadeaux := [Carrure.Objets.CASSEROLE, Carrure.Objets.CHAUSSONS, Carrure.Objets.CONE, Carrure.Objets.BOTTES]
 	if chats_sauves <= cadeaux.size():
 		trouve(cadeaux[chats_sauves - 1])
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+## Peut-on prendre une photo maintenant ? Pas pendant une mise en scène, ni tant qu'une récompense est en route.
+func sauvable() -> bool:
+	return armee == null and (mission == null or mission.sauvable()) and not (machine.vaincue and machine.visible)
+
+
+## Le monde ordinaire et ce qu'il contient. Morneville et Chutt y ajoutent le leur.
+func sauve() -> Dictionary:
+	var d := {"partie": partie, "date": Time.get_unix_time_from_system(), "carte": _signature(), "rencontre": rencontre,
+		"niveau": niveau, "xp": xp, "pieces": pieces, "blocs": blocs_casses, "envoles": ennemis_envoles, "chats_sauves": chats_sauves, "temps": temps, "siestes": siestes,
+		"magasin": _magasin_dit, "chats": _chats.map(func(c: Dictionary) -> Array: return [c.tombe, c.sauve]), "chats_extra": chats_total - int(_modele.chats),
+		"batiments": _modele.batiments.map(func(b: Variant) -> Variant: return b.sauve() if is_instance_valid(b) else null),
+		"objets": PackedByteArray(_modele.objets.map(func(o: Variant) -> int: return int(is_instance_valid(o) and not o._parti))),
+		"structures": PackedFloat32Array(_modele.structures.map(func(s: Variant) -> float: return s.pv if is_instance_valid(s) and not s.tombe else 0.0)),
+		"ennemis": PackedByteArray(_modele.ennemis.map(func(e: Variant) -> int: return int(is_instance_valid(e) and not e.vole and e in ennemis))),
+		"heros": heros.sauve(), "bombes": bombes.sauve(), "butin": butin.sauve(), "casse": casse.totaux, "sol": sol.sauve(), "voisinage": voisinage.sauve(), "reprises": reprises.sauve()}
+	if mission:
+		d.mission = mission.sauve()
+	if passages.is_inside_tree():
+		d.machine = machine.vaincue
+		d.plaine = plaine.sauve()
+		d.montagne = montagne.sommet_atteint
+		d.passages = passages.sauve()
+		d.camps = camps.sauve()
+		d.quetes = quetes.sauve()
+	return d
+
+
+## Une autre carte ? Une mise à jour a déplacé des choses : les rangs de l'ancienne sauvegarde ne veulent plus rien dire.
+func _signature() -> int:
+	var blocs := 0
+	for b: Variant in _modele.batiments:
+		if is_instance_valid(b):
+			blocs += b.total
+	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), blocs])
+
+
+## Remet cette partie-là dans un monde qui vient d'être construit, puis pose le héros à son point de reprise.
+func reprend(d: Dictionary) -> void:
+	charge(d)
+	heros.fige = false
+	en_jeu = true
+	camera.debut()
+	_maj_objectif()
+	reprises.ramene()
+	_dormait = true  # On le remonte : c'est encore la même panne.
+	sauvegarde.herite(d)
+
+
+func charge(d: Dictionary) -> void:
+	partie = d.partie
+	rencontre = d.rencontre
+	niveau = d.niveau
+	xp = d.xp
+	pieces = d.pieces
+	temps = d.temps
+	siestes = d.siestes
+	_magasin_dit = d.magasin
+	heros.charge_partie(d.heros)
+	if d.has("quetes"):
+		quetes.charge(d.quetes)
+	if d.carte != _signature():  # On garde ses muscles et ses quêtes ; la carte, elle, est neuve.
+		message.emit("Le jeu a changé depuis : la carte est comme neuve.")
+		if d.has("mission"):
+			_recommence_mission()
+		return
+	blocs_casses = d.blocs
+	ennemis_envoles = d.envoles
+	chats_sauves = d.chats_sauves
+	casse.totaux = d.casse
+	sol.charge(d.sol)
+	for k in d.batiments.size():
+		batiments[k].charge(d.batiments[k])
+		if batiments[k].detruit:
+			cache_restes(batiments[k])
+	for k in d.objets.size():
+		if not d.objets[k]:
+			var o: Objet = _modele.objets[k]
+			o._parti = true
+			objets.erase(o)
+			o.queue_free()
+	for k in d.structures.size():
+		var s: Structure = _modele.structures[k]
+		s.pv = d.structures[k]
+		if s.pv <= 0.0:
+			s.tombe = true
+			s.collision_layer = 0
+			structures.erase(s)
+			s.queue_free()
+	for k in d.ennemis.size():
+		if not d.ennemis[k]:
+			retire_ennemi(_modele.ennemis[k])
+	for k in _chats.size():
+		_charge_chat(_chats[k], d.chats[k][0], d.chats[k][1])
+	chats_total += d.chats_extra
+	bombes.charge(d.bombes)
+	voisinage.charge(d.voisinage)
+	if d.has("plaine"):
+		if d.machine:
+			machine.deja_vaincue()
+		plaine.charge(d.plaine)
+		montagne.charge(d.montagne)
+		passages.charge(d.passages)
+		camps.charge(d.camps)
+	for h in herbes:
+		if h.is_inside_tree():
+			h.refait(Vector3.ZERO, 10000.0)
+	butin.charge(d.butin)
+	reprises.charge(d.reprises)
+	if d.has("mission"):
+		mission = Mission.new()
+		mission.monde = self
+		mission.prepare()
+		mission.charge(d.mission)
+		mission_commence.emit(mission)
+
+
+func _recommence_mission() -> void:
+	mission = Mission.new()
+	mission.monde = self
+	mission.prepare()
+	mission.reprise = true
+	mission_commence.emit(mission)
+
+
+func _charge_chat(c: Dictionary, tombe: bool, sauve_: bool) -> void:
+	if not tombe:
+		return
+	var n: Chaton = c.noeud
+	c.tombe = true
+	c.sauve = sauve_
+	n.pose = Chaton.Pose.JOIE if sauve_ else Chaton.Pose.CHUTE
+	if sauve_:
+		n.position.y = hauteur(n.position.x, n.position.z)
+
+
+## Ce qui était accroché à un bâtiment disparaît avec lui.
+func cache_restes(_b: Batiment) -> void:
+	pass

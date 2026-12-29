@@ -5,6 +5,7 @@ extends Node
 ##   casse     vérifie le compteur de casse : camps, matières, pans qui tombent, qui a tapé ;
 ##   reprise   vérifie les points de reprise : où il se réveille, et ce qu'il garde ;
 ##   captures-reprise  refait leurs images ;
+##   sauvegardes  garde, quitte, reprend et compare la partie dans chaque mode ;
 ##   voisins   vérifie ce que coûte la casse chez les habitants, et comment se faire pardonner ;
 ##   captures-voisins  refait leurs images ;
 ##   mission   un robot joue la première mission jusqu'à la facture, puis la rejoue ;
@@ -88,6 +89,7 @@ var _echecs := 0
 
 
 func _ready() -> void:
+	Sauvegarde.sur_disque = false
 	process_mode = PROCESS_MODE_ALWAYS
 	process_priority = 1000
 	Jeu.reglages.merge({"son": false, "musique": false, "vibrations": false, "fps": false, "debris": 1, "ombres": true}, true)
@@ -176,6 +178,7 @@ func _ready() -> void:
 		"voisins": await voisins()
 		"reprise": await reprise()
 		"captures-reprise": await captures_reprise()
+		"sauvegardes": await sauvegardes()
 		"captures-voisins": await captures_voisins()
 		"captures-arbre": await captures_arbre()
 		"captures-turbo": await captures_turbo()
@@ -2741,127 +2744,255 @@ func magasin() -> void:
 	verifie(m.butin.au_sol[0].size() == 15, "un cadeau déjà acheté devient des pièces")
 
 
-## Plus de vie : il se réveille au dernier lit de camp passé, et il n'a rien perdu.
+## Il tombe en panne, et on attend qu'il soit remonté. Le monde a changé : à relire avec monde().
+func _meurt() -> void:
+	var h := monde().heros
+	h.repit = 0.0
+	h.vie = 1.0
+	h.blesse(50.0)
+	await images(10)
+	for i in 900:
+		if not monde().heros.panne.active() and not principal.interface._iris.visible:
+			break
+		await images(1)
+
+
+func _au_calme(m: Monde) -> void:
+	m.sans_arret = true
+	m._renfort = 999.0
+	if m.machine:
+		m.machine.set_physics_process(false)
+	for e: Ennemi in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+
+
+## Plus de vie : il tombe en panne, le monde revient à la dernière sauvegarde, et on le remonte à la dernière borne passée.
 func reprise() -> void:
 	principal.interface._lance(1)
 	await images(60)
 	var m := monde()
 	var h := m.heros
 	var r := m.reprises
-	m.sans_arret = true
-	m._renfort = 999.0
-	m.machine.set_physics_process(false)
-	for e: Ennemi in m.ennemis.duplicate():
-		m.retire_ennemi(e)
+	_au_calme(m)
 	h.fige = false
-	verifie(r.points.size() == Reprises.PLACES.size() + 1 and r.points[r.actif].nom == "le départ", "un lit au départ, déjà allumé, et %d autres" % Reprises.PLACES.size())
+	verifie(r.points.size() == Reprises.PLACES.size() + 1 and r.points[r.actif].nom == "le départ", "une borne au départ, déjà allumée, et %d autres" % Reprises.PLACES.size())
 	for p in r.points:
 		for b in m.batiments:
 			if b.boite_englobante().grow(1.2).has_point(p.noeud.position + Vector3.UP):
-				verifie(false, "le lit « %s » est dans un mur" % p.nom)
+				verifie(false, "la borne « %s » est dans un mur" % p.nom)
 		for o in m.objets:
 			if o.position.distance_to(p.noeud.position) < 1.9:
-				verifie(false, "le lit « %s » touche un objet (%s)" % [p.nom, o.quoi])
-	var meurt := func() -> void:
-		h.repit = 0.0
-		h.vie = 1.0
-		h.blesse(50.0)
-		await images(215)
+				verifie(false, "la borne « %s » touche un objet (%s)" % [p.nom, o.quoi])
+	verifie(m.sauvegarde.existe(), "une première sauvegarde dès le début")
 	h.position = au_sol(0, -40)
 	await images(5)
 	m.pieces = 33
 	m.xp = 40
-	await meurt.call()
-	verifie(h.position.distance_to(r.points[-1].pos) < 5.0 and h.vie == 100.0 and h.sieste <= 0.0, "K.-O. au hameau : il se réveille au départ (%s)" % h.position.round())
-	verifie(m.pieces == 33 and m.xp == 40, "sans rien perdre")
+	m.sauvegarde.prend()
+	m.pieces = 90
+	m.xp = 70
+	var casse_apres: Batiment = m.batiments[0]
+	m.frappe_zone(casse_apres.position + Vector3.UP, 6.0, 999.0, Vector3.LEFT * 4)
+	await images(20)
+	verifie(casse_apres.detruit, "une maison cassée après la sauvegarde")
+	var avant := m
+	await _meurt()
+	m = monde()
+	h = m.heros
+	r = m.reprises
+	verifie(m != avant, "la panne recharge le monde")
+	verifie(h.position.distance_to(r.points[-1].pos) < 5.0 and h.vie == 100.0 and h.sieste <= 0.0, "K.-O. au hameau : on le remonte au départ (%s)" % h.position.round())
+	verifie(m.pieces == 33 and m.xp == 40, "il perd ce qu'il a gagné depuis la sauvegarde (%d pièces, %d xp)" % [m.pieces, m.xp])
+	verifie(not m.batiments[0].detruit and m.siestes == 1, "la maison est de nouveau debout, et la panne est comptée")
 	h.repit = 1.0
 	h.blesse(50.0)
 	verifie(h.vie == 100.0, "et rien ne le blesse au réveil")
 	for k in Reprises.PLACES.size():
-		var ou: Vector3 = r.points[k].noeud.position
-		h.position = au_sol(ou.x - 2.0, ou.z)
-		await images(4)
-		verifie(r.actif == k, "passer « %s » l'allume" % r.points[k].nom)
-		h.position = au_sol(ou.x * 0.5, ou.z - 12.0)
-		await meurt.call()
-		verifie(h.position.distance_to(ou) < 7.0, "et il s'y réveille (à %.1f m)" % h.position.distance_to(ou))
-	# Un mur ou un trou à la place du lit.
-	h.position = au_sol(8.6, -224)
-	await images(4)
-	m.arrache_sol(r.points[r.actif].pos, 9.0, 4.0, Vector3.ZERO)
-	h.position = au_sol(0, -200)
-	await meurt.call()
-	verifie(absf(h.position.y - m.sol_sous(h.position)) < 1.0, "sol arraché : il se réveille au fond du trou, pas dans le vide")
-	# Le Tamanorme campe devant le lit du village.
-	h.position = au_sol(6.8, -70.5)
-	await images(4)
-	m.machine.active = true
-	m.machine.position = Vector3(0, 0, -66)
-	h.position = au_sol(0, -60)
-	h.repit = 0.0
-	verifie(r.actif == 0 and r.choisi() != 0, "Tamanorme à côté du lit : on prend celui d'avant")
-	m.machine.active = false
-	# Une scène démarre pendant la sieste : il reste là.
+		m = monde()
+		_au_calme(m)
+		var ou: Vector3 = m.reprises.points[k].noeud.position
+		var n := m.sauvegarde.nombre
+		m.heros.position = au_sol(ou.x - 1.5, ou.z)
+		await images(50)
+		verifie(m.reprises.actif == k and m.sauvegarde.nombre > n, "passer « %s » l'allume et sauvegarde" % m.reprises.points[k].nom)
+		m.heros.position = au_sol(ou.x * 0.5, ou.z - 12.0)
+		await _meurt()
+		verifie(monde().heros.position.distance_to(ou) < 7.0, "et on l'y remonte (à %.1f m)" % monde().heros.position.distance_to(ou))
+	m = monde()
+	_au_calme(m)
+	# Un trou à la place de la borne.
+	m.arrache_sol(m.reprises.points[m.reprises.actif].pos, 9.0, 4.0, Vector3.ZERO)
+	m.sauvegarde.prend()
+	m.heros.position = au_sol(0, -200)
+	await _meurt()
+	m = monde()
+	_au_calme(m)
+	h = m.heros
+	verifie(absf(h.position.y - m.sol_sous(h.position)) < 1.0, "sol arraché : on le remonte au fond du trou, pas dans le vide")
+	# Une scène démarre pendant la panne : on le remonte sur place.
 	h.position = au_sol(0, -20)
+	h.repit = 0.0
 	h.vie = 1.0
 	h.blesse(50.0)
 	await images(30)
 	h.fige = true
-	await images(200)
-	verifie(h.position.distance_to(au_sol(0, -20)) < 2.0, "une scène en cours n'est pas interrompue")
+	await images(400)
+	verifie(monde() == m and h.position.distance_to(au_sol(0, -20)) < 2.0 and h.sieste <= 0.0, "une scène en cours n'est pas interrompue")
 	h.fige = false
-	# Un camp libéré ajoute le sien.
-	var avant := r.points.size()
-	r.ajoute(au_sol(20, -30), "un camp libéré")
+	# Un camp libéré ajoute la sienne.
+	var nb := m.reprises.points.size()
+	m.reprises.ajoute(au_sol(20, -30), "un camp libéré")
+	m.sauvegarde.prend()
 	h.position = au_sol(0, -10)
-	await meurt.call()
-	verifie(r.points.size() == avant + 1 and h.position.distance_to(au_sol(20, -30)) < 6.0, "un point ajouté en cours de partie sert tout de suite")
-	# À Morneville, chaque étage atteint en devient un.
-	principal._visite(35)
+	await _meurt()
+	verifie(monde().reprises.points.size() == nb + 1 and monde().heros.position.distance_to(au_sol(20, -30)) < 6.0, "une borne ajoutée en cours de partie est retenue")
+	# À Morneville, chaque étage atteint en devient une.
+	principal.interface.demarre(-35)
 	await images(60)
 	m = monde()
-	h = m.heros
-	r = m.reprises
-	for e: Ennemi in m.ennemis.duplicate():
-		m.retire_ennemi(e)
-	verifie(r.points.size() == 1 and r.actif == 0, "Morneville : un lit en bas")
-	h.position = Vector3(0, VilleGrise.HAUT + 1.5, -100)
-	await images(60)
-	verifie(r.points.size() == 2 and r.actif == 1, "un autre à l'étage 1")
-	var la := h.position
-	h.position += Vector3(6, 0, 20)
-	h.repit = 0.0
-	h.vie = 1.0
-	h.blesse(50.0)
-	await images(215)
-	verifie(h.position.distance_to(la) < 5.0, "et il s'y réveille (à %.1f m)" % h.position.distance_to(la))
+	_au_calme(m)
+	verifie(m.reprises.points.size() == 1 and m.reprises.actif == 0, "Morneville : une borne en bas")
+	m.heros.position = Vector3(0, VilleGrise.HAUT + 1.5, -100)
+	await images(90)
+	verifie(m.reprises.points.size() == 2 and m.reprises.actif == 1, "une autre à l'étage 1")
+	var la := m.heros.position
+	m.heros.position += Vector3(6, 0, 20)
+	await _meurt()
+	verifie(monde() is VilleGrise and monde().heros.position.distance_to(la) < 5.0, "et on l'y remonte (à %.1f m)" % monde().heros.position.distance_to(la))
+
+
+## Un état complet, sans l'heure ni les photos : deux sauvegardes d'un même monde doivent se ressembler.
+func _pareil(a: Variant, b: Variant, ou := "") -> int:
+	if typeof(a) != typeof(b):
+		print("  différent : %s (%s / %s)" % [ou, str(a).left(80), str(b).left(80)])
+		return 1
+	var n := 0
+	if a is Dictionary:
+		for k: Variant in a:
+			if k in ["date", "temps", "horloge"]:
+				continue
+			if not b.has(k):
+				print("  manque : %s.%s" % [ou, k])
+				n += 1
+			else:
+				n += _pareil(a[k], b[k], "%s.%s" % [ou, k])
+	elif a is Array:
+		if a.size() != b.size():
+			print("  taille : %s (%d / %d)" % [ou, a.size(), b.size()])
+			return 1
+		for k in a.size():
+			n += _pareil(a[k], b[k], "%s[%d]" % [ou, k])
+	elif a is float:
+		n = 0 if is_equal_approx(a, b) or absf(a - b) < 0.05 else 1
+	elif a is Vector3:
+		n = 0 if a.distance_to(b) < 0.6 else 1
+	else:
+		n = 0 if a == b else 1
+	if n and not a is Dictionary and not a is Array:
+		print("  différent : %s (%s / %s)" % [ou, str(a).left(80), str(b).left(80)])
+	return n
+
+
+## La même partie, gardée sur le téléphone puis reprise depuis le menu, dans les quatre modes.
+func sauvegardes() -> void:
+	Sauvegarde.dossier = "user://essai_parties"
+	Sauvegarde.sur_disque = true
+	for c: String in Sauvegarde.CASES:
+		Sauvegarde.efface(c)
+	for partie: int in [9, -3, -35, -4]:
+		var ui: Interface = principal.interface
+		var c := Sauvegarde.case_de(partie)
+		principal.interface.recommencer.emit()
+		await images(10)
+		ui.demarre(partie)
+		await images(30)
+		if partie == -3:
+			for i in 40:
+				if monde().mission.sauvable():
+					break
+				await _passe_film()
+				if _scene_ouverte():
+					await _lis()
+				await images(30)
+		var m := monde()
+		_au_calme(m)
+		m.heros.fige = false
+		# Un peu de casse, de l'argent, un niveau : de quoi avoir quelque chose à perdre.
+		m.gagne_xp(150)
+		m.pieces = 77
+		m.heros.carrure.points = 1
+		for k in mini(3, m.batiments.size()):
+			m.frappe_zone(m.batiments[k].position + Vector3.UP * 1.5, 4.0, 999.0, Vector3.LEFT * 4)
+		if partie != -35 and partie != -4:
+			m.arrache_sol(au_sol(3, -20), 5.0, 2.0, Vector3.ZERO)
+		await images(240)
+		_au_calme(m)
+		if _scene_ouverte():
+			await _lis()
+		verifie(m.sauvable(), "%s : on peut sauvegarder%s" % [c, "" if partie != -3 else " (étape %d)" % m.mission.etape])
+		m.sauvegarde.prend()
+		var a := m.sauve()
+		verifie(not Sauvegarde.ouvre(c).is_empty(), "%s : la partie est sur le téléphone" % c)
+		ui._quitte()
+		await images(60)
+		verifie(ui._menu.visible and ui._suite.visible, "%s : « Continuer » au menu (%s)" % [c, ui._suite.text])
+		var t := Time.get_ticks_msec()
+		ui._continue_partie(Sauvegarde.ouvre(c))
+		await images(30)
+		print("  repris en %d ms" % (Time.get_ticks_msec() - t))
+		m = monde()
+		verifie(m.partie == partie and not ui._menu.visible, "%s : la partie reprend" % c)
+		verifie(m.pieces == a.pieces and m.niveau == a.niveau, "%s : pièces et niveau retrouvés" % c)
+		for i in 300:
+			if not m.heros.panne.active():
+				break
+			await images(1)
+		verifie(_pareil(a, m.sauve()) == 0, "%s : le monde est comme on l'avait laissé" % c)
+		await _meurt()
+		verifie(monde() != m and monde().partie == partie and monde().pieces >= a.pieces and monde().pieces < a.pieces + 9, "%s : mourir y ramène aussi" % c)
+	verifie(Sauvegarde.parties().size() == 4, "les quatre parties sont gardées côte à côte")
+	principal.interface.recommencer.emit()
+	await images(20)
+	principal.interface._lance(1)
+	await images(20)
+	verifie(principal.interface._menu.visible, "une partie existe déjà : le jeu demande avant de l'écraser")
+	for c: String in Sauvegarde.CASES:
+		Sauvegarde.efface(c)
+	verifie(Sauvegarde.parties().is_empty(), "et tout s'efface")
 
 
 func captures_reprise() -> void:
+	principal.interface.demarre(9)
+	await images(40)
 	var m := monde()
 	var h := m.heros
-	principal.interface._menu.visible = false
-	principal.interface._hud.visible = true
 	principal.interface._touches = true
-	m.sans_arret = true
-	m.machine.set_physics_process(false)
+	_au_calme(m)
 	m.machine.position = Vector3(-50, 0, 8)
-	m.en_jeu = true
-	h.fige = false
-	m.camera.menu = false
 	m._magasin_dit = true
-	for e: Ennemi in m.ennemis.duplicate():
-		m.retire_ennemi(e)
 	m.voisinage._prevenu = true
-	place(6.2, -66.0, Vector3(0.5, 0, -1).normalized(), 9)
 	h.carrure.points = 0
-	for i in 70:
-		m.machine.active = false
+	place(6.8, -64.5, Vector3(0.35, 0, -1).normalized(), 9)
+	for i in 160:
 		m.visee.lache()
-		m.camera.lacet = -0.55
-		m.reprises.points[0].lune.rotation.y = -0.4
+		m.camera.lacet = -0.3
 		await images(1)
+		if i == 45:
+			await photo("/tmp/vues/sauvegarde")
 	await photo("reprise")
+	h.position = au_sol(0, -48)
+	await images(40)
+	h.repit = 0.0
+	h.vie = 1.0
+	h.blesse(50.0)
+	var vues := 0
+	for i in 420:
+		await images(1)
+		if i % 12 == 0:
+			await photo("/tmp/vues/panne-%02d" % vues)
+			if principal.interface._iris.get_child_count() > 0:
+				await photo("/tmp/vues/mot")
+			vues += 1
 
 
 ## Casser chez les gens : réparations, colère, prix. Et tout ce qui ne doit pas être reproché au héros.

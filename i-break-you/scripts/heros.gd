@@ -42,7 +42,8 @@ var automate: Automate  ## Le corps articulé, dessiné à la place de l'ancien 
 var _depart_chute := 0.0  ## Hauteur d'où il a commencé à s'écraser.
 var vie := VIE_MAX
 var charge := 0.0
-var sieste := 0.0
+var sieste := 0.0  ## Au-dessus de zéro, il est en panne ou se remonte : il ne fait rien, et tout le monde l'oublie.
+var panne := Panne.new()
 var repit := 0.0  ## Au réveil, rien ne le blesse pendant un instant.
 var fige := false  ## Vrai dans le menu et à la fin : il attend, l'air content.
 
@@ -105,7 +106,6 @@ var _grosseur := 1.0
 var _grandit: Tween
 var _epaules := 0.0
 var _prise := Node3D.new()
-var _zzz := Label3D.new()
 
 
 func _ready() -> void:
@@ -131,20 +131,12 @@ func _ready() -> void:
 	envol.h = self
 	fardeau.h = self
 	aura.h = self
+	panne.h = self
 	competences.h = self
 	pouvoirs.competences = competences
 	add_child(aura)
 	_modele.add_child(planche)
 	_modele.add_child(_trait)
-	_zzz.text = "Zzz… (petite sieste)"
-	_zzz.font = load("res://polices/LilitaOne.ttf")
-	_zzz.font_size = 64
-	_zzz.outline_size = 18
-	_zzz.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_zzz.no_depth_test = true
-	_zzz.position.y = 2.6
-	_zzz.visible = false
-	add_child(_zzz)
 	automate = Automate.new(self)
 	_modele.add_child(automate)
 
@@ -440,13 +432,18 @@ func blesse(d: float, de_norma := true) -> void:
 	douleur = minf(1.0, douleur + perdu / 30.0)
 	if vie <= 0.0:
 		vie = 0.0
-		sieste = 3.0
+		sieste = Panne.FIN
+		panne.commence()
 		_roule = -1.0
 		_range_planche()
 		lache_piece()
 		charge = 0.0
 		_frappe = -1.0
-		_zzz.visible = true
+		_ecrase = false
+		_plongeon = false
+		_pouvoir = -1
+		envol.arrete()
+		grimpe.lache()
 
 
 ## Un choc l'envoie valser : il ne contrôle plus grand-chose pendant un instant.
@@ -624,13 +621,16 @@ func _physics_process(dt: float) -> void:
 	douleur = maxf(0.0, douleur - dt * 1.6)
 	roulade_repos = maxf(0.0, roulade_repos - dt)
 	if sieste > 0.0:
-		sieste -= dt
-		vie = minf(VIE_MAX, vie + dt * 34.0)
-		if sieste <= 0.0:
-			_zzz.visible = false
+		if not panne.active():  # Un essai l'a endormi à la main.
+			sieste = maxf(0.0, sieste - dt)
+		panne.avance(dt)
+		if panne.r >= 0.0:
 			vie = VIE_MAX
-			if not fige:  # Une scène a commencé pendant la sieste : elle le garde où il est.
-				monde.reprises.ramene()
+			if panne.remontee():
+				panne.arrete()
+				repit = Reprises.REPIT
+		elif panne.finie() and (fige or monde.fini):  # Une scène a commencé entre-temps : elle le garde où il est.
+			panne.remonte()
 	elif _sans_coup > 4.0 / sqrt(carrure.aplomb()):
 		vie = minf(VIE_MAX, vie + dt * 15.0 * carrure.aplomb())
 	var libre := not fige and sieste <= 0.0
@@ -1117,8 +1117,8 @@ func _process(dt: float) -> void:
 	if porte and _arrachage <= 0.0:  # La pièce portée tressaute au rythme de la course.
 		var saute := absf(sin(_pas)) * 0.12 * clampf(v / 7.0, 0.0, 1.0)
 		porte.suit(vue() + Vector3.UP * ((3.2 + _epaules) * Puissance.echelle(monde.niveau) + saute), _modele.rotation.y)
-	var couche := PI / 2 if sieste > 0.0 else 0.0
-	var leve := 0.4 if sieste > 0.0 else 0.0
+	var couche := 0.0
+	var leve := 0.0
 	_etourdi = maxf(0.0, _etourdi - dt)
 	_modele.rotation.z = sin(_etourdi * 14.0) * 0.18 * minf(1.0, _etourdi)
 	match _pouvoir:
@@ -1165,3 +1165,37 @@ func _process(dt: float) -> void:
 	_decalage = vue() - position
 	_modele.position += _decalage
 	automate.pose(dt)
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+func sauve() -> Dictionary:
+	var c := carrure
+	return {"carrure": [c.points, c.stats, c.tete, c.pieds, c.trouves, c.neufs, c.rangs], "competences": [competences.points, competences.apprises],
+		"charges": pouvoirs.charges, "planche": [planche.niveaux, planche.points, planche.turbo], "arme": [_arme_actuelle, _arme_avant, rouleau_coups], "tonus": tonus}
+
+
+## Une fois son niveau remis. Il repart en pleine forme.
+func charge_partie(d: Dictionary) -> void:
+	var c := carrure
+	c.points = d.carrure[0]
+	c.stats = d.carrure[1]
+	c.tete = d.carrure[2]
+	c.pieds = d.carrure[3]
+	c.trouves.assign(d.carrure[4])
+	c.neufs.assign(d.carrure[5])
+	c.rangs = d.carrure[6]
+	competences.points = d.competences[0]
+	competences.apprises = d.competences[1]
+	pouvoirs.charges = d.charges
+	planche.niveaux = d.planche[0]
+	planche.points = d.planche[1]
+	planche.turbo = d.planche[2]
+	planche._grossit_reacteurs()
+	tonus = d.tonus
+	rouleau_coups = d.arme[2]
+	change_niveau(monde.niveau)
+	equipe(d.arme[0])
+	_arme_avant = d.arme[1]
+	habille()
+	vie = VIE_MAX

@@ -115,3 +115,13 @@ func _process(_dt: float) -> void:
 	if not _dit and monde.en_jeu and monde.mission == null and not liste.is_empty() and monde.heros.position.x > Plaine.X0 + 30.0:
 		_dit = true
 		monde.message.emit("Trois camps de NORMA ont volé la couleur de la plaine. Casse-les !")
+
+
+func sauve() -> Dictionary:
+	return {"dit": _dit, "liste": liste.map(func(c: Camp) -> Dictionary: return c.sauve())}
+
+
+func charge(d: Dictionary) -> void:
+	_dit = d.dit
+	for k in mini(liste.size(), d.liste.size()):
+		liste[k].charge(d.liste[k])

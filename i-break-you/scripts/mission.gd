@@ -36,6 +36,7 @@ var _conseil := false
 var _texte := ""
 var _attend := false  ## Un dialogue ou une petite mise en scène est en cours.
 var _miaule := 6.0
+var reprise := false  ## Elle continue une partie sauvegardée : ni ouverture, ni présentations.
 
 
 func prepare() -> void:
@@ -59,6 +60,8 @@ func prepare() -> void:
 				agences.append(b)
 	monde.machine.remballe()
 	for b in baraques + agences:  # Deux automates de garde côté rue, trois devant une agence.
+		if b.detruit:
+			continue
 		var large := (b.taille.x * Batiment.T) * 0.5 + 2.2
 		for k in 2 if b in baraques else 3:
 			monde.ajoute_ennemi(Vector3(b.position.x - signf(b.position.x) * large, 0.1, b.position.z + (k - 0.5) * 2.8), Ennemi.Type.ROQUETTE if k == 2 else Ennemi.Type.FUSIL)
@@ -121,6 +124,7 @@ func _filme(recette: Callable, suite: Callable) -> void:
 
 func _passe(e: E) -> void:
 	etape = e
+	monde.sauvegarde.demande()
 	_temps = 0.0
 	_conseil = false
 	_miaule = 6.0
@@ -248,6 +252,9 @@ func _process(dt: float) -> void:
 ## Un dirigeable passe, et cinq automates en sautent.
 func _vague() -> void:
 	_vagues += 1
+	if reprise:  # Le film, il l'a déjà vu avant sa panne.
+		_largue()
+		return
 	_filme(func(c: Cinema) -> void: await films.parachutes(c, _vagues, _largue), func() -> void:
 		if _vagues == 1:
 			radio.emit("odile", "nerveux", "Ils tombent autour de toi ! Attends qu'ils touchent le sol, et bing !"))
@@ -343,3 +350,32 @@ func rends_la_main() -> void:
 	monde.mission = null
 	monde._renfort = 8.0
 	monde._maj_objectif()
+	monde.sauvegarde.demande()
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+## Pas de photo pendant une mise en scène : chaque étape se garde à son début, une fois les dialogues finis.
+func sauvable() -> bool:
+	return not _attend and etape != E.CHUTE and etape < E.FIN
+
+
+func sauve() -> Dictionary:
+	return {"etape": etape, "caisses": _caisses_avant, "vagues": _vagues - int(not _renforts.is_empty()), "fourriere": fourriere.sauve() if fourriere else null}
+
+
+## Après les bâtiments, une fois `prepare` fait. Chaque étape repart de son début, avec ce qui était déjà cassé.
+func charge(d: Dictionary) -> void:
+	reprise = true
+	etape = d.etape as E
+	_caisses_avant = d.caisses
+	_vagues = maxi(0, d.vagues)
+	if etape >= E.FOURRIERE:
+		_pose_fourriere()
+		fourriere.charge(d.fourriere)
+	if etape == E.BOSS:
+		chat.visible = false
+		monde.machine.deja_livree()
+	elif etape == E.RETOUR:
+		monde.machine.deja_vaincue()
+		_perche_chat()

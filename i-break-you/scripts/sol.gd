@@ -22,6 +22,7 @@ var _base := PackedFloat32Array()  ## Le relief d'origine, avant les coups.
 var _dalles: Array[MeshInstance3D] = []
 var _formes: Array[CollisionShape3D] = []
 var _a_refaire: Array[int] = []
+var _touche := false
 var _routes: Array[Dictionary] = []
 var _larges: Array[Rect2] = []
 
@@ -191,6 +192,7 @@ func creuse(x: float, z: float, rayon: float, profondeur: float) -> void:
 			if n < -0.3 and h >= -0.3:
 				creuse_total += 1
 			_hauteurs[k] = _base[k] + n
+			_touche = true
 			for di: int in [i - 1, i]:
 				for dj: int in [j - 1, j]:
 					touchees[(dj / DALLE) * COLONNES + di / DALLE] = true
@@ -294,3 +296,32 @@ static func _coupe(p: PackedVector3Array, q: Rect2) -> PackedVector3Array:
 		if p.size() < 3:
 			break
 	return p
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+func sauve() -> Variant:
+	return _hauteurs if _touche else null
+
+
+## Remet les trous. Tout de suite : le héros va marcher dessus.
+func charge(d: Variant) -> void:
+	if d == null or d.size() != _hauteurs.size():
+		return
+	_hauteurs = d
+	_touche = true
+	creuse_total = 0
+	var touchees := {}
+	for k in _hauteurs.size():
+		if is_equal_approx(_hauteurs[k], _base[k]):
+			continue
+		creuse_total += int(_hauteurs[k] - _base[k] < -0.3)
+		var i := k % NX
+		var j := k / NX
+		for di: int in [i - 1, i]:
+			for dj: int in [j - 1, j]:
+				touchees[clampi(dj / DALLE, 0, RANGEES - 1) * COLONNES + clampi(di / DALLE, 0, COLONNES - 1)] = true
+	for t: int in touchees:
+		var m := _maille(t)
+		_dalles[t].mesh = m[0]
+		_formes[t].shape = m[1]

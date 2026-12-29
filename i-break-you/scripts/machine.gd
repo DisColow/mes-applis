@@ -1001,3 +1001,22 @@ func _process(dt: float) -> void:
 			if partie("trompe").descellee:
 				but.x -= 0.12
 			_segments[k].rotation = _segments[k].rotation.lerp(but, vit)
+
+
+## Vaincue avant la dernière sauvegarde : il n'en reste rien.
+func deja_vaincue() -> void:
+	vaincue = true
+	active = false
+	en_livraison = false
+	etat = Etat.VAINCU
+	collision_layer = 0
+	visible = false
+	set_physics_process(false)
+
+
+## Livrée avant la dernière sauvegarde : le combat reprend du début.
+func deja_livree() -> void:
+	visible = true
+	collision_layer = 128
+	position = CHEZ_LUI + Vector3.UP * monde.hauteur(CHEZ_LUI.x, CHEZ_LUI.z)
+	reveille()

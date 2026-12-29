@@ -49,3 +49,9 @@ func _process(dt: float) -> void:
 	_tete.rotation.y = 0.9 * sin(_t * 0.6)
 	_tete.rotation.z = 0.35 * _choc * sin(_t * 40.0)
 	_tete.scale = Vector3.ONE * (1.0 + 0.2 * _choc)
+
+
+func deja_casse() -> void:
+	casse = true
+	_tete.position = Vector3(0.8, 0.35, 0.4)
+	_tete.rotation = Vector3(0.7, 0, 1.9)

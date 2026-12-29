@@ -298,3 +298,26 @@ func _passage(k: int) -> void:
 	q.etape("Casse le passage : %s" % String(fiche.mur).to_lower(), func() -> bool: return p.lieux[k].ouvert, 1, _entree.bind(k))
 	q.etape("Prends ce qui brille au fond", func() -> bool: return p.lieux[k].pris, 1, func() -> Vector3: return p.lieux[k].noeud.to_global(Passages.TRESOR))
 	ajoute(q.donne({"texte": String(fiche.don).get_slice(" : ", 0)}))
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+func sauve() -> Dictionary:
+	var d := {"suivie": suivie.id if suivie else "", "livrees": livrees, "etats": {}}
+	for q in liste:
+		d.etats[q.id] = [q.etat, q.rang, q.neuve]
+	return d
+
+
+func charge(d: Dictionary) -> void:
+	livrees.merge(d.livrees, true)
+	for q in liste:
+		if not d.etats.has(q.id):
+			continue
+		var e: Array = d.etats[q.id]
+		q.etat = e[0] as Quete.Etat
+		q.rang = mini(e[1], q.etapes.size() - 1)
+		q.neuve = e[2]
+		if q.etat == Quete.Etat.PROPOSEE:
+			_signes[q] = _signe()
+	suivie = trouve(d.suivie)

@@ -256,8 +256,8 @@ func pose(dt: float) -> void:
 	regard = Vector2(clampf(-_vire * 0.25, -1, 1), 0)
 	cle = 0.25
 	_neutre()
-	if h.sieste > 0.0:
-		_sieste()
+	if h.panne.active():
+		h.panne.pose(self)
 	elif h.planche.active:
 		_planche(v)
 	elif h.grimpe.accroche():
@@ -296,6 +296,7 @@ func pose(dt: float) -> void:
 		regard = Vector2(0, maxf(humeur, 0.0))
 	_place(dt)
 	_cape(dt, ech)
+	h.panne.disperse(self, dt)
 
 
 func _neutre() -> void:
@@ -696,22 +697,6 @@ func _grimpe() -> void:
 			vif = 40.0
 
 
-func _sieste() -> void:
-	_repos = 0.0
-	var r := sin(_t * 1.8)
-	torse_r.x = 0.05 + 0.05 * r
-	for k in 2:
-		var s := _cote(k)
-		_bras_angles(k, Vector3(-0.1, 0, (1.1 + 0.03 * r) * s), 0.7)
-		_jambe_angles(k, 0.1, 0.25, 0.35)
-		plie[k] = 0.2
-	tete_r = Vector3(0.1, 0, 0.3)
-	bouche = 0.5 + 0.5 * r
-	sourcil = 0.3
-	cle = 0.0
-	vif = 7.0
-
-
 ## Un point donné dans le repère du modèle, pour une main.
 func _main_modele(k: int, p: Vector3) -> void:
 	mains[k] = _repere_torse(bassin, bassin_r, torse_r, ventre_r).affine_inverse() * p
@@ -734,6 +719,9 @@ func _porte_arme() -> bool:
 
 ## Par-dessus la posture : ce que font les mains quand il cogne, arme, tire ou porte.
 func _haut_du_corps() -> void:
+	if h.panne.active():  # Ses bras pendent : c'est panne.gd qui les tient.
+		h._prise.visible = h.panne.r >= 0.0 or h.panne.t < Panne.CASSE
+		return
 	var occupe := h.grimpe.accroche() or h._roule >= 0.0 or h.sieste > 0.0 or h.acro._salto >= 0.0 or h._pouvoir >= 0
 	h._prise.visible = h._arrachage <= 0.0 and h.porte == null and not h.grimpe.accroche() and not h.fardeau.occupe() and h.monde.livraisons.active < 0
 	var arme := _porte_arme()

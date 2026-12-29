@@ -350,6 +350,7 @@ func borne_vol(_avant: Vector3, p: Vector3) -> Vector3:
 # --- Partie ---------------------------------------------------------------------
 
 func commence(niveau_depart := NIVEAU) -> void:
+	partie = -4
 	heros.position = Vector3(0, hauteur(0, 9) + 0.1, 9)
 	super(niveau_depart)
 	while heros.carrure.points > 0:  # On arrive en cours de jeu : ses points sont déjà répartis, à parts égales.
@@ -379,6 +380,7 @@ func grande_quete() -> Dictionary:
 
 func _passe(e: E) -> void:
 	etape = e
+	sauvegarde.demande()
 	_temps = 0.0
 	_conseil = false
 	match e:
@@ -520,12 +522,15 @@ func _reveille() -> void:
 		ajoute_ennemi(Vector3(p.x, hauteur(p.x, p.z) + 18.0 + 2.0 * k, p.z), Ennemi.Type.FUSIL)
 
 
+static func _sans_couleur(c: Color) -> Color:
+	var g := c.get_luminance()
+	return Color(g, g, g * 1.04).lerp(Color(0.62, 0.63, 0.67), 0.4)
+
+
 func _mange(m: Batiment) -> void:
 	_mangees.append(m)
 	var avant := m.couleurs.duplicate()
-	_teinte_vers(m, avant, func(i: int) -> Color:
-		var g: float = avant[i].get_luminance()
-		return Color(g, g, g * 1.04).lerp(Color(0.62, 0.63, 0.67), 0.4), 1.4)
+	_teinte_vers(m, avant, func(i: int) -> Color: return _sans_couleur(avant[i]), 1.4)
 	# La couleur s'envole vers l'Oreille, goutte à goutte.
 	for k in 14:
 		var n := Formes.new().lisse().boule(Vector3.ONE * _rng.randf_range(0.25, 0.5), Vector3.ZERO, avant[_rng.randi() % avant.size()], 8, 6).noeud()
@@ -672,10 +677,14 @@ func abat(b: Batiment, indices: PackedInt32Array, vers: Vector3, charniere: Vect
 	fait_du_bruit(BRUIT_CHUTE, b.position)
 
 
-func batiment_detruit(b: Batiment) -> void:
+func cache_restes(b: Batiment) -> void:
 	for n in b.get_children():
 		if n.has_meta("porte"):
 			n.visible = false
+
+
+func batiment_detruit(b: Batiment) -> void:
+	cache_restes(b)
 	_maj_objectif()
 
 
@@ -826,3 +835,49 @@ func _eclot(n: Node3D, retard: float, remplace: Node3D = null) -> void:
 func reste() -> void:
 	_attend = false
 	objectif_change.emit("Reste autant que tu veux. BOUCHE-TOI LES OREILLES !")
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+func sauvable() -> bool:
+	return not _attend and etape not in [E.ARRIVEE, E.CHUTE, E.FIN]
+
+
+func sauve() -> Dictionary:
+	var d := super()
+	d.etape = etape
+	d.cornets = cornets.map(func(c: Cornet) -> bool: return c.casse)
+	d.mangees = _mangees.map(func(b: Batiment) -> int: return batiments.find(b))
+	d.reveils = reveils
+	d.cloche = clocher.restants >= clocher.total / 2
+	return d
+
+
+## Chaque étape repart de son début, sans ses dialogues. Contre l'Oreille, le combat recommence.
+func charge(d: Dictionary) -> void:
+	super(d)
+	etape = E.CORNETS
+	Jeu.regle_sourdine(1.0)
+	if d.carte != _signature():
+		return
+	etape = d.etape as E
+	reveils = d.reveils
+	for k in cornets.size():
+		if d.cornets[k]:
+			cornets[k].deja_casse()
+	for k: int in d.mangees:
+		var b := batiments[k]
+		_mangees.append(b)
+		b.reteinte(func(i: int) -> Color: return _sans_couleur(b.couleurs[i]))
+		b.charge_couleurs()
+	if not d.cloche:
+		_clochette.visible = false
+		(_clochette.get_meta("socle") as Node3D).visible = false
+	if discret():
+		return
+	Jeu.regle_sourdine(0.0)
+	destruction.chuchote = false
+	if etape == E.OREILLE:
+		oreille.active = true
+	else:
+		oreille.deja_a_terre()

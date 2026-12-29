@@ -164,3 +164,14 @@ func _process(_dt: float) -> void:
 			var e := minf(1.0, o.t * 5.0) * (1.0 if o.t < DUREE - 5.0 or int(o.t * 7.0) % 2 == 0 else 0.25)  # Il clignote avant de disparaître.
 			var b := Basis(Vector3.UP, _t * 3.0 + k).scaled(Vector3.ONE * maxf(e, 0.01) * (1.0 if q == Q.PIECE else 1.25))
 			_mm[q].set_instance_transform(k, Transform3D(b, o.p + Vector3.UP * (0.1 * sin(_t * 4.0 + k) + (0.12 if o.pose else 0.0))))
+
+
+## Ce qui traîne encore par terre au moment de la sauvegarde.
+func sauve() -> Array:
+	return au_sol.map(func(l: Array) -> Array: return l.map(func(o: Dictionary) -> Vector3: return o.p))
+
+
+func charge(d: Array) -> void:
+	for q in 2:
+		for p: Vector3 in d[q]:
+			au_sol[q].append({"p": p, "v": Vector3.ZERO, "sol": monde.sol_sous(p), "t": 0.0, "pose": false})

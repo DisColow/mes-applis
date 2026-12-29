@@ -365,8 +365,7 @@ func demarre(k: int) -> void:
 	var r: Array = CATALOGUE[k].route
 	var d: Vector2 = (r[1] - r[0]).normalized()
 	h.envol.arrete()
-	h.sieste = 0.0
-	h._zzz.visible = false
+	h.panne.arrete()
 	h.vie = Heros.VIE_MAX
 	h.position = sol(r[0], Planche.VOL)
 	h.tourne_vers(Vector3(d.x, 0, d.y))

@@ -243,6 +243,7 @@ func ouvre(k: int) -> void:
 	Jeu.son("niveau", -3.0, 1.15)
 	Jeu.vibre(160)
 	monde.gagne_xp(fiche.xp)
+	monde.sauvegarde.demande()
 	if l.has("chat"):
 		_libere_chat(l)
 	monde.defi_annonce.emit(String(fiche.nom).to_upper(), "Passage ouvert : %d sur %d" % [ouverts(), lieux.size()])
@@ -264,6 +265,7 @@ func _prend(k: int) -> void:
 	var l := lieux[k]
 	var fiche: Dictionary = LIEUX[k]
 	l.pris = true
+	monde.sauvegarde.demande()
 	var h := monde.heros
 	h.carrure.points += int(fiche.muscle)
 	h.competences.points += int(fiche.savoir)
@@ -739,3 +741,32 @@ func _prototype(n: Node3D) -> void:
 	p.position = t.position - Vector3(sin(-0.45), 0, cos(-0.45)) * 0.14
 	p.rotation.y = -0.45
 	n.add_child(p)
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+func sauve() -> Array:
+	return lieux.map(func(l: Dictionary) -> Array: return [l.ouvert, l.pris, l.annonce, l.has("chat") and l.chat.pose == Chaton.Pose.JOIE])
+
+
+func charge(d: Array) -> void:
+	for k in lieux.size():
+		var l := lieux[k]
+		l.annonce = d[k][2]
+		if not d[k][0]:
+			continue
+		l.ouvert = true
+		l.corps.queue_free()
+		l.mur.queue_free()
+		l.mur = null
+		l.panneau.queue_free()
+		if d[k][1]:
+			l.pris = true
+			l.tresor.queue_free()
+			l.phare.queue_free()
+		if l.has("chat"):
+			if d[k][3]:
+				l.chat.position.z += 4.8
+				l.chat.pose = Chaton.Pose.JOIE
+			else:  # La photo a été prise pendant qu'il sautait.
+				_libere_chat(l)

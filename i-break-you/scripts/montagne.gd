@@ -309,3 +309,10 @@ func _sommet() -> void:
 	monde.destruction.texte(_drapeau.position + Vector3.UP * 5.0, "TOUT EN HAUT !", Color(1, 0.85, 0.3), 2.2)
 	Jeu.son("niveau", -2.0, 1.2)
 	create_tween().tween_property(_drapeau, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## Il était déjà monté : le drapeau reste levé.
+func charge(atteint: bool) -> void:
+	sommet_atteint = atteint
+	if atteint:
+		_drapeau.scale = Vector3.ONE

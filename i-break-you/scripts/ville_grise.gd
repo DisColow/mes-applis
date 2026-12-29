@@ -577,10 +577,14 @@ func eclabousse(ici: Vector3, rayon: float, n: int) -> void:
 
 # --- La chute -------------------------------------------------------------------
 
-func batiment_detruit(b: Batiment) -> void:
+func cache_restes(b: Batiment) -> void:
 	for t in b.get_children():
 		if t is Label3D or t.has_meta("organe"):
 			t.visible = false
+
+
+func batiment_detruit(b: Batiment) -> void:
+	cache_restes(b)
 	for e in etages:
 		if b in e.piliers and e.etat == Etage.Etat.TIENT:
 			var n := e.casses()
@@ -658,6 +662,7 @@ func etage_ecrase(e: Etage, fond: float, passagers: Array[Dictionary]) -> void:
 	gagne_xp(400)
 	Passages.gagne(Passages.Cle.COULEUR, self)
 	casse.compte("etage", Casse.Camp.NORMA, 1, Vector3(0, fond, MILIEU.z))
+	sauvegarde.demande()
 	var restent := etages.filter(func(x: Etage) -> bool: return x.etat != Etage.Etat.FINI).size()
 	create_tween().tween_method(_regle_fadeur, _fadeur, restent / 3.0 * 0.9 + 0.1, 3.0)
 	var au_loin := _lointains[restent]
@@ -741,6 +746,7 @@ func places_reprises() -> Array:
 
 
 func commence(niveau_depart := 35) -> void:
+	partie = -niveau_depart
 	heros.position = Vector3(0, 0.1, 9)
 	super(niveau_depart)
 	camera.pietonne = true
@@ -873,3 +879,47 @@ func _envoie_renfort() -> void:
 		p.y = bas + 14.0
 		var r := randf()
 		ajoute_ennemi(p, 0 if r < 0.6 else (1 if r < 0.85 else 3))
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+## Pas pendant qu'un étage gronde, tombe ou finit de s'écrouler.
+func sauvable() -> bool:
+	return _file.is_empty() and not heros.protege and etages.all(func(e: Etage) -> bool: return e.etat == Etage.Etat.TIENT or e.etat == Etage.Etat.FINI)
+
+
+func sauve() -> Dictionary:
+	var d := super()
+	d.etages = etages.map(func(e: Etage) -> Dictionary: return e.sauve())
+	d.pompes = pompes.map(func(p: Dictionary) -> float: return p.pv)
+	d.vus = _vus.keys()
+	d.horloge = horloge
+	return d
+
+
+func charge(d: Dictionary) -> void:
+	super(d)
+	camera.pietonne = true
+	camera.tangage = 0.1
+	if d.carte != _signature():
+		return
+	horloge = d.horloge
+	for k: int in d.vus:
+		_vus[k] = true
+	var restent := 3
+	for k in 3:
+		var e := etages[k]
+		e.charge(d.etages[k])
+		if e.etat == Etage.Etat.FINI:
+			restent -= 1
+			_lointains[restent].position.y = -320.0
+			_gravats(e, e.haut() - Etage.EP, Rect2(e.x0, e.z0 - e.nz * Etage.T, e.nx * Etage.T, e.nz * Etage.T))
+		pompes[k].pv = d.pompes[k]
+		pompes[k].noeud.visible = d.pompes[k] > 0.0
+	if restent < 3:
+		_regle_fadeur(restent / 3.0 * 0.9 + 0.1)
+
+
+func reprend(d: Dictionary) -> void:
+	super(d)
+	camera.pietonne = true

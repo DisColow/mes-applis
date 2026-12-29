@@ -417,17 +417,20 @@ func _au_passage(bord: float) -> void:
 		var tw := toile.create_tween()
 		tw.tween_interval(quand.call(x.noeud.global_position))
 		tw.tween_property(toile, "scale:z", 0.05, 0.15)
-		tw.tween_callback(func() -> void:
-			x.teinte.albedo_color = Color.from_hsv(fposmod(0.33 + k * 0.21, 1.0), 0.62, 0.95)
-			for l in toile.get_children():
-				if l is Label3D:
-					l.text = "♥"
-					l.font = ThemeDB.fallback_font)
+		tw.tween_callback(_libere_drapeau.bind(k))
 		tw.tween_property(toile, "scale:z", 1.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+func _libere_drapeau(k: int) -> void:
+	_drapeaux[k].teinte.albedo_color = Color.from_hsv(fposmod(0.33 + k * 0.21, 1.0), 0.62, 0.95)
+	for l in _drapeaux[k].toile.get_children():
+		if l is Label3D:
+			l.text = "♥"
+			l.font = ThemeDB.fallback_font
+
+
 ## On le voit de toute la plaine : ici, c'est fait.
-func _arc_en_ciel() -> void:
+func _arc_en_ciel(anime := true) -> void:
 	var f := Formes.new()
 	const N := 28
 	var r: float = fiche.rayon + 6.0
@@ -454,21 +457,29 @@ func _arc_en_ciel() -> void:
 	n.rotation.y = deg_to_rad(fiche.cap)
 	add_child(n)
 	n.global_position = ou(180.0, fiche.rayon * 0.9) - Vector3.UP
-	n.create_tween().tween_property(n, "scale", Vector3.ONE, 1.6).from(Vector3.ONE * 0.02).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(VAGUE * 0.6)
+	if anime:
+		n.create_tween().tween_property(n, "scale", Vector3.ONE, 1.6).from(Vector3.ONE * 0.02).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(VAGUE * 0.6)
 
 
-## Une vraie maison, à drapeau vert, sort de terre là où la vague est passée.
-func _pousse_maison(k: int) -> void:
+## Une vraie maison à drapeau vert, là où la vague est passée.
+func _maison(k: int) -> Batiment:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5 + num * 10 + k
 	var p := ou(62.0 + 236.0 * k / (1 + num), fiche.rayon + 7.0)
 	var murs := [Color(1.0, 0.87, 0.55), Color(1.0, 0.62, 0.5), Color(0.62, 0.88, 0.8), Color(0.85, 0.75, 1.0)]
 	var toits := [Color(0.93, 0.27, 0.25), Color(0.2, 0.55, 0.78), Color(0.95, 0.6, 0.2), Color(0.3, 0.7, 0.45)]
-	monde.destruction.retire_gravats(p, 6.0)
 	var b := _batiment(p, [4, 4, 2], Batiment.Mat.BOIS, murs[(k + num) % 4], toits[(k + num) % 4], true, rng)
 	b.nom = "la maison"
 	b.camp = Casse.Camp.VILLAGE
 	maisons.append(b)
+	return b
+
+
+## Elle sort de terre.
+func _pousse_maison(k: int) -> void:
+	var b := _maison(k)
+	var p := b.position
+	monde.destruction.retire_gravats(p, 6.0)
 	var h := monde.heros
 	if b.boite_englobante().grow(1.0).has_point(h.position):  # Pas dans son salon.
 		h.position = ou(62.0 + 236.0 * k / (1 + num), fiche.rayon - 1.0) + Vector3.UP * 0.3
@@ -483,7 +494,7 @@ func _pousse_maison(k: int) -> void:
 
 
 ## Des lampions autour de la place, là où était la pompe.
-func _guirlande() -> void:
+func _guirlande(anime := true) -> void:
 	monde.destruction.retire_gravats(position, fiche.rayon * 0.6)  # On a balayé la place.
 	const POTEAUX := 7
 	var f := Formes.new()
@@ -498,7 +509,8 @@ func _guirlande() -> void:
 			f.boule(Vector3(0.2, 0.26, 0.2), a.lerp(b, u) + Vector3.UP * (3.6 - 2.6 * u * (1.0 - u)), Color.from_hsv(fposmod((k * n + i) * 0.17, 1.0), 0.7, 1.0), 7, 4)
 	var n := f.noeud()
 	add_child(n)
-	n.create_tween().tween_property(n, "scale", Vector3.ONE, 0.7).from(Vector3(1, 0.02, 1)).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	if anime:
+		n.create_tween().tween_property(n, "scale", Vector3.ONE, 0.7).from(Vector3(1, 0.02, 1)).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 ## Ils arrivent des collines, en sautillant.
@@ -521,3 +533,48 @@ func installe_habitants(a_pied: bool) -> void:
 			x.but = place
 		monde.habitants.append(x)
 		gens.append(x)
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+func sauve() -> Dictionary:
+	return {"libre": etat == Etat.LIBRE, "vu": _vu, "vagues": vagues, "gardes": _gardes.map(func(g: Dictionary) -> Array: return [g.type, g.poste]),
+		"maisons": maisons.map(func(b: Batiment) -> Variant: return b.sauve())}
+
+
+## Après les bâtiments, les objets et les structures. Un camp entamé redevient calme : on ne se réveille pas sous une sirène.
+func charge(d: Dictionary) -> void:
+	_vu = d.vu
+	vagues = d.vagues
+	_gardes.clear()
+	for g: Array in d.gardes:
+		_gardes.append({"type": g[0], "poste": g[1], "noeud": null})
+	if not d.libre:
+		return
+	etat = Etat.LIBRE
+	camps.peint(num, fiche.rayon + Camps.GRIS + 4.0)
+	_gouttes.multimesh.visible_instance_count = 0
+	_nuage.hide()
+	for b in batiments:
+		b.repeint()
+	for s: Variant in miradors:
+		if debout(s):
+			s.tombe = true
+			monde.structures.erase(s)
+			s.queue_free()
+	for o: Variant in _objets:
+		if is_instance_valid(o) and not o._parti and o.quoi in ["grillage", "agglo", "interdit"]:
+			o._parti = true
+			monde.objets.erase(o)
+			o.queue_free()
+	for k in _drapeaux.size():
+		_libere_drapeau(k)
+	_arc_en_ciel(false)
+	for k: int in 2 + num:
+		var b := _maison(k)
+		if k < d.maisons.size():
+			b.charge(d.maisons[k])
+		monde.voisinage.plante(b)
+	_guirlande(false)
+	revenus = true
+	installe_habitants(false)

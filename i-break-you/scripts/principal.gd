@@ -23,6 +23,7 @@ func _ready() -> void:
 		monde.commence(VillageChutt.NIVEAU))
 	interface.rejouer.connect(_rejoue)
 	interface.recommencer.connect(_recommencer)
+	interface.reprendre.connect(_reprends)
 	interface.mesurer.connect(_mesurer)
 	interface.branche(monde)
 	interface.montre_menu()
@@ -49,6 +50,18 @@ func _change_monde(m: Monde) -> void:
 	add_child(monde)
 	move_child(monde, 0)
 	interface.branche(monde)
+
+
+static func _monde_pour(partie: int) -> Monde:
+	return VillageChutt.new() if partie == -4 else (VilleGrise.new() if partie <= -35 else Monde.new())
+
+
+## Un monde neuf, où l'on remet la partie telle qu'elle était à la sauvegarde. C'est ce que coûte une panne, et aussi « Continuer ».
+func _reprends(d: Dictionary) -> void:
+	get_tree().paused = false
+	_change_monde(_monde_pour(d.partie))
+	monde.reprend(d)
+	interface.en_partie()
 
 
 func _visite(niveau: int) -> void:
@@ -95,6 +108,7 @@ func _notification(quoi: int) -> void:
 			return
 		if interface and monde and monde.en_jeu and not monde.heros.fige:
 			interface.pause()
+			interface.garde()
 
 
 func _exit_tree() -> void:

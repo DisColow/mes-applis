@@ -789,3 +789,49 @@ func arrete() -> void:
 	defi = null
 	for k in d.noeuds.size():
 		d.noeuds[k].visible = k == 0
+
+
+# --- Sauvegarde ------------------------------------------------------------------
+
+func sauve() -> Dictionary:
+	var morts := PackedInt32Array()
+	for k in arbres.size():
+		if not arbres[k].vivant:
+			morts.append(k)
+	var pris := PackedInt32Array()
+	for k in boulons.size():
+		if boulons[k].y < -50.0:
+			pris.append(k)
+	return {"sol": _sol if _sol != _h else null, "arbres": morts, "boulons": pris, "defis": defis.map(func(d: Defi) -> Array: return [d.fini, d.medaille])}
+
+
+func charge(d: Dictionary) -> void:
+	for k: int in d.arbres:
+		arbres[k].vivant = false
+		_lots[arbres[k].lot].multimesh.set_instance_transform(arbres[k].i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), arbres[k].p))
+	for k: int in d.boulons:
+		boulons[k].y = -99.0
+		_mm_boulons.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	boulons_pris = d.boulons.size()
+	for k in defis.size():
+		defis[k].fini = d.defis[k][0]
+		defis[k].medaille = d.defis[k][1]
+	if d.sol == null or d.sol.size() != _h.size():
+		return
+	_sol = d.sol
+	var lots := {}
+	for k in _h.size():
+		if _sol[k] != _h[k]:
+			var i := k % (N + 1)
+			var j := k / (N + 1)
+			for bi: int in [maxi(i - 1, 0) / (N / LOTS), mini(i, N - 1) / (N / LOTS)]:
+				for bj: int in [maxi(j - 1, 0) / (N / LOTS), mini(j, N - 1) / (N / LOTS)]:
+					lots[bj * LOTS + bi] = true
+	for b: int in lots:
+		var m: Array[ArrayMesh] = []
+		var c: Array[ConcavePolygonShape3D] = []
+		_maille_lot(b, m, c)
+		_noeuds[b].mesh = m[0]
+		_formes[b].shape = c[0]
+	for k in _nb_rubans():
+		_routes_a_refaire.append(k)
