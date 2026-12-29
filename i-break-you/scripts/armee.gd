@@ -266,7 +266,7 @@ func _physics_process(dt: float) -> void:
 	if defile:
 		temps += dt
 		for r in regiments:
-			r.pos.y += 4.2 * dt
+			r.pos.y += 4.2 * dt * Cinema.allure
 			_place(r, monde.get_viewport().get_camera_3d().global_position.distance_to(Vector3(r.pos.x, 0, r.pos.y)))
 		return
 	if finie or not monde.en_jeu:

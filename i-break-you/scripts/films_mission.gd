@@ -14,6 +14,7 @@ var _jetables: Array[Node] = []
 var _caches: Array[Node3D] = []
 var _colonne: MultiMesh
 var _pas_colonne := 0.0
+var _route_colonne := 0.0
 var _t := 0.0
 
 
@@ -65,6 +66,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	if _colonne:
 		_pas_colonne += dt
+		_route_colonne = minf(_route_colonne + dt * Cinema.allure, 6.2)  # Elle n'atteint jamais les spectateurs.
 		_avance_colonne()
 
 
@@ -90,6 +92,8 @@ func ouverture(c: Cinema) -> void:
 	for e in monde.ennemis:
 		if e.position.z > -70.0:
 			_cache(e)
+	if monde.reprises:  # Le point de reprise du départ serait juste derrière eux.
+		_cache(monde.reprises)
 	var etal := monde.magasins[0]
 	var chat := Chaton.cree(Chaton.Robe.CHOUQUETTE)
 	var caisse := Objet.cree("caisse")  # Elle prend le soleil à côté de l'étal.
@@ -105,11 +109,13 @@ func ouverture(c: Cinema) -> void:
 	var mamies := monde.habitants.filter(func(x: Habitant) -> bool: return x.position.z > -70.0)
 
 	# Avant : du soleil, des couleurs, un chaton.
-	c.dis("", "Au hameau, il n'y a ni télé, ni téléphone. Les nouvelles arrivent à pied.", 3.7)
+	c.dis("", "Au hameau, il n'y a ni télé, ni téléphone. Les nouvelles arrivent à pied.")
 	var museau := chat.position + Vector3.UP * 0.35
-	await c.plan(3.9, Cinema.glisse(museau + Vector3(2.0, 0.5, 1.5), museau, museau + Vector3(5.4, 1.4, 4.6), museau + Vector3(-0.6, 0.9, -1.6)), 48.0)
+	await c.lis(5.0, Cinema.glisse(museau + Vector3(2.0, 0.5, 1.5), museau, museau + Vector3(5.4, 1.4, 4.6), museau + Vector3(-0.6, 0.9, -1.6)), 48.0)
 	# Pendant : l'armée.
+	await c.noir()
 	await _armee(c)
+	await c.noir()
 	# Le hameau, vu par ceux qui le prennent.
 	await _invasion(c, baraques, mamies, chat, museau)
 	# Ibrek et Odile tombent dessus.
@@ -135,12 +141,16 @@ func _armee(c: Cinema) -> void:
 	a.monde = monde
 	a.defile = true
 	_jetable(a, monde)
+	var rang := a.regiments[0]
+	var debut := rang.pos.y
+	var chars: Array[Node3D] = []
 	for k in 6:  # Les chars ouvrent la marche.
 		var n := Node3D.new()
 		var x := 200.0 + (k - 2.5) * 27.0
 		n.position = _sol(x, -78.0)
 		n.rotation.y = PI
 		_jetable(n)
+		chars.append(n)
 		for quoi: String in ["CHAR", "CLE"]:
 			var m := MeshInstance3D.new()
 			m.mesh = Ennemi.maillage(quoi)
@@ -148,20 +158,36 @@ func _armee(c: Cinema) -> void:
 			if quoi == "CLE":
 				m.position = Vector3(0, 0.9, 1.96)
 				m.create_tween().set_loops().tween_property(m, "rotation:z", TAU, 1.4).as_relative()
-		n.create_tween().tween_property(n, "position:z", 12.0, 21.0).as_relative()
 	for p: Array in [[-58, 44, -140], [-18, 58, -205], [36, 42, -158], [84, 60, -215], [8, 70, -275]]:
 		_vaisseau(Vector3(200.0 + p[0], p[1], p[2]), Vector3(0, 0, 6.0))
-	c.dis("", "Celle-ci est arrivée au pas.", 2.4)
-	var pas := _bruit_de_pas(c)
+	c.dis("", "Celle-ci est arrivée au pas.")
+	var marche := [true]
+	var pas := _bruit_de_pas(c, marche)
 	pas.call()
 	# Au ras du sol, entre deux régiments.
 	var p0 := _sol(212.5, -84.0, 0.7)
-	await c.plan(2.7, Cinema.glisse(p0, p0 + Vector3(-7, 1.0, -12), p0 + Vector3(0.4, 0.5, 2.0), p0 + Vector3(-7, 1.4, -12)), 60.0)
+	var suivent := func() -> float:  # Tout avance du même pas, et la caméra avec.
+		var fait := rang.pos.y - debut
+		for n in chars:
+			n.position = _sol(n.position.x, -78.0 + fait)
+		return fait
+	var entre := Cinema.glisse(p0, p0 + Vector3(-7, 1.0, -12), p0 + Vector3(0.4, 0.5, 1.2), p0 + Vector3(-7, 1.4, -12))
+	await c.lis(4.0, func(u: float) -> Array:
+		var suit := Vector3(0, 0, suivent.call())
+		var r: Array = entre.call(u)
+		return [r[0] + suit, r[1] + suit], 60.0)
 	# Puis on monte, et il y en a encore.
-	var p1 := _sol(206, -66, 2.2)
-	var p2 := _sol(222, -52, 27)
-	c.titre("L'ARMÉE DE NORMA", "%s automates · zéro couleur · aucun remords" % Facture.euros(a.total).trim_suffix(" €"), 3.5)
-	await c.plan(4.8, Cinema.glisse(p1, p1 + Vector3(-2, 1, -30), p2, DEFILE + Vector3(0, 13, -62)), 58.0, 64.0)
+	var fait: float = suivent.call()
+	var p1 := _sol(206, -60 + fait, 2.4)
+	var p2 := _sol(222, -46 + fait, 27)
+	c.titre("L'ARMÉE DE NORMA", "%s automates · zéro couleur · aucun remords" % Facture.euros(a.total).trim_suffix(" €"))
+	var monte := Cinema.glisse(p1, p1 + Vector3(-2, 1, -30), p2, DEFILE + Vector3(0, 13, -62 + fait))
+	await c.lis(5.5, func(u: float) -> Array:
+		var suit := Vector3(0, 0, suivent.call() - fait)
+		var r: Array = monte.call(u)
+		return [r[0] + suit, r[1] + suit], 58.0, 64.0, 1.6)
+	await c.noir()
+	marche[0] = false
 	# Tout en haut, quelqu'un regarde. On n'en saura pas plus.
 	var v := _vaisseau(Vector3(200, 60, -120), Vector3(0, 0, 2.0))
 	v.rotation.y = PI
@@ -169,10 +195,12 @@ func _armee(c: Cinema) -> void:
 	v.add_child(ombre)
 	ombre.position = Vector3(0, -6.4, -7.7)
 	ombre.scale = Vector3.ONE * 0.74
-	c.dis("ombre", "« Prenez leurs couleurs. Laissez-leur le loyer. »", 3.2)
-	await c.plan(3.4, func(u: float) -> Array:
+	var approche := func(u: float) -> Array:
 		var o := ombre.global_position + Vector3.UP * 1.15
-		return [o + Vector3(4.4 - 0.9 * u, 0.0, -1.9), o + Vector3(0, 0.0, 0.8 - 0.3 * u)], 46.0)
+		return [o + Vector3(4.4 - 0.9 * u, 0.0, -1.9), o + Vector3(0, 0.0, 0.8 - 0.3 * u)]
+	await c.plan(1.2, func(u: float) -> Array: return approche.call(u * 0.2), 46.0)  # Un silence d'abord.
+	c.dis("ombre", "« Prenez leurs couleurs. Laissez-leur le loyer. »")
+	await c.lis(5.0, func(u: float) -> Array: return approche.call(0.2 + 0.8 * u), 46.0)
 	a.visible = false
 
 
@@ -198,13 +226,15 @@ func _ombre() -> Node3D:
 	return n
 
 
-func _bruit_de_pas(c: Cinema) -> Callable:
+## Il dure jusqu'à ce que `marche[0]` devienne faux.
+func _bruit_de_pas(c: Cinema, marche: Array) -> Callable:
 	return func() -> void:
-		for k in 24:
-			if not is_instance_valid(c) or c.passe:
+		for k in 400:
+			if not is_instance_valid(c) or c.passe or not marche[0]:
 				return
-			Jeu.son("boum", -13.0, 1.5 if k % 2 else 1.3)
-			c.secoue(0.16)
+			var loin := clampf(1.0 - k * 0.04, 0.25, 1.0)  # On s'y habitue.
+			Jeu.son("boum", -13.0 - 9.0 * (1.0 - loin), 1.5 if k % 2 else 1.3)
+			c.secoue(0.16 * loin)
 			await c.attends(0.46)
 
 
@@ -238,25 +268,34 @@ func _invasion(c: Cinema, baraques: Array[Batiment], mamies: Array, chat: Chaton
 	_vaisseau(Vector3(22, 36, -120), Vector3(-0.5, 0, 9.0))
 	_pose_colonne()
 	Jeu.son("alarme", -8.0, 0.7)
-	c.dis("norma", "« Habitants. Vos maisons sont à nous. Le loyer est dû depuis hier. »", 3.6)
-	var tranquille := func() -> void:
-		await c.attends(0.7)
+	c.dis("norma", "« Habitants. Vos maisons sont à nous. »")
+	var rue := Cinema.glisse(_sol(4.6, 1.0, 1.4), _sol(-1.5, -30, 6.5), _sol(3.4, -3.0, 1.9), _sol(-1.0, -30, 7.5))
+	await c.lis(4.0, func(u: float) -> Array: return rue.call(u * 0.6), 62.0)
+	if c.passe:
+		return
+	# On touche, et les baraques tombent : boum, boum, boum.
+	var pluie := func() -> void:
 		for k in range(1, baraques.size()):
 			if c.passe:
 				return
 			_tombe(baraques[k], c)
 			for m: Habitant in mamies:
 				m.culbuto.pousse(3.0)
-			await c.attends(0.65)
-	tranquille.call()
-	await c.plan(3.7, Cinema.glisse(_sol(4.6, 1.0, 1.4), _sol(-1.5, -30, 6.5), _sol(3.4, -3.0, 1.9), _sol(-1.0, -30, 7.5)), 62.0)
+			await c.attends(0.55)
+	pluie.call()
+	await c.plan(2.3, func(_u: float) -> Array: return rue.call(0.6), 62.0)
+	c.dis("norma", "« Le loyer est dû depuis hier. »")
+	await c.lis(3.0, func(u: float) -> Array: return rue.call(0.6 + 0.4 * u), 62.0)
+	if c.passe:
+		return
 	# La voiture rouge.
-	c.dis("norma", "« Véhicule rouge : interdit. »", 2.7)
 	var a := auto.position
+	var face := Cinema.glisse(a + Vector3(-7.0, 1.2, 5.4), a + Vector3(0, 0.9, 0), a + Vector3(-8.2, 1.7, 6.6), a + Vector3(0, 1.5, 0))
+	c.dis("norma", "« Véhicule rouge : interdit. »")
+	await c.lis(3.5, func(u: float) -> Array: return face.call(u * 0.5), 46.0)
+	if c.passe:
+		return
 	var ecrase := func() -> void:
-		await c.attends(0.9)
-		if c.passe:
-			return
 		_tombe(baraques[0], c, 0.45)
 		await c.attends(0.43)
 		if c.passe or not is_instance_valid(auto):
@@ -266,11 +305,12 @@ func _invasion(c: Cinema, baraques: Array[Batiment], mamies: Array, chat: Chaton
 		for k in 26:
 			var s := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
 			monde.destruction.debris(a + s * 2.6 + Vector3.UP * 0.5, Color(1.0, 0.25, 0.2) if k % 3 else Color(0.2, 0.2, 0.25), s * randf_range(4, 10) + Vector3.UP * randf_range(3, 9))
-		monde.destruction.texte(a + Vector3(-3.2, 3.6, 1.5), "CROUNCH !", Color(1, 0.75, 0.2), 1.3)
+		monde.destruction.texte(a + Vector3(-2.6, 2.6, 2.6), "CROUNCH !", Color(1, 0.75, 0.2), 1.3)
 	ecrase.call()
-	await c.plan(3.0, Cinema.glisse(a + Vector3(-7.0, 1.2, 5.4), a + Vector3(0, 0.9, 0), a + Vector3(-8.2, 1.7, 6.6), a + Vector3(0, 1.5, 0)), 46.0)
+	await c.plan(2.2, func(u: float) -> Array: return face.call(0.5 + 0.5 * u), 46.0)
+	if c.passe:
+		return
 	# Chouquette.
-	c.dis("norma", "« Chaton : trop doux. Confisqué. »", 3.4)
 	_vaisseau(chat.position + Vector3(0, 30, 0), Vector3(0, 0, 0.2))
 	var boite := Node3D.new()
 	var f := Formes.new()
@@ -292,9 +332,14 @@ func _invasion(c: Cinema, baraques: Array[Batiment], mamies: Array, chat: Chaton
 	boite.add_child(l)
 	_jetable(boite)
 	boite.position = chat.position + Vector3.UP * 7.0
+	var etal := Cinema.glisse(museau + Vector3(4.2, 0.5, 3.4), museau + Vector3(-0.4, 0.5, -0.6), museau + Vector3(5.0, 0.1, 4.2), museau + Vector3(-0.4, 2.0, -0.6))
+	c.dis("norma", "« Chaton : trop doux. Confisqué. »")
+	await c.lis(2.5, func(u: float) -> Array: return etal.call(u * 0.25), 48.0)
+	if c.passe:
+		return
+	chat.pose = Chaton.Pose.PANIQUE
 	var tw := boite.create_tween()
-	tw.tween_interval(0.5)
-	tw.tween_callback(func() -> void: chat.pose = Chaton.Pose.PANIQUE)
+	tw.tween_interval(0.35)  # Juste le temps de comprendre.
 	tw.tween_property(boite, "position:y", chat.position.y, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		Jeu.son("miaou", 0.0, 1.4)
@@ -305,12 +350,12 @@ func _invasion(c: Cinema, baraques: Array[Batiment], mamies: Array, chat: Chaton
 	tw.parallel().tween_property(chat, "position:y", 11.0, 1.5).as_relative().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_callback(func() -> void:
 		if is_instance_valid(c):
-			c.dis("josette", "CHOUQUETTE !", 1.6)).set_delay(0.35)
+			c.dis("josette", "CHOUQUETTE !")).set_delay(0.35)
 	for m: Habitant in mamies:
 		if m.marchande:
 			tw.parallel().tween_callback(func() -> void:
 				m.culbuto.pousse(5.0)).set_delay(0.4)
-	await c.plan(3.5, Cinema.glisse(museau + Vector3(4.2, 0.5, 3.4), museau + Vector3(-0.4, 0.5, -0.6), museau + Vector3(5.0, 0.1, 4.2), museau + Vector3(-0.4, 2.0, -0.6)), 48.0)
+	await c.lis(3.2, func(u: float) -> Array: return etal.call(0.25 + 0.75 * u), 48.0, 0.0, 3.0)
 
 
 ## Les deux témoins : de dos devant le désastre, puis la tête d'Ibrek.
@@ -319,15 +364,16 @@ func _temoins(c: Cinema) -> void:
 		return
 	var h := monde.heros
 	_vaisseau(Vector3(9, 27, -62), Vector3(0, 0, 3.0))
-	c.dis("odile", "Toute une armée, et le village d'à côté n'en saura rien.", 3.2)
-	await c.plan(3.4, Cinema.glisse(_sol(-0.2, 15.4, 2.0), _sol(0.2, 0, 1.9), _sol(-0.4, 14.2, 1.8), _sol(0.2, 0, 2.3)), 56.0)
+	_route_colonne = 2.0
+	c.dis("odile", "Toute une armée, et le village d'à côté n'en saura rien.")
+	await c.lis(4.5, Cinema.glisse(_sol(-0.2, 15.4, 2.0), _sol(0.2, 0, 1.9), _sol(-0.4, 14.2, 1.8), _sol(0.2, 0, 2.3)), 56.0)
 	if _colonne:
 		_colonne.visible_instance_count = 0
-	c.dis("ibrek", "Moi, je sais. Et moi pas content.", 2.8)
+	c.dis("ibrek", "Moi, je sais. Et moi pas content.")
 	Jeu.son("pret", -4.0, 0.7)
 	h.automate.humeur = -1.0
 	var tete := h.position + Vector3.UP * 1.75
-	await c.plan(2.9, Cinema.glisse(tete + Vector3(0.9, -0.2, -2.9), tete + Vector3(-0.2, -0.1, 0), tete + Vector3(0.45, -0.1, -1.9), tete), 44.0)
+	await c.lis(3.6, Cinema.glisse(tete + Vector3(0.9, -0.2, -2.9), tete + Vector3(-0.2, -0.1, 0), tete + Vector3(0.45, -0.1, -1.9), tete), 44.0)
 	h.automate.humeur = 0.0
 
 
@@ -344,6 +390,7 @@ func _pose_colonne() -> void:
 	n.multimesh = _colonne
 	n.custom_aabb = AABB(Vector3(-8, -5, -90), Vector3(16, 20, 110))
 	_pas_colonne = 0.0
+	_route_colonne = 0.0
 	_avance_colonne()
 	_jetable(n)
 
@@ -351,7 +398,7 @@ func _pose_colonne() -> void:
 func _avance_colonne() -> void:
 	for k in _colonne.instance_count:
 		var x := (k % 4 - 1.5) * 1.25
-		var z := -52.0 + (k / 4) * 1.7 + _pas_colonne * 2.6
+		var z := -52.0 + (k / 4) * 1.7 + _route_colonne * 2.6
 		var pas := _pas_colonne * 9.0 + (k % 4) * 0.25
 		var b := Basis(Vector3.UP, PI) * Basis(Vector3.BACK, sin(pas) * 0.13)
 		_colonne.set_instance_transform(k, Transform3D(b, _sol(x, z, absf(sin(pas)) * 0.24)))

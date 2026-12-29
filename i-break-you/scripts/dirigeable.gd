@@ -75,7 +75,7 @@ func trappe() -> Vector3:
 
 func _process(dt: float) -> void:
 	_t += dt
-	position += vitesse * dt
+	position += vitesse * dt * Cinema.allure
 	rotation.z = 0.035 * sin(_t * 0.8)
 	for h in _helices:
 		h.rotation.z += dt * 15.0
