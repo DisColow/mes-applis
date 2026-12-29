@@ -72,6 +72,7 @@ extends Node
 ##   film-figurines  enregistre leur marche image par image, dans un dossier donné en plus ;
 
 ##   passages  essaie de contourner chaque passage fermé, puis les ouvre ; captures-passages refait leurs images ;
+##   barrages  essaie de contourner les trois grands barrages, gagne chaque équipement, ouvre et passe ; captures-barrages refait leurs images ;
 ##   quetes    vérifie les petites quêtes, le carnet, la flèche et les récompenses ; captures-quetes refait leurs images ;
 ##   camps     vérifie les camps de NORMA : gardes, sirène, renforts, libération, habitants ; captures-camps refait leurs images ;
 ##   camp-partie  un robot du niveau conseillé attaque chaque camp, gardes et sirène compris ;
@@ -100,8 +101,13 @@ func _ready() -> void:
 	Jeu.set_process(false)
 	Competences.automatique = not mode in ["arbre", "captures-arbre", "captures-butin"]
 	Jeu.scenes_vues["arrivee"] = true  # Les parties d'essai commencent sans dialogue.
+	Barrages.leves = not mode in ["barrages", "captures-barrages", "mission", "captures-mission", "captures-films"]
+	if Barrages.leves:
+		monde().barrages.ouvre_tout()
 	await images(5)
 	match mode:
+		"barrages": await barrages()
+		"captures-barrages": await captures_barrages()
 		"logique": await logique()
 		"camps": await camps()
 		"camp-partie": await camp_partie()
@@ -4275,6 +4281,13 @@ func parcours() -> void:
 		var bat := m.machine.active
 		if not bat and m.cible == m.machine:
 			cible = m.machine.position
+		for bord: Vector2 in [Vector2(-150, -163), Vector2(-247, -262)]:  # Par le tunnel, puis par l'escalier.
+			var nord := cible.z < h.position.z
+			var de := bord.x if nord else bord.y
+			var a := bord.y if nord else bord.x
+			if signf(h.position.z - a) != signf(cible.z - a) and absf(h.position.z - a) < 40.0:
+				cible = Vector3(0, 0, a) if absf(h.position.x) < 3.0 else Vector3(0, 0, de)
+				break
 		var v := cible - h.position
 		v.y = 0
 		m.camera.lacet = 0.0
@@ -6651,6 +6664,224 @@ func _dedans(k: int) -> Vector3:
 	return monde().passages.lieux[k].noeud.to_local(monde().heros.position)
 
 
+func _pres_barrage(k: int, loin := 3.2, cote := 0.0) -> void:
+	var m := monde()
+	var n: Node3D = m.barrages.lieux[k].noeud
+	var p := n.to_global(Vector3(cote, 0, loin))
+	m.heros.position = Vector3(p.x, m.hauteur(p.x, p.z) + 0.2, p.z)
+	m.heros.velocity = Vector3.ZERO
+	m.heros.vie = 100.0
+	m.heros.sieste = 0.0
+	m.heros.tourne_vers(-n.basis.z)
+	m.camera.lacet = Barrages.LIEUX[k].cap
+
+
+## Combien il a dépassé le mur (négatif : il est encore devant).
+func _passe_barrage(k: int) -> float:
+	return -monde().barrages.lieux[k].noeud.to_local(monde().heros.position).z
+
+
+func barrages() -> void:
+	Jeu.cles.clear()
+	_calme()
+	var m := monde()
+	var h := m.heros
+	var g := m.barrages
+	m.commence(1)
+	m.temps = 10.0
+	await images(40)
+	verifie(g.lieux.size() == 3 and g.ouverts() == 0, "trois grands barrages, fermés")
+	verifie(m.passages.lieux.size() == 5, "les petits passages sont toujours là")
+	m.niveau = 59  # Même au sommet de sa force.
+	h.change_niveau(59)
+	for k: int in [0, 1, 2]:
+		if k == 2:
+			g._enleve(1)  # Pour arriver jusqu'au dernier.
+		var nom: String = Barrages.LIEUX[k].nom
+		var n: Node3D = g.lieux[k].noeud
+		var derriere := n.to_global(Vector3(0, 0, -20))
+		verifie(m.jouable(derriere).distance_to(derriere) > 15.0, "%s : la suite est hors de la carte" % nom)
+		_pres_barrage(k)
+		for essai in 4:
+			await coup(30 if essai % 2 else 0)
+			await images(50)
+		m.explosions.explose(n.to_global(Vector3(0, 1, 1)))
+		m.frappe_zone(n.to_global(Vector3(0, 2, 0)), 30.0, 9999.0, Vector3.UP)
+		verifie(not g.lieux[k].ouvert and not g.lieux[k].part, "%s : la Force n'y fait rien" % nom)
+		for cote: float in [0.0, -14.0, 14.0, -40.0]:
+			if k == 0 and cote < -30.0:
+				continue
+			_pres_barrage(k, 4.0, cote)
+			var loin := -99.0
+			await _pousse_jusque(-n.basis.z, func() -> bool:
+				loin = maxf(loin, _passe_barrage(k))
+				h.veut_sauter = Engine.get_physics_frames() % 20 == 0
+				return false, 150)
+			verifie(loin < 0.0, "%s : ni en sautant, à %d m du milieu (%.1f)" % [nom, cote, loin])
+		_pres_barrage(k, 14.0)
+		h.monte_descend()
+		h.planche.veut_gaz = true
+		await images(110)
+		h.planche.veut_gaz = false
+		verifie(_passe_barrage(k) < 0.0, "%s : ni en planche (%.1f)" % [nom, _passe_barrage(k)])
+		if h.planche.active:
+			h.monte_descend()
+		h.position = derriere + Vector3.UP * 60.0
+		await images(200)
+		verifie(_passe_barrage(k) < 0.5, "%s : ni en tombant du ciel (%.1f)" % [nom, _passe_barrage(k)])
+	verifie(not m.batiments.any(func(b: Batiment) -> bool: return b.position.z < -262.0 and b.restants < b.total), "rien d'abîmé derrière le dernier")
+	# La plaine ouverte ne permet pas de contourner le tunnel.
+	principal._recommencer(false)
+	await images(30)
+	m = monde()
+	h = m.heros
+	g = m.barrages
+	_vire_ennemis()
+	m._renfort = INF
+	m.commence(1)
+	m.temps = 10.0
+	g._enleve(0)
+	h.position = Vector3(70, m.hauteur(70, -200) + 0.2, -200)
+	await _pousse_jusque(Vector3.LEFT, func() -> bool: return false, 200)
+	verifie(h.position.x > Monde.BORD_X, "la ville ne se prend pas par la plaine (%.1f)" % h.position.x)
+	principal._recommencer(false)
+	await images(30)
+	m = monde()
+	h = m.heros
+	g = m.barrages
+	_vire_ennemis()
+	m._renfort = INF
+	m.commence(1)
+	m.temps = 10.0
+	# L'histoire, dans l'ordre.
+	verifie(not g.peut(0) and not g.peut(1) and not g.peut(2), "les mains vides")
+	verifie(m.quetes.chemin(Vector3(200, 0, -100)).distance_to(g.entree(0)) < 0.1, "la flèche de la plaine mène au pont")
+	for b: Batiment in g.agences_debout():
+		verifie(not g.peut(0), "pas de tampon tant qu'une agence tient")
+		b.frappe(b.position + Vector3.UP * 2.0, 20.0, 9999.0, Vector3.UP)
+		await images(90)
+	await images(130)
+	verifie(g.peut(0) and is_instance_valid(g.lieux[0].breloque), "les agences rasées donnent le tampon, qu'il porte à la ceinture")
+	await _passe_le_barrage(0)
+	m.niveau = 12
+	h.change_niveau(12)
+	m._sur_machine_vaincue()
+	m.machine.deja_vaincue()
+	m._maj_objectif()
+	verifie(g.peut(1) and not g.peut(2), "le Tamanorme donne la griffe")
+	m._antennes[0].detruit = true
+	m._maj_objectif()
+	verifie(m.cible == g.lieux[1].noeud and m._objectif.begins_with("Ouvre la route"), "l'objectif montre le tunnel : " + m._objectif)
+	await _passe_le_barrage(1)
+	m._maj_objectif()
+	verifie(m.cible == m._antennes[1], "puis l'antenne de la ville")
+	m._antennes[1].detruit = true
+	m._maj_objectif()
+	verifie(m._objectif.begins_with(Barrages.LIEUX[2].source), "sans la voix, il faut aller à Chutt : " + m._objectif)
+	# La partie gardée se souvient de tout.
+	var d: Dictionary = bytes_to_var(var_to_bytes(m.sauve()))
+	principal._recommencer(false)
+	await images(30)
+	m = monde()
+	h = m.heros
+	g = m.barrages
+	m.reprend(d)
+	_vire_ennemis()
+	m._renfort = INF
+	await images(20)
+	verifie(g.ouverts() == 2 and g.peut(1) and not g.peut(2), "reprise : deux barrages ouverts, et l'équipement avec")
+	d.erase("barrages")
+	d.niveau = 25
+	principal._recommencer(false)
+	await images(30)
+	monde().reprend(d)
+	verifie(monde().barrages.ouverts() == 2, "une partie d'avant les barrages n'est pas enfermée")
+	Jeu.cles[VillageChutt.CLE] = true
+	monde().temps = 10.0
+	await images(60)
+	verifie(monde().barrages.peut(2), "Chutt sauvé donne la voix")
+	_vire_ennemis()
+	monde()._renfort = INF
+	await _passe_le_barrage(2)
+	verifie(monde().jouable(Vector3(0, 0, -300)).z < -299.0, "toute la carte est ouverte")
+	principal.interface.pause()
+	principal.interface._popup_passages()
+	await images(20)
+	verifie(get_viewport().get_visible_rect().encloses(principal.interface._popup.get_child(0).get_child(0).get_global_rect()), "la liste tient dans l'écran")
+	principal.interface._reprend()
+	for p: Array in [[1, 0], [12, 1], [23, 2], [34, 3], [Puissance.MAX, 3]]:
+		principal._recommencer(false)
+		await images(20)
+		monde().commence(p[0])
+		var n: int = monde().barrages.lieux.filter(func(l: Dictionary) -> bool: return l.outil).size()
+		verifie(n == p[1], "départ au niveau %d : %d équipement(s)" % [p[0], n])
+	Jeu.cles.clear()
+	Jeu.enregistre()
+
+
+## Un vrai coup, l'équipement fait son numéro, et il traverse à pied.
+func _passe_le_barrage(k: int) -> void:
+	var m := monde()
+	var h := m.heros
+	var g := m.barrages
+	_pres_barrage(k, 2.6)
+	h.fige = false
+	await images(20)
+	await coup()
+	await images(170)
+	verifie(g.lieux[k].ouvert, "%s : un coup l'ouvre" % Barrages.LIEUX[k].nom)
+	await _pousse_jusque(-g.lieux[k].noeud.basis.z, func() -> bool: return _passe_barrage(k) > 16.0, 500)
+	verifie(_passe_barrage(k) > 16.0, "et il passe à pied (%.1f, hauteur %.1f)" % [_passe_barrage(k), h.position.y])
+
+
+func captures_barrages() -> void:
+	RenderingServer.render_loop_enabled = false  # Rapide, mais il faut garder --fixed-fps 60.
+	await images(60)
+	Jeu.cles.clear()
+	_calme()
+	var m := monde()
+	var h := m.heros
+	var g := m.barrages
+	m.commence(1)
+	m.temps = 10.0
+	principal.interface._menu.visible = false
+	principal.interface._hud.visible = true
+	for k: int in [0, 1, 2]:
+		for sur_soi in 2:
+			if sur_soi:
+				g.gagne(k)
+				_pres_barrage(k, 5.0, 1.5)
+				await images(75)
+				await photo("barrage-gagne-%d" % (k + 1))
+				await images(200)
+			_pres_barrage(k, [9.0, 6.0, 6.0][k], [0.0, 2.5, 2.5][k])
+			m.camera.tangage = -0.02
+			await images(170)
+			await photo("barrage-%d%s" % [k + 1, "-pret" if sur_soi else ""])
+		_pres_barrage(k, 5.0, 1.5)
+		await images(40)
+		g.ouvre(k)
+		for j in 5:
+			await images(16)
+			await photo("barrage-ouvre-%d-%d" % [k + 1, j])
+		await images(150)
+		_pres_barrage(k, 5.0)
+		await images(100)
+		await photo("barrage-ouvert-%d" % (k + 1))
+	m.camera.set_process(false)
+	for p: Array in [["pont", Vector3(38, 16, -14), Vector3(60, 0, -42)], ["tunnel", Vector3(-16, 15, -126), Vector3(2, 6, -158)], ["escalier", Vector3(-19, 13, -236), Vector3(0, 6, -262)]]:
+		m.camera.position = p[1]
+		m.camera.look_at(p[2])
+		await images(10)
+		await photo("barrage-vue-" + p[0])
+	RenderingServer.render_loop_enabled = true
+	principal.interface.pause()
+	principal.interface._popup_passages()
+	await images(40)
+	await photo("passages-liste")
+	Jeu.cles.clear()
+
+
 func passages() -> void:
 	Jeu.cles.clear()
 	_calme()
@@ -6953,7 +7184,7 @@ func quetes() -> void:
 	var qs := m.quetes
 	m.machine.set_physics_process(false)
 	await images(30)
-	verifie(qs.liste.size() == 7 + Passages.LIEUX.size(), "%d petites quêtes au catalogue" % qs.liste.size())
+	verifie(qs.liste.size() == 8 + Passages.LIEUX.size(), "%d petites quêtes au catalogue" % qs.liste.size())
 	verifie(qs.suivie == null and qs.en_vue() == null, "au départ, la grande quête est suivie")
 	var caisses := qs.trouve("caisses")
 	verifie(caisses.etat == Quete.Etat.PROPOSEE and qs._signes[caisses].visible, "Paulette attend, avec son point d'exclamation")
@@ -7075,7 +7306,7 @@ func quetes() -> void:
 	await images(20)
 	verifie(qs.suivie == livreur and not get_tree().paused, "on choisit la quête suivie")
 	var e := m.grande_quete()
-	verifie(e.etapes.size() == 5 and not e.etapes[0][1], "la grande quête a ses cinq étapes")
+	verifie(e.etapes.size() == 7 and not e.etapes[0][1], "la grande quête a ses sept étapes")
 	# Les modes à part n'ont que la leur.
 	ui._quitte()
 	await images(120)

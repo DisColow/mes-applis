@@ -4,6 +4,14 @@
 - **Odile te dit qui elle cherche** : pépé, son grand-père, enlevé par NORMA. La route mène au hameau de mamie Josette.
 - **La planche volante se mérite** : dans l'histoire, elle arrive après le premier village. En jeu libre, rien ne change.
 
+**Trois grands barrages ferment la suite de l'histoire.** Un pont muré de paperasse, un tunnel derrière un rideau de fer, un escalier derrière une vitre blindée. Aucune force ne les casse : il faut l'équipement gagné en avançant.
+
+- **Le tampon géant**, dans les agences de NORMA au village, ouvre le pont de la Grande Plaine.
+- **La griffe du Tamanorme** ouvre le tunnel de la ville.
+- **La voix de Philomène**, gagnée en sauvant Chutt, ouvre le grand escalier du siège, maintenant perché en hauteur.
+
+Un panneau montre l'objet qui manque, et l'équipement gagné pend à la ceinture d'Ibrek. Les petits passages liés à la Force sont toujours là.
+
 **Ressort à plat !** Fini la sieste et le lit de camp. Quand Ibrek n'a plus de vie, il ralentit, se fige et tombe en pièces. Une **borne de remontage** rassemble les morceaux et lui tourne sa clé.
 
 **Mourir coûte quelque chose** : le monde revient à la dernière sauvegarde. Elles sont **automatiques**, toutes les deux minutes et à chaque étape (objectif de mission, borne, camp, quête, passage).

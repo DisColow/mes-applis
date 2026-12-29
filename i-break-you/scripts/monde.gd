@@ -50,6 +50,7 @@ var pieces := 0
 var magasins: Array[Magasin] = []
 var livraisons := Livraisons.new()
 var passages := Passages.new()
+var barrages := Barrages.new()
 var quetes := Quetes.new()
 var camps := Camps.new()
 var _magasin_dit := false
@@ -283,9 +284,10 @@ func jouable(p: Vector3) -> Vector3:
 	var mieux := p
 	var loin := INF
 	var ouvertes := passages.zones()
-	ouvertes.append_array([Rect2(-BORD_X, FOND_Z, 2 * BORD_X, DEBUT_Z - FOND_Z),
-			Rect2(BORD_X, Plaine.Z1 + 12.0, Plaine.X1 - 12.0 - BORD_X, Plaine.Z0 - Plaine.Z1 - 24.0),
+	ouvertes.append_array([Rect2(-BORD_X, barrages.nord(), BORD_X + barrages.est(), DEBUT_Z - barrages.nord()),
 			Rect2(Montagne.X0 + 0.7, Montagne.Z1 + 1.6, -BORD_X - Montagne.X0 - 0.7, Montagne.Z0 - Montagne.Z1 - 3.2)])
+	if barrages.plaine_ouverte():
+		ouvertes.append(Rect2(BORD_X, Plaine.Z1 + 12.0, Plaine.X1 - 12.0 - BORD_X, Plaine.Z0 - Plaine.Z1 - 24.0))
 	for r in ouvertes:
 		var q := Vector3(clampf(p.x, r.position.x, r.end.x), p.y, clampf(p.z, r.position.y, r.end.y))
 		if q.distance_to(p) < loin:
@@ -332,7 +334,7 @@ func peint(_b: Batiment, _pos: Vector3) -> void:
 
 ## Ce qui s'affiche au-dessus de la cible quand ce n'est ni un bâtiment ni la machine.
 func hauteur_cible() -> float:
-	return machine.hauteur() + 0.6
+	return machine.hauteur() + 0.6 if cible == machine else 7.0
 
 
 ## Ramène une position dans le monde : la carte du départ, plus la plaine à l'est.
@@ -346,14 +348,15 @@ func borne(avant: Vector3, p: Vector3) -> Vector3:
 	if avant.x < -BORD_X - 1.0:  # Il longe le bord du vallon.
 		p.z = clampf(p.z, Montagne.Z1 + 1.51, Montagne.Z0 - 1.51)
 		return p
-	p.x = clampf(p.x, -BORD_X, Plaine.X1 - 12.0)
+	p.x = clampf(p.x, -BORD_X, Plaine.X1 - 12.0 if barrages.plaine_ouverte() else barrages.est())
+	var fond := barrages.nord()
 	if p.x > BORD_X:
 		p.z = clampf(p.z, Plaine.Z1 + 12.0, Plaine.Z0 - 12.0)
-	elif p.z != clampf(p.z, FOND_Z, DEBUT_Z):
+	elif p.z != clampf(p.z, fond, DEBUT_Z):
 		if avant.x > BORD_X:  # Il revient de la plaine par la crête : la crête s'arrête là.
 			p.x = BORD_X + 0.01
 		else:
-			p.z = clampf(p.z, FOND_Z, DEBUT_Z)
+			p.z = clampf(p.z, fond, DEBUT_Z)
 	return p
 
 
@@ -402,7 +405,7 @@ func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) ->
 	destruction.plaques(pos, rayon, dir)
 	destruction.retire_gravats(pos, rayon)
 	for b in batiments:
-		if b.restants > 0 and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, b.position.y + 1.0, pos.z)):
+		if b.restants > 0 and not barrages.abrite(b.position) and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, b.position.y + 1.0, pos.z)):
 			b.mine(func(x: float, z: float) -> bool: return (sol.trou(x, z) if x < Plaine.X0 else plaine.trou(x, z)) > 0.8)
 	for o: Objet in objets.duplicate():
 		if not o._parti and (sol.trou(o.position.x, o.position.z) > 0.6 if o.position.x < Plaine.X0 else plaine.trou(o.position.x, o.position.z) > 0.6):
@@ -459,13 +462,13 @@ func _construit() -> void:
 		_batiment(s * (32.0 if loin else 14.0), -80.0 - (k / 4) * 38.0 - (6.0 if loin else 0.0), 5, 6, 3 + k % 2, Batiment.Mat.BRIQUE, briques[k % 3], toits[(k + 1) % 3], true)
 	for b in batiments:
 		b.camp = Casse.Camp.VILLAGE  # Tout ce qui suit est à NORMA.
-	_batiment(0, -141, 3, 3, 9, Batiment.Mat.BRIQUE, Color(0.85, 0.5, 0.42), Color.WHITE, false, 4, "l'antenne du village")
+	_batiment(0, -136, 3, 3, 9, Batiment.Mat.BRIQUE, Color(0.85, 0.5, 0.42), Color.WHITE, false, 4, "l'antenne du village")
 	# Ville en béton.
 	for k in 12:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var loin := (k / 2) % 2 == 1
 		_batiment(s * (37.0 if loin else 16.0), -167.0 - (k / 4) * 23.0, 5 + k % 2, 5, 6 + (k * 5) % 7, Batiment.Mat.BETON, GRIS[k % 4], Color(0.9, 0.3, 0.3), false)
-	_batiment(0, -240, 5, 5, 12, Batiment.Mat.BETON, Color(0.86, 0.66, 0.8), Color.WHITE, false, 4, "l'antenne de la ville")
+	_batiment(0, -234.5, 5, 5, 12, Batiment.Mat.BETON, Color(0.86, 0.66, 0.8), Color.WHITE, false, 4, "l'antenne de la ville")
 	# Siège de NORMA en acier.
 	_batiment(0, -286, 7, 7, 16, Batiment.Mat.ACIER, Color(0.5, 0.54, 0.82), Color(0.88, 0.2, 0.2), false, 6, "le siège de NORMA")
 	for k in 4:
@@ -476,25 +479,31 @@ func _construit() -> void:
 		var z := 8.0 - k * 3.3
 		var x := s * _rng.randf_range(42 if z < -66 else 22, 55)
 		var rot := _rng.randf() * TAU
-		if absf(z - Plaine.PASSAGE) > 7.0 and not Passages.devant(x, z):  # Rien sur la route de la plaine, ni sur le chemin du mont Bobo.
+		if absf(z - Plaine.PASSAGE) > 7.0 and not Passages.devant(x, z) and not Barrages.reserve(x, z):  # Rien sur la route de la plaine, ni sur le chemin du mont Bobo.
 			_objet("sapin" if k % 3 else "arbre", x, z, rot)
 	for k in 16:
 		var s := -1.0 if k % 2 == 0 else 1.0
-		_objet("lampadaire", s * 5.2, -72.0 - k * 12.0, PI / 2 * s)
+		if not Barrages.reserve(s * 5.2, -72.0 - k * 12.0):
+			_objet("lampadaire", s * 5.2, -72.0 - k * 12.0, PI / 2 * s)
 	for k in 16:
 		var s := -1.0 if k % 2 == 0 else 1.0
-		_objet(["citadine", "tacot", "citadine"][k % 3] if k < 6 else ["fourgon", "citadine", "citadine"][k % 3], s * _rng.randf_range(2.2, 7.5), -84.0 - k * 11.5, _rng.randf_range(-0.3, 0.3))
+		var x := s * _rng.randf_range(2.2, 7.5)
+		var rot := _rng.randf_range(-0.3, 0.3)
+		if not Barrages.reserve(x, -84.0 - k * 11.5):
+			_objet(["citadine", "tacot", "citadine"][k % 3] if k < 6 else ["fourgon", "citadine", "citadine"][k % 3], x, -84.0 - k * 11.5, rot)
 	# De quoi se cacher, en travers de la rue : chaque combat a au moins deux abris à portée.
 	for k in 19:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var x := s * _rng.randf_range(2.5, 7.0)
 		var z := -99.0 - k * 9.6
-		if absf(z + 141.0) > 6.0 and z > -276.0:  # Pas dans l'antenne du village.
-			_objet(["barriere", "sacs", "benne"][k % 3], x, z, _rng.randf_range(-0.3, 0.3))
+		if absf(z + 136.0) > 6.0 and absf(z + 234.5) > 7.0 and z > -276.0:  # Pas dans l'antenne du village.
+			var rot := _rng.randf_range(-0.3, 0.3)
+			if not Barrages.reserve(x, z):
+				_objet(["barriere", "sacs", "benne"][k % 3], x, z, rot)
 	_objet("interdit", 5.0, -1.0, -0.3).ecris("NORMA\nIci, on ne casse rien. Merci.")
 	_objet("agglo", -6.2, -68.0, 0.3).ecris("0 dégât depuis 412 jours", "VILLAGE")
-	_objet("agglo", 6.6, -152.5, -0.3).ecris("Masses interdites", "VILLE")
-	_objet("danger", -7.0, -254.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
+	_objet("agglo", 8.4, -148.0, -0.3).ecris("Masses interdites", "VILLE")
+	_objet("danger", -11.5, -245.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
 	_objet("agglo", 8.2, 1.6, -0.5).ecris("Bientôt partout", "NORMA")
 	_objet("agglo", -8.4, -95.0, 0.4).ecris("Ici, on range les gens", "NORMA")
 	_pose_explosifs()
@@ -522,9 +531,11 @@ func _construit() -> void:
 	add_child(livraisons)
 	passages.monde = self
 	add_child(passages)
+	barrages.monde = self
+	add_child(barrages)
 	_installe_habitants()
 	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 3],
-			[8, -160, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
+			[8, -165, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
 			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
 		ajoute_ennemi(Vector3(p[0], 0.1, p[1]), p[2])
 
@@ -716,6 +727,10 @@ func commence(niveau_depart := 1) -> void:
 	en_jeu = true
 	camera.debut()
 	reprises.depart(heros.position)
+	if niveau_depart == Puissance.MAX or rencontre or Barrages.leves or heros.position.x > BORD_X:
+		barrages.ouvre_tout()
+	else:
+		barrages.equipe_pour(niveau_depart)
 	if niveau_depart > 1:
 		xp = Puissance.seuil(niveau_depart)
 		niveau = niveau_depart
@@ -807,6 +822,7 @@ func trouve(o: int) -> void:
 func _sur_machine_vaincue() -> void:
 	voisinage.calme(Voisinage.CALME_MACHINE)
 	Passages.gagne(Passages.Cle.GRIFFE, self)
+	barrages.gagne(Barrages.B.TUNNEL, machine.global_position + Vector3.UP * 2.0)
 	trouve(Carrure.Objets.CUVE)
 	butin.lache(Butin.Q.PIECE, machine.position, 40)
 	butin.lache(Butin.Q.BURGER, machine.position, 3)
@@ -821,7 +837,8 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 	var avant := fautif
 	fautif = fautif and vient_du_heros
 	for b in batiments:
-		n += b.frappe(centre, rayon, degats, impulsion)
+		if not barrages.abrite(b.position):
+			n += b.frappe(centre, rayon, degats, impulsion)
 	fautif = avant
 	if n > 0:
 		destruction.poussiere(centre, minf(rayon, 4.0) * 0.7, Color(0.88, 0.82, 0.72))
@@ -848,7 +865,7 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 			n += m.frappe(centre, rayon)
 		n += machine.encaisse(centre, rayon, degats, impulsion)
 		n += plaine.frappe(centre, rayon, impulsion)
-		n += passages.frappe(centre, rayon)
+		n += passages.frappe(centre, rayon) + barrages.frappe(centre, rayon)
 		if armee:
 			n += armee.frappe(centre, rayon, impulsion)
 	for s: Structure in structures.duplicate():
@@ -862,7 +879,8 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degats: float, force: int, couches: int, impulsion: Vector3) -> int:
 	var n := 0
 	for b in batiments:
-		n += b.fauche(centre, a, portee, demi_angle, degats * 1.3, force, couches, impulsion)
+		if not barrages.abrite(b.position):
+			n += b.fauche(centre, a, portee, demi_angle, degats * 1.3, force, couches, impulsion)
 	if n > 0:
 		destruction.poussiere(centre + a * portee * 0.5, minf(portee * 0.5, 4.0), Color(0.88, 0.82, 0.72))
 		Jeu.son("casse", -2.0, 0.8)
@@ -885,7 +903,7 @@ func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, 
 		n += m.frappe(c, r)
 	n += machine.encaisse(c, r, degats * 0.8, impulsion)
 	n += plaine.frappe(c, r, impulsion)
-	n += passages.frappe(c, r)
+	n += passages.frappe(c, r) + barrages.frappe(c, r)
 	if armee:
 		n += armee.frappe(c, r, impulsion)
 	for s: Structure in structures.duplicate():
@@ -944,6 +962,8 @@ func batiment_detruit(b: Batiment) -> void:
 		sauvegarde.demande()
 		message.emit("%s est tombé%s !" % [b.nom[0].to_upper() + b.nom.substr(1), "" if b.nom.begins_with("le ") else "e"])
 		secousse(heros.position, 1.0)
+	if b.nom == "l'agence de NORMA":
+		barrages.agence_tombee(b)
 	_maj_objectif()
 
 
@@ -991,6 +1011,14 @@ func _maj_objectif() -> void:
 			t = "Démolis %s" % cible.nom
 		if cible == _antennes[2] and niveau < NIVEAU_SIEGE:
 			t += " (reviens plus costaud : niveau %d)" % NIVEAU_SIEGE
+		var k := barrages.devant(cible.global_position)
+		if k >= 0:  # D'abord, il faut passer.
+			cible = barrages.lieux[k].noeud
+			t = "Ouvre la route : %s" % String(Barrages.LIEUX[k].mur).to_lower()
+			if not barrages.peut(k):
+				t = String(Barrages.LIEUX[k].source) + (", depuis le menu" if k == Barrages.B.ESCALIER else "")
+				if k == Barrages.B.TUNNEL and not machine.vaincue:
+					cible = machine
 	if t != _objectif:
 		_objectif = t
 		objectif_change.emit(t)
@@ -1065,7 +1093,10 @@ func _envoie_renfort() -> void:
 	for k in mini(2, but - proches):
 		var a := randf() * TAU
 		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(11, 18)
-		p.x = clampf(p.x, -BORD_X + 4, BORD_X - 4)
+		p.x = clampf(p.x, -BORD_X + 4, barrages.est() - 4)
+		p.z = maxf(p.z, barrages.nord() + 2.0)
+		if p.z < Barrages.ROC_Z0 + 1.0 and p.z > Barrages.ROC_Z1 - 1.0:  # Pas sur les rochers.
+			p.z = Barrages.ROC_Z0 + 3.0
 		p.y = 26.0
 		var t := 0
 		if Puissance.cran(niveau) >= 5.0 and randf() < 0.35:
@@ -1089,7 +1120,7 @@ func _livre_abri() -> void:
 	for essai in 8:
 		var a := randf() * TAU
 		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(6.0, 11.0)
-		var libre := absf(p.x) < BORD_X - 5.0 and p.z > FOND_Z + 5.0 and sol.hauteur(p.x, p.z) > -0.2
+		var libre := absf(p.x) < BORD_X - 5.0 and p.z > barrages.nord() + 3.0 and not Barrages.reserve(p.x, p.z) and sol.hauteur(p.x, p.z) > -0.2
 		for b in batiments:
 			libre = libre and (b.restants == 0 or not b.boite_englobante().grow(2.5).has_point(Vector3(p.x, 1, p.z)))
 		if not libre:
@@ -1161,6 +1192,7 @@ func sauve() -> Dictionary:
 		d.plaine = plaine.sauve()
 		d.montagne = montagne.sommet_atteint
 		d.passages = passages.sauve()
+		d.barrages = barrages.sauve()
 		d.camps = camps.sauve()
 		d.quetes = quetes.sauve()
 	return d
@@ -1200,6 +1232,8 @@ func charge(d: Dictionary) -> void:
 	heros.charge_partie(d.heros)
 	if d.has("quetes"):
 		quetes.charge(d.quetes)
+	if passages.is_inside_tree():
+		barrages.charge(d.get("barrages", []), niveau)
 	if d.carte != _signature():  # On garde ses muscles et ses quêtes ; la carte, elle, est neuve.
 		message.emit("Le jeu a changé depuis : la carte est comme neuve.")
 		if d.has("mission"):

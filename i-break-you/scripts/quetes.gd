@@ -87,6 +87,9 @@ func sol(p: Vector3) -> Vector3:
 
 ## Pour aller dans la Grande Plaine ou au mont Bobo, il faut d'abord passer par leur col.
 func chemin(p: Vector3) -> Vector3:
+	var barre := monde.barrages.devant(p)
+	if barre >= 0:  # Un barrage de NORMA d'abord.
+		return monde.barrages.entree(barre)
 	var x := monde.heros.position.x
 	if not monde.heros.envol.vole:
 		var plaine := p.x > Plaine.X0
@@ -195,7 +198,9 @@ func grande() -> Dictionary:
 		["Deviens costaud (niveau %d)" % Monde.NIVEAU_MACHINE, monde.niveau >= Monde.NIVEAU_MACHINE or a[0].detruit],
 		["Démonte le Tamanorme", monde.machine.vaincue or a[0].detruit],
 		["Démolis l'antenne du village", a[0].detruit],
+		["Ouvre le tunnel de la ville", not monde.barrages._ferme(Barrages.B.TUNNEL)],
 		["Démolis l'antenne de la ville", a[1].detruit],
+		["Sauve Chutt, puis ouvre le grand escalier", not monde.barrages._ferme(Barrages.B.ESCALIER)],
 		["Démolis le siège de NORMA", a[2].detruit]]}
 
 
@@ -233,8 +238,17 @@ func _catalogue() -> void:
 		.etape("Va raconter la vue à Yvonne", func() -> bool: return monde.heros.position.distance_to(sol(_place(2).call())) < PORTEE, 1, func() -> Vector3: return chemin(sol(_place(2).call())))
 		.donne({"pieces": 50, "muscle": 1}))
 
+	var b := monde.barrages
+	ajoute(Quete.new("pont", "Un pont trop paperassier", "NORMA a muré le pont de la Grande Plaine avec ses propres formulaires. Tous refusés.")
+		.apparait(func() -> bool: return b._ferme(Barrages.B.PONT) and (b.lieux[Barrages.B.PONT].annonce or b.lieux[Barrages.B.PONT].outil))
+		.etape("Fouille les agences de NORMA, au village", func() -> int: return 2 if b.lieux[Barrages.B.PONT].outil else 2 - b.agences_debout().size(), 2,
+			func() -> Variant: return plus_proche(b.agences_debout()))
+		.etape("Tamponne le mur du pont", func() -> bool: return b.lieux[Barrages.B.PONT].ouvert, 1, func() -> Vector3: return b.entree(Barrages.B.PONT))
+		.donne({"pieces": 40}))
+
 	var comptoir := func() -> Vector3: return chemin(monde.livraisons.sol(Livraisons.COMPTOIR))
 	var livreur := Quete.new("livreur", "Livreur de l'année", "Trois colis fragiles, une planche volante, et la délicatesse d'Ibrek.")
+	livreur.apparait(monde.barrages.plaine_ouverte)
 	livreur.etape("Va voir la poule, dans la Grande Plaine", func() -> bool: return monde.livraisons.proche() or not livrees.is_empty(), 1, comptoir)
 	for k in Livraisons.CATALOGUE.size():
 		livreur.etape("Livre : %s" % String(Livraisons.CATALOGUE[k].nom), func() -> bool: return livrees.has(k), 1, comptoir)
@@ -247,7 +261,7 @@ func _catalogue() -> void:
 		.donne({"pieces": 50}))
 
 	ajoute(Quete.new("camps", "Rendez-nous les couleurs", "NORMA a posé ses camps dans la Grande Plaine. Autour, même l'herbe est grise.")
-		.apparait(func() -> bool: return monde.niveau >= 4 or monde.heros.position.x > Plaine.X0)
+		.apparait(func() -> bool: return monde.barrages.plaine_ouverte() and (monde.niveau >= 4 or monde.heros.position.x > Plaine.X0))
 		.etape("Libère les camps de NORMA", func() -> int: return monde.camps.liberes(), Camps.LIEUX.size(),
 			func() -> Variant:
 				var c := monde.camps.prochain()

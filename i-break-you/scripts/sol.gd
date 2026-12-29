@@ -49,7 +49,18 @@ static func _relief(x: float, z: float, bruit: FastNoiseLite) -> float:
 	var rue := 1.7 + 1.3 * sin(z * 0.061 + 1.1) + 0.45 * sin(z * 0.127)
 	rue *= lerpf(1.0, 0.25, smoothstep(-228.0, -262.0, z))  # Presque plat devant le siège de NORMA.
 	var colline := maxf(0.0, 2.6 + 6.5 * bruit.get_noise_2d(x, z)) * smoothstep(9.0, 34.0, absf(x))
-	return maxf(0.0, rue * bout + colline * smoothstep(20.0, -10.0, z) * smoothstep(-316.0, -290.0, z)) * smoothstep(64.0, 46.0, absf(x))
+	return maxf(0.0, rue * bout + colline * smoothstep(20.0, -10.0, z) * smoothstep(-316.0, -290.0, z)) * smoothstep(64.0, 46.0, absf(x)) + plateau(x, z) - ravin(x, z)
+
+
+## Le siège de NORMA est perché : un escalier au milieu, un mur à pic de chaque côté (décor dans barrages.gd).
+static func plateau(x: float, z: float) -> float:
+	return 5.0 * clampf((-250.0 - z) / (10.0 if absf(x) < 8.0 else 2.0), 0.0, 1.0) * smoothstep(56.0, 44.0, absf(x)) * smoothstep(-314.0, -300.0, z)
+
+
+## Une rivière au pied du col de la plaine. Le pont est un morceau de sol laissé en place.
+static func ravin(x: float, z: float) -> float:
+	var d := absf(z - Plaine.PASSAGE)
+	return 4.8 * clampf(1.0 - pow((x - 58.0) / 5.0, 2.0), 0.0, 1.0) * clampf((d - 4.0) * 0.5, 0.0, 1.0) * smoothstep(27.0, 17.0, d)
 
 
 ## Un replat pour poser un bâtiment, à fondre dans la pente. Renvoie sa hauteur.
