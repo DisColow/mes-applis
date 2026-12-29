@@ -1273,7 +1273,7 @@ func coup(charge := 0) -> void:
 ## Menu, réglages et pause.
 func captures_menu() -> void:
 	RenderingServer.render_loop_enabled = false
-	Sauvegarde.dossier = "user://essai_parties"
+	Sauvegarde.dossier = "user://essai_menu"
 	Sauvegarde.sur_disque = true
 	principal.interface.demarre(12)
 	await images(60)
@@ -3273,7 +3273,7 @@ func reprise() -> void:
 	h = m.heros
 	r = m.reprises
 	verifie(m != avant, "la panne recharge le monde")
-	verifie(h.position.distance_to(r.points[-1].pos) < 5.0 and h.vie == 100.0 and h.sieste <= 0.0, "K.-O. au hameau : on le remonte au départ (%s)" % h.position.round())
+	verifie(h.position.distance_to(r.points[-1].noeud.position) < 2.0 and h.vie == 100.0 and h.sieste <= 0.0, "K.-O. au hameau : on le remonte au départ (%s)" % h.position.round())
 	verifie(m.pieces == 33 and m.xp == 40, "il perd ce qu'il a gagné depuis la sauvegarde (%d pièces, %d xp)" % [m.pieces, m.xp])
 	verifie(not m.batiments[0].detruit and m.siestes == 1, "la maison est de nouveau debout, et la panne est comptée")
 	h.repit = 1.0

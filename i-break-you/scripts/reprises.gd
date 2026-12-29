@@ -39,7 +39,7 @@ func depart(p: Vector3) -> void:
 ## Un point de plus, en cours de partie : un camp libéré, un étage atteint. allume : c'est le nouveau point de reprise.
 func ajoute(p: Vector3, nom: String, allume := true, annonce := true) -> int:
 	var n := Node3D.new()
-	n.position = p + Vector3(2.0, 0.0, 0.0)
+	n.position = p + (Vector3(4.4, 0.0, -3.2) if nom == "le départ" else Vector3(2.0, 0.0, 0.0))  # Au départ, plus loin : la caméra est juste derrière lui.
 	n.position.y = monde.sol_sous(n.position + Vector3.UP)
 	if absf(n.position.y - p.y) > 2.0:  # Au bord du vide, elle reste avec lui.
 		n.position = p
