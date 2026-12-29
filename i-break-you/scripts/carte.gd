@@ -34,7 +34,9 @@ const OBJETS := {
 	"sapin": "Sapin", "arbre": "Arbre", "citadine": "Citadine", "tacot": "Tacot", "fourgon": "Fourgon", "caisse": "Caisse", "explosif": "Caisse explosive",
 	"botte": "Botte de foin", "cloture": "Clôture", "grillage": "Grillage", "lampadaire": "Lampadaire", "bancgris": "Banc", "barriere": "Barrière", "sacs": "Sacs de sable",
 	"benne": "Benne", "agglo": "Panneau de ville", "direction": "Panneau vert", "interdit": "Panneau interdit", "danger": "Panneau danger",
-}
+	"pompiers": "Camion de pompiers", "pompe": "Pompe à essence", "arbregris": "Arbre homologué", "bureau": "Bureau", "photocopieuse": "Photocopieuse",
+	"etagere": "Étagère à dossiers", "toile": "Tableau gris", "bocaux": "Bocaux de couleurs",
+}  ## Ceux du jeu. Il y en a bien plus dans Bazar.FICHES.
 const PANNEAUX := ["agglo", "direction", "interdit", "danger"]
 const ENNEMIS := {"0": "Automate", "1": "Lance-roquettes", "3": "Mitrailleur", "2": "Char"}
 const COTES := {"l": [3, 9], "p": [3, 9], "h": [1, 16]}
@@ -52,6 +54,7 @@ var bouge := {}  ## clé -> [x, z, rotation], et [largeur, profondeur] en plus p
 var enleve := {}  ## clé -> true
 var ajoute: Array[Dictionary] = []  ## {id, genre, quoi, x, z, rot, …}
 var relief := {"sol": {}, "plaine": {}}  ## point de grille -> mètres en plus ou en moins
+var _dernier_id := 0
 var peinture := {"sol": {}, "plaine": {}}  ## point de grille -> rang dans PEINTURES
 
 
@@ -114,6 +117,10 @@ func empreinte() -> int:
 		return 0
 	var d := en_dictionnaire()
 	return JSON.stringify([d.bouge, d.enleve, d.ajoute, d.relief], "", true).hash()
+
+
+static func nom_objet(quoi: String) -> String:
+	return Bazar.FICHES[quoi].nom if Bazar.a(quoi) else OBJETS.get(quoi, quoi.capitalize())
 
 
 static func cle(quoi: String, x: float, z: float) -> String:
@@ -221,7 +228,7 @@ static func _ajout(x: Variant) -> Dictionary:
 	var a := {"id": int(x.id), "genre": genre, "quoi": quoi, "x": float(x.x), "z": float(x.z), "rot": float(x.rot)}
 	match genre:
 		"objet":
-			if not OBJETS.has(quoi):
+			if not OBJETS.has(quoi) and not Bazar.a(quoi):
 				return {}
 			if quoi in PANNEAUX:
 				a.dessous = str(x.get("dessous", "")).left(80)
@@ -277,6 +284,7 @@ func copie() -> Carte:
 	c.bouge = bouge.duplicate(true)
 	c.enleve = enleve.duplicate()
 	c.ajoute.assign(ajoute.map(func(a: Dictionary) -> Dictionary: return a.duplicate()))
+	c._dernier_id = _dernier_id
 	c.relief = relief.duplicate(true)
 	c.peinture = peinture.duplicate(true)
 	return c
@@ -285,10 +293,11 @@ func copie() -> Carte:
 # --- Ce que le monde lui demande ----------------------------------------------------
 
 func neuf_id() -> int:
-	var n := 0
-	for a in ajoute:
-		n = maxi(n, a.id)
-	return n + 1
+	if _dernier_id == 0:
+		for a in ajoute:
+			_dernier_id = maxi(_dernier_id, a.id)
+	_dernier_id += 1
+	return _dernier_id
 
 
 ## L'emprise au sol d'un bâtiment ajouté, en blocs, une fois tourné.
