@@ -583,6 +583,17 @@ tout en haut donnent tout d'office.
 |---|---|
 | ![Le bouton](docs/arbre-bouton.png) | ![Appris](docs/arbre-appris.png) |
 
+**Un petit film par compétence.** Touche une pastille : à droite, une démonstration tourne en boucle, d'abord au rang 1,
+puis au rang 3 pour voir ce que donnent les améliorations. Le bouton à presser s'affiche au bon moment, avec sa jauge
+s'il faut le garder appuyé. Touche le film pour le voir en grand, et encore pour revenir.
+
+![Un film en grand](docs/arbre-film.png)
+
+Ils sont tournés dans le vrai jeu, sur un plateau fait pour ça, puis rangés dans `films/` (640 × 360, sans le son).
+Le rang et les boutons ne sont pas dans l'image : le jeu les dessine par-dessus. Les 21 films :
+
+![Les 21 films](docs/arbre-films.png)
+
 **Destruction**
 
 | Compétence | Niveau | Points | Après | Rang 1 | Rang 2 | Rang 3 |
@@ -1117,6 +1128,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `butin.gd` | pièces et burgers |
 | `magasin.gd`, `vitrine.gd` | les étals, le catalogue et les achats, puis les objets 3D qui tournent dans la fenêtre |
 | `competences.gd`, `arbre.gd` | l'arbre de compétences : contenu et règles, puis dessin |
+| `film_competence.gd`, `films_competences.gd` | le film d'une compétence avec son rang et ses boutons ; la liste des films, écrite par l'outil |
 | `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
 | `balayage.gd` | trait de vitesse du coup horizontal |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
@@ -1133,7 +1145,8 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la m
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
 godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passives
-godot --headless --path . --fixed-fps 60 -- arbre          # arbre de compétences, sprint à travers l'acier
+godot --headless --path . --fixed-fps 60 -- arbre          # arbre de compétences et ses films, sprint à travers l'acier
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-arbre     # ses images
 godot --headless --path . --fixed-fps 60 -- butin          # endurance, pièces et burgers
 godot --headless --path . --fixed-fps 60 -- magasin        # étals et achats
 godot --headless --path . --fixed-fps 60 -- chutt          # Chutt : bruit, oreiller, cloche, réveil, Oreille
@@ -1193,6 +1206,7 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-camps   # leurs 
 godot --headless --path . --fixed-fps 60 -- livraisons   # un robot fait les trois livraisons
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-livraisons   # leurs images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-modele    # la planche de près 
+GODOT=/chemin/godot outils/films_competences.sh ROT ELAN            # retourne ces films de compétences (sans nom : les 21, une demi-heure)
 python3 outils/modele_planche.py planche.json modeles/planche.glb   # refait le modèle depuis l'export de 3D Builds
 python3 outils/dessin_objets.py DOSSIER                             # redessine les objets de rue, à exporter depuis 3D Builds
 python3 outils/modele_objets.py objets.json modeles/objets.glb      # puis refait leur modèle
