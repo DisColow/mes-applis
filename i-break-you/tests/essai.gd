@@ -172,6 +172,9 @@ func _ready() -> void:
 		"ville-chute": await ville_chute()
 		"captures-ville": await captures_ville()
 		"captures-rue": await captures_rue()
+		"cachettes": await cachettes()
+		"mesure-cachettes": await mesure_cachettes(false)
+		"mesure-cachettes-casse": await mesure_cachettes(true)
 		"chutt": await chutt()
 		"chutt-partie": await chutt_partie()
 		"captures-chutt": await captures_chutt()
@@ -5785,6 +5788,132 @@ func _compte_image(quoi: String) -> void:
 
 
 ## Sans dessin entre les images : à lancer avec --fixed-fps 60.
+## Une tour ne cache que tant qu'elle est debout, quelle que soit la façon dont elle s'abîme.
+func cachettes() -> void:
+	var v := await _va_en_ville(60)
+	_vire_ennemis()
+	var c := v.cachettes
+	await images(5)
+	verifie(get_viewport().use_occlusion_culling, "le masquage est en marche à Morneville")
+	verifie(c._tours.all(func(t: Dictionary) -> bool: return t.occ.visible), "les %d tours cachent ce qu'elles ont derrière" % c._tours.size())
+	verifie(c._tours.filter(func(t: Dictionary) -> bool: return t.ombre.visible).size() >= c._tours.size() - 1, "et font une ombre simple")
+	var t: Dictionary = c._tours.filter(func(x: Dictionary) -> bool: return not x.b.fada and x.b.taille.y > 25)[0]
+	var b: Batiment = t.b
+	var avant: float = t.boite.size.y
+	b.frappe(b.position + Vector3(0, 45.0, b.taille.z * b.cote * 0.5), 5.0, 9000.0, Vector3.FORWARD)
+	await images(2)
+	var trou: float = b.position.y + 45.0
+	verifie(t.occ.visible and t.boite.size.y < avant - 4.0 and absf(t.occ.position.y - trou) > t.boite.size.y * 0.5, "trouée, elle ne cache plus que de l'autre côté du trou")
+	verifie(not t.ombre.visible and b.murs().cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "et reprend sa vraie ombre")
+	v.camera._film_k = 1.0
+	v.camera.filme(b.position + Vector3(0, t.occ.position.y, 0), Vector3.ZERO, 2.0)
+	await images(20)
+	verifie(not get_viewport().use_occlusion_culling, "une caméra dans une tour voit quand même")
+	v.camera._film = {}
+	v.camera._film_k = 0.0
+	b.ecroule(Vector3.FORWARD)
+	await images(2)
+	verifie(not t.occ.visible, "écroulée, elle ne cache plus rien")
+	var s: Dictionary = c._sols[0]
+	var n: int = (s.occ.occluder as ArrayOccluder3D).vertices.size()
+	v.etages[0].creve(Vector3(4, VilleGrise.HAUT, -78), 9.0, true)
+	await images(2)
+	verifie((s.occ.occluder as ArrayOccluder3D).vertices.size() != n and s.occ.visible, "un plancher crevé laisse voir par le trou")
+	for k in 3:
+		v.bombes._saute(v.etages[0].piliers[k].position + Vector3(0, 2, 2.6))
+	var faux := 0
+	for i in 900:
+		await images(1)
+		for x: Dictionary in c._tours:
+			if x.occ.visible and (x.b.restants == 0 or x.b.position.distance_to(x.de) > 1.5):
+				faux += 1
+		if v.etages[0].etat == Etage.Etat.FINI:
+			break
+	await images(200)
+	verifie(faux < 80 and c._sols.all(func(x: Dictionary) -> bool: return not x.occ.visible), "pendant et après la chute, rien ne cache ce qui est tombé (%d)" % faux)
+	principal._recommencer()
+	await images(5)
+	verifie(not get_viewport().use_occlusion_culling, "ailleurs, le masquage est éteint")
+
+
+## La même image avec et sans masquage : combien on gagne, et si quelque chose disparaît à tort.
+func mesure_cachettes(casse: bool) -> void:
+	RenderingServer.render_loop_enabled = false  # Demande --fixed-fps.
+	var v := await _va_en_ville(35)
+	principal.interface.visible = false
+	get_window().size = Vector2i(768, 432)  # Sans carte graphique, une petite image suffit.
+	var h := VilleGrise.HAUT
+	var vues := [["entrée", Vector3(0, 0.2, 9), 0.12, 0.12], ["avenue", Vector3(1, 0.2, -62), -0.1, 0.12], ["puits", Vector3(-1, 0.2, -96), 0.0, 0.35],
+		["rue de côté", Vector3(-26, 0.2, -94), 1.2, 0.1], ["étage 1", Vector3(0, h + 0.2, -60), 0.15, 0.12], ["étage 2", Vector3(4, h * 2 + 0.2, -92), 2.6, 0.0],
+		["étage 3", Vector3(6, h * 3 + 0.2, -84), 0.3, 0.12], ["bord du 3", Vector3(26, h * 3 + 0.2, -100), -1.4, -0.5]]
+	if casse:  # Des tours trouées, un plancher crevé, un étage à terre.
+		for b: Batiment in v.batiments:
+			if not b.fada and b.taille.y > 12:
+				b.frappe(b.position + Vector3(0, b.taille.y * 1.6, b.taille.z * 1.6), 6.0, 9000.0, Vector3.FORWARD)
+		v.etages[0].creve(Vector3(4, h, -78), 9.0, true)
+		for k in 3:
+			v.bombes._saute(v.etages[2].piliers[k].position + Vector3(0, 2, 2.6))
+		await images(1100)
+	for c: Array in vues:
+		_met(c[1], Vector3.FORWARD)
+		v.camera.lacet = c[2]
+		v.camera.tangage = c[3]
+		await images(100)
+		await _compare(c[0] + (", après la casse" if casse else ""))
+	principal.interface.visible = true
+
+
+func _compare(nom: String) -> void:
+	var v: VilleGrise = principal.monde
+	var vue := get_viewport().get_viewport_rid()
+	var photos: Array[Image] = []
+	var ligne := "        %-28s" % nom
+	get_tree().paused = true
+	for etape in 3:  # Rien, puis les ombres simples, puis le masquage : lui ne doit pas changer un point.
+		var oui := etape == 2
+		v.cachettes.ombres_simples = etape > 0
+		v.cachettes.active = oui
+		RenderingServer.render_loop_enabled = true
+		for i in (13 if oui else 2):  # Godot attend neuf images avant de cacher.
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+		photos.append(get_viewport().get_texture().get_image())
+		var n := []
+		for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+			n.append(RenderingServer.viewport_get_render_info(vue, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+			n.append(RenderingServer.viewport_get_render_info(vue, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000)
+		if etape != 1:
+			ligne += "%s : %d dessins %d k + ombres %d k   " % ["avec" if oui else "sans", n[0], n[1], n[3]]
+	# Des tours s'effacent : en combien d'images le décor derrière revient-il ?
+	var cache := RenderingServer.viewport_get_render_info(vue, 0, 2)
+	for x in v.cachettes._tours + v.cachettes._sols:
+		x.occ.visible = false
+	var retard := 0
+	while RenderingServer.viewport_get_render_info(vue, 0, 2) == cache and retard < 12:
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		retard += 1
+	for x in v.cachettes._tours + v.cachettes._sols:
+		x.vu = -1
+	ligne += "réveil en %d images" % retard
+	RenderingServer.render_loop_enabled = false
+	get_tree().paused = false
+	var a := photos[1]
+	var b := photos[2]
+	var ecarts := 0
+	for y in range(0, 0 if a.get_data() == b.get_data() else a.get_height(), 2):
+		for x in range(0, a.get_width(), 2):
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.08:
+				ecarts += 1
+	print(ligne)
+	if ecarts > 0:
+		a.save_png("/tmp/vues/sans-%s.png" % nom)
+		b.save_png("/tmp/vues/avec-%s.png" % nom)
+	verifie(ecarts <= 20, "%s : l'image est la même (%d points d'écart)" % [nom, ecarts])
+
+
 ## Un tour rapide à hauteur d'homme.
 func captures_rue() -> void:
 	RenderingServer.render_loop_enabled = false

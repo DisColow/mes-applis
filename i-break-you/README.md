@@ -867,6 +867,9 @@ béton. Il faut la faire tomber en entier.
   veines annelées avalent le long des façades et des piliers, la lumière des fenêtres monte en vagues au même rythme, les
   soufflets des toits respirent et les rues soufflent. Le pouls s'emballe quand un étage gronde, a des ratés quand on
   casse les pompes, et s'arrête avec le dernier étage.
+- **Ce que les tours cachent n'est pas dessiné.** Chaque tour, chaque plancher bouche la vue comme un vrai mur, et le jeu
+  saute ce qu'il y a derrière. Le masquage suit la casse : une tour trouée ou tombée ne cache plus rien. Une tour intacte
+  fait aussi une ombre simplifiée, identique à l'œil.
 - **Le fadamantium** : chaque étage repose sur quatre piliers dans ce métal si fade que rien ne l'entame. Ni les poings
   du niveau 60, ni la météorite, ni le sprint. Il lui faut de la **couleur**.
 - **Les couleurs sont en haut.** Bombes de peinture (à lancer avec le bouton BOMBE, trois en poche au plus) et rouleaux
@@ -1029,6 +1032,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `oreille.gd`, `cornet.gd`, `chuchoteur.gd`, `poules.gd` | L'Oreille géante, les cornets, les habitants qui chuchotent, les poules en chaussons |
 | `ville_grise.gd`, `sol_gris.gd` | Morneville : plan, points d'intérêt, règles, chute, pouls, couleur qui revient |
 | `rouages.gd` | Ressorts, boulons et engrenages qui jaillissent des automates cassés, pour tout le jeu |
+| `cachettes.gd` | Le masquage de ce que les tours et planchers de Morneville cachent, et leurs ombres simplifiées |
 | `organes.gd`, `foule.gd` | Les veines, pompes et soufflets de Morneville ; ses passants (`ombrages/pouls.gdshaderinc` donne le rythme à tous) |
 | `etage.gd` | un étage : dalles, rampe, ascenseur, piliers, grondement et chute |
 | `couleurs.gd` | bombes et rouleaux de peinture |
@@ -1068,6 +1072,8 @@ godot --headless --path . --fixed-fps 60 -- passages       # passages barrés : 
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-passages  # leurs images
 godot --headless --path . --fixed-fps 60 -- ville-partie   # une partie au niveau 35
 godot --headless --path . --fixed-fps 60 -- ville-chute    # toute la ville par terre
+godot --headless --path . --fixed-fps 60 -- cachettes      # Morneville : le masquage suit la casse
+godot --path . --fixed-fps 60 -- mesure-cachettes          # avec écran : ce que le masquage fait gagner, image par image
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-ville     # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-acrobaties # leurs images
 godot --headless --path . --fixed-fps 60 -- chantier       # un robot grimpe partout et lance des bombes

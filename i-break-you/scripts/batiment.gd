@@ -352,6 +352,14 @@ func finalise() -> void:
 	PhysicsServer3D.body_set_space(_corps, get_world_3d().space)
 
 
+## Les blocs droits, seuls à faire de l'ombre dans une tour en grands panneaux.
+func murs() -> MultiMeshInstance3D:
+	for n in get_children():
+		if n is MultiMeshInstance3D and n.multimesh == _multi[Genre.CUBE]:
+			return n
+	return null
+
+
 func _exit_tree() -> void:
 	if _corps.is_valid():
 		PhysicsServer3D.free_rid(_corps)
