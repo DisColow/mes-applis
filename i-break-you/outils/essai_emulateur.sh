@@ -16,9 +16,9 @@ print(*struct.unpack(">II", d[16:24]))
 PY
 )
 echo "écran : ${L}x${H}"
-# Repère 720 points de haut ; « Première mission » est vers (245, 288), « Planche volante » vers (245, 370) et « Banc d'essai » vers (590, 616).
+# Repère 720 points de haut ; « Première mission » est vers (459, 288), « Planche volante » vers (245, 370) et « Banc d'essai » vers (590, 616).
 pt() { echo $((($1) * H / 720)); }
-adb shell input tap "$(pt 245)" "$(pt 288)"
+adb shell input tap "$(pt 459)" "$(pt 288)"
 sleep 12
 # Première partie : la cinématique d'ouverture, puis les dialogues.
 adb exec-out screencap -p > emulateur/dialogue.png

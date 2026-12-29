@@ -8,6 +8,8 @@ signal glisser
 signal bataille
 signal visiter(niveau: int)  ## La ville grise.
 signal mission
+signal histoire  ## Le mode histoire, depuis le début (voir debut.gd).
+signal hameau  ## La suite de l'histoire : la première mission.
 signal chutt  ## Le village qui chuchote.
 signal recommencer
 signal reprendre(partie: Dictionary)  ## Une partie sauvegardée (voir sauvegarde.gd).
@@ -23,6 +25,7 @@ var monde: Monde
 var livraisons := LivraisonsVue.new(self)
 var quetes := QuetesVue.new(self)
 var garde_robe := GardeRobe.new(self)
+var lecon := LeconVue.new(self)
 var _titre_police: Font = load("res://polices/Bangers.ttf")
 var _police: Font = load("res://polices/LilitaOne.ttf")
 var _hud := Control.new()
@@ -143,6 +146,19 @@ func branche(m: Monde) -> void:
 			_radio.vide()
 			dialogue(nom).finie.connect(suite))
 		m.village_sauve.connect(_sur_chutt_sauve)
+	if m is Debut:
+		lecon.branche()
+		m.radio.connect(_radio.dit)
+		m.tais_toi.connect(_radio.vide)
+		m.film.connect(filme)
+		m.scene.connect(func(nom: String, suite: Callable) -> void:
+			_radio.vide()
+			dialogue(nom).finie.connect(suite))
+		m.arrive.connect(func() -> void:
+			_relache()
+			_radio.vide()
+			m.heros.fige = true
+			_rideau(func() -> void: hameau.emit()))
 	m.livraisons.finie.connect(livraisons.bilan)
 	quetes.branche(m)
 	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche le nom de ton arme pour t'équiper)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
@@ -233,11 +249,11 @@ func _construit_menu() -> void:
 	_texte(s, 25, CREME)
 	v.add_child(s)
 	for paire: Array in [
-		[_bouton("Première mission", JAUNE, func() -> void: _lance(-3)), _bouton("Jeu libre", Color(1.0, 0.68, 0.4), _choisit_depart, 172.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 144.0)],
+		[_bouton("Histoire", JAUNE, func() -> void: _lance(-5), 240.0), _bouton("Première mission", Color(1.0, 0.68, 0.4), func() -> void: _lance(-3), 250.0), _bouton("Jeu libre", Color(1.0, 0.68, 0.4), _choisit_depart, 156.0)],
 		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
 		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
 		[_bouton("Chutt, on y chuchote", Color(0.72, 0.68, 0.98), func() -> void: _lance(-4)), _bouton("Morneville, ville grise", Color(0.76, 0.79, 0.84), _choisit_ville)],
-		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages), _bouton("Banc d'essai", Color(0.6, 0.85, 0.5), _explique_mesure)]]:
+		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages, 240.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 140.0), _bouton("Banc d'essai", Color(0.6, 0.85, 0.5), _explique_mesure, 266.0)]]:
 		var rang := HBoxContainer.new()
 		rang.add_theme_constant_override("separation", 14)
 		for c: Button in paire:
@@ -334,6 +350,8 @@ func _lance(niveau: int) -> void:
 
 
 func _nom_partie(d: Dictionary) -> String:
+	if d.has("debut"):
+		return "Histoire, chez Odile"
 	return "%s, niveau %d" % [Sauvegarde.CASES[Sauvegarde.case_de(d.partie)], d.niveau]
 
 
@@ -378,6 +396,8 @@ func demarre(niveau: int) -> void:
 		mission.emit()
 	elif niveau == -4:
 		chutt.emit()
+	elif niveau == -5:
+		histoire.emit()
 	elif niveau <= -35:
 		visiter.emit(-niveau)
 	elif niveau < 0:
@@ -457,13 +477,20 @@ func _sur_mission(m: Mission) -> void:
 		_radio.vide()
 		dialogue(nom).finie.connect(suite))
 	m.film.connect(filme)
-	m.terminee.connect(func(_f: Facture) -> void: Sauvegarde.efface("mission"))
-	m.terminee.connect(func(f: Facture) -> void: montre_facture(f, [
-		_bouton("Continuer librement", JAUNE, func() -> void:
-			m.rends_la_main()
-			_reprend(), 360.0),
-		_bouton("Rejouer la mission", Color(0.4, 0.82, 0.95), func() -> void: _rejoue(-3), 360.0),
-		_bouton("Retour au menu", ROUGE, _quitte, 360.0)]))
+	if monde.histoire:  # Pas de « Rejouer » ici : l'histoire continue, et la planche arrive.
+		m.terminee.connect(func(f: Facture) -> void: montre_facture(f, [
+			_bouton("Continuer l'histoire", JAUNE, func() -> void:
+				_reprend()
+				_donne_planche(), 460.0),
+			_bouton("Retour au menu", ROUGE, _quitte, 360.0)]))
+	else:
+		m.terminee.connect(func(_f: Facture) -> void: Sauvegarde.efface("mission"))
+		m.terminee.connect(func(f: Facture) -> void: montre_facture(f, [
+			_bouton("Continuer librement", JAUNE, func() -> void:
+				m.rends_la_main()
+				_reprend(), 360.0),
+			_bouton("Rejouer la mission", Color(0.4, 0.82, 0.95), func() -> void: _rejoue(-3), 360.0),
+			_bouton("Retour au menu", ROUGE, _quitte, 360.0)]))
 	if m.reprise:
 		if not monde.sauvegarde.existe() and m.etape == Mission.E.CAISSES and m._attend:
 			m.debute.call_deferred()
@@ -473,10 +500,26 @@ func _sur_mission(m: Mission) -> void:
 		m.debute.call_deferred()
 		return
 	filme(m.films.ouverture, func() -> void:
-		if Jeu.scenes_vues.has("arrivee"):
+		if monde.histoire:  # Ils se connaissent déjà.
+			dialogue("histoire_arrivee").finie.connect(m.debute)
+		elif Jeu.scenes_vues.has("arrivee"):
 			m.debute()
 		else:  # On fait d'abord les présentations.
 			dialogue("arrivee").finie.connect(m.debute))
+
+
+## Le village suivant est loin : c'est là que l'histoire donne la planche volante.
+func _donne_planche() -> void:
+	var m := monde
+	dialogue("histoire_planche").finie.connect(func() -> void:
+		m.heros.planche.verrouillee = false
+		_planche_connue = false
+		_planche_dite = true
+		_presse_planche = 1.0
+		m.mission.rends_la_main()
+		Jeu.son("niveau", 0.0, 0.8)
+		Jeu.vibre(80)
+		_montre_banniere("PLANCHE VOLANTE !", "Touche PLANCHE à droite pour sauter dessus, où tu veux", 3.4))
 
 
 func montre_facture(f: Facture, boutons: Array) -> void:
@@ -1090,7 +1133,7 @@ func _dessine_cartes() -> void:
 
 ## Atelier : chaque point gagné sur la planche s'y dépense.
 func atelier() -> void:
-	if not _joue():
+	if not _joue() or monde.heros.planche.verrouillee:
 		return
 	_relache()
 	get_tree().paused = true
@@ -1625,7 +1668,7 @@ func _pos_turbo() -> Vector2:
 
 
 func _atelier_visible() -> bool:
-	return monde.heros.planche.active or monde.heros.planche.points > 0
+	return not monde.heros.planche.verrouillee and (monde.heros.planche.active or monde.heros.planche.points > 0)
 
 
 func _pos_pause() -> Vector2:
@@ -1697,6 +1740,8 @@ func _input(e: InputEvent) -> void:
 			if e.index == _doigt_turbo:
 				_doigt_turbo = -1
 				monde.heros.planche.veut_turbo = false
+		elif lecon.touche(p):
+			pass
 		elif p.distance_to(_pos_pause()) < 48:
 			Jeu.son("clic")
 			pause()
@@ -1748,7 +1793,7 @@ func _input(e: InputEvent) -> void:
 			pass
 		elif _touche_carte(p):
 			pass
-		elif p.distance_to(_pos_planche()) < 58:
+		elif not monde.heros.planche.verrouillee and p.distance_to(_pos_planche()) < 58:
 			_presse_planche = 1.0
 			_planche_connue = true
 			monde.heros.monte_descend()
@@ -2211,6 +2256,7 @@ func _dessine() -> void:
 	_fleche_cible()
 	_dessine_visee()
 	_dessine_alertes()
+	lecon.dessine()
 	if monde.machine.active:
 		_etat_machine()
 
@@ -2465,6 +2511,8 @@ func _pastille_camp(c: Vector2, quoi: String, casse: bool, vie: float) -> void:
 ## Boutons de la planche, vitesse, et déroulé du défi en cours.
 func _dessine_planche() -> void:
 	var pl := monde.heros.planche
+	if pl.verrouillee:
+		return
 	var c := _pos_planche()
 	var appel := 0.0 if _planche_connue else 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)  # Il bat tant qu'on ne l'a jamais touché.
 	if appel > 0.0:

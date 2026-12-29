@@ -13,6 +13,7 @@ const VOL := 0.6  ## Hauteur au-dessus du sol.
 
 var h: Heros
 var active := false
+var verrouillee := false  ## Au début de l'histoire, il ne l'a pas encore : ni bouton, ni atelier, ni livraisons.
 var niveaux := [0, 0, 0, 0]
 var points := 0
 var turbo := 1.0

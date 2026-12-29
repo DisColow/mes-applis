@@ -50,7 +50,7 @@ func _porte(p: Vector3) -> bool:
 
 
 func _physics_process(dt: float) -> void:
-	_temps += dt
+	_temps += dt  # Au tout début d'un monde, les bâtiments n'ont pas encore de corps : aucune bombe n'aurait de support.
 	var h := monde.heros
 	var images := Engine.get_physics_frames()
 	for k in range(places.size() - 1, -1, -1):
@@ -69,7 +69,7 @@ func _physics_process(dt: float) -> void:
 		n.position.y = l.pos.y + 0.12 * sin(_temps * 3.0 + k)
 		if stock < MAX and not h.fige and (h.position + Vector3.UP * 0.9).distance_to(l.pos) < 1.9:
 			_ramasse(l)
-		elif (images + k) % 12 == 0 and not l.roche and not _porte(l.pos):
+		elif _temps > 0.25 and (images + k) % 12 == 0 and not l.roche and not _porte(l.pos):
 			places.remove_at(k)
 			_vol.append({"noeud": n, "vit": Vector3.UP * 2.0, "cle": "bombe%d" % n.get_instance_id()})
 	for k in range(_vol.size() - 1, -1, -1):

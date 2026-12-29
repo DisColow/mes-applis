@@ -47,6 +47,8 @@ var panne := Panne.new()
 var repit := 0.0  ## Au réveil, rien ne le blesse pendant un instant.
 var fige := false  ## Vrai dans le menu et à la fin : il attend, l'air content.
 
+var gisant := 0.0  ## À 1, il est couché sur le dos, la tête derrière lui : dans les films seulement.
+
 var _cap := 0.0
 var _pas := 0.0
 var _appui := 0.0
@@ -105,6 +107,7 @@ var _gonfle: Tween
 var _grosseur := 1.0
 var _grandit: Tween
 var _epaules := 0.0
+var mains_vides := false  ## Personne ne lui a encore donné d'arme.
 var _prise := Node3D.new()
 
 
@@ -338,6 +341,33 @@ func tourne_vers(d: Vector3) -> void:
 	_cap = atan2(-d.x, -d.z)
 
 
+## Pour une mise en scène : il est posé là d'un coup, debout ou couché, et la physique ne le touche plus.
+func met_en_scene(p: Vector3, cap: float, couche := false) -> void:
+	set_physics_process(false)
+	position = p
+	_depart = p
+	velocity = Vector3.ZERO
+	_au_sol = true
+	gisant = 1.0 if couche else 0.0
+	_cap = cap
+	_modele.rotation = Vector3(PI / 2 * gisant, cap, 0)
+	_modele.position = Vector3.UP * 0.42 * gisant
+	_decalage = Vector3.ZERO
+
+
+## Fin de la mise en scène : tout lui revient.
+func rend_au_jeu() -> void:
+	gisant = 0.0
+	_modele.rotation.x = 0.0
+	_modele.position = Vector3.ZERO
+	automate.eteint = false
+	automate.tour_cle = 0.0
+	automate.humeur = 0.0
+	for k in 2:
+		automate.montre_bras(k, true)
+	set_physics_process(true)
+
+
 ## Où les ennemis visent : plus bas quand il est accroupi.
 func hauteur_visee() -> float:
 	return 0.6 if a_couvert else 1.1
@@ -462,7 +492,7 @@ func projette(elan: Vector3) -> void:
 func monte_descend() -> void:
 	if planche.active:
 		_range_planche()
-	elif not fige and sieste <= 0.0 and _pouvoir < 0 and _arrachage <= 0.0 and not _ecrase and not fardeau.occupe():
+	elif not planche.verrouillee and not fige and sieste <= 0.0 and _pouvoir < 0 and _arrachage <= 0.0 and not _ecrase and not fardeau.occupe():
 		envol.arrete()
 		grimpe.lache()
 		_roule = -1.0
@@ -1133,6 +1163,9 @@ func _process(dt: float) -> void:
 	if acro.plane:
 		couche = -1.3
 		leve = 0.6
+	if gisant > 0.0:
+		couche = PI / 2 * gisant
+		leve = 0.42 * gisant
 	_modele.rotation.x = lerpf(_modele.rotation.x, couche, minf(1.0, dt * 12.0))
 	_modele.position.y = lerpf(_modele.position.y, leve, minf(1.0, dt * 12.0))
 	_modele.position.x = 0.0
@@ -1172,7 +1205,7 @@ func _process(dt: float) -> void:
 func sauve() -> Dictionary:
 	var c := carrure
 	return {"carrure": [c.points, c.stats, c.tete, c.pieds, c.trouves, c.neufs, c.rangs], "competences": [competences.points, competences.apprises],
-		"charges": pouvoirs.charges, "planche": [planche.niveaux, planche.points, planche.turbo], "arme": [_arme_actuelle, _arme_avant, rouleau_coups], "tonus": tonus}
+		"charges": pouvoirs.charges, "planche": [planche.niveaux, planche.points, planche.turbo, planche.verrouillee], "arme": [_arme_actuelle, _arme_avant, rouleau_coups], "tonus": tonus}
 
 
 ## Une fois son niveau remis. Il repart en pleine forme.
@@ -1191,6 +1224,7 @@ func charge_partie(d: Dictionary) -> void:
 	planche.niveaux = d.planche[0]
 	planche.points = d.planche[1]
 	planche.turbo = d.planche[2]
+	planche.verrouillee = d.planche.size() > 3 and d.planche[3]
 	planche._grossit_reacteurs()
 	tonus = d.tonus
 	rouleau_coups = d.arme[2]

@@ -1,3 +1,9 @@
+**Le mode Histoire commence.** Un film montre le monde heureux d'avant NORMA, puis Odile trouve Ibrek à la décharge, le traîne jusqu'à son atelier et le répare.
+
+- **Un entraînement dans la cour** : neuf gestes à essayer, avec un doigt qui montre le bouton. « Passer » si tu connais déjà.
+- **Odile te dit qui elle cherche** : pépé, son grand-père, enlevé par NORMA. La route mène au hameau de mamie Josette.
+- **La planche volante se mérite** : dans l'histoire, elle arrive après le premier village. En jeu libre, rien ne change.
+
 **Ressort à plat !** Fini la sieste et le lit de camp. Quand Ibrek n'a plus de vie, il ralentit, se fige et tombe en pièces. Une **borne de remontage** rassemble les morceaux et lui tourne sa clé.
 
 **Mourir coûte quelque chose** : le monde revient à la dernière sauvegarde. Elles sont **automatiques**, toutes les deux minutes et à chaque étape (objectif de mission, borne, camp, quête, passage).

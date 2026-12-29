@@ -10,6 +10,8 @@ extends Node
 ##   captures-voisins  refait leurs images ;
 ##   mission   un robot joue la première mission jusqu'à la facture, puis la rejoue ;
 ##   captures-films [arrivee|vagues|boss] [n]  une image toutes les n (40) des cinématiques, dans /tmp/film, à créer ;
+##   histoire  un robot suit le début de l'histoire : films, chaque leçon, quête, hameau, puis la planche débloquée ;
+##   captures-histoire [monde|trouvaille|lecons|route|planche] [n]  une image toutes les n (40), dans /tmp/film, à créer ;
 ##   captures-mission  refait ses images, de Josette à la facture ;
 ##   combat    vérifie les abris et les grosses attaques ;
 ##   captures-combat  refait leurs images ;
@@ -108,6 +110,8 @@ func _ready() -> void:
 		"casse": await casse()
 		"mission": await mission()
 		"captures-mission": await captures_mission()
+		"histoire": await histoire()
+		"captures-histoire": await captures_histoire()
 		"captures-films": await captures_films()
 		"captures-machine": await captures_machine()
 		"captures-tamanorme": await captures_tamanorme()
@@ -204,7 +208,7 @@ func _ready() -> void:
 ## Les essais gardent leur monde sous la main : quand il tombe en panne, il repart sur place au lieu de tout recharger.
 ## Sauf ceux qui essaient justement la panne.
 func _process(_dt: float) -> void:
-	if not mode in ["reprise", "captures-reprise", "sauvegardes", "mission"] and monde() and monde().heros and monde().heros.panne.t >= 0.0:
+	if not mode in ["reprise", "captures-reprise", "sauvegardes", "mission", "histoire"] and monde() and monde().heros and monde().heros.panne.t >= 0.0:
 		var h := monde().heros
 		_tombes += 1
 		h.panne.arrete()
@@ -717,6 +721,382 @@ func _filme_tout(nom: String, pas: int) -> void:
 				_film().avance()
 		k += 1
 	print("  %s : %.1f s" % [nom, temps / 60.0])
+
+
+# --- Le début de l'histoire ------------------------------------------------------
+
+## Le geste d'une leçon, fait par les vrais boutons. Appelé jusqu'à ce qu'elle soit réussie.
+func _fait_lecon(m: Debut, i: int) -> void:
+	var ui: Interface = principal.interface
+	var h := m.heros
+	match m.etape:
+		Debut.E.MARCHER:
+			m.camera.lacet = 0.0
+			h.entree = Vector2(0, -1).rotated(i * 1.6)
+			await images(40)
+		Debut.E.REGARDER:
+			h.entree = Vector2.ZERO
+			await _glisse_doigt(Vector2(700, 300), Vector2(980, 300))
+		Debut.E.SAUTER:
+			await doigt(ui._pos_saut())
+			await images(70)
+		Debut.E.CASSER:
+			var reste := m._caisses.filter(func(o: Variant) -> bool: return is_instance_valid(o) and not o._parti)
+			if not reste.is_empty():
+				await images(80 if i == 0 else 0)
+				var o: Objet = reste[0]
+				_met(au_sol(o.position.x, o.position.z + 1.5), Vector3.FORWARD)
+				await images(4)
+				await doigt(ui._pos_frappe())
+				await images(30)
+		Debut.E.CHARGER:
+			_met(au_sol(2, -8), Vector3.FORWARD)
+			h.bouton_frappe = true
+			await images(90)
+			h.bouton_frappe = false
+			await images(50)
+		Debut.E.FAUCHER:
+			_met(au_sol(3, -18.2), Vector3.FORWARD)
+			await images(4)
+			await _glisse_doigt(ui._pos_frappe(), ui._pos_frappe() + Vector2(-90, 0))
+			await images(60)
+		Debut.E.PIQUER:
+			await doigt(ui._pos_saut())
+			await images(14)
+			await doigt(ui._pos_frappe())
+			await images(80)
+		Debut.E.ROULER:
+			while m._coussin_t < 0.95 and m.etape == Debut.E.ROULER and m.bravo <= 0.0:
+				await images(1)
+			await doigt(ui._pos_roulade())
+			await images(60)
+		Debut.E.SPRINTER:
+			if not h.turbo:
+				await doigt(ui._pos_fonce())
+			m.camera.lacet = 0.0
+			h.entree = Vector2(0, -1).rotated(i * PI / 2)
+			await images(40)
+
+
+func _glisse_doigt(de: Vector2, vers: Vector2) -> void:
+	var ui: Interface = principal.interface
+	var e := InputEventScreenTouch.new()
+	e.index = 6
+	e.position = de
+	e.pressed = true
+	ui._input(e)
+	for k in 12:
+		var g := InputEventScreenDrag.new()
+		g.index = 6
+		g.position = de.lerp(vers, (k + 1) / 12.0)
+		g.relative = (vers - de) / 12.0
+		ui._input(g)
+		await images(1)
+	e = e.duplicate()
+	e.position = vers
+	e.pressed = false
+	ui._input(e)
+
+
+## Lit un film à toute allure, sans en sauter une réplique.
+func _devore_film() -> int:
+	var c := _film()
+	var lues := 0
+	for k in 60 * 120:
+		if not is_instance_valid(c) or c._finit:
+			break
+		if c._tient:
+			var avant := c._lus
+			c.avance()
+			lues += c._lus - avant
+		await images(1)
+	await images(2)
+	return lues
+
+
+func histoire() -> void:
+	var ui: Interface = principal.interface
+	Sauvegarde.dossier = "user://essai_histoire"
+	Sauvegarde.sur_disque = true
+	for c: String in Sauvegarde.CASES:
+		Sauvegarde.efface(c)
+	var gris := func() -> float: return Formes.materiau_sol().get_shader_parameter("fadeur")
+	ui._lance(-5)
+	await images(60)
+	var m := monde() as Debut
+	verifie(m != null and _film() != null and m.partie == -5, "« Histoire » s'ouvre sur le film du monde heureux")
+	var lues := await _devore_film()
+	verifie(lues == 8, "huit phrases à lire (%d)" % lues)
+	verifie(gris.call() == 0.0, "le film a tout rangé, couleurs comprises")
+	verifie(_film() != null and m.heros.automate.eteint, "puis la décharge : Ibrek ne bouge plus")
+	lues = await _devore_film()
+	verifie(lues == 12, "douze phrases à lire (%d)" % lues)
+	var h := m.heros
+	verifie(not h.automate.eteint and h.gisant == 0.0 and h.is_physics_processing() and h.automate._cotes[0].main.visible, "il est réparé, et debout")
+	verifie(_scene_ouverte() != null and m.camera.current and h.fige, "Odile et lui font connaissance")
+	verifie(not m.sauvable(), "pas de sauvegarde pendant les scènes")
+	await _lis()
+	verifie(m.etape == Debut.E.MARCHER and not h.fige and not h._prise.visible, "première leçon, les mains vides")
+	var xp := m.xp
+	for e in range(Debut.E.MARCHER, Debut.E.ROUTE):
+		var nom: String = Debut.E.keys()[e]
+		if m.etape != e:
+			verifie(false, "on en est à la leçon %s (%s)" % [nom, Debut.E.keys()[m.etape]])
+			return
+		verifie(not m.lecon().is_empty() and ui.quetes._grand_texte == "", "%s : la carte est là" % nom)
+		await doigt(ui._pos_planche())
+		verifie(not h.planche.active, "%s : pas de planche" % nom)
+		if e == Debut.E.CASSER:
+			verifie(h._prise.visible, "Odile lui a donné le maillet de pépé")
+			await _essai_reprise_lecon()
+			m = monde() as Debut
+			h = m.heros
+		if e == Debut.E.ROULER:  # D'abord sans rien faire : ça ne compte pas, et ça ne fait pas mal.
+			h.entree = Vector2.ZERO
+			while m._coussin_t < 0.0:
+				await images(1)
+			while m._coussin_t > 0.0:
+				await images(1)
+			verifie(m.fait == 0.0 and h.vie == Heros.VIE_MAX, "un coussin sur la tête ne compte pas, et ne blesse pas")
+		var i := 0
+		while m.etape == e and _scene_ouverte() == null and i < 40:
+			if m.bravo > 0.0:
+				h.entree = Vector2.ZERO
+				await images(1)
+				continue
+			await _fait_lecon(m, i)
+			i += 1
+		verifie(m.etape != e or _scene_ouverte() != null, "%s : réussie en %d gestes" % [nom, i])
+	verifie(m.xp == xp and m.niveau == 1, "l'entraînement ne fait pas monter de niveau")
+	h.entree = Vector2.ZERO
+	verifie(_scene_ouverte() != null and not m.ouvert, "Odile a quelque chose à demander, le portail est fermé")
+	verifie(var_to_str(Repliques.scene("histoire_quete")).contains("[b]pépé[/b]"), "elle nomme pépé")
+	await _lis()
+	verifie(m.etape == Debut.E.ROUTE and m.ouvert and m.cible != null, "le portail s'ouvre sur la route")
+	await images(60)
+	verifie(m.sauvegarde.lis().get("debut", -1) == Debut.E.ROUTE, "et la partie est gardée")
+	h.turbo = true
+	m.camera.lacet = 0.0
+	var t := 0
+	while is_instance_valid(h) and monde() == m and t < 60 * 60:
+		var d := Vector3(0, 0, -110) - h.position
+		h.entree = Vector2(d.x, d.z).normalized()
+		await images(1)
+		t += 1
+	verifie(not is_instance_valid(h), "au bout de la route, le hameau (%.0f s de marche)" % (t / 60.0))
+	await images(30)
+	await _suite_au_hameau()
+
+
+## Quitter au milieu d'une leçon, puis « Continuer ».
+func _essai_reprise_lecon() -> void:
+	var ui: Interface = principal.interface
+	await images(60)
+	verifie(ui._nom_partie(Sauvegarde.ouvre("histoire")) == "Histoire, chez Odile", "la leçon est gardée sur le téléphone")
+	ui._quitte()
+	await images(60)
+	ui._continue_partie(Sauvegarde.ouvre("histoire"))
+	await images(40)
+	var m := monde() as Debut
+	verifie(m != null and m.etape == Debut.E.CASSER and _film() == null and _scene_ouverte() == null, "« Continuer » ramène à la même leçon, sans film")
+	for k in 300:
+		if not m.heros.panne.active():
+			break
+		await images(1)
+	verifie(m.heros.planche.verrouillee and m.heros._prise.visible and m.histoire, "avec le maillet, et sans la planche")
+
+
+func _suite_au_hameau() -> void:
+	var ui: Interface = principal.interface
+	var m := monde()
+	verifie(not m is Debut and m.mission != null and m.partie == -5 and m.histoire, "la première mission commence, dans l'histoire")
+	verifie(_film() != null, "avec son film")
+	await _passe_film()
+	var d := _scene_ouverte()
+	verifie(d != null and not var_to_str(d._file).contains("Ibrek comment"), "sans refaire les présentations")
+	await _lis()
+	await _lis()
+	verifie(m.mission.etape == Mission.E.CAISSES and not m.mission._attend, "et la mission se joue")
+	verifie(m.niveau == 1, "au niveau 1 (%d)" % m.niveau)
+	await images(50)
+	verifie(m.sauvegarde.lis().partie == -5 and not m.sauvegarde.lis().has("debut"), "la case « Histoire » passe au hameau")
+	verifie(Sauvegarde.ouvre("mission").is_empty(), "sans toucher à celle de la première mission")
+	await doigt(ui._pos_planche())
+	m.heros.monte_descend()
+	verifie(not m.heros.planche.active and not ui._atelier_visible(), "toujours pas de planche")
+	m.heros.planche.points = 2
+	verifie(not ui._atelier_visible(), "ni d'atelier")
+	# Droit à la fin de la mission : elle a son propre essai.
+	_au_calme(m)
+	m.mission._pose_fourriere()
+	m.mission.chat.visible = true
+	m.mission._finit()
+	await images(10)
+	await _lis()
+	await images(30)
+	verifie(ui._popup is FeuilleFacture and ui._popup.boutons.size() == 2, "la facture propose de continuer l'histoire")
+	ui._popup.boutons[0].pressed.emit()
+	await images(5)
+	verifie(_scene_ouverte() != null, "Odile repense à la porte")
+	await _lis()
+	verifie(not m.heros.planche.verrouillee and m.mission == null, "la planche est débloquée")
+	await images(40)
+	await doigt(ui._pos_planche())
+	await images(5)
+	verifie(m.heros.planche.active, "et son bouton marche")
+	await images(200)
+	ui._quitte()
+	await images(60)
+	ui._continue_partie(Sauvegarde.ouvre("histoire"))
+	await images(60)
+	m = monde()
+	verifie(m.partie == -5 and m.histoire and not m.heros.planche.verrouillee and m.mission == null, "elle le reste après « Continuer »")
+	# Quelqu'un de pressé : il passe tout.
+	ui.recommencer.emit()
+	await images(20)
+	Sauvegarde.efface("histoire")
+	ui._lance(-5)
+	await images(60)
+	await _passe_film()
+	await images(4)
+	verifie(_film() != null and Formes.materiau_sol().get_shader_parameter("fadeur") == 0.0, "le premier film passé, voilà le deuxième")
+	await _passe_film()
+	await images(4)
+	_scene_ouverte().termine()
+	await images(60)
+	var n := monde() as Debut
+	verifie(n.etape == Debut.E.MARCHER and not n.heros.automate.eteint and n.heros.is_physics_processing(), "tout passé, on arrive quand même debout à la première leçon")
+	await images(40)
+	await doigt(ui.lecon._bouton().get_center())
+	await images(20)
+	verifie(ui._popup != null and get_tree().paused, "« Passer » demande d'abord")
+	ui._reprend()
+	n.passe_tout()
+	await images(5)
+	verifie(_scene_ouverte() != null, "puis va droit à la quête")
+	await _lis()
+	verifie(n.etape == Debut.E.ROUTE and n.heros._prise.visible, "le maillet en main")
+	for c: String in Sauvegarde.CASES:
+		Sauvegarde.efface(c)
+
+
+func captures_histoire() -> void:
+	RenderingServer.render_loop_enabled = false
+	var args := OS.get_cmdline_user_args()
+	var quoi: String = args[1] if args.size() > 1 else ""
+	var pas := int(args[2]) if args.size() > 2 else 40
+	if quoi == "planche":
+		await _captures_planche()
+		return
+	principal.interface._lance(-5)
+	await images(30)
+	if quoi in ["", "monde"]:
+		await _filme_tout("monde", pas)
+		if quoi != "":
+			return
+	else:
+		await _passe_film()
+	if quoi in ["", "trouvaille"]:
+		await _filme_tout("trouvaille", pas)
+		if quoi != "":
+			return
+	else:
+		await _passe_film()
+	await images(20)
+	await photo("/tmp/film/reveil")
+	_scene_ouverte().termine()
+	await images(30)
+	var m := monde() as Debut
+	principal.interface._touches = true
+	for e in range(Debut.E.MARCHER, Debut.E.ROUTE):
+		if quoi == "route":
+			break
+		if e != m.etape:
+			m._passe(e as Debut.E)
+		if e in [Debut.E.CASSER, Debut.E.CHARGER, Debut.E.FAUCHER]:
+			_met(au_sol(1, -4 if e != Debut.E.FAUCHER else -11), Vector3.FORWARD)
+		await images(95)
+		await photo("/tmp/film/lecon-%d" % e)
+		if e == Debut.E.ROULER:
+			while m._coussin_t < 0.85:
+				await images(1)
+			await photo("/tmp/film/lecon-%d-rouge" % e)
+		elif e != Debut.E.FAUCHER:
+			m.fait = Debut.LECONS[e][2]
+			await images(24)
+			if e == Debut.E.MARCHER:
+				await photo("/tmp/film/lecon-bravo")
+		else:
+			await _fait_lecon(m, 0)
+			await photo("/tmp/film/lecon-fauche")
+	principal.interface.lecon.touche(principal.interface.lecon._bouton().get_center())
+	await images(40)
+	await photo("/tmp/film/passer")
+	principal.interface._reprend()
+	m._quete()
+	await images(20)
+	for k in 7:
+		_scene_ouverte().avance()
+		await images(60)
+		await photo("/tmp/film/quete-%d" % k)
+		_scene_ouverte().avance()
+		await images(20)
+	if _scene_ouverte():
+		_scene_ouverte().termine()
+	await images(80)
+	_met(au_sol(0, -30), Vector3.FORWARD)
+	await images(30)
+	await photo("/tmp/film/route")
+	_met(au_sol(0, -72), Vector3.FORWARD)
+	await images(30)
+	await photo("/tmp/film/route-bout")
+
+
+func _captures_planche() -> void:
+	await images(90)
+	await photo("/tmp/film/menu")
+	principal.interface._lance(-5)
+	await images(30)
+	await _passe_film()
+	await images(4)
+	await _passe_film()
+	await images(4)
+	_scene_ouverte().termine()
+	await images(20)
+	principal._au_hameau()
+	await images(30)
+	await _passe_film()
+	await images(4)
+	await _lis()
+	await images(20)
+	await _lis()
+	await images(40)
+	await photo("/tmp/film/hameau")
+	var m := monde()
+	_au_calme(m)
+	m.mission._pose_fourriere()
+	m.mission.chat.visible = true
+	m.mission._finit()
+	await images(10)
+	await _lis()
+	for k in 400:
+		if principal.interface._popup is FeuilleFacture:
+			break
+		await images(1)
+	await images(260)
+	await photo("/tmp/film/facture")
+	principal.interface._popup.boutons[0].pressed.emit()
+	await images(20)
+	for k in 3:
+		_scene_ouverte().avance()
+		await images(50)
+		await photo("/tmp/film/planche-%d" % k)
+		_scene_ouverte().avance()
+		await images(20)
+	if _scene_ouverte():
+		_scene_ouverte().termine()
+	await images(50)
+	await photo("/tmp/film/planche-la")
 
 
 func captures_mission() -> void:

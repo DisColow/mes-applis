@@ -13,7 +13,7 @@ const D := "diva"  ## La même, quand elle a retrouvé sa voix.
 
 const SCENES := {
 	"arrivee": [
-		{"qui": O, "mine": "nerveux", "t": "Pas bouger ! Depuis que je t'ai ramassé au bord du chemin, sans un souvenir, on a UNE règle.", "face": "vide"},
+		{"qui": O, "mine": "nerveux", "t": "Pas bouger ! Depuis que je t'ai ramassé à la décharge, sans un souvenir, on a UNE règle.", "face": "vide"},
 		{"qui": I, "mine": "pense", "t": "[shake rate=16 level=7]On… casse… pas… les… gentils…[/shake]", "gros": "cerveau"},
 		{"qui": I, "mine": "surpris", "t": "Eux, c'est des gentils ?", "face": "mort"},
 		{"qui": O, "mine": "colere", "t": "Ils ont volé un chaton, écrasé une voiture et fait payer un loyer à une mamie. Pour SA maison.", "face": "machoire"},
@@ -54,6 +54,71 @@ const SCENES := {
 		{"qui": O, "mine": "extase", "t": "Il a fondu ! Personne n'avait jamais fait fondre un directeur !", "face": "fier"},
 		{"qui": O, "mine": "nerveux", "t": "Je reste ici, à l'abri. Commence par les caisses. Et ne touche PAS à ton oreillette.", "face": "beat"},
 		{"qui": I, "mine": "surpris", "t": "Quelle oreillette ?", "face": "mort", "effet": "CRAC !", "son": "casse"},
+	],
+	# --- Le début de l'histoire (voir debut.gd) ---
+	"histoire_reveil": [
+		{"qui": O, "mine": "extase", "t": "[wave amp=30 freq=4]IL A OUVERT LES YEUX ![/wave] Les deux ! En même temps !", "gros": "extase", "face": "vide", "son": "ting"},
+		{"qui": I, "mine": "vide", "t": "…", "face": "extase"},
+		{"qui": O, "mine": "nerveux", "t": "Bonjour ! Moi, c'est Odile. Tu… sais parler ?", "face": "vide"},
+		{"qui": I, "mine": "pense", "t": "[shake rate=16 level=7]Par… ler…[/shake]", "gros": "cerveau", "son": "aspire"},
+		{"qui": I, "mine": "content", "t": "Oui.", "face": "content"},
+		{"qui": O, "mine": "poli", "t": "Tu étais à la décharge, sous une baignoire. Tu te rappelles qui t'a jeté là ?", "face": "vide"},
+		{"qui": I, "mine": "vide", "t": "Non. Moi rien dans la tête.", "face": "nerveux"},
+		{"qui": O, "mine": "nerveux", "t": "Même pas ton nom ?", "face": "pense"},
+		{"qui": I, "mine": "fier", "t": "IBREK !", "face": "poli"},
+		{"qui": O, "mine": "poli", "t": "Ibrek comment ?", "face": "fier"},
+		{"qui": I, "mine": "malin", "t": "Ibrek [wave amp=24 freq=5]Iou[/wave].", "gros": "rayons", "son": "ting"},
+		{"qui": O, "mine": "mort", "t": "… C'est une menace ?", "face": "content"},
+		{"qui": I, "mine": "content", "t": "C'est breton.", "face": "vide"},
+		{"qui": I, "mine": "beat", "t": "Toi réparer moi. Moi dire merci à la table.", "effet": "CRAC !", "son": "casse", "face": "machoire"},
+		{"qui": O, "mine": "mort", "t": "C'était ma seule table.", "face": "fier"},
+		{"qui": O, "mine": "nerveux", "t": "D'accord. Tu es TRÈS fort. Alors on a UNE règle : on ne casse pas les gentils.", "face": "vide"},
+		{"qui": I, "mine": "pense", "t": "[shake rate=16 level=7]On… casse… pas… les… gentils…[/shake]", "gros": "cerveau"},
+		{"qui": O, "mine": "content", "t": "Voilà. Viens dans la cour, on va vérifier que tout marche. Un geste après l'autre.", "face": "content"},
+		{"qui": O, "mine": "poli", "t": "Et prends cette oreillette, je te guiderai. C'est moi qui l'ai inventée, personne d'autre au monde n'en a. Mets-la [b]doucement[/b].", "face": "vide"},
+		{"qui": I, "mine": "beat", "t": "C'est fait !", "effet": "CRAC !", "son": "casse", "face": "machoire"},
+		{"qui": O, "mine": "mort", "t": "J'en avais fabriqué quarante. Il en reste trente-neuf.", "face": "fier"},
+	],
+	"histoire_quete": [
+		{"qui": O, "mine": "content", "t": "Les jambes : bon. Les bras : bon. La tête…", "face": "beat"},
+		{"qui": O, "mine": "extase", "t": "… Les jambes et les bras : bon ! Tu es réparé, Ibrek !", "gros": "rayons", "face": "extase", "son": "ting"},
+		{"qui": I, "mine": "fier", "t": "Moi neuf ! Moi casser quoi, maintenant ?", "face": "nerveux"},
+		{"qui": O, "mine": "nerveux", "t": "Justement. J'ai quelque chose à te demander. Je cherche quelqu'un.", "face": "surpris"},
+		{"qui": O, "mine": "pleure", "t": "Je cherche [b]pépé[/b]. Mon grand-père. Le meilleur horloger du monde. C'est lui qui m'a tout appris.", "face": "vide", "son": "tic"},
+		{"qui": I, "mine": "surpris", "t": "Pépé perdu ?", "face": "colere"},
+		{"qui": O, "mine": "colere", "t": "Pas perdu. [b]Enlevé.[/b] NORMA est venue un matin, elle a pris pépé et tous ses outils. Depuis, plus rien.", "face": "machoire"},
+		{"qui": O, "mine": "poli", "t": "Je fouille leur décharge tous les jours, au cas où ils jetteraient un indice. Et je n'ai trouvé que toi.", "face": "pense"},
+		{"qui": I, "mine": "pense", "t": "Moi… indice ?", "gros": "cerveau", "face": "malin"},
+		{"qui": O, "mine": "malin", "t": "Toi, tu es mieux qu'un indice. Tu as des bras.", "face": "fier"},
+		{"qui": O, "mine": "nerveux", "t": "Il a une grosse moustache, avec des miettes dedans. Si tu le vois, tu ne le casses PAS.", "face": "vide"},
+		{"choix": [
+			["Retrouver pépé", [
+				{"qui": I, "mine": "hurle", "t": "[shake rate=24 level=12]MOI RETROUVER PÉPÉ ![/shake]", "gros": "vitesse", "son": "boum"}]],
+			["Demander pour les miettes", [
+				{"qui": I, "mine": "surpris", "t": "Des miettes de quoi ?", "face": "poli"},
+				{"qui": O, "mine": "poli", "t": "De chouquette. Toujours.", "face": "extase"},
+				{"qui": I, "mine": "hurle", "t": "[shake rate=24 level=12]RENDEZ PÉPÉ CHOUQUETTE ![/shake]", "gros": "vitesse", "son": "boum"}]],
+		]},
+		{"qui": O, "mine": "extase", "t": "Alors en route ! Au bout du chemin, il y a le hameau de mamie Josette. Elle connaît tout le monde.", "face": "content"},
+	],
+	"histoire_arrivee": [
+		{"qui": I, "mine": "surpris", "t": "C'est pépé, là-bas ? Lui a beaucoup de copains.", "face": "mort"},
+		{"qui": O, "mine": "colere", "t": "Ça, c'est NORMA. Ils ont volé un chaton, écrasé une voiture et fait payer un loyer à une mamie. Pour SA maison.", "face": "machoire"},
+		{"qui": I, "mine": "pense", "t": "Eux, c'est des gentils ?", "face": "mort"},
+		{"qui": O, "mine": "malin", "t": "Non. Et leurs soldats, c'est des automates vides. Rien dedans, même pas mal. Alors ceux-là… tu peux.", "face": "surpris"},
+		{"qui": I, "mine": "extase", "t": "[wave amp=30 freq=4]Je peux ?[/wave]", "gros": "extase", "son": "ting"},
+	],
+	"histoire_planche": [
+		{"qui": J, "mine": "poli", "t": "Un vieux monsieur, avec une moustache pleine de miettes ? Je l'ai vu passer, à l'arrière d'un camion gris.", "face": "surpris"},
+		{"qui": O, "mine": "extase", "t": "[b]PÉPÉ ![/b] Il allait où ?", "gros": "extase", "face": "poli", "son": "pret"},
+		{"qui": J, "mine": "nerveux", "t": "Vers le village d'après. Mais c'est loin, ma petite. À pied, vous y serez pour Noël.", "face": "vide"},
+		{"qui": I, "mine": "content", "t": "C'est bien, Noël.", "face": "mort"},
+		{"qui": O, "mine": "malin", "t": "Ibrek, tu te souviens de la porte sur laquelle je t'ai traîné ?", "face": "vide"},
+		{"qui": I, "mine": "vide", "t": "Non. Moi dormir.", "face": "fier"},
+		{"qui": O, "mine": "fier", "t": "J'y ai vissé deux réacteurs.", "face": "machoire", "son": "vent"},
+		{"qui": I, "mine": "extase", "t": "[wave amp=30 freq=4]UNE PORTE QUI VOLE ?![/wave]", "gros": "extase", "son": "ting"},
+		{"qui": O, "mine": "poli", "t": "Une [b]planche volante[/b]. Et elle glisse. Alors tu freines avant les murs, d'accord ?", "face": "beat"},
+		{"qui": I, "mine": "surpris", "t": "Quels murs ?", "face": "mort", "effet": "CRAC !", "son": "casse"},
 	],
 	# --- Première mission : « Rendez-nous Chouquette » (voir mission.gd) ---
 	"mission_debut": [
@@ -170,3 +235,14 @@ const SCENES := {
 		{"qui": O, "mine": "mort", "t": "Vingt ans de retard, Ibrek. Ils ont vingt ans de retard.", "face": "beat"},
 	],
 }
+
+
+## Une scène, prête à être jouée. Dans l'histoire, ils se connaissent déjà en arrivant au hameau : on passe les présentations.
+static func scene(nom: String) -> Array:
+	var l: Array = SCENES[nom].duplicate()
+	if nom == "histoire_arrivee":
+		var la := 0
+		while not String(SCENES.arrivee[la].get("t", "")).begins_with("Écoute-moi bien"):
+			la += 1
+		l.append_array(SCENES.arrivee.slice(la))
+	return l

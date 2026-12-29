@@ -124,6 +124,9 @@ func fleche() -> bool:
 func ouvre() -> void:
 	if not ui._joue() or not _l().proche():
 		return
+	if ui.monde.heros.planche.verrouillee:
+		ui.monde.message.emit("Les livraisons se font en planche. Il faudra attendre d'en avoir une.")
+		return
 	ui._relache()
 	ui.get_tree().paused = true
 	choix()
