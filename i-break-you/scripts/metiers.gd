@@ -38,7 +38,7 @@ const FICHES := {
 		"parties": [["domino", 0, 13.6, 0], ["domino", 0, 10.4, 1], ["domino", 0, 7.2, 2], ["domino", 0, 2.4, 3], ["domino", 0, -2.4, 4], ["domino", 0, -7.2, 5], ["domino", 0, -13.6, 6]]},
 	"bowling": {"nom": "le bowling géant", "surprise": true, "emprise": Vector2i(7, 18), "camp": Casse.Camp.NORMA, "parties": [["lanceur", 0, 12.0], ["fronton", 0, -13.6]]},
 	"roue": {"nom": "la grande roue", "surprise": true, "emprise": Vector2i(10, 4), "camp": Casse.Camp.NORMA, "parties": [["roue", 0, 0]]},
-	"distributeur": {"nom": "le distributeur de boules de gomme", "surprise": true, "emprise": Vector2i(5, 5), "camp": Casse.Camp.NORMA, "parties": [["distributeur", 0, 0]]},
+	"distributeur": {"nom": "le distributeur de gommes", "surprise": true, "emprise": Vector2i(5, 5), "camp": Casse.Camp.NORMA, "parties": [["distributeur", 0, 0]]},
 	"artifices": {"nom": "le stand de feux d'artifice", "surprise": true, "emprise": Vector2i(6, 5), "camp": Casse.Camp.NORMA, "parties": [["artifices", 0, 0]]},
 }
 

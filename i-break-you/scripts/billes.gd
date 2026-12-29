@@ -43,7 +43,7 @@ func repands(ici: Vector3) -> void:
 		c.linear_velocity = Vector3(cos(a), 0, sin(a)) * randf_range(4, 13) + Vector3.UP * randf_range(5, 15)
 		add_child(c)
 		_corps.append(c)
-		_multi.set_instance_color(k, Color.from_hsv(fposmod(k * 0.618, 1.0), 0.72, 1.0))
+		_multi.set_instance_color(k, Color.from_hsv(fposmod(k * 0.29 + k / 7 * 0.13, 1.0), 0.72, 1.0))
 		_multi.set_instance_transform(k, c.transform)
 	monde.destruction.texte(ici + Vector3.UP * 4.0, "BOING BOING BOING !", Color(1.0, 0.55, 0.8), 2.8)
 	monde.destruction.poussiere(ici, 3.0, Color(1.0, 0.8, 0.9))

@@ -133,7 +133,7 @@ static func fronton(b: Batiment, rng: RandomNumberGenerator) -> void:
 	Metiers._enseigne(b, "BOWLING", 8.6, 1.9, Vector3(3, 5.0, 0.5), Metiers._rangee(1, 5, 4, 0), Metiers.JAUNE, Metiers.ENCRE)
 	var f := Formes.new()
 	var bois := Color(0.95, 0.77, 0.5)
-	var loin := 13.6  # De la fin de la pente au fronton.
+	var loin := 15.4  # De la fin de la pente au fronton.
 	f.boite(Vector3(6.6, 0.1, loin), Vector3(0, 0.05, loin * 0.5), bois)
 	for c: float in [-1.0, 1.0]:
 		f.boite(Vector3(0.5, 0.36, loin), Vector3(3.55 * c, 0.18, loin * 0.5), Color(0.25, 0.2, 0.42))
@@ -216,7 +216,7 @@ static func roue_seule() -> Roulant:
 
 ## Le distributeur : un socle rouge, et un globe plein de boules de gomme.
 static func distributeur(b: Batiment, rng: RandomNumberGenerator) -> void:
-	b.taille = Vector3i(5, 8, 5)
+	b.taille = Vector3i(5, 7, 5)
 	b.portee = 6
 	b.mur = Metiers.ROUGE
 	for y in 3:
@@ -225,7 +225,7 @@ static func distributeur(b: Batiment, rng: RandomNumberGenerator) -> void:
 		for z in 5:
 			if Vector2(x - 2, z - 2).length() < 2.3:
 				Metiers._bloc(b, x, 3, z, Batiment.Mat.BRIQUE, Metiers.JAUNE, rng, _mince(1, 0.5, 1, Vector3(0, -0.25, 0)))
-	for y in range(4, 8):
+	for y in range(4, 7):
 		for c: Vector2i in [Vector2i(2, 2), Vector2i(1, 2), Vector2i(3, 2), Vector2i(2, 1), Vector2i(2, 3)]:
 			Metiers._bloc(b, c.x, y, c.y, Batiment.Mat.BOIS, Color.from_hsv(rng.randf(), 0.7, 1.0), rng, _mince(0.7, 0.7, 0.7))
 	var f := Formes.new()
@@ -236,7 +236,7 @@ static func distributeur(b: Batiment, rng: RandomNumberGenerator) -> void:
 		var a := k * 2.39996
 		var q := sqrt(1.0 - y * y)
 		f._lisse = false
-		f.boule(Vector3.ONE * 0.56, Vector3(cos(a) * q, y, sin(a) * q) * (r - 0.6), Color.from_hsv(fposmod(k * 0.618, 1.0), 0.72, 1.0), 8, 5)
+		f.boule(Vector3.ONE * 0.56, Vector3(cos(a) * q, y, sin(a) * q) * (r - 0.6), Color.from_hsv(fposmod(k * 0.29 + k / 7 * 0.13, 1.0), 0.72, 1.0), 8, 5)
 	var tient := b.cases.filter(func(c: Vector3i) -> bool: return c.y >= 4)
 	var milieu := 5.05
 	var globe := Metiers._accroche(b, f, Vector3(2, milieu, 2), tient, ROSE, 2.4)

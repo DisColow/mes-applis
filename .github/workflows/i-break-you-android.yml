@@ -109,6 +109,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- chats
       - name: Essai des bâtiments à métier
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- metiers
+      - name: Structures à casser, chacune avec sa réaction
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- attractions
       - name: L'éditeur de monde, sa carte et son envoi au téléphone
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- editeur
       - name: L'histoire se joue toujours sur la carte dessinée par Po

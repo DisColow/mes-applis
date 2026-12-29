@@ -77,6 +77,7 @@ extends Node
 ##   quetes    vérifie les petites quêtes, le carnet, la flèche et les récompenses ; captures-quetes refait leurs images ;
 ##   camps     vérifie les camps de NORMA : gardes, sirène, renforts, libération, habitants ; captures-camps refait leurs images ;
 ##   camp-partie  un robot du niveau conseillé attaque chaque camp, gardes et sirène compris ;
+##   attractions  casse les six attractions et vérifie leur réaction ; captures-attractions refait leurs images ;
 ##   metiers   vérifie caserne, centrale, commissariat, hôpital, église, garage et station : place, enseignes, chutes ;
 ##   captures-metiers  refait leurs images ;  carte  photographie la carte vue du ciel, dans /tmp/vues ;
 ##   ville     vérifie Morneville : fadamantium, rampes, ascenseurs, salles, couleurs et planchers ;
@@ -8189,6 +8190,7 @@ func captures_attractions() -> void:
 	for quoi: String in Metiers.FICHES:
 		if not Metiers.FICHES[quoi].has("surprise"):
 			continue
+		m.destruction.retire_gravats(au_sol(0, -30), 200.0)
 		var b := m.pose_metier(quoi, 0.0, -30.0, 0)
 		_sol_a_jour()
 		var e := Vector2(Metiers.emprise(quoi, 0)) * Batiment.T
@@ -8218,7 +8220,7 @@ func captures_attractions() -> void:
 		if quoi in ["roue", "artifices", "chateau_eau", "distributeur"]:
 			m.camera.position = c + Vector3(sin(a), 0, cos(a)) * loin * 1.5 + Vector3.UP * (haut * 0.7 + 4.0)
 			m.camera.look_at(c + Vector3.UP * haut * (0.8 if quoi == "artifices" else 0.3))
-		var temps: Array = {"chateau_eau": [60, 110, 150], "dominos": [50, 100, 160], "bowling": [70, 110, 160], "roue": [40, 90, 150], "distributeur": [40, 80, 130], "artifices": [70, 130, 220]}[quoi]
+		var temps: Array = {"chateau_eau": [60, 110, 150], "dominos": [50, 150, 270], "bowling": [70, 110, 160], "roue": [40, 90, 150], "distributeur": [40, 80, 130], "artifices": [70, 130, 220]}[quoi]
 		var fait := 0
 		for k in 3:
 			await attend.call(temps[k] - fait)

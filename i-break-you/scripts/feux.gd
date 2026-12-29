@@ -55,7 +55,7 @@ static func gerbe(m: Node, ici: Vector3, coul: Color, force := 1.0) -> void:
 
 func _physics_process(dt: float) -> void:
 	_t += dt
-	while _parties < NOMBRE and _t > _parties * 0.17:
+	while _parties < NOMBRE and _t > _parties * 0.11:
 		_lance(_parties)
 		_parties += 1
 	for o in _vols.duplicate():
@@ -87,7 +87,7 @@ func _lance(k: int) -> void:
 	add_child(n)
 	var rase := k % 6 == 3
 	var a := randf() * TAU
-	var v := Vector3(cos(a) * 11.0, 0, sin(a) * 11.0) if rase else Vector3(cos(a) * 4.5, randf_range(17, 24), sin(a) * 4.5)
+	var v := Vector3(cos(a) * 11.0, 0, sin(a) * 11.0) if rase else Vector3(cos(a) * 4.5, randf_range(9, 16), sin(a) * 4.5)
 	_vols.append({"noeud": n, "v": v, "coul": coul, "rase": rase, "age": 0.0, "vie": randf_range(1.0, 1.5), "phase": randf() * TAU})
 	Jeu.son("vent", -7.0, randf_range(1.8, 2.6))
 
