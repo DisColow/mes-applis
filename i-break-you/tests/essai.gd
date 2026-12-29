@@ -479,6 +479,37 @@ func _film() -> Cinema:
 	return null
 
 
+## Lit l'ouverture comme quelqu'un : un appui pour toute la phrase, un autre pour la suite.
+func _lis_film() -> void:
+	var c := _film()
+	await images(400)
+	verifie(_film() == c and c._lus == 0 and c._texte.visible, "sans y toucher, la cinématique attend")
+	c._lus = 0
+	c.avance()
+	await images(40)
+	verifie(c._lus == 1 and c._texte.visible, "un appui, et la suite arrive")
+	await images(6)
+	while _film() and c._lus < 4:
+		await images(1)
+		c.avance()
+	var debut := c._lus
+	for k in 60:
+		await images(1)
+	c.avance()
+	verifie(c._lus - debut <= 1, "un appui ne saute pas deux répliques")
+	var appuis := 0
+	for k in 3000:
+		if not is_instance_valid(c) or c._finit:
+			break
+		if c._invite > 0.2:
+			c.avance()
+			appuis += 1
+		await images(1)
+	verifie(_film() == null and appuis >= 4, "on peut la lire jusqu'au bout (%d appuis de plus)" % appuis)
+	verifie(Cinema.allure == 1.0, "et tout repart à la bonne allure")
+	await images(6)
+
+
 func _passe_film() -> void:
 	if _film():
 		_film()._passer.pressed.emit()
@@ -528,7 +559,7 @@ func mission() -> void:
 	await images(60)
 	var m := monde()
 	verifie(m.mission != null and _film() != null and m.heros.fige, "la mission s'ouvre sur l'arrivée de NORMA")
-	await _passe_film()
+	await _lis_film()
 	verifie(_scene_ouverte() != null and m.heros.fige and m.camera.current, "puis Odile et Ibrek se parlent")
 	verifie(m.mission.baraques.size() == 4 and m.mission.agences.size() == 2, "quatre baraques et deux agences à raser (%d, %d)" % [m.mission.baraques.size(), m.mission.agences.size()])
 	verifie((m.mission.baraques + m.mission.agences).all(func(b: Batiment) -> bool: return b.camp == Casse.Camp.NORMA), "aucune maison du village dans les objectifs")
@@ -651,10 +682,16 @@ func captures_films() -> void:
 
 func _filme_tout(nom: String, pas: int) -> void:
 	var k := 0
+	var temps := 0
 	while _film():
 		await photo("/tmp/film/%s-%02d" % [nom, k])
-		await images(pas)
+		for i in pas:
+			await images(1)
+			temps += 1
+			if _film() and _film()._invite > 2.5:  # Quelqu'un qui lit, puis touche.
+				_film().avance()
 		k += 1
+	print("  %s : %.1f s" % [nom, temps / 60.0])
 
 
 func captures_mission() -> void:
@@ -665,7 +702,7 @@ func captures_mission() -> void:
 	ecran._lance(-3)
 	await images(40)
 	var m := monde()
-	await _photos_film({500: "mission-armee", 760: "mission-ombre", 1165: "mission-voiture", 1500: "mission-temoins"})
+	await _photos_lues({2: "mission-armee", 3: "mission-ombre", 6: "mission-voiture", 9: "mission-temoins"})
 	await images(10)
 	await _lis()
 	await images(150)
@@ -752,6 +789,17 @@ func captures_mission() -> void:
 	await images(400)
 	await photo("facture")
 	RenderingServer.render_loop_enabled = true
+
+
+## Des images d'une cinématique qui se lit, après tant d'appuis.
+func _photos_lues(quand: Dictionary) -> void:
+	while _film():
+		await images(1)
+		var c := _film()
+		if c and c._invite > 0.4:
+			if quand.has(c._lus):
+				await photo(quand[c._lus])
+			c.avance()
 
 
 ## Des images d'une cinématique, à tel ou tel moment (en images depuis son début).

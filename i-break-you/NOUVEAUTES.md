@@ -1,3 +1,5 @@
+**L'ouverture se lit à ton rythme.** Touche l'écran pour passer à la suite : plus aucune phrase ne file avant la fin. La réplique vient d'abord, et la catastrophe tombe quand tu touches. Les plans sont plus longs, avec un fondu entre les lieux, et on marche au milieu de l'armée.
+
 **Un carnet de quêtes.** Ton objectif s'affiche en haut de l'écran, une flèche montre où aller. Touche l'objectif pour ouvrir le carnet : la grande quête et ses étapes à gauche, les petites à droite. « Suivre » choisit celle que montre la flèche (jaune pour la grande, bleue pour les petites).
 
 **Douze petites quêtes en jeu libre.** Trois mamies du hameau ont un point d'exclamation doré au-dessus de la tête : approche et touche PARLER. Les livraisons, les camps de NORMA, les caisses rouges et les cinq passages barrés sont aussi devenus des quêtes. Récompenses : pièces, muscle et compétences.

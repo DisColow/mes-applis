@@ -71,7 +71,8 @@ Josette. La ligne du haut dit quoi faire, la flèche dit où. **Jeu libre** lanc
 Les soldats de NORMA sont des **automates de série, vides** : on ne fait de mal à personne.
 
 Trois moments passent en **cinématique**, avec un bouton **Passer** : l'ouverture (l'armée, l'invasion du hameau, l'arrivée d'Ibrek et
-d'Odile), les renforts qui sautent du dirigeable, et la livraison du Tamanorme. L'ouverture se revoit au menu, bouton **Intro**, et ne
+d'Odile), les renforts qui sautent du dirigeable, et la livraison du Tamanorme. L'ouverture se lit à son rythme : un appui affiche toute la phrase, un autre
+passe à la suite, et l'armée marche sur place en attendant. L'ouverture se revoit au menu, bouton **Intro**, et ne
 se rejoue pas quand on relance la mission juste après l'avoir finie.
 
 | L'armée de NORMA | Qui donne les ordres ? |
