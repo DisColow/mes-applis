@@ -68,6 +68,16 @@ func _init(m: Monde, nom: String) -> void:
 		Jeu.enregistre()
 
 
+## Ce que vaut une casse, sans frais de dossier.
+static func valeur(totaux: Dictionary) -> int:
+	var n := _regroupe(totaux)
+	var v := 0
+	for k: String in n:
+		if PRIX.has(k):
+			v += int(n[k]) * int(PRIX[k][1])
+	return v
+
+
 static func _regroupe(l: Dictionary) -> Dictionary:
 	var r := {}
 	for k: String in l:

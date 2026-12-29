@@ -170,7 +170,7 @@ func _perce() -> void:
 			continue
 		for cote: float in [0.0, 0.9, -0.9]:
 			var i := b.bloc_a(devant + d.cross(Vector3.UP) * cote)
-			if i >= 0 and h.force(h.monde.niveau) >= int(Puissance.FORCES[b.mats[i]]):
+			if i >= 0 and not h.sobre and h.force(h.monde.niveau) >= int(Puissance.FORCES[b.mats[i]]):
 				h.acro._perce(b, devant, d)
 				return
 
@@ -279,6 +279,7 @@ func _impact() -> void:
 	h._etourdi = 0.9
 	h._se_plante(1.3)
 	h._recharge(4.0)
+	h.a_cogne.emit(1)
 
 
 ## Le souffle s'éloigne du cratère et couche tout vers l'extérieur.

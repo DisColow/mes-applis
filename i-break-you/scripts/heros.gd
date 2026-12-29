@@ -2,6 +2,8 @@ class_name Heros
 extends CharacterBody3D
 ## Le héros : front bas, cœur immense, une seule idée. Il tape devant lui, et c'est tout.
 
+signal a_cogne(touches: int)  ## Un coup vient de porter : combien de choses il a touchées. Les défis les comptent.
+
 const VIE_MAX := 100.0
 const CHARGE_MAX := 1.0
 const HANCHE := 0.55
@@ -73,6 +75,9 @@ var _arme_actuelle := -1
 var _arme_vue := -1  ## Celle qu'on voit dans sa main : la même, sauf pendant un essayage.
 var rouleau_coups := 0  ## Coups restants du rouleau jetable de la ville grise.
 var _arme_avant := 0
+var interdit := false  ## Dans un défi : plus le droit de taper (soulever et jeter reste permis).
+var sobre := false  ## Dans un défi où les coups sont comptés : ni pouvoirs, ni aura du sprint.
+var increvable := false  ## Dans un défi, il est secoué mais ne tombe jamais en panne.
 var protege := false  ## Pendant qu'on regarde un étage tomber : rien ne lui arrive.
 var _derniere_debloquee := -1
 var _tassement := 0.0
@@ -458,7 +463,7 @@ func blesse(d: float, de_norma := true) -> void:
 	_sans_coup = 0.0
 	var perdu := (d * NORMA if de_norma else d / (1.0 + 0.45 * (Puissance.cran(monde.niveau) - 1.0))) / carrure.protection()
 	perdu = minf(perdu, VIE_MAX * 0.85)
-	vie -= perdu
+	vie = maxf(1.0, vie - perdu) if increvable else vie - perdu
 	douleur = minf(1.0, douleur + perdu / 30.0)
 	if vie <= 0.0:
 		vie = 0.0
@@ -777,6 +782,10 @@ func _gere_frappe(dt: float, libre: bool, n: int) -> void:
 			fardeau.jette()
 		_appui = -99.0 if bouton_frappe else 0.0
 		return
+	if interdit and _frappe < 0.0:
+		_appui = -99.0 if bouton_frappe else 0.0
+		charge = 0.0
+		return
 	if bouton_frappe and _appui == 0.0 and (_frappe < 0.0 or _frappe > _duree * 0.5):
 		if porte:
 			_lance_piece()
@@ -932,6 +941,7 @@ func _impact(n: int) -> void:
 	var a := avant()
 	var c: Vector3 = _zone.centre
 	var touches := monde.frappe_zone(c, r, deg, a * imp)
+	a_cogne.emit(touches)
 	var pas: int = _zone.pas
 	if pas > 0 and not (n >= Puissance.ULTIME and _puissante):
 		monde.destruction.onde(c, a, pas, r, deg * 0.8, imp)
@@ -966,7 +976,9 @@ func _impact_fauche(n: int) -> void:
 	var cote := Vector3(-a.z, 0, a.x) * _fauche
 	var elan: Vector3 = (a * 0.55 + cote * 0.85) * (Puissance.impulsion(n) * carrure.elan()) * (1.5 if _puissante else 1.0) + Vector3.UP * 2.0
 	var couches := 1 if cran < 6.0 else 2
-	if monde.fauche_zone(_zone.centre, a, _zone.rayon, DEMI_FAUCHE, degats(n, true) * (2.4 if _puissante else 1.0), force(n), couches, elan) == 0:
+	var touches := monde.fauche_zone(_zone.centre, a, _zone.rayon, DEMI_FAUCHE, degats(n, true) * (2.4 if _puissante else 1.0), force(n), couches, elan)
+	a_cogne.emit(touches)
+	if touches == 0:
 		return
 	_recharge(2.0 if _puissante else 1.0)
 	Jeu.son("baffe", 0.0, 1.05 - 0.05 * cran)
@@ -987,7 +999,9 @@ func _atterrit(n: int) -> void:
 	var cran := Puissance.cran(n)
 	var r := _rayon_chute(n)
 	var fort := plongeon()
-	if monde.frappe_zone(position + Vector3.UP * 0.6, r, degats(n) * 1.3 * fort, Vector3.UP * (Puissance.impulsion(n) * carrure.elan()) * 0.7) > 0:
+	var touches := monde.frappe_zone(position + Vector3.UP * 0.6, r, degats(n) * 1.3 * fort, Vector3.UP * (Puissance.impulsion(n) * carrure.elan()) * 0.7)
+	a_cogne.emit(touches)
+	if touches > 0:
 		_recharge(1.0)
 	for k in 6:  # En anneau : au milieu, on doit voir le héros planté dans le sol.
 		var d := Vector3.FORWARD.rotated(Vector3.UP, (k + 0.5) * TAU / 6)
@@ -1025,7 +1039,7 @@ func _coup_ultime(c: Vector3, a: Vector3, r: float, deg: float, imp: float) -> v
 
 func lance_pouvoir(p: int) -> bool:
 	var n := monde.niveau
-	if fige or planche.active or sieste > 0.0 or fardeau.occupe() or _pouvoir >= 0 or _ecrase or _arrachage > 0.0 or _roule >= 0.0 or not pouvoirs.pret(p):
+	if fige or interdit or sobre or planche.active or sieste > 0.0 or fardeau.occupe() or _pouvoir >= 0 or _ecrase or _arrachage > 0.0 or _roule >= 0.0 or not pouvoirs.pret(p):
 		return false
 	lache_piece()
 	pouvoirs.vide(p)

@@ -7,8 +7,11 @@ const EFFORT := 0.75  ## Temps pour l'arracher à ses fondations.
 const LANCER := 40.0
 const BLOCS_MIN := 12
 
+signal jete
+
 var h: Heros
 var charge: Morceau
+var ferme := false  ## Dans un défi : plus rien à soulever.
 var _cible: Batiment
 var _effort := -1.0
 var _pris := 0.0
@@ -38,7 +41,7 @@ func a_soulever() -> Batiment:
 
 func _cherche() -> void:
 	_proche = null
-	if occupe() or h.porte or h.fige or h.sieste > 0.0 or h.planche.active or h.envol.meteore >= 0.0 or h.grimpe.accroche() or not h.acro.sait(Acrobaties.A.COLOSSE):
+	if ferme or occupe() or h.porte or h.fige or h.sieste > 0.0 or h.planche.active or h.envol.meteore >= 0.0 or h.grimpe.accroche() or not h.acro.sait(Acrobaties.A.COLOSSE):
 		return
 	var mieux := 3.6
 	for b in h.monde.batiments:
@@ -52,7 +55,7 @@ func _cherche() -> void:
 
 
 func souleve() -> bool:
-	if occupe() or _proche == null or _proche.restants < BLOCS_MIN or h._roule >= 0.0 or h._pouvoir >= 0:
+	if ferme or occupe() or _proche == null or _proche.restants < BLOCS_MIN or h._roule >= 0.0 or h._pouvoir >= 0:
 		return false
 	_cible = _proche
 	_effort = 0.0
@@ -178,6 +181,7 @@ func jette() -> bool:
 	Jeu.son("vent", 3.0, 0.4)
 	Jeu.vibre(90)
 	h.monde.secousse(h.position, 0.6)
+	jete.emit()
 	return true
 
 

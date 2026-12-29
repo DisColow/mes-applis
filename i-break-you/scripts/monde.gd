@@ -49,6 +49,8 @@ var _modele := {}  ## Le monde tel qu'il vient d'être construit : c'est par leu
 var pieces := 0
 var magasins: Array[Magasin] = []
 var livraisons := Livraisons.new()
+var guichet: Guichet  ## Le stand des défis, dans le hameau.
+var defis_payes := {}  ## Défi -> médaille déjà payée dans cette partie (voir Guichet.paie).
 var plan: Carte  ## Les retouches de l'éditeur, dans ce monde-ci seulement (ni Morneville, ni Chutt).
 var elements: Array[Dictionary] = []  ## Dans l'éditeur : tout ce qui peut être pris à la souris.
 var rang_ajouts := 0  ## Dans l'éditeur : après combien de replats viennent ceux de ses bâtiments.
@@ -708,6 +710,11 @@ func _construit() -> void:
 		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
 	_pose_ajouts(["objet", "ennemi"])
 	_fixe = true
+	guichet = Guichet.new()
+	guichet.monde = self
+	guichet.position = sol_pose(Vector2(Guichet.PLACE.x, Guichet.PLACE.z))
+	guichet.rotation.y = Guichet.CAP
+	add_child(guichet)
 	for n in _jetes:
 		n.free()
 	_jetes.clear()
@@ -1397,6 +1404,7 @@ func sauve() -> Dictionary:
 		d.barrages = barrages.sauve()
 		d.camps = camps.sauve()
 		d.quetes = quetes.sauve()
+		d.defis = defis_payes
 	return d
 
 
@@ -1421,6 +1429,20 @@ func reprend(d: Dictionary) -> void:
 	sauvegarde.herite(d)
 
 
+## Au retour d'un défi : il reprend devant le stand, sans avoir été en panne.
+func revient_du_defi(d: Dictionary) -> void:
+	charge(d)
+	var p := guichet.devant()
+	heros.position = Vector3(p.x, hauteur(p.x, p.z) + 0.1, p.z)
+	heros.fige = false
+	en_jeu = true
+	camera.debut()
+	heros.tourne_vers(guichet.position - heros.position)
+	camera.lacet = heros._cap
+	_maj_objectif()
+	sauvegarde.herite(d)
+
+
 func charge(d: Dictionary) -> void:
 	partie = d.partie
 	rencontre = d.rencontre
@@ -1430,6 +1452,7 @@ func charge(d: Dictionary) -> void:
 	pieces = d.pieces
 	temps = d.temps
 	siestes = d.siestes
+	defis_payes = d.get("defis", {})
 	_magasin_dit = d.magasin
 	heros.charge_partie(d.heros)
 	if d.has("quetes"):

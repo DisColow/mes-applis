@@ -12,6 +12,7 @@ const AIMANT := 4.5
 const GRAVITE := 24.0
 
 var monde: Monde
+var ferme := false  ## Dans un défi, rien à ramasser.
 var au_sol: Array = [[], []]
 var burgers_manges := 0
 var _mm: Array[MultiMesh] = []
@@ -53,7 +54,7 @@ func maillage(q: int) -> Mesh:
 
 
 func lache(q: int, ou: Vector3, combien := 1) -> void:
-	if not monde.en_jeu:
+	if not monde.en_jeu or ferme:
 		return
 	for k in combien:
 		if au_sol[q].size() >= int(MAX[q]):

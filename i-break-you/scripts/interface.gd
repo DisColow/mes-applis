@@ -16,6 +16,8 @@ signal recommencer
 signal reprendre(partie: Dictionary)  ## Une partie sauvegardée (voir sauvegarde.gd).
 signal rejouer(quoi: int)  ## Un monde neuf, puis directement cette partie (voir _lance).
 signal mesurer
+signal defier(rang: int, vite: bool)  ## Un défi de destruction (voir Defis). vite : sans le tour de caméra.
+signal quitter_defi
 
 const ENCRE := Color(0.1, 0.07, 0.17)
 const JAUNE := Color(1.0, 0.8, 0.2)
@@ -28,6 +30,7 @@ var livraisons := LivraisonsVue.new(self)
 var quetes := QuetesVue.new(self)
 var garde_robe := GardeRobe.new(self)
 var lecon := LeconVue.new(self)
+var defis := DefisVue.new(self)
 var _titre_police: Font = load("res://polices/Bangers.ttf")
 var _police: Font = load("res://polices/LilitaOne.ttf")
 var _hud := Control.new()
@@ -107,6 +110,8 @@ func _ready() -> void:
 	_hud.add_child(_fps)
 	_radio.interface = self
 	_hud.add_child(_radio)
+	defis.couche.theme = theme
+	add_child(defis.couche)
 	_construit_menu()
 	_voile.color = ENCRE
 	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -163,6 +168,7 @@ func branche(m: Monde) -> void:
 			_rideau(func() -> void: hameau.emit()))
 	m.livraisons.finie.connect(livraisons.bilan)
 	quetes.branche(m)
+	defis.branche(m)
 	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche le nom de ton arme pour t'équiper)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
 	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
 
@@ -252,7 +258,7 @@ func _construit_menu() -> void:
 	v.add_child(s)
 	for paire: Array in [
 		[_bouton("Histoire", JAUNE, func() -> void: _lance(-5), 240.0), _bouton("Première mission", Color(1.0, 0.68, 0.4), func() -> void: _lance(-3), 250.0), _bouton("Jeu libre", Color(1.0, 0.68, 0.4), _choisit_depart, 156.0)],
-		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
+		[_bouton("Défis", Color(1.0, 0.55, 0.45), func() -> void: defis.choix(), 170.0), _bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1), 236.0), _bouton("Le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0), 240.0)],
 		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
 		[_bouton("Chutt, on y chuchote", Color(0.72, 0.68, 0.98), func() -> void: _lance(-4)), _bouton("Morneville, ville grise", Color(0.76, 0.79, 0.84), _choisit_ville)],
 		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages, 186.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 112.0),
@@ -752,6 +758,14 @@ func pause() -> void:
 
 
 func _popup_pause() -> void:
+	if defis.en_cours():
+		_ouvre_popup("PAUSE", [
+			_ligne("%s\n%s" % [defis.terrain().fiche.regle, defis.terrain().fiche.conseil], 22),
+			_bouton("Reprendre", JAUNE, _reprend),
+			_bouton("Recommencer", Color(1.0, 0.68, 0.4), func() -> void: defis.part(defis.terrain().rang, true)),
+			_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages),
+			_bouton("Quitter le défi", ROUGE, func() -> void: quitter_defi.emit())])
+		return
 	var contenu := [
 		_ligne("Même les murs soufflent un peu."),
 		_bouton("Reprendre", JAUNE, _reprend),
@@ -821,7 +835,7 @@ func _rang_passage(nom: String, etat: String, ouvert: bool, bon: bool, petit := 
 ## Fiche du héros : la caméra passe devant lui, et chaque choix se voit aussitôt.
 ## ecran : ce qui s'ouvre à droite, sa fiche ou sa garde-robe.
 func fiche(ecran := _popup_fiche) -> void:
-	if not _joue():
+	if not _joue() or defis.en_cours():
 		return
 	_relache()
 	get_tree().paused = true
@@ -1671,6 +1685,8 @@ func _sur_chutt_sauve() -> void:
 # --- Annonces ------------------------------------------------------------------
 
 func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
+	if defis.en_cours():  # Une force prêtée ne se fête pas.
+		return
 	var a := Puissance.arme(n)
 	var sous: String = Puissance.TITRES[n - 1]
 	var neuves := Competences.ARBRE.keys().filter(func(k: int) -> bool: return Competences.ARBRE[k].niv <= n and Competences.ARBRE[k].niv > _niveau_vu)
@@ -1884,6 +1900,8 @@ func _joue() -> bool:
 
 
 func _input(e: InputEvent) -> void:
+	if defis.passe(e):
+		return
 	if not _joue():
 		return
 	if e is InputEventScreenTouch:
@@ -1959,18 +1977,18 @@ func _input(e: InputEvent) -> void:
 			else:
 				monde.heros.saut_tenu = true
 				monde.heros.veut_sauter = true
-		elif p.distance_to(Vector2(62, 54)) < 48:
+		elif not defis.en_cours() and p.distance_to(Vector2(62, 54)) < 48:
 			Jeu.son("clic")
 			fiche()
-		elif garde_robe.touche(p):
+		elif not defis.en_cours() and garde_robe.touche(p):
 			pass
-		elif _arbre_vu > 0.8 and p.distance_to(_pos_arbre()) < 44:
+		elif not defis.en_cours() and _arbre_vu > 0.8 and p.distance_to(_pos_arbre()) < 44:
 			Jeu.son("clic")
 			arbre()
 		elif _magasin_vu > 0.7 and _boite_magasin().grow(8).has_point(p):
 			Jeu.son("clic")
 			magasin()
-		elif livraisons.touche(p) or quetes.touche(p):
+		elif defis.touche(p) or livraisons.touche(p) or (not defis.en_cours() and quetes.touche(p)):
 			pass
 		elif _touche_carte(p):
 			pass
@@ -2076,13 +2094,14 @@ func _input(e: InputEvent) -> void:
 				if e.pressed and monde.visee.suivante(-1 if e.physical_keycode == KEY_Q else 1):
 					_bat_visee = 1.0
 			KEY_O:
-				if e.pressed:
+				if e.pressed and not defis.en_cours():
 					quetes.ouvre()
 			KEY_N:
 				if e.pressed:
 					quetes.parle()
 					magasin()
 					livraisons.ouvre()
+					defis.au_stand()
 			KEY_ESCAPE:
 				if e.pressed:
 					pause()
@@ -2112,7 +2131,7 @@ func _touche_piece(pos: Vector2) -> bool:
 
 
 func _touche_pouvoir(pos: Vector2) -> bool:
-	if monde.heros.planche.active:
+	if monde.heros.planche.active or monde.heros.sobre:
 		return false
 	for p in 4:
 		if monde.heros.pouvoirs.debloque(p) and pos.distance_to(_pos_pouvoir(p)) < 50:
@@ -2126,6 +2145,8 @@ func _lance_pouvoir(p: int) -> void:
 
 
 func _process(dt: float) -> void:
+	if monde:
+		defis.avance()
 	garde_robe.anime(dt)
 	for p in 4:
 		_eclat[p] = move_toward(_eclat[p], 0.0, dt * 3.5)
@@ -2341,27 +2362,40 @@ func _dessine_sauvegarde() -> void:
 
 
 func _dessine() -> void:
-	var h := monde.heros
-	var n := monde.niveau
 	# Médaillon du niveau, vie et progression.
 	_dessine_douleur()
+	_dessine_endurance()
+	if defis.en_cours():
+		defis.dessine()
+	else:
+		_dessine_fiche()
+	_dessine_commandes()
+
+
+## Tout ce qui parle de sa partie : dans un défi, la force est prêtée et rien de tout ça ne compte.
+func _dessine_fiche() -> void:
+	var h := monde.heros
 	_dessine_arbre()
 	_dessine_pieces()
 	_dessine_humeur()
 	_dessine_habite()
 	_dessine_magasin()
+	defis.dessine_stand()
 	livraisons.dessine()
 	quetes.dessine()
 	_dessine_sauvegarde()
-	_dessine_endurance()
 	_jauge(Rect2(92, 28, 250 + 7 * h.carrure.stats[Carrure.C.RESISTANCE], 22), _vie_vue, ROUGE)  # Plus il encaisse, plus elle est longue.
 	_jauge(Rect2(92, 62, 210, 13), _xp_vue, JAUNE)
 	_disque(Vector2(62, 54), 36, JAUNE)
-	_mot(Vector2(62, 54), str(n), 44, CREME, _titre_police)
+	_mot(Vector2(62, 54), str(monde.niveau), 44, CREME, _titre_police)
 	var pts := h.carrure.points
 	_disque(Vector2(92, 84), 13, ROUGE if pts > 0 else CREME)  # Toucher le médaillon ouvre la fiche.
 	_mot(Vector2(92, 84), str(pts) if pts > 0 else "+", 18, CREME if pts > 0 else JAUNE)
 	garde_robe.dessine()
+
+
+func _dessine_commandes() -> void:
+	var h := monde.heros
 	# Pause.
 	var pp := _pos_pause()
 	_disque(pp, 28, CREME, 0.9)
@@ -2389,13 +2423,14 @@ func _dessine() -> void:
 	var pf := _pos_frappe()
 	var b := ease(_bascule, 0.4)
 	var r := lerpf(82.0, 46.0, b) - 8.0 * _enfonce
-	_disque(pf, r, ROUGE, 0.92)
+	var non := h.interdit and not h.fardeau.tient()
+	_disque(pf, r, Color(0.5, 0.47, 0.52) if non else ROUGE, 0.45 if non else 0.92)
 	var geste := h.geste()
-	if geste != "CASSER":  # Le bouton change de rôle : il bat pour qu'on le remarque.
+	if geste != "CASSER" and not non:  # Le bouton change de rôle : il bat pour qu'on le remarque.
 		_disque(pf, r + 4.0 * sin(Time.get_ticks_msec() * 0.012), JAUNE, 0.95)
 	var sens := h.fauche_sens if _doigt_frappe >= 0 or h.bouton_frappe else 0
 	_glisse_frappe = lerpf(_glisse_frappe, sens, minf(1, get_process_delta_time() * 18))
-	if geste == "CASSER":  # Deux flèches : on peut aussi glisser de côté, pour faucher.
+	if geste == "CASSER" and not non:  # Deux flèches : on peut aussi glisser de côté, pour faucher.
 		for x: float in [-1.0, 1.0]:
 			var vif := maxf(0.0, _glisse_frappe * x)
 			var o := pf + Vector2(x * (r * 0.8 + 9.0 * vif), 0)
@@ -2425,7 +2460,7 @@ func _dessine() -> void:
 		elif h.acro.sait(Acrobaties.A.PLANE):
 			dit = "PLANER"
 	_mot(ps, dit, 25 if dit == "SAUT" else 20, CREME, _titre_police)
-	if _bascule < 1.0:
+	if _bascule < 1.0 and not h.sobre:
 		for p in 4:
 			_dessine_pouvoir(p)
 	_dessine_planche()

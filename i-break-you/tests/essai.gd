@@ -112,6 +112,7 @@ func _ready() -> void:
 	match mode:
 		"editeur": await _editeur().joue()
 		"captures-editeur": await _editeur().captures()
+		"defis", "defis-mesure", "captures-defis": await _defis()
 		"barrages": await barrages()
 		"captures-barrages": await captures_barrages()
 		"logique": await logique()
@@ -243,6 +244,13 @@ func _editeur() -> Node:
 	e.essai = self
 	add_child(e)
 	return e
+
+
+func _defis() -> void:
+	var e: Node = load("res://tests/defis.gd").new()
+	e.essai = self
+	add_child(e)
+	await e.call({"defis": "joue", "defis-mesure": "mesure", "captures-defis": "captures"}[mode])
 
 
 func images(n: int) -> void:

@@ -4,6 +4,7 @@ extends Node
 var monde: Monde
 var interface: Interface
 var banc: Banc
+var _partie_laissee := {}  ## La partie qu'il a quittée au stand pour aller faire un défi.
 
 
 func _ready() -> void:
@@ -49,6 +50,8 @@ func _branche_interface() -> void:
 	interface.reprendre.connect(_reprends)
 	interface.mesurer.connect(_mesurer)
 	interface.carte_changee.connect(_recommencer)
+	interface.defier.connect(_au_defi)
+	interface.quitter_defi.connect(_sort_du_defi)
 	interface.branche(monde)
 
 
@@ -112,6 +115,42 @@ func _reprends(d: Dictionary) -> void:
 	_change_monde(_monde_pour(d))
 	monde.reprend(d)
 	interface.en_partie()
+
+
+## Un défi : son monde à lui, construit derrière un écran de chargement. La partie laissée au stand attend.
+func _au_defi(k: int, vite: bool) -> void:
+	if monde.guichet and monde.guichet.proche():
+		monde.sauvegarde.prend()
+		_partie_laissee = monde.sauvegarde.lis()
+	var d: Dictionary = Defis.LISTE[k]
+	Chargement.passe(interface, d.nom.to_upper(), d.conseil, func(c: Chargement) -> void:
+		interface._ferme_popup(false)
+		get_tree().paused = false
+		var t: TerrainDefi = TerrainDefi.new(k)
+		_change_monde(t)
+		t.progresse.connect(func(p: float) -> void: c.avance(0.15 + 0.85 * p))
+		await t.peuple()
+		interface.en_partie()
+		t.commence(0, vite), d.teinte)
+
+
+## Retour à la partie laissée, devant le stand, ou au menu si on en venait.
+func _sort_du_defi() -> void:
+	var d := _partie_laissee
+	_partie_laissee = {}
+	var au_menu := d.is_empty()
+	Chargement.passe(interface, "RETOUR AU HAMEAU" if not au_menu else "I BREAK YOU", "Rien n'a bougé. C'est louche." if not au_menu else "Il ne sait que casser. Il va sauver le monde.", func(c: Chargement) -> void:
+		interface._ferme_popup(false)
+		get_tree().paused = false
+		c.avance(0.4)
+		await get_tree().process_frame
+		_change_monde(Monde.new())
+		if au_menu:
+			interface.montre_menu()
+		else:
+			monde.revient_du_defi(d)
+			interface.en_partie()
+			monde.guichet.paie())
 
 
 func _visite(niveau: int) -> void:
