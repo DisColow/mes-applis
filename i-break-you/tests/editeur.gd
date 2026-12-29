@@ -153,8 +153,45 @@ static func ecart(a: PackedFloat32Array, b: PackedFloat32Array) -> float:
 	return e
 
 
+## Côté téléphone : « Ma carte » reçoit celle du PC, le monde se refait, puis on revient à celle du jeu.
+func telephone() -> void:
+	var p: Node = essai.principal
+	var ui: Interface = p.interface
+	var c := Carte.new()
+	c.bouge[Carte.cle("batiment", -13, -13)] = [-20.0, 0.0, 0.0, 5.0, 5.0]
+	c.date = 1767000000.0
+	Carte.oublie_recue()
+	Carte.permise = true
+	ui._popup_carte()
+	await essai.images(5)
+	essai.verifie(ui._popup != null, "« Ma carte » s'ouvre au menu")
+	var pc := Partage.new()
+	essai.add_child(pc)
+	pc.donne(c)
+	ui.ou_crier = PackedStringArray(["127.0.0.1"])
+	ui._recois_carte()
+	for k in 200:
+		await essai.images(1)
+		OS.delay_msec(4)
+		if Carte.recue():
+			break
+	await essai.images(90)
+	pc.queue_free()
+	var la := func() -> bool: return p.monde.batiments.any(func(b: Batiment) -> bool: return Vector2(b.position.x, b.position.z).distance_to(Vector2(-20, 0)) < 0.1)
+	essai.verifie(Carte.recue() and la.call(), "la carte reçue du PC est dans le monde du téléphone")
+	essai.verifie(ui._popup != null and ui._menu.visible, "et le menu le dit")
+	Carte.oublie_recue()
+	ui._carte_changee("", "")
+	await essai.images(90)
+	essai.verifie(not la.call(), "« Remettre la carte du jeu » la retire")
+	ui._ferme_popup(false)
+	Carte.permise = false
+	Carte.relis()
+
+
 func joue() -> void:
 	var v := func(ok: bool, quoi: String) -> void: essai.verifie(ok, quoi)
+	await telephone()
 	await ouvre()
 	var neuf := releve(ed.monde)
 	v.call(ed.choses.size() > 500 and ed.carte.vide(), "l'éditeur s'ouvre sur le monde d'origine (%d choses à prendre)" % ed.choses.size())
@@ -278,12 +315,41 @@ func joue() -> void:
 	pc.arrete()
 
 
+## Attend sans dessiner : sans carte graphique, c'est le dessin qui coûte. (Demande --fixed-fps.)
+func patiente(n: int) -> void:
+	RenderingServer.render_loop_enabled = false
+	ed.vue._labo_attend = true  # Sinon les vignettes seraient prises sans avoir été dessinées.
+	await essai.images(n)
+	ed.vue._labo_attend = false
+	RenderingServer.render_loop_enabled = true
+
+
+## Les vignettes de la palette, elles, se font en dessinant.
+func vignettes() -> void:
+	var gros := ed.get_viewport()
+	gros.disable_3d = true
+	while ed.vue._labo or not ed.vue._a_photographier.is_empty():
+		await essai.images(1)
+	gros.disable_3d = false
+
+
 func photo(nom: String) -> void:
-	await essai.images(45)
+	await patiente(45)
+	await vignettes()
+	ed._souris = Vector2(620, 420)
+	await essai.images(3)
 	await essai.photo(nom)
 
 
 func captures() -> void:
+	var ui: Interface = essai.principal.interface
+	await essai.images(50)
+	ui._popup_carte()
+	await essai.images(30)
+	await essai.photo("carte-telephone")
+	ui._ferme_popup(false)
+	await essai.images(3)
+	await essai.photo("menu")
 	await ouvre()
 	ed.vue.dis("")
 	var regarde := func(ou: Vector2, recul: float, lacet := 0.0, tangage := -0.8) -> void:
@@ -298,17 +364,17 @@ func captures() -> void:
 	regarde.call(Vector2(0, -45), 95.0, 0.5)
 	await photo("editeur")
 	retouche()
+	ed.vue.dis("")
 	regarde.call(Vector2(-10, -5), 60.0, 0.4)
+	ed.prend_outil(Editeur.Outil.CHOISIR)
 	prends(ed.choses.filter(func(c: Editeur.Chose) -> bool: return c.ajout != null and c.genre == "batiment")[0])
 	ed.choix_change.emit()
 	await photo("editeur-maison")
 	ed.prend_outil(Editeur.Outil.BATIMENTS)
-	ed.prend_modele("batiment", "bois")
-	await essai.images(60)
+	ed.prend_modele("metier", "eglise")
 	regarde.call(Vector2(10, -60), 80.0, -0.3)
 	await photo("editeur-batiments")
 	ed.prend_outil(Editeur.Outil.OBJETS)
-	await essai.images(90)
 	await photo("editeur-objets")
 	ed.prend_outil(Editeur.Outil.RELIEF)
 	regarde.call(Vector2(235, -60), 110.0, 0.3)

@@ -2,6 +2,7 @@ class_name Interface
 extends CanvasLayer
 ## Commandes tactiles, affichage en jeu, menu et popups.
 
+signal carte_changee  ## Une autre mapmonde vient d'être choisie : le monde est à refaire.
 signal jouer(niveau: int)
 signal rencontre
 signal glisser
@@ -21,6 +22,7 @@ const JAUNE := Color(1.0, 0.8, 0.2)
 const ROUGE := Color(0.93, 0.27, 0.24)
 const CREME := Color(1.0, 0.96, 0.87)
 
+var ou_crier: PackedStringArray = []  ## Pour les essais : voir Partage.
 var monde: Monde
 var livraisons := LivraisonsVue.new(self)
 var quetes := QuetesVue.new(self)
@@ -253,7 +255,8 @@ func _construit_menu() -> void:
 		[_bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1)), _bouton("Démonter le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0))],
 		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
 		[_bouton("Chutt, on y chuchote", Color(0.72, 0.68, 0.98), func() -> void: _lance(-4)), _bouton("Morneville, ville grise", Color(0.76, 0.79, 0.84), _choisit_ville)],
-		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages, 240.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 140.0), _bouton("Banc d'essai", Color(0.6, 0.85, 0.5), _explique_mesure, 266.0)]]:
+		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages, 186.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 112.0),
+			_bouton("Ma carte", Color(0.98, 0.9, 0.62), _popup_carte, 150.0), _bouton("Banc d'essai", Color(0.6, 0.85, 0.5), _explique_mesure, 184.0)]]:
 		var rang := HBoxContainer.new()
 		rang.add_theme_constant_override("separation", 14)
 		for c: Button in paire:
@@ -539,6 +542,79 @@ func _rejoue(quoi: int) -> void:
 	_ferme_popup()
 	_encore = true
 	_rideau(func() -> void: rejouer.emit(quoi))
+
+
+# --- Ma carte ------------------------------------------------------------------
+
+## La mapmonde retouchée sur le PC (voir editeur.gd) : la recevoir, la relire d'un fichier, ou revenir à celle du jeu.
+func _popup_carte() -> void:
+	var c := Carte.courante()
+	var contenu := [_ligne("Retouche le monde sur ton PC avec l'éditeur,\npuis reçois-le ici.", 24)]
+	if Carte.recue():
+		var t := Time.get_datetime_dict_from_unix_time(int(c.date) + Time.get_time_zone_from_system().bias * 60)
+		contenu.append(_ligne("Ta carte du %d/%02d à %dh%02d est en place." % [t.day, t.month, t.hour, t.minute], 22))
+	contenu.append(_bouton("Recevoir du PC", JAUNE, _recois_carte))
+	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
+		contenu.append(_bouton("Ouvrir un fichier", Color(0.45, 0.75, 0.9), _ouvre_carte))
+	if Carte.recue():
+		contenu.append(_bouton("Remettre la carte du jeu", ROUGE, func() -> void:
+			Carte.oublie_recue()
+			_carte_changee("LA CARTE DU JEU", "Le monde est redevenu comme avant.")))
+	contenu.append(_bouton("Retour", Color(0.8, 0.77, 0.72), _ferme_popup))
+	_ouvre_popup("MA CARTE", contenu)
+
+
+func _recois_carte() -> void:
+	var points := _ligne("Je cherche le PC", 28)
+	var p := Partage.new()
+	if ou_crier.size():
+		p.ou_crier = ou_crier
+	_ouvre_popup("RÉCEPTION", [
+		_ligne("Sur le PC, dans l'éditeur, appuie sur\n« Envoyer au téléphone ».", 24), points,
+		_ligne("Les deux doivent être sur le même Wi-Fi.", 21),
+		_bouton("Annuler", Color(0.8, 0.77, 0.72), _popup_carte),
+	])
+	_popup.add_child(p)  # Fermer la fenêtre arrête la recherche.
+	var tw := points.create_tween().set_loops()
+	for k in 4:
+		tw.tween_callback(func() -> void: points.text = "Je cherche le PC" + ".".repeat(k))
+		tw.tween_interval(0.35)
+	p.recue.connect(_prends_carte)
+	p.rate.connect(func(pourquoi: String) -> void:
+		var l := _ligne(pourquoi, 24)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 640
+		_ouvre_popup("RATÉ", [l, _bouton("Réessayer", JAUNE, _recois_carte), _bouton("Retour", Color(0.8, 0.77, 0.72), _popup_carte)]))
+	p.cherche()
+
+
+func _ouvre_carte() -> void:
+	DisplayServer.file_dialog_show("Choisis ta carte", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, PackedStringArray(["*.json;Carte;application/json"]),
+		func(ok: bool, chemins: PackedStringArray, _filtre: int) -> void:
+			if not ok or chemins.is_empty():
+				return
+			var c := Carte.ouvre(chemins[0])
+			if c:
+				_prends_carte.call_deferred(c)
+			else:
+				_ouvre_popup.call_deferred("RATÉ", [_ligne("Ce fichier n'est pas une carte de l'éditeur.\nIl s'appelle monde.json.", 24), _bouton("Retour", JAUNE, _popup_carte)]))
+
+
+func _prends_carte(c: Carte) -> void:
+	if not c.enregistre(Carte.RECUE):
+		_ouvre_popup("RATÉ", [_ligne("Impossible de garder la carte sur ce téléphone.", 24), _bouton("Retour", JAUNE, _popup_carte)])
+		return
+	Carte.relis()
+	_carte_changee("NOUVELLE CARTE !", "Ton monde est en place.\nLance « Jeu libre » pour le visiter.")
+
+
+## Le monde se refait derrière un rideau, puis on le dit.
+func _carte_changee(titre: String, texte: String) -> void:
+	_ferme_popup()
+	_rideau(func() -> void: carte_changee.emit())
+	await get_tree().create_timer(1.1).timeout
+	if _menu.visible and _popup == null:
+		_ouvre_popup(titre, [_ligne(texte), _bouton("Super", JAUNE, _ferme_popup)])
 
 
 # --- Banc d'essai --------------------------------------------------------------

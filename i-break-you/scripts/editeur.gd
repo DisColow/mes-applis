@@ -122,6 +122,8 @@ func _ready() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
 	m.no_depth_test = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.render_priority = 120  # Après le trait d'encre, qui repeint tout l'écran.
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_trait_noeud.mesh = _traits
 	_trait_noeud.material_override = m
@@ -152,6 +154,8 @@ func _ouvre_monde() -> void:
 	move_child(monde, 0)
 	monde.heros.visible = false
 	monde.ambiance.fog_enabled = false
+	for n in monde.nuages:  # Vus d'en haut, ils cachent la carte.
+		n.visible = false
 	cam.make_current()
 	choses = []
 	var par_noeud := {}
@@ -328,6 +332,8 @@ static func fabrique(a: Dictionary, m: Monde, parent: Node) -> Node3D:
 				for b in Metiers.construit(a.quoi, 0, m, rng):
 					tout.add_child(b)
 					b.finalise()
+				for f: CPUParticles3D in tout.find_children("*", "CPUParticles3D", true, false):  # Le temps est arrêté : la fumée resterait en l'air.
+					f.visible = false
 				for g: Array in Metiers.alentours(a.quoi):
 					var o := Objet.cree(g[0], g[4] if g.size() > 4 else Color.TRANSPARENT)
 					o.set_meta("alentour", [g[1], g[2], g[3]])
@@ -660,7 +666,7 @@ func tourne(sens := 1.0) -> void:
 			bati = true
 			p[2] = Carte.quart(p[2] + PI / 2 * sens) * PI / 2
 			var e := emprise(c)
-			var tourne_ := _refus_bati(Vector2i(e.y, e.x), p[0], p[1], choix)
+			var tourne_ := _refus_bati(Vector2i(e.y, e.x) if int(sens) % 2 else e, p[0], p[1], choix)
 			if tourne_ != "":
 				dit.emit("Pas la place de tourner : %s" % tourne_.to_lower(), true)
 				continue
@@ -1373,6 +1379,7 @@ func _dessine_traits() -> void:
 		c.genre = modele.genre
 		c.quoi = modele.quoi
 		c.noeud = _fantome
+		c.ajout = modele
 		_boite_traits(_boite_de(c), JAUNE if _refus_modele() == "" else ROUGE)
 	if outil >= Outil.RELIEF:
 		var coul := Color.WHITE
@@ -1393,7 +1400,7 @@ func _sol_a(p: Vector2) -> Vector3:
 ## Un trait plat, toujours de la même épaisseur à l'écran.
 func _segment(a: Vector3, b: Vector3, coul: Color) -> void:
 	var vers := cam.global_position - (a + b) * 0.5
-	var l := (b - a).cross(vers).normalized() * vers.length() * 0.0016
+	var l := (b - a).cross(vers).normalized() * vers.length() * 0.0021
 	for p: Vector3 in [a - l, a + l, b + l, a - l, b + l, b - l]:
 		_traits.surface_set_color(coul)
 		_traits.surface_add_vertex(p)

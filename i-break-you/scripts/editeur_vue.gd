@@ -45,6 +45,7 @@ var _tuiles := {}
 var _vignettes := {}  ## "genre/quoi" -> Texture2D, faites une par une.
 var _a_photographier: Array[Array] = []
 var _labo: SubViewport
+var _labo_attend := false
 var _labo_t := 0
 var _taille: HSlider
 var _plan_sale := true
@@ -160,7 +161,7 @@ func _fait_haut() -> void:
 	var titre := Label.new()
 	titre.text = "I BREAK YOU, l'éditeur"
 	titre.add_theme_font_override("font", load("res://polices/Bangers.ttf"))
-	titre.add_theme_font_size_override("font_size", 30)
+	titre.add_theme_font_size_override("font_size", 27)
 	titre.add_theme_color_override("font_color", JAUNE)
 	titre.add_theme_color_override("font_outline_color", ENCRE)
 	titre.add_theme_constant_override("outline_size", 9)
@@ -204,15 +205,21 @@ func _fait_gauche() -> void:
 
 func _fait_bas() -> void:
 	for l: Label in [_aide, _message]:
+		var s := cadre(CREME if l == _message else Color(ENCRE, 0.82), 16, 4 if l == _message else 0)
+		s.content_margin_left = 16
+		s.content_margin_right = 16
+		s.content_margin_top = 6
+		s.content_margin_bottom = 7
+		l.add_theme_stylebox_override("normal", s)
 		l.add_theme_color_override("font_color", CREME)
-		l.add_theme_color_override("font_outline_color", ENCRE)
-		l.add_theme_constant_override("outline_size", 8)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_racine.add_child(l)
 	_aide.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_aide.offset_left = GAUCHE + 18
-	_aide.offset_top = -36
-	_message.add_theme_font_size_override("font_size", 24)
+	_aide.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_aide.offset_bottom = -12
+	_aide.add_theme_font_size_override("font_size", 15)
+	_message.add_theme_font_size_override("font_size", 20)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_message.offset_top = HAUT + 18
@@ -234,11 +241,18 @@ func _fait_bas() -> void:
 ## Un mot en haut de l'écran, le temps de le lire.
 func dis(texte: String, grave := false) -> void:
 	_message.text = texte
-	_message.add_theme_color_override("font_color", Color(1.0, 0.72, 0.62) if grave else CREME)
+	_message.add_theme_color_override("font_color", Color(0.8, 0.16, 0.12) if grave else ENCRE)
+	_message.reset_size()
 	if _messager:
 		_messager.kill()
+	if texte == "":
+		_message.modulate.a = 0.0
+		return
 	_messager = create_tween()
+	_message.pivot_offset = _message.get_combined_minimum_size() * 0.5
+	_message.scale = Vector2.ONE * 0.85
 	_messager.tween_property(_message, "modulate:a", 1.0, 0.1)
+	_messager.parallel().tween_property(_message, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_messager.tween_interval(1.6 + texte.length() * 0.035)
 	_messager.tween_property(_message, "modulate:a", 0.0, 0.4)
 
@@ -685,7 +699,7 @@ func _process(dt: float) -> void:
 
 ## Le vrai modèle, posé une seconde dans un studio à part. Un seul à la fois.
 func _photographie() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or _labo_attend:
 		return
 	if _labo:
 		_labo_t += 1

@@ -45,6 +45,7 @@ func _branche_interface() -> void:
 	interface.recommencer.connect(_recommencer)
 	interface.reprendre.connect(_reprends)
 	interface.mesurer.connect(_mesurer)
+	interface.carte_changee.connect(_recommencer)
 	interface.branche(monde)
 
 
