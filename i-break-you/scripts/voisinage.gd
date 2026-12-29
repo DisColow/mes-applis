@@ -42,7 +42,7 @@ var _t := 0.0
 func _ready() -> void:
 	monde.casse.bloc_perdu.connect(_sur_perte)
 	for b in monde.batiments:
-		if b.camp == Casse.Camp.VILLAGE:
+		if b.camp == Casse.Camp.VILLAGE and b.restants > 0:
 			plante(b)
 
 

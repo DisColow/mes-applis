@@ -1,0 +1,323 @@
+class_name Carte
+extends RefCounted
+## Les retouches faites à la mapmonde dans l'éditeur (voir editeur.gd) : ce qui a bougé, ce qui est enlevé, ce qui est
+## ajouté, le relief et les couleurs du sol. Le monde se construit comme d'habitude, et consulte sa carte à chaque pas.
+##
+## Chaque chose du monde d'origine a une clé faite de sa nature et de sa place d'origine (« caisse@-31,-66 », en décimètres) :
+## ajouter autre chose au monde dans une mise à jour ne casse pas les cartes déjà faites. Une clé inconnue est ignorée.
+##
+## Le jeu prend la première qu'il trouve : celle reçue du PC (user://carte.json), puis celle livrée avec lui (res://cartes/monde.json).
+
+const VERSION := 1
+const RECUE := "user://carte.json"
+const LIVREE := "res://cartes/monde.json"
+const MAX_OCTETS := 8_000_000
+const HAUT := 40.0  ## Le relief ne bouge pas de plus que ça.
+
+## Ce qu'on peut peindre par terre. L'alpha dit si l'herbe y pousse (voir ombrages/sol.gdshader).
+const PEINTURES := [
+	{"nom": "Prairie", "c": Color(0.5, 0.8, 0.35, 1.0)}, {"nom": "Herbe sèche", "c": Color(0.8, 0.8, 0.38, 1.0)},
+	{"nom": "Sous-bois", "c": Color(0.34, 0.66, 0.36, 1.0)}, {"nom": "Terre", "c": Color(0.74, 0.5, 0.34, 0.0)},
+	{"nom": "Chemin", "c": Color(0.95, 0.79, 0.52, 0.0)}, {"nom": "Sable", "c": Color(1.0, 0.88, 0.6, 0.0)},
+	{"nom": "Goudron", "c": Color(0.52, 0.54, 0.64, 0.0)}, {"nom": "Pavés", "c": Color(0.78, 0.77, 0.84, 0.0)},
+	{"nom": "Roche", "c": Color(0.6, 0.55, 0.8, 0.0)}, {"nom": "Neige", "c": Color(1.0, 1.0, 1.0, 0.0)},
+]
+## Les bâtiments simples, à régler comme on veut. `mat` suit Batiment.Mat.
+const MAISONS := {
+	"bois": {"nom": "Maison en bois", "mat": 0, "l": 5, "p": 5, "h": 2, "mur": Color(1.0, 0.87, 0.55), "toit": Color(0.93, 0.27, 0.25), "pignon": true, "camp": 0},
+	"brique": {"nom": "Maison en brique", "mat": 1, "l": 5, "p": 6, "h": 3, "mur": Color(0.95, 0.47, 0.38), "toit": Color(0.2, 0.55, 0.78), "pignon": true, "camp": 0},
+	"beton": {"nom": "Immeuble", "mat": 2, "l": 5, "p": 5, "h": 8, "mur": Color(0.74, 0.67, 0.9), "toit": Color(0.9, 0.3, 0.3), "pignon": false, "camp": 1},
+	"acier": {"nom": "Tour en acier", "mat": 3, "l": 5, "p": 5, "h": 10, "mur": Color(0.58, 0.62, 0.86), "toit": Color(0.88, 0.2, 0.2), "pignon": false, "camp": 1},
+}
+const OBJETS := {
+	"sapin": "Sapin", "arbre": "Arbre", "citadine": "Citadine", "tacot": "Tacot", "fourgon": "Fourgon", "caisse": "Caisse", "explosif": "Caisse explosive",
+	"botte": "Botte de foin", "cloture": "Clôture", "grillage": "Grillage", "lampadaire": "Lampadaire", "bancgris": "Banc", "barriere": "Barrière", "sacs": "Sacs de sable",
+	"benne": "Benne", "agglo": "Panneau de ville", "direction": "Panneau vert", "interdit": "Panneau interdit", "danger": "Panneau danger",
+}
+const PANNEAUX := ["agglo", "direction", "interdit", "danger"]
+const ENNEMIS := {"0": "Automate", "1": "Lance-roquettes", "3": "Mitrailleur", "2": "Char"}
+const COTES := {"l": [3, 9], "p": [3, 9], "h": [1, 16]}
+
+static var permise := true  ## Les essais jouent sur le monde d'origine.
+static var edition := false  ## Dans l'éditeur : ce qui est enlevé est construit quand même, mais caché.
+static var imposee: Carte  ## Celle de l'éditeur, quand on y essaie sa carte.
+static var _gardee: Carte
+static var _lue := false
+
+var nom := "Ma carte"
+var date := 0.0
+var bouge := {}  ## clé -> [x, z, rotation], et [largeur, profondeur] en plus pour un bâtiment
+var enleve := {}  ## clé -> true
+var ajoute: Array[Dictionary] = []  ## {id, genre, quoi, x, z, rot, …}
+var relief := {"sol": {}, "plaine": {}}  ## point de grille -> mètres en plus ou en moins
+var peinture := {"sol": {}, "plaine": {}}  ## point de grille -> rang dans PEINTURES
+
+
+# --- Celle du jeu ------------------------------------------------------------------
+
+static func courante() -> Carte:
+	if imposee:
+		return imposee
+	if not permise:
+		return Carte.new()
+	if not _lue:
+		_lue = true
+		_gardee = ouvre(RECUE)
+		if _gardee == null:
+			_gardee = ouvre(LIVREE)
+		if _gardee == null:
+			_gardee = Carte.new()
+	return _gardee
+
+
+static func relis() -> void:
+	_lue = false
+
+
+static func recue() -> bool:
+	return FileAccess.file_exists(RECUE)
+
+
+static func oublie_recue() -> void:
+	if recue():
+		DirAccess.remove_absolute(RECUE)
+	relis()
+
+
+func vide() -> bool:
+	return bouge.is_empty() and enleve.is_empty() and ajoute.is_empty() and relief.sol.is_empty() and relief.plaine.is_empty() and peinture.sol.is_empty() and peinture.plaine.is_empty()
+
+
+## Ce qui la distingue d'une autre. Les couleurs du sol ne comptent pas : une partie en cours leur survit.
+func empreinte() -> int:
+	if bouge.is_empty() and enleve.is_empty() and ajoute.is_empty() and relief.sol.is_empty() and relief.plaine.is_empty():
+		return 0
+	var d := en_dictionnaire()
+	return JSON.stringify([d.bouge, d.enleve, d.ajoute, d.relief], "", true).hash()
+
+
+static func cle(quoi: String, x: float, z: float) -> String:
+	return "%s@%d,%d" % [quoi, roundi(x * 10.0), roundi(z * 10.0)]
+
+
+# --- Fichier -----------------------------------------------------------------------
+
+func en_dictionnaire() -> Dictionary:
+	var aj := []
+	for a in ajoute:
+		var c := a.duplicate()
+		for k: String in ["mur", "toit"]:
+			if c.has(k) and c[k] is Color:
+				c[k] = (c[k] as Color).to_html(false)
+		aj.append(c)
+	var l := enleve.keys()
+	l.sort()
+	return {"version": VERSION, "nom": nom, "date": date, "bouge": bouge.duplicate(true), "enleve": l, "ajoute": aj,
+		"relief": {"sol": _range(relief.sol), "plaine": _range(relief.plaine)}, "peinture": {"sol": _range(peinture.sol), "plaine": _range(peinture.plaine)}}
+
+
+## Une grille clairsemée, à plat : [point, valeur, point, valeur…].
+static func _range(d: Dictionary) -> Array:
+	var cles := d.keys()
+	cles.sort()
+	var l := []
+	for k: int in cles:
+		l.append(k)
+		l.append(snappedf(d[k], 0.01))
+	return l
+
+
+static func _etale(l: Variant, taille: int, mini_: float, maxi_: float, entier: bool) -> Dictionary:
+	var d := {}
+	if l is Array:
+		for k in range(0, l.size() - 1, 2):
+			if _nombre(l[k]) and _nombre(l[k + 1]) and int(l[k]) >= 0 and int(l[k]) < taille:
+				var v := clampf(l[k + 1], mini_, maxi_)
+				d[int(l[k])] = int(v) if entier else v
+	return d
+
+
+static func _nombre(v: Variant) -> bool:
+	return (v is float or v is int) and is_finite(v)
+
+
+func en_texte() -> String:
+	return JSON.stringify(en_dictionnaire(), "", true)
+
+
+## Lit une carte venue d'ailleurs. Rien n'y est cru sur parole : ce qui est abîmé est laissé de côté. Null si ce n'en est pas une.
+static func lis(texte: String) -> Carte:
+	if texte.length() > MAX_OCTETS:
+		return null
+	var j := JSON.new()
+	if j.parse(texte) != OK or not j.data is Dictionary:
+		return null
+	var d: Dictionary = j.data
+	if not _nombre(d.get("version")) or int(d.version) < 1 or int(d.version) > VERSION:
+		return null
+	return depuis(d)
+
+
+static func depuis(d: Dictionary) -> Carte:
+	var c := Carte.new()
+	c.nom = str(d.get("nom", c.nom)).left(60)
+	c.date = float(d.date) if _nombre(d.get("date")) else 0.0
+	var b: Variant = d.get("bouge")
+	if b is Dictionary:
+		for k: Variant in b:
+			if k is String and b[k] is Array and b[k].size() in [3, 5] and b[k].all(_nombre):
+				c.bouge[k] = (b[k] as Array).duplicate()
+	var e: Variant = d.get("enleve")
+	if e is Array:
+		for k: Variant in e:
+			if k is String:
+				c.enleve[k] = true
+	var a: Variant = d.get("ajoute")
+	if a is Array:
+		for x: Variant in a:
+			var bon := _ajout(x)
+			if not bon.is_empty():
+				c.ajoute.append(bon)
+	for quoi: String in ["sol", "plaine"]:
+		var taille := Sol.NX * Sol.NZ if quoi == "sol" else (Plaine.N + 1) * (Plaine.N + 1)
+		var r: Variant = d.get("relief")
+		if r is Dictionary:
+			c.relief[quoi] = _etale(r.get(quoi), taille, -HAUT, HAUT, false)
+		var p: Variant = d.get("peinture")
+		if p is Dictionary:
+			c.peinture[quoi] = _etale(p.get(quoi), taille, 0, PEINTURES.size() - 1, true)
+	return c
+
+
+static func _ajout(x: Variant) -> Dictionary:
+	if not x is Dictionary or not (_nombre(x.get("id")) and _nombre(x.get("x")) and _nombre(x.get("z")) and _nombre(x.get("rot"))):
+		return {}
+	var genre := str(x.get("genre"))
+	var quoi := str(x.get("quoi"))
+	var a := {"id": int(x.id), "genre": genre, "quoi": quoi, "x": float(x.x), "z": float(x.z), "rot": float(x.rot)}
+	match genre:
+		"objet":
+			if not OBJETS.has(quoi):
+				return {}
+			if quoi in PANNEAUX:
+				a.dessous = str(x.get("dessous", "")).left(80)
+				a.dessus = str(x.get("dessus", "")).left(40)
+			if _nombre(x.get("e")):
+				a.e = clampf(x.e, 0.5, 3.0)
+		"ennemi":
+			if not ENNEMIS.has(quoi):
+				return {}
+		"batiment":
+			if not MAISONS.has(quoi):
+				return {}
+			var m: Dictionary = MAISONS[quoi]
+			for k: String in COTES:
+				a[k] = clampi(int(x[k]) if _nombre(x.get(k)) else int(m[k]), COTES[k][0], COTES[k][1])
+			for k: String in ["mur", "toit"]:
+				var v: Variant = x.get(k)
+				a[k] = v if v is Color else (Color.html(v) if v is String and Color.html_is_valid(v) else m[k])
+			a.pignon = bool(x.pignon) if x.get("pignon") is bool else m.pignon
+			a.camp = clampi(int(x.camp), 0, 1) if _nombre(x.get("camp")) else m.camp
+		"metier":
+			pass  # Vérifié au moment de le poser : le catalogue peut avoir grandi depuis.
+		_:
+			return {}
+	return a
+
+
+static func ouvre(chemin: String) -> Carte:
+	if not FileAccess.file_exists(chemin):
+		return null
+	var f := FileAccess.open(chemin, FileAccess.READ)
+	if f == null or f.get_length() > MAX_OCTETS:
+		return null
+	return lis(f.get_as_text())
+
+
+## Écrite à côté puis mise à sa place : coupée en pleine écriture, l'ancienne reste bonne.
+func enregistre(chemin: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
+	var f := FileAccess.open(chemin + ".neuf", FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(en_texte())
+	var ok := f.get_error() == OK
+	f.close()
+	return ok and DirAccess.rename_absolute(chemin + ".neuf", chemin) == OK
+
+
+func copie() -> Carte:
+	var c := Carte.new()
+	c.nom = nom
+	c.date = date
+	c.bouge = bouge.duplicate(true)
+	c.enleve = enleve.duplicate()
+	c.ajoute.assign(ajoute.map(func(a: Dictionary) -> Dictionary: return a.duplicate()))
+	c.relief = relief.duplicate(true)
+	c.peinture = peinture.duplicate(true)
+	return c
+
+
+# --- Ce que le monde lui demande ----------------------------------------------------
+
+func neuf_id() -> int:
+	var n := 0
+	for a in ajoute:
+		n = maxi(n, a.id)
+	return n + 1
+
+
+## L'emprise au sol d'un bâtiment ajouté, en blocs, une fois tourné.
+static func emprise(a: Dictionary) -> Vector2i:
+	var t := Vector2i(5, 5)
+	if a.genre == "batiment":
+		t = Vector2i(a.l, a.p)
+	return Vector2i(t.y, t.x) if quart(a.rot) % 2 else t
+
+
+static func quart(rot: float) -> int:
+	return posmod(roundi(rot / (PI / 2)), 4)
+
+
+static func dans_plaine(x: float) -> bool:
+	return x > Plaine.X0
+
+
+## Les replats sous les bâtiments posés dans la Grande Plaine : [centre, demi-emprise en mètres].
+func replats_plaine() -> Array:
+	var l := []
+	for k: String in bouge:
+		var b: Array = bouge[k]
+		if b.size() == 5 and dans_plaine(b[0]) and not enleve.has(k):
+			l.append([Vector2(b[0], b[1]), Vector2(b[3], b[4]) * Batiment.T * 0.5])
+	for a in ajoute:
+		if a.genre in ["batiment", "metier"] and dans_plaine(a.x):
+			l.append([Vector2(a.x, a.z), Vector2(emprise(a)) * Batiment.T * 0.5])
+	return l
+
+
+## Là où le sol ne se retouche pas : les bords, pour rester raccordé, et les lieux de l'histoire faits sur mesure.
+static func fige(x: float, z: float) -> bool:
+	if x > Plaine.X0:
+		var bord := minf(minf(x - Plaine.X0 - 12.0, Plaine.X1 - x - 6.0), minf(Plaine.Z0 - z - 6.0, z - Plaine.Z1 - 6.0))
+		return bord < 0.0 or Camps.dedans(Vector2(x, z), Camps.PLAT + 3.0) or (x < 95.0 and absf(z - Plaine.PASSAGE) < 9.0)
+	if x < Sol.X0 + 9.0 or x > -Sol.X0 - 9.0 or z > Sol.Z0 - 10.0 or z < Sol.Z0 - (Sol.NZ - 1) * Sol.PAS + 10.0:
+		return true
+	return Barrages.reserve(x, z)
+
+
+## Peut-on poser quelque chose ici ? Vide si oui, sinon la raison.
+static func refus(x: float, z: float, demi := 0.0) -> String:
+	if x > Monde.BORD_X:
+		if x + demi > Plaine.X1 - 12.0 or z + demi > Plaine.Z0 - 12.0 or z - demi < Plaine.Z1 + 12.0:
+			return "Hors de la carte"
+		if x - demi < Plaine.X0:
+			return "Trop près du pont"
+	elif absf(x) + demi > Monde.BORD_X or z + demi > Monde.DEBUT_Z or z - demi < Monde.FOND_Z:
+		return "Hors de la carte"
+	for d: Vector2 in [Vector2.ZERO, Vector2(demi, demi), Vector2(-demi, demi), Vector2(demi, -demi), Vector2(-demi, -demi)]:
+		if Barrages.reserve(x + d.x, z + d.y):
+			return "Réservé à un grand barrage"
+	if demi > 1.5 and Camps.dedans(Vector2(x, z), demi + 2.0):
+		return "Réservé à un camp de NORMA"
+	return ""

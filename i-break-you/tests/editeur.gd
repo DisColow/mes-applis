@@ -1,0 +1,321 @@
+extends Node
+## Les essais de l'éditeur de mapmonde, lancés par essai.gd :
+##   editeur           retouche tout ce qui peut l'être, enregistre, puis compare le vrai jeu à ce que montrait l'éditeur ;
+##   captures-editeur  refait ses images (il faut un écran).
+
+const DOSSIER := "user://essai-editeur"
+
+var essai: Node
+var ed: Editeur
+
+
+func ouvre() -> void:
+	if DirAccess.dir_exists_absolute(DOSSIER + "/anciennes"):
+		for f in DirAccess.get_files_at(DOSSIER + "/anciennes"):
+			DirAccess.remove_absolute(DOSSIER + "/anciennes/" + f)
+	for f: String in ["monde.json", "monde.json.abimee"]:
+		DirAccess.remove_absolute(DOSSIER + "/" + f)
+	Editeur.dossier = DOSSIER
+	var p: Node = essai.principal
+	p.interface.queue_free()
+	p.monde.queue_free()
+	p.interface = null
+	p.monde = null
+	await essai.images(3)
+	ed = Editeur.new()
+	p.add_child(ed)
+	await essai.images(3)
+
+
+func chose(genre: String, quoi: String, pres: Vector2) -> Editeur.Chose:
+	var mieux: Editeur.Chose
+	var loin := INF
+	for c in ed.choses:
+		if c.genre == genre and (quoi == "" or c.quoi == quoi) and not ed.enlevee(c):
+			var p := ed.place(c)
+			var d := Vector2(p[0], p[1]).distance_to(pres)
+			if d < loin:
+				loin = d
+				mieux = c
+	return mieux
+
+
+func prends(c: Editeur.Chose) -> void:
+	ed.choix.assign([c])
+
+
+## Tire ce qui est pris jusqu'ici, comme à la souris. Vrai si l'éditeur a accepté.
+func tire(vers: Vector2) -> bool:
+	var avant := ed._annules.size()
+	var p := ed.place(ed.choix[0])
+	ed._places = {}
+	for c in ed.choix:
+		ed._places[ed.choses.find(c)] = ed.place(c)
+	ed._depart = Vector3(p[0], 0, p[1])
+	ed._sol = Vector3(vers.x, 0, vers.y)
+	ed._depart_ecran = Vector2.ZERO
+	ed._souris = Vector2(100, 100)
+	ed._tire = "deplace"
+	ed._relache()
+	return ed._annules.size() > avant
+
+
+func pose(genre: String, quoi: String, ou: Vector2, rot := 0.0) -> Editeur.Chose:
+	ed.prend_modele(genre, quoi)
+	ed._rot = rot
+	ed.modele.rot = rot
+	ed._sol = Vector3(ou.x, 0, ou.y)
+	var n := ed.choses.size()
+	ed._pose_modele()
+	ed.modele = {}
+	ed._lache_fantome()
+	return ed.choses[-1] if ed.choses.size() > n else null
+
+
+func trait_(o: Editeur.Outil, ou: Vector2, secondes := 0.5) -> void:
+	ed.outil = o
+	ed._commence()
+	ed._trait_change = false
+	ed._sol = Vector3(ou.x, 0, ou.y)
+	ed._palier = ed.monde.hauteur(ou.x, ou.y)
+	ed._tire = "pinceau"
+	for k in int(secondes * 10):
+		match o:
+			Editeur.Outil.RELIEF: ed._sculpte(0.1)
+			Editeur.Outil.PEINDRE: ed._peins()
+			Editeur.Outil.FORET: ed._plante(0.1)
+	ed._relache()
+	ed.outil = Editeur.Outil.CHOISIR
+
+
+## Toutes sortes de retouches, dans les deux parties de la carte.
+func retouche() -> void:
+	prends(chose("batiment", "", Vector2(13, -13)))
+	essai.verifie(tire(Vector2(27, -6)), "une maison se déplace")
+	prends(chose("batiment", "", Vector2(14, -80)))
+	ed.tourne()
+	essai.verifie(ed.choix[0].noeud.taille.x == 6 and ed.choix[0].noeud.taille.z == 5, "un bâtiment tourne d'un quart de tour")
+	prends(chose("batiment", "", Vector2(-13, -31)))
+	essai.verifie(tire(Vector2(260, -70)), "une maison déménage dans la Grande Plaine")
+	prends(chose("batiment", "", Vector2(16, -167)))
+	ed.supprime()
+	essai.verifie(ed.carte.enleve.size() == 1, "un immeuble s'enlève")
+	prends(chose("objet", "citadine", Vector2(0, -90)))
+	tire(Vector2(20, 5))
+	ed.tourne()
+	prends(chose("objet", "caisse", Vector2(0, -20)))
+	ed.supprime()
+	prends(chose("ennemi", "0", Vector2(7, -88)))
+	tire(Vector2(-10, 4))
+	prends(chose("foret", "", Vector2(365, -148)))
+	tire(Vector2(300, -60))
+	prends(chose("foret", "", Vector2(365, -148)))
+	ed.supprime()
+	var m := pose("batiment", "brique", Vector2(-22, 2), PI / 2)
+	essai.verifie(m != null and m.noeud.taille.x == 6, "une maison neuve se pose, tournée")
+	ed.regle(m, "h", 6)
+	ed.regle(m, "mur", Color("338cc7"))
+	essai.verifie(m.noeud.taille.y > 6 and m.ajout.h == 6, "elle gagne des étages")
+	pose("batiment", "beton", Vector2(300, -20))
+	ed.regle(pose("objet", "agglo", Vector2(5, 9), 0.4), "dessus", "CHEZ PO")
+	pose("ennemi", "2", Vector2(30, 6))
+	ed._rng.seed = 5
+	trait_(Editeur.Outil.FORET, Vector2(330, -40), 1.0)
+	trait_(Editeur.Outil.FORET, Vector2(-40, 0), 1.0)
+	ed.pinceau = Editeur.Pinceau.MONTER
+	trait_(Editeur.Outil.RELIEF, Vector2(-35, -70), 1.0)
+	trait_(Editeur.Outil.RELIEF, Vector2(230, -60), 1.0)
+	ed.pinceau = Editeur.Pinceau.LISSER
+	trait_(Editeur.Outil.RELIEF, Vector2(230, -60))
+	ed.couleur = 5
+	trait_(Editeur.Outil.PEINDRE, Vector2(-20, 5))
+	trait_(Editeur.Outil.PEINDRE, Vector2(250, -40))
+	ed.choix.clear()
+
+
+## Ce que montre un monde : de quoi en comparer deux.
+static func releve(m: Monde) -> Dictionary:
+	return {"sol": m.sol._base.duplicate(), "plaine": m.plaine._h.duplicate()}
+
+
+static func ecart(a: PackedFloat32Array, b: PackedFloat32Array) -> float:
+	var e := 0.0
+	for k in a.size():
+		e = maxf(e, absf(a[k] - b[k]))
+	return e
+
+
+func joue() -> void:
+	var v := func(ok: bool, quoi: String) -> void: essai.verifie(ok, quoi)
+	await ouvre()
+	var neuf := releve(ed.monde)
+	v.call(ed.choses.size() > 500 and ed.carte.vide(), "l'éditeur s'ouvre sur le monde d'origine (%d choses à prendre)" % ed.choses.size())
+	# Ce qui est refusé.
+	prends(chose("batiment", "", Vector2(0, -136)))
+	ed.supprime()
+	v.call(ed.carte.vide(), "l'antenne du village ne s'enlève pas")
+	prends(chose("batiment", "", Vector2(13, -13)))
+	v.call(not tire(Vector2(-13, -31)) and not tire(Vector2(90, -500)) and not tire(Vector2(55, -40)) and ed.carte.vide(), "pas de bâtiment sur un autre, hors de la carte ou sur un barrage")
+	trait_(Editeur.Outil.RELIEF, Vector2(189, -29))
+	v.call(ed.carte.vide(), "le sol d'un camp ne se creuse pas")
+	# Une caisse explosive suit son bâtiment.
+	var bati := chose("batiment", "", Vector2(14, -118))
+	var caisse: Editeur.Chose = ed.choses.filter(func(c: Editeur.Chose) -> bool: return c.suit != null)[0]
+	var avant := ed.place(caisse)
+	var p := ed.place(caisse.suit)
+	prends(caisse.suit)
+	v.call(tire(Vector2(p[0], p[1] - 1.0)) and absf(ed.place(caisse)[1] - avant[1] + 1.0) < 0.01, "une caisse explosive suit son bâtiment")
+	ed.annule()
+	v.call(bati != null and ed.carte.vide() and ed.peut_refaire(), "annuler remet la carte d'avant")
+
+	retouche()
+	var depuis := Time.get_ticks_msec()
+	ed._refait_sol()
+	print("replats et relief recalculés en %d ms" % (Time.get_ticks_msec() - depuis))
+	v.call(ed.enregistre(), "la carte s'enregistre")
+	var vu := releve(ed.monde)
+	v.call(ecart(vu.sol, neuf.sol) > 5.0 and ecart(vu.plaine, neuf.plaine) > 3.0, "le relief a bien changé")
+	var places := []
+	for c in ed.choses:
+		if c.noeud and not ed.enlevee(c):
+			places.append([c.genre, c.quoi, c.noeud.position])
+	var vivants := ed.choses.filter(func(c: Editeur.Chose) -> bool: return c.genre == "foret" and ed.monde.plaine.arbres[c.k].vivant).size()
+	var plantes := ed.carte.ajoute.filter(func(a: Dictionary) -> bool: return a.quoi in ["sapin", "arbre"] and a.x > Plaine.X0).size()
+	v.call(plantes > 5, "le pinceau a planté %d arbres dans la plaine" % plantes)
+	var texte := ed.carte.en_texte()
+	print("fichier : %d Ko, %d Ko à envoyer" % [texte.length() / 1024, Partage.emballe(ed.carte).size() / 1024])
+
+	# Le fichier relu donne la même carte.
+	var relue := Carte.ouvre(Editeur.chemin())
+	v.call(relue != null and relue.empreinte() == ed.carte.empreinte() and relue.en_texte() == texte, "le fichier relu est identique")
+	for abime: String in ["", "[]", "{}", "{\"version\":99}", texte.left(400), "{\"version\":1,\"ajoute\":[{\"genre\":\"objet\"},5,{\"id\":1,\"genre\":\"ennemi\",\"quoi\":\"9\",\"x\":0,\"z\":0,\"rot\":0}],\"bouge\":{\"a\":[1,\"b\",2]},\"relief\":{\"sol\":[-4,1,9999999,2,3]},\"peinture\":[]}"]:
+		var c := Carte.lis(abime)
+		if c and not c.vide():
+			v.call(false, "carte abîmée acceptée : " + abime.left(40))
+	v.call(true, "les cartes abîmées sont refusées ou vidées")
+
+	# Tout annuler, tout refaire.
+	var n := ed._annules.size()
+	while ed.peut_annuler():
+		ed.annule()
+	var retour := releve(ed.monde)
+	v.call(ed.carte.vide() and ecart(retour.sol, neuf.sol) < 0.001 and ecart(retour.plaine, neuf.plaine) < 0.001, "tout annuler (%d fois) rend le monde d'origine" % n)
+	print("ZZ vide ", ed.carte.vide(), " ", ecart(retour.sol, neuf.sol), " ", ecart(retour.plaine, neuf.plaine), " ", ed.carte.en_texte().left(600))
+	while ed.peut_refaire():
+		ed.refais()
+	v.call(ed.carte.en_texte() == relue.en_texte().replace("\"date\":%s" % JSON.stringify(relue.date), "\"date\":%s" % JSON.stringify(ed.carte.date)), "tout refaire rend la carte retouchée")
+	for q in 1:
+		var t1 := ed.carte.en_texte()
+		var t2 := relue.en_texte()
+		for k in t1.length():
+			if t1[k] != t2[k]:
+				print("ZZ ", t1.substr(k-40,90), "\nZZ ", t2.substr(k-40,90))
+				break
+	ed.remplace(relue)
+	print("ZZ remplace ", ecart(vu.sol, releve(ed.monde).sol))
+
+	# Le vrai jeu montre la même chose.
+	ed.vise = Vector2(0, 0)
+	ed.niveau_essai = 34
+	ed.essaie()
+	await essai.images(6)
+	var jeu: Monde = essai.principal.monde
+	v.call(jeu != null and jeu.en_jeu and jeu.niveau == 34, "« Essayer ici » lance une partie")
+	var la := releve(jeu)
+	v.call(ecart(la.sol, vu.sol) < 0.02 and ecart(la.plaine, vu.plaine) < 0.02, "le relief du jeu est celui de l'éditeur (écart %.3f et %.3f)" % [ecart(la.sol, vu.sol), ecart(la.plaine, vu.plaine)])
+	var perdus := []
+	for x: Array in places:
+		if x[0] == "ennemi" or (x[1] in ["sapin", "arbre"] and x[2].x > Plaine.X0):
+			continue
+		var l: Array = jeu.batiments if x[0] == "batiment" else jeu.objets
+		if not l.any(func(o: Node3D) -> bool: return o.visible and o.position.distance_to(x[2]) < 0.06):
+			perdus.append(x)
+	v.call(perdus.is_empty(), "chaque bâtiment et chaque objet est à la même place (%d perdus : %s)" % [perdus.size(), str(perdus.slice(0, 3))])
+	v.call(jeu.plaine.arbres.filter(func(a: Dictionary) -> bool: return a.vivant).size() == vivants + plantes, "la forêt aussi, avec les arbres plantés")
+	v.call(jeu.batiments.filter(func(b: Batiment) -> bool: return b.has_meta("ajout")).size() == 2 and jeu.objets.any(func(o: Objet) -> bool: return o.get_children().any(func(l: Node) -> bool: return l is Label3D and l.text == "CHEZ PO")), "les ajouts sont là, panneau compris")
+	jeu.sans_arret = true
+	var mien: Batiment = jeu.batiments.filter(func(b: Batiment) -> bool: return b.has_meta("ajout"))[0]
+	jeu.frappe_zone(mien.position + Vector3.UP * 2, 9.0, 999.0, Vector3.LEFT * 5)
+	await essai.images(60)
+	v.call(mien.detruit, "un bâtiment ajouté se casse et s'écroule")
+	var photo := jeu.sauve()
+	ed.revient()
+	await essai.images(8)
+	v.call(ed.monde != null and not ed.en_essai and ed.carte.en_texte().length() > 1000, "F5 ramène à l'éditeur, carte intacte")
+
+	# Une partie gardée ne se reprend pas à l'identique sur une autre carte.
+	Carte.edition = false
+	Carte.imposee = relue
+	var autre := Monde.new()
+	essai.principal.add_child(autre)
+	v.call(autre._signature() == photo.carte, "une sauvegarde se reprend sur la même carte")
+	autre.queue_free()
+	Carte.imposee = Carte.new()
+	autre = Monde.new()
+	essai.principal.add_child(autre)
+	v.call(autre._signature() != photo.carte, "et pas telle quelle sur une autre")
+	autre.queue_free()
+
+	# Du PC au téléphone.
+	var pc := Partage.new()
+	var tel := Partage.new()
+	tel.ou_crier = PackedStringArray(["127.0.0.1"])
+	essai.add_child(pc)
+	essai.add_child(tel)
+	var arrivee := []
+	tel.recue.connect(func(c: Carte) -> void: arrivee.append(c))
+	tel.rate.connect(func(t: String) -> void: arrivee.append(t))
+	v.call(pc.donne(relue), "le PC attend le téléphone")
+	tel.cherche()
+	for k in 200:
+		await essai.images(1)
+		OS.delay_msec(5)
+		if not arrivee.is_empty():
+			break
+	v.call(arrivee.size() == 1 and arrivee[0] is Carte and arrivee[0].en_texte() == relue.en_texte(), "le téléphone reçoit la même carte par le réseau")
+	pc.arrete()
+
+
+func photo(nom: String) -> void:
+	await essai.images(45)
+	await essai.photo(nom)
+
+
+func captures() -> void:
+	await ouvre()
+	ed.vue.dis("")
+	var regarde := func(ou: Vector2, recul: float, lacet := 0.0, tangage := -0.8) -> void:
+		ed.vise = ou
+		ed._vise = ou
+		ed.recul = recul
+		ed._recul = recul
+		ed.lacet = lacet
+		ed._lacet = lacet
+		ed.tangage = tangage
+		ed._tangage = tangage
+	regarde.call(Vector2(0, -45), 95.0, 0.5)
+	await photo("editeur")
+	retouche()
+	regarde.call(Vector2(-10, -5), 60.0, 0.4)
+	prends(ed.choses.filter(func(c: Editeur.Chose) -> bool: return c.ajout != null and c.genre == "batiment")[0])
+	ed.choix_change.emit()
+	await photo("editeur-maison")
+	ed.prend_outil(Editeur.Outil.BATIMENTS)
+	ed.prend_modele("batiment", "bois")
+	await essai.images(60)
+	regarde.call(Vector2(10, -60), 80.0, -0.3)
+	await photo("editeur-batiments")
+	ed.prend_outil(Editeur.Outil.OBJETS)
+	await essai.images(90)
+	await photo("editeur-objets")
+	ed.prend_outil(Editeur.Outil.RELIEF)
+	regarde.call(Vector2(235, -60), 110.0, 0.3)
+	await photo("editeur-relief")
+	ed.prend_outil(Editeur.Outil.PEINDRE)
+	await photo("editeur-peindre")
+	ed.vue._cartes()
+	await photo("editeur-cartes")
+	ed.vue.envoie()
+	await photo("editeur-envoi")
+	ed.vue.aide()
+	await photo("editeur-aide")

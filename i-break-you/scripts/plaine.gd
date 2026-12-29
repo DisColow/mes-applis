@@ -42,13 +42,19 @@ var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 
 ## Relief et maillages, gardés d'une partie à l'autre : ils ne changent jamais.
-static var _h := PackedFloat32Array()
+static var _h0 := PackedFloat32Array()
 static var _mailles: Array[ArrayMesh] = []
 static var _collisions: Array[ConcavePolygonShape3D] = []
 static var _rubans: Array[ArrayMesh] = []
 
 const LOTS := 4  ## Le terrain est découpé en 4 x 4 morceaux, refaits un par un quand on creuse.
 const BANDE := 26  ## Longueur d'un morceau de route, en pas de 4 m.
+static var _refaites := {}  ## Les morceaux que la carte de l'éditeur a changés : rang -> [maillage, collision].
+static var _refaites_de := 0
+var _plan: Carte
+var _peint := {}  ## Point de grille -> rang dans Carte.PEINTURES.
+var _lots_neufs := {}
+var _h := PackedFloat32Array()  ## Relief d'avant les coups, retouches de l'éditeur comprises.
 var _sol := PackedFloat32Array()  ## Relief de cette partie, trous compris.
 var _noeuds: Array[MeshInstance3D] = []
 var _formes: Array[CollisionShape3D] = []
@@ -91,15 +97,94 @@ func _init() -> void:
 	_rng.seed = 512
 	route_boucle = spline(BOUCLE, true, 4.0)
 	sentier = spline(SENTIER, false, 2.5)
-	var neuf := _h.is_empty()
+	var neuf := _h0.is_empty()
 	if neuf:
 		_releve()
+	_h = _h0
 	_sol = _h.duplicate()
 	if neuf:
 		for b in LOTS * LOTS:
 			_maille_lot(b, _mailles, _collisions)
 		for k in _nb_rubans():
 			_rubans.append(_maille_ruban(k))
+
+
+## Le relief et les couleurs retouchés dans l'éditeur, puis les replats sous ce qu'il a posé ici. À appeler avant _ready.
+func prend(plan: Carte) -> void:
+	_plan = plan
+	_peint = plan.peinture.plaine
+	refait()
+	for k: int in _peint:
+		salit(k)
+	_lots_neufs = {}
+	for b in _lots_a_refaire:
+		_lots_neufs[b] = true
+	_lots_a_refaire = []
+
+
+## Les replats posés par le jeu lui-même, comme Metiers.PLACES : [centre, demi-emprise en mètres].
+func _replats() -> Array:
+	return _plan.replats_plaine()
+
+
+func refait() -> void:
+	var avant := _h
+	_h = _h0.duplicate()
+	for k: int in _plan.relief.plaine:
+		_h[k] += float(_plan.relief.plaine[k])
+	_sol = _h
+	for r: Array in _replats():
+		_aplanit(r[0], r[1])
+	_sol = _h.duplicate()
+	for k in _h.size():
+		if absf(_h[k] - avant[k]) > 0.0005:
+			salit(k)
+
+
+## Un replat sous un bâtiment. La grille est grosse : le plat déborde d'une case.
+func _aplanit(centre: Vector2, demi: Vector2) -> void:
+	_sol = _h
+	var niveau := hauteur(centre.x, centre.y)
+	var bord := 16.0
+	for j in range(maxi(1, floori((Z0 - centre.y - demi.y - bord) / PAS)), mini(N - 1, ceili((Z0 - centre.y + demi.y + bord) / PAS)) + 1):
+		for i in range(maxi(1, floori((centre.x - demi.x - bord - X0) / PAS)), mini(N - 1, ceili((centre.x + demi.x + bord - X0) / PAS)) + 1):
+			var d := ((Vector2(X0 + i * PAS, Z0 - j * PAS) - centre).abs() - demi).max(Vector2.ZERO).length()
+			var k := j * (N + 1) + i
+			_h[k] = lerpf(niveau, _h[k], smoothstep(PAS * 1.5, bord, d))
+
+
+func salit(k: int) -> void:
+	var lot := N / LOTS
+	var i := k % (N + 1)
+	var j := k / (N + 1)
+	for bi in range(maxi(0, i - 2) / lot, mini(LOTS - 1, (i + 1) / lot) + 1):
+		for bj in range(maxi(0, j - 2) / lot, mini(LOTS - 1, (j + 1) / lot) + 1):
+			if not bj * LOTS + bi in _lots_a_refaire:
+				_lots_a_refaire.append(bj * LOTS + bi)
+
+
+static func point(x: float, z: float) -> int:
+	return clampi(roundi((Z0 - z) / PAS), 0, N) * (N + 1) + clampi(roundi((x - X0) / PAS), 0, N)
+
+
+func peinture(x: float, z: float) -> int:
+	return _peint.get(point(x, z), -1)
+
+
+## Dans l'éditeur, le temps est arrêté : c'est lui qui redessine. Renvoie ce qu'il reste à faire.
+func redessine(combien: int, routes := false) -> int:
+	for n in combien:
+		if _lots_a_refaire.is_empty():
+			break
+		var m: Array[ArrayMesh] = []
+		var c: Array[ConcavePolygonShape3D] = []
+		var b: int = _lots_a_refaire.pop_front()
+		_maille_lot(b, m, c)
+		_noeuds[b].mesh = m[0]
+	if routes:
+		for k in _nb_rubans():
+			_noeuds_route[k].mesh = _maille_ruban(k)
+	return _lots_a_refaire.size()
 
 
 func dedans(x: float) -> bool:
@@ -124,14 +209,14 @@ func _releve() -> void:
 		var bord := minf(X1 - x, minf(Z0 - z, z - Z1))
 		h += pow(clampf((42.0 - bord) / 42.0, 0.0, 1.0), 1.6) * 44.0 * (0.85 + 0.5 * fin.get_noise_2d(x, z))
 		return maxf(h, 0.0)
-	_h.resize((N + 1) * (N + 1))
+	_h0.resize((N + 1) * (N + 1))
 	for j in N + 1:
 		for i in N + 1:
-			_h[j * (N + 1) + i] = brut.call(X0 + i * PAS, Z0 - j * PAS)
+			_h0[j * (N + 1) + i] = brut.call(X0 + i * PAS, Z0 - j * PAS)
 	var proche := PackedFloat32Array()
-	proche.resize(_h.size())
+	proche.resize(_h0.size())
 	proche.fill(99.0)
-	var niveau := _h.duplicate()
+	var niveau := _h0.duplicate()
 	for ferme: bool in [true, false]:
 		var pts := route_boucle if ferme else _acces()
 		var hs := PackedFloat32Array()
@@ -152,8 +237,8 @@ func _releve() -> void:
 					if d < proche[q]:
 						proche[q] = d
 						niveau[q] = s
-	for q in _h.size():
-		_h[q] = lerpf(niveau[q], _h[q], smoothstep(9.0, 23.0, proche[q]))
+	for q in _h0.size():
+		_h0[q] = lerpf(niveau[q], _h0[q], smoothstep(9.0, 23.0, proche[q]))
 	for d: Array in TREMPLINS:  # Un replat sous chaque tremplin, sinon la colline le mange.
 		var pied := Vector2(d[0], d[1])
 		var cap := Vector2(-sin(deg_to_rad(d[2])), -cos(deg_to_rad(d[2])))
@@ -165,7 +250,7 @@ func _releve() -> void:
 				var q := Vector2(X0 + i * PAS, Z0 - j * PAS)
 				var e := q.distance_to(Geometry2D.get_closest_point_to_segment(q, pied - cap * 6.0, pied + cap * 16.0))
 				var k := j * (N + 1) + i
-				_h[k] = lerpf(niv, _h[k], smoothstep(8.0, 24.0, e))
+				_h0[k] = lerpf(niv, _h0[k], smoothstep(8.0, 24.0, e))
 	for c in Camps.LIEUX:  # Les camps de NORMA sont posés à plat.
 		var niv: float = brut.call(c.centre.x, c.centre.y)
 		var plat: float = c.rayon + Camps.PLAT
@@ -173,9 +258,9 @@ func _releve() -> void:
 			for i in N + 1:
 				var e: float = c.centre.distance_to(Vector2(X0 + i * PAS, Z0 - j * PAS))
 				if e < plat + 16.0:
-					_h[j * (N + 1) + i] = lerpf(niv, _h[j * (N + 1) + i], smoothstep(plat + 3.0, plat + 16.0, e))
+					_h0[j * (N + 1) + i] = lerpf(niv, _h0[j * (N + 1) + i], smoothstep(plat + 3.0, plat + 16.0, e))
 	for j in N + 1:  # Raccord exact avec le sol du hameau.
-		_h[j * (N + 1)] = 0.0
+		_h0[j * (N + 1)] = 0.0
 
 
 func _acces() -> PackedVector2Array:
@@ -262,6 +347,10 @@ func normale(x: float, z: float) -> Vector3:
 
 
 func couleur(x: float, y: float, z: float) -> Color:
+	if not _peint.is_empty():
+		var n := peinture(x, z)
+		if n >= 0:
+			return Carte.PEINTURES[n].c
 	var c := PALE
 	var d := Vector2(x, z).distance_to(BOIS)
 	if d < BOIS_R + 6.0:
@@ -352,6 +441,8 @@ func _pose_ruban(f: Formes, pts: PackedVector2Array, ferme: bool, demi: float, d
 	for k in range(de, a_):
 		if trou(pts[k].x, pts[k].y) > 0.4 or trou(pts[(k + 1) % n].x, pts[(k + 1) % n].y) > 0.4:
 			continue  # Cette partie de la route est partie avec le sol.
+		if not _peint.is_empty() and peinture(pts[k].x, pts[k].y) >= 0:
+			continue  # Repeinte dans l'éditeur.
 		var c := GOUDRON.lightened(0.03 * (k % 3))
 		for s in 4:
 			bande.call(k, -demi + demi * 0.5 * s, -demi + demi * 0.5 * (s + 1), 0.1, c)
@@ -364,13 +455,24 @@ func _pose_ruban(f: Formes, pts: PackedVector2Array, ferme: bool, demi: float, d
 
 func _ready() -> void:
 	var corps := _corps()
+	var de := 0 if _plan == null or _plan.vide() else _plan.en_texte().hash()
+	if de != _refaites_de or Carte.edition:
+		_refaites = {}
+		_refaites_de = de
 	for b in LOTS * LOTS:
-		_noeuds.append(_pose(_mailles[b]))
+		if _lots_neufs.has(b) and not _refaites.has(b):
+			var m: Array[ArrayMesh] = []
+			var s: Array[ConcavePolygonShape3D] = []
+			_maille_lot(b, m, s)
+			_refaites[b] = [m[0], s[0]]
+		_noeuds.append(_pose(_refaites[b][0] if _refaites.has(b) else _mailles[b]))
 		var c := CollisionShape3D.new()
-		c.shape = _collisions[b]
+		c.shape = _refaites[b][1] if _refaites.has(b) else _collisions[b]
 		corps.add_child(c)
 		_formes.append(c)
-	for m in _rubans:
+	if not _refaites.is_empty() and not _refaites.has("rubans"):
+		_refaites.rubans = range(_nb_rubans()).map(func(k: int) -> ArrayMesh: return _maille_ruban(k))
+	for m: ArrayMesh in _refaites.get("rubans", _rubans):
 		_noeuds_route.append(_pose(m))
 	_tremplins()
 	_rails()
@@ -535,6 +637,7 @@ func _foret() -> void:
 	var par_lot: Array = []
 	for k in 10:
 		par_lot.append([])
+	var batis := _plan.replats_plaine() if _plan else []
 	for p in places:
 		var secteur := 4
 		if p.distance_to(BOIS) < BOIS_R:
@@ -547,8 +650,16 @@ func _foret() -> void:
 		mm.use_colors = true  # Sans couleur d'instance, le rendu Compatibility les peint en noir.
 		mm.mesh = Modeles.de_foret("arbre" if l % 2 else "sapin")
 		mm.instance_count = par_lot[l].size()
+		var noeud := MultiMeshInstance3D.new()
+		noeud.multimesh = mm
+		add_child(noeud)
+		_lots.append(noeud)
 		for i in par_lot[l].size():
 			var p: Vector2 = par_lot[l][i]
+			var cle := Carte.cle("foret", p.x, p.y)
+			var origine := p
+			if _plan and _plan.bouge.has(cle):
+				p = Vector2(_plan.bouge[cle][0], _plan.bouge[cle][1])
 			var pos := Vector3(p.x, hauteur(p.x, p.y) - 0.1, p.y)
 			var e := _rng.randf_range(1.15, 1.75)
 			var nuances: Array = Modeles.NUANCES["arbre" if l % 2 else "sapin"]
@@ -559,14 +670,48 @@ func _foret() -> void:
 			if not _cases.has(c):
 				_cases[c] = PackedInt32Array()
 			_cases[c].append(arbres.size())
-			arbres.append({"p": pos, "vivant": true, "frole": 0.0, "lot": l, "i": i, "e": e, "nuance": nuance})
+			arbres.append({"p": pos, "vivant": true, "frole": 0.0, "lot": l, "i": i, "e": e, "nuance": nuance, "cle": cle, "origine": origine})
+			if not Carte.edition and (_plan and _plan.enleve.has(cle) or batis.any(func(r: Array) -> bool: return ((p - r[0]).abs() - r[1] - Vector2.ONE * 1.5).max(Vector2.ZERO) == Vector2.ZERO)):
+				coupe(arbres.size() - 1)
+	if _plan and not Carte.edition:
+		_plante_ajouts()
+	for k in 12:
+		var p := sentier[(k + 1) * (sentier.size() - 1) / 13]
+		boulons.append(Vector3(p.x, hauteur(p.x, p.y) + 1.3, p.y))
+
+
+## Retiré avant même le début : ni vu, ni cogné.
+func coupe(k: int) -> void:
+	arbres[k].vivant = false
+	_lots[arbres[k].lot].multimesh.set_instance_transform(arbres[k].i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), arbres[k].p))
+
+
+## Les arbres plantés dans l'éditeur rejoignent la forêt : il peut y en avoir des centaines.
+func _plante_ajouts() -> void:
+	for espece: String in ["sapin", "arbre"]:
+		var l := _plan.ajoute.filter(func(a: Dictionary) -> bool: return a.genre == "objet" and a.quoi == espece and Carte.dans_plaine(a.x))
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = Modeles.de_foret(espece)
+		mm.instance_count = l.size()
+		var lot := _lots.size()
+		for i in l.size():
+			var a: Dictionary = l[i]
+			var pos := Vector3(a.x, hauteur(a.x, a.z) - 0.1, a.z)
+			var e: float = a.get("e", 1.4)
+			var nuance: Color = Modeles.NUANCES[espece][a.id % Modeles.NUANCES[espece].size()]
+			mm.set_instance_color(i, nuance)
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, a.rot).scaled(Vector3.ONE * e), pos))
+			var c := Vector2i((Vector2(a.x, a.z) / 6.0).floor())
+			if not _cases.has(c):
+				_cases[c] = PackedInt32Array()
+			_cases[c].append(arbres.size())
+			arbres.append({"p": pos, "vivant": true, "frole": 0.0, "lot": lot, "i": i, "e": e, "nuance": nuance, "cle": ""})
 		var noeud := MultiMeshInstance3D.new()
 		noeud.multimesh = mm
 		add_child(noeud)
 		_lots.append(noeud)
-	for k in 12:
-		var p := sentier[(k + 1) * (sentier.size() - 1) / 13]
-		boulons.append(Vector3(p.x, hauteur(p.x, p.y) + 1.3, p.y))
 
 
 ## Ni tremplin, ni tuyau, ni piste d'élan à cet endroit.

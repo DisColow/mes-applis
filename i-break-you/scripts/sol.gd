@@ -29,6 +29,12 @@ var _larges: Array[Rect2] = []
 
 ## Dalles intactes, gardées d'une partie à l'autre : elles ne changent jamais.
 static var _neuves: Array[Array] = []
+static var _neuves_de := 0  ## La carte pour laquelle elles ont été faites.
+
+var _brut := PackedFloat32Array()  ## Le relief avant les replats et les retouches de l'éditeur.
+var _replats: Array[Array] = []  ## [centre, demi-emprise, hauteur], dans l'ordre où ils ont été faits.
+var _plan: Carte
+var _peint := {}  ## Point de grille -> rang dans Carte.PEINTURES.
 
 
 func _init() -> void:
@@ -39,7 +45,60 @@ func _init() -> void:
 	for j in NZ:
 		for i in NX:
 			_base[j * NX + i] = _relief(X0 + i * PAS, Z0 - j * PAS, bruit)
+	_brut = _base.duplicate()
 	_hauteurs = _base.duplicate()
+
+
+## Le relief et les couleurs retouchés dans l'éditeur. À appeler avant le premier replat.
+func prend(plan: Carte) -> void:
+	_plan = plan
+	_peint = plan.peinture.sol
+	for k: int in plan.relief.sol:
+		_base[k] = _brut[k] + float(plan.relief.sol[k])
+		_hauteurs[k] = _base[k]
+
+
+## Dans l'éditeur : le relief, puis chaque replat à sa nouvelle place. Ne redessine que les dalles qui ont changé.
+func refait(replats: Array[Array]) -> void:
+	var avant := _base
+	_base = _brut.duplicate()
+	for k: int in _plan.relief.sol:
+		_base[k] += float(_plan.relief.sol[k])
+	_hauteurs = _base.duplicate()
+	_replats = []
+	for r in replats:
+		aplanit(r[0], r[1])
+	for k in _base.size():
+		if absf(_base[k] - avant[k]) > 0.0005:
+			salit(k)
+
+
+## Les dalles autour d'un point de grille sont à redessiner.
+func salit(k: int) -> void:
+	var i := k % NX
+	var j := k / NX
+	for di in range(maxi(0, i - 2) / DALLE, mini(COLONNES - 1, (i + 1) / DALLE) + 1):
+		for dj in range(maxi(0, j - 2) / DALLE, mini(RANGEES - 1, (j + 1) / DALLE) + 1):
+			var d := dj * COLONNES + di
+			if not d in _a_refaire:
+				_a_refaire.append(d)
+
+
+## Dans l'éditeur, le temps est arrêté : c'est lui qui redessine les dalles.
+func redessine(combien: int) -> int:
+	for n in mini(combien, _a_refaire.size()):
+		_dalles[_a_refaire[0]].mesh = _maille(_a_refaire[0])[0]
+		_a_refaire.remove_at(0)
+	return _a_refaire.size()
+
+
+static func point(x: float, z: float) -> int:
+	return clampi(roundi((Z0 - z) / PAS), 0, NZ - 1) * NX + clampi(roundi((x - X0) / PAS), 0, NX - 1)
+
+
+## Ce qui a été peint à cet endroit, ou -1.
+func peinture(x: float, z: float) -> int:
+	return _peint.get(point(x, z), -1)
 
 
 ## La rue monte et descend en pente douce ; les côtés font de petites collines. Tout finit à zéro au bord,
@@ -74,6 +133,7 @@ func aplanit(centre: Vector2, demi: Vector2) -> float:
 			var k := j * NX + i
 			_base[k] = lerpf(niveau, _base[k], smoothstep(2.4, bord, d))
 			_hauteurs[k] = _base[k]
+	_replats.append([centre, demi, niveau])
 	return niveau
 
 
@@ -106,6 +166,10 @@ func _ready() -> void:
 
 ## À appeler une fois tous les replats faits.
 func construit() -> void:
+	var de := 0 if _plan == null or _plan.vide() else _plan.en_texte().hash()
+	if _neuves_de != de or Carte.edition:
+		_neuves = []
+		_neuves_de = de
 	if _neuves.is_empty():
 		for d in COLONNES * RANGEES:
 			_neuves.append(_maille(d))
@@ -254,9 +318,18 @@ func _maille(d: int) -> Array:
 				var ns: Array[Vector3] = [_normale(i, j), _normale(i, j + 1), _normale(i + 1, j + 1), _normale(i + 1, j)]
 				var bas := _herbe(x, z - 0.01)
 				var haut := _herbe(x, z - PAS + 0.01)
-				f.lisse3([a, e, c], [ns[0], ns[1], ns[2]], [bas, haut, haut])
-				f.lisse3([a, c, b], [ns[0], ns[2], ns[3]], [bas, haut, bas])
-				entieres[Vector2i(i, j)] = [a, b, c, e, ns]
+				var teintes: Array[Color] = [bas, haut, haut, bas]
+				var peints := 0
+				if not _peint.is_empty():
+					for q in 4:
+						var n: int = _peint.get([k, k + NX, k + NX + 1, k + 1][q], -1)
+						if n >= 0:
+							teintes[q] = Carte.PEINTURES[n].c
+							peints += 1
+				f.lisse3([a, e, c], [ns[0], ns[1], ns[2]], [teintes[0], teintes[1], teintes[2]])
+				f.lisse3([a, c, b], [ns[0], ns[2], ns[3]], [teintes[0], teintes[2], teintes[3]])
+				if peints < 4:  # Peint partout : la route qui passait là est recouverte.
+					entieres[Vector2i(i, j)] = [a, b, c, e, ns]
 				continue
 			for t: Array in [[a, e, c], [a, c, b]]:
 				var coul := TERRE.lightened(0.06 * ((i * 5 + j * 3) % 4))

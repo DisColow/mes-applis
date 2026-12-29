@@ -8,7 +8,23 @@ var banc: Banc
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = true
+	var args := OS.get_cmdline_user_args()
+	var essai := args.size() > 0 and args[0] != "ouvre-editeur" and ResourceLoader.exists("res://tests/essai.gd")
+	Carte.permise = not essai
+	if OS.has_feature("editeur") or "ouvre-editeur" in args:
+		add_child(Editeur.new())
+		return
 	_nouveau_monde()
+	_branche_interface()
+	interface.montre_menu()
+	if essai:
+		var e: Node = load("res://tests/essai.gd").new()
+		e.set("principal", self)
+		e.set("mode", args[0])
+		add_child(e)
+
+
+func _branche_interface() -> void:
 	interface = Interface.new()
 	interface.monde = monde
 	add_child(interface)
@@ -30,13 +46,27 @@ func _ready() -> void:
 	interface.reprendre.connect(_reprends)
 	interface.mesurer.connect(_mesurer)
 	interface.branche(monde)
-	interface.montre_menu()
-	var args := OS.get_cmdline_user_args()
-	if args.size() > 0 and ResourceLoader.exists("res://tests/essai.gd"):
-		var e: Node = load("res://tests/essai.gd").new()
-		e.set("principal", self)
-		e.set("mode", args[0])
-		add_child(e)
+
+
+## L'éditeur essaie sa carte : une vraie partie, à l'endroit regardé, tous barrages ouverts.
+func essaie(ici: Vector2, cap: float, niveau: int) -> void:
+	Barrages.leves = true
+	Sauvegarde.sur_disque = false
+	_nouveau_monde()
+	_branche_interface()
+	monde.heros.position = Vector3(ici.x, monde.hauteur(ici.x, ici.y) + 0.3, ici.y)
+	interface.en_partie()
+	monde.commence(niveau)
+	monde.heros.tourne_vers(Vector3(-sin(cap), 0, -cos(cap)))
+	monde.camera.lacet = cap
+
+
+func arrete_essai() -> void:
+	get_tree().paused = false
+	interface.queue_free()
+	monde.queue_free()
+	interface = null
+	monde = null
 
 
 func _nouveau_monde() -> void:

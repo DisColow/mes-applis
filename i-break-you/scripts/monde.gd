@@ -49,6 +49,12 @@ var _modele := {}  ## Le monde tel qu'il vient d'être construit : c'est par leu
 var pieces := 0
 var magasins: Array[Magasin] = []
 var livraisons := Livraisons.new()
+var plan: Carte  ## Les retouches de l'éditeur, dans ce monde-ci seulement (ni Morneville, ni Chutt).
+var elements: Array[Dictionary] = []  ## Dans l'éditeur : tout ce qui peut être pris à la souris.
+var rang_ajouts := 0  ## Dans l'éditeur : après combien de replats viennent ceux de ses bâtiments.
+var _fixe := true  ## Ce qui se pose en ce moment appartient à l'histoire : l'éditeur n'y touche pas.
+var _cles := {}
+var _jetes: Array[Node] = []
 var passages := Passages.new()
 var barrages := Barrages.new()
 var quetes := Quetes.new()
@@ -228,6 +234,10 @@ func _cretes(ouvertes := true) -> void:
 
 
 func _terrain() -> void:
+	plan = Carte.courante()
+	if not plan.vide() or Carte.edition:
+		sol.prend(plan)
+		plaine.prend(plan)
 	_cretes()
 	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.95, 0.79, 0.52))
 	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.5, 0.52, 0.62))
@@ -413,10 +423,19 @@ func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) ->
 
 
 func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, coul: Color, toit: Color, pignon: bool, ant := 0, nom_ := "") -> Batiment:
+	var cle := _cle("batiment", x, z)
+	var place := [x, z, 0.0]
+	if cle != "" and plan.bouge.has(cle):
+		place = plan.bouge[cle]
+		if Carte.quart(place[2]) % 2:
+			var q := l
+			l = p
+			p = q
 	var b := Batiment.new()
 	b.monde = self
 	b.nom = nom_
-	b.position = Vector3(x, sol.aplanit(Vector2(x, z), Vector2(l, p) * Batiment.T * 0.5), z)
+	var rang := sol._replats.size()
+	b.position = _replat(place[0], place[1], Vector2i(l, p))
 	add_child(b)
 	b.genere(l, p, h, mat, coul, toit, pignon, _rng)
 	if ant > 0:
@@ -424,20 +443,99 @@ func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, co
 		_antennes.append(b)
 	b.finalise()
 	batiments.append(b)
+	if cle != "":
+		if plan.enleve.has(cle) and nom_ == "" and not Carte.edition:
+			b.efface()
+		_note({"cle": cle, "genre": "batiment", "quoi": "", "noeud": b, "base": [x, z, 0.0], "rang": rang, "fiche": {"l": l, "p": p, "h": h, "mat": mat, "mur": coul, "toit": toit, "pignon": pignon, "ant": ant, "nom": nom_}})
 	return b
 
 
-func _objet(quoi: String, x: float, z: float, rot := 0.0) -> Objet:
-	var o := Objet.cree(quoi)
-	o.position = Vector3(x, hauteur(x, z), z)
-	o.rotation.y = rot
-	if o.modele and quoi not in ["lampadaire", "sapin", "arbre"]:  # Posé à plat sur la pente.
+## La clé d'une chose du monde d'origine, ou rien si l'éditeur ne s'en occupe pas.
+func _cle(quoi: String, x: float, z: float) -> String:
+	if _fixe or plan == null:
+		return ""
+	var c := Carte.cle(quoi, x, z)
+	_cles[c] = int(_cles.get(c, 0)) + 1
+	return c if _cles[c] == 1 else "%s#%d" % [c, _cles[c]]
+
+
+func _note(e: Dictionary) -> void:
+	if Carte.edition:
+		elements.append(e)
+
+
+## Où poser un bâtiment : le sol s'aplanit dessous. Dans la plaine, c'est déjà fait (voir Plaine.prend).
+func _replat(x: float, z: float, blocs: Vector2i) -> Vector3:
+	if x > Plaine.X0:
+		return Vector3(x, plaine.hauteur(x, z), z)
+	return Vector3(x, sol.aplanit(Vector2(x, z), Vector2(blocs) * Batiment.T * 0.5), z)
+
+
+## Une chose ajoutée dans l'éditeur. Son tirage au sort lui est propre : le reste du monde ne bouge pas.
+func pose_ajout(a: Dictionary) -> Node3D:
+	var n: Node3D
+	match a.genre:
+		"batiment":
+			var de := _rng
+			_rng = RandomNumberGenerator.new()
+			_rng.seed = int(a.id) * 7919 + 13
+			var e := Carte.emprise(a)
+			var b := _batiment(a.x, a.z, e.x, e.y, a.h, Carte.MAISONS[a.quoi].mat, a.mur, a.toit, a.pignon)
+			_rng = de
+			b.camp = Casse.Camp.VILLAGE if a.camp == 0 else Casse.Camp.NORMA
+			b.set_meta("ajout", true)
+			n = b
+		"objet":
+			n = _objet(a.quoi, a.x, a.z, a.rot)
+			if a.quoi in Carte.PANNEAUX:
+				n.ecris(a.dessous, a.dessus)
+		"ennemi":
+			ajoute_ennemi(Vector3(a.x, 0.1, a.z), int(a.quoi))
+			n = ennemis[-1]
+			n.rotation.y = a.rot
+	return n
+
+
+func _pose_ajouts(genres: Array) -> void:
+	if "batiment" in genres:
+		rang_ajouts = sol._replats.size()
+	_fixe = true
+	for a in plan.ajoute:
+		if Carte.edition:  # L'éditeur les pose lui-même.
+			break
+		if a.genre in genres and not (a.quoi in ["sapin", "arbre"] and a.x > Plaine.X0):  # Ceux-là sont dans la forêt.
+			pose_ajout(a)
+	_fixe = false
+
+
+## Un objet posé par terre, à plat sur la pente.
+func couche(o: Objet, x: float, z: float, rot: float) -> void:
+	o.transform = Transform3D(Basis(Vector3.UP, rot), Vector3(x, hauteur(x, z), z))
+	if o.modele and o.quoi not in ["lampadaire", "sapin", "arbre"]:
 		var pente := Vector3(hauteur(x - 0.8, z) - hauteur(x + 0.8, z), 1.6, hauteur(x, z - 0.8) - hauteur(x, z + 0.8)).normalized()
 		o.basis = Basis(Quaternion(Vector3.UP, pente)) * o.basis
+
+
+## repere : une clé pour l'éditeur, quand sa place dépend d'autre chose.
+func _objet(quoi: String, x: float, z: float, rot := 0.0, repere := "") -> Objet:
+	var cle := _cle(repere if repere else quoi, x if repere == "" else 0.0, z if repere == "" else 0.0)
+	var base := [x, z, rot]
+	var enleve := cle != "" and plan.enleve.has(cle)
+	if cle != "" and plan.bouge.has(cle):
+		x = plan.bouge[cle][0]
+		z = plan.bouge[cle][1]
+		rot = plan.bouge[cle][2]
+	var o := Objet.cree(quoi)
+	if enleve and not Carte.edition:
+		_jetes.append(o)
+		return o
+	couche(o, x, z, rot)
 	if quoi in Casse.DU_VILLAGE and z > VILLE_Z:
 		o.camp = Casse.Camp.VILLAGE
 	add_child(o)
 	objets.append(o)
+	if cle != "":
+		_note({"cle": cle, "genre": "objet", "quoi": quoi, "noeud": o, "base": base})
 	return o
 
 
@@ -445,6 +543,7 @@ func _construit() -> void:
 	var murs := [Color(1.0, 0.87, 0.55), Color(1.0, 0.68, 0.45), Color(0.7, 0.9, 0.84)]
 	var toits := [Color(0.93, 0.27, 0.25), Color(0.7, 0.36, 0.6), Color(0.2, 0.55, 0.78)]
 	_pose_magasins()  # D'abord : les bâtiments voisins refont ensuite leur replat par-dessus.
+	_fixe = false
 	# Hameau en bois.
 	for k in 6:
 		var s := -1.0 if k % 2 == 0 else 1.0
@@ -508,7 +607,10 @@ func _construit() -> void:
 	_objet("agglo", -8.4, -95.0, 0.4).ecris("Ici, on range les gens", "NORMA")
 	_pose_explosifs()
 	_peuple_plaine()
+	_fixe = true
 	_pose_chantier()
+	_pose_ajouts(["batiment", "metier"])
+	_fixe = true
 	camps.monde = self
 	add_child(camps)
 	sol.construit()
@@ -523,8 +625,8 @@ func _construit() -> void:
 	machine.vaincue_par_heros.connect(_sur_machine_vaincue)
 	add_child(machine)
 	for k in [1, 4, 9, 12, 19, 24]:
-		_chat(batiments[k])
-		voisinage.pardonne(batiments[k])
+		_chat(_debout(k))
+		voisinage.pardonne(_debout(k))
 	voisinage.monde = self
 	add_child(voisinage)
 	livraisons.monde = self
@@ -534,10 +636,45 @@ func _construit() -> void:
 	barrages.monde = self
 	add_child(barrages)
 	_installe_habitants()
+	_fixe = false
 	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 3],
 			[8, -165, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
 			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
-		ajoute_ennemi(Vector3(p[0], 0.1, p[1]), p[2])
+		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
+	_pose_ajouts(["objet", "ennemi"])
+	_fixe = true
+	for n in _jetes:
+		n.free()
+	_jetes.clear()
+
+
+## Un ennemi du monde d'origine, sauf si l'éditeur l'a déplacé ou retiré.
+func _ennemi_prevu(pos: Vector3, type: int) -> void:
+	var cle := _cle("ennemi%d" % type, pos.x, pos.z)
+	var base := [pos.x, pos.z, 0.0]
+	if plan.enleve.has(cle) and not Carte.edition:
+		return
+	if plan.bouge.has(cle):
+		pos.x = plan.bouge[cle][0]
+		pos.z = plan.bouge[cle][1]
+	ajoute_ennemi(pos, type)
+	if plan.bouge.has(cle):
+		ennemis[-1].rotation.y = plan.bouge[cle][2]
+	_note({"cle": cle, "genre": "ennemi", "quoi": str(type), "noeud": ennemis[-1], "base": base})
+
+
+## Le bâtiment de ce rang, ou le plus proche encore là s'il a été enlevé dans l'éditeur.
+func _debout(k: int) -> Batiment:
+	var b := batiments[k]
+	if b.restants > 0:
+		return b
+	var mieux := b
+	var loin := INF
+	for x in batiments:
+		if x.restants > 0 and x.position.distance_to(b.position) < loin:
+			loin = x.position.distance_to(b.position)
+			mieux = x
+	return mieux
 
 
 ## De quoi percuter dans la plaine : bottes de foin, caisses, barrages de NORMA et quelques voitures.
@@ -575,7 +712,7 @@ func _pose_chantier() -> void:
 	bombes.pose(g.bout())
 	bombes.pose(b.position + Vector3.UP * 5 * Batiment.T)
 	for k in [17, 20, 22, 25]:  # Des toits de la ville, à atteindre en grimpant ou en planant.
-		bombes.pose(batiments[k].position + Vector3.UP * (batiments[k].taille.y - 1) * Batiment.T)
+		bombes.pose(_debout(k).position + Vector3.UP * (_debout(k).taille.y - 1) * Batiment.T)
 	_objet("direction", -8.5, -132.0, 0.2).ecris("BOMBES\nTout en haut", "Chantier")
 
 
@@ -609,7 +746,7 @@ func _pose_explosifs() -> void:
 		var b := batiments[p[0]]
 		var d: Vector3 = p[1] if p[1] is Vector3 else (rue.call(b) if p[1] == "rue" else -rue.call(b))
 		var loin: float = (b.taille.x if d.x else b.taille.z) * Batiment.T * 0.5 + 0.9
-		_objet("explosif", b.position.x + d.x * loin, b.position.z + d.z * loin, 0.2)
+		_objet("explosif", b.position.x + d.x * loin, b.position.z + d.z * loin, 0.2, "explosif-%d-%d%d" % [p[0], d.x, d.z])
 	for p: Vector2 in [Vector2(-4, -106), Vector2(4.5, -133), Vector2(4, -183), Vector2(-4.5, -208),
 			Vector2(-3.6, -279.4), Vector2(0, -279.4), Vector2(3.6, -279.4)]:
 		_objet("explosif", p.x, p.y, 0.2)
@@ -630,7 +767,7 @@ func _peuple_plaine() -> void:
 				_objet("cloture", p.x, p.y, rot)
 			for s: float in [-1.0, 1.0]:
 				var p := r[i] + cote * s * 2.5 + t * 3.0
-				ajoute_ennemi(Vector3(p.x, hauteur(p.x, p.y) + 0.2, p.y), 0)
+				_ennemi_prevu(Vector3(p.x, hauteur(p.x, p.y) + 0.2, p.y), 0)
 		elif k % 3 == 1:
 			for c in 3:
 				var p := r[i] + cote * (2.4 + 0.6 * c) + t * (c * 1.5)
@@ -1204,7 +1341,7 @@ func _signature() -> int:
 	for b: Variant in _modele.batiments:
 		if is_instance_valid(b):
 			blocs += b.total
-	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), plaine.boulons.size(), plaine.defis.size(), blocs])
+	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), plaine.boulons.size(), plaine.defis.size(), blocs] + ([plan.empreinte()] if plan and plan.empreinte() else []))
 
 
 ## Remet cette partie-là dans un monde qui vient d'être construit, puis pose le héros à son point de reprise.

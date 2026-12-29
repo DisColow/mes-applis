@@ -81,6 +81,7 @@ extends Node
 ##   ville-partie  y joue au niveau 35, avec les gardes et des bombes lancées à la main ;
 ##   ville-chute  fait tomber toute la ville, et affiche le pire temps de calcul ;
 ##   captures-ville  refait ses images ;
+##   editeur   retouche la mapmonde dans l'éditeur, puis la compare au vrai jeu ; captures-editeur refait ses images ;
 ##   chutt     vérifie Chutt : bruit, oreiller, cloche, couleurs mangées, portrait qu'on rate ;
 ##   chutt-partie  un robot joue tout le village en silence, puis en vacarme ; captures-chutt refait ses images ;
 
@@ -107,6 +108,8 @@ func _ready() -> void:
 		monde().barrages.ouvre_tout()
 	await images(5)
 	match mode:
+		"editeur": await _editeur().joue()
+		"captures-editeur": await _editeur().captures()
 		"barrages": await barrages()
 		"captures-barrages": await captures_barrages()
 		"logique": await logique()
@@ -226,6 +229,14 @@ func _process(_dt: float) -> void:
 		h.vie = Heros.VIE_MAX
 		h.repit = 2.0
 	fin_image.emit()
+
+
+## Les essais de l'éditeur de mapmonde sont dans tests/editeur.gd.
+func _editeur() -> Node:
+	var e: Node = load("res://tests/editeur.gd").new()
+	e.essai = self
+	add_child(e)
+	return e
 
 
 func images(n: int) -> void:
@@ -5347,7 +5358,7 @@ func armee() -> void:
 	for k in 60:
 		fond = maxf(fond, m.plaine.trou(180, -115.0 - k))
 	verifie(fond > 2.5, "coup chargé dans la plaine : trou de %.1f m" % fond)
-	verifie(Plaine._h != m.plaine.relief(), "le relief d'origine reste intact pour la partie suivante")
+	verifie(Plaine._h0 != m.plaine.relief(), "le relief d'origine reste intact pour la partie suivante")
 	# Un robot simple : il va vers le régiment le plus proche et tape, avec un coup chargé de temps en temps.
 	var i := 0
 	var pire := 0.0

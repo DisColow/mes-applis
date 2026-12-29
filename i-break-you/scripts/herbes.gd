@@ -84,6 +84,8 @@ func _ready() -> void:
 			var r := Rect2(q, Vector2.ZERO).grow(6.6 if p.size() > 40 else 4.6)
 			_interdit(r, q, r.size.x * 0.5)
 	for b in monde.batiments:
+		if b.restants == 0:
+			continue
 		var d := Vector2(b.taille.x, b.taille.z) * Batiment.T
 		_interdit(Rect2(Vector2(b.position.x, b.position.z) - d * 0.5, d).grow(0.2))
 
@@ -149,6 +151,9 @@ func _place(v: Vector2i, k: int) -> Transform3D:
 
 ## Couleur du sol à cet endroit, ou transparent là où l'herbe ne pousse pas.
 func _couleur_sol(x: float, z: float) -> Color:
+	var peint := monde.plaine.peinture(x, z) if x > Plaine.X0 else (monde.sol.peinture(x, z) if x > Sol.X0 else -1)
+	if peint >= 0 and absf(monde.plaine.trou(x, z) if x > Plaine.X0 else monde.sol.trou(x, z)) < 0.1:
+		return Carte.PEINTURES[peint].c
 	if x > Plaine.X0:
 		if x > Plaine.X1 or z < Plaine.Z1 or z > Plaine.Z0 or absf(monde.plaine.trou(x, z)) > 0.2:
 			return Color.TRANSPARENT

@@ -352,6 +352,15 @@ func finalise() -> void:
 	PhysicsServer3D.body_set_space(_corps, get_world_3d().space)
 
 
+## Enlevé dans l'éditeur : il garde son rang dans la liste, mais il n'y a plus rien.
+func efface() -> void:
+	restants = 0
+	detruit = true
+	intact = true
+	visible = false
+	PhysicsServer3D.body_set_space(_corps, RID())
+
+
 ## Les blocs droits, seuls à faire de l'ombre dans une tour en grands panneaux.
 func murs() -> MultiMeshInstance3D:
 	for n in get_children():
