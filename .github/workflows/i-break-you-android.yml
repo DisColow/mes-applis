@@ -1,6 +1,6 @@
 name: I break you APK
 
-# Essaie le jeu, compile l'APK, vérifie qu'il démarre dans un émulateur, puis le publie dans une release.
+# Essaie le jeu, compile l'APK et l'éditeur de monde pour Windows, vérifie qu'il démarre dans un émulateur, puis le publie dans une release.
 on:
   push:
     paths: ["i-break-you/**", ".github/workflows/i-break-you-android.yml"]
@@ -39,7 +39,7 @@ jobs:
           sudo install "Godot_v$GODOT-stable_linux.x86_64" /usr/local/bin/godot
           d="$HOME/.local/share/godot/export_templates/$GODOT.stable"
           mkdir -p "$d" "$HOME/.config/godot"
-          unzip -q -j "Godot_v$GODOT-stable_export_templates.tpz" 'templates/android_*' templates/version.txt -d "$d"
+          unzip -q -j "Godot_v$GODOT-stable_export_templates.tpz" 'templates/android_*' templates/windows_release_x86_64.exe templates/version.txt -d "$d"
           cat > "$HOME/.config/godot/editor_settings-$GODOT.tres" <<FIN
           [gd_resource type="EditorSettings" format=3]
 
@@ -109,6 +109,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- chats
       - name: Essai des bâtiments à métier
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- metiers
+      - name: L'éditeur de monde, sa carte et son envoi au téléphone
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- editeur
       - name: Arbres et forêt
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- arbres
       - name: Caisses explosives
@@ -160,10 +162,17 @@ jobs:
           godot --headless --path . --export-release "Emulateur" essai.apk
           ls -la *.apk
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs IBreakYou.apk
+      - name: L'éditeur de monde pour Windows
+        run: |
+          godot --headless --path . --export-release "Editeur" EditeurIBreakYou.exe
+          ls -la EditeurIBreakYou.exe
+          test "$(stat -c %s EditeurIBreakYou.exe)" -gt 80000000  # Le jeu entier est dedans.
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: i-break-you/*.apk
+          path: |
+            i-break-you/*.apk
+            i-break-you/EditeurIBreakYou.exe
 
   emulateur:
     needs: apk
@@ -210,6 +219,7 @@ jobs:
             echo
             echo "---"
             echo "Ouvrez **IBreakYou.apk** sur votre téléphone Android (7 ou plus, 64 bits) pour l'installer."
+            echo "Ouvrez **EditeurIBreakYou.exe** sur un PC Windows (10 ou plus, 64 bits) pour retoucher la carte. Rien à installer."
             echo "Compilé depuis \`${{ github.ref_name }}\` @ ${{ github.sha }}."
           } > release-notes.md
       - name: Publier une release
@@ -219,4 +229,6 @@ jobs:
           name: I break you ${{ env.VERSION }} (build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           body_path: release-notes.md
-          files: IBreakYou.apk
+          files: |
+            IBreakYou.apk
+            EditeurIBreakYou.exe

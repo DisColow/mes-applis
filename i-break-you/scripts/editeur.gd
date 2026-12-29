@@ -105,6 +105,7 @@ static func chemin() -> String:
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
+	get_window().title = "I break you, l'éditeur"
 	carte = Carte.ouvre(chemin())
 	if carte == null:
 		if FileAccess.file_exists(chemin()):  # Illisible : on ne l'écrase pas, on la met de côté.

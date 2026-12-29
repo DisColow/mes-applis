@@ -1,3 +1,11 @@
+**Un éditeur de monde pour PC.** Ouvre `EditeurIBreakYou.exe` : c'est la vraie carte du jeu, vue d'en haut. Rien à installer, tout se fait à la souris.
+
+- **Déplace, tourne, copie, enlève** les maisons, les voitures, les arbres, les ennemis et presque tout le reste.
+- **Pose** les sept bâtiments à métier, des maisons et des immeubles dont tu choisis la taille et les couleurs, des objets, des panneaux avec ton texte.
+- **Modèle le relief**, peins le sol, plante des forêts au pinceau.
+- **F5** essaie la carte tout de suite, là où tu regardes. Tout s'enregistre tout seul, et « Annuler » revient en arrière.
+- **Envoyer au téléphone** : sur le jeu Android, bouton **Ma carte**, puis « Recevoir du PC ». Il suffit d'être sur le même Wi-Fi.
+
 **Sept bâtiments qu'on reconnaît du premier coup d'œil**, répartis sur la carte. Ils cassent bloc par bloc et s'écroulent comme les autres, et tout ce qui est accroché dessus tombe aussi.
 
 - **L'église**, au hameau : clocher avec sa cloche, horloges, rosace, vitraux, toit pointu.

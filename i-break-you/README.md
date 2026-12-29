@@ -35,8 +35,10 @@ monde de bâtiments tristes et d'antennes. Il va donc sauver le monde de la seul
 1. Ouvrir le lien ci-dessus sur le téléphone et télécharger `IBreakYou.apk`.
 2. Ouvrir le fichier et accepter l'installation depuis cette source si Android le demande.
 
-Il faut un téléphone 64 bits (ARM) sous Android 7 ou plus. Aucun compte, aucune connexion.
-La seule autorisation est la vibration.
+Il faut un téléphone 64 bits (ARM) sous Android 7 ou plus. Aucun compte, et le jeu ne va jamais sur internet.
+Deux autorisations, données d'office : la vibration, et le réseau, qui sert seulement à recevoir une carte du PC (« Ma carte »).
+
+Pour l'éditeur de monde, sur PC Windows : voir plus bas.
 
 ## Jouer
 
@@ -60,6 +62,44 @@ La seule autorisation est la vibration.
 
 - **L'étiquette en haut au milieu** : ton objectif. La toucher ouvre le **carnet de quêtes**. Une pastille rouge compte les quêtes que tu n'as pas encore vues.
 - **PARLER** : apparaît à côté des gens qui ont un point d'exclamation doré au-dessus de la tête.
+
+## L'éditeur de monde (PC Windows)
+
+`EditeurIBreakYou.exe`, dans la même release que l'APK. Un seul fichier, rien à installer. Windows peut afficher « Windows a protégé votre
+ordinateur », car le programme n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
+
+Il ouvre le vrai monde du jeu, vu d'en haut.
+
+| La carte | Une maison ajoutée |
+|---|---|
+| ![Éditeur](docs/editeur.png) | ![Maison](docs/editeur-maison.png) |
+| **Les bâtiments à poser** | **Les objets** |
+| ![Bâtiments](docs/editeur-batiments.png) | ![Objets](docs/editeur-objets.png) |
+| **Le relief** | **Peindre le sol** |
+| ![Relief](docs/editeur-relief.png) | ![Peindre](docs/editeur-peindre.png) |
+| **Envoyer au téléphone** | **« Ma carte », sur le téléphone** |
+| ![Envoi](docs/editeur-envoi.png) | ![Ma carte](docs/carte-telephone.png) |
+
+- **Choisir** : cliquer pour prendre, tirer pour déplacer, R pour tourner, Ctrl+D pour copier, Suppr pour enlever. Tirer dans le vide prend plusieurs choses.
+- **Bâtiments, Objets, Ennemis** : choisir une vignette, puis cliquer sur la carte. Un cadre rouge dit que la place est prise.
+- **Relief, Peindre, Forêt** : des pinceaux. Ctrl + molette change leur taille.
+- **Essayer ici (F5)** : une vraie partie sur cette carte, là où l'on regarde. F5 encore pour revenir.
+- **Vue** : molette pour approcher, clic droit tenu pour tourner, ZQSD ou molette tenue pour avancer, ou un clic sur la petite carte.
+
+Tout s'enregistre tout seul dans `Documents/I break you/monde.json`, et les versions d'avant sont gardées à côté, dans `anciennes`.
+
+**Sur le téléphone** : l'éditeur affiche « Envoyer au téléphone », le jeu « Ma carte » puis « Recevoir du PC ». Les deux doivent être sur le même Wi-Fi.
+Sans Wi-Fi, copier `monde.json` sur le téléphone et choisir « Ouvrir un fichier ». « Remettre la carte du jeu » revient en arrière.
+
+**Ce qui ne bouge pas** : les grands barrages, les camps de NORMA, le chantier, les étals, les passages barrés et le mont Bobo, liés à l'histoire. Les antennes, le
+siège, les baraques et les agences de NORMA se déplacent, mais ne s'enlèvent pas. Morneville, Chutt et le début de l'histoire ne s'éditent pas.
+Une partie commencée sur une autre carte ne reprend que le héros et sa progression, pas les dégâts.
+
+**Pour livrer une carte avec le jeu**, à tout le monde : la mettre dans `cartes/monde.json`.
+
+Dans le code : `scripts/carte.gd` (les retouches, et leur fichier), `scripts/editeur.gd` et `scripts/editeur_vue.gd` (l'éditeur et son écran), `scripts/partage.gd`
+(l'envoi par Wi-Fi). L'éditeur est le même projet, exporté avec l'option `editeur` ; pour l'ouvrir depuis Godot : `godot --path . -- ouvre-editeur`.
+Essais : `editeur`, `captures-editeur`.
 
 ## Le mode histoire
 

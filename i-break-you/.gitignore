@@ -2,3 +2,4 @@
 *.apk
 *.uid.bak
 __pycache__/
+*.exe
