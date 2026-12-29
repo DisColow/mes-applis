@@ -33,7 +33,8 @@ extends Node
 ##   butin     vérifie l'endurance, les pièces et les burgers ; captures-butin refait leurs images ;
 ##   livraisons  un robot livre les œufs, la pièce montée et le cadeau, trop vite puis en douceur ; captures-livraisons refait leurs images ;
 ##   magasin   vérifie les étals, chaque achat et les effets ; captures-magasin refait leurs images ;
-##   arbre     vérifie l'arbre de compétences : points, prix, ordre, panneau ; captures-arbre refait ses images ;
+##   arbre     vérifie l'arbre de compétences : points, prix, ordre, panneau, films ; captures-arbre refait ses images ;
+##   film-competence NOM  tourne le film d'une compétence, voir outils/films_competences.sh ;
 ##   captures-acrobaties  refait leurs images ;
 ##   chantier  un robot grimpe l'échafaudage et la grue, puis lance les bombes ;
 ##   captures-chantier  refait leurs images ;
@@ -109,6 +110,7 @@ func _ready() -> void:
 		"mission": await mission()
 		"captures-mission": await captures_mission()
 		"captures-films": await captures_films()
+		"film-competence": await film_competence()
 		"captures-machine": await captures_machine()
 		"captures-tamanorme": await captures_tamanorme()
 		"captures": await captures()
@@ -664,6 +666,25 @@ func _essai_ardoise() -> void:
 	var f := Facture.new(m, "essai")
 	verifie(avant.total - f.total >= 10 * int(Facture.PRIX.bois[1]) and avant.total - f.total == f.ardoise - avant.ardoise and f.degats == avant.degats, "casser chez les gens fait baisser le total (%d)" % f.total)
 	Jeu.factures.erase("essai")
+
+
+## Tourne le film d'une compétence de l'arbre (voir films_competences.gd) : son nom dans Competences.S,
+## puis « une image sur combien », pour un brouillon.
+func film_competence() -> void:
+	var f: Node = load("res://tests/films_competences.gd").new()
+	f.principal = principal
+	f.essai = self
+	add_child(f)
+	var args := OS.get_cmdline_user_args()
+	await f.tourne(args[1], int(args[2]) if args.size() > 2 else 1)
+
+
+## Il vole, où qu'il soit.
+func _decolle_ici(h: Heros) -> void:
+	h.veut_sauter = true
+	h.saut_tenu = true
+	await _attend(func() -> bool: return h.envol.vole, 90)
+	h.saut_tenu = false
 
 
 ## Regarde les cinématiques en accéléré, pour régler les plans.
@@ -3373,6 +3394,7 @@ func arbre() -> void:
 		for t: int in Competences.ARBRE:
 			if s < t and dessin.place(s).distance_to(dessin.place(t)) < 76.0:
 				verifie(false, "pastilles trop proches : %d et %d" % [s, t])
+	await _films_de_l_arbre(ui, dessin)
 	dessin.choisie.emit(S.PLONGEON)
 	dessin.choix = S.PLONGEON
 	verifie(not c.sait(S.PLONGEON) and c.manque(S.PLONGEON).begins_with("D'abord"), "l'arbre dit ce qui manque : %s" % c.manque(S.PLONGEON))
@@ -3423,7 +3445,50 @@ func arbre() -> void:
 	print("hauteur de départ %.1f" % haut)
 
 
+## Chaque compétence a son film : il tourne en boucle malgré la pause, et s'agrandit au toucher.
+func _films_de_l_arbre(ui: Interface, dessin: Arbre) -> void:
+	for s: int in Competences.ARBRE:
+		var nom: String = Competences.S.keys()[s]
+		if not FilmCompetence.existe(s):
+			verifie(false, "%s a son film" % nom)
+			continue
+		var f: Dictionary = FilmsCompetences.FILMS[s]
+		var tout: bool = ResourceLoader.exists("res://films/%s.ogv" % f.nom) and f.nom == nom.to_lower() and f.coupe > 1.0 and f.duree > f.coupe + 1.0
+		for part in 2:  # Au moins un bouton à montrer à chaque rang.
+			tout = tout and f.gestes.any(func(g: Array) -> bool: return (g[1] >= f.coupe) == (part == 1))
+		verifie(tout, "%s a son film, aux deux rangs, avec ses boutons" % nom)
+	var film: FilmCompetence = ui._popup.find_children("*", "Panel", true, false).filter(func(n: Node) -> bool: return n is FilmCompetence)[0]
+	dessin.choisie.emit(Competences.S.BOULE)
+	await images(10)
+	var t := film.temps()
+	await images(40)
+	verifie(film.joue() and film.temps() > t, "le film avance pendant la pause (%.2f puis %.2f s)" % [t, film.temps()])
+	verifie(film.rang() == 1, "il commence par le rang 1")
+	film.touche.emit()
+	await images(40)
+	var voile := ui._popup.get_node_or_null("GrandFilm")
+	verifie(voile != null and not film.joue(), "touché, il s'agrandit")
+	if voile == null:
+		return
+	var grand: FilmCompetence = voile.get_child(0)
+	verifie(grand.size.x > 800 and grand.joue() and get_viewport().get_visible_rect().encloses(grand.get_global_rect()), "en grand : %s" % grand.size)
+	for i in 600:
+		if grand.rang() == 3:
+			break
+		await images(1)
+	verifie(grand.rang() == 3, "puis il montre le rang 3")
+	for i in 600:
+		if grand.rang() == 1:
+			break
+		await images(1)
+	verifie(grand.rang() == 1 and grand.joue(), "et il recommence")
+	grand.touche.emit()
+	await images(40)
+	verifie(ui._popup.get_node_or_null("GrandFilm") == null and film.joue(), "touché encore, il reprend sa place")
+
+
 func captures_arbre() -> void:
+	RenderingServer.render_loop_enabled = false  # Il faut --fixed-fps ; photo() rallume le dessin.
 	var m := monde()
 	var h := m.heros
 	var ui: Interface = principal.interface
@@ -3444,6 +3509,31 @@ func captures_arbre() -> void:
 	ui.arbre()
 	await images(50)
 	await photo("arbre")
+	# Toutes les autres cases, pour vérifier que les textes tiennent, puis un film en grand.
+	var dessin: Arbre
+	var film: FilmCompetence
+	for n in ui._popup.find_children("*", "Control", true, false):
+		if n is Arbre:
+			dessin = n
+		elif n is FilmCompetence:
+			film = n
+	var choix := dessin.choix
+	for s: int in Competences.ARBRE:
+		dessin.choix = s
+		dessin.choisie.emit(s)
+		await images(2)
+		verifie(dessin.get_parent().size.y < 500.0, "%s : le texte tient (%.0f de haut)" % [Competences.S.keys()[s], dessin.get_parent().size.y])
+	dessin.choix = Competences.S.ELAN
+	dessin.choisie.emit(Competences.S.ELAN)
+	await images(5)
+	film.touche.emit()
+	await images(355)  # Rang 3, bouton tenu.
+	await photo("arbre-film")
+	(ui._popup.get_node("GrandFilm").get_child(0) as FilmCompetence).touche.emit()
+	await images(30)
+	dessin.choix = choix
+	dessin.choisie.emit(choix)
+	await images(30)
 	for b: Button in ui._popup.find_children("*", "Button", true, false):
 		if b.text.begins_with("Apprendre"):
 			b.pressed.emit()

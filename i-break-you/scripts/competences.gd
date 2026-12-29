@@ -25,7 +25,7 @@ const ARBRE := {
 	S.DOUBLE: {"nom": "Double saut", "b": 1, "x": 0.5, "y": 0, "pere": -1, "niv": 2, "prix": 1, "effet": "SAUT une deuxième fois, en l'air."},
 	S.ECLAIR: {"nom": "Roulade éclair", "b": 1, "x": 1.8, "y": 0, "pere": -1, "niv": 5, "prix": 2, "effet": "La roulade se recharge deux fois plus vite."},
 	S.PLANE: {"nom": "Vol plané", "b": 1, "x": 0.1, "y": 1, "pere": S.DOUBLE, "niv": 7, "prix": 2, "effet": "Garde SAUT appuyé en l'air pour planer."},
-	S.TRIPLE: {"nom": "Triple saut", "b": 1, "x": 0.96, "y": 1, "pere": S.DOUBLE, "niv": 16, "prix": 4, "effet": "Encore un saut de plus en l'air."},
+	S.TRIPLE: {"nom": "Triple saut", "b": 1, "x": 1.02, "y": 1, "pere": S.DOUBLE, "niv": 16, "prix": 4, "effet": "Encore un saut de plus en l'air."},
 	S.GRANDE: {"nom": "Grande roulade", "b": 1, "x": 2.0, "y": 1, "pere": S.ECLAIR, "niv": 14, "prix": 2, "effet": "Il roule 40 % plus loin, intouchable jusqu'au bout."},
 	S.FUSEE: {"nom": "Vol plané fusée", "b": 1, "x": 0.1, "y": 2, "pere": S.PLANE, "niv": 26, "prix": 4, "effet": "Il plane moitié plus vite et deux fois plus loin."},
 	S.FULGURANT: {"nom": "Sprint fulgurant", "b": 1, "x": 1.96, "y": 2, "pere": S.GRANDE, "niv": 16, "prix": 4, "effet": "Le sprint va encore un quart plus vite."},

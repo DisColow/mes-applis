@@ -1,3 +1,5 @@
+**Chaque compétence se montre en film.** Dans l'arbre, touche une pastille : Ibrek fait la démonstration, d'abord au rang 1, puis au rang 3. Le bouton à presser s'affiche au bon moment. Touche le film pour le voir en grand.
+
 **L'ouverture se lit à ton rythme.** Touche l'écran pour passer à la suite : plus aucune phrase ne file avant la fin. La réplique vient d'abord, et la catastrophe tombe quand tu touches. Les plans sont plus longs, avec un fondu entre les lieux, et on marche au milieu de l'armée.
 
 **Un carnet de quêtes.** Ton objectif s'affiche en haut de l'écran, une flèche montre où aller. Touche l'objectif pour ouvrir le carnet : la grande quête et ses étapes à gauche, les petites à droite. « Suivre » choisit celle que montre la flèche (jaune pour la grande, bleue pour les petites).

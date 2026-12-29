@@ -810,30 +810,37 @@ func _popup_competences(depuis_fiche := true) -> void:
 	a.police = _police
 	a.titre = _titre_police
 	var cote := VBoxContainer.new()
-	cote.custom_minimum_size = Vector2(290, 0)
+	cote.custom_minimum_size = Vector2(368, 0)
 	cote.add_theme_constant_override("separation", 10)
 	var reste := _ligne("", 25)
+	var film := FilmCompetence.new()
+	film.police = _police
+	film.titre = _titre_police
+	film.loupe = true
+	film.custom_minimum_size = Vector2(368, 207)
+	film.touche.connect(func() -> void: _agrandit_film(film))
 	var carte := PanelContainer.new()
 	carte.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var textes := VBoxContainer.new()
 	textes.alignment = BoxContainer.ALIGNMENT_CENTER
-	textes.add_theme_constant_override("separation", 10)
+	textes.add_theme_constant_override("separation", 5)
 	carte.add_child(textes)
-	var nom := _ligne("", 29)
-	var effet := _ligne("", 22)
-	var dit := _ligne("", 19)
+	var nom := _ligne("", 28)
+	var effet := _ligne("", 20)
+	var dit := _ligne("", 18)
 	for l: Label in [nom, effet, dit]:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 240
+		l.custom_minimum_size.x = 330
 		textes.add_child(l)
 	dit.modulate.a = 0.7
-	var apprendre := _bouton("", JAUNE, Callable(), 290)
-	apprendre.add_theme_font_size_override("font_size", 24)
+	var apprendre := _bouton("", JAUNE, Callable(), 238)
+	apprendre.add_theme_font_size_override("font_size", 21)
 	var gris := _cadre(Color(0.8, 0.77, 0.72))
 	apprendre.add_theme_stylebox_override("disabled", gris)
 	apprendre.add_theme_color_override("font_disabled_color", Color(ENCRE, 0.6))
 	var montre := func(s: int) -> void:
 		reste.text = "%d point%s à dépenser" % [c.points, "s" if c.points > 1 else ""] if c.points > 0 else "Des points à chaque niveau"
+		film.montre(s)
 		var n: Dictionary = Competences.ARBRE[s]
 		var coul: Color = Competences.COULEURS[n.b]
 		var r := c.rang(s)
@@ -853,6 +860,7 @@ func _popup_competences(depuis_fiche := true) -> void:
 	a.choisie.connect(func(s: int) -> void:
 		Jeu.son("clic", -4.0)
 		montre.call(s)
+		bat.call(film, 0.94)
 		bat.call(carte, 0.94))
 	apprendre.pressed.connect(func() -> void:
 		if c.apprend(a.choix):
@@ -862,9 +870,15 @@ func _popup_competences(depuis_fiche := true) -> void:
 			montre.call(a.choix)
 			bat.call(carte, 1.1))
 	cote.add_child(reste)
+	cote.add_child(film)
 	cote.add_child(carte)
-	cote.add_child(apprendre)
-	cote.add_child(_bouton("Retour" if depuis_fiche else "Retourner casser", Color(0.72, 0.9, 0.62), _popup_fiche if depuis_fiche else _reprend, 290))
+	var pied := HBoxContainer.new()
+	pied.add_theme_constant_override("separation", 10)
+	pied.add_child(apprendre)
+	var retour := _bouton("Retour", Color(0.72, 0.9, 0.62), _popup_fiche if depuis_fiche else _reprend, 120)
+	retour.add_theme_font_size_override("font_size", 23)
+	pied.add_child(retour)
+	cote.add_child(pied)
 	# On ouvre sur ce qu'il peut apprendre tout de suite, sinon sur la prochaine à venir.
 	var ordre := Competences.ARBRE.keys()
 	ordre.sort_custom(func(x: int, y: int) -> bool: return Competences.ARBRE[x].niv < Competences.ARBRE[y].niv)
@@ -880,6 +894,80 @@ func _popup_competences(depuis_fiche := true) -> void:
 	tout.add_child(a)
 	tout.add_child(cote)
 	_ouvre_popup("IL APPREND", [tout], CREME, 0.0, 0.35)
+
+
+## Le film d'une compétence en grand : il sort de sa petite case, et y retourne quand on touche l'écran.
+func _agrandit_film(petit: FilmCompetence) -> void:
+	if not FilmCompetence.existe(petit.s) or _popup == null:
+		return
+	Jeu.son("clic", -4.0)
+	petit.arrete(true)
+	var n: Dictionary = Competences.ARBRE[petit.s]
+	var voile := ColorRect.new()
+	voile.name = "GrandFilm"
+	voile.color = Color(ENCRE, 0.0)
+	voile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_popup.add_child(voile)
+	var ecran := voile.get_viewport_rect().size
+	var film := FilmCompetence.new()
+	film.police = _police
+	film.titre = _titre_police
+	var de := petit.get_global_rect()
+	var l := minf(960.0, (ecran.y - 180.0) * 16.0 / 9.0)
+	var vers := Rect2((ecran.x - l) / 2, 80, l, l * 9.0 / 16.0)
+	voile.add_child(film)
+	film.montre(petit.s)
+	var nom := Label.new()
+	nom.text = n.nom.to_upper()
+	nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_texte(nom, 52, Competences.COULEURS[n.b].lightened(0.25), true)
+	nom.position = Vector2(vers.position.x, 6)
+	nom.size.x = l
+	voile.add_child(nom)
+	var effet := Label.new()
+	_texte(effet, 25, CREME)
+	effet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	effet.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	effet.position = Vector2(vers.position.x + 6, vers.end.y + 12)
+	effet.size = Vector2(l - 210, 76)
+	voile.add_child(effet)
+	var dit := func() -> void: effet.text = "Rang %d : %s" % [film.rang(), Competences.effet(film.s, film.rang())]
+	dit.call()
+	var ferme := func() -> void:
+		if voile.has_meta("ferme"):
+			return
+		voile.set_meta("ferme", true)
+		Jeu.son("clic", -6.0)
+		var tw := voile.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(film, "position", petit.get_global_rect().position, 0.22)
+		tw.tween_property(film, "size", petit.size, 0.22)
+		tw.tween_property(voile, "color:a", 0.0, 0.22)
+		for x: Control in voile.get_children():
+			if x != film:
+				tw.tween_property(x, "modulate:a", 0.0, 0.12)
+		tw.chain().tween_callback(func() -> void:
+			petit.arrete(false)
+			voile.queue_free())
+	var retour := _bouton("Retour", Color(0.72, 0.9, 0.62), ferme, 180)
+	retour.position = Vector2(vers.end.x - 180, vers.end.y + 14)
+	voile.add_child(retour)
+	film.touche.connect(ferme)
+	voile.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			ferme.call())
+	film.change_rang.connect(func() -> void:
+		dit.call()
+		effet.create_tween().tween_property(effet, "modulate:a", 1.0, 0.25).from(0.0))
+	film.position = de.position
+	film.size = de.size
+	for x: Control in [nom, effet, retour]:
+		x.modulate.a = 0.0
+	var tw := voile.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(film, "position", vers.position, 0.35)
+	tw.tween_property(film, "size", vers.size, 0.35)
+	tw.tween_property(voile, "color:a", 0.88, 0.25).set_trans(Tween.TRANS_LINEAR)
+	for x: Control in [nom, effet, retour]:
+		tw.tween_property(x, "modulate:a", 1.0, 0.2).set_delay(0.2).set_trans(Tween.TRANS_LINEAR)
 
 
 ## Le bouton qui bat sous le médaillon quand une compétence est à portée.

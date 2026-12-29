@@ -4,7 +4,7 @@ extends Control
 
 signal choisie(s: int)
 
-const LARGEUR := 288.0  ## D'une branche.
+const LARGEUR := 264.0  ## D'une branche.
 const RAYON := 31.0
 const ENCRE := Color(0.13, 0.08, 0.2)
 const GRIS := Color(0.8, 0.77, 0.72)
@@ -42,7 +42,7 @@ var _t := 0.0
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(LARGEUR * 3, 452)
+	custom_minimum_size = Vector2(LARGEUR * 3, 492)
 
 
 func _process(dt: float) -> void:
@@ -52,7 +52,7 @@ func _process(dt: float) -> void:
 
 func place(s: int) -> Vector2:
 	var n: Dictionary = Competences.ARBRE[s]
-	return Vector2(n.b * LARGEUR + 50 + n.x * 92.0, 76 + n.y * 106.0)
+	return Vector2(n.b * LARGEUR + 47 + n.x * 86.0, 82 + n.y * 117.0)
 
 
 func fete(s: int) -> void:
@@ -137,6 +137,12 @@ func _pastille(s: int) -> void:
 			var q := p + Vector2(0, -r - 2).rotated((k - 1) * 0.5)
 			draw_circle(q, 8, ENCRE, true, -1, true)
 			draw_circle(q, 5, Color(1.0, 0.8, 0.2) if k < rang else GRIS, true, -1, true)
-	var nom := p + Vector2(0, RAYON + 20)
-	draw_string_outline(police, nom - Vector2(police.get_string_size(n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2, 0), n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 7, Color(1.0, 0.95, 0.87))
-	_ecrit(nom, n.nom, 15, ENCRE, police)
+	var lignes := PackedStringArray([n.nom])  # Un nom trop large passe à la ligne : la voisine est tout près.
+	var coupe: int = n.nom.rfind(" ")
+	if coupe > 0 and police.get_string_size(n.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > 80.0:
+		lignes = [n.nom.left(coupe), n.nom.substr(coupe + 1)]
+	for k in lignes.size():
+		var nom := p + Vector2(0, RAYON + 20 + k * 15)
+		draw_string_outline(police, nom - Vector2(police.get_string_size(lignes[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2, 0), lignes[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 7, Color(1.0, 0.95, 0.87))
+	for k in lignes.size():
+		_ecrit(p + Vector2(0, RAYON + 20 + k * 15), lignes[k], 15, ENCRE, police)
