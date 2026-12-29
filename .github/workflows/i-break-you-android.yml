@@ -83,6 +83,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- ville-partie
       - name: Toute la ville tombe
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- ville-chute
+      - name: Morneville, ce que les tours cachent
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- cachettes
       - name: Muscles, armes et équipement
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- carrure
       - name: Abris et grosses attaques

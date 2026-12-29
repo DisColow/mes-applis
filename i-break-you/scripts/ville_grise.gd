@@ -40,6 +40,7 @@ var _rythmes: Array[ShaderMaterial] = [Organes.matiere(), Batiment.verre()]
 var _soufflets: Array[Node3D] = []
 var _lointains: Array[Node3D] = []
 var foule := Foule.new()
+var cachettes := Cachettes.new()
 
 
 func _init() -> void:
@@ -157,6 +158,8 @@ func _construit() -> void:
 	_logements()
 	_direction()
 	_gardes()
+	cachettes.ville = self
+	add_child(cachettes)
 	for b in batiments:
 		_blocs += b.total
 	_blocs += _dalles()
