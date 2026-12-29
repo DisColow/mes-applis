@@ -427,8 +427,38 @@ func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, co
 	return b
 
 
-func _objet(quoi: String, x: float, z: float, rot := 0.0) -> Objet:
-	var o := Objet.cree(quoi)
+## Un bâtiment à métier (voir Metiers), avec ses annexes et ce qui est garé devant. Renvoie le principal.
+func pose_metier(quoi: String, x: float, z: float, quart := 0) -> Batiment:
+	var demi := Vector2(Metiers.emprise(quoi, quart)) * Batiment.T * 0.5
+	var y := sol.aplanit(Vector2(x, z), demi)
+	var hasard := RandomNumberGenerator.new()  # À lui : le reste du décor garde sa place.
+	hasard.seed = hash([quoi, roundi(x), roundi(z)])
+	var tout := Metiers.construit(quoi, quart, self, hasard)
+	for b in tout:
+		b.position += Vector3(x, y, z)
+		add_child(b)
+		b.finalise()
+		batiments.append(b)
+	for o: Objet in objets.duplicate():  # Un arbre ne pousse pas dans un mur.
+		if absf(o.position.x - x) < demi.x + 0.8 and absf(o.position.z - z) < demi.y + 0.8:
+			objets.erase(o)
+			remove_child(o)
+			o.queue_free()
+	var cap := posmod(quart, 4) * PI / 2
+	for a: Array in Metiers.alentours(quoi):
+		var p := Basis(Vector3.UP, cap) * Vector3(a[1], 0, a[2])
+		var o := _objet(a[0], x + p.x, z + p.z, cap + a[3], a[4] if a.size() > 4 else Color.TRANSPARENT)
+		o.camp = tout[0].camp
+	return tout[0]
+
+
+func _pose_metiers() -> void:
+	for p: Array in Metiers.PLACES:
+		pose_metier(p[0], p[1], p[2], p[3])
+
+
+func _objet(quoi: String, x: float, z: float, rot := 0.0, nuance := Color.TRANSPARENT) -> Objet:
+	var o := Objet.cree(quoi, nuance)
 	o.position = Vector3(x, hauteur(x, z), z)
 	o.rotation.y = rot
 	if o.modele and quoi not in ["lampadaire", "sapin", "arbre"]:  # Posé à plat sur la pente.
@@ -509,6 +539,7 @@ func _construit() -> void:
 	_pose_explosifs()
 	_peuple_plaine()
 	_pose_chantier()
+	_pose_metiers()
 	camps.monde = self
 	add_child(camps)
 	sol.construit()

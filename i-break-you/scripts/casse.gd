@@ -12,7 +12,7 @@ enum Camp { NORMA, VILLAGE }
 
 const MATIERES := ["bois", "brique", "beton", "acier", "fada"]  ## Dans l'ordre de Batiment.Mat.
 const EMPLOYES := ["employe", "roquettiste", "char", "mitrailleur"]  ## Dans l'ordre de Ennemi.Type.
-const DU_VILLAGE := ["cloture", "botte", "lampadaire", "citadine", "tacot", "fourgon", "arbre", "sapin"]
+const DU_VILLAGE := ["cloture", "botte", "lampadaire", "citadine", "tacot", "fourgon", "pompiers", "arbre", "sapin"]
 
 var totaux := [{}, {}]  ## Par camp, puis par nom. Seulement ce que le héros a cassé.
 

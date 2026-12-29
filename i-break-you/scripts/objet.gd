@@ -52,6 +52,48 @@ static func cree(quoi: String, nuance := Color.TRANSPARENT) -> Objet:
 			o.explosif = true
 			o.solidite = 4.0
 			o.xp = 6
+		"pompe":  # À essence. Elle saute comme une caisse rouge.
+			t = Vector3(1.1, 2.1, 0.8)
+			o.couleur = Color(0.9, 0.2, 0.17)
+			f.boite(Vector3(1.5, 0.2, 1.2), Vector3(0, 0.1, 0), Color(0.8, 0.8, 0.84)).boite(Vector3(1.0, 1.9, 0.7), Vector3(0, 1.1, 0), o.couleur)
+			f.boite(Vector3(1.08, 0.36, 0.78), Vector3(0, 2.1, 0), Color(1.0, 0.8, 0.2))
+			for s: float in [-1.0, 1.0]:
+				f.boite(Vector3(0.76, 0.5, 0.06), Vector3(0, 1.6, 0.36 * s), Color(0.13, 0.11, 0.17)).boite(Vector3(0.6, 0.34, 0.06), Vector3(0, 1.6, 0.385 * s), Color(0.6, 0.95, 0.7))
+				f.boite(Vector3(0.76, 0.6, 0.06), Vector3(0, 0.75, 0.36 * s), Color(1.0, 0.97, 0.9))
+			f.boite(Vector3(0.12, 0.5, 0.2), Vector3(0.58, 1.3, 0), Color(0.13, 0.11, 0.17))
+			for k in 6:  # Le tuyau pend en boucle.
+				var a := k * PI / 5.0
+				f.boule(Vector3(0.07, 0.16, 0.07), Vector3(0.62, 0.95 - 0.45 * sin(a), 0.28 * cos(a)), Color(0.13, 0.11, 0.17), 5, 3)
+			o.explosif = true
+			o.solidite = 6.0
+			o.xp = 6
+		"pompiers":  # Le camion, avec sa grande échelle.
+			t = Vector3(2.3, 2.9, 6.2)
+			o.couleur = Color(0.9, 0.17, 0.14)
+			var noir := Color(0.17, 0.14, 0.24)
+			var blanc := Color(0.97, 0.96, 0.94)
+			f.boite(Vector3(2.3, 1.5, 4.0), Vector3(0, 1.45, -1.05), o.couleur).boite(Vector3(2.3, 1.9, 1.9), Vector3(0, 1.65, 2.05), o.couleur)
+			f.boite(Vector3(2.36, 0.24, 6.1), Vector3(0, 1.05, 0), blanc).boite(Vector3(2.4, 0.35, 0.3), Vector3(0, 0.62, 3.05), blanc)
+			f.boite(Vector3(2.0, 0.85, 0.1), Vector3(0, 2.05, 3.0), Color(0.6, 0.88, 1.0)).boite(Vector3(2.36, 0.7, 0.85), Vector3(0, 2.1, 2.2), Color(0.6, 0.88, 1.0))
+			for s: float in [-1.0, 1.0]:
+				f.boule(Vector3(0.19, 0.19, 0.1), Vector3(0.75 * s, 1.0, 3.0), Color(1.0, 0.92, 0.55), 8, 5)
+				f.boule(Vector3(0.28, 0.24, 0.24), Vector3(0.6 * s, 2.7, 2.1), Color(0.2, 0.5, 1.0), 8, 5)
+				for k in 3:
+					f.boite(Vector3(0.05, 0.62, 0.95), Vector3(1.16 * s, 1.7, -2.4 + 1.2 * k), Color(0.72, 0.75, 0.84))
+				f.boite(Vector3(0.12, 0.16, 5.2), Vector3(0.4 * s, 2.55, -0.9), blanc, Vector3(-0.06, 0, 0))
+				f.lisse()
+				for z: float in [-2.0, 2.0]:
+					f.cylindre(0.56, 0.56, 0.42, Vector3(1.0 * s, 0.56, z), noir, Vector3(0, 0, PI / 2), 9).cylindre(0.27, 0.27, 0.46, Vector3(1.0 * s, 0.56, z), blanc, Vector3(0, 0, PI / 2), 8)
+				f.lisse(false)
+			for k in 9:
+				f.boite(Vector3(0.8, 0.1, 0.1), Vector3(0, 2.42 + 0.034 * k, -3.2 + 0.56 * k), blanc)
+			o.vehicule = true
+			o.fragile = false
+			o.rayon = 2.6
+			o.frein = 0.45
+			o.pv = 8.0
+			o.solidite = 80.0
+			o.xp = 20
 		"cloture":
 			t = Vector3(2.4, 1.1, 0.2)
 			for x: float in [-1.0, -0.33, 0.33, 1.0]:

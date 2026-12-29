@@ -107,6 +107,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- garde-robe
       - name: Chatons et Chouquette
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- chats
+      - name: Essai des bâtiments à métier
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- metiers
       - name: Arbres et forêt
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- arbres
       - name: Caisses explosives

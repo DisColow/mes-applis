@@ -42,7 +42,7 @@ var _t := 0.0
 func _ready() -> void:
 	monde.casse.bloc_perdu.connect(_sur_perte)
 	for b in monde.batiments:
-		if b.camp == Casse.Camp.VILLAGE:
+		if b.camp == Casse.Camp.VILLAGE and b.principal == null:
 			plante(b)
 
 
@@ -56,7 +56,7 @@ func plante(b: Batiment) -> void:
 			coeur.boite(Vector3(0.36, 0.36, 0.14), Vector3(0.95, -0.06, 0), Color(1.0, 0.97, 0.9), Vector3(0, 0, PI / 4))
 		_coeur = coeur.maillage()
 	var n := Node3D.new()
-	n.position = b.position + Vector3(0, b.taille.y * Batiment.T - 0.3, (b.taille.z * 0.5 - 0.5) * Batiment.T)
+	n.position = b.position + b.drapeau if b.drapeau != Vector3.INF else b.position + Vector3(0, b.taille.y * Batiment.T - 0.3, (b.taille.z * 0.5 - 0.5) * Batiment.T)
 	add_child(n)
 	n.add_child(Formes.new().cylindre(0.07, 0.07, 3.0, Vector3(0, 1.5, 0), Color(0.5, 0.33, 0.2), Vector3.ZERO, 6) \
 		.boule(Vector3.ONE * 0.14, Vector3(0, 3.05, 0), Color(1.0, 0.82, 0.3), 8, 5).noeud())

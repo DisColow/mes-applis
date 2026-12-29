@@ -77,6 +77,8 @@ extends Node
 ##   quetes    vérifie les petites quêtes, le carnet, la flèche et les récompenses ; captures-quetes refait leurs images ;
 ##   camps     vérifie les camps de NORMA : gardes, sirène, renforts, libération, habitants ; captures-camps refait leurs images ;
 ##   camp-partie  un robot du niveau conseillé attaque chaque camp, gardes et sirène compris ;
+##   metiers   vérifie caserne, centrale, commissariat, hôpital, église, garage et station : place, enseignes, chutes ;
+##   captures-metiers  refait leurs images ;  carte  photographie la carte vue du ciel, dans /tmp/vues ;
 ##   ville     vérifie Morneville : fadamantium, rampes, ascenseurs, salles, couleurs et planchers ;
 ##   ville-partie  y joue au niveau 35, avec les gardes et des bombes lancées à la main ;
 ##   ville-chute  fait tomber toute la ville, et affiche le pire temps de calcul ;
@@ -149,6 +151,9 @@ func _ready() -> void:
 		"engins": await engins()
 		"captures-engins": await captures_engins()
 		"chats": await chats()
+		"metiers": await metiers()
+		"captures-metiers": await captures_metiers()
+		"carte": await carte()
 		"captures-chats": await captures_chats()
 		"equipement": await equipement()
 		"captures-equipement": await captures_equipement()
@@ -395,7 +400,7 @@ func casse() -> void:
 	for e in m.ennemis.duplicate():
 		m.retire_ennemi(e)
 	for k in m.batiments.size():
-		if (m.batiments[k].camp == Casse.Camp.VILLAGE) != (k < 14):
+		if m.batiments[k].metier == "" and (m.batiments[k].camp == Casse.Camp.VILLAGE) != (k < 14):
 			verifie(false, "camp du bâtiment %d" % k)
 	var perdus := {}
 	var ruines: Array[Batiment] = []
@@ -2169,7 +2174,7 @@ func explosifs() -> void:
 	m._renfort = 999.0
 	h.fige = false
 	# Aucune n'est dans un mur, et chacune touche son bâtiment.
-	var caisses: Array = m.objets.filter(func(o: Objet) -> bool: return o.explosif)
+	var caisses: Array = m.objets.filter(func(o: Objet) -> bool: return o.quoi == "explosif")
 	var dedans := 0
 	for o: Objet in caisses:
 		for b in m.batiments:
@@ -3509,7 +3514,8 @@ func voisins() -> void:
 	h.fige = false
 	m.camera.menu = false
 	m.en_jeu = true
-	verifie(v._drapeaux.size() == 14, "un drapeau sur chaque maison habitée")
+	var habites := m.batiments.filter(func(b: Batiment) -> bool: return b.camp == Casse.Camp.VILLAGE and b.principal == null).size()
+	verifie(habites == 19 and v._drapeaux.size() == habites, "un drapeau sur chaque maison habitée, et sur l'église, la caserne, le garage, la station et l'hôpital")
 	for x in m.magasins:
 		for b in m.batiments:
 			if b.nom.contains("baraque") and b.position.distance_to(x.position) < 8.0:
@@ -7971,3 +7977,171 @@ func captures_camps() -> void:
 		await photo("/tmp/s/compare-%d" % x)
 		print("  appels de dessin : %d, triangles : %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	RenderingServer.render_loop_enabled = true
+
+
+func captures_metiers() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(8)
+	await images(60)
+	var m := monde()
+	m.en_jeu = true
+	m.sans_arret = true
+	principal.interface.visible = false
+	principal.interface.set_process(false)
+	m.camera.set_process(false)
+	m.heros.position = au_sol(0, -100)
+	m.camera.fov = 50
+	for b in m.batiments:
+		if b.metier == "" or b.principal:
+			continue
+		var p: Array = Metiers.PLACES.filter(func(q: Array) -> bool: return q[0] == b.metier)[0]
+		var e := Vector2(Metiers.emprise(b.metier, 0)) * Batiment.T
+		var cap := Basis(Vector3.UP, p[3] * PI / 2)
+		var c := au_sol(p[1], p[2])
+		var haut := 0.0
+		for x in m.batiments:  # Les voisins s'écartent pour la photo.
+			x.visible = x == b or x.principal == b
+			if x.visible:
+				haut = maxf(haut, x.taille.y * Batiment.T)
+		m.voisinage.visible = false
+		for o: Objet in m.objets:
+			o.visible = Vector2(o.position.x - c.x, o.position.z - c.z).length() < maxf(e.x, e.y) * 0.5 + 3.0 and o.quoi not in ["sapin", "arbre"]
+		for v: Array in [["", 0.55, 1.0], ["-dos", 3.6, 1.1]]:
+			m.camera.position = c + cap * Vector3(sin(v[1]), 0, cos(v[1])) * (maxf(e.x, haut * 1.5) * 1.05 + 5.0) * v[2] + Vector3.UP * (haut * 0.55 + 3.0)
+			m.camera.look_at(c + Vector3.UP * haut * 0.42)
+			await images(4)
+			await photo(("metier-" if v[0] == "" else "/tmp/vues/") + b.metier + v[0])
+	# Et quand ils s'écroulent.
+	for o: Objet in m.objets:
+		o.visible = true
+	for v: Array in [["eglise", "eglise", 50], ["centrale", "centrale", 88], ["commissariat", "enseigne", 24]]:
+		for x in m.batiments:
+			x.visible = x.metier == v[0]
+		var b: Batiment = m.batiments.filter(func(x: Batiment) -> bool: return x.metier == v[0])[0]
+		var vers := Vector3(0, 0, 1) if v[0] != "commissariat" else Vector3(-1, 0, 0)
+		m.heros.position = b.position + vers * 30.0 + Vector3.UP * 0.1
+		var haut := 30.0
+		if v[0] == "commissariat":
+			haut = 11.0
+		m.camera.position = b.position + vers * haut * 1.45 + vers.cross(Vector3.UP) * -haut * 0.75 + Vector3.UP * haut * 0.5
+		m.camera.look_at(b.position + Vector3.UP * haut * 0.32 + (Vector3(9, 0, -6) if v[0] == "centrale" else Vector3.ZERO))
+		for x: Batiment in ([b] if v[0] == "eglise" else b.annexes.filter(func(y: Batiment) -> bool: return y.taille.y > 12)):
+			x.fauche(x.position + Vector3(0, 1.0, x.taille.z * 0.5 * Batiment.T + 0.8), Vector3(0, 0, -1), 12.0, 1.2, 999.0, 100000, 1, Vector3(0, 2, -8))
+		if v[0] == "commissariat":
+			m.frappe_zone(b.position + vers * 5.4 + Vector3.UP * 5.0, 3.4, 999.0, vers * -5.0)
+		await images(v[2])
+		await photo("metier-chute-" + v[1])
+		await images(400)
+
+
+## La carte vue du ciel, et ce qui se chevauche.
+func carte() -> void:
+	RenderingServer.render_loop_enabled = false
+	principal.interface._lance(8)
+	await images(60)
+	var m := monde()
+	principal.interface.visible = false
+	principal.interface.set_process(false)
+	m.camera.set_process(false)
+	m.camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	m.camera.size = 125
+	m.camera.far = 400
+	for z: float in [-30.0, -110.0, -200.0, -260.0]:
+		m.camera.position = Vector3(0, 150, z)
+		m.camera.basis = Basis(Vector3.RIGHT, -PI / 2)
+		await images(4)
+		await photo("/tmp/vues/carte%d" % int(-z))
+
+
+func metiers() -> void:
+	principal.interface._lance(8)
+	await images(40)
+	var m := monde()
+	m.en_jeu = true
+	m.sans_arret = true
+	var les: Array[Batiment] = m.batiments.filter(func(b: Batiment) -> bool: return b.metier != "")
+	verifie(Metiers.FICHES.keys().all(func(q: String) -> bool: return les.any(func(b: Batiment) -> bool: return b.metier == q)), "les %d métiers sont sur la carte" % Metiers.FICHES.size())
+	var blocs := 0
+	for b in les:
+		blocs += b.total
+		if b.principal == null:
+			var n := 0
+			for x in b.annexes:
+				n += x.decors.size()
+			verifie(b.decors.size() + n > 2, "%s : %d blocs, %d décors" % [b.nom, b.total, b.decors.size() + n])
+		if not b.non_soutenus().is_empty():
+			verifie(false, "%s tient debout tout seul (%d blocs en l'air)" % [b.nom, b.non_soutenus().size()])
+		for x in m.batiments:
+			if x != b and x.boite_englobante().grow(-0.05 if x.metier == b.metier else 0.4).intersects(b.boite_englobante().grow(-0.1)):
+				verifie(false, "%s ne touche pas %s" % [b.nom, x.nom if x.nom else str(x.position)])
+	print("   en tout, %d blocs de plus" % blocs)
+	# Chaque quart de tour donne le même bâtiment, tourné.
+	var hasard := RandomNumberGenerator.new()
+	for quoi: String in Metiers.FICHES:
+		var ref := []
+		for q in 4:
+			var tout := Metiers.construit(quoi, q, m, hasard)
+			var e := Metiers.emprise(quoi, q)
+			var compte := []
+			for b in tout:
+				compte.append([b.cases.size(), b.decors.size(), b._vitres.size()])
+				var bord := Vector2(b.position.x, b.position.z).abs() + Vector2(b.taille.x, b.taille.z) * Batiment.T * 0.5
+				if bord.x > e.x * Batiment.T * 0.5 + 0.9 or bord.y > e.y * Batiment.T * 0.5 + 0.9:
+					verifie(false, "%s, %d quart : %s tient dans son emprise %s" % [quoi, q, bord / Batiment.T * 2.0, e])
+				for c in b.cases:
+					if c.x < 0 or c.y < 0 or c.z < 0 or c.x >= b.taille.x or c.y >= b.taille.y or c.z >= b.taille.z:
+						verifie(false, "%s : le bloc %s est dans sa boîte" % [quoi, c])
+						break
+				b.free()
+			if q == 0:
+				ref = compte
+			elif compte != ref:
+				verifie(false, "%s : pareil après %d quarts de tour" % [quoi, q])
+	# Une enseigne tombe avec les blocs qui la tiennent, et pas avant.
+	var police: Batiment = les.filter(func(b: Batiment) -> bool: return b.metier == "commissariat")[0]
+	var plaque: Decor = police.decors.filter(func(d: Decor) -> bool: return d.appuis.size() == 5 and d.get_child_count() > 0)[0]
+	var tient := plaque.appuis
+	police._retire(tient[0])
+	await images(3)
+	verifie(is_instance_valid(plaque) and not plaque.tombe, "un bloc cassé : l'enseigne tient encore")
+	police._retire(tient[1])
+	police._retire(tient[2])
+	await images(3)
+	verifie(plaque.tombe, "trois sur cinq : elle se décroche")
+	await images(200)
+	verifie(not is_instance_valid(plaque), "et éclate par terre")
+	# Le jeu sauvegardé la retrouve cassée.
+	var reste := police.decors.size()
+	var d: Dictionary = police.sauve()
+	var double := Metiers.construit("commissariat", 3, m, hasard)[0]
+	double.position = police.position + Vector3.UP * 300.0
+	m.add_child(double)
+	double.finalise()
+	double.charge(d)
+	await images(2)
+	verifie(double.decors.size() == reste and double.restants == police.restants, "une sauvegarde reprise la rend cassée")
+	double.queue_free()
+	# Fauchés ou minés, ils s'écroulent en entier, décors compris.
+	for b in les:
+		m.heros.position = b.position + Vector3(0, 0.1, 22)
+		var avant := b.decors.size()
+		var c := b.position + Vector3(0, 1.0, b.taille.z * 0.5 * Batiment.T + 0.8)
+		b.fauche(c, Vector3(0, 0, -1), 12.0, 1.2, 999.0, 100000, 1, Vector3(0, 2, -8))
+		var pire := 0.0
+		var fini_ := -1
+		for i in 900:
+			var t := Time.get_ticks_usec()
+			await images(1)
+			pire = maxf(pire, (Time.get_ticks_usec() - t) / 1000.0)
+			if m.destruction.morceaux.is_empty() and i > 30:
+				fini_ = i
+				break
+		verifie(b.detruit and fini_ > 0 and b.decors.size() <= avant / 3, "%s (%s) fauché : détruit, %d blocs et %d décors restent, pire image %.0f ms" % [b.metier, b.taille, b.restants, b.decors.size(), pire])
+	var pompe: Objet = m.objets.filter(func(o: Objet) -> bool: return o.quoi == "pompe").pop_front()
+	if pompe == null:  # Le toit de la station vient de lui tomber dessus.
+		pompe = m._objet("pompe", 0, 6)
+	var booms := m.explosions.total
+	pompe.encaisse(5.0, Vector3.ZERO, m)
+	await images(90)
+	verifie(m.explosions.total > booms, "une pompe à essence saute")
+	verifie(m.destruction.find_children("*", "Decor", true, false).is_empty(), "aucun décor ne traîne en l'air")
