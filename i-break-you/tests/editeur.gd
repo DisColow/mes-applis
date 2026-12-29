@@ -180,6 +180,13 @@ func telephone() -> void:
 	var la := func() -> bool: return p.monde.batiments.any(func(b: Batiment) -> bool: return Vector2(b.position.x, b.position.z).distance_to(Vector2(-20, 0)) < 0.1)
 	essai.verifie(Carte.recue() and la.call(), "la carte reçue du PC est dans le monde du téléphone")
 	essai.verifie(ui._popup != null and ui._menu.visible, "et le menu le dit")
+	var vieille := Carte.new()
+	vieille.date = 100.0
+	var officielle := Carte.new()
+	officielle.date = 200.0
+	essai.verifie(Carte.choisis(vieille, officielle) == officielle, "un monde officiel plus récent passe devant une vieille carte reçue")
+	vieille.contre = 200.0
+	essai.verifie(Carte.choisis(Carte.lis(vieille.en_texte()), officielle) != officielle and Carte.choisis(c, officielle) == c, "une carte reçue exprès ou plus récente reste")
 	Carte.oublie_recue()
 	ui._carte_changee("", "")
 	await essai.images(90)
@@ -383,6 +390,8 @@ func captures() -> void:
 	await photo("editeur-peindre")
 	ed.vue._cartes()
 	await photo("editeur-cartes")
+	ed.vue.donne_a_claude()
+	await photo("editeur-donner")
 	ed.vue.envoie()
 	await photo("editeur-envoi")
 	ed.vue.aide()

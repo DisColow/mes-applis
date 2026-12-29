@@ -171,7 +171,7 @@ func _fait_haut() -> void:
 	_etat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_etat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(_rang([titre, _annuler, _refaire, _etat, bouton("Essayer ici (F5)", JAUNE, demande_essai),
-		bouton("Envoyer au téléphone", VERT, envoie), bouton("Cartes", ORANGE, _cartes), bouton("Aide", CREME, aide)], 10))
+		bouton("Envoyer au téléphone", VERT, envoie), bouton("Donner à Claude", Color(0.78, 0.68, 0.98), donne_a_claude), bouton("Cartes", ORANGE, _cartes), bouton("Aide", CREME, aide)], 10))
 
 
 func _fait_gauche() -> void:
@@ -581,6 +581,19 @@ func envoie() -> void:
 		_rang([bouton("Ouvrir le dossier", ORANGE, _dossier, 200), bouton("Fermer", BLEU, _ferme, 200)])], 560)
 	# partage.donne a été coupé par la fermeture de la fenêtre d'avant : on le rouvre.
 	editeur.partage.donne(editeur.carte)
+
+
+## La carte devient le monde officiel du jeu : Claude la met dans cartes/monde.json, à la version suivante.
+func donne_a_claude() -> void:
+	if not editeur.enregistre():
+		return
+	_ouvre("DONNER À CLAUDE", [
+		ligne("Ta carte devient le monde du jeu, pour tout le monde, à la prochaine mise à jour."),
+		ligne("1. Ouvre le dossier : le fichier monde.json y est déjà choisi."),
+		ligne("2. Glisse-le dans la conversation avec Claude."),
+		ligne("3. Dis ce que tu voulais faire, si tu veux."),
+		ligne("Continue ensuite sur la même carte : la suite s'ajoutera à la version d'après.", 15, Color(ENCRE, 0.65)),
+		_rang([bouton("Ouvrir le dossier", JAUNE, _dossier, 200), bouton("Fermer", BLEU, _ferme, 200)])], 560)
 
 
 func _dossier() -> void:

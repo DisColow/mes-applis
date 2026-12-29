@@ -11,6 +11,9 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var essai := args.size() > 0 and args[0] != "ouvre-editeur" and ResourceLoader.exists("res://tests/essai.gd")
 	Carte.permise = not essai
+	if essai and "monde-officiel" in args:  # Rejoue un essai sur la carte livrée avec le jeu.
+		Carte.imposee = Carte.ouvre(Carte.LIVREE)
+		assert(Carte.imposee != null)
 	if OS.has_feature("editeur") or "ouvre-editeur" in args:
 		add_child(Editeur.new())
 		return
