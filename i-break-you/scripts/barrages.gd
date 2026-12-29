@@ -548,6 +548,7 @@ func _ecrit(k: int) -> void:
 ## Une clôture de NORMA suit la crête, du sud (z0) au nord (z1). Elle dit pourquoi on ne passe pas à côté.
 func _cloture(x: float, z0: float, z1: float, trou := false) -> Node3D:
 	var f := Formes.new()
+	var g := Formes.new()
 	var n := Node3D.new()
 	add_child(n)
 	var avant := Vector3.INF
@@ -558,12 +559,8 @@ func _cloture(x: float, z0: float, z1: float, trou := false) -> Node3D:
 		if trou and absf(z - Plaine.PASSAGE) < 5.6:
 			avant = Vector3.INF
 		else:
-			f.boite(Vector3(0.24, 2.6, 0.24), p + Vector3.UP * 1.2, ROUGE if rang % 2 else Color(0.95, 0.95, 1.0))
 			if avant != Vector3.INF:
-				for h: float in [0.9, 1.6, 2.3]:
-					var de := avant + Vector3.UP * h
-					var a := p + Vector3.UP * h
-					f.cylindre(0.05, 0.05, de.distance_to(a), (de + a) * 0.5, ENCRE, Vector3(-PI / 2 - atan2(a.y - de.y, de.z - a.z), 0, 0), 4)
+				Abords.cloture(f, g, avant, p, rang)
 			avant = p
 			if rang % 9 == 4:
 				f.boite(Vector3(0.12, 1.0, 2.4), p + Vector3(-0.16, 1.9, 0), Color(1.0, 0.95, 0.82))
@@ -576,6 +573,7 @@ func _cloture(x: float, z0: float, z1: float, trou := false) -> Node3D:
 	var m := f.noeud(false)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(m)
+	n.add_child(g.noeud())
 	return n
 
 
@@ -618,32 +616,21 @@ func _massif() -> void:
 	var haut: float = LIEUX[B.TUNNEL].haut
 	var milieu := (ROC_Z0 + ROC_Z1) * 0.5
 	var long := ROC_Z0 - ROC_Z1
-	var f := Formes.new()
 	for s: float in [-1.0, 1.0]:
 		var x := demi + 0.6
 		while x < 64.0:
 			var h := monde.hauteur(s * (x + 2.0), milieu)
 			_solide(corps, Vector3(4.0, ROC_HAUT + 8.0, long), Vector3(s * (x + 2.0), h + ROC_HAUT * 0.5 - 4.0, milieu))
-			for rang in 2:
-				var r := _rng.randf_range(2.5, 3.0)
-				var y := ROC_HAUT + _rng.randf_range(-0.2, 1.4)
-				var p := Vector3(s * (x + 2.4 + 1.3 * rang), h, milieu + (1.2 if rang else -1.2))
-				var c := Passages.PIERRE.lerp(Color(0.95, 0.74, 0.74), 0.4 * _rng.randf()).darkened(0.12 * _rng.randf())
-				f.cylindre(r, r * 0.8, y + 4.0, p + Vector3.UP * (y * 0.5 - 2.0), c, Vector3(0, _rng.randf() * TAU, 0), 7)
-				f.cylindre(r * 0.84, r * 0.6, 0.8, p + Vector3.UP * (y + 0.2), Montagne.HERBE.lightened(0.12 * _rng.randf()), Vector3(0, _rng.randf() * TAU, 0), 7)
 			x += 4.0
 	var sol := monde.hauteur(0, milieu)
-	var clair := Color(0.86, 0.87, 0.96)
+	var f := Formes.new()
 	_solide(corps, Vector3(2.0 * demi + 1.4, 3.0, long), Vector3(0, sol + haut + 1.5, milieu))
-	f.boite(Vector3(2.0 * demi + 2.0, 2.9, long), Vector3(0, sol + haut + 1.5, milieu), BETON)
+	f.boite(Vector3(2.0 * demi + 2.0, 2.0, long), Vector3(0, sol + haut + 1.0, milieu), BETON)
 	for s: float in [-1.0, 1.0]:
 		_solide(corps, Vector3(1.4, haut + 4.0, long), Vector3(s * (demi + 0.7), sol + haut * 0.5, milieu))
 		f.boite(Vector3(1.3, haut + 3.0, long + 0.1), Vector3(s * (demi + 0.7), sol + haut * 0.5 - 1.2, milieu), BETON.darkened(0.1))
-	for z: float in [ROC_Z0 + 0.1, ROC_Z1 - 0.1]:  # Les deux entrées.
-		for s: float in [-1.0, 1.0]:
-			f.boite(Vector3(1.7, haut + 3.0, 1.0), Vector3(s * (demi + 0.75), sol + haut * 0.5 - 1.2, z), clair)
-		f.boite(Vector3(2.0 * demi + 3.2, 1.4, 1.0), Vector3(0, sol + haut + 0.7, z), clair)
 	add_child(f.noeud())
+	Abords.massif(self, monde, demi, haut, ROC_Z0, ROC_Z1, ROC_HAUT, _rng)
 	var lampes := MeshInstance3D.new()
 	var g := Formes.new()
 	for j in 3:
@@ -651,8 +638,8 @@ func _massif() -> void:
 	lampes.mesh = g.maillage(false)
 	lampes.material_override = _lumiere(Color(1.0, 0.94, 0.66))
 	add_child(lampes)
-	_etiquette(self, "VILLE", 120, Vector3(0, sol + haut + 0.7, ROC_Z0 + 0.66), ENCRE)
-	_etiquette(self, "VILLAGE", 120, Vector3(0, sol + haut + 0.7, ROC_Z1 - 0.66), ENCRE).rotation.y = PI
+	_etiquette(self, "VILLE", 120, Vector3(0, sol + haut + 1.35, ROC_Z0 + 0.76), ENCRE)
+	_etiquette(self, "VILLAGE", 120, Vector3(0, sol + haut + 1.35, ROC_Z1 - 0.76), ENCRE).rotation.y = PI
 
 
 ## Des marches pour géants, et un haut mur de pierre de chaque côté. Le relief est dans sol.gd (Sol.plateau).
@@ -663,6 +650,7 @@ func _escalier() -> void:
 		var z := -250.25 - 0.5 * i
 		f.boite(Vector3(15.4, 0.6, 0.52), Vector3(0, monde.hauteur(0, z) - 0.12, z), marbre.darkened(0.1 * (i % 2)))
 		f.boite(Vector3(3.4, 0.6, 0.54), Vector3(0, monde.hauteur(0, z) - 0.09, z), ROUGE.darkened(0.12 * (i % 2)))
+	var bords: Array[Vector3] = []
 	for s: float in [-1.0, 1.0]:
 		for i in 5:
 			var z := -251.0 - 2.0 * i
@@ -673,6 +661,7 @@ func _escalier() -> void:
 			var y := maxf(monde.hauteur(x, -252.6) - bas, 0.0) + 0.7
 			f.boite(Vector3(2.02, y + 1.0, 2.4), Vector3(x, bas + (y - 1.0) * 0.5, -251.2), BETON.darkened(0.05 + 0.06 * (i % 2)))
 			f.boite(Vector3(2.02, 0.3, 2.7), Vector3(x, bas + y, -251.2), marbre)
+			bords.append(Vector3(x, bas + y, -249.9))
 			if i % 4 == 1:
 				f.boite(Vector3(1.3, 3.2, 0.1), Vector3(x, bas + y - 2.0, -249.95), ROUGE)
 		var y := monde.hauteur(0, -261.0)
@@ -681,5 +670,6 @@ func _escalier() -> void:
 	var y := monde.hauteur(0, -261.0)
 	f.boite(Vector3(20.4, 2.2, 1.0), Vector3(0, y + 10.2, -261.0), ENCRE)
 	add_child(f.noeud())
+	Abords.terrasse(self, monde, bords, _rng)
 	var t := _etiquette(self, "SIÈGE DE NORMA", 170, Vector3(0, y + 10.2, -260.4), Color(1.0, 0.95, 0.85))
 	t.no_depth_test = false

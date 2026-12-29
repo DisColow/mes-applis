@@ -1,3 +1,10 @@
+**Des limites de zones enfin jolies.** Les rochers mauves tous pareils ont disparu : chaque endroit fermé annonce ce qu'il cache.
+
+- **Le jardin de pépé** : une haute haie de roses et sa barrière blanche. **La réserve de jouets** : des cubes géants empilés.
+- **La source** : une falaise et ses cascades. **L'arc-en-ciel** : des cristaux dans l'ordre des couleurs. **Le hangar** : une enceinte d'usine, barbelés et projecteurs.
+- **Le tunnel** traverse une vraie falaise d'un bord à l'autre de la carte. Clôture du pont et terrasse du siège refaites aussi.
+- Pour ouvrir, rien ne change, et aucun objet de la carte n'a bougé.
+
 **Neuf modèles de maisons à poser dans l'éditeur.** Elles sont dans « Bâtiments », rubrique « Maisons ». À toi de les placer : aucune n'est encore dans le monde.
 
 - **À la campagne** : la chaumière et son puits, la ferme avec grange et silo, le moulin dont les ailes tournent, le chalet enneigé.
