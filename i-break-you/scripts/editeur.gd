@@ -52,6 +52,7 @@ var modele := {}  ## Ce qu'on est en train de poser : un ajout sans place.
 var pinceau := Pinceau.MONTER
 var couleur := 3  ## Rang dans Carte.PEINTURES, ou -1 pour effacer.
 var plante := true  ## Le pinceau de forêt plante, ou éclaircit.
+var essence := 0  ## Mélangés, sapins, feuillus.
 var rayon := 9.0
 var force := 0.5
 var niveau_essai := 12
@@ -86,7 +87,8 @@ var _places := {}  ## Au début d'un déplacement : chose -> sa place.
 var _avant: Carte
 var _trait_change := false
 var _palier := 0.0
-var _seme := 0.0
+var _troncs := {}
+var _murs: Array[Rect2] = []
 var _traits := ImmediateMesh.new()
 var _trait_noeud := MeshInstance3D.new()
 var _rng := RandomNumberGenerator.new()
@@ -284,7 +286,7 @@ func nom_de(c: Chose) -> String:
 			return nom_metier(c.quoi)
 		"ennemi":
 			return Carte.ENNEMIS[c.quoi]
-	return Carte.OBJETS.get(c.quoi, c.quoi.capitalize())
+	return Carte.nom_objet(c.quoi)
 
 
 ## « la caserne de pompiers » devient « Caserne de pompiers ».
@@ -835,6 +837,8 @@ func rappelle_enleves() -> void:
 # --- Poser --------------------------------------------------------------------------
 
 func prend_outil(o: Outil) -> void:
+	if o == Outil.FORET and outil != o:  # Une forêt se plante à grands coups.
+		rayon = maxf(rayon, 20.0)
 	outil = o
 	modele = {}
 	_lache_fantome()
@@ -987,38 +991,63 @@ func _plante(dt: float) -> void:
 	var c := Vector2(_sol.x, _sol.z)
 	if not plante:
 		for x: Chose in choses.duplicate():
-			if x.quoi in ["sapin", "arbre"] and not enlevee(x) and Vector2(place(x)[0], place(x)[1]).distance_to(c) < rayon and _rng.randf() < dt * (2.0 + 14.0 * force):
+			if x.quoi in ["sapin", "arbre"] and not enlevee(x) and Vector2(place(x)[0], place(x)[1]).distance_to(c) < rayon and _rng.randf() < dt * (4.0 + 26.0 * force):
 				_ote(x)
 				if x.ajout == null:
 					_pose_noeud(x, place(x))
 				_trait_change = true
 		return
-	_seme += dt * rayon * rayon * 0.12 * (0.4 + 2.6 * force)
-	while _seme >= 1.0:
-		_seme -= 1.0
+	# Le pinceau se remplit d'un coup : on tire des places jusqu'à ne plus en trouver de libre.
+	var ecart := lerpf(7.5, 2.6, force)
+	var debut := Time.get_ticks_msec()
+	var rates := 0
+	while rates < 40 and Time.get_ticks_msec() - debut < 14:
 		var p := c + Vector2.from_angle(_rng.randf() * TAU) * rayon * sqrt(_rng.randf())
-		if Carte.refus(p.x, p.y) != "" or monde.sol.sur_route(p.x, p.y):
+		if not _place_d_arbre(p, ecart):
+			rates += 1
 			continue
-		var ecart := lerpf(5.5, 2.6, force)
-		var libre := true
-		for x in choses:
-			if enlevee(x):
-				continue
-			var q := place(x)
-			var loin := maxf(Vector2(emprise(x)).length() * Batiment.T * 0.5, ecart) if est_batiment(x) else ecart
-			if Vector2(q[0], q[1]).distance_squared_to(p) < loin * loin:
-				libre = false
-				break
-		if libre:
-			for r in monde.plaine.route_boucle:
-				if r.distance_squared_to(p) < 64.0:
-					libre = false
-					break
-		if libre:
-			var a := {"genre": "objet", "quoi": "arbre" if _rng.randf() < 0.3 else "sapin", "x": p.x, "z": p.y, "rot": _rng.randf() * TAU, "e": snappedf(_rng.randf_range(1.0, 1.7), 0.01)}
-			var n := _ajoute(a)
-			_pose_noeud(n, place(n))
-			_trait_change = true
+		rates = 0
+		var feuillu: bool = _rng.randf() < [0.3, 0.0, 1.0][essence]
+		var n := _ajoute({"genre": "objet", "quoi": "arbre" if feuillu else "sapin", "x": p.x, "z": p.y, "rot": _rng.randf() * TAU, "e": snappedf(_rng.randf_range(1.0, 1.7), 0.01)})
+		_pose_noeud(n, place(n))
+		_note_tronc(p)
+		_trait_change = true
+
+
+## Au début d'un coup de pinceau : tout ce qui gêne un arbre, rangé par cases pour répondre vite.
+func _prepare_semis() -> void:
+	_troncs = {}
+	_murs = []
+	for x in choses:
+		if enlevee(x):
+			continue
+		var q := place(x)
+		if est_batiment(x):
+			var d := Vector2(emprise(x)) * Batiment.T * 0.5 + Vector2.ONE * 1.6
+			_murs.append(Rect2(Vector2(q[0], q[1]) - d, d * 2.0))
+		else:
+			_note_tronc(Vector2(q[0], q[1]))
+	for r: Rect2 in _batis_fixes:
+		_murs.append(r.grow(1.6))
+	for r in monde.plaine.route_boucle:
+		_murs.append(Rect2(r - Vector2.ONE * 6.5, Vector2.ONE * 13.0))
+
+
+func _note_tronc(p: Vector2) -> void:
+	var c := Vector2i((p / 8.0).floor())
+	if not _troncs.has(c):
+		_troncs[c] = PackedVector2Array()
+	_troncs[c].append(p)
+
+
+func _place_d_arbre(p: Vector2, ecart: float) -> bool:
+	var c := Vector2i((p / 8.0).floor())
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			for q: Vector2 in _troncs.get(c + Vector2i(i, j), PackedVector2Array()):
+				if q.distance_squared_to(p) < ecart * ecart:
+					return false
+	return Carte.refus(p.x, p.y) == "" and not monde.sol.sur_route(p.x, p.y) and not _murs.any(func(r: Rect2) -> bool: return r.has_point(p))
 
 
 func _herbe_partout() -> void:
@@ -1169,6 +1198,8 @@ func _appuie(e: InputEventMouseButton) -> void:
 		_commence()
 		_trait_change = false
 		_palier = monde.hauteur(_sol.x, _sol.z)
+		if outil == Outil.FORET:
+			_prepare_semis()
 		_tire = "pinceau"
 		return
 	if not modele.is_empty():

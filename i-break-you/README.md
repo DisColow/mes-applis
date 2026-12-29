@@ -75,6 +75,8 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 | ![Éditeur](docs/editeur.png) | ![Maison](docs/editeur-maison.png) |
 | **Les bâtiments à poser** | **Les objets** |
 | ![Bâtiments](docs/editeur-batiments.png) | ![Objets](docs/editeur-objets.png) |
+| **Neuf tiroirs d'objets, et une recherche** | **Une forêt en un coup de pinceau** |
+| ![À casser](docs/editeur-casser.png) | ![Forêt](docs/editeur-foret.png) |
 | **Le relief** | **Peindre le sol** |
 | ![Relief](docs/editeur-relief.png) | ![Peindre](docs/editeur-peindre.png) |
 | **Envoyer au téléphone** | **« Ma carte », sur le téléphone** |
@@ -101,7 +103,8 @@ mise à jour suivante l'apporte à tout le monde. Avant de publier, rejouer l'hi
 
 Dans le code : `scripts/carte.gd` (les retouches, et leur fichier), `scripts/editeur.gd` et `scripts/editeur_vue.gd` (l'éditeur et son écran), `scripts/partage.gd`
 (l'envoi par Wi-Fi). L'éditeur est le même projet, exporté avec l'option `editeur` ; pour l'ouvrir depuis Godot : `godot --path . -- ouvre-editeur`.
-Essais : `editeur`, `captures-editeur`.
+Les objets de la palette sont dans `scripts/bazar.gd` : une ligne dans `FICHES`, un dessin dans `dessine()`, une place dans `TIROIRS`.
+Essais : `editeur`, `captures-editeur`, `planche-bazar` (tous les objets du bazar côte à côte).
 
 ## Le mode histoire
 

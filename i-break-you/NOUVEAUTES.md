@@ -1,3 +1,9 @@
+**L'éditeur de monde : bien plus de choses à poser, et une forêt qui pousse d'un coup.**
+
+- **Une soixantaine d'objets en plus** : fontaine, puits, statue, tracteur, silo, bus, kiosque, mirador, conteneur, échafaudage, barils explosifs, quilles, dominos, canard et gâteau géants… Tout se casse ou s'envole.
+- **Rangés dans neuf tiroirs** (nature, jardin, ferme, rue, chantier, NORMA…), avec une recherche par nom.
+- **L'outil Forêt** remplit tout le pinceau en un instant, sans jamais coller deux arbres. Tu choisis la densité, et si tu veux des sapins, des feuillus ou les deux.
+
 **Neuf modèles de maisons à poser dans l'éditeur.** Elles sont dans « Bâtiments », rubrique « Maisons ». À toi de les placer : aucune n'est encore dans le monde.
 
 - **À la campagne** : la chaumière et son puits, la ferme avec grange et silo, le moulin dont les ailes tournent, le chalet enneigé.
