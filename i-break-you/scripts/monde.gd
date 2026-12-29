@@ -1170,7 +1170,7 @@ func _signature() -> int:
 	for b: Variant in _modele.batiments:
 		if is_instance_valid(b):
 			blocs += b.total
-	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), blocs])
+	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), plaine.boulons.size(), plaine.defis.size(), blocs])
 
 
 ## Remet cette partie-là dans un monde qui vient d'être construit, puis pose le héros à son point de reprise.

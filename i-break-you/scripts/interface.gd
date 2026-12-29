@@ -2104,7 +2104,7 @@ func _dessine_sauvegarde() -> void:
 	if _sauve_vu <= 0.0:
 		return
 	var a := minf(1.0, minf((2.2 - _sauve_vu) * 6.0, _sauve_vu * 3.0))
-	var p := Vector2(_hud.size.x * 0.5, _hud.size.y - 34.0 + 50.0 * (1.0 - ease(a, 0.4)))
+	var p := Vector2(_hud.size.x * 0.45, _hud.size.y - 34.0 + 50.0 * (1.0 - ease(a, 0.4)))
 	_hud.draw_style_box(_boite_ronde(Color(ENCRE, 0.85 * a), 19), Rect2(p - Vector2(98, 19), Vector2(196, 38)))
 	var o := p - Vector2(74, 0)
 	var x := absf(cos((2.2 - _sauve_vu) * 5.0))  # Une clé vue de face, qui tourne sur elle-même.

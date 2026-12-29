@@ -750,7 +750,7 @@ func sauve() -> Array:
 
 
 func charge(d: Array) -> void:
-	for k in lieux.size():
+	for k in mini(d.size(), lieux.size()):
 		var l := lieux[k]
 		l.annonce = d[k][2]
 		if not d[k][0]:

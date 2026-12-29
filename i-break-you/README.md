@@ -784,7 +784,7 @@ grises tout autour, et les habitants sont partis.
   avant l'empêche.
 - **La couleur revient** par une grande vague qui part du centre. Les murs restants et les clôtures tombent, des maisons
   colorées poussent, les habitants rentrent chez eux et un arc-en-ciel se lève.
-- Un camp libéré donne des pièces et des points de muscle, et devient un **point de reprise**.
+- Un camp libéré donne des pièces et des points de muscle, et devient une **borne de remontage**.
 
 | La sirène | La vague de couleur | Le camp libéré |
 |---|---|---|
@@ -909,13 +909,32 @@ tombe, ils descendent en ombrelle, et c'est compté. De loin, ils te suivent du 
 
 ![Chouquette, le chaton de mamie Josette](docs/chouquette.png)
 
-Quand il n'a plus de vie, il fait une petite sieste de trois secondes et se réveille au dernier **point de reprise** : un lit de
-camp, sous une lune jaune quand il est allumé. Il suffit de passer à côté. Il y en a un au départ, puis à l'entrée du village, au
-chantier, au centre-ville, devant le siège, dans la plaine et au pied du mont Bobo ; à Morneville, chaque étage atteint en devient un.
-On ne perd rien : ni pièces, ni niveaux, ni avancée de la mission. Pour en ajouter un en cours de partie :
-`monde.reprises.ajoute(position, "son nom")` (voir `scripts/reprises.gd`).
+**Plus de vie : ressort à plat.** Ibrek ralentit tic par tic, se fige, puis tombe en pièces. L'écran se referme en rond, et
+le monde **revient à la dernière sauvegarde** : ce qui a été cassé, gagné ou réussi depuis est perdu. Ses morceaux se rassemblent
+alors à la dernière **borne de remontage** passée, et une main mécanique tourne sa clé. Toucher l'écran accélère la scène.
 
-![Un point de reprise](docs/reprise.png)
+| Il tombe en pièces | On le remonte |
+|---|---|
+| ![Ibrek en pièces](docs/panne.png) | ![La borne tourne sa clé](docs/remontage.png) |
+
+Les bornes s'allument quand on passe à côté : au départ, à l'entrée du village, au chantier, au centre-ville, devant le siège, dans
+la plaine et au pied du mont Bobo. Chaque étage atteint à Morneville et chaque camp libéré en ajoute une.
+
+![Une borne de remontage](docs/reprise.png)
+
+**Les sauvegardes sont automatiques** : toutes les deux minutes, et à chaque étape. Une étape, c'est une borne allumée, un camp
+libéré, une quête finie, un passage ouvert, une livraison réussie, une antenne ou le Tamanorme à terre, et dans la mission chaque
+objectif, chaque baraque, chaque agence et chaque vague. Le mot « Sauvegardé » passe en bas de l'écran. Jamais pendant un
+dialogue ou une cinématique.
+
+Il y a une partie en cours par mode : première mission, jeu libre, Morneville et Chutt. **Continuer**, en haut du menu, la reprend,
+même après avoir fermé le jeu. Relancer un mode déjà commencé demande avant d'écraser. L'armée géante, la planche, le duel contre le
+Tamanorme et le Cataclysme se recommencent sans sauvegarde.
+
+![Le jeu demande avant d'écraser une partie](docs/partie-en-cours.png)
+
+Pour les développeurs : `scripts/sauvegarde.gd` explique comment ajouter une étape (`monde.sauvegarde.demande()`) ou un état à
+retenir (`sauve()` et `charge(d)`). Une borne de plus : `monde.reprises.ajoute(position, "son nom")`.
 
 **Les ennemis font mal du début à la fin.** Monter de niveau ne protège plus : seuls les points de Résistance et la
 casserole comptent. Une rafale de cinq balles retire environ la moitié de la vie sans Résistance, un quart avec 8 points,

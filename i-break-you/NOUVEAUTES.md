@@ -1,3 +1,9 @@
+**Ressort à plat !** Fini la sieste et le lit de camp. Quand Ibrek n'a plus de vie, il ralentit, se fige et tombe en pièces. Une **borne de remontage** rassemble les morceaux et lui tourne sa clé.
+
+**Mourir coûte quelque chose** : le monde revient à la dernière sauvegarde. Elles sont **automatiques**, toutes les deux minutes et à chaque étape (objectif de mission, borne, camp, quête, passage).
+
+**Continuer** : un bouton en haut du menu reprend ta partie, même après avoir fermé le jeu. Une partie est gardée par mode.
+
 **L'ouverture se lit à ton rythme.** Touche l'écran pour passer à la suite : plus aucune phrase ne file avant la fin. La réplique vient d'abord, et la catastrophe tombe quand tu touches. Les plans sont plus longs, avec un fondu entre les lieux, et on marche au milieu de l'armée.
 
 **Un carnet de quêtes.** Ton objectif s'affiche en haut de l'écran, une flèche montre où aller. Touche l'objectif pour ouvrir le carnet : la grande quête et ses étapes à gauche, les petites à droite. « Suivre » choisit celle que montre la flèche (jaune pour la grande, bleue pour les petites).
@@ -7,7 +13,7 @@
 **Trois camps de NORMA à raser dans la Grande Plaine.** Leur machine avale les couleurs du pays : tout est gris autour. Rase les bâtiments et la machine, et la couleur revient d'un coup, avec des maisons, un arc-en-ciel et les habitants qui rentrent chez eux.
 
 - Un garde te voit ? La **sirène** sonne cinq secondes plus tard et les renforts arrivent, sauf si tu as cassé le mirador avant.
-- Niveaux conseillés : 5, 12 et 20. Un camp libéré devient un point de reprise.
+- Niveaux conseillés : 5, 12 et 20. Un camp libéré devient une borne de remontage.
 
 **Les soldats de NORMA sont des jouets mécaniques, et ils sont vides.** Clé dans le dos, tête sur ressort qui saute quand ils cassent : on ne fait de mal à personne.
 
@@ -18,8 +24,6 @@
 Un point rouge signale un objet trouvé et pas encore regardé. Ce qui te manque est cadenassé, avec la façon de l'obtenir. Fais glisser ton doigt sur le décor pour faire tourner Ibrek.
 
 **Les niveaux montent bien plus lentement.** Raser toute la carte mène vers le niveau 30, plus au niveau 60. La première mission se termine vers le niveau 14.
-
-**Des points de reprise** : passe à côté d'un lit de camp pour l'allumer. Quand Ibrek n'a plus de vie, il s'y réveille, sans rien perdre. À Morneville, chaque étage atteint en est un.
 
 **Choisis ton départ en jeu libre** : niveau 1, 12, 23, 34, 47 ou 52, pour essayer les armes et les pouvoirs de la suite sans attendre.
 
