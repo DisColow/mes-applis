@@ -86,6 +86,7 @@ var principal: Node
 var mode := ""
 var minutes := 14
 var _echecs := 0
+var _tombes := 0  ## Pannes évitées.
 
 
 func _ready() -> void:
@@ -200,7 +201,15 @@ func _ready() -> void:
 	get_tree().quit(1 if _echecs else 0)
 
 
+## Les essais gardent leur monde sous la main : quand il tombe en panne, il repart sur place au lieu de tout recharger.
+## Sauf ceux qui essaient justement la panne.
 func _process(_dt: float) -> void:
+	if not mode in ["reprise", "captures-reprise", "sauvegardes", "mission"] and monde() and monde().heros and monde().heros.panne.t >= 0.0:
+		var h := monde().heros
+		_tombes += 1
+		h.panne.arrete()
+		h.vie = Heros.VIE_MAX
+		h.repit = 2.0
 	fin_image.emit()
 
 
@@ -308,7 +317,7 @@ func logique() -> void:
 		h.pouvoirs.remplis(p)
 		if h.sieste > 0.0:
 			print("  il dormait : les ennemis l'ont eu")
-		h.sieste = 0.0  # Les ennemis cognent fort : ici, on n'essaie que les pouvoirs.
+		h.panne.arrete()  # Les ennemis cognent fort : ici, on n'essaie que les pouvoirs.
 		h.vie = Heros.VIE_MAX
 		var etat := "écrase %s, roule %.1f, arrache %.1f, pouvoir %d, planche %s, fardeau %s" % [h._ecrase, h._roule, h._arrachage, h._pouvoir, h.planche.active, h.fardeau.occupe()]
 		verifie(h.lance_pouvoir(p), "%s part (%s)" % [Pouvoirs.NOMS[p], etat])
@@ -320,7 +329,7 @@ func logique() -> void:
 		m.retire_ennemi(e)
 	m._renfort = INF
 	h.vie = 100.0
-	h.sieste = 0.0
+	h.panne.arrete()
 	m.niveau = 45
 	h.position = au_sol(0, -60)
 	h.tourne_vers(Vector3.FORWARD)
@@ -524,6 +533,7 @@ func _joue_mission(choix: int) -> Dictionary:
 	var r := {"etapes": {}, "scenes": 0, "i": 0}
 	var derniere := -1
 	var arrivee := 0.0
+	var tues := {}
 	while m.mission and m.mission.etape != Mission.E.FIN and r.i < 60 * 400:
 		if _film():
 			r.films = r.get("films", 0) + 1
@@ -539,6 +549,18 @@ func _joue_mission(choix: int) -> Dictionary:
 			m.heros.entree = Vector2.ZERO
 			await _lis(choix)
 			await images(40)
+			continue
+		if m.heros.panne.active() or principal.interface._iris.visible or monde() != m:  # Une panne : le monde revient en arrière.
+			await images(1)
+			m = monde()
+			continue
+		if choix == 1 and not tues.has(m.mission.etape) and m.mission.etape == derniere and m.temps - arrivee > 4.0 and m.mission.sauvable() and m.sauvegarde.existe():
+			tues[m.mission.etape] = true  # La deuxième fois, il tombe en panne à chaque étape.
+			var gardee: Dictionary = m.sauvegarde.lis()
+			await _meurt()
+			m = monde()
+			verifie(m.mission != null and m.mission.etape == gardee.mission.etape and not _film(), "panne à l'étape %s : il y revient, sans revoir le film" % Mission.E.keys()[derniere])
+			verifie(gardee.mission.etape == derniere, "et l'étape avait été gardée à son début")
 			continue
 		if m.mission.etape != derniere:
 			if derniere >= 0:
@@ -584,7 +606,7 @@ func mission() -> void:
 		seed(40 + passage)
 		var r := await _joue_mission(passage)
 		m = monde()
-		print("  passage %d : %.0f s de jeu, niveau %d, %d dialogues, siestes %d, étapes %s" % [passage + 1, m.temps, m.niveau, r.scenes, m.siestes, r.etapes])
+		print("  passage %d : %.0f s de jeu, niveau %d, %d dialogues, pannes %d, étapes %s" % [passage + 1, m.temps, m.niveau, r.scenes, m.siestes, r.etapes])
 		verifie(m.mission != null and m.mission.etape == Mission.E.FIN, "passage %d : la mission va au bout" % (passage + 1))
 		verifie(m.machine.vaincue and m.chats_sauves >= 1, "le Tamanorme est démonté et Chouquette rentrée")
 		if m.mission == null or m.mission.etape != Mission.E.FIN:
@@ -921,7 +943,7 @@ func _duel(type: int, z := -22.0) -> Ennemi:
 	m.heros.position = au_sol(0, 0)
 	m.heros.velocity = Vector3.ZERO
 	m.heros.vie = 100.0
-	m.heros.sieste = 0.0
+	m.heros.panne.arrete()
 	m.heros.entree = Vector2.ZERO
 	e.set_physics_process(false)  # Il ne bouge pas : seule sa grosse attaque compte.
 	return e
@@ -1022,7 +1044,7 @@ func _essai_blessures() -> void:
 	for s: Array in [[1, 0], [25, 0], [25, 8], [50, 0], [50, 16], [50, 25]]:
 		monde().niveau = s[0]
 		h.carrure.stats = [0, s[1], 0]
-		h.sieste = 0.0
+		h.panne.arrete()
 		h.vie = 100.0
 		for k in 5:
 			h.blesse(6.0)
@@ -3036,10 +3058,11 @@ func captures_reprise() -> void:
 	var vues := 0
 	for i in 420:
 		await images(1)
+		if principal.interface._iris.get_child_count() > 0:
+			await photo("/tmp/vues/mot-%d" % i)
 		if i % 12 == 0:
 			await photo("/tmp/vues/panne-%02d" % vues)
-			if principal.interface._iris.get_child_count() > 0:
-				await photo("/tmp/vues/mot")
+
 			vues += 1
 
 
@@ -3833,8 +3856,6 @@ func parcours() -> void:
 	var pire := 0.0
 	var lents := 0
 	var lances := 0
-	var siestes := 0
-	var dort := false
 	var horloge := Time.get_ticks_usec()
 	while not m.fini and i < 60 * 60 * minutes:
 		i += 1
@@ -3881,9 +3902,6 @@ func parcours() -> void:
 			_robot_machine(i)
 		if i % 3600 == 0:
 			print("  %.0f s : xp %d, héros %s, vers %s" % [m.temps, m.xp, h.position.round(), cible.round()])
-		if h.sieste > 0.0 and not dort:
-			siestes += 1
-		dort = h.sieste > 0.0
 		if h.carrure.points > 0:
 			h.carrure.ajoute((m.niveau + h.carrure.points) % 3)
 			h.sculpte()
@@ -3900,7 +3918,7 @@ func parcours() -> void:
 	h.entree = Vector2.ZERO
 	print("pouvoirs lancés : %d, sol creusé : %d points" % [lances, m.sol.creuse_total])
 	verifie(lances >= 5, "les pouvoirs reviennent assez souvent")
-	print("siestes forcées : %d" % siestes)
+	print("pannes : %d" % _tombes)
 	print("voisinage : colère %.0f, %d pièces de réparations" % [m.voisinage.colere, m.voisinage.payees + m.voisinage.ardoise])
 	print("fin à %.0f s, niveau %d, %d blocs, %d envolés, chatons %d/%d" % [m.temps, m.niveau, m.blocs_casses, m.ennemis_envoles, m.chats_sauves, m.chats_total])
 	verifie(m.fini, "le robot finit la partie")
@@ -4090,8 +4108,7 @@ func machine() -> void:
 			m.xp = Puissance.seuil(niveau)
 			m.niveau = niveau
 			m.heros.change_niveau(niveau)
-		var siestes := 0
-		var dort := false
+		var tombes := _tombes
 		var arrachees := 0
 		var porte := false
 		var vus := {}
@@ -4104,16 +4121,13 @@ func machine() -> void:
 				var dernieres := x.parties.filter(func(p: Machine.Partie) -> bool: return not p.perdue)
 				m.visee.verrouille(dernieres[-1])
 			vus[Machine.Etat.keys()[x.etat]] = true
-			if m.heros.sieste > 0.0 and not dort:
-				siestes += 1
-			dort = m.heros.sieste > 0.0
 			if m.heros.porte != null and not porte:
 				arrachees += 1
 			porte = m.heros.porte != null
 			await get_tree().physics_frame
 		m.heros.entree = Vector2.ZERO
 		m.heros.bouton_frappe = false
-		print("  niveau %d : %.0f s, %d siestes, %d pièces arrachées à la main, niveau final %d, états %s" % [niveau, x.temps, siestes, arrachees, m.niveau, vus.keys()])
+		print("  niveau %d : %.0f s, %d pannes, %d pièces arrachées à la main, niveau final %d, états %s" % [niveau, x.temps, _tombes - tombes, arrachees, m.niveau, vus.keys()])
 		verifie(x.vaincue, "niveau %d : le robot démonte la machine jusqu'au bout" % niveau)
 		if niveau == 12:
 			verifie(arrachees >= 2, "des pièces ont été arrachées à la main")
@@ -5738,7 +5752,7 @@ func ville_partie() -> void:
 	_vire_ennemis()
 	v.bombes.stock = 3
 	h.vie = Heros.VIE_MAX
-	h.sieste = 0.0
+	h.panne.arrete()
 	var e := v.etages[1]
 	for k in 3:
 		var p := e.piliers[k]
@@ -6136,7 +6150,7 @@ func passages() -> void:
 		m.explosions.explose(n.to_global(Vector3(0, 1, 0)))
 		m.frappe_zone(n.to_global(Vector3(0, 2, 0)), 9.0, 999.0, Vector3.UP)
 		h.vie = 100.0
-		h.sieste = 0.0
+		h.panne.arrete()
 		verifie(not p.lieux[k].ouvert, "%s : niveau 1, coups et explosions n'y font rien" % nom)
 		_devant_passage(k)
 		h.entree = Vector2(0, -1)
@@ -6156,7 +6170,7 @@ func passages() -> void:
 		if h.planche.active:
 			h.monte_descend()
 		h.vie = 100.0
-		h.sieste = 0.0
+		h.panne.arrete()
 		h.position = n.to_global(Vector3(0, 60, -20))  # Lâché juste au-dessus.
 		await images(200)
 		var la := _dedans(k)
@@ -6222,7 +6236,7 @@ func _entre(k: int) -> void:
 	_devant_passage(k)
 	h.fige = false
 	h.vie = 100.0
-	h.sieste = 0.0
+	h.panne.arrete()
 	await images(20)
 	await coup()
 	await images(40)

@@ -29,6 +29,7 @@ var films: FilmsMission
 var _patrouille: Array[Dirigeable] = []
 var _caisses_avant := 0
 var _vagues := 0
+var _tombees := 0  ## Baraques et agences rasées : chacune se garde.
 var _renforts: Array[Ennemi] = []
 var _temps := 0.0  ## Depuis le début de l'étape.
 var _rappel := 0.0
@@ -123,6 +124,7 @@ func _filme(recette: Callable, suite: Callable) -> void:
 
 
 func _passe(e: E) -> void:
+	reprise = false  # La suite, il ne l'a pas encore vue.
 	etape = e
 	monde.sauvegarde.demande()
 	_temps = 0.0
@@ -209,6 +211,10 @@ func _process(dt: float) -> void:
 		return
 	_temps += dt
 	maj()
+	var tombees := (baraques + agences).filter(func(b: Batiment) -> bool: return b.detruit).size()
+	if tombees > _tombees:
+		_tombees = tombees
+		monde.sauvegarde.demande()
 	var h := monde.heros
 	match etape:
 		E.CAISSES:
@@ -252,7 +258,9 @@ func _process(dt: float) -> void:
 ## Un dirigeable passe, et cinq automates en sautent.
 func _vague() -> void:
 	_vagues += 1
+	monde.sauvegarde.demande()
 	if reprise:  # Le film, il l'a déjà vu avant sa panne.
+		reprise = false
 		_largue()
 		return
 	_filme(func(c: Cinema) -> void: await films.parachutes(c, _vagues, _largue), func() -> void:
