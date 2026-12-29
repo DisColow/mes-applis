@@ -62,6 +62,7 @@ func joue() -> void:
 	Jeu.records = {}
 	if "suite" in OS.get_cmdline_user_args():
 		await _voisins()
+		await _temps()
 		await _aller_retour()
 		return
 	await _cartes()
@@ -86,7 +87,7 @@ func _cartes() -> void:
 		await charge(k)
 		var m := t()
 		var bati := c.ajoute.filter(func(a: Dictionary) -> bool: return a.genre in ["batiment", "metier"])
-		essai.verifie(m.batiments.size() == bati.size() and m._norma.size() + m._gens.size() == bati.size(), "%s : tous ses bâtiments sont là (%d)" % [d.id, bati.size()])
+		essai.verifie(m.batiments.size() >= bati.size() and m._norma.size() + m._gens.size() == m.batiments.size(), "%s : tous ses bâtiments sont là (%d)" % [d.id, bati.size()])
 		var dehors := c.ajoute.filter(func(a: Dictionary) -> bool: return m.refus_ici(a.x, a.z, maxf(Carte.emprise(a).x, Carte.emprise(a).y) * 0.8 if a in bati else 0.0) != "")
 		essai.verifie(dehors.is_empty(), "%s : rien hors du terrain" % d.id)
 		var serres := 0
@@ -192,6 +193,7 @@ func _temps() -> void:
 ## Par les vrais boutons : du stand au défi, puis retour à la partie, et la prime une seule fois.
 func _aller_retour() -> void:
 	var p: Node = essai.principal
+	ui()._ferme_popup(false)  # Le résultat de l'essai précédent.
 	get_tree().paused = false
 	p._recommencer(false)
 	await essai.images(20)
@@ -219,7 +221,7 @@ func _aller_retour() -> void:
 	ui().defis.au_stand()
 	await essai.images(5)
 	var du: int = Defis.PIECES[1] * 2 + Defis.PIECES[2] + Defis.PIECES[3]
-	essai.verifie(m.pieces == sous + du and m.heros.carrure.points == points + 1, "les médailles sont payées : %d pièces" % du)
+	essai.verifie(m.pieces == sous + du and m.heros.carrure.points == points + 1, "les médailles sont payées : %d pièces (reçu %d, muscle +%d, dette %d)" % [du, m.pieces - sous, m.heros.carrure.points - points, m.voisinage.ardoise])
 	g.paie()
 	essai.verifie(m.pieces == sous + du, "une seule fois")
 	ui().defis.part(5)

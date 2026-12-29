@@ -366,6 +366,9 @@ func _tout_est_fait() -> bool:
 ## Plus rien ne tombe, ne brûle ni ne vole.
 func _repos() -> bool:
 	var h := heros
+	for s in surprises:  # La grande roue qui roule encore, l'eau qui arrive.
+		if s.is_physics_processing() or (is_instance_valid(s.roulant) and s.roulant.is_physics_processing()):
+			return false
 	return destruction.morceaux.is_empty() and destruction._ondes.is_empty() and explosions._meches.is_empty() and bombes._vol.is_empty() \
 		and h.envol._ondes.is_empty() and h._frappe < 0.0 and not h._ecrase
 
