@@ -153,6 +153,6 @@ func _couleur_sol(x: float, z: float) -> Color:
 		if x > Plaine.X1 or z < Plaine.Z1 or z > Plaine.Z0 or absf(monde.plaine.trou(x, z)) > 0.2:
 			return Color.TRANSPARENT
 		return monde.plaine.couleur(x, monde.hauteur(x, z), z)
-	if x < Sol.X0 or z > Sol.Z0 or z < Monde.VILLE_Z or absf(monde.sol.trou(x, z)) > 0.05 or monde.sol.sur_route(x, z):
+	if x < Sol.X0 or z > Sol.Z0 or z < Monde.VILLE_Z or Barrages.reserve(x, z) or absf(monde.sol.trou(x, z)) > 0.05 or monde.sol.sur_route(x, z):
 		return Color.TRANSPARENT
 	return monde.sol._herbe(x, z)

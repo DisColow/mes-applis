@@ -74,7 +74,7 @@ func _init() -> void:
 func _exit_tree() -> void:
 	super()
 	Jeu.regle_sourdine(0.0)
-	for n: Node in [plaine, montagne, livraisons, passages]:
+	for n: Node in [plaine, montagne, livraisons, passages, barrages]:
 		if is_instance_valid(n) and not n.is_inside_tree():
 			n.queue_free()
 

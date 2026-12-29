@@ -795,6 +795,28 @@ casser fâche les habitants. Le carnet de quêtes compte les camps libérés ; i
 
 Pour ajouter un camp, une ligne suffit dans la table `LIEUX` de `scripts/camps.gd`.
 
+### Les grands barrages
+
+Trois barrages de NORMA coupent la carte et ferment la suite de l'histoire. Aucune Force ne les casse : il faut un
+équipement gagné en avançant. Un panneau montre l'objet, en gris tant qu'il manque, en couleur une fois gagné.
+
+| Barrage | Mur | Équipement | Où le gagner | Derrière |
+|---|---|---|---|---|
+| Le pont de la plaine | paperasse refusée | le tampon géant | raser les deux agences de NORMA, au village (étape de la première mission) | la Grande Plaine |
+| Le tunnel de la ville | rideau de fer | la griffe du Tamanorme | démonter le Tamanorme | la ville |
+| Le grand escalier | verre blindé | la voix de Philomène | sauver Chutt | le siège de NORMA |
+
+L'équipement pend à la ceinture d'Ibrek. Il est gardé avec la partie, comme les barrages ouverts. Tant qu'un barrage est fermé, la suite
+n'est pas sur la carte : ni saut, ni planche, ni vol, ni détour par la plaine. En jeu libre, partir du niveau 12, 23 ou 34
+donne un, deux ou trois équipements ; les murs restent à ouvrir. Le Cataclysme et les modes à part ont tout ouvert.
+Règles et textes : table `LIEUX` de `scripts/barrages.gd`.
+
+| Il manque quelque chose | L'équipement fait son numéro |
+|---|---|
+| ![Le pont muré](docs/barrage-1.png) | ![Approuvé](docs/barrage-ouvre-1-3.png) |
+| ![Le rideau de fer](docs/barrage-2.png) | ![Les coups de griffe](docs/barrage-ouvre-2-1.png) |
+| ![L'escalier derrière la vitre](docs/barrage-3.png) | ![Le verre éclate](docs/barrage-ouvre-3-4.png) |
+
 ### Les passages barrés
 
 Cinq endroits se voient bien avant de pouvoir y entrer. Chacun est fermé par une matière, avec une fenêtre pour apercevoir
@@ -1064,6 +1086,8 @@ godot --headless --path . --fixed-fps 60 -- chutt          # Chutt : bruit, orei
 godot --headless --path . --fixed-fps 60 -- chutt-partie   # un robot joue tout le village
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chutt     # ses images
 godot --headless --path . --fixed-fps 60 -- ville          # Morneville : règles, rampes, salles, couleurs
+godot --headless --path . --fixed-fps 60 -- barrages       # grands barrages : contournements, équipements, ouverture
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-barrages  # leurs images
 godot --headless --path . --fixed-fps 60 -- passages       # passages barrés : rien ne les contourne, puis on les ouvre
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-passages  # leurs images
 godot --headless --path . --fixed-fps 60 -- ville-partie   # une partie au niveau 35

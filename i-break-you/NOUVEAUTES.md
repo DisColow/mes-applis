@@ -1,3 +1,11 @@
+**Trois grands barrages ferment la suite de l'histoire.** Un pont muré de paperasse, un tunnel derrière un rideau de fer, un escalier derrière une vitre blindée. Aucune force ne les casse : il faut l'équipement gagné en avançant.
+
+- **Le tampon géant**, dans les agences de NORMA au village, ouvre le pont de la Grande Plaine.
+- **La griffe du Tamanorme** ouvre le tunnel de la ville.
+- **La voix de Philomène**, gagnée en sauvant Chutt, ouvre le grand escalier du siège, maintenant perché en hauteur.
+
+Un panneau montre l'objet qui manque, et l'équipement gagné pend à la ceinture d'Ibrek. Les petits passages liés à la Force sont toujours là.
+
 **L'ouverture se lit à ton rythme.** Touche l'écran pour passer à la suite : plus aucune phrase ne file avant la fin. La réplique vient d'abord, et la catastrophe tombe quand tu touches. Les plans sont plus longs, avec un fondu entre les lieux, et on marche au milieu de l'armée.
 
 **Un carnet de quêtes.** Ton objectif s'affiche en haut de l'écran, une flèche montre où aller. Touche l'objectif pour ouvrir le carnet : la grande quête et ses étapes à gauche, les petites à droite. « Suivre » choisit celle que montre la flèche (jaune pour la grande, bleue pour les petites).
