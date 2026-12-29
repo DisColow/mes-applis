@@ -1,6 +1,7 @@
 extends Node
 ## Les essais de l'éditeur de mapmonde, lancés par essai.gd :
 ##   editeur           retouche tout ce qui peut l'être, enregistre, puis compare le vrai jeu à ce que montrait l'éditeur ;
+##   mondes            crée une zone, la relie, y voyage, y reprend une partie, retouche Chutt ; captures-mondes refait ses images ;
 ##   captures-editeur  refait ses images (il faut un écran).
 
 const DOSSIER := "user://essai-editeur"
@@ -388,6 +389,126 @@ func bazar() -> void:
 
 
 ## Attend sans dessiner : sans carte graphique, c'est le dessin qui coûte. (Demande --fixed-fps.)
+## Les zones : en créer une, la meubler, la relier par des portails, y voyager, y reprendre une partie, retoucher Chutt.
+func zones() -> void:
+	var v := func(ok: bool, quoi: String) -> void: essai.verifie(ok, quoi)
+	await ouvre()
+	var id := ed.neuve_zone("Les Dunes", "desert")
+	var p := pose("portail", "portail", Vector2(0, 2))
+	v.call(p != null and p.genre == "portail", "un portail se pose")
+	ed.relie(p, id)
+	v.call(p.ajout.vers == id and ed.racine.zones[id].ajoute.size() == 1 and ed.racine.zones[id].ajoute[0].vers == "monde", "le relier à une zone neuve y pose le portail du retour")
+	await ed.ouvre_zone(id)
+	await essai.images(3)
+	v.call(ed.monde is ZoneLibre and ed.carte == ed.racine.zones[id] and not ed.peut_annuler(), "le sélecteur ouvre la zone")
+	v.call(ed.choses.size() == 1 and ed.choses[0].genre == "portail", "elle est vide, à part ce portail")
+	var maison := pose("batiment", Carte.MAISONS.keys()[0], Vector2(-20, -30))
+	var cactus := pose("objet", "caisse" if Carte.OBJETS.has("caisse") else Carte.OBJETS.keys()[0], Vector2(20, -30))
+	v.call(maison != null and cactus != null and pose("objet", cactus.quoi, Vector2(90, -30)) == null, "on y pose des choses, mais pas hors de ses bords")
+	trait_(Editeur.Outil.RELIEF, Vector2(30, -80))
+	trait_(Editeur.Outil.PEINDRE, Vector2(30, -80))
+	trait_(Editeur.Outil.FORET, Vector2(-30, -90))
+	v.call(not ed.carte.relief.sol.is_empty() and ed.carte.relief.plaine.is_empty() and ed.carte.ajoute.size() > 5, "relief, peinture et forêt y marchent")
+	v.call(ed.vue._plan.size.y > ed.vue._plan.size.x, "la petite carte prend sa forme")
+	var n: int = ed.carte.ajoute.size()
+	while ed.peut_annuler():
+		ed.annule()
+	v.call(ed.racine.zones[id].ajoute.size() == 1 and ed.racine.ajoute.size() == 1, "annuler dans une zone ne touche pas aux autres")
+	while ed.peut_refaire():
+		ed.refais()
+	v.call(ed.racine.zones[id].ajoute.size() == n, "refaire aussi")
+	var relief := []
+	for k in 40:
+		relief.append(ed.monde.hauteur(30, -100 + k))
+	# Chutt.
+	await ed.ouvre_zone("chutt")
+	await essai.images(3)
+	v.call(ed.monde is VillageChutt and ed.choses.size() > 20, "Chutt s'ouvre dans l'éditeur (%d choses)" % ed.choses.size())
+	v.call(ed.monde.refus_ici(0, -104) != "" and ed.monde.fige_ici(0, -104), "la butte de l'Oreille est protégée")
+	var bat := chose("batiment", "", Vector2(0, -30))
+	var ou := ed.place(bat)
+	prends(bat)
+	var bouge := false
+	for d: Vector2 in [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2), Vector2(4, 0), Vector2(-4, 0)]:
+		if tire(Vector2(ou[0], ou[1]) + d):
+			bouge = true
+			break
+	v.call(bouge, "une de ses maisons se déplace")
+	var la := ed.place(bat)
+	v.call(ed.racine.zones.chutt.bouge.size() == 1 and ed.racine.bouge.is_empty(), "et c'est noté dans sa carte à lui")
+	ed.enregistre()
+	var relue := Carte.ouvre(Editeur.chemin())
+	v.call(relue.en_texte() == ed.racine.en_texte() and relue.zones.size() == 2 and relue.zones[id].nom == "Les Dunes" and relue.zones[id].theme == "desert", "un seul fichier garde toutes les zones")
+	# Dans le jeu, en partant de la grande carte.
+	await ed.ouvre_zone("monde")
+	ed.vise = Vector2(0, 12)
+	ed.niveau_essai = 12
+	ed.essaie()
+	await essai.images(40)
+	var pr: Node = essai.principal
+	v.call(pr.interface.degagee(), "« Essayer ici » montre bien le jeu, sans voile noir")
+	var jeu: Monde = pr.monde
+	v.call(jeu.portails.size() == 1, "le portail est dans le jeu")
+	jeu.pieces = 77
+	jeu.sans_arret = true
+	jeu.frappe_zone(jeu.batiments[0].position + Vector3.UP * 2, 6.0, 999.0, Vector3.LEFT)
+	await essai.images(30)
+	var casses: int = jeu.blocs_casses
+	var sous: int = jeu.pieces
+	jeu.heros.position = jeu.portails[0].to_global(Vector3(0, 0.3, 0))
+	await essai.images(150)
+	jeu = pr.monde
+	v.call(jeu is ZoneLibre and jeu.zone == id and jeu.en_jeu and not jeu.heros.fige, "passer dessous emmène dans la zone")
+	v.call(pr.interface.degagee(), "et le chargement s'efface")
+	v.call(jeu.niveau >= 12 and jeu.pieces == sous, "avec son niveau et ses pièces")
+	v.call(jeu.portails[0].to_local(jeu.heros.position).z > 3.0 and jeu.zone == id, "on arrive devant le portail du retour, sans repartir aussitôt")
+	var ecart_ := 0.0
+	for k in 40:
+		ecart_ = maxf(ecart_, absf(jeu.hauteur(30, -100 + k) - relief[k]))
+	v.call(ecart_ < 0.02 and jeu.batiments.size() == 1, "la zone est celle de l'éditeur (écart %.3f)" % ecart_)
+	jeu.frappe_zone(jeu.batiments[0].position + Vector3.UP * 2, 9.0, 999.0, Vector3.LEFT * 5)
+	await essai.images(60)
+	v.call(jeu.batiments[0].detruit, "ses maisons se cassent")
+	# Une panne, là-bas.
+	var photo: Dictionary = bytes_to_var(var_to_bytes(jeu.sauve()))
+	sous = photo.pieces
+	pr._reprends(photo)
+	await essai.images(20)
+	jeu = pr.monde
+	v.call(jeu.zone == id and jeu.batiments[0].detruit and jeu.ailleurs.has("monde") and jeu.pieces >= sous, "une sauvegarde faite là-bas s'y reprend")
+	jeu.pieces = 90
+	jeu.heros.position = jeu.portails[0].to_global(Vector3(0, 0.3, 6))
+	await essai.images(20)
+	jeu.heros.position = jeu.portails[0].to_global(Vector3(0, 0.3, 0))
+	await essai.images(150)
+	jeu = pr.monde
+	v.call(jeu.zone == "monde" and jeu.pieces >= 90 and jeu.blocs_casses == casses and jeu.ailleurs.has(id), "au retour, la grande carte est comme on l'avait laissée")
+	# La zone disparaît d'une mise à jour.
+	var seule := Carte.lis(relue.en_texte())
+	seule.zones.erase(id)
+	Carte.imposee = seule
+	pr._reprends(photo)
+	await essai.images(20)
+	v.call(pr.monde.zone == "monde" and pr.monde.pieces >= sous, "si la zone n'existe plus, on reprend dans la grande carte")
+	v.call(pr.monde.portails[0].nom == "Fermé pour travaux", "et son portail est fermé")
+	ed.revient()
+	await essai.images(8)
+	# Essayer Chutt retouché.
+	await ed.ouvre_zone("chutt")
+	ed.vise = Vector2(0, 0)
+	ed.essaie()
+	await essai.images(20)
+	jeu = pr.monde
+	v.call(jeu is VillageChutt and jeu.batiments.any(func(b: Batiment) -> bool: return Vector2(b.position.x, b.position.z).distance_to(Vector2(la[0], la[1])) < 0.1), "Chutt se joue avec sa maison déplacée")
+	ed.revient()
+	await essai.images(8)
+	await ed.ouvre_zone("monde")
+	ed.renomme_zone(id, "Le Grand Bac à sable")
+	v.call(ed.nom_de(ed.choses[-1]).contains("Bac à sable"), "renommer change le panneau")
+	ed.jette_zone(id)
+	v.call(not Mondes.existe(id) and ed.choses[-1].noeud.nom == "Fermé pour travaux", "jeter une zone ferme son portail")
+
+
 func patiente(n: int) -> void:
 	RenderingServer.render_loop_enabled = false
 	ed.vue._labo_attend = true  # Sinon les vignettes seraient prises sans avoir été dessinées.
@@ -474,6 +595,51 @@ func captures() -> void:
 	await photo("editeur-envoi")
 	ed.vue.aide()
 	await photo("editeur-aide")
+	ed.vue._ferme()
+	await zones_en_images(regarde)
+
+
+func zones_en_images(regarde: Callable) -> void:
+	var ids := []
+	for z: Array in [["Les Dunes", "desert"], ["Pic Frisquet", "neige"], ["Le Quartier neuf", "ville"]]:
+		ids.append(ed.neuve_zone(z[0], z[1]))
+	var p := pose("portail", "portail", Vector2(0, 1))
+	ed.relie(p, ids[0])
+	ed.vue.dis("")
+	ed.prend_outil(Editeur.Outil.CHOISIR)
+	prends(p)
+	ed.choix_change.emit()
+	regarde.call(Vector2(0, 0), 26.0, 0.75, -0.6)
+	await photo("editeur-portail")
+	ed.vue.zones()
+	await photo("editeur-zones")
+	ed.vue._neuve_zone()
+	await photo("editeur-zone-neuve")
+	ed.vue._ferme()
+	await ed.ouvre_zone(ids[0])
+	pose("batiment", Carte.MAISONS.keys()[0], Vector2(-18, -12))
+	pose("batiment", Carte.MAISONS.keys()[2], Vector2(18, -16))
+	pose("metier", "eglise", Vector2(0, -45))
+	ed.prend_outil(Editeur.Outil.CHOISIR)
+	ed.vue.dis("")
+	regarde.call(Vector2(0, -15), 80.0, 0.35, -0.6)
+	await photo("editeur-dans-une-zone")
+	await ed.ouvre_zone("monde")
+	ed.vise = Vector2(0, 8)
+	ed.niveau_essai = 1
+	ed.lacet = 0.0
+	ed.essaie()
+	await essai.images(260)
+	var pr: Node = essai.principal
+	pr.monde.camera.lacet = 0.35
+	pr.monde.heros.position = pr.monde.portails[0].to_global(Vector3(0.6, 0.2, 5.0))
+	await essai.images(40)
+	await essai.photo("portail")
+	pr.monde.heros.position = pr.monde.portails[0].to_global(Vector3(0, 0.3, 0))
+	await essai.images(18)
+	await essai.photo("portail-chargement")
+	await essai.images(75)
+	await essai.photo("portail-arrivee")
 
 
 ## Tous les objets de la palette côte à côte, pour les juger d'un coup d'œil.
@@ -501,3 +667,16 @@ func planche() -> void:
 		await essai.photo("/tmp/bazar-%d" % page)
 		for o: Node in mis:
 			o.queue_free()
+
+
+func captures_zones() -> void:
+	await ouvre()
+	await zones_en_images(func(ou: Vector2, recul: float, lacet := 0.0, tangage := -0.8) -> void:
+		ed.vise = ou
+		ed._vise = ou
+		ed.recul = recul
+		ed._recul = recul
+		ed.lacet = lacet
+		ed._lacet = lacet
+		ed.tangage = tangage
+		ed._tangage = tangage)

@@ -65,6 +65,7 @@ var _portrait_tombe := false
 
 
 func _init() -> void:
+	zone = "chutt"
 	sol.free()
 	sol = SolChutt.new()
 	_magasin_dit = true
@@ -86,6 +87,9 @@ func _montagnes() -> void:
 
 
 func _terrain() -> void:
+	plan = Carte.pour("chutt")
+	if not plan.vide() or Carte.edition:
+		sol.prend(plan)
 	_cretes(false)
 	sol.route(-3.2, 3.2, 20.0, -62.0, 0.04, Color(0.93, 0.8, 0.6))
 	sol.route(-20.0, 20.0, -27.8, -32.2, 0.045, Color(0.93, 0.8, 0.6))
@@ -97,6 +101,7 @@ func _terrain() -> void:
 
 
 func _construit() -> void:
+	_fixe = false  # Les maisons et le décor se retouchent dans l'éditeur. Ce qui sert à l'histoire, non.
 	var murs := [Color(0.72, 0.84, 0.98), Color(1.0, 0.9, 0.62), Color(0.76, 0.94, 0.8), Color(0.9, 0.8, 0.98)]
 	for k in 8:
 		var s := -1.0 if k % 2 == 0 else 1.0
@@ -104,6 +109,7 @@ func _construit() -> void:
 		var b := _batiment(s * (22.0 if loin else 14.0), -9.0 - (k / 2) * 14.0, 5, 5, 2 + int(loin), Batiment.Mat.BRIQUE if loin else Batiment.Mat.BOIS, murs[(k + k / 4) % 4], GRIS_TOIT, true)
 		maisons.append(b)
 		_emballe(b)
+	_fixe = true
 	clocher = _batiment(12.5, -58.0, 3, 3, 6, Batiment.Mat.BRIQUE, Color(1.0, 0.95, 0.84), GRIS_TOIT, false)
 	maisons.append(clocher)
 	for b in maisons:
@@ -121,7 +127,11 @@ func _construit() -> void:
 		_enseigne(b, "ÉCOUTES\nParlez, on note")
 	var y := sol.aplanit(SolChutt.BUTTE, Vector2(5, 5))
 	sol.aplanit(PLACE_PORTRAIT, Vector2(2.5, 2.5))
+	_fixe = false
 	_decor()
+	_pose_ajouts(["batiment", "metier"])
+	_recouche()
+	_fixe = true
 	sol.construit()
 	oreille.village = self
 	oreille.position = Vector3(SolChutt.BUTTE.x, y, SolChutt.BUTTE.y)
@@ -148,6 +158,8 @@ func _construit() -> void:
 	add_child(voisinage)
 	livraisons.monde = self
 	_installe_habitants()
+	_pose_ajouts(["objet", "ennemi"])
+	_fixe = true
 	poules.monde = self
 	add_child(poules)
 	_pose_rouges()
@@ -333,6 +345,16 @@ func hauteur_neuve(x: float, z: float) -> float:
 
 func sol_sous(p: Vector3) -> float:
 	return sol.hauteur(p.x, p.z)
+
+
+func refus_ici(x: float, z: float, demi := 0.0) -> String:
+	if absf(x) + demi > COTE or z + demi > DEBUT_Z or z - demi < NORD:
+		return "Hors de la carte"
+	return "Réservé à l'Oreille" if Vector2(x, z).distance_to(SolChutt.BUTTE) < 12.0 + demi else ""
+
+
+func fige_ici(x: float, z: float) -> bool:
+	return Carte.au_bord(x, z) or Vector2(x, z).distance_to(SolChutt.BUTTE) < 24.0
 
 
 func jouable(p: Vector3) -> Vector3:

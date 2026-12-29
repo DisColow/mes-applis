@@ -77,6 +77,14 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 | ![Bâtiments](docs/editeur-batiments.png) | ![Objets](docs/editeur-objets.png) |
 | **Neuf tiroirs d'objets, et une recherche** | **Une forêt en un coup de pinceau** |
 | ![À casser](docs/editeur-casser.png) | ![Forêt](docs/editeur-foret.png) |
+| **Le sélecteur de carte** | **Une zone neuve, « Les Dunes »** |
+| ![Choisir la carte](docs/editeur-zones.png) | ![Dans une zone](docs/editeur-dans-une-zone.png) |
+| **Choisir où mène un portail** | **Le même, dans le jeu** |
+| ![Régler un portail](docs/editeur-portail.png) | ![Le portail dans le jeu](docs/portail.png) |
+| **Le chargement** | **L'arrivée dans la zone** |
+| ![Chargement](docs/portail-chargement.png) | ![Arrivée](docs/portail-arrivee.png) |
+| **Une nouvelle zone** | |
+| ![Nouvelle zone](docs/editeur-zone-neuve.png) | |
 | **Le relief** | **Peindre le sol** |
 | ![Relief](docs/editeur-relief.png) | ![Peindre](docs/editeur-peindre.png) |
 | **Envoyer au téléphone** | **« Ma carte », sur le téléphone** |
@@ -94,17 +102,25 @@ Tout s'enregistre tout seul dans `Documents/I break you/monde.json`, et les vers
 Sans Wi-Fi, copier `monde.json` sur le téléphone et choisir « Ouvrir un fichier ». « Remettre la carte du jeu » revient en arrière.
 
 **Ce qui ne bouge pas** : les grands barrages, les camps de NORMA, le chantier, les étals, les passages barrés et le mont Bobo, liés à l'histoire. Les antennes, le
-siège, les baraques et les agences de NORMA se déplacent, mais ne s'enlèvent pas. Morneville, Chutt et le début de l'histoire ne s'éditent pas.
+siège, les baraques et les agences de NORMA se déplacent, mais ne s'enlèvent pas. Morneville et le début de l'histoire ne s'éditent pas.
 Une partie commencée sur une autre carte ne reprend que le héros et sa progression, pas les dégâts.
 
 **Le monde officiel du jeu** : Po le dessine dans l'éditeur, puis « Donner à Claude » dit comment remettre `monde.json`. Il va dans `cartes/monde.json`, et la
 mise à jour suivante l'apporte à tout le monde. Avant de publier, rejouer l'histoire dessus : `godot --headless --path . --fixed-fps 60 -- mission monde-officiel`
 (aussi `parcours` et `livraisons`). Une carte reçue avant sur le téléphone laisse la place au monde officiel s'il est plus récent.
 
+**Les zones** : le bouton en haut à gauche choisit la carte à modifier. La grande carte (hameau, plaine, village, ville), Chutt, et jusqu'à vingt-quatre
+zones créées dans l'éditeur, de 116 mètres sur 326. On passe de l'une à l'autre par un portail (« Objets », tiroir « Passages »), derrière un court chargement :
+une seule zone est en mémoire à la fois. Le héros garde son niveau, ses pièces et son équipement, et chaque zone reste comme on l'a laissée, sauvegarde comprise.
+Un portail ne marche pas pendant une mission. Dans Chutt, le clocher, l'Oreille et sa butte restent à leur place, et les maisons se déplacent sans pouvoir être
+supprimées. Morneville et le début de l'histoire ne se modifient pas encore.
+Dans le code : `scripts/mondes.gd` (la liste des cartes), `scripts/zone_libre.gd`, `scripts/sol_zone.gd`, `scripts/portail.gd`, `Monde.debarque` (l'arrivée).
+Dans le fichier, les zones sont dans `zones`, à côté des retouches de la grande carte.
+
 Dans le code : `scripts/carte.gd` (les retouches, et leur fichier), `scripts/editeur.gd` et `scripts/editeur_vue.gd` (l'éditeur et son écran), `scripts/partage.gd`
 (l'envoi par Wi-Fi). L'éditeur est le même projet, exporté avec l'option `editeur` ; pour l'ouvrir depuis Godot : `godot --path . -- ouvre-editeur`.
 Les objets de la palette sont dans `scripts/bazar.gd` : une ligne dans `FICHES`, un dessin dans `dessine()`, une place dans `TIROIRS`.
-Essais : `editeur`, `captures-editeur`, `planche-bazar` (tous les objets du bazar côte à côte).
+Essais : `editeur`, `mondes` (créer une zone, la relier, y voyager, y reprendre), `captures-editeur`, `captures-mondes`, `planche-bazar` (tous les objets du bazar côte à côte).
 
 ## Le mode histoire
 

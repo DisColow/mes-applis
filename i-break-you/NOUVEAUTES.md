@@ -5,6 +5,14 @@
 - **Le tunnel** traverse une vraie falaise d'un bord à l'autre de la carte. Clôture du pont et terrasse du siège refaites aussi.
 - Pour ouvrir, rien ne change, et aucun objet de la carte n'a bougé.
 
+**L'éditeur de monde : un sélecteur de carte, et des zones reliées par des portails.**
+
+- **Choisis la carte à modifier** : le bouton en haut à gauche ouvre la grande carte, Chutt, ou une zone à toi.
+- **Nouvelle zone** : un nom, un sol (prairie, désert, neige ou ville), et tu la remplis avec les mêmes outils que le reste.
+- **Des portails** : dans « Objets », tiroir « Passages ». Tu choisis où ils mènent, et celui du retour se pose tout seul. Dans le jeu, passer dessous lance un court chargement. Ibrek garde tout, et ce qu'il a cassé reste cassé.
+- **Un seul fichier** garde toutes les zones : l'envoi au téléphone et « Donner à Claude » marchent comme avant.
+- **Corrigé** : « Essayer ici » (F5) affichait un écran noir.
+
 **Six structures à casser juste pour le plaisir.** Dans l'éditeur : « Bâtiments », rubrique « À casser ». À toi de les placer, puis F5 pour essayer.
 
 - **Le château d'eau** : fauche ses pattes, la cuve s'écrase et une vague emporte tout autour.
