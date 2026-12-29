@@ -1,3 +1,12 @@
+**Essai : le monde dans un carton.** Le jeu se passe maintenant dans un grand carton ouvert, posé sur une table, dans un sous-sol.
+
+- **Les bords** : quatre parois de carton avec du scotch, des plis, « FRAGILE » et « NE PAS SECOUER ». Dans la plaine, on va jusqu'à les toucher.
+- **Autour** : les rabats, la table, les étagères et l'escalier de la cave, avec une ampoule en guise de soleil. Vole haut pour tout voir.
+- **Dedans** : les montagnes du bord sont des découpages peints, et les nuages du coton pendu à un fil.
+- **Pour revenir en arrière** : menu, « Réglages », « Dans un carton : non ». Les montagnes reviennent aussitôt.
+
+La taille du monde n'a pas changé. Morneville, Chutt et le début de l'histoire gardent leur ciel.
+
 **Neuf modèles de maisons à poser dans l'éditeur.** Elles sont dans « Bâtiments », rubrique « Maisons ». À toi de les placer : aucune n'est encore dans le monde.
 
 - **À la campagne** : la chaumière et son puits, la ferme avec grange et silo, le moulin dont les ailes tournent, le chalet enneigé.

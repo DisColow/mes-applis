@@ -115,6 +115,10 @@ jobs:
         run: |
           [ -f cartes/monde.json ] || { echo "Pas encore de carte livrée."; exit 0; }
           for m in mission parcours livraisons; do timeout 600 godot --headless --path . --fixed-fps 60 -- $m monde-officiel; done
+      - name: Le monde dans un carton, puis sans
+        run: |
+          timeout 300 godot --headless --path . --fixed-fps 60 -- carton
+          for m in demesure turbo planche-partout; do timeout 300 godot --headless --path . --fixed-fps 60 -- $m sans-carton; done
       - name: Arbres et forêt
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- arbres
       - name: Caisses explosives
