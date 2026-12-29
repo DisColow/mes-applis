@@ -1,3 +1,9 @@
+**Neuf modèles de maisons à poser dans l'éditeur.** Elles sont dans « Bâtiments », rubrique « Maisons ». À toi de les placer : aucune n'est encore dans le monde.
+
+- **À la campagne** : la chaumière et son puits, la ferme avec grange et silo, le moulin dont les ailes tournent, le chalet enneigé.
+- **En ville** : la maison à colombages, les maisons de ville serrées l'une contre l'autre, la villa moderne et sa piscine.
+- **Plus drôles** : la maison champignon, et la cabane sur pilotis, qui tombe tout entière quand on fauche ses poteaux.
+
 **Un éditeur de monde pour PC.** Ouvre `EditeurIBreakYou.exe` : c'est la vraie carte du jeu, vue d'en haut. Rien à installer, tout se fait à la souris.
 
 - **Déplace, tourne, copie, enlève** les maisons, les voitures, les arbres, les ennemis et presque tout le reste.

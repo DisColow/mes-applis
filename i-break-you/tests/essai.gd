@@ -8049,6 +8049,8 @@ func captures_metiers(maisons := false) -> void:
 		await images(4)
 		await photo("maisons-hameau")
 		var cabane: Batiment = m.batiments[-1]
+		for o: Objet in m.objets:
+			o.visible = false
 		m.camera.position = cabane.position + Vector3(20, 6, 9)
 		m.camera.look_at(cabane.position + Vector3.UP * 4)
 		cabane.fauche(cabane.position + Vector3(-6.4, 1.0, 0), Vector3(1, 0, 0), 14.0, 1.2, 999.0, 100000, 1, Vector3(8, 2, 0))

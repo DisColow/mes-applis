@@ -849,6 +849,24 @@ quand plus de la moitié sont cassés, ou partent avec le pan qui les porte. Les
 Tout est dans `scripts/metiers.gd` : `FICHES` (le catalogue), `PLACES` (où ils sont sur la carte), et une fonction de
 construction par bâtiment. `monde.pose_metier("eglise", x, z, quart)` en pose un ; il ne tourne que par quarts de tour.
 
+### Neuf modèles de maisons
+
+![Un hameau fait avec les neuf modèles](docs/maisons-hameau.png)
+
+| | | |
+|---|---|---|
+| ![Chaumière](docs/maison-chaumiere.png) La chaumière et son puits | ![Colombages](docs/maison-colombages.png) La maison à colombages | ![Chalet](docs/maison-chalet.png) Le chalet enneigé |
+| ![Ferme](docs/maison-ferme.png) La ferme : grange et silo | ![Moulin](docs/maison-moulin.png) Le moulin, dont les ailes tournent | ![Villa](docs/maison-villa.png) La villa et sa piscine |
+| ![Pilotis](docs/maison-pilotis.png) La cabane sur pilotis | ![Champignon](docs/maison-champignon.png) La maison champignon | ![Maisons de ville](docs/maison-rangee.png) Les maisons de ville |
+
+Elles se posent dans l'éditeur : « Bâtiments », rubrique « Maisons ». Aucune n'est placée d'avance dans le monde. Elles appartiennent aux
+habitants, et se cassent bloc par bloc : faucher les poteaux de la cabane la fait tomber tout entière.
+
+![La cabane perd ses poteaux](docs/maison-chute.png)
+
+Une fonction par modèle dans `scripts/maisons.gd`, et une fiche marquée `"maison": true` dans `Metiers.FICHES`, qui l'ajoute toute seule à la
+palette. Les identifiants ne doivent plus changer : les cartes enregistrées s'y réfèrent.
+
 ### Les maisons habitées
 
 Au hameau et au village, les maisons à **drapeau vert** sont habitées. Tout le reste est à NORMA : les baraques grises au
@@ -1251,6 +1269,7 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-equipement   # l
 godot --headless --path . --fixed-fps 60 -- chats          # chatons et Chouquette
 godot --headless --path . --fixed-fps 60 -- metiers                    # bâtiments à métier : place, enseignes, quarts de tour, chutes
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-metiers # leurs images (créer /tmp/vues avant)
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-maisons # images des modèles de maisons (créer /tmp/vues avant)
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-chats   # leurs images (créer /tmp/vues avant)
 godot --headless --path . --fixed-fps 60 -- arbres         # arbres cognés, déracinés, forêt
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-arbres    # leurs images
