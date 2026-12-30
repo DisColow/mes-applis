@@ -118,7 +118,7 @@ func _guette(e: Ennemi) -> bool:
 
 ## Appelé par chaque automate assez près pour le voir.
 func voit(e: Ennemi, dist: float) -> bool:
-	if cache:
+	if cache or (monde.mission and monde.mission.treve):
 		return false
 	if e.distrait > 0.0:
 		return dist < DISTRAIT and e.en_vue

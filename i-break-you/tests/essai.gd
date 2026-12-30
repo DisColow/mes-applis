@@ -582,7 +582,7 @@ func _robot_mission(i: int) -> void:
 	v.y = 0
 	m.camera.lacet = 0.0
 	var u := v.normalized()
-	if m.mission.etape == Mission.E.RETOUR:  # Il ne casse plus rien : s'il n'avance pas, il fait le tour, plus large à chaque fois.
+	if m.mission.etape in [Mission.E.ARRIVEE, Mission.E.RETOUR]:  # Il ne casse plus rien : s'il n'avance pas, il fait le tour, plus large à chaque fois.
 		if i % 180 == 0:
 			_bloque = _bloque + 1 if h.position.distance_to(_etait_la) < 4.0 else 0
 			_etait_la = h.position
@@ -631,6 +631,17 @@ func _lis_film() -> void:
 	verifie(_film() == null and appuis >= 4, "on peut la lire jusqu'au bout (%d appuis de plus)" % appuis)
 	verifie(Cinema.allure == 1.0, "et tout repart à la bonne allure")
 	await images(6)
+
+
+## Va parler à la mairesse, et lit jusqu'au film.
+func _chez_josette() -> void:
+	var m := monde()
+	if m.mission == null or m.mission.etape != Mission.E.ARRIVEE:
+		return
+	m.heros.position = m.magasins[0].position + Vector3(3.5, 0.2, 0)
+	await images(10)
+	await _lis()
+	await images(10)
 
 
 func _passe_film() -> void:
@@ -694,9 +705,19 @@ func mission() -> void:
 	ecran._lance(-3)
 	await images(60)
 	var m := monde()
-	verifie(m.mission != null and _film() != null and m.heros.fige, "la mission s'ouvre sur l'arrivée de NORMA")
+	verifie(m.mission != null and _film() == null and _scene_ouverte() == null and not m.heros.fige, "on arrive au village sans film")
+	verifie(m.mission.etape == Mission.E.ARRIVEE and m.cible == m.magasins[0], "et la flèche mène à Josette")
+	var garde: Ennemi = m.ennemis.filter(func(e: Ennemi) -> bool: return e.position.z > -40.0)[0]
+	_met(garde.position + Vector3(2.5, 0.3, 0), Vector3.FORWARD)
+	var vie := m.heros.vie
+	await images(240)
+	verifie(m.heros.vie == vie and not garde._alerte and m.mission.treve, "les gardes le laissent passer")
+	verifie(m.mission.sauvable() and int(m.mission.sauve().etape) == -1, "l'arrivée se garde aussi")
+	await _chez_josette()
+	verifie(_film() != null and m.heros.fige and not m.heros.visible, "Josette raconte, et le film montre ce qui s'est passé avant lui")
 	await _lis_film()
-	verifie(_scene_ouverte() != null and m.heros.fige and m.camera.current, "puis Odile et Ibrek se parlent")
+	verifie(m.heros.visible and m.habitants.all(func(x: Habitant) -> bool: return x.visible) and m.mission.baraques.all(func(b: Batiment) -> bool: return b.visible), "tout est revenu comme avant")
+	verifie(_scene_ouverte() != null and m.heros.fige and m.camera.current, "puis on se retrouve devant l'étal")
 	verifie(m.mission.baraques.size() == 4 and m.mission.agences.size() == 2, "quatre baraques et deux agences à raser (%d, %d)" % [m.mission.baraques.size(), m.mission.agences.size()])
 	verifie((m.mission.baraques + m.mission.agences).all(func(b: Batiment) -> bool: return b.camp == Casse.Camp.NORMA), "aucune maison du village dans les objectifs")
 	verifie(m.machine.encaisse(m.machine.position, 9.0, 99.0, Vector3.UP) == 0 and not m.machine.visible, "le Tamanorme n'est pas encore là")
@@ -804,11 +825,14 @@ func captures_films() -> void:
 	principal.interface._lance(-3)
 	await images(20)
 	var m := monde()
+	await _chez_josette()
 	if quoi in ["", "arrivee"]:
 		await _filme_tout("arrivee", pas)
 	else:
 		await _passe_film()
 	await images(10)
+	await _lis()
+	await images(20)
 	await _lis()
 	await images(30)
 	m.heros.position = au_sol(1, -26)
@@ -1046,7 +1070,9 @@ func _suite_au_hameau() -> void:
 	var ui: Interface = principal.interface
 	var m := monde()
 	verifie(not m is Debut and m.mission != null and m.partie == -5 and m.histoire, "la première mission commence, dans l'histoire")
-	verifie(_film() != null, "avec son film")
+	verifie(_film() == null and m.mission.etape == Mission.E.ARRIVEE, "sans film à l'arrivée")
+	await _chez_josette()
+	verifie(_film() != null, "c'est Josette qui raconte")
 	await _passe_film()
 	var d := _scene_ouverte()
 	verifie(d != null and not var_to_str(d._file).contains("Ibrek comment"), "sans refaire les présentations")
@@ -1227,6 +1253,7 @@ func _captures_planche() -> void:
 	await images(20)
 	principal._au_hameau()
 	await images(30)
+	await _chez_josette()
 	await _passe_film()
 	await images(4)
 	await _lis()
@@ -1269,7 +1296,9 @@ func captures_mission() -> void:
 	ecran._lance(-3)
 	await images(40)
 	var m := monde()
-	await _photos_lues({2: "mission-armee", 3: "mission-ombre", 6: "mission-voiture", 9: "mission-temoins"})
+	await photo("mission-arrivee")
+	await _chez_josette()
+	await _photos_lues({0: "flashback-vaches", 2: "flashback-village", 3: "flashback-place", 5: "flashback-chouquette", 6: "flashback-champ", 7: "mission-armee", 11: "flashback-baraques", 12: "mission-voiture", 15: "flashback-depart", 17: "flashback-loyer", 23: "flashback-audiences"})
 	await images(10)
 	await _lis()
 	await images(150)
@@ -3538,6 +3567,7 @@ func sauvegardes() -> void:
 		ui.demarre(partie)
 		await images(30)
 		if partie == -3:
+			await _chez_josette()
 			for i in 40:
 				if monde().mission.sauvable():
 					break
@@ -5607,9 +5637,7 @@ func dialogue() -> void:
 	Jeu.scenes_vues.clear()
 	principal.interface._lance(1)
 	await images(60)
-	verifie(_film() != null and _scene_ouverte() == null, "la première partie s'ouvre sur la cinématique")
-	await _passe_film()
-	await images(20)
+	verifie(_film() == null and _scene_ouverte() != null, "la première partie s'ouvre sur les présentations")
 	for choix in 3:
 		var d := _scene_ouverte()
 		verifie(d != null and h.fige and not principal.interface._hud.visible, "choix %d : la scène s'ouvre, héros figé" % (choix + 1))

@@ -8,9 +8,9 @@ extends Control
 signal finie
 
 const BANDE := 0.13  ## Hauteur d'une bande, en part de l'écran.
-const VOIX := {"odile": "voix_odile", "ibrek": "voix_ibrek", "norma": "voix_plinthe", "ombre": "voix_plinthe", "josette": "voix_josette"}
-const NOMS := {"odile": "ODILE", "ibrek": "IBREK", "norma": "HAUT-PARLEUR", "ombre": "???", "josette": "MAMIE JOSETTE"}
-const TEINTES := {"odile": Color(1.0, 0.72, 0.3), "ibrek": Color(0.5, 0.78, 1.0), "norma": Color(0.8, 0.82, 0.88), "ombre": Color(0.86, 0.3, 0.34), "josette": Color(1.0, 0.65, 0.82)}
+const VOIX := {"odile": "voix_odile", "ibrek": "voix_ibrek", "norma": "voix_plinthe", "ombre": "voix_plinthe", "josette": "voix_josette", "garde": "voix_plinthe"}
+const NOMS := {"odile": "ODILE", "ibrek": "IBREK", "norma": "HAUT-PARLEUR", "ombre": "???", "josette": "MAMIE JOSETTE", "garde": "UN AUTOMATE DE GARDE"}
+const TEINTES := {"odile": Color(1.0, 0.72, 0.3), "ibrek": Color(0.5, 0.78, 1.0), "norma": Color(0.8, 0.82, 0.88), "ombre": Color(0.86, 0.3, 0.34), "josette": Color(1.0, 0.65, 0.82), "garde": Color(0.8, 0.82, 0.88)}
 
 static var allure := 1.0  ## Pendant qu'on lit, les armées marchent sur place : tout doit être encore là ensuite.
 
@@ -40,6 +40,9 @@ var _noir := 0.0
 var _noircit := 0.0
 var _aide := Label.new()
 var _passer: Button
+var souvenir := 0.0  ## Vers 1 : l'image prend les bords crème et dorés de ce qu'on raconte.
+var _souvient := 0.0
+var _halo: GradientTexture2D
 var _grand := ""  ## Le carton de titre.
 var _petit := ""
 var _carton := -1.0  ## Son âge, ou -1.
@@ -202,7 +205,7 @@ func dis(qui: String, t: String, duree := 3.2) -> void:
 		return
 	_voix = VOIX.get(qui, "")
 	_debit = 24.0 if qui == "ombre" else 46.0  # Celui-là n'est jamais pressé.
-	_hauteur = {"norma": 0.72, "ombre": 0.45}.get(qui, 1.0)
+	_hauteur = {"norma": 0.72, "ombre": 0.45, "garde": 1.35}.get(qui, 1.0)
 	_qui.text = NOMS.get(qui, "")
 	_qui.add_theme_color_override("font_color", TEINTES.get(qui, Color.WHITE))
 	_texte.text = t
@@ -248,6 +251,7 @@ func _process(dt: float) -> void:
 		camera.h_offset = randf_range(-1, 1) * _tremble * _tremble * 0.6
 		camera.v_offset = randf_range(-1, 1) * _tremble * _tremble * 0.6
 	_temps += dt
+	_souvient = move_toward(_souvient, 0.0 if _finit else souvenir, dt * 1.6)
 	_derive = move_toward(_derive, 1.0 if _tient and _invite >= 0.0 else 0.0, dt * 0.6)
 	if is_instance_valid(camera):
 		camera.h_offset += sin(_temps * 0.7) * 0.05 * _derive
@@ -289,6 +293,8 @@ func _draw() -> void:
 	var h := size.y * BANDE * ease(_bandes, 0.4)
 	if _noir > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(Interface.ENCRE, smoothstep(0.0, 1.0, _noir)))
+	if _souvient > 0.0:
+		_dessine_souvenir()
 	draw_rect(Rect2(0, 0, size.x, h), Interface.ENCRE)
 	draw_rect(Rect2(0, size.y - h, size.x, h), Interface.ENCRE)
 	if _flash > 0.0:
@@ -299,6 +305,23 @@ func _draw() -> void:
 		var p := Vector2(size.x - 58, size.y - h * 0.5 + 4.0 * sin(_temps * 6.0))
 		var g := 1.0 + 0.8 * maxf(0.0, 1.0 - _invite * 5.0)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(-15, -9) * g, p + Vector2(15, -9) * g, p + Vector2(0, 12) * g]), Interface.ROUGE)
+
+
+## Un peu de doré partout, et des bords qui se perdent dans la crème.
+func _dessine_souvenir() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.72, 0.36, 0.09 * _souvient))
+	if _halo == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
+		g.colors = PackedColorArray([Color(1, 0.93, 0.76, 0), Color(1, 0.93, 0.76, 0), Color(1, 0.93, 0.76, 0.85)])
+		_halo = GradientTexture2D.new()
+		_halo.gradient = g
+		_halo.fill = GradientTexture2D.FILL_RADIAL
+		_halo.fill_from = Vector2(0.5, 0.5)
+		_halo.fill_to = Vector2(1.0, 1.0)
+		_halo.width = 128
+		_halo.height = 128
+	draw_texture_rect(_halo, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, _souvient))
 
 
 static func _bande(x: float, y: float, l: float, h: float, biais: float) -> PackedVector2Array:

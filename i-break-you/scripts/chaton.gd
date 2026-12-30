@@ -4,7 +4,7 @@ extends Node3D
 ## dont chaque morceau tourne autour de sa propre articulation. La robe se change en remplaçant ses couleurs.
 ## Il s'anime tout seul : il suffit de lui donner une pose, et quelqu'un à regarder.
 
-enum Pose { ASSIS, CHUTE, PANIQUE, JOIE, PORTE }
+enum Pose { ASSIS, CHUTE, PANIQUE, JOIE, PORTE, DORT }
 enum Robe { ROUX, NUIT, NEIGE, CHOUQUETTE }
 
 const MODELE := "res://modeles/chats.glb"
@@ -110,7 +110,7 @@ func _process(dt: float) -> void:
 	_clin -= dt
 	if _clin < -0.13:
 		_clin = _hasard.randf_range(1.5, 4.5)
-	_os.paupieres.visible = pose == Pose.PORTE or (pose == Pose.JOIE and _depuis < 2.6) or (_clin < 0.0 and pose != Pose.PANIQUE)
+	_os.paupieres.visible = pose in [Pose.PORTE, Pose.DORT] or (pose == Pose.JOIE and _depuis < 2.6) or (_clin < 0.0 and pose != Pose.PANIQUE)
 
 
 ## Perché : il se tourne vers son sauveur dès qu'il le voit ; sinon, il guette tout autour.
@@ -131,6 +131,7 @@ func _bouge(k: float) -> void:
 	var bout := Vector3(0, 0, 0.35 * sin(_t * 1.7 - 0.8))
 	var tout := Vector3.ZERO
 	var haut := 0.0
+	var couche := 1.0 if pose == Pose.DORT else 0.0
 	match pose:
 		Pose.ASSIS:
 			var vu := _vers_lui()
@@ -161,6 +162,17 @@ func _bouge(k: float) -> void:
 			haut = 0.006 * sin(_t * 55.0)
 			tete = Vector3(-0.08, 0.12 * sin(_t * 0.8), 0.12 * sin(_t * 1.1))
 			pattes = [Vector3(0.35 + 0.18 * sin(_t * 3.4), 0, 0), Vector3(0.35 - 0.18 * sin(_t * 3.4), 0, 0)]  # Et il pétrit.
+		Pose.DORT:  # Le menton sur le comptoir, les pattes devant, le dos qui se soulève.
+			tout = Vector3(0, 0, 0.03 * sin(_t * 1.6))
+			tete = Vector3(-0.2 + 0.04 * sin(_t * 1.6), 0.1, 0.34)
+			pattes = [Vector3(1.35, 0, 0.12), Vector3(1.35, 0, -0.12)]
+			queue = Vector3(0, 0.9 + 0.08 * sin(_t * 1.1), 0)
+			bout = Vector3(0, 0.7, 0)
+	var souffle := 1.0 + 0.035 * sin(_t * 1.6) * couche
+	_os.corps.scale = _os.corps.scale.lerp(Vector3.ONE.lerp(Vector3(1.2, 0.56 * souffle, 1.25), couche), k)
+	for nom: String in ["tete", "patteg", "patted"]:  # Tout redescend avec le dos.
+		var place: Vector3 = PLACES[nom]
+		_os[nom].position = _os[nom].position.lerp(place.lerp(Vector3(place.x, 0.2 if nom == "tete" else 0.1, place.z - 0.17), couche), k)
 	_tourne("tete", tete, k)
 	_tourne("patteg", pattes[0], k)
 	_tourne("patted", pattes[1], k)

@@ -464,8 +464,7 @@ func demarre(niveau: int) -> void:
 	else:
 		jouer.emit(niveau)
 		if niveau == 1 and not Jeu.scenes_vues.has("arrivee"):
-			var films := FilmsMission.pour(monde)
-			filme(films.ouverture, func() -> void: dialogue("arrivee"))
+			dialogue("arrivee")
 
 
 # --- Dialogues -----------------------------------------------------------------
@@ -504,16 +503,14 @@ func filme(recette: Callable, suite := Callable()) -> Cinema:
 	return c
 
 
-## Depuis le menu.
+## Depuis le menu : ce que Josette raconte.
 func revoit_intro() -> void:
 	_rideau(func() -> void:
 		_menu.visible = false
 		var films := FilmsMission.pour(monde)
-		filme(films.ouverture, func() -> void:
-			_hud.visible = false
-			_ouvre_dialogue("arrivee").finie.connect(func() -> void:
-				films.queue_free()
-				montre_menu())))
+		filme(films.flashback, func() -> void:
+			films.queue_free()
+			montre_menu()))
 
 
 func _ouvre_dialogue(scene: String) -> SceneDialogue:
@@ -556,15 +553,7 @@ func _sur_mission(m: Mission) -> void:
 		return
 	if _encore:  # Il vient de la finir : on ne lui remontre pas tout.
 		_encore = false
-		m.debute.call_deferred()
-		return
-	filme(m.films.ouverture, func() -> void:
-		if monde.histoire:  # Ils se connaissent déjà.
-			dialogue("histoire_arrivee").finie.connect(m.debute)
-		elif Jeu.scenes_vues.has("arrivee"):
-			m.debute()
-		else:  # On fait d'abord les présentations.
-			dialogue("arrivee").finie.connect(m.debute))
+		m.directe = true
 
 
 ## Le village suivant est loin : c'est là que l'histoire donne la planche volante.

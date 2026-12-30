@@ -9,7 +9,7 @@ signal radio(qui: String, mine: String, texte: String)  ## Une phrase dans l'ore
 signal film(recette: Callable, suite: Callable)  ## Une cinématique (voir films_mission.gd), puis ce qui vient après.
 signal terminee(facture: Facture)
 
-enum E { CAISSES, BARAQUES, RENFORTS, AGENCES, FOURRIERE, CHUTE, BOSS, RETOUR, FIN }
+enum E { ARRIVEE = -1, CAISSES, BARAQUES, RENFORTS, AGENCES, FOURRIERE, CHUTE, BOSS, RETOUR, FIN }
 
 const NOM := "mission1"
 const CAISSES := 8
@@ -37,6 +37,9 @@ var _conseil := false
 var _texte := ""
 var _attend := false  ## Un dialogue ou une petite mise en scène est en cours.
 var _miaule := 6.0
+var treve := false  ## Tant que rien n'est cassé, les automates de garde laissent passer les visiteurs.
+var directe := false  ## Il vient de la finir : ni arrivée, ni récit.
+var _casse_avant := 0
 var reprise := false  ## Elle continue une partie sauvegardée : ni ouverture, ni présentations.
 
 
@@ -44,6 +47,7 @@ func prepare() -> void:
 	name = "Mission"
 	monde.add_child(self)
 	films = FilmsMission.pour(monde)
+	films.pose_odile()
 	for k in 3:  # Au loin, ils tournent : NORMA est partout.
 		var d := Dirigeable.new()
 		add_child(d)
@@ -70,11 +74,45 @@ func prepare() -> void:
 
 
 func commence() -> void:
-	_attend = true  # L'interface montre d'abord l'arrivée de NORMA, puis appelle debute().
+	if directe:
+		_attend = true
+		debute.call_deferred()
+	else:
+		_passe(E.ARRIVEE)
+
+
+## Josette raconte, et le film montre. Ensuite, on revient à son étal.
+func _raconte() -> void:
+	treve = false
+	_joue("josette_raconte", func() -> void:
+		_filme(films.flashback, func() -> void:
+			if monde.histoire:
+				_joue("histoire_arrivee", debute)
+			elif Jeu.scenes_vues.has("arrivee"):
+				debute()
+			else:  # Odile n'a pas encore fait les présentations.
+				_joue("arrivee", debute)))
 
 
 func debute() -> void:
+	if directe:
+		_accueil()
+		treve = false
 	_joue("mission_debut", func() -> void: _passe(E.CAISSES))
+
+
+## Ce qu'il casse avant d'avoir parlé à Josette compte déjà.
+func _accueil() -> void:
+	treve = true
+	_caisses_avant = monde.casse.combien_de("caisse", Casse.Camp.NORMA)
+	_casse_avant = _degats()
+
+
+func _degats() -> int:
+	var n := monde.ennemis_envoles
+	for quoi: String in monde.casse.totaux[Casse.Camp.NORMA]:
+		n += monde.casse.combien_de(quoi, Casse.Camp.NORMA)
+	return n
 
 
 ## NORMA la livre pendant le dialogue : un bâtiment gris, ça se pose en quatre secondes.
@@ -131,8 +169,9 @@ func _passe(e: E) -> void:
 	_conseil = false
 	_miaule = 6.0
 	match e:
-		E.CAISSES:
-			_caisses_avant = monde.casse.combien_de("caisse", Casse.Camp.NORMA)
+		E.ARRIVEE:
+			_accueil()
+			radio.emit("odile", "poli", "Un village ! Quelqu'un y a peut-être vu pépé. Demande à la dame, à son étal." if monde.histoire else "Il y a du gris partout, par ici. Va voir la dame, à son étal.")
 		E.BARAQUES:
 			radio.emit("odile", "poli", "Maintenant, les baraques grises. Les maisons en couleur, c'est chez les gens !")
 		E.RENFORTS:
@@ -160,6 +199,9 @@ func maj() -> void:
 	monde.cible = null
 	var t := ""
 	match etape:
+		E.ARRIVEE:
+			t = "Va voir mamie Josette, la mairesse"
+			monde.cible = monde.magasins[0]
 		E.CAISSES:
 			var n := clampi(monde.casse.combien_de("caisse", Casse.Camp.NORMA) - _caisses_avant, 0, CAISSES)
 			t = "Casse les caisses de NORMA (%d/%d)" % [n, CAISSES]
@@ -217,6 +259,13 @@ func _process(dt: float) -> void:
 		monde.sauvegarde.demande()
 	var h := monde.heros
 	match etape:
+		E.ARRIVEE:
+			if treve and _degats() > _casse_avant:
+				treve = false
+				radio.emit("odile", "nerveux", "Pas tout de suite ! On ne sait même pas ce qui se passe, ici !")
+			if monde.magasins[0].proche():
+				_raconte()
+				return
 		E.CAISSES:
 			if monde.casse.combien_de("caisse", Casse.Camp.NORMA) - _caisses_avant >= CAISSES:
 				_passe(E.BARAQUES)
@@ -378,6 +427,8 @@ func charge(d: Dictionary) -> void:
 	etape = d.etape as E
 	_caisses_avant = d.caisses
 	_vagues = maxi(0, d.vagues)
+	if etape == E.ARRIVEE:
+		_accueil()
 	if etape >= E.FOURRIERE:
 		_pose_fourriere()
 		fourriere.charge(d.fourriere)

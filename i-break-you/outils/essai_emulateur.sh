@@ -20,17 +20,7 @@ echo "écran : ${L}x${H}"
 pt() { echo $((($1) * H / 720)); }
 adb shell input tap "$(pt 459)" "$(pt 288)"
 sleep 12
-# Première partie : la cinématique d'ouverture, puis les dialogues.
-adb exec-out screencap -p > emulateur/dialogue.png
-for _ in 1 2 3 4; do adb shell input tap $((L / 2)) "$(pt 300)"; sleep 1; done
-sleep 3
-adb exec-out screencap -p > emulateur/dialogue-suite.png
-# « Passer », pour la cinématique puis pour le dialogue.
-adb shell input tap $((L - $(pt 93))) "$(pt 51)"
-sleep 5
-adb exec-out screencap -p > emulateur/mission.png
-adb shell input tap $((L - $(pt 93))) "$(pt 51)"
-sleep 4
+# On arrive au hameau sans film : les commandes répondent tout de suite.
 adb exec-out screencap -p > emulateur/partie.png
 adb shell input swipe "$(pt 165)" "$(pt 560)" "$(pt 165)" "$(pt 460)" 4000
 for _ in 1 2 3; do adb shell input tap $((L - $(pt 140))) "$(pt 585)"; sleep 1; done

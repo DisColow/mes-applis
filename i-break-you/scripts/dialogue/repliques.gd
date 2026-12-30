@@ -192,18 +192,27 @@ const SCENES := {
 		{"qui": I, "mine": "extase", "t": "Moi adorer le plan.", "face": "surpris"},
 		{"qui": O, "mine": "poli", "t": "J'emporte la montre. Quand on ramènera pépé, c'est lui qui la remontera.", "face": "content", "son": "tic"},
 	],
-	"histoire_arrivee": [
-		{"qui": I, "mine": "surpris", "t": "C'est pépé, là-bas ? Lui a beaucoup de copains.", "face": "mort"},
-		{"qui": O, "mine": "colere", "t": "Ça, c'est NORMA. Ils ont volé un chaton, écrasé une voiture et fait payer un loyer à une mamie. Pour SA maison.", "face": "machoire"},
-		{"qui": I, "mine": "pense", "t": "Alors eux, c'est pas des gentils ?", "face": "colere"},
-		{"qui": O, "mine": "malin", "t": "Non. Et leurs soldats, c'est des automates. Tu peux y aller.", "face": "doute"},
-		{"qui": I, "mine": "doute", "t": "Moi aussi, automate. Eux… comme moi ?", "face": "surpris"},
-		{"qui": O, "mine": "doute", "t": "… Attends. C'est une vraie question, ça.", "face": "doute"},
-		{"qui": O, "mine": "pense", "t": "J'en ai ouvert onze. Vides. Rien dedans, même pas mal. Tu tapes, ils font gling.", "face": "vide"},
-		{"qui": I, "mine": "surpris", "t": "Et moi ?", "effet": "TOC !", "son": "sol", "face": "content"},
-		{"qui": O, "mine": "poli", "t": "Toi, tu fais toc. Je ne sais pas ce que c'est, ce toc. Mais eux ne l'ont pas. Alors ceux-là… tu peux.", "face": "surpris"},
-		{"qui": I, "mine": "extase", "t": "[wave amp=30 freq=4]Je peux ?[/wave]", "gros": "extase", "son": "ting"},
+	"josette_raconte": [
+		{"qui": J, "mine": "content", "t": "Tiens, des visiteurs ! Et en couleur, avec ça. Approchez, approchez.", "face": "content"},
+		{"qui": J, "mine": "fier", "t": "Josette, mairesse du village. Je vends aussi des palmes. Vous tombez mal, mes pauvres.", "face": "surpris"},
+		{"qui": I, "mine": "surpris", "t": "C'est quoi, les maisons grises ?", "face": "mort"},
+		{"qui": J, "mine": "mort", "t": "Les baraques de Norma. Le mois dernier, elles n'étaient pas là.", "face": "vide"},
+		{"qui": O, "mine": "nerveux", "t": "Qu'est-ce qui s'est passé ici ?", "face": "pense"},
+		{"qui": J, "mine": "poli", "t": "C'est une longue histoire. Assieds-toi, mon grand. Pas sur les œufs.", "face": "beat", "effet": "SPLOTCH !", "son": "croc"},
+		{"qui": J, "mine": "pense", "t": "… Bon. Avant, on était bien, ici. Tellement tranquilles que je m'en plaignais.", "face": "poli"},
 	],
+	"histoire_arrivee": [
+		{"qui": J, "mine": "mort", "t": "Voilà. Depuis, on paie, et on regarde ses chaussures.", "face": "colere"},
+		{"qui": I, "mine": "colere", "t": "Eux, pas des gentils.", "face": "mort"},
+		{"qui": O, "mine": "colere", "t": "Non. Ce sont les mêmes que pour pépé. Un matin, un camion gris, et personne n'a rien pu dire.", "face": "colere"},
+		{"qui": O, "mine": "poli", "t": "Madame Josette, vous n'auriez pas vu passer un vieux monsieur, avec des outils d'horloger ?", "face": "vide"},
+		{"qui": J, "mine": "pense", "t": "Un horloger… Non, ma petite. Mais tout ce qu'ils emportent part vers le nord.", "face": "surpris"},
+		{"qui": O, "mine": "colere", "t": "Alors on ira au nord. Mais pas avant d'avoir rangé un peu, ici.", "face": "content"},
+		{"qui": I, "mine": "surpris", "t": "Moi casser les soldats ? Eux automates. Moi aussi, automate.", "face": "pense"},
+		{"qui": O, "mine": "malin", "t": "J'en ai ouvert onze. Vides. Tu tapes, ils font gling. Toi, tu fais toc.", "effet": "TOC !", "son": "sol", "face": "surpris"},
+		{"qui": I, "mine": "extase", "t": "[wave amp=30 freq=4]Donc je peux ?[/wave]", "gros": "extase", "son": "ting"},
+	],
+
 	"histoire_planche": [
 		{"qui": J, "mine": "poli", "t": "Un vieux monsieur, avec une moustache pleine de miettes ? Attends voir… Oui ! À l'arrière d'un camion gris.", "face": "surpris"},
 		{"qui": O, "mine": "extase", "t": "[b]PÉPÉ ![/b] Il allait où ?", "gros": "extase", "face": "poli", "son": "pret"},
@@ -221,7 +230,7 @@ const SCENES := {
 	],
 	# --- Première mission : « Rendez-nous Chouquette » (voir mission.gd) ---
 	"mission_debut": [
-		{"qui": J, "mine": "panique", "t": "Mon grand ! Ils ont pris [b]Chouquette[/b] ! Dans un carton ! En RIANT !", "son": "alarme", "face": "surpris"},
+		{"qui": J, "mine": "panique", "t": "Et surtout, ils ont [b]Chouquette[/b], mon grand ! Dans un carton ! Ils l'ont emportée en RIANT !", "son": "alarme", "face": "surpris"},
 		{"qui": I, "mine": "pleure", "t": "[shake rate=14 level=9]ILS ONT PRIS UNE CHOUQUETTE ?![/shake]", "gros": "larmes", "son": "foule"},
 		{"qui": J, "mine": "mort", "t": "Mon chaton. Elle s'appelle Chouquette.", "face": "pense"},
 		{"qui": I, "mine": "hurle", "t": "[shake rate=22 level=11]ILS ONT PRIS UN CHATON À LA CRÈME ?![/shake]", "gros": "vitesse", "son": "boum"},

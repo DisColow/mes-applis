@@ -16,6 +16,9 @@ var culbuto := Figurine.Culbuto.new()
 var touches := 0
 var marchande := false
 var but := Vector3.INF  ## Il y va en sautillant.
+var presse := 4.6  ## À cette vitesse, en mètres par seconde.
+var regard := Vector3.INF  ## Il se tourne vers là, au lieu de guetter le héros.
+var taille := 1.0
 var accueil: Array = []  ## Ce qu'il dit à la place de bonjour.
 var _modele := Node3D.new()
 var _bulle := Label3D.new()
@@ -30,6 +33,7 @@ var _voisins: Array[Batiment] = []
 
 func _ready() -> void:
 	add_child(_modele)
+	_modele.scale = Vector3.ONE * taille
 	var f := Formes.new()
 	Figurine.ajoute(f, "mamie", teintes[0], teintes[1])
 	var n := f.noeud()
@@ -84,11 +88,11 @@ func _process(dt: float) -> void:
 		if _bulle_t <= 0.0:
 			_bulle.visible = false
 			monde.bulles -= 1
-	var d := h.position - position
+	var d := (h.position if regard == Vector3.INF else regard) - position
 	d.y = 0.0
 	if but != Vector3.INF:
 		var reste := Vector3(but.x - position.x, 0, but.z - position.z)
-		position += reste.limit_length(4.6 * dt)
+		position += reste.limit_length(presse * dt)
 		if reste.length() < 0.2:
 			but = Vector3.INF
 			_joie = 2.5
@@ -97,7 +101,7 @@ func _process(dt: float) -> void:
 			_joie = 0.5
 	if d.length() < PORTEE:
 		_modele.rotation.y = lerp_angle(_modele.rotation.y, atan2(-d.x, -d.z), minf(1.0, dt * 5.0))
-		if not _vu and monde.en_jeu and d.length() < 11.0:
+		if not _vu and regard == Vector3.INF and monde.en_jeu and d.length() < 11.0:
 			_vu = true
 			_joie = 1.4
 			if monde.voisinage.humeur() >= Voisinage.H.FACHES:

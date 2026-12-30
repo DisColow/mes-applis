@@ -189,7 +189,7 @@ func grande() -> Dictionary:
 	if monde.mission:
 		var e := monde.mission.etape
 		var l := []
-		for x: Array in [["Casse les caisses de NORMA", Mission.E.CAISSES], ["Rase les baraques grises", Mission.E.BARAQUES], ["Renvoie les renforts", Mission.E.RENFORTS],
+		for x: Array in [["Parle à Josette, la mairesse", Mission.E.ARRIVEE], ["Casse les caisses de NORMA", Mission.E.CAISSES], ["Rase les baraques grises", Mission.E.BARAQUES], ["Renvoie les renforts", Mission.E.RENFORTS],
 				["Fouille les agences du village", Mission.E.AGENCES], ["Démolis la fourrière", Mission.E.FOURRIERE], ["Démonte le Tamanorme", Mission.E.BOSS], ["Ramène Chouquette à Josette", Mission.E.RETOUR]]:
 			l.append([x[0], e > x[1]])
 		return {"nom": "Rendez-nous Chouquette", "resume": "NORMA a confisqué le chaton de mamie Josette. Trop mignon, paraît-il.", "etapes": l}
