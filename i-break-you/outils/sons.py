@@ -141,3 +141,21 @@ for debut, f0, g in [(.05, 190, 1.0), (.3, 300, .5), (.44, 420, .32)]:
     i = int(debut * F); q = s[:len(s) - i]
     x[i:] += g * np.sin(2 * np.pi * np.cumsum(f0 * (1 + 2.6 * q)) / F) * np.exp(-q * 15) * np.minimum(1, q * 200)
 ecrit("plouf", x, .85)
+
+# --- La course-poursuite ----------------------------------------------------------
+d = 2.0                                                            # Le broyeur, en boucle : moteur, chaînes et dents
+x = sum(np.sign(np.sin(2 * np.pi * f * t(d))) / k for k, f in enumerate([31, 46.5, 62], 1))
+x = grave(x, .06) * (1 + .5 * np.sin(2 * np.pi * 5 * t(d)))
+g = np.random.default_rng(11); b = grave(g.uniform(-1, 1, int(F * d)), .12)
+x = x + 1.4 * b * (np.sin(2 * np.pi * 9 * t(d)) > 0) + .25 * np.sin(2 * np.pi * 510 * t(d)) * (np.sin(2 * np.pi * 9 * t(d)) > .8)
+with wave.open(str(D / "broyeur.wav"), "wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(F); w.writeframes((x / np.abs(x).max() * 22000).astype("<i2").tobytes())
+d = 1.7                                                            # Son rugissement : un hippopotame dans un tuyau
+f = np.interp(t(d), [0, .25, 1.0, d], [70, 128, 96, 48]) * (1 + .05 * np.sin(2 * np.pi * 23 * t(d)))
+p = 2 * np.pi * np.cumsum(f) / F
+x = np.sign(np.sin(p)) + .7 * np.sign(np.sin(1.5 * p)) + .9 * grave(g.uniform(-1, 1, int(F * d)), .2)
+ecrit("rugit", grave(x, .1) * (1 + .5 * np.sin(2 * np.pi * 17 * t(d))) * np.minimum(1, t(d) * 14) * np.minimum(1, (d - t(d)) * 2.4), .95)
+x = 1.2 * glisse(.5, 190, 38) * np.exp(-t(.5) * 9)                 # Les mâchoires qui claquent
+for i, v in [(0, 1.0), (.045, .7)]:
+    a = int(i * F); c = grave(g.uniform(-1, 1, int(F * .12)), .5) * np.exp(-t(.12) * 45); x[a:a + len(c)] += v * c[:len(x) - a]
+ecrit("croc", x, .95)

@@ -151,6 +151,9 @@ func _place(v: Vector2i, k: int) -> Transform3D:
 
 ## Couleur du sol à cet endroit, ou transparent là où l'herbe ne pousse pas.
 func _couleur_sol(x: float, z: float) -> Color:
+	var a_part: Variant = monde.herbe_ici(x, z)
+	if a_part != null:
+		return a_part
 	if monde.eau.plage(x, z):
 		return Color.TRANSPARENT
 	var peint := monde.plaine.peinture(x, z) if x > Plaine.X0 else (monde.sol.peinture(x, z) if x > Sol.X0 else -1)

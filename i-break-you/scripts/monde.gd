@@ -295,6 +295,11 @@ func hauteur(x: float, z: float) -> float:
 	return plaine.hauteur(x, z) if x > Plaine.X0 else (sol.hauteur(x, z) if x > Montagne.X1 else 0.0)
 
 
+## Un monde dont le sol n'est ni Sol ni Plaine dit ici la couleur de son herbe ; transparent, il n'en pousse pas.
+func herbe_ici(_x: float, _z: float) -> Variant:
+	return null
+
+
 ## La même, avant que le sol soit creusé.
 func hauteur_neuve(x: float, z: float) -> float:
 	return plaine.hauteur(x, z) + plaine.trou(x, z) if x > Plaine.X0 else (sol.hauteur_neuve(x, z) if x > Montagne.X1 else 0.0)
