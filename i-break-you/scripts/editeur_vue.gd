@@ -591,6 +591,9 @@ func _fiche_portail(v: VBoxContainer, c: Editeur.Chose) -> void:
 		v.add_child(ligne("Crée d'abord une autre zone, avec le bouton en haut à gauche.", 14))
 		v.add_child(bouton("Mes zones", JAUNE, zones))
 		return
+	if c.ajout == null:  # Celui du jeu garde sa destination.
+		v.add_child(bouton("Aller voir", VERT, func() -> void: va_dans(editeur.vers_de(c))))
+		return
 	v.add_child(ligne("Il mène à", 15))
 	for id: String in ou:
 		v.add_child(bouton(Mondes.nom(id), JAUNE if c.ajout.vers == id else CREME, func() -> void: editeur.relie(c, id)))

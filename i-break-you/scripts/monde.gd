@@ -21,6 +21,8 @@ const BORD_X := 58.0
 const PLACES_HABITANTS := [[5.5, -8.0, [Color("8a4fb5"), Color("19a3a3")]], [-6.0, -36.0, [Color("d9512c"), Color("f2b632")]], [6.5, -52.0, [Color("2f7fc4"), Color("e0669a")]]]
 const DEBUT_Z := 14.0
 const FOND_Z := -312.0
+const VERS_VALLEE := Vector2(-43, 5)  ## Le portail du hameau vers la Vallée des cascades.
+const CAP_VALLEE := PI / 2
 const VILLE_Z := -155.0  ## Au-delà, le sol est pavé.
 const SOLEIL := Vector3(-0.5, 0.72, 0.45)  ## D'où vient la lumière.
 const GRIS := [Color(0.6, 0.7, 0.92), Color(0.74, 0.67, 0.9), Color(0.9, 0.82, 0.86), Color(0.56, 0.78, 0.86)]
@@ -253,7 +255,7 @@ func _cretes(ouvertes := true) -> void:
 func _terrain() -> void:
 	carton = Carton.actif()
 	plan = Carte.courante()
-	_eaux(true)
+	_eaux()
 	sol.prend(plan)
 	plaine.eau = eau
 	plaine.prend(plan)
@@ -285,10 +287,10 @@ func _terrain() -> void:
 		add_child(c)
 
 
-## Les rivières et les lacs de la carte. `places` : ceux de la grande carte, en plus de ceux que l'éditeur a ajoutés.
-func _eaux(places: bool) -> void:
+## Les rivières et les lacs de la carte.
+func _eaux() -> void:
 	eau.monde = self
-	eau.prend(plan, places)
+	eau.prend(plan)
 	sol.eau = eau
 
 
@@ -570,6 +572,16 @@ func fige_ici(x: float, z: float) -> bool:
 	return Carte.fige(x, z)
 
 
+## Un portail du monde d'origine, sauf si l'éditeur l'a déplacé ou retiré.
+func _portail_prevu(vers: String, x: float, z: float, rot: float) -> void:
+	var cle := _cle("portail-" + vers, x, z)
+	if plan.enleve.has(cle) and not Carte.edition:
+		return
+	var ici: Array = plan.bouge.get(cle, [x, z, rot])
+	var p := pose_portail({"vers": vers, "x": ici[0], "z": ici[1], "rot": ici[2]})
+	_note({"cle": cle, "genre": "portail", "quoi": "portail", "noeud": p, "base": [x, z, rot], "fiche": {"vers": vers}})
+
+
 func _pose_ajouts(genres: Array) -> void:
 	if "batiment" in genres:
 		rang_ajouts = sol._replats.size()
@@ -738,6 +750,7 @@ func _construit() -> void:
 	_objet("agglo", 8.4, -148.0, -0.3).ecris("Masses interdites", "VILLE")
 	_objet("danger", -11.5, -245.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
 	_objet("agglo", 8.2, 1.6, -0.5).ecris("Bientôt partout", "NORMA")
+	_objet("direction", -15.0, 8.5, 0.7).ecris("Vallée des cascades\nBaignade autorisée")
 	_objet("agglo", -8.4, -95.0, 0.4).ecris("Ici, on range les gens", "NORMA")
 	_pose_explosifs()
 	_peuple_plaine()
@@ -779,6 +792,7 @@ func _construit() -> void:
 			[8, -165, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
 			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
 		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
+	_portail_prevu(Mondes.VALLEE, VERS_VALLEE.x, VERS_VALLEE.y, CAP_VALLEE)
 	_pose_ajouts(["objet", "ennemi", "portail"])
 	_fixe = true
 	guichet = Guichet.new()
@@ -1501,7 +1515,7 @@ func _signature() -> int:
 	for b: Variant in _modele.batiments:
 		if is_instance_valid(b):
 			blocs += b.total
-	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), plaine.boulons.size(), plaine.defis.size(), blocs, Eau.empreinte()] + ([plan.empreinte()] if plan and plan.empreinte() else []))
+	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), plaine.boulons.size(), plaine.defis.size(), blocs, RELIEF] + ([plan.empreinte()] if plan and plan.empreinte() else []))
 
 
 ## Remet cette partie-là dans un monde qui vient d'être construit, puis pose le héros à son point de reprise.
@@ -1564,6 +1578,7 @@ func debarque(d: Dictionary, de: String) -> void:
 	sauvegarde.demande()
 
 
+const RELIEF := 62  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
 const JOUEUR := ["partie", "rencontre", "histoire", "niveau", "xp", "pieces", "temps", "siestes", "magasin", "heros"]
 
 

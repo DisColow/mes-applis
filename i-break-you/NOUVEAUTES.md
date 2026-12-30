@@ -1,8 +1,9 @@
-**Des cascades, et ce qu'elles cachent.** Trois dans la Grande Plaine : à la source de la rivière, au bord du grand lac et près des Quenottes.
+**Nouvelle zone : la Vallée des cascades.** Le portail bleu à l'ouest du hameau y mène. La rivière et les lacs y sont maintenant, avec trois cascades. Le hameau et la Grande Plaine ont retrouvé leur terrain d'avant.
 
 - **Une grotte derrière chaque rideau d'eau** : on y entre en nageant à travers la chute, ou à pied par la corniche, d'un côté ou de l'autre.
 - **Un coffre au fond** : 60 pièces, et un point de muscle pour chacune des trois. Une lueur dorée trahit celles qui ne sont pas encore vidées.
-- **Dans l'éditeur** : outil « Eau », « Cascade ». Clique pour la poser, R pour la tourner, puis règle sa largeur et sa hauteur. Son bassin se creuse tout seul.
+- **À explorer aussi** : un sentier jusqu'à la source, deux cabanes au bord du lac, et une pompe de NORMA qui ne demande qu'à tomber.
+- **Dans l'éditeur** : la vallée s'ouvre avec le sélecteur de carte et se modifie en entier. L'outil « Eau » marche partout, et sait poser des cascades. Une eau que tu avais déjà réglée ou déplacée dans la grande carte y reste.
 
 **Le monde est dans un carton.** Le jeu se passe maintenant dans un grand carton ouvert, posé sur une table, dans un sous-sol.
 
@@ -13,14 +14,14 @@
 
 La taille du monde n'a pas changé. Morneville, Chutt et le début de l'histoire gardent leur ciel, comme les défis et les zones à part.
 
-**Des rivières et des lacs.** Une rivière traverse la Grande Plaine et se jette dans un grand lac. Il y a aussi une mare au hameau, et de l'eau sous le pont de la plaine.
+**Des rivières et des lacs.** La planche passe dessus, et Ibrek nage dedans.
 
 - **La planche lévite dessus** sans ralentir, avec une gerbe d'eau et un sillage. On peut en descendre au milieu du lac.
 - **Ibrek nage** dès qu'il n'a plus pied. **PLONGER** l'emmène sous l'eau, **AU FOND** le fait descendre, **REMONTER** le ramène, et **SORTIR** le fait bondir hors de l'eau.
 - **Il ne se noie jamais** : un automate ne respire pas. Sous l'eau, les tirs de NORMA ne l'atteignent pas.
 - **Un coffre au trésor** attend au fond de chaque lac.
 - **Les ennemis évitent l'eau** : s'ils y tombent, ils grillent.
-- **Dans l'éditeur, l'outil « Eau »** : clique pour poser un lac, dessine une rivière à la souris. Le lit se creuse tout seul. Taille, profondeur et niveau se règlent, même pour l'eau du jeu.
+- **Dans l'éditeur, l'outil « Eau »** : clique pour poser un lac, dessine une rivière à la souris. Le lit se creuse tout seul. Taille, profondeur et niveau se règlent.
 
 **CASSE-TOUT : six défis de destruction.** Chacun a sa carte à part, avec son écran de chargement. On y va par le bouton « Défis » du menu, ou par le stand « CASSE-TOUT » du hameau.
 

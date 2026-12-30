@@ -12,6 +12,7 @@ extends RefCounted
 const VERSION := 1
 const RECUE := "user://carte.json"
 const LIVREE := "res://cartes/monde.json"
+const ZONES := "res://cartes/zones/%s.json"
 const MAX_OCTETS := 8_000_000
 const HAUT := 40.0  ## Le relief ne bouge pas de plus que ça.
 
@@ -82,18 +83,25 @@ static func pour(id: String) -> Carte:
 	return c.zones[id] if c.zones.has(id) else neuve(id)
 
 
-## Une carte sans retouche. Pour un défi, c'est déjà tout un décor.
+## La carte toute meublée que le jeu livre pour cette zone, ou rien.
+static func livree(id: String) -> String:
+	if id.begins_with(Defis.ZONE):
+		return Defis.chemin(id.trim_prefix(Defis.ZONE))
+	return ZONES % id if id == Mondes.VALLEE else ""
+
+
+## Une carte sans retouche. Pour un défi ou la vallée, c'est déjà tout un décor.
 static func neuve(id: String) -> Carte:
-	var c: Carte = ouvre(Defis.chemin(id.trim_prefix(Defis.ZONE))) if id.begins_with(Defis.ZONE) else null
+	var c := ouvre(livree(id)) if livree(id) else null
 	if c == null:
 		c = Carte.new()
 	c.zone = id
 	return c
 
 
-## Un défi seulement ouvert, pas retouché : rien à garder, il suivra les prochaines versions du jeu.
+## Un défi ou une vallée seulement ouverts, pas retouché : rien à garder, il suivra les prochaines versions du jeu.
 func _comme_livree() -> bool:
-	if not zone.begins_with(Defis.ZONE):
+	if livree(zone) == "":
 		return false
 	var c := neuve(zone)
 	return JSON.stringify([bouge, enleve, ajoute, relief, peinture], "", true) == JSON.stringify([c.bouge, c.enleve, c.ajoute, c.relief, c.peinture], "", true)
@@ -258,6 +266,14 @@ static func depuis(d: Dictionary) -> Carte:
 			var bon := _ajout(x)
 			if not bon.is_empty():
 				c.ajoute.append(bon)
+	if c.zone == "monde":
+		for e0: Dictionary in Eau.ANCIENNES:  # L'eau de la 0.60 que l'éditeur avait déplacée : on la garde où il l'a mise.
+			var k := cle(e0.quoi, e0.x, e0.z)
+			if c.bouge.has(k) and not c.enleve.has(k):
+				var ici: Array = c.bouge[k]
+				c.ajoute.append(_ajout(e0.merged({"id": c.neuf_id(), "genre": "eau", "x": ici[0], "z": ici[1], "rot": ici[2]}, true)))
+			c.bouge.erase(k)
+			c.enleve.erase(k)
 	for quoi: String in ["sol", "plaine"]:
 		var taille := Sol.NX * Sol.NZ if quoi == "sol" else (Plaine.N + 1) * (Plaine.N + 1)
 		var r: Variant = d.get("relief")
@@ -303,6 +319,8 @@ static func _ajout(x: Variant) -> Dictionary:
 		"eau":
 			for k: String in {"lac": ["rx", "rz", "prof", "monte"], "riviere": ["l", "prof", "monte"], "cascade": ["l", "h", "monte"]}.get(quoi, []):
 				a[k] = clampf(x[k] if _nombre(x.get(k)) else {"rx": 12.0, "rz": 9.0, "l": 12.0, "prof": 3.5, "h": 12.0, "monte": 0.0}[k], Eau.COTES[k][0], Eau.COTES[k][1])
+			if quoi == "cascade" and _nombre(x.get("muscle")):
+				a.muscle = clampi(int(x.muscle), 0, 1)
 			if quoi == "riviere":
 				var pts: Variant = x.get("pts")
 				if not pts is Array or pts.size() < 4 or pts.size() > Eau.MAX_POINTS * 2 or pts.size() % 2 or not pts.all(_nombre):

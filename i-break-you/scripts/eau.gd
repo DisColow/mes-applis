@@ -14,16 +14,14 @@ const RONDS := 44
 const PAS := 2.5  ## Entre deux points d'une rivière.
 const MAX_POINTS := 60
 const COTES := {"rx": [4.0, 60.0], "rz": [4.0, 60.0], "l": [5.0, 40.0], "prof": [1.0, 8.0], "h": [8.0, 24.0], "monte": [-4.0, 4.0]}
-## Celles de la grande carte. Leur clé vient de leur place d'origine, comme pour tout le reste (voir Carte).
-const PLACES := [
+## Celles que la 0.60 avait mises dans la grande carte. Elles sont parties dans la Vallée des cascades (cartes/zones/vallee.json) :
+## ne reste ici que de quoi garder celles que l'éditeur avait déplacées (voir Carte.depuis).
+const ANCIENNES := [
 	{"quoi": "lac", "x": -43.0, "z": 5.0, "rx": 11.0, "rz": 7.5, "prof": 3.2},
 	{"quoi": "lac", "x": 300.0, "z": -22.0, "rx": 33.0, "rz": 20.0, "prof": 7.0},
 	{"quoi": "lac", "x": 277.0, "z": -270.0, "rx": 11.0, "rz": 10.0, "prof": 4.0},
 	{"quoi": "riviere", "x": 277.0, "z": -268.0, "l": 14.0, "prof": 3.6,
 		"pts": [0, 0, -14, 28, -18, 56, 0, 82, 2, 112, -9, 146, 6, 178, 28, 206, 24, 236]},
-	{"quoi": "cascade", "x": 276.0, "z": -272.5, "rot": 0.0, "l": 8.0, "h": 13.0, "muscle": 1},
-	{"quoi": "cascade", "x": 331.0, "z": -24.0, "rot": -1.571, "l": 11.0, "h": 17.0, "muscle": 1},
-	{"quoi": "cascade", "x": 230.0, "z": -216.0, "rot": 0.35, "l": 7.0, "h": 12.0, "muscle": 1},
 ]
 
 var monde: Monde
@@ -53,24 +51,10 @@ static func materiau() -> ShaderMaterial:
 	return _mat
 
 
-## Les étendues d'eau d'une carte, retouches de l'éditeur comprises. À appeler avant de donner la carte au sol.
-func prend(plan: Carte, avec_places: bool) -> void:
+## Les étendues d'eau d'une carte. À appeler avant de donner la carte au sol.
+func prend(plan: Carte) -> void:
 	corps = []
 	_grilles = {}
-	if avec_places:
-		for p: Dictionary in PLACES:
-			var c := p.duplicate(true)
-			c.cle = cle(p)
-			c.rot = float(p.get("rot", 0.0))
-			c.monte = 0.0
-			if plan.enleve.has(c.cle):
-				continue
-			if plan.bouge.has(c.cle):
-				var b: Array = plan.bouge[c.cle]
-				c.x = float(b[0])
-				c.z = float(b[1])
-				c.rot = float(b[2])
-			corps.append(c)
 	for a in plan.ajoute:
 		if a.genre == "eau":
 			corps.append(a.duplicate(true))
@@ -393,11 +377,6 @@ func teinte(quoi: String, k: int, y: float, c: Color) -> Color:
 		return c
 	var d: float = g.niv[k] - y
 	return c if d < -0.7 else SABLE.lerp(VASE, smoothstep(0.8, 4.0, d))
-
-
-## Ce qui la distingue d'une autre version : une vieille partie ne doit pas remettre l'ancien relief par-dessus les lits.
-static func empreinte() -> int:
-	return var_to_str(PLACES).hash()
 
 
 # --- La surface --------------------------------------------------------------------

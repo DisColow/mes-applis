@@ -97,7 +97,7 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 - **Choisir** : cliquer pour prendre, tirer pour déplacer, R pour tourner, Ctrl+D pour copier, Suppr pour enlever. Tirer dans le vide prend plusieurs choses.
 - **Bâtiments, Objets, Ennemis** : choisir une vignette, puis cliquer sur la carte. Un cadre rouge dit que la place est prise.
 - **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé ; « Cascade », puis cliquer, et R pour la tourner. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
-  règlent à droite, pour celle du jeu aussi. Le lit se creuse tout seul : le pinceau de relief n'y change rien.
+  règlent à droite, dans la Vallée des cascades aussi. Le lit se creuse tout seul : le pinceau de relief n'y change rien.
 - **Relief, Peindre, Forêt** : des pinceaux. Ctrl + molette change leur taille.
 - **Essayer ici (F5)** : une vraie partie sur cette carte, là où l'on regarde. F5 encore pour revenir.
 - **Vue** : molette pour approcher, clic droit tenu pour tourner, ZQSD ou molette tenue pour avancer, ou un clic sur la petite carte.
@@ -115,7 +115,7 @@ Une partie commencée sur une autre carte ne reprend que le héros et sa progres
 mise à jour suivante l'apporte à tout le monde. Avant de publier, rejouer l'histoire dessus : `godot --headless --path . --fixed-fps 60 -- mission monde-officiel`
 (aussi `parcours` et `livraisons`). Une carte reçue avant sur le téléphone laisse la place au monde officiel s'il est plus récent.
 
-**Les zones** : le bouton en haut à gauche choisit la carte à modifier. La grande carte (hameau, plaine, village, ville), Chutt, et jusqu'à vingt-quatre
+**Les zones** : le bouton en haut à gauche choisit la carte à modifier. La grande carte (hameau, plaine, village, ville), Chutt, la Vallée des cascades, et jusqu'à vingt-quatre
 zones créées dans l'éditeur, de 116 mètres sur 326. On passe de l'une à l'autre par un portail (« Objets », tiroir « Passages »), derrière un court chargement :
 une seule zone est en mémoire à la fois. Le héros garde son niveau, ses pièces et son équipement, et chaque zone reste comme on l'a laissée, sauvegarde comprise.
 Un portail ne marche pas pendant une mission. Dans Chutt, le clocher, l'Oreille et sa butte restent à leur place, et les maisons se déplacent sans pouvoir être
@@ -780,14 +780,21 @@ Les améliorations durent le temps d'une partie ; les records des défis sont ga
 
 ### Les rivières et les lacs
 
-Une rivière traverse la Grande Plaine, de sa source au grand lac. Le hameau a sa mare, et le pont de la plaine enjambe un vrai cours d'eau.
+Ils ont leur zone à eux, la **Vallée des cascades**. On y va par le portail bleu à l'ouest du hameau, après un court chargement, sauf pendant une mission.
+Une rivière y descend de sa source au grand lac, avec une mare, deux cabanes, et une pompe de NORMA à démolir.
+
+| Le portail du hameau | L'arrivée dans la vallée |
+|---|---|
+| ![Portail](docs/vallee-portail.png) | ![Arrivée](docs/vallee-arrivee.png) |
+| **Le grand lac** | **La source** |
+| ![Grand lac](docs/eau-vue-lac.png) | ![Source](docs/eau-vue-source.png) |
 
 | La planche lévite au-dessus | Ibrek nage |
 |---|---|
 | ![Planche](docs/eau-planche.png) | ![Nage](docs/eau-nage.png) |
 | **Il plonge** | **Un coffre au fond de chaque lac** |
 | ![Plongée](docs/eau-plongee.png) | ![Coffre](docs/eau-coffre.png) |
-| **Il bondit hors de l'eau** | **La rivière et le bois** |
+| **Il bondit hors de l'eau** | **La rivière, vers la source** |
 | ![Bond](docs/eau-bond.png) | ![Rivière](docs/eau-vue-riviere.png) |
 
 - **En planche**, l'eau est une route de plus : même vitesse, avec un sillage et des gerbes à l'atterrissage.
@@ -796,7 +803,7 @@ Une rivière traverse la Grande Plaine, de sa source au grand lac. Le hameau a s
 - Le coffre d'un lac s'ouvre en plongeant jusqu'à lui : 30 pièces, une seule fois.
 - Les automates de NORMA contournent l'eau. S'ils y tombent, ils grillent.
 
-**Les cascades** : trois falaises dans la Grande Plaine, à la source de la rivière, au bord du grand lac et près des Quenottes. Derrière chaque rideau d'eau, une grotte.
+**Les cascades** : trois falaises dans la vallée, à la source de la rivière, au bord du grand lac et à l'ouest, le long du sentier. Derrière chaque rideau d'eau, une grotte.
 
 | La cascade du grand lac | Derrière le rideau |
 |---|---|
@@ -808,9 +815,9 @@ Une rivière traverse la Grande Plaine, de sa source au grand lac. Le hameau a s
 - Le coffre donne 60 pièces, plus un point de muscle pour les trois du jeu. Tant qu'il est plein, une lueur dorée se voit à travers l'eau.
 - Dans l'éditeur, une cascade posée dans un lac y tombe directement ; ailleurs, elle creuse son propre bassin, d'où une rivière peut partir.
 
-Dans le code : `scripts/cascade.gd` et `ombrages/rideau.gdshader`. Essais : `cascades`, `captures-cascades`, `places-cascades` (cherche où en poser une).
+Dans le code : `scripts/cascade.gd` et `ombrages/rideau.gdshader`. Essais : `cascades`, `captures-cascades`.
 
-Dans le code : `scripts/eau.gd` (`PLACES` : celles de la grande carte ; lits, niveaux, surface, poissons, coffres), `scripts/nage.gd`, `ombrages/eau.gdshader`.
+Dans le code : `cartes/zones/vallee.json` (la vallée, faite par `outils/vallee.py`, retouchable dans l'éditeur), `scripts/eau.gd` (lits, niveaux, surface, poissons, coffres), `scripts/nage.gd`, `ombrages/eau.gdshader`.
 La surface suit la grille du sol, donc un cratère au bord d'un lac se remplit. Essais : `eau`, `captures-eau`, `vue-eau`, `captures-editeur-eau`.
 
 ### Les livraisons fragiles

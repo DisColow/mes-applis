@@ -2846,7 +2846,8 @@ func _dessine_planche() -> void:
 		var v := Vector2(monde.heros.velocity.x, monde.heros.velocity.z).length()
 		var bas := Vector2(_hud.size.x / 2, _hud.size.y - 46 + 90 * (1.0 - _bascule))
 		_mot(bas, "%d km/h" % int(v * 3.6), 40, CREME.lerp(Color(1.0, 0.6, 0.2), clampf(v / 25.0 - 0.7, 0, 1)), _titre_police)
-		_mot(bas - Vector2(0, 34), "Boulons : %d/%d" % [monde.plaine.boulons_pris, monde.plaine.boulons.size()], 20, JAUNE)
+		if monde.plaine.boulons.size():
+			_mot(bas - Vector2(0, 34), "Boulons : %d/%d" % [monde.plaine.boulons_pris, monde.plaine.boulons.size()], 20, JAUNE)
 		if v > 24.0:
 			_traits_vitesse(v)
 	var defi := monde.plaine.defi

@@ -219,7 +219,7 @@ func _refait_portails() -> void:
 	for c in choses:
 		if c.genre == "portail":
 			c.noeud.queue_free()
-			c.noeud = fabrique(c.ajout, monde, monde)
+			c.noeud = fabrique({"genre": "portail", "vers": vers_de(c)}, monde, monde)
 			_pose_noeud(c, place(c))
 	choix_change.emit()
 
@@ -232,6 +232,8 @@ func voisines() -> Array:
 ## Choisit où mène un portail. Une zone neuve reçoit tout de suite le portail du retour, près de son départ.
 func relie(c: Chose, vers: String) -> void:
 	regle(c, "vers", vers)
+	if Carte.livree(vers) and not racine.zones.has(vers):
+		racine.zones[vers] = Carte.neuve(vers)
 	if vers == "monde" or not racine.zones.has(vers):
 		return
 	var la: Carte = racine.zones[vers]
@@ -325,16 +327,6 @@ func _ouvre_monde() -> void:
 	for n: Node3D in debout:
 		if n.position.x > Sol.X0:
 			_poses_fixes.append({"noeud": n, "ecart": n.position.y - monde.hauteur(n.position.x, n.position.z)})
-	if zone == "monde":
-		for x: Dictionary in Eau.PLACES:
-			var c := Chose.new()
-			c.cle = Eau.cle(x)
-			c.genre = "eau"
-			c.quoi = x.quoi
-			c.base = [x.x, x.z, float(x.get("rot", 0.0))]
-			c.fiche = {"id": 0, "genre": "eau", "x": 0.0, "z": 0.0, "rot": 0.0, "monte": 0.0}.merged(x, true)
-			c.noeud = fabrique(c.fiche, monde, monde)
-			choses.append(c)
 	for a in carte.ajoute:
 		choses.append(_chose_ajoutee(a))
 	_accorde(true)
@@ -388,13 +380,17 @@ func marque_le_sol(c: Chose) -> bool:
 
 ## Une étendue d'eau comme Eau les veut. `p` : ailleurs qu'à sa place.
 func eau_de(c: Chose, p: Array = []) -> Dictionary:
-	var d: Dictionary = (c.ajout if c.ajout else c.fiche).duplicate()
+	var d: Dictionary = c.ajout.duplicate()
 	if p.is_empty():
 		p = place(c)
 	d.merge({"x": p[0], "z": p[1], "rot": p[2]}, true)
 	if apercu.get("chose") == c:
 		d[apercu.quoi] = apercu.v
 	return d
+
+
+func vers_de(c: Chose) -> String:
+	return c.ajout.vers if c.ajout else c.fiche.vers
 
 
 ## Largeur et profondeur en blocs, une fois tourné.
@@ -419,7 +415,7 @@ func nom_de(c: Chose) -> String:
 		"eau":
 			return {"lac": "Lac", "riviere": "Rivière", "cascade": "Cascade"}[c.quoi]
 		"portail":
-			return "Portail : %s" % (Mondes.nom(c.ajout.vers) if Mondes.existe(c.ajout.vers) else "à régler")
+			return "Portail : %s" % (Mondes.nom(vers_de(c)) if Mondes.existe(vers_de(c)) else "à régler")
 	return Carte.nom_objet(c.quoi)
 
 
@@ -538,7 +534,7 @@ func _accorde(relief: bool) -> void:
 
 
 func _refait_sol() -> void:
-	monde.eau.prend(carte, zone == "monde")
+	monde.eau.prend(carte)
 	_eau_sale = true
 	var l: Array[Array] = []
 	var qui: Array = []
@@ -604,7 +600,7 @@ func _pose_noeud(c: Chose, p: Array) -> void:
 		if c.ajout and c.quoi in ["sapin", "arbre"]:
 			c.noeud.get_child(0).scale = Vector3.ONE * float(c.ajout.get("e", 1.0))
 	else:
-		c.noeud.position = Vector3(p[0], monde.hauteur(p[0], p[1]) + 0.1, p[1])
+		c.noeud.position = Vector3(p[0], monde.hauteur(p[0], p[1]) + (0.0 if c.genre == "portail" else 0.1), p[1])
 		c.noeud.rotation.y = p[2]
 	c.noeud.visible = not enlevee(c) and not _recouvert(c, p)
 
@@ -932,9 +928,8 @@ func ajout_comme(c: Chose) -> Dictionary:
 	var a := {"id": 0, "genre": "objet" if c.genre == "foret" else c.genre, "quoi": c.quoi, "x": p[0], "z": p[1], "rot": p[2]}
 	if c.genre == "metier":
 		pass
-	elif c.genre == "eau":
-		a.merge(c.fiche.duplicate(true))
-		a.erase("cle")
+	elif c.genre == "portail":
+		a.vers = c.fiche.vers
 	elif c.genre == "batiment":
 		var f: Dictionary = c.fiche
 		a.merge({"quoi": ["bois", "brique", "beton", "acier"][f.mat], "l": f.l, "p": f.p, "h": f.h, "mur": f.mur, "toit": f.toit, "pignon": f.pignon,
@@ -962,17 +957,6 @@ func _ajoute(a: Dictionary) -> Chose:
 ## Règle une chose ajoutée : étages, couleurs, texte d'un panneau…
 func regle(c: Chose, quoi: String, valeur: Variant) -> void:
 	apercu = {}
-	if c.genre == "eau" and c.ajout == null:  # Celles du jeu ne savent que bouger : on la remplace par la même, à nous.
-		if is_equal_approx(c.fiche[quoi], valeur):
-			return
-		_commence()
-		var a := ajout_comme(c)
-		a[quoi] = valeur
-		_ote(c)
-		choix.assign([_ajoute(a)])
-		_valide(true)
-		choix_change.emit()
-		return
 	if c.ajout == null or c.ajout.get(quoi) == valeur:
 		return
 	if quoi in ["l", "p"] and c.genre != "eau":

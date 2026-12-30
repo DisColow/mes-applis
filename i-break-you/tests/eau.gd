@@ -3,8 +3,7 @@ extends Node
 ##   eau           creuse, planche au-dessus, nage, plongée, sorties, trésors, ennemis, carte de l'éditeur ;
 ##   captures-eau  refait leurs images ;
 ##   cascades      entre derrière chacune, ouvre son coffre, ressort par la corniche ; captures-cascades refait leurs images ;
-##   places-cascades  cherche où en poser une sans gêner ;
-##   vue-eau       la plaine vue du ciel, dans /tmp/vues.
+##   vue-eau       la Vallée des cascades vue du ciel, dans /tmp/vues.
 
 var essai: Node
 
@@ -16,6 +15,7 @@ func joue() -> void:
 func vue_eau() -> void:
 	RenderingServer.render_loop_enabled = false
 	await essai.images(30)
+	await _vallee()
 	var m: Monde = essai.monde()
 	essai._calme()
 	m.commence(1)
@@ -23,21 +23,27 @@ func vue_eau() -> void:
 	m.camera.set_process(false)
 	for n in m.nuages:
 		n.visible = false
-	for p: Array in [["mare", Vector3(-20, 14, 24), Vector3(-43, 0, 4)], ["lac", Vector3(255, 40, 30), Vector3(300, 8, -25)], ["riviere", Vector3(300, 45, -80), Vector3(275, 5, -170)],
-			["pont", Vector3(47, 12, -14), Vector3(59, -2, -44)], ["embouchure", Vector3(325, 26, -20), Vector3(296, 8, -60)], ["ras", Vector3(272, 14, -140), Vector3(283, 9, -165)], ["bouche", Vector3(300, 13, -36), Vector3(302, 8, -62)]]:
-		m.heros.position = essai.au_sol(p[2].x + 25, p[2].z)
+	for p: Array in [["depart", Vector3(0, 6, 14), Vector3(0, 1, -30)], ["mare", Vector3(-16, 12, 2), Vector3(-38, 0, -16)], ["lac", Vector3(-34, 24, -24), Vector3(12, 2, -68)],
+			["riviere", Vector3(-30, 30, -100), Vector3(8, 4, -190)], ["source", Vector3(-22, 22, -218), Vector3(0, 9, -260)], ["pompe", Vector3(8, 20, -96), Vector3(36, 2, -122)], ["cabanes", Vector3(14, 12, -42), Vector3(34, 1, -16)]]:
+		m.heros.position = essai.au_sol(p[2].x + 9, p[2].z)
 		m.camera.position = p[1]
 		m.camera.look_at(p[2])
 		await essai.images(6)
 		await essai.photo("/tmp/vues/eau-" + p[0])
 	m.camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	m.ambiance.fog_enabled = false
-	m.camera.size = 440
-	m.camera.position = Vector3(285, 200, -160)
+	m.camera.size = 345
+	m.camera.position = Vector3(0, 200, -145)
 	m.camera.rotation = Vector3(-PI / 2, 0, 0)
 	await essai.images(4)
-	await essai.photo("/tmp/vues/eau-plaine")
+	await essai.photo("/tmp/vues/eau-vallee")
 	RenderingServer.render_loop_enabled = true
+
+
+## Toute l'eau du jeu est là-bas.
+func _vallee() -> void:
+	essai.principal._change_monde(Mondes.cree(Mondes.VALLEE))
+	await images(10)
 
 
 func h() -> Heros:
@@ -85,11 +91,60 @@ func _vers(p: Vector3) -> void:
 	h().entree = Vector2(d.x, d.z).normalized().rotated(m().camera.lacet)
 
 
+## Tombé là, il en ressort tout seul, d'un côté ou de l'autre.
+func _sort_de(lieux: Array) -> void:
+	var e := m().eau
+	for p: Array in lieux:
+		var yy := e.surface(p[0], p[1])
+		_pose(Vector3(p[0], yy - 1.0, p[1]))
+		await images(20)
+		var sorti := false
+		for sens: Vector3 in [Vector3(-1, 0, 0), Vector3(1, 0, 0)]:
+			for k in 420:
+				h().entree = Vector2(sens.x, sens.z).rotated(m().camera.lacet)
+				if k % 45 == 10 and h().nage.actif:
+					h().veut_sauter = true
+				await images(1)
+				if h().is_on_floor() and not h().nage.actif and e.surface(h().position.x, h().position.z) == Eau.SEC:
+					sorti = true
+					break
+			if sorti:
+				break
+		h().entree = Vector2.ZERO
+		ok(sorti, "il ressort de l'eau en %d, %d" % p)
+
+
 func eau() -> void:
 	await images(20)
+	# La grande carte n'a plus que le cours d'eau sous le pont, et un portail vers la vallée.
+	ok(m().eau.corps.is_empty() and m().eau.coffres.is_empty(), "ni lac ni rivière dans la grande carte")
+	ok(m().eau.surface(58, -30) != Eau.SEC and m().eau.surface(58, Plaine.PASSAGE) == Eau.SEC, "il y a de l'eau de part et d'autre du pont, pas dessus")
+	ok(m().eau.surface(-43, 5) == Eau.SEC and m().eau.surface(300, -22) == Eau.SEC, "le hameau et la plaine sont au sec")
+	_debut()
+	await _sort_de([[58.0, -26.0], [58.0, -55.0]])
+	var la: Portail = m().portails[0]
+	ok(m().portails.size() == 1 and la.vers == Mondes.VALLEE, "le portail du hameau mène à la vallée")
+	for o in m().objets + m().batiments:
+		if Vector2(o.position.x - la.position.x, o.position.z - la.position.z).length() < 5.0:
+			ok(false, "gêne le portail : %s" % o)
+	_pose(la.sortie() + la.global_basis.z * 3.0)
+	m().pieces = 41
+	for k in 200:
+		_vers(la.position)
+		await images(1)
+		if m().zone == Mondes.VALLEE:
+			break
+	for k in 200:
+		await images(1)
+		if m().zone == Mondes.VALLEE and not h().fige:
+			break
+	ok(m().zone == Mondes.VALLEE and m().pieces == 41, "à pied, on passe dessous et on arrive dans la vallée")
+	await images(60)
+	ok(m().zone == Mondes.VALLEE and m().portails.size() == 1 and m().portails[0].vers == "monde", "le portail du retour est là")
+	await _vallee()
 	var e := m().eau
 	# Les lits.
-	ok(e.corps.size() == Eau.PLACES.size() + e.cascades.size() and e.cascades.size() == 3, "toutes les étendues d'eau sont là")
+	ok(e.corps.size() == 10 and e.cascades.size() == 3, "toutes les étendues d'eau sont là (%d)" % e.corps.size())
 	for c in e.corps:
 		if c.quoi == "lac" and not c.has("noye"):
 			ok(absf(e.profondeur(c.x, c.z) - c.prof) < 1.0, "le lac en %d, %d a sa profondeur : %.1f m" % [c.x, c.z, e.profondeur(c.x, c.z)])
@@ -110,29 +165,18 @@ func eau() -> void:
 					avant = y
 			ok(trous == 0, "la rivière coule sans interruption (%d trous)" % trous)
 			ok(remonte == 0, "elle ne remonte jamais (%d)" % remonte)
-	ok(e.surface(58, -30) != Eau.SEC and e.surface(58, Plaine.PASSAGE) == Eau.SEC, "il y a de l'eau de part et d'autre du pont, pas dessus")
-	for l: Array in [["la route", m().plaine.route_boucle], ["l'accès", m().plaine._acces()], ["le sentier du bois", m().plaine.sentier]]:
-		var noyes := 0
-		for p: Vector2 in l[1]:
-			noyes += int(e.surface(p.x, p.y) != Eau.SEC)
-		ok(noyes == 0, "%s reste au sec (%d points noyés)" % [l[0], noyes])
-	for t in m().plaine.tremplins:
-		ok(e.surface(t.x, t.z) == Eau.SEC, "le tremplin en %d, %d reste au sec" % [t.x, t.z])
 	for o in m().objets:
 		if e.profondeur(o.position.x, o.position.z) > 0.3:
 			ok(false, "un objet a les pieds dans l'eau : %s en %s" % [o.modele, o.position])
 	for b in m().batiments:
 		ok(e.surface(b.position.x, b.position.z) == Eau.SEC, "bâtiment au sec") if e.surface(b.position.x, b.position.z) != Eau.SEC else null
-	var arbres := 0
-	for a in m().plaine.arbres:
-		arbres += int(a.vivant and e.surface(a.p.x, a.p.z) != Eau.SEC)
-	ok(arbres == 0, "aucun arbre dans l'eau (%d)" % arbres)
 
 	# La planche.
 	_debut()
-	var lac := _lac(1)
+	var lac := _lac(0)
 	var y: float = lac.niveau
-	_pose(Vector3(lac.x - 45.0, m().hauteur(lac.x - 45.0, lac.z) + 1.0, lac.z))
+	var large: float = lac.z + 13.0  # Au large de la cascade.
+	_pose(Vector3(lac.x - 42.0, m().hauteur(lac.x - 42.0, large) + 1.0, large))
 	h()._cap = -PI / 2
 	h().monte_descend()
 	h().planche.veut_gaz = true
@@ -146,9 +190,9 @@ func eau() -> void:
 			if sur > 8:
 				bas = minf(bas, h().position.y - e.surface(h().position.x, h().position.z))
 				haut = maxf(haut, h().position.y - e.surface(h().position.x, h().position.z))
-		if h().position.x > lac.x + 36.0:
+		if h().position.x > lac.x + 22.0:
 			break
-	ok(sur > 60, "la planche traverse le lac (%d pas sur l'eau)" % sur)
+	ok(sur > 50, "la planche traverse le lac (%d pas sur l'eau)" % sur)
 	ok(bas > 0.25 and haut < 1.4, "elle lévite juste au-dessus : entre %.2f et %.2f m" % [bas, haut])
 	ok(h().planche.active and not h().nage.actif, "personne n'est mouillé")
 	# La rivière dans toute sa longueur.
@@ -216,7 +260,7 @@ func eau() -> void:
 	h().nage.descend = false
 	h().entree = Vector2.ZERO
 	await images(150)
-	ok(Eau.cle(Eau.PLACES[1]) in m().eau.sauve(), "le coffre du lac s'ouvre")
+	ok(Eau.cle(lac) in m().eau.sauve(), "le coffre du lac s'ouvre")
 	ok(m().pieces > pieces + 10, "ses pièces sont ramassées sous l'eau (%d)" % (m().pieces - pieces))
 	h().vie = Heros.VIE_MAX
 	h().blesse(20.0)
@@ -251,25 +295,7 @@ func eau() -> void:
 	await images(200)
 	ok(h().nage.actif and not h()._ecrase, "un plongeon piqué finit dans l'eau, sans se planter dedans")
 
-	# La mare du hameau et la rivière du pont : on en sort.
-	for p: Array in [[_lac(0).x, _lac(0).z], [58.0, -26.0], [58.0, -55.0]]:
-		var yy := e.surface(p[0], p[1])
-		_pose(Vector3(p[0], yy - 1.0, p[1]))
-		await images(20)
-		var sorti := false
-		for sens: Vector3 in [Vector3(-1, 0, 0), Vector3(1, 0, 0)]:
-			for k in 420:
-				h().entree = Vector2(sens.x, sens.z).rotated(m().camera.lacet)
-				if k % 45 == 10 and h().nage.actif:
-					h().veut_sauter = true
-				await images(1)
-				if h().is_on_floor() and not h().nage.actif and e.surface(h().position.x, h().position.z) == Eau.SEC:
-					sorti = true
-					break
-			if sorti:
-				break
-		h().entree = Vector2.ZERO
-		ok(sorti, "il ressort de l'eau en %d, %d" % p)
+	await _sort_de([[_lac(2).x, _lac(2).z]])
 
 	# Un ennemi à l'eau.
 	var n := m().ennemis.size()
@@ -287,16 +313,16 @@ func eau() -> void:
 
 	# Sauvegarde.
 	var d := m().sauve()
-	ok(Eau.cle(Eau.PLACES[1]) in d.eau and not Eau.cle(Eau.PLACES[0]) in d.eau, "le coffre ouvert est gardé avec la partie")
+	ok(Eau.cle(lac) in d.eau and not Eau.cle(_lac(2)) in d.eau, "le coffre ouvert est gardé avec la partie")
 
 	# La carte : un lac et une rivière ajoutés, un lac enlevé, un autre déplacé.
 	var c := Carte.new()
 	c.ajoute = [{"id": 1, "genre": "eau", "quoi": "lac", "x": 200.0, "z": 20.0, "rot": 0.4, "rx": 9.0, "rz": 6.0, "prof": 3.0, "monte": 0.0},
 		{"id": 2, "genre": "eau", "quoi": "riviere", "x": 420.0, "z": -100.0, "rot": 0.0, "l": 14.0, "prof": 3.0, "monte": 0.0, "pts": [0, 0, 10, -20, 0, -45]}]
-	c.enleve[Eau.cle(Eau.PLACES[0])] = true
-	c.bouge[Eau.cle(Eau.PLACES[1])] = [310.0, -20.0, 0.3]
+	c.enleve[Eau.cle(Eau.ANCIENNES[0])] = true  # Retouches faites avec la 0.60.
+	c.bouge[Eau.cle(Eau.ANCIENNES[1])] = [310.0, -20.0, 0.3]
 	var c2 := Carte.lis(c.en_texte())
-	ok(c2 != null and c2.ajoute.size() == 2 and c2.ajoute[1].pts.size() == 6, "l'eau passe par le fichier de l'éditeur")
+	ok(c2 != null and c2.ajoute.size() == 3 and c2.ajoute[1].pts.size() == 6 and Carte.lis(c2.en_texte()).ajoute.size() == 3, "l'eau passe par le fichier de l'éditeur")
 	for faux: Variant in [{"id": 3, "genre": "eau", "quoi": "mer", "x": 0, "z": 0, "rot": 0}, {"id": 3, "genre": "eau", "quoi": "riviere", "x": 0, "z": 0, "rot": 0, "pts": [0, 0]}, {"id": 3, "genre": "eau", "quoi": "riviere", "x": 0, "z": 0, "rot": 0, "pts": "non"}]:
 		ok(Carte._ajout(faux).is_empty(), "une eau abîmée est refusée")
 	Carte.permise = true
@@ -304,9 +330,9 @@ func eau() -> void:
 	essai.principal._change_monde(Monde.new())
 	await images(10)
 	e = m().eau
-	ok(e.surface(-43, 5) == Eau.SEC, "le lac enlevé n'est plus là")
+	ok(e.surface(-43, 5) == Eau.SEC, "le hameau reste au sec")
 	ok(e.surface(200, 20) != Eau.SEC and e.surface(425, -110) != Eau.SEC, "le lac et la rivière ajoutés sont là")
-	ok(e.surface(300, -22) != Eau.SEC and absf(m().eau.corps[0].x - 310.0) < 0.1, "le grand lac a bougé")
+	ok(e.surface(300, -22) != Eau.SEC and m().eau.corps.any(func(x: Dictionary) -> bool: return absf(x.x - 310.0) < 0.1), "un lac déplacé dans la 0.60 reste où l'éditeur l'a mis")
 	Carte.imposee = null
 	Carte.permise = false
 
@@ -314,6 +340,7 @@ func eau() -> void:
 ## Derrière les cascades : on y va, on ouvre, on ressort.
 func cascades() -> void:
 	await images(20)
+	await _vallee()
 	_debut()
 	var e := m().eau
 	ok(e.cascades.size() == 3, "trois cascades")
@@ -358,58 +385,21 @@ func cascades() -> void:
 	# Posée par l'éditeur.
 	var c := Carte.new()
 	c.ajoute.append({"id": 1, "genre": "eau", "quoi": "cascade", "x": 210.0, "z": -110.0, "rot": 0.6, "l": 10.0, "h": 14.0, "monte": 0.0})
-	c.enleve[Eau.cle(Eau.PLACES[4])] = true
 	var c2 := Carte.lis(c.en_texte())
 	ok(c2 != null and c2.ajoute.size() == 1 and c2.ajoute[0].h == 14.0, "la cascade passe par le fichier de l'éditeur")
 	Carte.permise = true
 	Carte.imposee = c2
 	essai.principal._change_monde(Monde.new())
 	await images(10)
-	ok(m().eau.cascades.size() == 3 and m().eau.cascades.any(func(x: Cascade) -> bool: return x.large == 10.0), "elle est dans le jeu, et celle qu'on a enlevée n'y est plus")
+	ok(m().eau.cascades.size() == 1 and m().eau.cascades[0].large == 10.0, "elle est dans la grande carte")
 	Carte.imposee = null
 	Carte.permise = false
-
-
-## Où poser une cascade sans gêner : loin des routes, tremplins, camps, rails, arbres et cours d'eau.
-func places_cascades() -> void:
-	await images(10)
-	var p := m().plaine
-	var genes := []
-	for q in p.route_boucle:
-		genes.append([q, 17.0])
-	for q in p.sentier:
-		genes.append([q, 14.0])
-	for t in p.tremplins:
-		genes.append([Vector2(t.x, t.z), 24.0])
-	for r in p.rails:
-		for q in r:
-			genes.append([Vector2(q.x, q.z), 13.0])
-	for o in m().objets:
-		genes.append([Vector2(o.position.x, o.position.z), 17.0])
-	var bons := []
-	for x in range(110, 480, 6):
-		for z in range(-350, 30, 6):
-			var q := Vector2(x, z)
-			var marge := INF
-			for g: Array in genes:
-				marge = minf(marge, q.distance_to(g[0]) - g[1])
-			if marge < 0.0 or Camps.dedans(q, 18.0) or m().eau.mouille(x, z, 18.0):
-				continue
-			var arbres := p.arbres.filter(func(a: Dictionary) -> bool: return Vector2(a.p.x, a.p.z).distance_to(q) < 15.0).size()
-			if arbres < 4:
-				bons.append([marge, q, arbres])
-	bons.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	print("PLACES ", bons.slice(0, 30))
-	for c in m().eau.cascades:
-		var d := INF
-		for q in p.route_boucle:
-			d = minf(d, 0.0 if Cascade.dans_la_roche(c.fiche, q) else q.distance_to(Vector2(c.position.x, c.position.z)))
-		print("ROUTE ", c.position, " ", d)
 
 
 func captures_cascades() -> void:
 	RenderingServer.render_loop_enabled = false  # Rapide, mais il faut garder --fixed-fps 60.
 	await images(30)
+	await _vallee()
 	_debut()
 	var ui: Interface = essai.principal.interface
 	var cam := m().camera
@@ -458,10 +448,11 @@ func captures_cascades() -> void:
 func captures_eau() -> void:
 	RenderingServer.render_loop_enabled = false  # Rapide, mais il faut garder --fixed-fps 60.
 	await images(30)
+	await _vallee()
 	_debut()
 	var ui: Interface = essai.principal.interface
 	ui._hud.visible = true
-	var lac := _lac(1)
+	var lac := _lac(0)
 	var y: float = lac.niveau
 	var cam := m().camera
 	# La planche.
@@ -517,13 +508,29 @@ func captures_eau() -> void:
 	await images(9)
 	await essai.photo("eau-bond")
 	h().saut_tenu = false
+	# L'arrivée par le portail.
+	_pose(m().portails[0].sortie())
+	cam.lacet = 0.12
+	cam.tangage = -0.2
+	await images(60)
+	await essai.photo("vallee-arrivee")
 	# Les paysages.
 	ui._hud.visible = false
 	cam.set_process(false)
-	for p: Array in [["lac", Vector3(255, 40, 30), Vector3(300, 8, -25)], ["riviere", Vector3(300, 45, -80), Vector3(275, 5, -170)], ["mare", Vector3(-20, 14, 24), Vector3(-43, 0, 4)]]:
-		_pose(essai.au_sol(p[2].x + 30, p[2].z))
+	for p: Array in [["lac", Vector3(-34, 24, -24), Vector3(12, 2, -68)], ["riviere", Vector3(-30, 30, -100), Vector3(8, 4, -190)], ["source", Vector3(-22, 22, -218), Vector3(0, 9, -260)]]:
+		_pose(essai.au_sol(p[2].x + 9, p[2].z))
 		cam.position = p[1]
 		cam.look_at(p[2])
 		await images(8)
 		await essai.photo("eau-vue-" + p[0])
+	# Le portail du hameau.
+	essai.principal._change_monde(Mondes.cree("monde"))
+	await images(10)
+	_debut()
+	var la := m().portails[0]
+	_pose(la.to_global(Vector3(2.0, 0.3, 10.0)))
+	m().camera.lacet = la.rotation.y - 0.2
+	m().camera.tangage = 0.02
+	await images(60)
+	await essai.photo("vallee-portail")
 	RenderingServer.render_loop_enabled = true

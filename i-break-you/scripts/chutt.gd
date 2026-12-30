@@ -88,7 +88,7 @@ func _montagnes() -> void:
 
 func _terrain() -> void:
 	plan = Carte.pour("chutt")
-	_eaux(false)
+	_eaux()
 	if not plan.vide() or Carte.edition:
 		sol.prend(plan)
 	_cretes(false)

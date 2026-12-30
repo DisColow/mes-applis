@@ -1,6 +1,7 @@
 class_name ZoneLibre
 extends Monde
-## Une zone créée dans l'éditeur : un terrain vide entouré de montagnes, et tout ce que la carte y pose.
+## Une zone à part : un terrain vide entouré de montagnes, et tout ce que la carte y pose.
+## Créée dans l'éditeur, ou livrée avec le jeu (cartes/zones/, voir Carte.livree).
 ## On y vient et on en repart par un portail (voir portail.gd), sans quitter la partie en cours.
 
 
@@ -29,7 +30,7 @@ func places_reprises() -> Array:
 
 
 func _terrain() -> void:
-	_eaux(false)
+	_eaux()
 	sol.prend(plan)
 	_cretes(false)
 	sol.monde = self
@@ -130,4 +131,8 @@ func _maj_objectif() -> void:
 
 
 func grande_quete() -> Dictionary:
-	return {"nom": plan.nom, "resume": "Un coin du monde, derrière un portail.", "etapes": [["Tout casser, ou pas", false]]}
+	var etapes := [["Tout casser, ou pas", false]]
+	if eau.coffres.size():
+		var n := eau.coffres.filter(func(c: Dictionary) -> bool: return c.ouvert).size()
+		etapes.push_front(["Les trésors de l'eau : %d sur %d" % [n, eau.coffres.size()], n == eau.coffres.size()])
+	return {"nom": plan.nom, "resume": "Un coin du monde, derrière un portail.", "etapes": etapes}

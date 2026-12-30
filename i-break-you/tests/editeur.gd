@@ -187,32 +187,30 @@ func eaux() -> void:
 	v.call(riviere([Vector2(330, 0), Vector2(333, 0)]) == null, "un simple clic ne fait pas une rivière")
 	ed._sol = Vector3(232, 0, 12)
 	v.call(Eau.dedans(ed.eau_de(r), Vector2(232, 12)) and ed.nom_de(r) == "Rivière", "on la reprend en cliquant dans l'eau")
-	var mare := chose("eau", "lac", Vector2(-43, 5))
-	prends(mare)
-	ed.regle(mare, "rx", 9.0)
-	v.call(ed.carte.enleve.has(mare.cle) and ed.choix[0].ajout.rx == 9.0 and eau.surface(-43, 5) != Eau.SEC, "un lac du jeu se règle aussi")
 	var n := ed.carte.ajoute.size()
-	ed.annule()
-	v.call(not ed.carte.enleve.has(mare.cle) and ed.carte.ajoute.size() == n - 1, "et ça s'annule")
-	prends(chose("eau", "lac", Vector2(300, -22)))
-	v.call(tire(Vector2(306, -26)) and eau.corps.any(func(c: Dictionary) -> bool: return absf(c.x - 306.0) < 0.1), "le grand lac se déplace")
-	ed.tourne()
-	prends(chose("eau", "lac", Vector2(-43, 5)))
+	prends(lac)
 	ed.supprime()
-	v.call(eau.surface(-43, 5) == Eau.SEC, "la mare du hameau s'enlève")
+	v.call(not eau.corps.any(func(c: Dictionary) -> bool: return c.quoi == "lac"), "un lac s'enlève")
+	ed.annule()
+	v.call(ed.carte.ajoute.size() == n and eau.surface(180, 40) != Eau.SEC, "et ça s'annule")
 	ed._refait_eau()
-	v.call(eau.coffres.filter(func(c: Dictionary) -> bool: return not c.has("cascade")).size() == 3, "chaque lac a son coffre")
+	v.call(eau.coffres.filter(func(c: Dictionary) -> bool: return not c.has("cascade")).size() == 1, "chaque lac a son coffre")
 	var chute := pose("eau", "cascade", Vector2(205, -120), 0.5)
 	v.call(chute != null and ed.nom_de(chute) == "Cascade" and eau.surface(207, -115) != Eau.SEC, "une cascade se pose, avec son bassin")
 	ed.regle(chute, "h", 18.0)
 	ed.regle(chute, "l", 12.0)
 	ed._refait_eau()
 	v.call(eau.cascades.any(func(c: Cascade) -> bool: return c.haut == 18.0 and c.large == 12.0), "sa taille se règle")
-	prends(chose("eau", "cascade", Vector2(230, -216)))
-	var cap: float = ed.place(ed.choix[0])[2]
+	var cap: float = ed.place(chute)[2]
+	prends(chute)
 	ed.tourne()
 	ed._refait_eau()
-	v.call(ed.choix[0].ajout == null and absf(angle_difference(ed.place(ed.choix[0])[2], cap + PI / 12)) < 0.01 and eau.cascades.size() == 4, "une cascade du jeu se tourne")
+	v.call(absf(angle_difference(ed.place(ed.choix[0])[2], cap + PI / 12)) < 0.01 and eau.cascades.size() == 1, "elle se tourne")
+	# Le portail du jeu vers la vallée.
+	var la: Editeur.Chose = ed.choses.filter(func(c: Editeur.Chose) -> bool: return c.genre == "portail" and c.ajout == null)[0]
+	v.call(ed.nom_de(la) == "Portail : Vallée des cascades", "le portail du jeu dit où il mène")
+	prends(la)
+	v.call(tire(Vector2(-40, 8)) and ed.carte.bouge.has(la.cle), "il se déplace")
 
 
 ## Ce que montre un monde : de quoi en comparer deux.
@@ -349,7 +347,7 @@ func joue() -> void:
 	for x: Array in places:
 		if x[0] == "ennemi" or (x[1] in ["sapin", "arbre"] and x[2].x > Plaine.X0):
 			continue
-		var l: Array = jeu.batiments if x[0] == "batiment" else jeu.objets
+		var l: Array = jeu.batiments if x[0] == "batiment" else (jeu.portails if x[0] == "portail" else jeu.objets)
 		if not l.any(func(o: Node3D) -> bool: return o.visible and o.position.distance_to(x[2]) < 0.06):
 			perdus.append(x)
 	v.call(perdus.is_empty(), "chaque bâtiment et chaque objet est à la même place (%d perdus : %s)" % [perdus.size(), str(perdus.slice(0, 3))])
@@ -521,14 +519,14 @@ func zones() -> void:
 	var pr: Node = essai.principal
 	v.call(pr.interface.degagee(), "« Essayer ici » montre bien le jeu, sans voile noir")
 	var jeu: Monde = pr.monde
-	v.call(jeu.portails.size() == 1, "le portail est dans le jeu")
+	v.call(jeu.portails.size() == 2, "le portail est dans le jeu")
 	jeu.pieces = 77
 	jeu.sans_arret = true
 	jeu.frappe_zone(jeu.batiments[0].position + Vector3.UP * 2, 6.0, 999.0, Vector3.LEFT)
 	await essai.images(30)
 	var casses: int = jeu.blocs_casses
 	var sous: int = jeu.pieces
-	jeu.heros.position = jeu.portails[0].to_global(Vector3(0, 0.3, 0))
+	jeu.heros.position = jeu.portails[-1].to_global(Vector3(0, 0.3, 0))
 	await essai.images(150)
 	jeu = pr.monde
 	v.call(jeu is ZoneLibre and jeu.zone == id and jeu.en_jeu and not jeu.heros.fige, "passer dessous emmène dans la zone")
@@ -563,7 +561,7 @@ func zones() -> void:
 	pr._reprends(photo)
 	await essai.images(20)
 	v.call(pr.monde.zone == "monde" and pr.monde.pieces >= sous, "si la zone n'existe plus, on reprend dans la grande carte")
-	v.call(pr.monde.portails[0].nom == "Fermé pour travaux", "et son portail est fermé")
+	v.call(pr.monde.portails[-1].nom == "Fermé pour travaux", "et son portail est fermé")
 	ed.revient()
 	await essai.images(8)
 	# Essayer Chutt retouché.
@@ -794,10 +792,10 @@ func zones_en_images(regarde: Callable) -> void:
 	await essai.images(260)
 	var pr: Node = essai.principal
 	pr.monde.camera.lacet = 0.35
-	pr.monde.heros.position = pr.monde.portails[0].to_global(Vector3(0.6, 0.2, 5.0))
+	pr.monde.heros.position = pr.monde.portails[-1].to_global(Vector3(0.6, 0.2, 5.0))
 	await essai.images(40)
 	await essai.photo("portail")
-	pr.monde.heros.position = pr.monde.portails[0].to_global(Vector3(0, 0.3, 0))
+	pr.monde.heros.position = pr.monde.portails[-1].to_global(Vector3(0, 0.3, 0))
 	await essai.images(18)
 	await essai.photo("portail-chargement")
 	await essai.images(75)

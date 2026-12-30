@@ -2,13 +2,17 @@ class_name Mondes
 ## Toutes les cartes du jeu qu'on peut ouvrir dans l'éditeur, et celles où l'on va par un portail, avec un chargement.
 ##   "monde"   la grande carte : hameau, plaine, village, ville
 ##   "chutt"   le village qui chuchote
+##   "vallee"  la Vallée des cascades : rivière, lac et trésors, livrée toute faite (cartes/zones/vallee.json)
 ##   "defi/…"  un défi de destruction (voir Defis) : on y va par le stand ou le menu
 ##   autre     une zone créée dans l'éditeur (voir zone_libre.gd), rangée dans Carte.zones
 ## Pour ajouter une carte faite dans le code : une ligne dans FIXES (les défis s'y ajoutent tout seuls), son monde dans cree(), et dans ce monde lire Carte.pour(id).
 
+const VALLEE := "vallee"
+
 static var FIXES := _fixes({
 	"monde": {"nom": "La grande carte", "quoi": "Hameau, plaine, village et ville", "teinte": Color(0.5, 0.88, 0.45)},
 	"chutt": {"nom": "Chutt", "quoi": "Le village qui chuchote", "teinte": Color(0.6, 0.72, 0.95)},
+	VALLEE: {"nom": "Vallée des cascades", "quoi": "Rivière, lac et trésors", "teinte": Color(0.42, 0.8, 1.0)},
 })
 ## Le sol et l'herbe d'une zone neuve. L'alpha dit si l'herbe y pousse.
 const THEMES := {
@@ -32,7 +36,7 @@ static func existe(id: String) -> bool:
 
 ## Un portail peut-il y mener ? Chutt a son histoire à lui : on y va par le menu.
 static func visitable(id: String) -> bool:
-	return id == "monde" or (not FIXES.has(id) and Carte.courante().zones.has(id))
+	return id in ["monde", VALLEE] or (not FIXES.has(id) and Carte.courante().zones.has(id))
 
 
 static func cree(id: String) -> Monde:

@@ -898,6 +898,8 @@ func _franchit(d: Defi, k: int, avant: Vector3, apres: Vector3) -> bool:
 
 ## Appelé par la planche à chaque pas, avec le trajet qu'elle vient de faire.
 func suit_defis(avant: Vector3, apres: Vector3, dt: float) -> void:
+	if monde == null:  # Une autre carte que la grande : la plaine n'y est pas.
+		return
 	if defi == null:
 		if monde.livraisons.active >= 0:
 			return

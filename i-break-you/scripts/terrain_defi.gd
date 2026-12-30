@@ -57,7 +57,7 @@ func _montagnes() -> void:
 
 func _terrain() -> void:
 	plan = Carte.pour(zone)
-	_eaux(false)
+	_eaux()
 	sol.prend(plan)
 	_cretes(false)
 	sol.monde = self
