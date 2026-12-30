@@ -68,7 +68,7 @@ extends Node
 ##   captures-planche  refait les images de la planche ;
 ##   captures-modele  photographie la planche de près ;
 ##   dialogue  vérifie les textes et les grimaces, puis joue la scène avec chacun des choix ;
-##   images-dialogue  joue un moment imagé en film puis en dessin, lu et passé ; captures-images [film|dessin] [n] : une image toutes les n (0 : aucune, à filmer avec --write-movie), dans /tmp/film ;
+##   images-dialogue  joue un moment imagé en film puis en dessin, lu et passé ; fabrique-images  redessine leurs planches (images/dialogues), à refaire après toute retouche, puis --import ; captures-images [film|dessin] [n] : une image toutes les n (0 : aucune, à filmer avec --write-movie), dans /tmp/film ;
 ##   captures-dialogue  refait les images des dialogues ;
 ##   film-dialogue  joue la scène au rythme d'un lecteur, à filmer avec --write-movie ;
 ##   captures-machine  refait les images du combat ;
@@ -159,6 +159,7 @@ func _ready() -> void:
 		"captures-histoire": await captures_histoire()
 		"images-dialogue": await images_dialogue()
 		"captures-images": await captures_images()
+		"fabrique-images": await fabrique_images()
 		"captures-films": await captures_films()
 		"film-competence": await film_competence()
 		"captures-machine": await captures_machine()
@@ -5600,6 +5601,8 @@ func images_dialogue() -> void:
 					d._film.avance()
 				continue
 			if d._illustre:
+				if not coup and d._image.frappee:
+					_pese_image(d._image)
 				coup = coup or d._image.frappee
 			if k % 25 == 0:
 				d.avance()
@@ -5615,12 +5618,35 @@ func images_dialogue() -> void:
 	ui.recommencer.emit()
 	await images(30)
 	# Et ailleurs qu'à l'atelier, le dessin prend le relais.
-	Jeu.reglages.scenes = 0
+	Jeu.reglages.moments = 0
 	var x := ui.dialogue("extrait_table")
 	await images(10)
 	verifie(x._image != null, "sans son décor, le film laisse la place au dessin")
 	x.termine()
 	await images(60)
+
+
+## Refait les planches des illustrations. Relancer « --import » ensuite.
+func fabrique_images() -> void:
+	RenderingServer.render_loop_enabled = true
+	var p := Planches.new()
+	add_child(p)
+	for nom: String in Illustration.NOMS:
+		await p.fabrique(nom)
+
+
+## Ce qu'une illustration demande au téléphone : que des rectangles, et des planches qui tiennent en mémoire.
+func _pese_image(i: Illustration) -> void:
+	var planches := {}
+	var legers := true
+	for c in i._croquis:
+		for t: Texture2D in c._planches:
+			planches[t] = true
+		legers = legers and c.texture != null and c.get_child_count() == 0
+	var octets := 0
+	for t: Texture2D in planches:
+		octets += t.get_width() * t.get_height() * 4
+	verifie(legers and octets < 80_000_000 and i._croquis.size() < 80, "le dessin tient en %d rectangles et %d Mo" % [i._croquis.size(), octets / 1_000_000])
 
 
 func captures_images() -> void:

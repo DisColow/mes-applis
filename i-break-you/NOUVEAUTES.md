@@ -5,6 +5,7 @@
 - **Au menu, en haut à droite** : « Nouveau : film ou dessin ? » joue l'une, puis l'autre, autant de fois que tu veux.
 - **En cinématique** : la scène se joue dans la cour de l'atelier. Tap. Tap. Et la table part au ralenti.
 - **En illustration** : une image plein écran dessinée à l'encre, en deux temps, derrière le texte.
+- **L'illustration est bien plus légère** : dans la 0.78, elle pouvait faire redémarrer le téléphone. Le dessin est le même, mais il est préparé d'avance.
 - **La dernière regardée sert dans l'histoire.** Ça se change aussi dans les réglages, à « Dialogues ».
 
 **Le hameau du départ est entièrement refait, en pente.** Le bas du village, un ravin, une place perchée à six mètres, et un moulin géant tout en haut, qu'on voit de partout.
