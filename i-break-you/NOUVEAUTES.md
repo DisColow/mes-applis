@@ -1,3 +1,18 @@
+**Des cascades, et ce qu'elles cachent.** Trois dans la Grande Plaine : à la source de la rivière, au bord du grand lac et près des Quenottes.
+
+- **Une grotte derrière chaque rideau d'eau** : on y entre en nageant à travers la chute, ou à pied par la corniche, d'un côté ou de l'autre.
+- **Un coffre au fond** : 60 pièces, et un point de muscle pour chacune des trois. Une lueur dorée trahit celles qui ne sont pas encore vidées.
+- **Dans l'éditeur** : outil « Eau », « Cascade ». Clique pour la poser, R pour la tourner, puis règle sa largeur et sa hauteur. Son bassin se creuse tout seul.
+
+**Le monde est dans un carton.** Le jeu se passe maintenant dans un grand carton ouvert, posé sur une table, dans un sous-sol.
+
+- **Les bords** : quatre parois de carton avec du scotch, des plis, « FRAGILE » et « NE PAS SECOUER ». Dans la plaine, on va jusqu'à les toucher.
+- **Autour** : les rabats, la table, les étagères et l'escalier de la cave, avec une ampoule en guise de soleil. Vole haut pour tout voir.
+- **Dedans** : les montagnes du bord sont des découpages peints, et les nuages du coton pendu à un fil.
+- **Pour revenir en arrière** : menu, « Réglages », « Dans un carton : non ». Les montagnes reviennent aussitôt.
+
+La taille du monde n'a pas changé. Morneville, Chutt et le début de l'histoire gardent leur ciel, comme les défis et les zones à part.
+
 **Des rivières et des lacs.** Une rivière traverse la Grande Plaine et se jette dans un grand lac. Il y a aussi une mare au hameau, et de l'eau sous le pont de la plaine.
 
 - **La planche lévite dessus** sans ralentir, avec une gerbe d'eau et un sillage. On peut en descendre au milieu du lac.

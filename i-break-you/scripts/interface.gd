@@ -1634,7 +1634,7 @@ func _quitte() -> void:
 
 
 func _reglages() -> void:
-	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "figurines": "Figurines", "herbe": "Herbe épaisse", "fps": "Afficher les images par seconde"}
+	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "figurines": "Figurines", "herbe": "Herbe épaisse", "carton": "Dans un carton", "fps": "Afficher les images par seconde"}
 	var grille := GridContainer.new()
 	grille.columns = 2
 	grille.add_theme_constant_override("h_separation", 12)
@@ -1654,6 +1654,11 @@ func _reglages() -> void:
 			Formes.regle_trait()
 			if k == "figurines":
 				monde.regle_figurines()
+			if k == "carton" and _menu.visible:  # Le monde du menu change tout de suite ; en partie, ce sera au retour.
+				Jeu.enregistre()
+				_ferme_popup()
+				_rideau(func() -> void: recommencer.emit())
+				return
 			if monde.armee:
 				monde.armee.regle_trait()
 			Jeu.enregistre())
@@ -1668,7 +1673,7 @@ func _reglages() -> void:
 		Jeu.enregistre())
 	maj_d.call()
 	grille.add_child(d)
-	_ouvre_popup("RÉGLAGES", [grille, _ligne("Le nombre de débris (et de soldats) change à la partie suivante.", 19),
+	_ouvre_popup("RÉGLAGES", [grille, _ligne("Le carton et le nombre de débris (et de soldats) changent à la partie suivante.", 19),
 		_bouton("Fermer", JAUNE, func() -> void:
 			if get_tree().paused:
 				_popup_pause()
