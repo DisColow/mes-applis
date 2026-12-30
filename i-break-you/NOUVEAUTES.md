@@ -1,3 +1,17 @@
+**Une course-poursuite.** L'Hippopotanorme, un broyeur géant de NORMA, a mangé ta masse et te poursuit en broyant tout le paysage. Bouton « Course-poursuite » du menu.
+
+- **Tu fuis en planche** sur deux kilomètres et demi : campagne, village, forêt, zone grise, canyon. Deux flèches, SAUT et TURBO, elle accélère toute seule.
+- **Suis les pièces** : elles montrent le bon chemin et rechargent le turbo.
+- **La caméra se retourne** au village et dans la zone grise, pour voir la bête avaler les immeubles.
+- **Croqué ?** Tu repars au début du tronçon. Or sans une seule morsure, argent jusqu'à deux.
+- **Au bout**, un grand saut, puis une petite explication à coups de poing.
+
+**Des cascades, et ce qu'elles cachent.** Trois dans la Grande Plaine : à la source de la rivière, au bord du grand lac et près des Quenottes.
+
+- **Une grotte derrière chaque rideau d'eau** : on y entre en nageant à travers la chute, ou à pied par la corniche, d'un côté ou de l'autre.
+- **Un coffre au fond** : 60 pièces, et un point de muscle pour chacune des trois. Une lueur dorée trahit celles qui ne sont pas encore vidées.
+- **Dans l'éditeur** : outil « Eau », « Cascade ». Clique pour la poser, R pour la tourner, puis règle sa largeur et sa hauteur. Son bassin se creuse tout seul.
+
 **Le monde est dans un carton.** Le jeu se passe maintenant dans un grand carton ouvert, posé sur une table, dans un sous-sol.
 
 - **Les bords** : quatre parois de carton avec du scotch, des plis, « FRAGILE » et « NE PAS SECOUER ». Dans la plaine, on va jusqu'à les toucher.

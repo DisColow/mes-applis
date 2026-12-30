@@ -301,14 +301,14 @@ static func _ajout(x: Variant) -> Dictionary:
 			a.pignon = bool(x.pignon) if x.get("pignon") is bool else m.pignon
 			a.camp = clampi(int(x.camp), 0, 1) if _nombre(x.get("camp")) else m.camp
 		"eau":
-			for k: String in (["rx", "rz"] if quoi == "lac" else ["l"]) + ["prof", "monte"]:
-				a[k] = clampf(x[k] if _nombre(x.get(k)) else {"rx": 12.0, "rz": 9.0, "l": 12.0, "prof": 3.5, "monte": 0.0}[k], Eau.COTES[k][0], Eau.COTES[k][1])
+			for k: String in {"lac": ["rx", "rz", "prof", "monte"], "riviere": ["l", "prof", "monte"], "cascade": ["l", "h", "monte"]}.get(quoi, []):
+				a[k] = clampf(x[k] if _nombre(x.get(k)) else {"rx": 12.0, "rz": 9.0, "l": 12.0, "prof": 3.5, "h": 12.0, "monte": 0.0}[k], Eau.COTES[k][0], Eau.COTES[k][1])
 			if quoi == "riviere":
 				var pts: Variant = x.get("pts")
 				if not pts is Array or pts.size() < 4 or pts.size() > Eau.MAX_POINTS * 2 or pts.size() % 2 or not pts.all(_nombre):
 					return {}
 				a.pts = pts.map(func(v: Variant) -> float: return snappedf(clampf(v, -500.0, 500.0), 0.1))
-			elif quoi != "lac":
+			elif not quoi in ["lac", "cascade"]:
 				return {}
 		"metier":
 			pass  # Vérifié au moment de le poser : le catalogue peut avoir grandi depuis.

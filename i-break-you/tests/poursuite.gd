@@ -86,6 +86,40 @@ func duel() -> void:
 	t().heros.bouton_frappe = false
 
 
+func doigt(p: Vector2, appuie: bool, index := 0) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = p
+	e.pressed = appuie
+	ui()._input(e)
+	await essai.images(10)
+
+
+## Les vrais boutons, au doigt, y compris pendant que ses dents couvrent l'écran.
+func doigts() -> void:
+	var h := t().heros
+	h.entree = Vector2.ZERO
+	await doigt(ui()._pos_vire(1), true)
+	essai.verifie(t().etape == TerrainPoursuite.E.FUITE and h.entree.x > 0.5, "la flèche de droite tourne à droite")
+	await doigt(ui()._pos_pouce(), true, 1)
+	await doigt(ui().poursuite._pos_turbo(), true, 2)
+	essai.verifie(h.planche.veut_bondir and h.planche.veut_turbo, "SAUT et TURBO répondent ensemble")
+	t()._se_fait_croquer()
+	for k in 3:
+		await doigt(Vector2.ZERO, false, k)
+	await essai.images(90)
+	essai.verifie(t().etape == TerrainPoursuite.E.FUITE and h.entree.x == 0.0 and not h.planche.veut_turbo and not h.planche.veut_bondir, "lever les doigts pendant qu'il est croqué ne coince rien")
+	await doigt(ui()._pos_pause(), true)
+	essai.verifie(get_tree().paused and ui()._popup != null, "la pause s'ouvre")
+	var avant := t()
+	ui().poursuite.part(true)
+	for k in 900:
+		await essai.images(1)
+		if t() != avant and t().chrono > 0.5:
+			break
+	essai.verifie(t().croques == 0 and t().etape == TerrainPoursuite.E.FUITE, "« Recommencer » relance la course, sans le film")
+
+
 func joue() -> void:
 	journal = "journal" in OS.get_cmdline_user_args()
 	Jeu.records.clear()
@@ -126,6 +160,8 @@ func joue() -> void:
 	m.heros.velocity = Vector3.ZERO
 	await suis(func() -> bool: return m.croques == 2, 4.0)
 	essai.verifie(m.croques == 2 and m.troncon == 5, "tomber dans le ravin compte aussi")
+	await essai.images(100)
+	await doigts()
 	essai.principal._sort_du_defi()
 	await essai.images(200)
 	essai.verifie(not essai.monde() is TerrainPoursuite and ui()._menu.visible, "retour au menu")

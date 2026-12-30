@@ -133,7 +133,7 @@ func _ready() -> void:
 		"captures-editeur": await _editeur().captures()
 		"defis", "defis-mesure", "captures-defis": await _defis()
 		"poursuite", "poursuite-mesure", "captures-poursuite": await _poursuite()
-		"eau", "captures-eau", "vue-eau": await _eau()
+		"eau", "captures-eau", "vue-eau", "cascades", "places-cascades", "captures-cascades": await _eau()
 		"barrages": await barrages()
 		"captures-barrages": await captures_barrages()
 		"logique": await logique()

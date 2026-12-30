@@ -96,7 +96,7 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 
 - **Choisir** : cliquer pour prendre, tirer pour déplacer, R pour tourner, Ctrl+D pour copier, Suppr pour enlever. Tirer dans le vide prend plusieurs choses.
 - **Bâtiments, Objets, Ennemis** : choisir une vignette, puis cliquer sur la carte. Un cadre rouge dit que la place est prise.
-- **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
+- **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé ; « Cascade », puis cliquer, et R pour la tourner. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
   règlent à droite, pour celle du jeu aussi. Le lit se creuse tout seul : le pinceau de relief n'y change rien.
 - **Relief, Peindre, Forêt** : des pinceaux. Ctrl + molette change leur taille.
 - **Essayer ici (F5)** : une vraie partie sur cette carte, là où l'on regarde. F5 encore pour revenir.
@@ -796,6 +796,20 @@ Une rivière traverse la Grande Plaine, de sa source au grand lac. Le hameau a s
 - Le coffre d'un lac s'ouvre en plongeant jusqu'à lui : 30 pièces, une seule fois.
 - Les automates de NORMA contournent l'eau. S'ils y tombent, ils grillent.
 
+**Les cascades** : trois falaises dans la Grande Plaine, à la source de la rivière, au bord du grand lac et près des Quenottes. Derrière chaque rideau d'eau, une grotte.
+
+| La cascade du grand lac | Derrière le rideau |
+|---|---|
+| ![Cascade](docs/cascade-bassin.png) | ![Grotte](docs/cascade-grotte.png) |
+| **Le trésor** | **Dans l'éditeur** |
+| ![Trésor](docs/cascade-tresor.png) | ![Cascade dans l'éditeur](docs/editeur-cascade.png) |
+
+- On y entre à la nage, à travers la chute, ou à pied par la corniche qui longe la falaise. De l'intérieur, le rideau devient transparent.
+- Le coffre donne 60 pièces, plus un point de muscle pour les trois du jeu. Tant qu'il est plein, une lueur dorée se voit à travers l'eau.
+- Dans l'éditeur, une cascade posée dans un lac y tombe directement ; ailleurs, elle creuse son propre bassin, d'où une rivière peut partir.
+
+Dans le code : `scripts/cascade.gd` et `ombrages/rideau.gdshader`. Essais : `cascades`, `captures-cascades`, `places-cascades` (cherche où en poser une).
+
 Dans le code : `scripts/eau.gd` (`PLACES` : celles de la grande carte ; lits, niveaux, surface, poissons, coffres), `scripts/nage.gd`, `ombrages/eau.gdshader`.
 La surface suit la grille du sol, donc un cratère au bord d'un lac se remplit. Essais : `eau`, `captures-eau`, `vue-eau`, `captures-editeur-eau`.
 
@@ -997,6 +1011,31 @@ Les cartes s'ouvrent dans l'éditeur, par le sélecteur. F5 lance le défi avec 
 Dans le code : `scripts/defis.gd` (la liste, les règles, les médailles : c'est ici qu'on règle), `terrain_defi.gd` (le déroulement), `sol_defi.gd`, `defis_vue.gd` (l'écran),
 `guichet.gd` (le stand) et `chargement.gd` (l'écran de chargement, réutilisable). Pour un défi de plus : une ligne à la fin de `Defis.LISTE` et sa carte dans `cartes/defis/`.
 Essais : `defis`, `defis-editeur`, `defis-mesure ID` (un robot joue de plein de façons, pour régler les médailles), `captures-defis`.
+
+### La course-poursuite
+
+Bouton **Course-poursuite** du menu. L'**Hippopotanorme**, un broyeur de NORMA haut comme un immeuble, avale la masse d'Ibrek et se lance derrière lui. Il reste la planche, et deux kilomètres et demi de route. Une course dure un peu moins de deux minutes.
+
+| Elle arrive | Le village, vu de face |
+|---|---|
+| ![L'Hippopotanorme](docs/poursuite-presentation.png) | ![Le village](docs/poursuite-village.png) |
+| **La forêt et ses écrous géants** | **La zone grise** |
+| ![La forêt](docs/poursuite-foret.png) | ![La zone grise](docs/poursuite-zone-grise.png) |
+| **Le canyon** | **Croqué !** |
+| ![Le canyon](docs/poursuite-canyon.png) | ![Croqué](docs/poursuite-croque.png) |
+| **Elle saute aussi** | **Le duel** |
+| ![Le saut](docs/poursuite-saut.png) | ![Le duel](docs/poursuite-duel.png) |
+
+- **Les commandes** : la planche accélère toute seule. Deux flèches, **SAUT**, **TURBO**. Sans doigt sur les flèches, elle suit doucement la route.
+- **Les pièces** montrent le bon chemin et rechargent le turbo. Les chevrons jaunes le remplissent d'un coup.
+- **Six tronçons** : la campagne, le village, la forêt, la zone grise, le canyon, le grand saut. Au village et dans la zone grise, la caméra se retourne et montre la bête qui broie tout ; des panneaux « ! » en bas disent d'où viennent les obstacles.
+- **Ce qui freine** : voitures, bennes, troncs couchés (à sauter), et les écrous géants qu'elle crache (un disque rouge dit où ils tombent). Clôtures, caisses et bottes de paille volent en éclats sans gêner.
+- **Croqué**, on repart au début du tronçon, décor remis à neuf.
+- **À la fin**, elle rate son saut et reste accrochée au bord du ravin : trois coups, dont le premier lui fait recracher la masse.
+- **Médailles** : or sans se faire croquer, argent jusqu'à deux fois, bronze à l'arrivée. Le meilleur temps et le plus de pièces sont gardés. Le niveau 12 est prêté, et la partie en cours n'est pas touchée.
+
+Dans le code : `scripts/poursuite.gd` (le parcours, l'allure de la bête par tronçon, les médailles : c'est ici qu'on règle), `terrain_poursuite.gd` (le déroulement), `hippopotanorme.gd` (la bête), `camera_poursuite.gd`, `poursuite_vue.gd` (l'écran).
+Essais : `poursuite`, `poursuite-mesure ADRESSE`, `captures-poursuite`.
 
 ### Les maisons habitées
 
@@ -1296,6 +1335,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - Chutt n'a été joué que par un robot : durée et difficulté pour un humain sont à régler.
 - Morneville n'a été essayée que par des robots, et la chute d'un étage entier n'a pas été mesurée sur un vrai téléphone.
 - Les défis de destruction n'ont été joués que par des robots : les médailles sont à régler avec de vrais doigts, et la fluidité de « Table rase » à mesurer sur un vrai téléphone.
+- La course-poursuite n'a été courue que par un robot : sa difficulté est à régler avec de vrais pouces, et sa fluidité à mesurer sur un vrai téléphone.
 - L'eau n'a été essayée que par des robots, et sa fluidité n'a pas encore été mesurée sur un vrai téléphone.
 - Les ennemis ne contournent pas les bâtiments.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
@@ -1335,6 +1375,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
+| `cascade.gd` | une falaise, son rideau d'eau, sa grotte et son coffre |
 | `eau.gd`, `nage.gd` | les rivières et les lacs : lits, surface, poissons, coffres ; nager et plonger |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |
@@ -1363,6 +1404,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
 | `balayage.gd` | trait de vitesse du coup horizontal |
 | `defis.gd`, `terrain_defi.gd`, `sol_defi.gd`, `defis_vue.gd`, `guichet.gd` | les défis de destruction : liste et médailles, déroulement, terrain, écran, stand |
+| `poursuite.gd`, `terrain_poursuite.gd`, `hippopotanorme.gd`, `camera_poursuite.gd`, `poursuite_vue.gd` | la course-poursuite : parcours et médailles, déroulement, la bête, caméra, écran |
 | `chargement.gd` | l'écran entre deux cartes |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
 
@@ -1373,6 +1415,9 @@ godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le
 godot --headless --path . --fixed-fps 60 -- mission        # un robot joue la première mission, trois fois
 godot --path . --fixed-fps 60 -- captures-films boss 20            # des images d'une cinématique (arrivee, vagues ou boss) dans /tmp/film
 godot --headless --path . --fixed-fps 60 -- defis          # les six défis : règles, fins, médailles, aller-retour
+godot --headless --path . --fixed-fps 60 -- poursuite      # un robot court devant l'Hippopotanorme, du film au bilan
+godot --headless --path . --fixed-fps 60 -- poursuite-mesure 0.5          # combien de fois un pouce maladroit se fait croquer
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-poursuite un       # ses images : film, un, deux, trois ou quatre
 godot --headless --path . --fixed-fps 60 -- defis-editeur  # leurs cartes dans l'éditeur
 godot --headless --path . --fixed-fps 60 -- defis-mesure table-rase       # des scores de robot, pour régler les médailles
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-defis     # leurs images (ou : captures-defis menu, captures-defis voisins)

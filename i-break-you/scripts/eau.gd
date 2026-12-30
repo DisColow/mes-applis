@@ -9,10 +9,11 @@ const SABLE := Color(0.98, 0.86, 0.6, 0.0)
 const VASE := Color(0.42, 0.62, 0.62, 0.0)
 const RAVIN := -2.7  ## Niveau de la rivière sous le pont de la plaine : son lit est creusé dans Sol.ravin().
 const TRESOR := 30  ## Pièces au fond d'un lac.
+const TRESOR_CASCADE := 60  ## Et derrière une cascade.
 const RONDS := 44
 const PAS := 2.5  ## Entre deux points d'une rivière.
 const MAX_POINTS := 60
-const COTES := {"rx": [4.0, 60.0], "rz": [4.0, 60.0], "l": [5.0, 40.0], "prof": [1.0, 8.0], "monte": [-4.0, 4.0]}
+const COTES := {"rx": [4.0, 60.0], "rz": [4.0, 60.0], "l": [5.0, 40.0], "prof": [1.0, 8.0], "h": [8.0, 24.0], "monte": [-4.0, 4.0]}
 ## Celles de la grande carte. Leur clé vient de leur place d'origine, comme pour tout le reste (voir Carte).
 const PLACES := [
 	{"quoi": "lac", "x": -43.0, "z": 5.0, "rx": 11.0, "rz": 7.5, "prof": 3.2},
@@ -20,6 +21,9 @@ const PLACES := [
 	{"quoi": "lac", "x": 277.0, "z": -270.0, "rx": 11.0, "rz": 10.0, "prof": 4.0},
 	{"quoi": "riviere", "x": 277.0, "z": -268.0, "l": 14.0, "prof": 3.6,
 		"pts": [0, 0, -14, 28, -18, 56, 0, 82, 2, 112, -9, 146, 6, 178, 28, 206, 24, 236]},
+	{"quoi": "cascade", "x": 276.0, "z": -272.5, "rot": 0.0, "l": 8.0, "h": 13.0, "muscle": 1},
+	{"quoi": "cascade", "x": 331.0, "z": -24.0, "rot": -1.571, "l": 11.0, "h": 17.0, "muscle": 1},
+	{"quoi": "cascade", "x": 230.0, "z": -216.0, "rot": 0.35, "l": 7.0, "h": 12.0, "muscle": 1},
 ]
 
 var monde: Monde
@@ -29,6 +33,7 @@ var _noeuds := {}  ## [grille, morceau] -> MeshInstance3D
 var _a_refaire: Array[Array] = []
 var _decor: Array[Node3D] = []
 var coffres: Array[Dictionary] = []  ## Un au fond de chaque lac : {cle, noeud, couvercle, bulles, ouvert}
+var cascades: Array[Cascade] = []
 var _ronds: Array[Dictionary] = []  ## Ceux qui s'élargissent à la surface : {p, r, t, duree}
 var _mm_ronds := MultiMesh.new()
 var _gerbes: Array[CPUParticles3D] = []
@@ -56,7 +61,7 @@ func prend(plan: Carte, avec_places: bool) -> void:
 		for p: Dictionary in PLACES:
 			var c := p.duplicate(true)
 			c.cle = cle(p)
-			c.rot = 0.0
+			c.rot = float(p.get("rot", 0.0))
 			c.monte = 0.0
 			if plan.enleve.has(c.cle):
 				continue
@@ -70,7 +75,13 @@ func prend(plan: Carte, avec_places: bool) -> void:
 		if a.genre == "eau":
 			corps.append(a.duplicate(true))
 	# Les lacs d'abord : une rivière s'accorde au niveau de ceux où elle naît et où elle finit.
-	corps = corps.filter(func(c: Dictionary) -> bool: return c.quoi == "lac") + corps.filter(func(c: Dictionary) -> bool: return c.quoi != "lac")
+	# Un bassin sous chaque cascade ; dans un lac, elle y tombe directement.
+	var chutes := corps.filter(func(c: Dictionary) -> bool: return c.quoi == "cascade")
+	var bassins: Array[Dictionary] = []
+	for c: Dictionary in chutes:
+		c.bassin = Cascade.bassin(c)
+		bassins.append(c.bassin)
+	corps = corps.filter(func(c: Dictionary) -> bool: return c.quoi == "lac") + bassins + corps.filter(func(c: Dictionary) -> bool: return c.quoi == "riviere") + chutes
 
 
 func vide() -> bool:
@@ -112,6 +123,8 @@ static func rive(c: Dictionary, n: int, plus := 0.0) -> PackedVector2Array:
 
 ## Ce point est-il entre ses rives ?
 static func dedans(c: Dictionary, p: Vector2) -> bool:
+	if c.quoi == "cascade":
+		return Cascade.dans_la_roche(c, p) or du_bord(Cascade.bassin(c), p) < 0.0
 	if c.quoi == "lac":
 		return du_bord(c, p) < 0.0
 	var pts := trace(c)
@@ -123,6 +136,15 @@ static func dedans(c: Dictionary, p: Vector2) -> bool:
 
 ## Ses rives, en lignes à dessiner : une boucle pour un lac, deux bords pour une rivière.
 static func contour(c: Dictionary) -> Array[PackedVector2Array]:
+	if c.quoi == "cascade":
+		var w := Cascade.demi_falaise(c.l)
+		var q := PackedVector2Array()
+		for p: Vector2 in [Vector2(-w, 0), Vector2(w, 0), Vector2(w, -Cascade.PROF), Vector2(-w, -Cascade.PROF), Vector2(-w, 0)]:
+			for k in 4 if q.size() else 1:  # En petits bouts : le trait suit le relief.
+				q.append((q[-1] if q.size() else p).lerp(p, 1.0 / (4 - k) if q.size() else 0.0))
+		for k in q.size():
+			q[k] = Vector2(c.x, c.z) + q[k].rotated(-float(c.get("rot", 0.0)))
+		return [q, contour(Cascade.bassin(c))[0]]
 	if c.quoi == "lac":
 		var r := rive(c, 48)
 		r.append(r[0])
@@ -139,6 +161,8 @@ static func contour(c: Dictionary) -> Array[PackedVector2Array]:
 
 ## Une forme bleue à plat, pour l'éditeur : ce qu'on tient avant de le poser.
 static func maquette(c: Dictionary) -> Node3D:
+	if c.quoi == "cascade":
+		return Cascade.new(c.l, c.h)
 	var ici: Dictionary = c.merged({"x": 0.0, "z": 0.0, "rot": 0.0}, true)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -181,6 +205,12 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 		if c.quoi == "lac":
 			if not a_moi.call(Vector2(c.x, c.z)):
 				continue
+			if c.get("bassin") == true:
+				var dans := lacs.filter(func(l: Dictionary) -> bool: return du_bord(l, Vector2(c.x, c.z)) < 0.0)
+				if dans.size():
+					c.niveau = dans[0].niveau
+					c.noye = true
+					continue
 			var tour := []
 			for p in rive(c, 24, 2.0):
 				tour.append(lit.call(p))
@@ -192,6 +222,8 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 				var s := du_bord(c, p)
 				if s < berge and (not bord.has(k) or s < bord[k][0]):
 					bord[k] = [s, c.niveau, c.prof, minf(c.rx, c.rz) * 0.55, Vector2.ZERO])
+			continue
+		if c.quoi == "cascade":
 			continue
 		var pts := trace(c)
 		if pts.size() < 2 or not Array(pts).any(a_moi):
@@ -232,6 +264,9 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 			g.niv[k] = b[1]
 			if b[4] != Vector2.ZERO:
 				g.flux[k] = b[4]
+	for c in corps:
+		if c.quoi == "cascade" and c.bassin.has("niveau"):
+			_assoit(c, g, h)
 	if quoi == "sol" and monde.barrages and monde.zone == "monde":
 		_autour(g, Vector2(58, Plaine.PASSAGE), 40.0, func(k: int, p: Vector2) -> void:
 			if absf(p.x - 58.0) < 8.0 and absf(p.y - Plaine.PASSAGE) < 30.0:
@@ -239,6 +274,20 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 				g.flux[k] = Vector2(0, 1))
 	_grilles[quoi] = g
 	return h
+
+
+## Le sol sous une cascade : jamais plus haut que le plancher de sa grotte, jamais sous l'eau.
+func _assoit(c: Dictionary, g: Dictionary, h: PackedFloat32Array) -> void:
+	c.niveau = c.bassin.niveau
+	var a := Cascade.demi_grotte(c.l) + float(g.pas) * 1.45
+	_autour(g, Vector2(c.x, c.z), 30.0, func(k: int, p: Vector2) -> void:
+		var q := Cascade.ici(c, p)
+		if monde.fige_ici(p.x, p.y) or absf(q.x) > a or q.y > Cascade.RIDEAU + float(g.pas) * 1.45 or q.y < -Cascade.GROTTE - float(g.pas) * 1.45:
+			return
+		if q.y < 0.4:
+			h[k] = c.niveau + 0.12 if g.niv[k] != SEC else minf(h[k], c.niveau + 0.12)  # Au sec, on ne remonte pas la route voisine.
+		elif h[k] > c.niveau:
+			h[k] = minf(h[k], c.niveau + 0.4))
 
 
 ## Le niveau de l'eau tout le long : il ne remonte jamais, et rejoint celui des lacs aux deux bouts.
@@ -301,6 +350,9 @@ func surface(x: float, z: float) -> float:
 
 ## Les pieds dans l'eau, ou juste au bord : rien n'y pousse.
 func mouille(x: float, z: float, marge := 1.5) -> bool:
+	for c in corps:
+		if c.quoi == "cascade" and Cascade.dans_la_roche(c, Vector2(x, z), marge):
+			return true
 	for d: Vector2 in [Vector2.ZERO, Vector2(marge, 0), Vector2(-marge, 0), Vector2(0, marge), Vector2(0, -marge)]:
 		if surface(x + d.x, z + d.y) != SEC:
 			return true
@@ -357,6 +409,17 @@ func construit() -> void:
 		for b in ceili(float(g.nx - 1) / g.bloc) * ceili(float(g.nz - 1) / g.bloc):
 			_refait_bloc(quoi, b)
 	_decore()
+	for c in cascades:
+		c.queue_free()
+	cascades = []
+	for c in corps:
+		if c.quoi == "cascade" and c.has("niveau"):
+			var n := Cascade.new(c.l, c.h, int(absf(c.x) * 7.0 + absf(c.z)) + 1)
+			n.monde = monde
+			n.transform = Transform3D(Basis(Vector3.UP, float(c.rot)), Vector3(c.x, c.niveau, c.z))
+			add_child(n)
+			cascades.append(n)
+			n.fiche = c
 	_pose_coffres()
 
 
@@ -450,6 +513,8 @@ func _decore() -> void:
 	var feuilles: Array[Transform3D] = []
 	var poissons: Array[Transform3D] = []
 	for c in corps:
+		if c.quoi == "cascade" or c.get("noye", false):
+			continue
 		if c.quoi == "lac":
 			var n := int((float(c.rx) + float(c.rz)) * 1.6)
 			for p in rive(c, n, 0.0):
@@ -519,9 +584,13 @@ func _plante(p: Vector2, combien: int, ecart: float, rng: RandomNumberGenerator,
 		var y := monde.hauteur(q.x, q.y)
 		var eau_ := surface(q.x, q.y)
 		var d := profondeur(q.x, q.y)
-		if d > 0.9 or (eau_ == SEC and monde.hauteur(q.x, q.y) > _pres(q) + 0.7):
+		if d > 0.9 or _sous_roche(q) or (eau_ == SEC and monde.hauteur(q.x, q.y) > _pres(q) + 0.7):
 			continue
 		l.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.12, 0.12)) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.75, 1.25)), Vector3(q.x, y - 0.1, q.y)))
+
+
+func _sous_roche(p: Vector2) -> bool:
+	return corps.any(func(c: Dictionary) -> bool: return c.quoi == "cascade" and Cascade.dans_la_roche(c, p, 0.5))
 
 
 func _pres(p: Vector2) -> float:
@@ -677,10 +746,11 @@ func _process(dt: float) -> void:
 func _pose_coffres() -> void:
 	var ouverts := coffres.filter(func(c: Dictionary) -> bool: return c.ouvert).map(func(c: Dictionary) -> String: return c.cle)
 	for c in coffres:
-		c.noeud.queue_free()
+		if not c.has("cascade"):  # Celui d'une cascade part avec elle.
+			c.noeud.queue_free()
 	coffres = []
 	for c in corps:
-		if c.quoi != "lac" or profondeur(c.x, c.z) < 1.5:
+		if c.quoi != "lac" or c.has("bassin") or profondeur(c.x, c.z) < 1.5:
 			continue
 		var n := Node3D.new()
 		n.position = Vector3(c.x, monde.hauteur(c.x, c.z) - 0.08, c.z)
@@ -695,6 +765,8 @@ func _pose_coffres() -> void:
 		n.add_child(b)
 		add_child(n)
 		coffres.append({"cle": cle(c), "noeud": n, "couvercle": dessus_, "bulles": b, "ouvert": false})
+	for k in cascades:
+		coffres.append({"cle": cle(k.fiche), "noeud": k.coffre, "couvercle": k.couvercle, "bulles": k.eclats, "ouvert": false, "cascade": k, "muscle": int(k.fiche.get("muscle", 0))})
 	charge(ouverts)
 
 
@@ -717,7 +789,7 @@ static func _boite_coffre(couvercle: bool) -> Formes:
 
 
 ## Un filet de bulles, du coffre à la surface : de la rive, on devine qu'il y a quelque chose.
-func _colonne(haut: float) -> CPUParticles3D:
+static func _colonne(haut: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var b := SphereMesh.new()
 	b.radius = 0.09
@@ -751,18 +823,27 @@ func _suit_coffres() -> void:
 		return
 	var h := monde.heros
 	for c in coffres:
-		if not c.ouvert and h.nage.plonge and h.position.distance_to(c.noeud.position) < 2.6:
-			c.ouvert = true
-			_souleve(c, true)
-			monde.butin.lache(Butin.Q.PIECE, c.noeud.position + Vector3.UP * 0.6, TRESOR)
-			monde.destruction.texte(c.noeud.position + Vector3.UP * 2.6, ["TRÉSOR !", "LE BUTIN DES CARPES !", "JACKPOT MOUILLÉ !"].pick_random(), Color(1.0, 0.85, 0.3), 1.5)
-			Jeu.son("niveau", -4.0, 1.2)
-			Jeu.vibre(80)
-			monde.sauvegarde.demande()
+		var sec: bool = c.has("cascade")
+		if c.ouvert or not (sec or h.nage.plonge) or h.position.distance_to(c.noeud.global_position) > (3.2 if sec else 2.6):
+			continue
+		c.ouvert = true
+		_souleve(c, true)
+		var ou: Vector3 = c.noeud.global_position
+		monde.butin.lache(Butin.Q.PIECE, ou + Vector3.UP * 0.6, TRESOR_CASCADE if sec else TRESOR)
+		if c.get("muscle", 0) > 0:
+			h.carrure.points += int(c.muscle)
+			monde.defi_annonce.emit("TRÉSOR CACHÉ !", "+%d pièces, et %d point de muscle" % [TRESOR_CASCADE, c.muscle])
+		else:
+			monde.destruction.texte(ou + Vector3.UP * 2.6, (["DERRIÈRE LA CASCADE !", "BIEN CACHÉ !", "LE MAGOT !"] if sec else ["TRÉSOR !", "LE BUTIN DES CARPES !", "JACKPOT MOUILLÉ !"]).pick_random(), Color(1.0, 0.85, 0.3), 1.5)
+		Jeu.son("niveau", -4.0, 1.2)
+		Jeu.vibre(80)
+		monde.sauvegarde.demande()
 
 
 func _souleve(c: Dictionary, anime: bool) -> void:
 	c.bulles.emitting = false
+	if c.has("cascade"):
+		c.cascade.eteint()
 	if anime:
 		c.noeud.create_tween().tween_property(c.couvercle, "rotation:x", 1.9, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:

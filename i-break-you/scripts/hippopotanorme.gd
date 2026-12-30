@@ -11,7 +11,7 @@ const SOMBRE := Color(0.24, 0.23, 0.38)
 const NOIR := Color(0.13, 0.11, 0.2)
 const ROUGE := Color(0.9, 0.2, 0.2)
 const JAUNE := Color(1.0, 0.8, 0.2)
-const OEIL := Vector3(3.7, 6.7, -5.6)  ## L'œil droit ; l'autre est en face.
+const OEIL := Vector3(3.7, 7.6, -5.9)  ## L'œil droit ; l'autre est en face.
 const IVOIRE := Color(1.0, 0.95, 0.82)
 
 var bouche := 0.5  ## 0 fermée, 1 grande ouverte.
@@ -98,7 +98,7 @@ func _dessine_tete() -> void:
 		f.boule(Vector3(3.6, 2.9, 3.2), Vector3(4.6 * s, 0.7, -8.8), CLAIR, 9, 5)  # Les bajoues.
 		f.cylindre(1.25, 1.0, 1.6, Vector3(3.3 * s, 4.7, -9.4), CLAIR, Vector3(-0.25, 0, 0), 9)  # Les naseaux.
 		f.cylindre(0.72, 0.72, 0.3, Vector3(3.3 * s, 5.5, -9.6), NOIR, Vector3(-0.25, 0, 0), 9)
-		f.boule(Vector3(3.0, 3.4, 2.6), Vector3(3.7 * s, 6.4, -3.6), PEAU, 10, 6)  # Les yeux dépassent du crâne.
+		f.boule(Vector3(3.0, 3.4, 2.6), Vector3(3.7 * s, 7.1, -3.9), PEAU, 10, 6)  # Les yeux dépassent du crâne.
 	f.lisse(false)
 	f.boite(Vector3(13.4, 0.8, 10.6), Vector3(0, -0.5, -5.2), Color(0.62, 0.13, 0.2))  # Le palais.
 	for k in 8:
