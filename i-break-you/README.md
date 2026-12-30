@@ -980,6 +980,29 @@ Elles se posent dans l'éditeur : « Bâtiments », rubrique « À casser ». Au
 Les modèles sont dans `scripts/amusements.gd`, leurs réactions dans `scripts/surprise.gd` (avec `roulant.gd`, `vague.gd`, `billes.gd`, `feux.gd`). Pour en ajouter une :
 une fiche marquée `"surprise": true` dans `Metiers.FICHES`, une fonction qui pose ses blocs, et un cas dans `Surprise`. Essais : `attractions`, `captures-attractions`.
 
+### Les tours sur pilotis
+
+| La tour | Ses pieds | Le dernier pied vient de lâcher |
+|---|---|---|
+| ![Tour de bric et de broc](docs/tour_broc.png) La tour de bric et de broc : 12 pieds en bois, 48 m | ![Ses pieds](docs/tour_broc-pieds.png) | ![Sa chute](docs/tour_broc-chute.png) |
+| ![Tour de guet](docs/tour_guet.png) La tour de guet : 9 pieds en brique, 43 m | ![Ses pieds](docs/tour_guet-pieds.png) | ![Sa chute](docs/tour_guet-chute.png) |
+| ![Tour des archives](docs/tour_archives.png) La tour des archives : 20 pieds en béton, 51 m | ![Ses pieds](docs/tour_archives-pieds.png) | ![Sa chute](docs/tour_archives-chute.png) |
+| ![Gratte-ciel de NORMA](docs/tour_siege.png) Le gratte-ciel de NORMA : 36 pieds en acier, 74 m | ![Ses pieds](docs/tour_siege-pieds.png) | ![Sa chute](docs/tour_siege-chute.png) |
+
+Elles se posent dans l'éditeur : « Bâtiments », rubrique « Tours sur pilotis ».
+
+![Dans l'éditeur](docs/editeur-tours.png)
+
+- **La tour tient tant qu'il lui reste un pied.** Un bloc cassé emporte son pied entier. Couper la base d'un grand coup horizontal ne suffit pas : seuls les pieds touchés partent. On ne peut pas non plus la soulever.
+- Elle penche vers le côté où il manque des pieds, et c'est là qu'elle tombe : on choisit donc un peu où elle s'abat.
+- Des gardes arrivent en parachute au premier pied, puis à chaque tiers, sept au plus autour du héros. Roquettes et mitrailleurs seulement aux niveaux élevés. `Batiment.gardes = false` les éteint, pour une base qui a déjà les siens.
+- Au dernier pied : 1,3 seconde de craquements et une zone rouge au sol, puis la chute. Rester dessous blesse et projette le héros, une fois.
+- La vague de fin du monde du météore balaie tous les pieds d'un coup.
+- Une partie sauvegardée retient les pieds cassés.
+
+Les modèles sont dans `scripts/perchees.gd`, la règle des pieds dans `scripts/pilotis.gd`. Pour en ajouter une : une fiche marquée `"perchee": true` dans
+`Metiers.FICHES`, et une fonction qui commence par `_pattes`. `Batiment.nb_pieds()`, `pieds_debout()` et les signaux `pied_casse` et `cede` servent aux bases. Essais : `pilotis`, `captures-pilotis`.
+
 ### Les défis de destruction
 
 Six petites cartes à part, faites pour être recommencées. On les lance par « Défis » au menu, ou au stand « CASSE-TOUT » du hameau.
