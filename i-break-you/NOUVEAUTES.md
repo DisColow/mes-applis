@@ -1,3 +1,9 @@
+**L'intro de l'histoire est réécrite, de la décharge à la route.** On prend enfin le temps de connaître Odile, et de savoir ce qu'elle cherche.
+
+- **À la décharge** : deux cent douze jours qu'elle parle toute seule à la montre arrêtée de pépé. Puis elle trouve une chaussure, avec quelqu'un au bout, et un grelot de chat dans sa main.
+- **À l'atelier** : trois jours de réparation, des horloges muettes, et un tic-tac qui ne devrait pas être là.
+- **Le réveil et la quête d'Odile** ont de nouveaux dialogues, plus longs, avec de nouvelles réponses à choisir.
+
 **Nouvelle zone : la Vallée des cascades.** Le portail bleu à l'ouest du hameau y mène. La rivière et les lacs y sont maintenant, avec trois cascades. Le hameau et la Grande Plaine ont retrouvé leur terrain d'avant.
 
 - **Une grotte derrière chaque rideau d'eau** : on y entre en nageant à travers la chute, ou à pied par la corniche, d'un côté ou de l'autre.

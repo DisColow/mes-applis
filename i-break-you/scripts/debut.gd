@@ -55,6 +55,7 @@ var bravo := 0.0  ## Au-dessus de zéro : elle est réussie, on souffle avant la
 var mot := ""
 var films: FilmsHistoire
 var odile := Odile.new()
+var horloge := Node3D.new()  ## Les aiguilles de la grande horloge de l'atelier.
 var ouvert := false
 var _attend := true
 var _caisses: Array[Objet] = []
@@ -255,7 +256,16 @@ func _pose_atelier() -> void:
 		f.boite(Vector3(0.8, 1.1, 0.16), Vector3(-3.4, 0.6, z), bois.darkened(0.15))
 	for h: Array in [[-3.5, 3.0, 0.5, rouge], [-1.7, 2.6, 0.36, bleu], [0.1, 3.1, 0.62, jaune], [2.0, 2.7, 0.4, bleu.lightened(0.3)], [3.7, 3.1, 0.48, rouge.lightened(0.2)]]:
 		f.lisse().cylindre(h[2], h[2], 0.2, Vector3(-3.92, h[1], h[0]), h[3], Vector3(0, 0, PI / 2), 12).cylindre(h[2] * 0.8, h[2] * 0.8, 0.24, Vector3(-3.92, h[1], h[0]), Color(1.0, 0.97, 0.88), Vector3(0, 0, PI / 2), 12).lisse(false)
-		f.boite(Vector3(0.05, h[2] * 0.62, 0.07), Vector3(-3.78, h[1] + h[2] * 0.26, h[0]), Color(0.14, 0.1, 0.2)).boite(Vector3(0.05, 0.07, h[2] * 0.45), Vector3(-3.78, h[1], h[0] + h[2] * 0.2), Color(0.14, 0.1, 0.2))
+		if h[3] == jaune:  # La grande : ses aiguilles tournent pour de bon, le jour où elle repart.
+			horloge.position = Vector3(-3.78, h[1], h[0])
+			for q: Array in [[0.62, 0.07], [0.42, 0.1]]:
+				var pivot := Node3D.new()
+				pivot.add_child(Formes.new().boite(Vector3(0.05, h[2] * q[0], q[1]), Vector3(0, h[2] * q[0] * 0.42, 0), Color(0.14, 0.1, 0.2)).noeud())
+				pivot.rotation.x = -TAU * (0.2 if horloge.get_child_count() == 0 else 0.6)  # Sept heures douze.
+				horloge.add_child(pivot)
+			continue
+		for q: Array in [[0.62, 0.07, h[0] * 1.7], [0.42, 0.1, h[0] * 2.9 + 1.0]]:  # Arrêtées une par une, chacune à son heure.
+			f.boite(Vector3(0.05, h[2] * q[0], q[1]), Vector3(-3.78, h[1] + cos(q[2]) * h[2] * q[0] * 0.42, h[0] + sin(q[2]) * h[2] * q[0] * 0.42), Color(0.14, 0.1, 0.2), Vector3(q[2], 0, 0))
 	for k in 5:  # Des bricoles.
 		f.boite(Vector3(0.3, 0.24 + 0.1 * (k % 3), 0.34), Vector3(-3.4, 1.36, -2.8 + k * 1.35), Color.from_hsv(k * 0.21, 0.6, 0.95))
 	# La table, au milieu : c'est là qu'il sera réparé.
@@ -267,6 +277,7 @@ func _pose_atelier() -> void:
 	f.cylindre(0.55, 0.16, 0.36, Vector3(-0.2, 2.95, 0), jaune, Vector3.ZERO, 12)
 	f.boule(Vector3(0.18, 0.18, 0.18), Vector3(-0.2, 2.76, 0), Color(1.0, 0.98, 0.82), 8, 5)
 	n.add_child(f.noeud())
+	n.add_child(horloge)
 	var l := Label3D.new()
 	l.text = "ATELIER"
 	l.font = load("res://polices/Bangers.ttf")
@@ -288,6 +299,18 @@ func _pose_atelier() -> void:
 	c.position.y = 2.5
 	corps.add_child(c)
 	n.add_child(corps)
+
+
+## L'horloge de pépé se remet en marche en même temps qu'Ibrek. Personne ne sait pourquoi.
+func horloge_repart() -> void:
+	if horloge.has_meta("marche"):
+		return
+	horloge.set_meta("marche", true)
+	for k in 2:
+		var p: Node3D = horloge.get_child(k)
+		var tw := p.create_tween().set_loops()
+		tw.tween_property(p, "rotation:x", -TAU / (60.0 if k == 0 else 720.0), 0.12).as_relative().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(0.88)
 
 
 func _pose_portail() -> void:
@@ -644,6 +667,7 @@ func sauve() -> Dictionary:
 
 func charge(d: Dictionary) -> void:
 	super(d)
+	horloge_repart()
 	if d.debut >= E.ROUTE:
 		_ouvre_portail(true)
 	_passe(d.debut as E)

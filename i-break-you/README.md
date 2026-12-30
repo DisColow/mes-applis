@@ -160,8 +160,9 @@ bord. Essais : `carton`, `captures-carton` ; `sans-carton` ajouté après un mod
 
 ## Le mode histoire
 
-**Histoire**, au menu. Un film montre le monde d'avant, quand chaque village avait sa couleur, jusqu'au jour où NORMA arrive. Puis Odile
-trouve Ibrek à la décharge, le ramène à son atelier sur une porte et le répare.
+**Histoire**, au menu. Un film montre le monde d'avant, quand chaque village avait sa couleur, jusqu'au jour où NORMA arrive. Puis la
+décharge : Odile y parle toute seule à la montre arrêtée de pépé depuis deux cent douze jours, quand elle trouve Ibrek, un grelot de chat dans la main.
+Elle le ramène à l'atelier sur une porte et passe trois jours à le réparer. À son réveil, il a oublié d'où il vient.
 
 Vient l'**entraînement**, dans la cour : marcher, regarder, sauter, casser, coup chargé, faucher, attaque piquée, roulade, sprint. Une carte dit quoi
 faire et un doigt montre le bouton. La leçon suivante arrive quand le geste est réussi, et **Passer** va droit à la suite.
@@ -177,8 +178,12 @@ La partie se garde dans sa propre case, « Histoire ».
 | ![Dirigeables](docs/histoire-jour.png) | ![Gris](docs/histoire-gris.png) |
 | **La décharge** | **Odile trouve Ibrek** |
 | ![Décharge](docs/histoire-decharge.png) | ![Trouvé](docs/histoire-trouve.png) |
+| **La montre de pépé** | **Le grelot** |
+| ![Montre](docs/histoire-montre.png) | ![Grelot](docs/histoire-grelot.png) |
 | **L'atelier** | **Un tour de clé** |
 | ![Atelier](docs/histoire-atelier.png) | ![Clé](docs/histoire-cle.png) |
+| **L'horloge repart** | **Le réveil** |
+| ![Horloge](docs/histoire-horloge.png) | ![Réveil](docs/histoire-reveil.png) |
 | **Première leçon** | **Faucher** |
 | ![Marcher](docs/histoire-marcher.png) | ![Faucher](docs/histoire-faucher.png) |
 | **Esquiver les coussins** | **La quête d'Odile** |
