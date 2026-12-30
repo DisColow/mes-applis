@@ -1,3 +1,12 @@
+**Des rivières et des lacs.** Une rivière traverse la Grande Plaine et se jette dans un grand lac. Il y a aussi une mare au hameau, et de l'eau sous le pont de la plaine.
+
+- **La planche lévite dessus** sans ralentir, avec une gerbe d'eau et un sillage. On peut en descendre au milieu du lac.
+- **Ibrek nage** dès qu'il n'a plus pied. **PLONGER** l'emmène sous l'eau, **AU FOND** le fait descendre, **REMONTER** le ramène, et **SORTIR** le fait bondir hors de l'eau.
+- **Il ne se noie jamais** : un automate ne respire pas. Sous l'eau, les tirs de NORMA ne l'atteignent pas.
+- **Un coffre au trésor** attend au fond de chaque lac.
+- **Les ennemis évitent l'eau** : s'ils y tombent, ils grillent.
+- **Dans l'éditeur, l'outil « Eau »** : clique pour poser un lac, dessine une rivière à la souris. Le lit se creuse tout seul. Taille, profondeur et niveau se règlent, même pour l'eau du jeu.
+
 **CASSE-TOUT : six défis de destruction.** Chacun a sa carte à part, avec son écran de chargement. On y va par le bouton « Défis » du menu, ou par le stand « CASSE-TOUT » du hameau.
 
 - **Un seul coup** : un coup, et tout le reste doit tomber tout seul. **Table rase** : une minute pour faire monter la facture.

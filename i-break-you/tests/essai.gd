@@ -117,8 +117,10 @@ func _ready() -> void:
 		"captures-defis-editeur": await _editeur().captures_defis()
 		"captures-mondes": await _editeur().captures_zones()
 		"planche-bazar": await _editeur().planche()
+		"captures-editeur-eau": await _editeur().captures_eaux()
 		"captures-editeur": await _editeur().captures()
 		"defis", "defis-mesure", "captures-defis": await _defis()
+		"eau", "captures-eau", "vue-eau": await _eau()
 		"barrages": await barrages()
 		"captures-barrages": await captures_barrages()
 		"logique": await logique()
@@ -253,6 +255,13 @@ func _editeur() -> Node:
 	e.essai = self
 	add_child(e)
 	return e
+
+
+func _eau() -> void:
+	var e: Node = load("res://tests/eau.gd").new()
+	e.essai = self
+	add_child(e)
+	await e.joue()
 
 
 func _defis() -> void:

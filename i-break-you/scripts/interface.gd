@@ -1176,6 +1176,24 @@ func arbre() -> void:
 	_popup_competences(false)
 
 
+## Sous l'eau : un voile bleu, plus sombre vers le bas, et des rais de lumière qui se balancent.
+func _dessine_sous_l_eau() -> void:
+	var a := monde.camera.sous_l_eau
+	if a < 0.01:
+		return
+	var t := _hud.size
+	var temps := Time.get_ticks_msec() * 0.001
+	var haut := Color(0.25, 0.8, 1.0, 0.12 * a)
+	var bas := Color(0.02, 0.2, 0.5, 0.42 * a)
+	_hud.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(t.x, 0), t, Vector2(0, t.y)]), PackedColorArray([haut, haut, bas, bas]))
+	for k in 5:
+		var x := t.x * (0.08 + 0.21 * k) + 40.0 * sin(temps * 0.5 + k * 1.9)
+		var l := 26.0 + 20.0 * sin(temps * 0.8 + k * 2.3)
+		var clair := Color(0.85, 1.0, 1.0, (0.1 + 0.05 * sin(temps * 1.1 + k)) * a)
+		var p := t.y * (0.55 + 0.12 * sin(k * 2.7))
+		_hud.draw_polygon(PackedVector2Array([Vector2(x - l, 0), Vector2(x + l, 0), Vector2(x + l * 2.2 - 150, p), Vector2(x - l * 1.6 - 150, p)]), PackedColorArray([clair, clair, Color(clair, 0.0), Color(clair, 0.0)]))
+
+
 ## Un coup reçu rougit les bords, d'autant plus qu'il a fait mal.
 func _dessine_douleur() -> void:
 	var a := monde.heros.douleur
@@ -1935,6 +1953,7 @@ func _relache() -> void:
 		monde.heros.bouton_frappe = false
 		monde.heros.saut_tenu = false
 		monde.heros.envol.descend = false
+		monde.heros.nage.descend = false
 		monde.bombes.vise = false
 
 
@@ -1958,6 +1977,7 @@ func _input(e: InputEvent) -> void:
 			if e.index == _doigt_descend:
 				_doigt_descend = -1
 				monde.heros.envol.descend = false
+				monde.heros.nage.descend = false
 			if e.index == _doigt_vue:
 				_doigt_vue = -1
 			if e.index == _doigt_frappe:
@@ -2007,9 +2027,10 @@ func _input(e: InputEvent) -> void:
 			monde.heros.bascule_turbo()
 		elif _bascule < 0.5 and p.distance_to(_pos_roulade()) < 52:
 			_roulade = 1.0
-			if monde.heros.envol.vole:
+			if monde.heros.envol.vole or monde.heros.nage.actif:
 				_doigt_descend = e.index
-				monde.heros.envol.descend = true
+				monde.heros.envol.descend = monde.heros.envol.vole
+				monde.heros.nage.descend = monde.heros.nage.actif
 			else:
 				monde.heros.roule()
 		elif p.distance_to(_pos_saut()) < 62:
@@ -2096,6 +2117,7 @@ func _input(e: InputEvent) -> void:
 					monde.heros.bascule_turbo()
 			KEY_K, KEY_ALT:
 				monde.heros.envol.descend = e.pressed and monde.heros.envol.vole
+				monde.heros.nage.descend = e.pressed and monde.heros.nage.actif
 				if e.pressed:
 					_roulade = 1.0
 					monde.heros.roule()
@@ -2405,6 +2427,7 @@ func _dessine_sauvegarde() -> void:
 
 
 func _dessine() -> void:
+	_dessine_sous_l_eau()
 	# Médaillon du niveau, vie et progression.
 	_dessine_douleur()
 	_dessine_endurance()
@@ -2493,6 +2516,8 @@ func _dessine_commandes() -> void:
 	var dit := "SAUT"
 	if h.envol.vole:
 		dit = "MONTER"
+	elif h.nage.actif:
+		dit = "REMONTER" if h.nage.plonge else "SORTIR"
 	elif h.grimpe.accroche():
 		dit = "LÂCHER" if h.grimpe.etat == Grimpe.E.CORDE else "BONDIR"
 	elif not h.planche.active and not h.is_on_floor() and not h.fige:
@@ -2899,7 +2924,7 @@ func _dessine_roulade() -> void:
 	var dt := get_process_delta_time()
 	_roulade = maxf(0.0, _roulade - dt * 5)
 	var h := monde.heros
-	var repos := h.roulade_repos
+	var repos := h.roulade_repos if not h.nage.actif else 0.0
 	if repos > 0.0:
 		_roulade_prete = 0.0
 	else:
@@ -2916,7 +2941,9 @@ func _dessine_roulade() -> void:
 		_hud.draw_arc(c, r + 1, -PI / 2, -PI / 2 + TAU * part, 40, coul.lightened(0.2), 8, true)
 	if ouvert < 0.6:
 		return
-	if repos > 0.0:
+	if h.nage.actif:
+		_mot(c, "PLONGER" if not h.nage.plonge else "AU FOND", 20, CREME, _titre_police)
+	elif repos > 0.0:
 		_mot(c, "%.1f" % repos, 26, Color(CREME, 0.8), _titre_police)
 	else:
 		_mot(c, "ROULADE" if not h.envol.vole else "DESCENDRE", 20 if not h.envol.vole else 17, CREME, _titre_police)

@@ -72,6 +72,7 @@ var prises := Prises.new()
 var montagne := Montagne.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
+var eau := Eau.new()
 var herbes: Array[Herbes] = [Herbes.gazon(), Herbes.touffes()]
 var armee: Armee  ## Seulement dans le mode « Armée géante ».
 var nuages: Array[MeshInstance3D] = []
@@ -244,9 +245,10 @@ func _cretes(ouvertes := true) -> void:
 
 func _terrain() -> void:
 	plan = Carte.courante()
-	if not plan.vide() or Carte.edition:
-		sol.prend(plan)
-		plaine.prend(plan)
+	_eaux(true)
+	sol.prend(plan)
+	plaine.eau = eau
+	plaine.prend(plan)
 	_cretes()
 	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.95, 0.79, 0.52))
 	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.5, 0.52, 0.62))
@@ -266,6 +268,13 @@ func _terrain() -> void:
 	add_child(plaine)
 	_nuages_ciel()
 	_mer(Color(0.3, 0.7, 0.95))
+
+
+## Les rivières et les lacs de la carte. `places` : ceux de la grande carte, en plus de ceux que l'éditeur a ajoutés.
+func _eaux(places: bool) -> void:
+	eau.monde = self
+	eau.prend(plan, places)
+	sol.eau = eau
 
 
 func _mer(coul: Color) -> void:
@@ -334,6 +343,12 @@ func sol_sous(p: Vector3) -> float:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2, Vector3(p.x, -1, p.z), 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	return 0.0 if r.is_empty() else r.position.y
+
+
+## Le sol sous un point, ou la surface de l'eau s'il est au-dessus.
+func dessus_sous(p: Vector3) -> float:
+	var y := eau.surface(p.x, p.z)
+	return maxf(sol_sous(p), y) if y != Eau.SEC else sol_sous(p)
 
 
 ## La même, avant que le sol soit creusé.
@@ -618,7 +633,8 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0, repere := "", nuance :
 	var o := Objet.cree(quoi, nuance)
 	if cle != "" and plan.bouge.has(cle):
 		o.set_meta("bouge", true)
-	if enleve and not Carte.edition:
+	var noye := cle != "" and not plan.bouge.has(cle) and eau.mouille(x, z, 0.8)  # Le décor d'origine laisse la place à l'eau.
+	if (noye or enleve) and not Carte.edition:
 		_jetes.append(o)
 		return o
 	couche(o, x, z, rot)
@@ -709,6 +725,8 @@ func _construit() -> void:
 	camps.monde = self
 	add_child(camps)
 	sol.construit()
+	add_child(eau)
+	eau.construit()
 	for h in herbes:
 		h.monde = self
 		add_child(h)
@@ -1299,6 +1317,8 @@ func arret_sur_image(duree: float) -> void:
 
 
 func _exit_tree() -> void:
+	if not eau.is_inside_tree():
+		eau.queue_free()
 	Engine.time_scale = 1.0
 
 
@@ -1342,6 +1362,8 @@ func _envoie_renfort() -> void:
 		p.z = maxf(p.z, barrages.nord() + 2.0)
 		if p.z < Barrages.ROC_Z0 + 1.0 and p.z > Barrages.ROC_Z1 - 1.0:  # Pas sur les rochers.
 			p.z = Barrages.ROC_Z0 + 3.0
+		if eau.mouille(p.x, p.z):  # Un automate de NORMA ne sait pas nager.
+			continue
 		p.y = 26.0
 		var t := 0
 		if Puissance.cran(niveau) >= 5.0 and randf() < 0.35:
@@ -1365,7 +1387,7 @@ func _livre_abri() -> void:
 	for essai in 8:
 		var a := randf() * TAU
 		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(6.0, 11.0)
-		var libre := absf(p.x) < BORD_X - 5.0 and p.z > barrages.nord() + 3.0 and not Barrages.reserve(p.x, p.z) and sol.hauteur(p.x, p.z) > -0.2
+		var libre := absf(p.x) < BORD_X - 5.0 and p.z > barrages.nord() + 3.0 and not Barrages.reserve(p.x, p.z) and sol.hauteur(p.x, p.z) > -0.2 and not eau.mouille(p.x, p.z)
 		for b in batiments:
 			libre = libre and (b.restants == 0 or not b.boite_englobante().grow(2.5).has_point(Vector3(p.x, 1, p.z)))
 		if not libre:
@@ -1429,7 +1451,7 @@ func sauve() -> Dictionary:
 		"objets": PackedByteArray(_modele.objets.map(func(o: Variant) -> int: return int(is_instance_valid(o) and not o._parti))),
 		"structures": PackedFloat32Array(_modele.structures.map(func(s: Variant) -> float: return s.pv if is_instance_valid(s) and not s.tombe else 0.0)),
 		"ennemis": PackedByteArray(_modele.ennemis.map(func(e: Variant) -> int: return int(is_instance_valid(e) and not e.vole and e in ennemis))),
-		"heros": heros.sauve(), "bombes": bombes.sauve(), "butin": butin.sauve(), "casse": casse.totaux, "sol": sol.sauve(), "voisinage": voisinage.sauve(), "reprises": reprises.sauve()}
+		"heros": heros.sauve(), "bombes": bombes.sauve(), "butin": butin.sauve(), "casse": casse.totaux, "sol": sol.sauve(), "eau": eau.sauve(), "voisinage": voisinage.sauve(), "reprises": reprises.sauve()}
 	if zone != "monde":
 		d.zone = zone
 	if not ailleurs.is_empty():
@@ -1454,7 +1476,7 @@ func _signature() -> int:
 	for b: Variant in _modele.batiments:
 		if is_instance_valid(b):
 			blocs += b.total
-	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), plaine.boulons.size(), plaine.defis.size(), blocs] + ([plan.empreinte()] if plan and plan.empreinte() else []))
+	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), plaine.boulons.size(), plaine.defis.size(), blocs, Eau.empreinte()] + ([plan.empreinte()] if plan and plan.empreinte() else []))
 
 
 ## Remet cette partie-là dans un monde qui vient d'être construit, puis pose le héros à son point de reprise.
@@ -1559,6 +1581,7 @@ func charge(d: Dictionary) -> void:
 	chats_sauves = d.chats_sauves
 	casse.totaux = d.casse
 	sol.charge(d.sol)
+	eau.charge(d.get("eau", []))
 	for k in d.batiments.size():
 		batiments[k].charge(d.batiments[k])
 		if batiments[k].detruit:

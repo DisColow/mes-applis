@@ -88,6 +88,7 @@ func _montagnes() -> void:
 
 func _terrain() -> void:
 	plan = Carte.pour("chutt")
+	_eaux(false)
 	if not plan.vide() or Carte.edition:
 		sol.prend(plan)
 	_cretes(false)
@@ -133,6 +134,8 @@ func _construit() -> void:
 	_recouche()
 	_fixe = true
 	sol.construit()
+	add_child(eau)
+	eau.construit()
 	oreille.village = self
 	oreille.position = Vector3(SolChutt.BUTTE.x, y, SolChutt.BUTTE.y)
 	oreille.tombee.connect(_sur_chute)

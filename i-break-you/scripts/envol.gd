@@ -111,7 +111,7 @@ func _vole(dt: float) -> void:
 	# Aux deux bouts, il ralentit au lieu de buter.
 	vers = minf(vers, maxf(0.0, (PLAFOND - h.position.y) * 2.0))
 	if vers < -1.0:
-		var fond := h.monde.sol_sous(h.position)
+		var fond := h.monde.sol_sous(h.position)  # Dans l'eau, il entre franchement : le fond est plus bas.
 		if h.position.y >= LIBRE and h.monde.jouable(h.position).distance_to(h.position) > 0.05:
 			fond = LIBRE
 			vers = maxf(vers, -(h.position.y - fond) * 2.5)
@@ -125,7 +125,7 @@ func _vole(dt: float) -> void:
 			vers = maxf(vers, 46.0 * fois)
 	if not descend and allure > 3.0:  # En rase-mottes, il suit les collines au lieu de les raboter.
 		var ici := h.position + plat * 0.45
-		var sol := maxf(h.monde.sol_sous(ici), h.monde.sol_sous(h.position))
+		var sol := maxf(h.monde.dessus_sous(ici), h.monde.dessus_sous(h.position))
 		if h.position.y < sol + 2.0:
 			vers = maxf(vers, (sol + 2.0 - h.position.y) * 5.0)
 	h.velocity = Vector3(plat.x, lerpf(h.velocity.y, vers, 1.0 - exp(-(2.4 if absf(vers) > 1.0 else 3.4) * dt)), plat.z)
@@ -269,6 +269,9 @@ func _impact() -> void:
 		m.destruction.poussiere(ici + Vector3(cos(a), 0.15, sin(a)) * r * 0.75, 5.0 + 3.0 * k, Color(0.85, 0.72, 0.58))
 	for j in 4:
 		m.ecarte_nuages(ici, Vector3.FORWARD.rotated(Vector3.UP, j * PI / 2))
+	var eau := m.eau.surface(ici.x, ici.z)
+	if eau != Eau.SEC:
+		m.eau.plouf(Vector3(ici.x, eau, ici.z), 4.0, "")
 	m.destruction.texte(ici + Vector3.UP * 7.0, ["MÉTÉORITE !", "NOUVEAU LAC !", "TROU OFFERT !", "ATTERRI. BIEN."].pick_random(), Color(1, 0.55, 0.15), 2.6 + 1.6 * k)
 	m.secousse(ici, 1.1)
 	m.arret_sur_image(0.2)

@@ -134,3 +134,10 @@ syllabe("voix_diva", 330, [(800, 6, 1), (1300, 7, .9), (2900, 9, .5)], .12, -.1,
 ecrit("tic", (np.sin(2 * np.pi * 3100 * t(.05)) + .8 * np.sin(2 * np.pi * 1450 * t(.05)) + .5 * np.random.default_rng(11).uniform(-1, 1, len(t(.05)))) * np.exp(-t(.05) * 110), .6)
 s = t(.95); f = (190 + 240 * s) * (1 + .22 * np.sin(2 * np.pi * (17 - 7 * s) * s))
 ecrit("boing", (np.sin(2 * np.pi * np.cumsum(f) / F) + .45 * np.sin(4 * np.pi * np.cumsum(f) / F)) * np.exp(-s * 3.6), .8)
+# Un plongeon : la claque sur l'eau, la gerbe qui retombe, puis trois grosses bulles.
+eau = np.random.default_rng(31); s = t(.95); n = lambda a: grave(eau.uniform(-1, 1, len(s)), a)
+x = 1.5 * n(.3) * np.exp(-s * 16) + .75 * (n(.7) - n(.12)) * np.exp(-((s - .16) / .16) ** 2) + .3 * n(.5) * np.exp(-s * 5)
+for debut, f0, g in [(.05, 190, 1.0), (.3, 300, .5), (.44, 420, .32)]:
+    i = int(debut * F); q = s[:len(s) - i]
+    x[i:] += g * np.sin(2 * np.pi * np.cumsum(f0 * (1 + 2.6 * q)) / F) * np.exp(-q * 15) * np.minimum(1, q * 200)
+ecrit("plouf", x, .85)

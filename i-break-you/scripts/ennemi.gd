@@ -20,6 +20,7 @@ var pv := 1.0
 var _elan := Vector3.ZERO
 var _tour := Vector3.ZERO
 var _temps_vol := 0.0
+var _mouille := 0.0  ## Temps passé dans l'eau profonde.
 var _tir := 0.0
 var _rafale := 0
 var _parachute: MeshInstance3D
@@ -301,6 +302,11 @@ func _physics_process(dt: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		_errance = -_errance
+	elif but != Vector3.ZERO and monde.eau.profondeur(position.x + but.normalized().x * 1.6, position.z + but.normalized().z * 1.6) > 0.7 and monde.eau.profondeur(position.x, position.z) < 0.7:
+		but = Vector3.ZERO  # De l'eau : ses ressorts n'aiment pas ça.
+		_errance = -_errance
+	if _prend_l_eau(dt):
+		return
 	velocity.x = move_toward(velocity.x, but.x, dt * 20.0)
 	velocity.z = move_toward(velocity.z, but.z, dt * 20.0)
 	move_and_slide()
@@ -313,6 +319,22 @@ func _physics_process(dt: float) -> void:
 		_cle.rotation.z += dt * (1.2 + 4.0 * v)
 	for i in _jambes.size():
 		_jambes[i].rotation.x = sin(_pas + i * PI) * 0.7 * v
+
+
+## Tombé ou poussé dans l'eau profonde, un automate de NORMA grille en quelques instants.
+func _prend_l_eau(dt: float) -> bool:
+	var y := monde.eau.surface(position.x, position.z)
+	if y == Eau.SEC or y - position.y < 1.2:
+		return false
+	if _mouille == 0.0:
+		monde.eau.plouf(Vector3(position.x, y, position.z), 1.0, "PLOUF !")
+	_mouille += dt
+	if _mouille < 0.9:
+		return false
+	_mouille = -99.0
+	monde.destruction.texte(Vector3(position.x, y + 1.5, position.z), ["BZZZT !", "GLOU GLOU…", "IL A ROUILLÉ."].pick_random(), Color(0.55, 0.9, 1.0), 1.2)
+	encaisse(99999.0, Vector3.UP * 13.0)
+	return true
 
 
 ## Il s'adapte au niveau du héros : les gros demandent toujours plusieurs coups.

@@ -3,6 +3,7 @@ extends Node
 ##   editeur           retouche tout ce qui peut l'être, enregistre, puis compare le vrai jeu à ce que montrait l'éditeur ;
 ##   mondes            crée une zone, la relie, y voyage, y reprend une partie, retouche Chutt ; captures-mondes refait ses images ;
 ##   captures-editeur  refait ses images (il faut un écran).
+##   captures-editeur-eau  seulement celles de l'outil Eau.
 
 const DOSSIER := "user://essai-editeur"
 
@@ -139,7 +140,63 @@ func retouche() -> void:
 	ed.couleur = 5
 	trait_(Editeur.Outil.PEINDRE, Vector2(-20, 5))
 	trait_(Editeur.Outil.PEINDRE, Vector2(250, -40))
+	eaux()
 	ed.choix.clear()
+
+
+## Dessine une rivière, comme à la souris.
+func riviere(pts: Array) -> Editeur.Chose:
+	ed.prend_outil(Editeur.Outil.EAU)
+	ed.prend_modele("eau", "riviere")
+	var n := ed.choses.size()
+	ed._cours = PackedVector2Array()
+	ed._pas_cours = 8.0
+	ed._tire = "riviere"
+	for k in pts.size() - 1:
+		for i in 12:
+			var p: Vector2 = pts[k].lerp(pts[k + 1], i / 11.0)
+			ed._sol = Vector3(p.x, 0, p.y)
+			ed._trace_riviere()
+	ed._relache()
+	ed.modele = {}
+	ed.prend_outil(Editeur.Outil.CHOISIR)
+	return ed.choses[-1] if ed.choses.size() > n else null
+
+
+## Les rivières et les lacs : on en pose, on en règle, on en bouge, on en enlève.
+func eaux() -> void:
+	var v := func(ok: bool, quoi: String) -> void: essai.verifie(ok, quoi)
+	var eau := ed.monde.eau
+	var lac := pose("eau", "lac", Vector2(180, 40))
+	v.call(lac != null and lac in ed.choix and eau.profondeur(180, 40) > 2.0, "un lac se pose et creuse son lit")
+	v.call(eau.surface(200, 40) == Eau.SEC, "il s'arrête à sa rive")
+	ed.regle(lac, "rx", 26.0)
+	ed.regle(lac, "prof", 6.0)
+	v.call(eau.surface(200, 40) != Eau.SEC and eau.profondeur(180, 40) > 4.5, "il s'agrandit et s'approfondit")
+	var haut := eau.surface(180, 40)
+	ed.regle(lac, "monte", -1.5)
+	v.call(absf(eau.surface(180, 40) - haut + 1.5) < 0.05, "son niveau se règle")
+	var r := riviere([Vector2(250, -12), Vector2(232, 12), Vector2(210, 34), Vector2(182, 40)])
+	v.call(r != null and r.ajout.pts.size() >= 12 and eau.surface(232, 12) != Eau.SEC, "une rivière se dessine à la souris")
+	v.call(haut - 1.45 >= eau.surface(210, 34) and eau.surface(210, 34) >= eau.surface(232, 12) and eau.surface(232, 12) != Eau.SEC, "elle sort du lac et descend toujours, même dessinée à l'envers")
+	v.call(riviere([Vector2(330, 0), Vector2(333, 0)]) == null, "un simple clic ne fait pas une rivière")
+	ed._sol = Vector3(232, 0, 12)
+	v.call(Eau.dedans(ed.eau_de(r), Vector2(232, 12)) and ed.nom_de(r) == "Rivière", "on la reprend en cliquant dans l'eau")
+	var mare := chose("eau", "lac", Vector2(-43, 5))
+	prends(mare)
+	ed.regle(mare, "rx", 9.0)
+	v.call(ed.carte.enleve.has(mare.cle) and ed.choix[0].ajout.rx == 9.0 and eau.surface(-43, 5) != Eau.SEC, "un lac du jeu se règle aussi")
+	var n := ed.carte.ajoute.size()
+	ed.annule()
+	v.call(not ed.carte.enleve.has(mare.cle) and ed.carte.ajoute.size() == n - 1, "et ça s'annule")
+	prends(chose("eau", "lac", Vector2(300, -22)))
+	v.call(tire(Vector2(306, -26)) and eau.corps.any(func(c: Dictionary) -> bool: return absf(c.x - 306.0) < 0.1), "le grand lac se déplace")
+	ed.tourne()
+	prends(chose("eau", "lac", Vector2(-43, 5)))
+	ed.supprime()
+	v.call(eau.surface(-43, 5) == Eau.SEC, "la mare du hameau s'enlève")
+	ed._refait_eau()
+	v.call(eau.coffres.size() == 3, "chaque lac a son coffre")
 
 
 ## Ce que montre un monde : de quoi en comparer deux.
@@ -626,6 +683,7 @@ func captures() -> void:
 	ed.vue._outil_vu = -1
 	ed.vue._maj()
 	await photo("editeur-casser")
+	await captures_eau(regarde)
 	ed.prend_outil(Editeur.Outil.FORET)
 	regarde.call(Vector2(235, -110), 110.0, 0.3)
 	trait_(Editeur.Outil.FORET, Vector2(235, -110), 1.0)
@@ -646,6 +704,35 @@ func captures() -> void:
 	await photo("editeur-aide")
 	ed.vue._ferme()
 	await zones_en_images(regarde)
+
+
+## L'outil Eau : un lac pris avec ses réglages, puis une rivière en train d'être dessinée.
+func captures_eau(regarde: Callable) -> void:
+	ed.prend_outil(Editeur.Outil.EAU)
+	pose("eau", "lac", Vector2(208, -92))
+	ed.regle(ed.choix[0], "rx", 19.0)
+	ed.prend_outil(Editeur.Outil.EAU)
+	prends(chose("eau", "lac", Vector2(208, -92)))
+	ed.choix_change.emit()
+	ed.vue.dis("")
+	regarde.call(Vector2(212, -90), 80.0, 0.35)
+	await photo("editeur-lac")
+	ed.choix.clear()
+	ed.choix_change.emit()
+	ed.prend_modele("eau", "riviere")
+	regarde.call(Vector2(208, -70), 85.0, 0.2)
+	ed.set_process(false)
+	await essai.images(2)
+	ed._tire = "riviere"
+	ed._cours = PackedVector2Array([Vector2(205, -88), Vector2(202, -78), Vector2(205, -68), Vector2(213, -60), Vector2(222, -54)])
+	ed._sol = Vector3(231, 0, -45)
+	ed._place_camera(1.0)
+	ed._dessine_traits()
+	await photo("editeur-riviere")
+	ed._relache()
+	ed._refait_eau()
+	ed.vue.dis("")
+	ed.set_process(true)
 
 
 func zones_en_images(regarde: Callable) -> void:
@@ -716,6 +803,21 @@ func planche() -> void:
 		await essai.photo("/tmp/bazar-%d" % page)
 		for o: Node in mis:
 			o.queue_free()
+
+
+func captures_eaux() -> void:
+	await ouvre()
+	ed.vue.dis("")
+	eaux()
+	await captures_eau(func(ou: Vector2, recul: float, lacet := 0.0, tangage := -0.8) -> void:
+		ed.vise = ou
+		ed._vise = ou
+		ed.recul = recul
+		ed._recul = recul
+		ed.lacet = lacet
+		ed._lacet = lacet
+		ed.tangage = tangage
+		ed._tangage = tangage)
 
 
 func captures_zones() -> void:

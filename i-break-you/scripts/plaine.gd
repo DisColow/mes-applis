@@ -26,6 +26,7 @@ const TREMPLINS := [[205, -95, 0, 2.8], [250, -150, -90, 3.4], [180, -170, 40, 2
 const PAR_POINT := 5  ## Boulons dorés pour un point d'amélioration.
 
 var monde: Monde
+var eau: Eau
 var arbres: Array[Dictionary] = []  ## {p, vivant, frole, lot, i, e, nuance}
 var rails: Array[PackedVector3Array] = []
 var tremplins: Array[Vector3] = []
@@ -103,10 +104,8 @@ func _init() -> void:
 	_h = _h0
 	_sol = _h.duplicate()
 	if neuf:
-		for b in LOTS * LOTS:
-			_maille_lot(b, _mailles, _collisions)
-		for k in _nb_rubans():
-			_rubans.append(_maille_ruban(k))
+		_mailles.resize(LOTS * LOTS)
+		_collisions.resize(LOTS * LOTS)
 
 
 ## Le relief et les couleurs retouchés dans l'éditeur, puis les replats sous ce qu'il a posé ici. À appeler avant _ready.
@@ -132,6 +131,8 @@ func refait() -> void:
 	_h = _h0.duplicate()
 	for k: int in _plan.relief.plaine:
 		_h[k] += float(_plan.relief.plaine[k])
+	if eau:
+		_h = eau.creuse("plaine", _h, X0, Z0, PAS, N + 1, N + 1, N / LOTS)
 	_sol = _h
 	for r: Array in _replats():
 		_aplanit(r[0], r[1])
@@ -319,6 +320,8 @@ func creuse(x: float, z: float, rayon: float, profondeur: float) -> void:
 						_lots_a_refaire.append(bj * LOTS + bi)
 	if not touche:
 		return
+	if eau:
+		eau.refait_vers("plaine", x, z, large + PAS)
 	for k in route_boucle.size():
 		if route_boucle[k].distance_squared_to(Vector2(x, z)) < (large + 12.0) * (large + 12.0) and not k / BANDE + 1 in _routes_a_refaire:
 			_routes_a_refaire.append(k / BANDE + 1)
@@ -352,6 +355,10 @@ func couleur(x: float, y: float, z: float) -> Color:
 		if n >= 0:
 			return Carte.PEINTURES[n].c
 	var c := PALE
+	if eau:
+		c = eau.teinte("plaine", point(x, z), y, c)
+		if c != PALE:
+			return c
 	var d := Vector2(x, z).distance_to(BOIS)
 	if d < BOIS_R + 6.0:
 		c = c.lerp(Color(0.34, 0.66, 0.36), smoothstep(BOIS_R + 6.0, BOIS_R - 4.0, d))
@@ -465,6 +472,12 @@ func _ready() -> void:
 			var s: Array[ConcavePolygonShape3D] = []
 			_maille_lot(b, m, s)
 			_refaites[b] = [m[0], s[0]]
+		elif not _lots_neufs.has(b) and _mailles[b] == null:
+			var m: Array[ArrayMesh] = []
+			var s: Array[ConcavePolygonShape3D] = []
+			_maille_lot(b, m, s)
+			_mailles[b] = m[0]
+			_collisions[b] = s[0]
 		_noeuds.append(_pose(_refaites[b][0] if _refaites.has(b) else _mailles[b]))
 		var c := CollisionShape3D.new()
 		c.shape = _refaites[b][1] if _refaites.has(b) else _collisions[b]
@@ -472,6 +485,9 @@ func _ready() -> void:
 		_formes.append(c)
 	if not _refaites.is_empty() and not _refaites.has("rubans"):
 		_refaites.rubans = range(_nb_rubans()).map(func(k: int) -> ArrayMesh: return _maille_ruban(k))
+	if _refaites.is_empty() and _rubans.is_empty():
+		for k in _nb_rubans():
+			_rubans.append(_maille_ruban(k))
 	for m: ArrayMesh in _refaites.get("rubans", _rubans):
 		_noeuds_route.append(_pose(m))
 	_tremplins()
@@ -544,8 +560,8 @@ func _rails() -> void:
 			var s := 0.0
 			for e in range(-2, 3):
 				var q := pts[clampi(k + e, 0, pts.size() - 1)]
-				s += hauteur(q.x, q.y) / 5.0
-			l.append(Vector3(pts[k].x, maxf(s, hauteur(pts[k].x, pts[k].y)) + d[1], pts[k].y))
+				s += _dessus(q.x, q.y) / 5.0
+			l.append(Vector3(pts[k].x, maxf(s, _dessus(pts[k].x, pts[k].y)) + d[1], pts[k].y))
 		rails.append(l)
 		for k in l.size() - 1:
 			var v := l[k + 1] - l[k]
@@ -557,6 +573,10 @@ func _rails() -> void:
 		for k in 3:
 			boulons.append(l[l.size() * (k + 1) / 4] + Vector3.UP * 1.0)
 	_pose(f.maillage(), true)
+
+
+func _dessus(x: float, z: float) -> float:
+	return eau.dessus(x, z) if eau else hauteur(x, z)
 
 
 func _tuyau(l: float) -> CylinderMesh:
@@ -671,7 +691,7 @@ func _foret() -> void:
 				_cases[c] = PackedInt32Array()
 			_cases[c].append(arbres.size())
 			arbres.append({"p": pos, "vivant": true, "frole": 0.0, "lot": l, "i": i, "e": e, "nuance": nuance, "cle": cle, "origine": origine})
-			if not Carte.edition and (_plan and _plan.enleve.has(cle) or batis.any(func(r: Array) -> bool: return ((p - r[0]).abs() - r[1] - Vector2.ONE * 1.5).max(Vector2.ZERO) == Vector2.ZERO)):
+			if not Carte.edition and (eau and eau.mouille(p.x, p.y) or _plan and _plan.enleve.has(cle) or batis.any(func(r: Array) -> bool: return ((p - r[0]).abs() - r[1] - Vector2.ONE * 1.5).max(Vector2.ZERO) == Vector2.ZERO)):
 				coupe(arbres.size() - 1)
 	if _plan and not Carte.edition:
 		_plante_ajouts()

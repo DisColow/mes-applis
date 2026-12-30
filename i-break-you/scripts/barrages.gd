@@ -577,16 +577,8 @@ func _cloture(x: float, z0: float, z1: float, trou := false) -> Node3D:
 	return n
 
 
-## Sous le pont, une petite rivière. Le relief est creusé dans sol.gd.
+## Le pont, au-dessus d'une petite rivière. Le relief est creusé dans sol.gd, et l'eau posée par eau.gd.
 func _ravin() -> void:
-	var eau := MeshInstance3D.new()
-	var p := PlaneMesh.new()
-	p.size = Vector2(11, 54)
-	eau.mesh = p
-	eau.material_override = _lumiere(Color(0.3, 0.72, 0.95))
-	eau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	eau.position = Vector3(58, -2.7, Plaine.PASSAGE)
-	add_child(eau)
 	var f := Formes.new()
 	var pierre := Color(0.86, 0.8, 0.95)
 	for s: float in [-1.0, 1.0]:

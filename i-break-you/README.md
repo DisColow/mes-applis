@@ -27,6 +27,8 @@ monde de bâtiments tristes et d'antennes. Il va donc sauver le monde de la seul
 | ![Interdiction](docs/panneau-1.png) | ![Agglomération](docs/panneau-2.png) |
 | **Morneville, la ville grise** | **Un pilier repeint** |
 | ![Morneville](docs/ville.png) | ![Pilier repeint](docs/ville-peinture.png) |
+| **La planche sur le lac** | **Ibrek plonge** |
+| ![La planche sur le lac](docs/eau-planche.png) | ![Sous l'eau](docs/eau-plongee.png) |
 | **Pause** | **Réglages** |
 | ![Pause](docs/pause.png) | ![Réglages](docs/reglages.png) |
 
@@ -87,11 +89,15 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 | ![Nouvelle zone](docs/editeur-zone-neuve.png) | |
 | **Le relief** | **Peindre le sol** |
 | ![Relief](docs/editeur-relief.png) | ![Peindre](docs/editeur-peindre.png) |
+| **Un lac et ses réglages** | **Une rivière dessinée à la souris** |
+| ![Régler un lac](docs/editeur-lac.png) | ![Dessiner une rivière](docs/editeur-riviere.png) |
 | **Envoyer au téléphone** | **« Ma carte », sur le téléphone** |
 | ![Envoi](docs/editeur-envoi.png) | ![Ma carte](docs/carte-telephone.png) |
 
 - **Choisir** : cliquer pour prendre, tirer pour déplacer, R pour tourner, Ctrl+D pour copier, Suppr pour enlever. Tirer dans le vide prend plusieurs choses.
 - **Bâtiments, Objets, Ennemis** : choisir une vignette, puis cliquer sur la carte. Un cadre rouge dit que la place est prise.
+- **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
+  règlent à droite, pour celle du jeu aussi. Le lit se creuse tout seul : le pinceau de relief n'y change rien.
 - **Relief, Peindre, Forêt** : des pinceaux. Ctrl + molette change leur taille.
 - **Essayer ici (F5)** : une vraie partie sur cette carte, là où l'on regarde. F5 encore pour revenir.
 - **Vue** : molette pour approcher, clic droit tenu pour tourner, ZQSD ou molette tenue pour avancer, ou un clic sur la petite carte.
@@ -755,6 +761,27 @@ d'amélioration, un défi terminé en donne deux, l'or un de plus. La clé en ha
 moteur, ressorts, accroche, turbo, trois crans chacun. Même au maximum, elle continue de déraper.
 Les améliorations durent le temps d'une partie ; les records des défis sont gardés.
 
+### Les rivières et les lacs
+
+Une rivière traverse la Grande Plaine, de sa source au grand lac. Le hameau a sa mare, et le pont de la plaine enjambe un vrai cours d'eau.
+
+| La planche lévite au-dessus | Ibrek nage |
+|---|---|
+| ![Planche](docs/eau-planche.png) | ![Nage](docs/eau-nage.png) |
+| **Il plonge** | **Un coffre au fond de chaque lac** |
+| ![Plongée](docs/eau-plongee.png) | ![Coffre](docs/eau-coffre.png) |
+| **Il bondit hors de l'eau** | **La rivière et le bois** |
+| ![Bond](docs/eau-bond.png) | ![Rivière](docs/eau-vue-riviere.png) |
+
+- **En planche**, l'eau est une route de plus : même vitesse, avec un sillage et des gerbes à l'atterrissage.
+- **À pied**, il marche tant qu'il a pied, puis il nage. **PLONGER** (K ou Alt au clavier) le fait descendre, **REMONTER** (saut) le ramène, et **SORTIR** le fait bondir à la surface.
+- Il ne se noie pas, et les tirs de NORMA ne l'atteignent pas sous l'eau. Pas de roulade ni de pouvoirs dans l'eau.
+- Le coffre d'un lac s'ouvre en plongeant jusqu'à lui : 30 pièces, une seule fois.
+- Les automates de NORMA contournent l'eau. S'ils y tombent, ils grillent.
+
+Dans le code : `scripts/eau.gd` (`PLACES` : celles de la grande carte ; lits, niveaux, surface, poissons, coffres), `scripts/nage.gd`, `ombrages/eau.gdshader`.
+La surface suit la grille du sol, donc un cratère au bord d'un lac se remplit. Essais : `eau`, `captures-eau`, `vue-eau`, `captures-editeur-eau`.
+
 ### Les livraisons fragiles
 
 Pour une fois, il ne faut rien casser. Le comptoir est à l'entrée de la Grande Plaine, à droite de la route ; le mode
@@ -1252,6 +1279,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - Chutt n'a été joué que par un robot : durée et difficulté pour un humain sont à régler.
 - Morneville n'a été essayée que par des robots, et la chute d'un étage entier n'a pas été mesurée sur un vrai téléphone.
 - Les défis de destruction n'ont été joués que par des robots : les médailles sont à régler avec de vrais doigts, et la fluidité de « Table rase » à mesurer sur un vrai téléphone.
+- L'eau n'a été essayée que par des robots, et sa fluidité n'a pas encore été mesurée sur un vrai téléphone.
 - Les ennemis ne contournent pas les bâtiments.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
   hésiter. Sa difficulté pour une vraie personne reste à vérifier.
@@ -1290,6 +1318,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
+| `eau.gd`, `nage.gd` | les rivières et les lacs : lits, surface, poissons, coffres ; nager et plonger |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
@@ -1330,6 +1359,8 @@ godot --headless --path . --fixed-fps 60 -- defis          # les six défis : r�
 godot --headless --path . --fixed-fps 60 -- defis-editeur  # leurs cartes dans l'éditeur
 godot --headless --path . --fixed-fps 60 -- defis-mesure table-rase       # des scores de robot, pour régler les médailles
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-defis     # leurs images (ou : captures-defis menu, captures-defis voisins)
+godot --headless --path . --fixed-fps 60 -- eau            # rivières, lacs, planche, nage, plongée, coffres
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-eau       # leurs images (aussi : captures-editeur-eau)
 godot --headless --path . --fixed-fps 60 -- casse          # le compteur de casse
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la machine de près, dans /tmp/vues

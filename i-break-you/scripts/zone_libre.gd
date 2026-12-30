@@ -29,6 +29,7 @@ func places_reprises() -> Array:
 
 
 func _terrain() -> void:
+	_eaux(false)
 	sol.prend(plan)
 	_cretes(false)
 	sol.monde = self
@@ -41,6 +42,8 @@ func _construit() -> void:
 	_pose_ajouts(["batiment", "metier"])
 	_recouche()
 	sol.construit()
+	add_child(eau)
+	eau.construit()
 	for h in herbes:
 		h.monde = self
 		add_child(h)

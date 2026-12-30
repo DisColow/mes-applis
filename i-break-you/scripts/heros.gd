@@ -37,6 +37,7 @@ var saut_tenu := false
 var acro := Acrobaties.new()
 var grimpe := Grimpe.new()
 var envol := Envol.new()
+var nage := Nage.new()
 var fardeau := Fardeau.new()
 var aura := Aura.new()
 var competences := Competences.new()
@@ -137,6 +138,7 @@ func _ready() -> void:
 	acro.h = self
 	grimpe.h = self
 	envol.h = self
+	nage.h = self
 	fardeau.h = self
 	aura.h = self
 	panne.h = self
@@ -375,7 +377,7 @@ func rend_au_jeu() -> void:
 
 ## Où les ennemis visent : plus bas quand il est accroupi.
 func hauteur_visee() -> float:
-	return 0.6 if a_couvert else 1.1
+	return 0.6 if a_couvert or nage.actif else 1.1
 
 
 ## Derrière un abri, il se baisse tout seul dès qu'il s'arrête et que des ennemis sont là.
@@ -384,7 +386,7 @@ func _cherche_abri(dt: float) -> void:
 	if Engine.get_physics_frames() % 6:
 		return
 	a_couvert = false
-	if planche.active or fige or sieste > 0.0 or _pouvoir >= 0 or charge > 0.0 or _frappe >= 0.0 or not _au_sol or entree.length() > 0.3:
+	if planche.active or nage.actif or fige or sieste > 0.0 or _pouvoir >= 0 or charge > 0.0 or _frappe >= 0.0 or not _au_sol or entree.length() > 0.3:
 		return
 	var danger := not monde.attaques.en_cours.is_empty()
 	for e in monde.ennemis:
@@ -422,7 +424,7 @@ func repos_roulade() -> float:
 
 ## Esquive : il part en boule dans la direction du manche, ou droit devant lui.
 func roule() -> bool:
-	if fige or sieste > 0.0 or planche.active or roulade_repos > 0.0 or _roule >= 0.0 or _pouvoir >= 0 or _arrachage > 0.0 or _bouscule > 0.0 or not _au_sol or fardeau.occupe():
+	if fige or sieste > 0.0 or planche.active or nage.actif or roulade_repos > 0.0 or _roule >= 0.0 or _pouvoir >= 0 or _arrachage > 0.0 or _bouscule > 0.0 or not _au_sol or fardeau.occupe():
 		return false
 	_roule_dir = avant()
 	if entree.length() > 0.12:
@@ -457,6 +459,8 @@ func _annonce_esquive() -> void:
 func blesse(d: float, de_norma := true) -> void:
 	if fige or sieste > 0.0 or repit > 0.0:
 		return
+	if nage.plonge and de_norma:  # Sous l'eau, plus rien de NORMA ne l'atteint.
+		return
 	if intouchable():
 		_annonce_esquive()
 		return
@@ -478,6 +482,7 @@ func blesse(d: float, de_norma := true) -> void:
 		_plongeon = false
 		_pouvoir = -1
 		envol.arrete()
+		nage.arrete()
 		grimpe.lache()
 
 
@@ -499,6 +504,7 @@ func monte_descend() -> void:
 		_range_planche()
 	elif not planche.verrouillee and not fige and sieste <= 0.0 and _pouvoir < 0 and _arrachage <= 0.0 and not _ecrase and not fardeau.occupe():
 		envol.arrete()
+		nage.arrete()
 		grimpe.lache()
 		_roule = -1.0
 		_bouscule = 0.0
@@ -623,7 +629,7 @@ func _respire(dt: float, court: bool) -> void:
 
 
 func _tient_turbo(dt: float) -> void:
-	var bouge := entree.length() > 0.3 or (envol.vole and (saut_tenu or envol.descend))
+	var bouge := entree.length() > 0.3 or (envol.vole and (saut_tenu or envol.descend)) or (nage.actif and (saut_tenu or nage.descend))
 	_repos_turbo = 0.0 if bouge else _repos_turbo + dt
 	if fige or sieste > 0.0 or planche.active or _repos_turbo > 1.0:
 		turbo = false
@@ -683,6 +689,9 @@ func _physics_process(dt: float) -> void:
 		_gere_frappe(dt, libre, n)
 		return
 	fardeau.avance(dt)
+	if nage.avance(dt, libre):
+		_gere_frappe(dt, libre, n)
+		return
 	if envol.avance(dt, libre):
 		aspiration = Vector3.ZERO
 		veut_sauter = false
@@ -703,7 +712,7 @@ func _physics_process(dt: float) -> void:
 		var v := entree.limit_length(1.0)
 		dir = Vector3(v.x, 0, v.y).rotated(Vector3.UP, monde.camera.lacet)
 		_cap = lerp_angle(_cap, atan2(-dir.x, -dir.z), minf(1.0, dt * 12.0))
-	var vit := dir * _allure_sol() * lerpf(1.0, SPRINT * competences.vaut(Competences.S.FULGURANT), sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) + aspiration
+	var vit := dir * _allure_sol() * lerpf(1.0, SPRINT * competences.vaut(Competences.S.FULGURANT), sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) * nage.patauge() + aspiration
 	aspiration = Vector3.ZERO
 	if monde.visee.active and libre and _pouvoir < 0 and monde.visee.point().distance_to(position) < 11.0:
 		var face := monde.visee.point() - position  # Verrouillé : il tourne autour sans quitter la pièce des yeux.
@@ -1039,7 +1048,7 @@ func _coup_ultime(c: Vector3, a: Vector3, r: float, deg: float, imp: float) -> v
 
 func lance_pouvoir(p: int) -> bool:
 	var n := monde.niveau
-	if fige or interdit or sobre or planche.active or sieste > 0.0 or fardeau.occupe() or _pouvoir >= 0 or _ecrase or _arrachage > 0.0 or _roule >= 0.0 or not pouvoirs.pret(p):
+	if fige or interdit or sobre or planche.active or sieste > 0.0 or fardeau.occupe() or nage.actif or _pouvoir >= 0 or _ecrase or _arrachage > 0.0 or _roule >= 0.0 or not pouvoirs.pret(p):
 		return false
 	lache_piece()
 	pouvoirs.vide(p)
@@ -1206,6 +1215,7 @@ func _process(dt: float) -> void:
 	acro.pose(dt)
 	grimpe.pose()
 	envol.pose(dt)
+	nage.pose(dt)
 	fardeau.pose(dt)
 	if planche.active:
 		planche.pose(dt)

@@ -12,12 +12,13 @@ const ORANGE := Color(1.0, 0.68, 0.4)
 const GAUCHE := 232.0
 const DROITE := 250.0
 const HAUT := 62.0
-const OUTILS := [["Choisir", BLEU], ["Bâtiments", ORANGE], ["Objets", ORANGE], ["Ennemis", ROUGE], ["Relief", VERT], ["Peindre", VERT], ["Forêt", VERT]]
+const OUTILS := [["Choisir", BLEU], ["Bâtiments", ORANGE], ["Objets", ORANGE], ["Ennemis", ROUGE], ["Eau", BLEU], ["Relief", VERT], ["Peindre", VERT], ["Forêt", VERT]]
 const AIDES := [
 	"Clique pour prendre, tire pour déplacer. Tire dans le vide pour en prendre plusieurs.",
 	"Choisis un bâtiment, puis clique sur la carte. R pour le tourner, clic droit pour le lâcher.",
 	"Choisis un objet, puis clique sur la carte. R pour le tourner, clic droit pour le lâcher.",
 	"Choisis un ennemi, puis clique sur la carte.",
+	"Lac : clique pour le poser. Rivière : garde le bouton appuyé et dessine son chemin.",
 	"Garde le bouton appuyé et passe sur le sol. Ctrl + molette : taille du pinceau.",
 	"Garde le bouton appuyé et passe sur le sol. Ctrl + molette : taille du pinceau.",
 	"Garde le bouton appuyé pour planter ou éclaircir. Ctrl + molette : taille du pinceau.",
@@ -320,6 +321,9 @@ func _fait_palette() -> void:
 		Editeur.Outil.ENNEMIS:
 			_grille(Carte.ENNEMIS.keys().map(func(k: String) -> Array: return ["ennemi", k, Carte.ENNEMIS[k]]))
 			_palette.add_child(ligne("Ils sont là en jeu libre. La première mission a ses propres ennemis au village.", 14))
+		Editeur.Outil.EAU:
+			_grille([["eau", "lac", "Lac"], ["eau", "riviere", "Rivière"]])
+			_palette.add_child(ligne("L'eau creuse son lit toute seule, et le sol s'y accorde. Une rivière qui touche un lac s'y jette.\n\nPour la reprendre, clique dessus : taille, profondeur et niveau se règlent à droite.\n\nChaque lac assez profond cache un coffre au fond.", 14))
 		Editeur.Outil.RELIEF:
 			_choix_uni([["Monter", 0], ["Baisser", 1], ["Lisser", 2], ["Aplanir", 3], ["Comme avant", 4]], editeur.pinceau, func(v: int) -> void: editeur.pinceau = v as Editeur.Pinceau)
 			_glissieres()
@@ -473,7 +477,7 @@ func _glissieres(force := "Force") -> void:
 		_glissiere(0.0, 1.0, editeur.force, func(v: float) -> void: editeur.force = v)
 
 
-func _glissiere(de: float, a: float, v: float, action: Callable) -> HSlider:
+func _glissiere(de: float, a: float, v: float, action: Callable, ou: Control = _palette) -> HSlider:
 	var s := HSlider.new()
 	s.min_value = de
 	s.max_value = a
@@ -492,7 +496,7 @@ func _glissiere(de: float, a: float, v: float, action: Callable) -> HSlider:
 	s.add_theme_stylebox_override("grabber_area", plein)
 	s.add_theme_stylebox_override("grabber_area_highlight", plein)
 	s.value_changed.connect(action)
-	_palette.add_child(s)
+	ou.add_child(s)
 	return s
 
 
@@ -516,6 +520,8 @@ func _maj_fiche() -> void:
 		v.add_child(ligne("%s, à %d m du départ" % ["Du jeu d'origine" if c.ajout == null else "Ajouté par toi", roundi(Vector2(p[0], p[1]).distance_to(Vector2(0, 6)))], 14, Color(ENCRE, 0.6)))
 		if c.ajout and c.genre == "batiment":
 			_fiche_batiment(v, c)
+		elif c.genre == "eau":
+			_fiche_eau(v, c)
 		elif c.genre == "portail":
 			_fiche_portail(v, c)
 		elif c.ajout and c.quoi in Carte.PANNEAUX:
@@ -559,6 +565,23 @@ func _fiche_batiment(v: VBoxContainer, c: Editeur.Chose) -> void:
 	var chez_eux: bool = c.ajout.camp == 0
 	v.add_child(bouton("Aux habitants" if chez_eux else "À NORMA", VERT if chez_eux else ROUGE.lightened(0.25), func() -> void: editeur.regle(c, "camp", 1 - c.ajout.camp)))
 	v.add_child(ligne("Le casser fâche les habitants." if chez_eux else "Le casser rapporte de l'expérience.", 13, Color(ENCRE, 0.6)))
+
+
+## Les rives suivent la glissière en direct ; le lit se creuse quand on la lâche.
+func _fiche_eau(v: VBoxContainer, c: Editeur.Chose) -> void:
+	var e := editeur.eau_de(c)
+	var l := [["rx", "Longueur", 2.0], ["rz", "Largeur", 2.0]] if c.quoi == "lac" else [["l", "Largeur", 1.0]]
+	for x: Array in l + [["prof", "Profondeur", 1.0], ["monte", "Niveau", 1.0]]:
+		var dis_ := func(n: float) -> String: return ("%s : %+.1f m" if x[0] == "monte" else "%s : %.1f m") % [x[1], n * x[2]]
+		var t := ligne(dis_.call(e[x[0]]), 15)
+		v.add_child(t)
+		var s := _glissiere(Eau.COTES[x[0]][0], Eau.COTES[x[0]][1], e[x[0]], func(n: float) -> void:
+			t.text = dis_.call(n)
+			editeur.apercu = {"chose": c, "quoi": x[0], "v": n}, v)
+		s.step = 0.5 if x[0] in ["rx", "rz"] else 0.1
+		s.set_value_no_signal(e[x[0]])
+		s.scrollable = false
+		s.drag_ended.connect(func(_change: bool) -> void: editeur.regle.call_deferred(c, x[0], snappedf(s.value, 0.1)))
 
 
 func _fiche_portail(v: VBoxContainer, c: Editeur.Chose) -> void:
@@ -820,7 +843,7 @@ func aide() -> void:
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 24)
-	for x: Array in [["Avancer", "ZQSD, flèches ou molette tenue"], ["Approcher", "Molette"], ["Tourner la vue", "Clic droit tenu"], ["Prendre plusieurs choses", "Tirer un cadre, ou Ctrl + clic"],
+	for x: Array in [["Avancer", "ZQSD, flèches ou molette tenue"], ["Approcher", "Molette"], ["Tourner la vue", "Clic droit tenu"], ["Prendre plusieurs choses", "Tirer un cadre, ou Ctrl + clic"], ["Rivière", "Eau, Rivière, puis dessiner bouton appuyé"],
 			["Déplacer bien aligné", "Maj pendant qu'on tire"], ["Tourner", "R, Maj + R dans l'autre sens"], ["Copier", "Ctrl + D"], ["Enlever", "Suppr"], ["Annuler, refaire", "Ctrl + Z, Ctrl + Y"],
 			["Taille du pinceau", "Ctrl + molette"], ["Aller à ce qui est pris", "F"], ["Lâcher", "Clic droit ou Échap"], ["Essayer", "F5"]]:
 		for k in 2:
@@ -853,6 +876,8 @@ func _refait_plan() -> void:
 			elif p.x > Sol.X0 and p.x < -Sol.X0 and p.y < Sol.Z0 and p.y > Monde.FOND_Z - 4.0:
 				var n: int = m.sol.peinture(p.x, p.y)
 				c = Carte.PEINTURES[n].c if n >= 0 else (Color(0.62, 0.62, 0.7) if m.sol.sur_route(p.x, p.y) else m.sol._herbe(p.x, p.y))
+			if m.eau.surface(p.x, p.y) != Eau.SEC:
+				c = Color(0.2, 0.55, 0.95)
 			i.set_pixel(x, y, c)
 	for q in m.plaine.route_boucle if editeur.a_plaine() else PackedVector2Array():
 		var p := ((q - PLAN.position) / PLAN_PAS).floor()
@@ -965,6 +990,8 @@ static func modele_neuf(genre: String, quoi: String) -> Dictionary:
 		a.dessus = "VILLAGE" if quoi in ["agglo", "direction"] else ""
 	elif quoi in ["sapin", "arbre"]:
 		a.e = 1.0
+	elif genre == "eau":
+		a.merge({"rx": 14.0, "rz": 10.0, "prof": 3.5, "monte": 0.0} if quoi == "lac" else {"l": 12.0, "prof": 3.0, "monte": 0.0, "pts": [-16, -9, -6, -6, 0, 3, 8, 5, 18, 11]})
 	elif genre == "portail":
 		var ou := Mondes.toutes().filter(func(id: String) -> bool: return Mondes.visitable(id))
 		a.vers = ou[-1] if ou.size() > 1 else ""

@@ -57,6 +57,7 @@ func _montagnes() -> void:
 
 func _terrain() -> void:
 	plan = Carte.pour(zone)
+	_eaux(false)
 	sol.prend(plan)
 	_cretes(false)
 	sol.monde = self
@@ -95,6 +96,9 @@ func _chantier() -> Array[Callable]:
 	var au_milieu := plan.ajoute.filter(func(a: Dictionary) -> bool: return a.genre in ["batiment", "metier"]).size() if not Carte.edition else 0
 	for d: Callable in dalles:  # Après les replats, avant ce qui se couche sur la pente.
 		l.insert(au_milieu, d)
+	l.append(func() -> void:
+		add_child(eau)
+		eau.construit())
 	l.append(_decor)
 	l.append(func() -> void:
 		for h in herbes:

@@ -23,6 +23,9 @@ var veut_frein := false
 var gaz := 0.0  ## Pédale réelle, de 0 à 1.
 var veut_bondir := false  ## Doigt sur SAUT : la planche se tasse, le relâcher la détend.
 var en_air := 0.0
+var sur_eau := false  ## C'est de l'eau qu'elle survole.
+var _embruns: CPUParticles3D
+var _rond := 0.0
 var derape := 0.0  ## Vitesse de côté, pour le son, les étincelles et l'affichage.
 var pousse := false  ## Turbo en marche.
 var rail := -1
@@ -181,6 +184,9 @@ func descend() -> void:
 	if not active:
 		return
 	active = false
+	sur_eau = false
+	if _embruns:
+		_embruns.emitting = false
 	h.collision_mask |= 256
 	visible = false
 	pousse = false
@@ -222,6 +228,7 @@ func pilote(dt: float, libre: bool) -> void:
 		if absf(borne.z - h.position.z) > 0.001:
 			h.velocity.z *= -0.4
 		h.position = borne
+	_sillage(dt)
 	var fond := m.hauteur(h.position.x, h.position.z)
 	if h.position.y < fond - 0.5:  # Jamais sous le terrain, quoi qu'il arrive.
 		h.position.y = fond + VOL
@@ -282,6 +289,11 @@ func _conduit(dt: float, volant: float) -> void:
 func _palpe() -> float:
 	var q := PhysicsRayQueryParameters3D.create(h.position + Vector3.UP * 0.9, h.position + Vector3.DOWN * 4.0, 1 | 2)
 	var r := h.get_world_3d().direct_space_state.intersect_ray(q)
+	var y := h.monde.eau.surface(h.position.x, h.position.z)
+	sur_eau = y != Eau.SEC and h.position.y < y + 4.0 and (r.is_empty() or r.position.y < y)
+	if sur_eau:  # Elle lévite au-dessus de l'eau comme au-dessus de la route.
+		_normale = Vector3.UP
+		return y
 	if r.is_empty():
 		_normale = Vector3.UP
 		return h.position.y - 99.0
@@ -305,12 +317,58 @@ func _altitude(dt: float, sol: float) -> void:
 		if en_air > 0.25:
 			_reception(pente)
 		en_air = 0.0
-		var voulue := pente - ecart * 11.0
+		var voulue := minf(pente - ecart * 11.0, maxf(pente, 0.0) + 16.0)  # Sortie du fond d'un lac, elle remonte sans être catapultée.
 		# Elle monte sans discuter, mais ne plonge pas d'un coup : une bosse prise vite fait décoller.
 		h.velocity.y = voulue if voulue > h.velocity.y else move_toward(h.velocity.y, voulue, 40.0 * dt)
 	else:
 		en_air += dt
 		h.velocity.y -= 23.0 * dt
+
+
+## Au ras de l'eau, elle soulève deux gerbes d'embruns et laisse des ronds derrière elle.
+func _sillage(dt: float) -> void:
+	var allure := Vector2(h.velocity.x, h.velocity.z).length()
+	var ras := sur_eau and en_air <= 0.0 and rail < 0
+	if _embruns == null:
+		if not ras:
+			return
+		_fait_embruns()
+	_embruns.emitting = ras and allure > 4.0
+	_embruns.initial_velocity_max = 2.0 + minf(allure, 32.0) * 0.16
+	_embruns.scale_amount_max = 0.6 + minf(allure, 32.0) * 0.035
+	_rond -= dt
+	if ras and _rond <= 0.0:
+		_rond = 0.5 if allure < 3.0 else clampf(2.4 / allure, 0.09, 0.4)
+		h.monde.eau.rond(h.position - h.avant() * 0.6, h.position.y - VOL, 1.6 + 0.05 * allure)
+
+
+func _fait_embruns() -> void:
+	_embruns = CPUParticles3D.new()
+	var g := SphereMesh.new()
+	g.radius = 0.13
+	g.height = 0.26
+	g.radial_segments = 6
+	g.rings = 3
+	_embruns.mesh = g
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.92, 0.99, 1.0)
+	_embruns.material_override = mat
+	_embruns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_embruns.amount = 34
+	_embruns.lifetime = 0.55
+	_embruns.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	_embruns.emission_points = PackedVector3Array([Vector3(-0.55, -0.5, 0.6), Vector3(0.55, -0.5, 0.6), Vector3(-0.5, -0.5, 1.1), Vector3(0.5, -0.5, 1.1)])
+	_embruns.direction = Vector3(0, 1.0, 0.7)
+	_embruns.spread = 38.0
+	_embruns.gravity = Vector3(0, -13, 0)
+	_embruns.initial_velocity_min = 1.5
+	_embruns.scale_amount_min = 0.3
+	var courbe := Curve.new()
+	courbe.add_point(Vector2(0, 1))
+	courbe.add_point(Vector2(1, 0))
+	_embruns.scale_amount_curve = courbe
+	add_child(_embruns)
 
 
 func _bondit(elan := 0.0) -> void:
@@ -324,6 +382,8 @@ func _bondit(elan := 0.0) -> void:
 func _reception(pente: float) -> void:
 	var tours := roundi(absf(_vrille) / TAU)
 	h._tassement = clampf((pente - h.velocity.y) * 0.025, 0.1, 0.45)
+	if sur_eau:
+		h.monde.eau.plouf(h.position - Vector3.UP * VOL, clampf(-h.velocity.y / 14.0, 0.4, 1.6), "")
 	turbo = minf(1.0, turbo + minf(en_air, 2.0) * 0.12 + tours * 0.25)
 	Jeu.son("baffe", -10.0, 0.8)
 	if tours > 0:
