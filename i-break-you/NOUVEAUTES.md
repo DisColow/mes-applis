@@ -1,3 +1,9 @@
+**Le défi des pilotis, dans deux camps de NORMA.** Une tour de guet sur 9 pieds à « La salle d'attente », la tour des archives sur 20 pieds à « L'usine à gris ».
+
+- **La tour se défend** dès le premier pied cassé : des colis tombent de ses trappes, de plus en plus vite. Un rond rouge les annonce.
+- **Des soldats sautent en parachute** en cours de route. Un colis bien placé les écrase aussi.
+- **Pour souffler, sors de dessous.** Les pieds cassés le restent : tu peux finir en plusieurs fois.
+
 **NORMA te recherche.** Rase un de ses bâtiments ou démonte ses automates : des étoiles s'allument et des parachutistes tombent.
 
 - **Avoir la paix est facile** : sors de leur vue, derrière un mur ou en courant. Une barre se vide, et tout le monde oublie.
@@ -12,7 +18,7 @@
 - **Il faut casser TOUS les pieds.** Tant qu'il en reste un seul, la tour tient. Elle penche de plus en plus, et le compte s'affiche à chaque pied.
 - **NORMA envoie des gardes** au premier pied, puis à chaque tiers des pieds cassés. Les pieds servent d'abri.
 - **Au dernier pied, elle craque**, et le sol devient rouge du côté où elle va s'abattre. Il reste une bonne seconde pour filer.
-- **Dans l'éditeur, rubrique « Tours sur pilotis »** : la tour de bric et de broc, la tour de guet, la tour des archives et le gratte-ciel de NORMA. Aucune n'est placée d'avance.
+- **Dans l'éditeur, rubrique « Tours sur pilotis »** : la tour de bric et de broc, la tour de guet, la tour des archives et le gratte-ciel de NORMA. Dans le monde, deux camps en ont une.
 
 **Une course-poursuite.** L'Hippopotanorme, un broyeur géant de NORMA, a mangé ta masse et te poursuit en broyant tout le paysage. Bouton « Course-poursuite » du menu.
 

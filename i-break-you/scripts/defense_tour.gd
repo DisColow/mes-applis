@@ -6,7 +6,7 @@ extends Node3D
 const MARGE := 5.0  ## Elle vise jusqu'à cette distance de son bord.
 const CHUTE := 1.25  ## Temps pour s'écarter d'un colis.
 const RAYON := 2.3
-const CADENCE := Vector2(3.4, 1.7)  ## Secondes entre deux colis : au premier pied, puis au dernier.
+const CADENCE := Vector2(2.6, 1.2)  ## Secondes entre deux colis : au premier pied, puis au dernier.
 const TRAPPE := 5.6  ## Hauteur des trappes, juste sous le tablier.
 const MONDE_MAX := 6  ## Pas plus de gardes à la fois : le danger vient d'en haut.
 

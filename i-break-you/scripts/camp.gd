@@ -141,6 +141,7 @@ func _dresse_tour() -> void:
 	var p := ou(180.0, fiche.tour.recul)
 	tour = monde._bati_metier(fiche.tour.quoi, Vector3(p.x, _y, p.z), 0)  # Sans passer par l'éditeur : un camp ne se déplace pas.
 	tour.gardes = false
+	tour.durete_pieds = fiche.tour.durete
 	batiments.append(tour)
 	defense = DefenseTour.new()
 	defense.camp = self

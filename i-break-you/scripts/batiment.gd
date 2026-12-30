@@ -67,6 +67,7 @@ var drapeau := Vector3.INF  ## Où planter le drapeau des habitants ; sinon, au 
 var surprise: Surprise  ## Ce qui arrive quand on casse une attraction.
 var pieds := 0  ## Hauteur de ses pieds, en blocs, pour une tour sur pilotis. Elle tient tant qu'il en reste un.
 var pilotis: Pilotis
+var durete_pieds := 1.0  ## Des pieds plus coriaces : leurs dégâts sont divisés d'autant.
 var gardes := true  ## Une tour sur pilotis appelle des gardes quand on casse ses pieds. À éteindre là où il y a déjà une défense.
 var _elan := Vector3.ZERO  ## Dernier coup reçu : le bâtiment tombe de ce côté.
 
@@ -318,7 +319,10 @@ func _pose_vitre(i: int, x: int, z: int, p: int, porte := false) -> void:
 
 ## L'expérience d'un bloc. Casser chez les gens n'apprend rien.
 func gain(i: int) -> int:
-	return 0 if camp == Casse.Camp.VILLAGE else int(XP[mats[i]])
+	if camp == Casse.Camp.VILLAGE:
+		return 0
+	var x := int(XP[mats[i]])
+	return maxi(1, x / 2) if pieds and cases[i].y >= pieds else x  # Une tour entière d'un coup : sinon il prend cinq niveaux.
 
 
 ## Change la couleur de chaque bloc : `donne` reçoit son indice et renvoie sa nouvelle teinte.
@@ -472,7 +476,7 @@ func frappe(centre: Vector3, rayon: float, degats: float, impulsion: Vector3) ->
 				if d > r:
 					continue
 				touches += 1
-				pv[i] -= degats * (1.0 - 0.5 * d / r)
+				pv[i] -= degats * (1.0 - 0.5 * d / r) / (durete_pieds if y < pieds else 1.0)
 				if pv[i] <= 0.0:
 					_retire(i)
 					monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, gain(i))
@@ -625,7 +629,7 @@ func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degat
 	par_heros = monde.fautif
 	intact = false
 	for i in touches:
-		pv[i] -= degats
+		pv[i] -= degats / (durete_pieds if cases[i].y < pieds else 1.0)
 		if pv[i] <= 0.0 or dun_coup:
 			_retire(i)
 			monde.bloc_casse(global_position + centre_local(i), couleurs[i], impulsion, gain(i))

@@ -8037,8 +8037,11 @@ func _tour_de_camp(k: int) -> void:
 
 ## Un robot sans finesse : la sirène, puis les murs, puis la pompe, en tapant sur les gardes qui gênent.
 func camp_partie() -> void:
+	var seul := OS.get_environment("CAMP")  # CAMP=2 : seulement le troisième.
 	for k in 3:
-		if k:
+		if seul != "" and int(seul) != k:
+			continue
+		if k and seul == "":
 			await principal._recommencer(false)
 			await images(20)
 		principal.interface._menu.visible = false
@@ -8053,8 +8056,19 @@ func camp_partie() -> void:
 		var h := m.heros
 		var i := 0
 		var coince := 0
+		var au_pied := 0  # Temps passé sous la tour, et réveils à cause d'elle.
+		var pannes := 0
+		var avant := 0
+		var perdu := 0.0
+		var vie := h.vie
 		while c.etat != Camp.Etat.LIBRE and i < 60 * 420:
 			i += 1
+			if c.defense and c.defense.fachee():
+				au_pied += 1
+				pannes += m.reprises.reveils - avant
+			avant = m.reprises.reveils
+			perdu += maxf(0.0, vie - h.vie)
+			vie = h.vie
 			if h.carrure.points > 0:
 				h.carrure.ajoute(h.carrure.points % 3)
 				h.sculpte()
@@ -8065,7 +8079,7 @@ func camp_partie() -> void:
 				var pres := INF
 				for b in c.batiments:
 					if not b.detruit:
-						for j in range(0, b.cases.size(), 3):
+						for j in range(0, b.cases.size(), 1 if b == c.tour else 3):
 							var p := b.global_position + b.centre_local(j)
 							if b.vivants[j] and b.cases[j].y == 0 and p.distance_to(h.position) < pres:
 								pres = p.distance_to(h.position)
@@ -8091,7 +8105,7 @@ func camp_partie() -> void:
 		h.entree = Vector2.ZERO
 		if c.etat != Camp.Etat.LIBRE:
 			print("  le robot est en %s ; il reste %s" % [h.position - c.position, c.batiments.filter(func(b: Batiment) -> bool: return not b.detruit).map(func(b: Batiment) -> String: return "%s %d/%d" % [b.position - c.position, b.restants, b.total])])
-		verifie(c.etat == Camp.Etat.LIBRE, "%s au niveau %d : libéré en %d s, %d réveils, %d renforts, fini au niveau %d (reste %d)" % [c.fiche.nom, c.fiche.niveau, i / 60, m.reprises.reveils, c.vagues, m.niveau, c.reste()])
+		verifie(c.etat == Camp.Etat.LIBRE, "%s au niveau %d : libéré en %d s, %d réveils, %d renforts, fini au niveau %d (reste %d) ; tour : %d s, %d réveils, %d colis ; %d points de vie perdus en tout" % [c.fiche.nom, c.fiche.niveau, i / 60, m.reprises.reveils, c.vagues, m.niveau, c.reste(), au_pied / 60, pannes, c.defense._n if c.defense else 0, perdu])
 
 
 func captures_camps() -> void:
@@ -8136,6 +8150,41 @@ func captures_camps() -> void:
 				m.camera.tangage = -0.2
 			await images(1)
 		await photo(l[1])
+	# Sous les pilotis de L'usine à gris : les colis tombent, puis le dernier pied lâche.
+	c = m.camps.liste[2]
+	var tour := c.tour
+	_devant_camp(2, 6.0)
+	await images(60)
+	await photo("camp-tour")
+	var pied := func() -> int:
+		for j in tour.cases.size():
+			if tour.cases[j].y == 0 and tour.vivants[j]:
+				return j
+		return -1
+	h.position = Vector3(tour.position.x + 2.4, c.position.y + 0.1, tour.position.z + 2.4)
+	for k in 9:
+		m.frappe_zone(tour.global_position + tour.centre_local(pied.call()), 1.2, 999.0, Vector3.LEFT)
+		await images(4)
+	for i in 400:
+		h.vie = 100.0
+		m.camera.lacet = 0.6
+		m.camera.tangage = -0.3
+		await images(1)
+		if c.defense._colis.any(func(x: Dictionary) -> bool: return x.t > 0.85) and i > 150:
+			break
+	await photo("camp-tour-colis")
+	h.position = c.entree()
+	while c.defense.pieds().x > 0:
+		m.frappe_zone(tour.global_position + tour.centre_local(pied.call()), 1.2, 999.0, Vector3.LEFT)
+		await images(3)
+	for i in 220:
+		h.vie = 100.0
+		if i % 10 == 0:
+			_devant_camp(2, 16.0)
+			m.camera.tangage = -0.08
+		await images(1)
+		if i in [60, 130, 219]:
+			await photo("/tmp/s/chute-%d" % i if i != 130 else "camp-tour-chute")
 	for x: float in [0.0, 60.0]:  # Pour comparer : le hameau et la ville.
 		h.position = au_sol(0, -30.0 - 3.0 * x)
 		m.camera.lacet = 0.0
@@ -8568,7 +8617,7 @@ func metiers() -> void:
 	var m := monde()
 	m.en_jeu = true
 	m.sans_arret = true
-	var les: Array[Batiment] = m.batiments.filter(func(b: Batiment) -> bool: return b.metier != "")
+	var les: Array[Batiment] = m.batiments.filter(func(b: Batiment) -> bool: return b.metier != "" and not b.pieds)  # Les tours des camps ont leur essai, pilotis.
 	verifie(Metiers.FICHES.keys().filter(func(q: String) -> bool: return not Metiers.FICHES[q].has("maison") and not Metiers.FICHES[q].has("surprise") and not Metiers.FICHES[q].has("perchee")).all(func(q: String) -> bool: return les.any(func(b: Batiment) -> bool: return b.metier == q)), "les métiers sont tous sur la carte")
 	var blocs := 0
 	for b in les:

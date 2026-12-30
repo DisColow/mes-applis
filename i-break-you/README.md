@@ -1132,8 +1132,8 @@ grises tout autour, et les habitants sont partis.
 | Camp | Niveau conseillé | Ce qu'il y a dedans |
 |---|---|---|
 | Le guichet des loyers | 5 | 3 baraques en bois, 1 mirador |
-| La salle d'attente | 12 | 4 bâtiments en brique, 1 mirador |
-| L'usine à gris | 20 | 5 bâtiments en béton, 2 miradors |
+| La salle d'attente | 12 | 3 bâtiments en brique, 1 mirador, une **tour de guet** sur 9 pieds |
+| L'usine à gris | 20 | 4 bâtiments en béton, 2 miradors, la **tour des archives** sur 20 pieds |
 
 - **Pour libérer un camp**, il faut raser ses bâtiments et sa machine. Les pastilles du haut de l'écran montrent ce qu'il reste.
 - **La sirène** sonne cinq secondes après qu'un garde a repéré Ibrek, et appelle deux vagues de renforts. Casser les miradors
@@ -1142,12 +1142,23 @@ grises tout autour, et les habitants sont partis.
   colorées poussent, les habitants rentrent chez eux et un arc-en-ciel se lève.
 - Un camp libéré donne des pièces et des points de muscle, et devient une **borne de remontage**.
 
+**Le défi des pilotis.** Une tour ne tombe qu'une fois tous ses pieds cassés, et dans un camp elle se défend dès le premier :
+des colis tombent de ses trappes, annoncés par un rond rouge, de plus en plus vite, et des soldats sautent en parachute.
+Sortir de dessous suffit pour souffler, et les pieds cassés le restent. Un colis écrase aussi les soldats, et fait valser le
+carton de quelqu'un qui s'y cachait. Les pieds restants s'affichent sous les pastilles.
+
+| Sous la tour | Elle tombe |
+|---|---|
+| ![Un colis arrive](docs/camp-tour-colis.png) | ![La chute](docs/camp-tour-chute.png) |
+
 | La sirène | La vague de couleur | Le camp libéré |
 |---|---|---|
 | ![La sirène](docs/camp-sirene.png) | ![La vague](docs/camp-vague.png) | ![Libéré](docs/camp-libre.png) |
 
 Les gardes sont des jouets vides, comme tous les soldats de NORMA. Les maisons qui reviennent portent le drapeau vert : les
 casser fâche les habitants. Le carnet de quêtes compte les camps libérés ; ils sont de nouveau gris à la partie suivante.
+
+La défense de la tour se règle dans `scripts/defense_tour.gd`, et sa dureté dans la case `tour` de chaque camp.
 
 Pour ajouter un camp, une ligne suffit dans la table `LIEUX` de `scripts/camps.gd`.
 
@@ -1438,6 +1449,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `cascade.gd` | une falaise, son rideau d'eau, sa grotte et son coffre |
 | `eau.gd`, `nage.gd` | les rivières et les lacs : lits, surface, poissons, coffres ; nager et plonger |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
+| `defense_tour.gd` | la tour sur pilotis d'un camp : colis, soldats en parachute |
 | `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |
 | `recherche.gd`, `cachette.gd` | les étoiles, les renforts, qui voit le héros, l'oubli ; le carton pour se cacher |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
