@@ -31,7 +31,7 @@ func _init(ou := "") -> void:
 	for k in 7:  # Les pierres de la voûte.
 		var a := PI * (k + 0.5) / 7.0
 		f.boite(Vector3(1.0, 1.35, 1.2 + 0.1 * (k % 2)), Vector3(cos(a) * (LARGE + 0.45), HAUT - 0.2 + sin(a) * 1.75, 0), pierre.darkened(0.06 * (k % 2)) if k != 3 else coul, Vector3(0, 0, a - PI / 2))
-	f.boite(Vector3(4.6, 1.0, 0.2), Vector3(0, HAUT + 2.5, 0.0), ENCRE).boite(Vector3(4.36, 0.78, 0.26), Vector3(0, HAUT + 2.5, 0), Color(1.0, 0.96, 0.87))
+	f.boite(Vector3(4.6, 1.0, 1.3), Vector3(0, HAUT + 2.75, 0.0), ENCRE).boite(Vector3(4.36, 0.78, 1.36), Vector3(0, HAUT + 2.75, 0), Color(1.0, 0.96, 0.87))
 	for s: float in [-1.0, 1.0]:
 		f.boite(Vector3(0.14, 1.0, 0.14), Vector3(1.6 * s, HAUT + 1.75, 0), ENCRE)
 	add_child(f.noeud())
@@ -43,7 +43,7 @@ func _init(ou := "") -> void:
 		l.outline_size = 0
 		l.modulate = ENCRE
 		l.pixel_size = minf(0.0088, 4.1 / maxf(1.0, nom.length() * 34.0))
-		l.position = Vector3(0, HAUT + 2.5, 0.15 * s)
+		l.position = Vector3(0, HAUT + 2.75, 0.7 * s)  # Devant la clé de voûte, qui le cachait vu d'en bas.
 		l.rotation.y = 0.0 if s > 0.0 else PI
 		add_child(l)
 	var m := StandardMaterial3D.new()
