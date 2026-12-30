@@ -161,7 +161,7 @@ func _construit() -> void:
 	add_child(voisinage)
 	livraisons.monde = self
 	_installe_habitants()
-	_pose_ajouts(["objet", "ennemi"])
+	_pose_ajouts(["objet", "ennemi", "decoupe"])
 	_fixe = true
 	poules.monde = self
 	add_child(poules)

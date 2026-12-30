@@ -17,6 +17,10 @@ const AMPOULE := 900.0  ## Du milieu du carton, dans la direction d'où vient d�
 enum K { IMAGE, CARTON, IMPRESSION, UNI, PRAIRIE, AMPOULE, TABLE }
 
 var monde: Monde
+var theme := "prairie"  ## Le sol d'une zone de l'éditeur : il change les couleurs du fond et des découpes.
+var _coin := COIN
+var _fin := FIN
+var _rangees := []  ## Chaque côté de découpes : [son nœud, son plan, tourné vers la carte].
 var _s := PackedVector3Array()
 var _c := PackedColorArray()
 var _uv := PackedVector2Array()
@@ -29,16 +33,20 @@ static func actif() -> bool:
 	return Jeu.reglages.carton
 
 
-static func milieu() -> Vector3:
-	return Vector3((COIN.x + FIN.x) * 0.5, 0, (COIN.y + FIN.y) * 0.5)
+func milieu() -> Vector3:
+	return Vector3((_coin.x + _fin.x) * 0.5, 0, (_coin.y + _fin.y) * 0.5)
 
 
 ## Même en vol, on reste entre les parois.
-static func dedans(p: Vector3) -> Vector3:
-	return Vector3(clampf(p.x, COIN.x + MARGE, FIN.x - MARGE), p.y, clampf(p.z, COIN.y + MARGE, FIN.y - MARGE))
+static func dedans(p: Vector3, boite := Rect2(COIN, FIN - COIN)) -> Vector3:
+	return Vector3(clampf(p.x, boite.position.x + MARGE, boite.end.x - MARGE), p.y, clampf(p.z, boite.position.y + MARGE, boite.end.y - MARGE))
 
 
 func _ready() -> void:
+	_coin = monde.boite.position
+	_fin = monde.boite.end
+	if Carte.edition:  # Le temps y est arrêté, mais la caméra bouge.
+		process_mode = PROCESS_MODE_ALWAYS
 	_eclaire()
 	_piece()
 	_table()
@@ -48,7 +56,7 @@ func _ready() -> void:
 	_mat.set_shader_parameter("taches", Formes.taches())
 	_mat.set_shader_parameter("ampoule", milieu() + Monde.SOLEIL.normalized() * AMPOULE)
 	_mat.set_shader_parameter("brume", BRUME)
-	_mat.set_shader_parameter("boite", Vector4(COIN.x, COIN.y, FIN.x, FIN.y))
+	_mat.set_shader_parameter("boite", Vector4(_coin.x, _coin.y, _fin.x, _fin.y))
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = _s
@@ -71,6 +79,9 @@ func _process(_dt: float) -> void:
 	if c:
 		_mat.set_shader_parameter("loin", c.far)
 		_mat.set_shader_parameter("noye", monde.camera.sous_l_eau if c == monde.camera else 0.0)
+		if Carte.edition:  # Vu de dehors, le côté le plus proche s'efface : il cacherait la carte.
+			for r: Array in _rangees:
+				r[0].visible = (r[1] as Plane).distance_to(c.global_position) > 1.0
 
 
 ## La lumière jaune d'une ampoule, et un air un peu poussiéreux.
@@ -190,10 +201,11 @@ func _table() -> void:
 ## Quatre parois et leurs rabats. Chaque côté : pied à gauche, pied à droite, vus de dedans, puis la pente du rabat et sa teinte.
 func _boite() -> void:
 	var c := milieu() + Vector3.UP * 60.0
-	var so := Vector3(COIN.x, TABLE, FIN.y)
-	var se := Vector3(FIN.x, TABLE, FIN.y)
-	var no := Vector3(COIN.x, TABLE, COIN.y)
-	var ne := Vector3(FIN.x, TABLE, COIN.y)
+	var rabat := minf(205.0, minf(_fin.x - _coin.x, _fin.y - _coin.y) * 0.5)
+	var so := Vector3(_coin.x, TABLE, _fin.y)
+	var se := Vector3(_fin.x, TABLE, _fin.y)
+	var no := Vector3(_coin.x, TABLE, _coin.y)
+	var ne := Vector3(_fin.x, TABLE, _coin.y)
 	var cotes := [[no, ne, 33.0, 1.0], [ne, se, 24.0, 0.96], [se, so, 52.0, 0.86], [so, no, 14.0, 0.9]]
 	for q: Array in cotes:  # Les rabats, grands ouverts.
 		var a: Vector3 = q[0] + Vector3.UP * (HAUT - TABLE)
@@ -203,10 +215,10 @@ func _boite() -> void:
 		if dehors.dot(milieu() - a) > 0.0:
 			dehors = -dehors
 		var pente := deg_to_rad(q[2])
-		var v := (dehors * cos(pente) + Vector3.UP * sin(pente)) * 205.0
+		var v := (dehors * cos(pente) + Vector3.UP * sin(pente)) * rabat
 		var l := a.distance_to(b)
 		var t := KRAFT * float(q[3])
-		_quad([a, b, b + v - u * 3.0, a + v + u * 3.0], c + Vector3.UP * 400.0, [t.darkened(0.14), t.darkened(0.14), t.lightened(0.12), t.lightened(0.12)], K.CARTON, [Vector2(0, 0), Vector2(l, 0), Vector2(l, 205), Vector2(0, 205)])
+		_quad([a, b, b + v - u * 3.0, a + v + u * 3.0], c + Vector3.UP * 400.0, [t.darkened(0.14), t.darkened(0.14), t.lightened(0.12), t.lightened(0.12)], K.CARTON, [Vector2(0, 0), Vector2(l, 0), Vector2(l, rabat), Vector2(0, rabat)])
 		_couche += 1
 		for k in 2:  # Les bouts de scotch arrachés, restés au milieu du rabat.
 			var m := a.lerp(b, 0.5)
@@ -253,12 +265,14 @@ func _boite() -> void:
 			imprime.call(l * 0.36, 24.0, 118.0, fragile if q[3] == 1.0 else secouer)
 			imprime.call(l * 0.36 + 126.0, 24.0, 44.0, verre if q[3] == 1.0 else fleches)
 			imprime.call(l * 0.86, 22.0, 46.0, fleches if q[3] == 1.0 else verre)
+		elif l < 200.0:
+			imprime.call(l * 0.5 - 23.0, 34.0, 46.0, fleches)
 		else:
 			imprime.call(l * 0.4, 22.0, 46.0, fleches)
 			imprime.call(l * 0.4 + 56.0, 25.0, 106.0, fragile)
 		_couche += 1
 	# Le fond, là où la prairie est trop loin pour être dessinée.
-	_quad([Vector3(COIN.x, -1.5, FIN.y), Vector3(FIN.x, -1.5, FIN.y), Vector3(FIN.x, -1.5, COIN.y), Vector3(COIN.x, -1.5, COIN.y)], c, [Color(0.36, 0.66, 0.28)], K.PRAIRIE, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	_quad([Vector3(_coin.x, -1.5, _fin.y), Vector3(_fin.x, -1.5, _fin.y), Vector3(_fin.x, -1.5, _coin.y), Vector3(_coin.x, -1.5, _coin.y)], c, [Color(0.36, 0.66, 0.28) if theme == "prairie" else Color(Mondes.THEMES[theme].sol, 1.0)], K.PRAIRIE, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 
 # --- Ce qui se touche -------------------------------------------------------------------
@@ -279,14 +293,14 @@ func _murs() -> void:
 	corps.collision_mask = 0
 	add_child(corps)
 	var c := milieu()
-	var t := FIN - COIN
+	var t := _fin - _coin
 	for s: float in [-1.0, 1.0]:
 		_bloc(corps, Vector3(10, 420, t.y + 20), Vector3(c.x + s * (t.x * 0.5 + 5.0), 190, c.z))
 		_bloc(corps, Vector3(t.x + 20, 420, 10), Vector3(c.x, 190, c.z + s * (t.y * 0.5 + 5.0)))
 
 
-## Au bord de la rue, les montagnes sont devenues un décor de théâtre : des collines et des sommets découpés dans du carton,
-## peints à la main, qui tiennent debout tout seuls.
+## Au bord de la carte, les montagnes sont devenues un décor de théâtre : des collines et des sommets découpés dans du carton,
+## peints à la main, qui tiennent debout tout seuls (voir decoupe.gd).
 func _decoupes() -> void:
 	var corps := StaticBody3D.new()
 	corps.collision_layer = 1
@@ -294,19 +308,30 @@ func _decoupes() -> void:
 	add_child(corps)
 	var r := RandomNumberGenerator.new()
 	r.seed = 12
-	# À gauche, entre le mont Bobo et les passages. Chaque trou : du sud au nord.
-	var trous := [Vector2(Montagne.Z0 + 3.0, Montagne.Z1 - 3.0)]
-	var trous_sud := []
-	for k in Passages.LIEUX.size():
-		var p: Vector2 = Passages.LIEUX[k].bord
-		if p.x < -50.0:
-			trous.append(Vector2(p.y + 14.5, p.y - 14.5))
-		else:
-			trous_sud.append(Vector2(p.x + 14.5, p.x - 14.5))
-	for cote: Array in [
-		[trous, 20.0, -318.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-70.0 - loin, 0, v))],
-		[[], 62.0, -62.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(), Vector3(v, 0, -321.0 - loin))],
-		[trous_sud, 62.0, -62.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, PI), Vector3(v, 0, 25.0 + loin))]]:
+	# Chaque côté : ses trous et ses deux bouts, dans le sens de la marche, comment y poser un panneau, et de quel côté est la carte.
+	var cotes := []
+	if monde.zone == "monde":
+		# À gauche, entre le mont Bobo et les passages. Chaque trou : du sud au nord.
+		var trous := [Vector2(Montagne.Z0 + 3.0, Montagne.Z1 - 3.0)]
+		var trous_sud := []
+		for k in Passages.LIEUX.size():
+			var p: Vector2 = Passages.LIEUX[k].bord
+			if p.x < -50.0:
+				trous.append(Vector2(p.y + 14.5, p.y - 14.5))
+			else:
+				trous_sud.append(Vector2(p.x + 14.5, p.x - 14.5))
+		cotes = [
+			[trous, 20.0, -318.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-70.0 - loin, 0, v)), Plane(Vector3.RIGHT, -70.0)],
+			[[], 62.0, -62.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(), Vector3(v, 0, -321.0 - loin)), Plane(Vector3.BACK, -321.0)],
+			[trous_sud, 62.0, -62.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, PI), Vector3(v, 0, 25.0 + loin)), Plane(Vector3.FORWARD, -25.0)]]
+	else:  # Une zone de l'éditeur, fermée des quatre côtés.
+		var x := Monde.BORD_X + 2.5
+		cotes = [
+			[[], 18.0, Monde.FOND_Z - 2.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-x - loin, 0, v)), Plane(Vector3.RIGHT, -x)],
+			[[], 18.0, Monde.FOND_Z - 2.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(x + loin, 0, v)), Plane(Vector3.LEFT, -x)],
+			[[], x, -x, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(), Vector3(v, 0, Monde.FOND_Z - 2.5 - loin)), Plane(Vector3.BACK, Monde.FOND_Z - 2.5)],
+			[[], x, -x, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, PI), Vector3(v, 0, Monde.DEBUT_Z + 3.0 + loin)), Plane(Vector3.FORWARD, -Monde.DEBUT_Z - 3.0)]]
+	for cote: Array in cotes:
 		var f := Formes.new()
 		var de: float = cote[1]
 		var bouts := []
@@ -331,51 +356,11 @@ func _decoupes() -> void:
 				bloc.shape = s
 				bloc.transform = t.translated_local(Vector3(0, 17, -0.6))
 				corps.add_child(bloc)
-		add_child(f.noeud())
+		var noeud := f.noeud()
+		add_child(noeud)
+		_rangees.append([noeud, cote[4]])
 
 
-## Une silhouette épaisse d'un demi-mètre : la peinture devant, le carton brut sur la tranche et derrière.
 func _panneau(f: Formes, t: Transform3D, large: float, sommet: bool, r: RandomNumberGenerator) -> void:
 	var haut := (r.randf_range(25.0, 33.0) if sommet else r.randf_range(8.0, 12.0)) * clampf(large / 30.0, 0.55, 1.0)
-	var phase := r.randf() * TAU
-	var pas := 18 if sommet else 26
-	var hs := PackedFloat32Array()
-	for i in pas + 1:
-		var u := float(i) / pas
-		var bout := pow(sin(PI * clampf(u, 0.04, 0.96)), 0.45)
-		if sommet:  # Des pics, un sur deux plus petit.
-			var dent := absf(fmod(u * 3.0 + phase, 1.0) * 2.0 - 1.0)
-			hs.append(haut * bout * (0.55 + 0.45 * dent))
-		else:
-			hs.append(haut * bout * (0.72 + 0.2 * sin(u * 9.0 + phase) + 0.08 * sin(u * 23.0 + phase * 2.0)))
-	var vert: Color = [Color(0.36, 0.72, 0.36), Color(0.5, 0.78, 0.34), Color(0.28, 0.62, 0.42)][r.randi() % 3]
-	var peint: Color = [Color(0.56, 0.52, 0.82), Color(0.48, 0.56, 0.86)][r.randi() % 2] if sommet else vert
-	var e := 0.5
-	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, coul: Color) -> void:
-		f.triangle(t * a, t * b, t * c, coul)
-		f.triangle(t * a, t * c, t * d, coul)
-	for i in pas:
-		var x0 := (float(i) / pas - 0.5) * large
-		var x1 := (float(i + 1) / pas - 0.5) * large
-		var h0 := hs[i]
-		var h1 := hs[i + 1]
-		var b0 := -3.0
-		if sommet:  # La neige, au même niveau partout, avec un bord qui dégouline.
-			var n0 := minf(h0, haut * (0.66 + 0.05 * float(i % 2)))
-			var n1 := minf(h1, haut * (0.66 + 0.05 * float((i + 1) % 2)))
-			quad.call(Vector3(x0, b0, 0), Vector3(x0, n0, 0), Vector3(x1, n1, 0), Vector3(x1, b0, 0), peint)
-			if h0 > n0 + 0.01 or h1 > n1 + 0.01:
-				quad.call(Vector3(x0, n0, 0), Vector3(x0, h0, 0), Vector3(x1, h1, 0), Vector3(x1, n1, 0), Color(0.97, 0.97, 1.0))
-		else:
-			var m := 0.55
-			quad.call(Vector3(x0, b0, 0), Vector3(x0, h0 * m, 0), Vector3(x1, h1 * m, 0), Vector3(x1, b0, 0), peint.darkened(0.16))
-			quad.call(Vector3(x0, h0 * m, 0), Vector3(x0, h0, 0), Vector3(x1, h1, 0), Vector3(x1, h1 * m, 0), peint)
-		quad.call(Vector3(x0, h0, 0), Vector3(x0, h0, -e), Vector3(x1, h1, -e), Vector3(x1, h1, 0), RUBAN)
-		quad.call(Vector3(x1, b0, -e), Vector3(x1, h1, -e), Vector3(x0, h0, -e), Vector3(x0, b0, -e), KRAFT)
-	for s: float in [-1.0, 1.0]:
-		var x := s * large * 0.5
-		var h := hs[0] if s < 0.0 else hs[-1]
-		if s < 0.0:
-			quad.call(Vector3(x, -3, -e), Vector3(x, h, -e), Vector3(x, h, 0), Vector3(x, -3, 0), RUBAN)
-		else:
-			quad.call(Vector3(x, -3, 0), Vector3(x, h, 0), Vector3(x, h, -e), Vector3(x, -3, -e), RUBAN)
+	Decoupe.dessine(f, t, ("immeubles" if theme == "ville" else "cime") if sommet else "colline", large, haut, theme, r)

@@ -122,6 +122,8 @@ func _ready() -> void:
 		"carton": await carton()
 		"captures-carton": await captures_carton()
 		"editeur": await _editeur().joue()
+		"decoupes": await _editeur().decoupes()
+		"captures-decoupes": await _editeur().captures_decoupes()
 		"mondes": await _editeur().zones()
 		"defis-editeur": await _editeur().defis()
 		"captures-defis-editeur": await _editeur().captures_defis()
