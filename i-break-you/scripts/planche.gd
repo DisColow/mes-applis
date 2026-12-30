@@ -20,6 +20,9 @@ var turbo := 1.0
 var veut_turbo := false
 var veut_gaz := false
 var veut_frein := false
+var auto := false  ## Dans la course-poursuite, elle accélère toute seule.
+var miroir := 1.0  ## -1 quand la caméra est devant lui : la flèche de droite reste la droite de l'écran.
+var cap_aide := INF  ## Sans doigt sur les flèches, elle se remet doucement dans ce cap.
 var gaz := 0.0  ## Pédale réelle, de 0 à 1.
 var veut_bondir := false  ## Doigt sur SAUT : la planche se tasse, le relâcher la détend.
 var en_air := 0.0
@@ -207,7 +210,9 @@ func pilote(dt: float, libre: bool) -> void:
 	turbo = minf(1.0, turbo + dt * 0.03)
 	var volant := clampf(h.entree.x, -1.0, 1.0) if libre and absf(h.entree.x) > 0.08 else 0.0
 	# Le gaz retombe en douceur : le pouce a le temps d'aller sur SAUT ou TURBO et de revenir.
-	gaz = move_toward(gaz, 1.0 if libre and veut_gaz else 0.0, dt * (6.0 if veut_gaz else 1.4))
+	volant *= miroir
+	var appuie := veut_gaz or (auto and not veut_frein)
+	gaz = move_toward(gaz, 1.0 if libre and appuie else 0.0, dt * (6.0 if appuie else 1.4))
 	pousse = libre and veut_turbo and turbo > 0.0
 	if pousse:
 		turbo -= dt / (2.0 + 0.8 * niveaux[A.TURBO])
@@ -247,6 +252,8 @@ func _conduit(dt: float, volant: float) -> void:
 	# Le manche ne fait que tourner. Au frein, elle pivote plus fort et accroche moins : ça part en travers.
 	var tour := lerpf(3.4, 2.5, allure) * (1.35 if veut_frein else 1.0) * (1.0 if au_sol else 0.6)
 	h._cap = wrapf(h._cap - volant * (0.5 + 0.5 * absf(volant)) * tour * dt, -PI, PI)
+	if cap_aide != INF and volant == 0.0:
+		h._cap = lerp_angle(h._cap, cap_aide, minf(1.0, 2.2 * dt))
 	var a := Vector2(-sin(h._cap), -cos(h._cap))
 	var long := v.dot(a)
 	if au_sol:

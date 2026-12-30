@@ -34,6 +34,8 @@ extends Node
 ##   acrobaties  vérifie le double saut, le vol plané, le plongeon et la tête dure ;
 ##   butin     vérifie l'endurance, les pièces et les burgers ; captures-butin refait leurs images ;
 ##   livraisons  un robot livre les œufs, la pièce montée et le cadeau, trop vite puis en douceur ; captures-livraisons refait leurs images ;
+##   poursuite  un robot court devant l'Hippopotanorme jusqu'au bout, puis se fait croquer exprès ;
+##   captures-poursuite [film|un|deux|trois|quatre]  refait ses images (voir tests/poursuite.gd) ;
 ##   magasin   vérifie les étals, chaque achat et les effets ; captures-magasin refait leurs images ;
 ##   arbre     vérifie l'arbre de compétences : points, prix, ordre, panneau, films ; captures-arbre refait ses images ;
 ##   film-competence NOM  tourne le film d'une compétence, voir outils/films_competences.sh ;
@@ -132,6 +134,7 @@ func _ready() -> void:
 		"captures-editeur-eau": await _editeur().captures_eaux()
 		"captures-editeur": await _editeur().captures()
 		"defis", "defis-mesure", "captures-defis": await _defis()
+		"poursuite", "poursuite-mesure", "captures-poursuite": await _poursuite()
 		"eau", "captures-eau", "vue-eau", "cascades", "places-cascades", "captures-cascades": await _eau()
 		"barrages": await barrages()
 		"captures-barrages": await captures_barrages()
@@ -284,6 +287,13 @@ func _recherche() -> void:
 	e.essai = self
 	add_child(e)
 	await e.call({"recherche": "joue", "captures-recherche": "captures"}[mode])
+
+
+func _poursuite() -> void:
+	var e: Node = load("res://tests/poursuite.gd").new()
+	e.essai = self
+	add_child(e)
+	await e.call({"poursuite": "joue", "poursuite-mesure": "mesure", "captures-poursuite": "captures"}[mode])
 
 
 func _defis() -> void:

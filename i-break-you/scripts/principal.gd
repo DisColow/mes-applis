@@ -63,6 +63,7 @@ func _branche_interface() -> void:
 	interface.carte_changee.connect(_recommencer)
 	interface.defier.connect(_au_defi)
 	interface.quitter_defi.connect(_sort_du_defi)
+	interface.fuir.connect(_a_la_poursuite)
 	interface.voyage.connect(_voyage)
 	interface.branche(monde)
 
@@ -158,6 +159,19 @@ func _au_defi(k: int, vite: bool) -> void:
 		await t.peuple()
 		interface.en_partie()
 		t.commence(0, vite), d.teinte)
+
+
+## La course-poursuite, sur son parcours à elle.
+func _a_la_poursuite(vite: bool) -> void:
+	Chargement.passe(interface, "COURSE-POURSUITE", "Ne te retourne pas. De toute façon, on le fera pour toi.", func(c: Chargement) -> void:
+		interface._ferme_popup(false)
+		get_tree().paused = false
+		var t := TerrainPoursuite.new()
+		_change_monde(t)
+		t.progresse.connect(func(p: float) -> void: c.avance(0.1 + 0.9 * p))
+		await t.peuple()
+		interface.en_partie()
+		t.commence(0, vite), Color(0.62, 0.62, 0.95))
 
 
 ## Retour à la partie laissée, devant le stand, ou au menu si on en venait.

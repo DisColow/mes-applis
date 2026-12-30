@@ -1071,6 +1071,31 @@ Dans le code : `scripts/defis.gd` (la liste, les règles, les médailles : c'est
 `guichet.gd` (le stand) et `chargement.gd` (l'écran de chargement, réutilisable). Pour un défi de plus : une ligne à la fin de `Defis.LISTE` et sa carte dans `cartes/defis/`.
 Essais : `defis`, `defis-editeur`, `defis-mesure ID` (un robot joue de plein de façons, pour régler les médailles), `captures-defis`.
 
+### La course-poursuite
+
+Bouton **Course-poursuite** du menu. L'**Hippopotanorme**, un broyeur de NORMA haut comme un immeuble, avale la masse d'Ibrek et se lance derrière lui. Il reste la planche, et deux kilomètres et demi de route. Une course dure un peu moins de deux minutes.
+
+| Elle arrive | Le village, vu de face |
+|---|---|
+| ![L'Hippopotanorme](docs/poursuite-presentation.png) | ![Le village](docs/poursuite-village.png) |
+| **La forêt et ses écrous géants** | **La zone grise** |
+| ![La forêt](docs/poursuite-foret.png) | ![La zone grise](docs/poursuite-zone-grise.png) |
+| **Le canyon** | **Croqué !** |
+| ![Le canyon](docs/poursuite-canyon.png) | ![Croqué](docs/poursuite-croque.png) |
+| **Elle saute aussi** | **Le duel** |
+| ![Le saut](docs/poursuite-saut.png) | ![Le duel](docs/poursuite-duel.png) |
+
+- **Les commandes** : la planche accélère toute seule. Deux flèches, **SAUT**, **TURBO**. Sans doigt sur les flèches, elle suit doucement la route.
+- **Les pièces** montrent le bon chemin et rechargent le turbo. Les chevrons jaunes le remplissent d'un coup.
+- **Six tronçons** : la campagne, le village, la forêt, la zone grise, le canyon, le grand saut. Au village et dans la zone grise, la caméra se retourne et montre la bête qui broie tout ; des panneaux « ! » en bas disent d'où viennent les obstacles.
+- **Ce qui freine** : voitures, bennes, troncs couchés (à sauter), et les écrous géants qu'elle crache (un disque rouge dit où ils tombent). Clôtures, caisses et bottes de paille volent en éclats sans gêner.
+- **Croqué**, on repart au début du tronçon, décor remis à neuf.
+- **À la fin**, elle rate son saut et reste accrochée au bord du ravin : trois coups, dont le premier lui fait recracher la masse.
+- **Médailles** : or sans se faire croquer, argent jusqu'à deux fois, bronze à l'arrivée. Le meilleur temps et le plus de pièces sont gardés. Le niveau 12 est prêté, et la partie en cours n'est pas touchée.
+
+Dans le code : `scripts/poursuite.gd` (le parcours, l'allure de la bête par tronçon, les médailles : c'est ici qu'on règle), `terrain_poursuite.gd` (le déroulement), `hippopotanorme.gd` (la bête), `camera_poursuite.gd`, `poursuite_vue.gd` (l'écran).
+Essais : `poursuite`, `poursuite-mesure ADRESSE`, `captures-poursuite`.
+
 ### Les maisons habitées
 
 Au hameau et au village, les maisons à **drapeau vert** sont habitées. Tout le reste est à NORMA : les baraques grises au
@@ -1369,6 +1394,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - Chutt n'a été joué que par un robot : durée et difficulté pour un humain sont à régler.
 - Morneville n'a été essayée que par des robots, et la chute d'un étage entier n'a pas été mesurée sur un vrai téléphone.
 - Les défis de destruction n'ont été joués que par des robots : les médailles sont à régler avec de vrais doigts, et la fluidité de « Table rase » à mesurer sur un vrai téléphone.
+- La course-poursuite n'a été courue que par un robot : sa difficulté est à régler avec de vrais pouces, et sa fluidité à mesurer sur un vrai téléphone.
 - L'eau n'a été essayée que par des robots, et sa fluidité n'a pas encore été mesurée sur un vrai téléphone.
 - Les ennemis ne contournent pas les bâtiments.
 - La recherche n'a été essayée que par des robots : le nombre de renforts et les durées sont à régler avec de vrais doigts.
@@ -1439,6 +1465,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
 | `balayage.gd` | trait de vitesse du coup horizontal |
 | `defis.gd`, `terrain_defi.gd`, `sol_defi.gd`, `defis_vue.gd`, `guichet.gd` | les défis de destruction : liste et médailles, déroulement, terrain, écran, stand |
+| `poursuite.gd`, `terrain_poursuite.gd`, `hippopotanorme.gd`, `camera_poursuite.gd`, `poursuite_vue.gd` | la course-poursuite : parcours et médailles, déroulement, la bête, caméra, écran |
 | `chargement.gd` | l'écran entre deux cartes |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
 
@@ -1449,6 +1476,9 @@ godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le
 godot --headless --path . --fixed-fps 60 -- mission        # un robot joue la première mission, trois fois
 godot --path . --fixed-fps 60 -- captures-films boss 20            # des images d'une cinématique (arrivee, vagues ou boss) dans /tmp/film
 godot --headless --path . --fixed-fps 60 -- defis          # les six défis : règles, fins, médailles, aller-retour
+godot --headless --path . --fixed-fps 60 -- poursuite      # un robot court devant l'Hippopotanorme, du film au bilan
+godot --headless --path . --fixed-fps 60 -- poursuite-mesure 0.5          # combien de fois un pouce maladroit se fait croquer
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-poursuite un       # ses images : film, un, deux, trois ou quatre
 godot --headless --path . --fixed-fps 60 -- defis-editeur  # leurs cartes dans l'éditeur
 godot --headless --path . --fixed-fps 60 -- defis-mesure table-rase       # des scores de robot, pour régler les médailles
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-defis     # leurs images (ou : captures-defis menu, captures-defis voisins)
