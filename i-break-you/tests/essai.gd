@@ -966,7 +966,7 @@ func histoire() -> void:
 	verifie(_film() != null and m.heros.automate.eteint, "puis la décharge : Ibrek ne bouge plus")
 	verifie(not m.horloge.has_meta("marche"), "l'horloge de pépé est arrêtée")
 	lues = await _devore_film()
-	verifie(lues == 46, "toutes les phrases à lire (%d)" % lues)
+	verifie(lues == 54, "toutes les phrases à lire (%d)" % lues)
 	var h := m.heros
 	verifie(not h.automate.eteint and h.gisant == 0.0 and h.is_physics_processing() and h.automate._cotes[0].main.visible, "il est réparé, et debout")
 	verifie(_scene_ouverte() != null and m.camera.current and h.fige, "Odile et lui font connaissance")
@@ -5586,6 +5586,22 @@ func dialogue() -> void:
 			if not Mines.REPOS.has(k):
 				verifie(false, "la mine %s règle quelque chose de connu : %s" % [m, k])
 	verifie(true, "%d grimaces relues" % Mines.MINES.size())
+	var trop := ""  # Chaque réplique de chaque scène tient dans sa boîte.
+	for nom: String in Repliques.SCENES:
+		for r: Dictionary in _repliques(Repliques.SCENES[nom]):
+			var x := RichTextLabel.new()
+			x.bbcode_enabled = true
+			for f: String in ["normal_font_size", "bold_font_size"]:
+				x.add_theme_font_size_override(f, 33)
+			x.theme = principal.interface._hud.theme
+			x.add_theme_font_override("bold_font", principal.interface._titre_police)
+			x.size = Vector2(1070, 110)  # Sur un écran 16/9, le plus étroit.
+			x.text = r.t
+			principal.add_child(x)
+			if x.get_line_count() > (1 if r.has("gros") else 2):
+				trop += "\n%d lignes, %s : %s" % [x.get_line_count(), nom, r.t]
+			x.free()
+	verifie(trop == "", "toutes les répliques tiennent dans leur boîte%s" % trop)
 	var h := monde().heros
 	# La première partie s'ouvre sur la scène, et chaque choix mène au bout.
 	Jeu.scenes_vues.clear()

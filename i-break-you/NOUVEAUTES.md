@@ -1,3 +1,11 @@
+**Les personnages doutent.** Odile et Ibrek n'ont plus réponse à tout : ils hésitent, se trompent, et se posent des questions qui restent parfois sans réponse.
+
+- **À la décharge**, Odile se demande si elle cherche au bon endroit. Et elle repart d'abord sans Ibrek : on ne ramène pas un soldat chez soi. Normalement.
+- **Au réveil**, Ibrek demande s'il était méchant, avant. Et comment on sait qui est gentil. Personne n'a la réponse, sauf peut-être toi : il y a de nouveaux choix.
+- **Dans la quête**, Odile te demande ce que tu aurais fait à sa place.
+- **Au hameau et à Chutt**, mamie Josette n'est sûre qu'aux trois quarts, et même M. Plinthe ne sait plus pourquoi tout doit être gris.
+- **Une nouvelle grimace**, le doute : le regard qui fuit et un sourcil qui cherche.
+
 **Le hameau du départ est entièrement refait, en pente.** Le bas du village, un ravin, une place perchée à six mètres, et un moulin géant tout en haut, qu'on voit de partout.
 
 - **Deux ponts, et ils cassent** : une règle d'écolier posée sur des crayons au-dessus du ravin, et une passerelle de bâtons de glace suspendue entre le moulin et la boîte d'allumettes. Fais tomber la maison, la passerelle suit.
