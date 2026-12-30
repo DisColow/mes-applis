@@ -78,6 +78,7 @@ extends Node
 ##   recherche vérifie que casser chez NORMA attire des renforts, et qu'on a facilement la paix ; captures-recherche refait ses images ;
 ##   camps     vérifie les camps de NORMA : gardes, sirène, renforts, libération, habitants ; captures-camps refait leurs images ;
 ##   camp-partie  un robot du niveau conseillé attaque chaque camp, gardes et sirène compris ;
+##   pilotis   casse un à un les pieds des tours géantes : rien ne tombe avant le dernier ; captures-pilotis refait leurs images ;
 ##   attractions  casse les six attractions et vérifie leur réaction ; captures-attractions refait leurs images ;
 ##   metiers   vérifie caserne, centrale, commissariat, hôpital, église, garage et station : place, enseignes, chutes ;
 ##   captures-metiers  refait leurs images ;  carte  photographie la carte vue du ciel, dans /tmp/vues ;
@@ -85,6 +86,8 @@ extends Node
 ##   ville-partie  y joue au niveau 35, avec les gardes et des bombes lancées à la main ;
 ##   ville-chute  fait tomber toute la ville, et affiche le pire temps de calcul ;
 ##   captures-ville  refait ses images ;
+##   carton    vérifie les parois du carton, à pied, en planche et en vol, et le retour aux montagnes ; captures-carton refait ses images ;
+##             « sans-carton » après un mode : le rejoue dans le monde aux montagnes ;
 ##   editeur   retouche la mapmonde dans l'éditeur, puis la compare au vrai jeu ; captures-editeur refait ses images ;
 ##   chutt     vérifie Chutt : bruit, oreiller, cloche, couleurs mangées, portrait qu'on rate ;
 ##   chutt-partie  un robot joue tout le village en silence, puis en vacarme ; captures-chutt refait ses images ;
@@ -111,7 +114,15 @@ func _ready() -> void:
 	if Barrages.leves:
 		monde().barrages.ouvre_tout()
 	await images(5)
+	if "sans-carton" in OS.get_cmdline_user_args():
+		Jeu.reglages.carton = false
+		await principal._recommencer()
+		if Barrages.leves:
+			monde().barrages.ouvre_tout()
+		await images(5)
 	match mode:
+		"carton": await carton()
+		"captures-carton": await captures_carton()
 		"editeur": await _editeur().joue()
 		"mondes": await _editeur().zones()
 		"defis-editeur": await _editeur().defis()
@@ -121,7 +132,7 @@ func _ready() -> void:
 		"captures-editeur-eau": await _editeur().captures_eaux()
 		"captures-editeur": await _editeur().captures()
 		"defis", "defis-mesure", "captures-defis": await _defis()
-		"eau", "captures-eau", "vue-eau": await _eau()
+		"eau", "captures-eau", "vue-eau", "cascades", "places-cascades", "captures-cascades": await _eau()
 		"barrages": await barrages()
 		"captures-barrages": await captures_barrages()
 		"logique": await logique()
@@ -169,6 +180,8 @@ func _ready() -> void:
 		"captures-metiers": await captures_metiers()
 		"captures-maisons": await captures_metiers(true)
 		"attractions": await attractions()
+		"pilotis": await pilotis()
+		"captures-pilotis": await captures_pilotis()
 		"captures-attractions": await captures_attractions()
 		"carte": await carte()
 		"captures-chats": await captures_chats()
@@ -3056,6 +3069,9 @@ func turbo() -> void:
 		await images(1)
 		if i > 90 and h.position.z < Plaine.Z0 + 50.0 and h.position.z - z < 0.5:
 			bute += 1
+	if m.carton:
+		verifie(h.position.z < Carton.FIN.y, "la paroi du carton l'arrête, même en turbo (%s)" % h.position)
+		return
 	verifie(bute < 6, "il passe la crête en turbo sans buter (%d pas à l'arrêt, %s)" % [bute, h.position])
 
 
@@ -8208,6 +8224,166 @@ func captures_metiers(maisons := false) -> void:
 		await images(400)
 
 
+## Une tour sur pilotis tient jusqu'à son dernier pied, puis se couche. Ses gardes arrivent, une partie reprise s'en souvient.
+func pilotis() -> void:
+	principal.interface._lance(8)
+	await images(40)
+	var m := monde()
+	m.en_jeu = true
+	m.sans_arret = true
+	m.heros.fige = true
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	var rang := 0
+	for quoi: String in Metiers.FICHES:
+		if not Metiers.FICHES[quoi].has("perchee"):
+			continue
+		var b := m.pose_metier(quoi, 170.0 + 60.0 * (rang % 2), -100.0 - 70.0 * (rang / 2), rang % 4)
+		rang += 1
+		await images(5)
+		verifie(b.non_soutenus().is_empty() and b.nb_pieds() == b.pieds_debout(), "%s : %d pieds, %.0f m de haut, %d blocs, %d décors" % [b.nom, b.nb_pieds(), b.taille.y * Batiment.T, b.total, b.decors.size()])
+		var suivi := []
+		b.pied_casse.connect(func(r: int, _t: int) -> void: suivi.append(r))
+		var a_cede := [false]
+		b.cede.connect(func() -> void: a_cede[0] = true)
+		var colonnes: Array = b.pilotis._colonnes.keys()
+		var corps := b.restants - colonnes.size() * Perchees.PIEDS
+		m.heros.position = b.position + Vector3(b.taille.x * 0.8 + 12.0, 0.2, 0)
+		m.niveau = 12
+		var pire := 0.0
+		# Un coup de masse au ras du sol, à force maximale : il ne prend que les pieds à sa portée.
+		var p0 := b.position + b.pilotis._place(colonnes[0])
+		m.fauche_zone(p0 + Vector3(-1.4, 1.0, 0), Vector3(1, 0, 0), 2.6, 1.0, 999.0, 100000, 1, Vector3(8, 0, 0))
+		await images(3)
+		verifie(b.pieds_debout() >= b.nb_pieds() - 2 and b.pieds_debout() < b.nb_pieds() and b.restants >= corps, "un grand coup : %d pieds sur %d tiennent encore, rien n'est tombé" % [b.pieds_debout(), b.nb_pieds()])
+		for k: Vector2i in colonnes:
+			if b.pieds_debout() == 1:
+				break
+			if b.pilotis._debout.has(k):
+				var t := Time.get_ticks_usec()
+				m.frappe_zone(b.position + b.pilotis._place(k) + Vector3.UP, 0.4, 999.0, Vector3(4, 0, 0))
+				await images(2)
+				pire = maxf(pire, (Time.get_ticks_usec() - t) / 2000.0)
+		await images(60)
+		verifie(b.pieds_debout() == 1 and b.restants == corps + Perchees.PIEDS and not a_cede[0] and m.destruction.morceaux.is_empty(), "un seul pied : elle tient (penche de %.1f degrés, pire image %.0f ms)" % [rad_to_deg(b.basis.y.angle_to(Vector3.UP)), pire])
+		verifie(m.ennemis.filter(func(e: Ennemi) -> bool: return not e.vole).size() >= 3, "%d gardes sont venus" % m.ennemis.size())
+		var avant: Dictionary = bytes_to_var(var_to_bytes(b.sauve()))
+		m.frappe_zone(b.position + b.pilotis._place(b.pilotis._debout.keys()[0]) + Vector3.UP, 0.4, 999.0, Vector3(4, 0, 0))
+		await images(3)
+		verifie(a_cede[0] and suivi.back() == 0 and b.pieds_debout() == 0 and b.restants == corps, "le dernier pied lâche : elle craque")
+		var pendant: Dictionary = bytes_to_var(var_to_bytes(b.sauve()))
+		await images(40)
+		verifie(m.zones.visibles().any(func(c: String) -> bool: return c.begins_with("tour")), "la zone de chute est annoncée")
+		m.heros.position = b.position + b.pilotis.vers * (b.taille.y * 0.4 * Batiment.T)
+		m.heros.position.y = m.hauteur(m.heros.position.x, m.heros.position.z) + 0.1
+		m.heros.vie = Heros.VIE_MAX
+		m.heros.fige = false
+		for e in m.ennemis.duplicate():
+			m.retire_ennemi(e)
+		pire = 0.0
+		var duree := 0
+		var vie: float = m.heros.vie
+		for i in 1200:
+			var t := Time.get_ticks_usec()
+			await images(1)
+			pire = maxf(pire, (Time.get_ticks_usec() - t) / 1000.0)
+			vie = minf(vie, m.heros.vie)
+			if i > 100 and m.destruction.morceaux.is_empty():
+				duree = i
+				break
+		m.heros.fige = true
+		verifie(b.detruit and b.restants == 0 and duree > 0, "elle se couche en %.1f s, pire image %.0f ms" % [duree / 60.0, pire])
+		verifie(b.pilotis._touche and vie < Heros.VIE_MAX, "le héros resté dessous prend cher (reste %d)" % vie)
+		for d: Array in [[avant, 1], [pendant, 0]]:
+			var x := Metiers.construit(quoi, (rang - 1) % 4, m, RandomNumberGenerator.new())[0]
+			x.position = b.position + Vector3.UP * 400.0
+			m.add_child(x)
+			x.finalise()
+			x.charge(d[0])
+			await images(3)
+			verifie(x.pieds_debout() == d[1] and (x.restants > 0) == (d[1] > 0), "partie reprise : %d pied, %d blocs" % [x.pieds_debout(), x.restants])
+			x.free()
+	var calme := m.pose_metier("tour_guet", 170.0, -240.0, 0)
+	calme.gardes = false
+	await images(3)
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	m.frappe_zone(calme.position + calme.pilotis._place(calme.pilotis._colonnes.keys()[0]) + Vector3.UP, 0.4, 999.0, Vector3(4, 0, 0))
+	await images(5)
+	verifie(calme.pieds_debout() == 8 and m.ennemis.is_empty(), "gardes éteints : personne ne vient")
+	m.frappe_zone(calme.position + Vector3.UP * 20.0, 6.0, 999.0, Vector3(4, 0, 0))
+	await images(300)
+	verifie(calme.pieds_debout() == 8 and calme.restants > 0 and not calme.pilotis.cede, "coupée en deux par le haut : le bas reste sur ses pieds (%d pieds, %d blocs)" % [calme.pieds_debout(), calme.restants])
+	calme._abat(Vector3.RIGHT)
+	await images(3)
+	verifie(calme.pilotis.cede, "la vague de fin du monde balaie tous les pieds")
+	await images(700)
+	verifie(calme.detruit and calme.restants == 0, "et la tour tombe")
+	await images(200)
+	verifie(m.destruction.find_children("*", "Decor", true, false).is_empty(), "aucun décor ne traîne")
+
+
+func captures_pilotis() -> void:
+	principal.interface._lance(8)
+	await images(40)
+	var m := monde()
+	m.en_jeu = false
+	principal.interface.visible = false
+	m.camera.set_physics_process(false)
+	m.camera.set_process(false)
+	m.camera.fov = 55
+	for e in m.ennemis.duplicate():
+		m.retire_ennemi(e)
+	for x in m.batiments:
+		x.efface()
+	for o: Objet in m.objets:
+		o.queue_free()
+	m.objets.clear()
+	m.machine.visible = false
+	m.voisinage.visible = false
+	var attend := func(n: int) -> void:  # Sans dessiner entre deux photos. Il faut --fixed-fps.
+		RenderingServer.render_loop_enabled = false
+		await images(maxi(n - 5, 1))
+		RenderingServer.render_loop_enabled = true
+		await images(5)
+	for quoi: String in Metiers.FICHES:
+		if not Metiers.FICHES[quoi].has("perchee"):
+			continue
+		m.destruction.retire_gravats(au_sol(0, -30), 200.0)
+		var b := m.pose_metier(quoi, 0.0, -30.0, 0)
+		b.gardes = false
+		_sol_a_jour()
+		var haut := b.taille.y * Batiment.T
+		var c := au_sol(0, -30)
+		m.heros.position = au_sol(6, -30 + b.taille.z * 0.8 + 6.0)
+		m.heros.visible = true
+		m.camera.position = c + Vector3(0.55, 0, 0.83) * (haut * 0.95 + 8.0) + Vector3.UP * haut * 0.35
+		m.camera.look_at(c + Vector3.UP * haut * 0.47)
+		await images(4)
+		await photo(quoi)
+		m.camera.position = c + Vector3(b.taille.x * 0.8 + 5.0, 2.6, b.taille.z * 0.8 + 7.0)
+		m.camera.look_at(c + Vector3(0, 5.0, 0))
+		await images(4)
+		await photo("%s-pieds" % quoi)
+		m.en_jeu = true
+		m.sans_arret = true
+		for k: Vector2i in b.pilotis._colonnes.keys():
+			m.frappe_zone(b.position + b.pilotis._place(k) + Vector3.UP, 0.4, 999.0, Vector3(4, 0, 0))
+			await images(1)
+		var d: Vector3 = b.pilotis.vers.cross(Vector3.UP)
+		if d.dot(Vector3(0, 0, 1)) < 0.0:
+			d = -d
+		m.camera.position = c + d * (haut * 1.0 + 10.0) + b.pilotis.vers * haut * 0.35 + Vector3.UP * haut * 0.35
+		m.camera.look_at(c + Vector3.UP * haut * 0.3 + b.pilotis.vers * haut * 0.3)
+		await attend.call(60)
+		await photo("/tmp/vues/%s-0" % quoi)
+		await attend.call(130)
+		await photo("%s-chute" % quoi)
+		await attend.call(60)
+		await photo("/tmp/vues/%s-2" % quoi)
+		await attend.call(900)
+
+
 ## Les attractions à casser : chacune tient debout, puis fait son numéro. Une partie sauvegardée s'en souvient.
 func attractions() -> void:
 	principal.interface._lance(8)
@@ -8383,7 +8559,7 @@ func metiers() -> void:
 	m.en_jeu = true
 	m.sans_arret = true
 	var les: Array[Batiment] = m.batiments.filter(func(b: Batiment) -> bool: return b.metier != "")
-	verifie(Metiers.FICHES.keys().filter(func(q: String) -> bool: return not Metiers.FICHES[q].has("maison") and not Metiers.FICHES[q].has("surprise")).all(func(q: String) -> bool: return les.any(func(b: Batiment) -> bool: return b.metier == q)), "les métiers sont tous sur la carte")
+	verifie(Metiers.FICHES.keys().filter(func(q: String) -> bool: return not Metiers.FICHES[q].has("maison") and not Metiers.FICHES[q].has("surprise") and not Metiers.FICHES[q].has("perchee")).all(func(q: String) -> bool: return les.any(func(b: Batiment) -> bool: return b.metier == q)), "les métiers sont tous sur la carte")
 	var blocs := 0
 	for b in les:
 		blocs += b.total
@@ -8478,3 +8654,101 @@ func metiers() -> void:
 	await images(90)
 	verifie(m.explosions.total > booms, "une pompe à essence saute")
 	verifie(m.destruction.find_children("*", "Decor", true, false).is_empty(), "aucun décor ne traîne en l'air")
+
+
+## Le monde dans un carton : on touche les parois, on ne les traverse jamais, et rien d'autre n'a bougé.
+func carton() -> void:
+	var m := monde()
+	_calme()
+	m.camera.debut()
+	verifie(m.carton, "le monde est dans un carton")
+	var arbres_ := m.plaine.arbres.map(func(a: Dictionary) -> String: return a.cle)
+	var batis := m.batiments.map(func(b: Batiment) -> Vector2: return Vector2(b.position.x, b.position.z))
+	var bas := 0.0
+	for k in 80:
+		for p: Vector2 in [Vector2(Plaine.X1 - 1.0, -375.0 + k * 5.4), Vector2(110.0 + k * 4.9, Plaine.Z0 - 1.0), Vector2(110.0 + k * 4.9, Plaine.Z1 + 1.0)]:
+			bas = maxf(bas, m.hauteur(p.x, p.y))
+	verifie(bas < 20.0, "le sol reste bas au pied des parois (%.1f m)" % bas)
+	var h := m.heros
+	for d: Array in [[Vector3(480, 0, -100), Vector3.RIGHT], [Vector3(300, 0, 40), Vector3.BACK], [Vector3(300, 0, -360), Vector3.FORWARD]]:
+		await _pose_heros(au_sol(d[0].x, d[0].z), d[1], 60)
+		m.camera.lacet = 0.0
+		h.entree = Vector2(d[1].x, d[1].z)
+		for i in 420:
+			m.camera.lacet = 0.0
+			await images(1)
+		h.entree = Vector2.ZERO
+		var reste := minf(Carton.FIN.x - h.position.x, minf(Carton.FIN.y - h.position.z, h.position.z - Carton.COIN.y))
+		verifie(reste > 3.0 and reste < 6.0, "à pied, il s'arrête au pied de la paroi (%.1f m)" % reste)
+		var cam := m.camera.global_position
+		verifie(Carton.COIN.x < cam.x and cam.x < Carton.FIN.x and Carton.COIN.y < cam.z and cam.z < Carton.FIN.y, "la caméra reste dans le carton (%s)" % cam)
+	for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		await _pose_heros(au_sol(200, -100), Vector3.FORWARD, 60)
+		await _decolle()
+		h.saut_tenu = false
+		m.camera.lacet = 0.0
+		h.position.y = 200.0
+		h.bascule_turbo()
+		var pire := 0.0
+		for i in 600:
+			m.camera.lacet = 0.0
+			h.entree = d
+			await images(1)
+			pire = maxf(pire, Carton.dedans(h.position).distance_to(h.position))
+		h.entree = Vector2.ZERO
+		h.bascule_turbo()
+		verifie(pire < 0.1 and h.envol.vole, "en vol turbo vers %s, il reste au-dessus du carton (%s)" % [d, h.position])
+		h.envol.arrete()
+	Jeu.reglages.carton = false
+	await principal._recommencer()
+	await images(10)
+	m = monde()
+	verifie(not m.carton and m.hauteur(Plaine.X1 - 1.0, -100.0) > 20.0, "sans le réglage, les montagnes reviennent")
+	verifie(m.plaine.arbres.map(func(a: Dictionary) -> String: return a.cle) == arbres_, "les arbres sont à la même place dans les deux mondes")
+	verifie(m.batiments.map(func(b: Batiment) -> Vector2: return Vector2(b.position.x, b.position.z)) == batis, "les bâtiments aussi")
+	Jeu.reglages.carton = true
+	await principal._recommencer()
+	await images(10)
+	verifie(monde().carton and monde().hauteur(Plaine.X1 - 1.0, -100.0) < 20.0, "et le carton aussi revient")
+
+
+func captures_carton() -> void:
+	RenderingServer.render_loop_enabled = false
+	# Le réglage, touché pour de vrai dans le menu : le monde change tout de suite, dans les deux sens.
+	for voulu: bool in [false, true]:
+		principal.interface._reglages()
+		await images(30)
+		var b: Button = principal.interface._popup.find_children("*", "Button", true, false).filter(func(x: Button) -> bool: return x.text.begins_with("Dans un carton"))[0]
+		b.pressed.emit()
+		await images(150)
+		verifie(monde().carton == voulu and Jeu.reglages.carton == voulu and principal.interface._menu.visible, "réglage « Dans un carton » : %s" % voulu)
+	principal.interface._reglages()
+	await images(40)
+	await photo("reglages")
+	principal.interface._ferme_popup(false)
+	await images(30)
+	await photo("carton-menu")
+	principal.interface._lance(12)
+	await images(60)
+	principal.interface._ferme_popup(false)
+	var m := monde()
+	_calme()
+	principal.interface.visible = false
+	var h := m.heros
+	h.set_physics_process(false)
+	for v: Array in [["depart", 0, 4, 0.0, -0.1], ["sud", 20, -20, PI - 0.5, 0.12], ["plaine", 240, -120, 0.35, 0.1], ["est", 330, -60, -1.9, 0.1], ["paroi", 470, -340, -0.75, 0.05], ["ouest", 2, -118, PI / 2 - 0.35, 0.05], ["ville", 0, -196, 0.0, 0.12], ["ampoule", 260, -200, 2.3, 0.5]]:
+		h.position = au_sol(v[1], v[2])
+		h.tourne_vers(Vector3(-sin(v[3]), 0, -cos(v[3])))
+		m.camera.lacet = v[3]
+		m.camera.tangage = v[4]
+		m.camera._sans_toucher = -99.0
+		m.camera._cible = h.position + Vector3.UP * 2.0
+		await images(90)
+		await photo("carton-" + v[0])
+	m.camera.set_process(false)
+	m.camera._voit_loin(320.0)
+	for v: Array in [["vol", Vector3(420, 320, 40), Vector3(120, 0, -230)], ["dessus", Vector3(170, 330, -30), Vector3(170, 0, -200)]]:
+		h.position = v[1]
+		m.camera.look_at_from_position(v[1], v[2])
+		await images(20)
+		await photo("carton-" + v[0])

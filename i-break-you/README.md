@@ -96,7 +96,7 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 
 - **Choisir** : cliquer pour prendre, tirer pour déplacer, R pour tourner, Ctrl+D pour copier, Suppr pour enlever. Tirer dans le vide prend plusieurs choses.
 - **Bâtiments, Objets, Ennemis** : choisir une vignette, puis cliquer sur la carte. Un cadre rouge dit que la place est prise.
-- **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
+- **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé ; « Cascade », puis cliquer, et R pour la tourner. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
   règlent à droite, pour celle du jeu aussi. Le lit se creuse tout seul : le pinceau de relief n'y change rien.
 - **Relief, Peindre, Forêt** : des pinceaux. Ctrl + molette change leur taille.
 - **Essayer ici (F5)** : une vraie partie sur cette carte, là où l'on regarde. F5 encore pour revenir.
@@ -127,6 +127,23 @@ Dans le code : `scripts/carte.gd` (les retouches, et leur fichier), `scripts/edi
 (l'envoi par Wi-Fi). L'éditeur est le même projet, exporté avec l'option `editeur` ; pour l'ouvrir depuis Godot : `godot --path . -- ouvre-editeur`.
 Les objets de la palette sont dans `scripts/bazar.gd` : une ligne dans `FICHES`, un dessin dans `dessine()`, une place dans `TIROIRS`.
 Essais : `editeur`, `mondes` (créer une zone, la relier, y voyager, y reprendre), `captures-editeur`, `captures-mondes`, `planche-bazar` (tous les objets du bazar côte à côte).
+
+## Le monde dans un carton
+
+La mapmonde tient dans un carton ouvert, posé sur une table, dans un sous-sol. Le réglage **Dans un carton** ramène les montagnes et le ciel d'avant ;
+rien d'autre ne change de place. Morneville, Chutt et le début de l'histoire gardent leur ciel.
+
+| Au départ | Au pied d'une paroi |
+|---|---|
+| ![Départ](docs/carton-depart.png) | ![Paroi](docs/carton-paroi.png) |
+| **La plaine** | **Vu d'en haut** |
+| ![Plaine](docs/carton-est.png) | ![Vol](docs/carton-vol.png) |
+| **L'ampoule** | **Le réglage** |
+| ![Ampoule](docs/carton-ampoule.png) | ![Réglages](docs/reglages.png) |
+
+Dans le code : `scripts/carton.gd` (parois, rabats, table, sous-sol, découpes), `ombrages/carton.gdshader` (le décor lointain, dessiné par couches juste avant la
+limite de vue, donc sans regarder plus loin), `images/carton/planche.png`, peinte par `outils/dessin_carton.py`. Dans le carton, `Plaine` n'a plus sa crête de
+bord. Essais : `carton`, `captures-carton` ; `sans-carton` ajouté après un mode le rejoue dans le monde aux montagnes.
 
 ## Le mode histoire
 
@@ -815,6 +832,20 @@ Une rivière traverse la Grande Plaine, de sa source au grand lac. Le hameau a s
 - Le coffre d'un lac s'ouvre en plongeant jusqu'à lui : 30 pièces, une seule fois.
 - Les automates de NORMA contournent l'eau. S'ils y tombent, ils grillent.
 
+**Les cascades** : trois falaises dans la Grande Plaine, à la source de la rivière, au bord du grand lac et près des Quenottes. Derrière chaque rideau d'eau, une grotte.
+
+| La cascade du grand lac | Derrière le rideau |
+|---|---|
+| ![Cascade](docs/cascade-bassin.png) | ![Grotte](docs/cascade-grotte.png) |
+| **Le trésor** | **Dans l'éditeur** |
+| ![Trésor](docs/cascade-tresor.png) | ![Cascade dans l'éditeur](docs/editeur-cascade.png) |
+
+- On y entre à la nage, à travers la chute, ou à pied par la corniche qui longe la falaise. De l'intérieur, le rideau devient transparent.
+- Le coffre donne 60 pièces, plus un point de muscle pour les trois du jeu. Tant qu'il est plein, une lueur dorée se voit à travers l'eau.
+- Dans l'éditeur, une cascade posée dans un lac y tombe directement ; ailleurs, elle creuse son propre bassin, d'où une rivière peut partir.
+
+Dans le code : `scripts/cascade.gd` et `ombrages/rideau.gdshader`. Essais : `cascades`, `captures-cascades`, `places-cascades` (cherche où en poser une).
+
 Dans le code : `scripts/eau.gd` (`PLACES` : celles de la grande carte ; lits, niveaux, surface, poissons, coffres), `scripts/nage.gd`, `ombrages/eau.gdshader`.
 La surface suit la grille du sol, donc un cratère au bord d'un lac se remplit. Essais : `eau`, `captures-eau`, `vue-eau`, `captures-editeur-eau`.
 
@@ -971,6 +1002,29 @@ Elles se posent dans l'éditeur : « Bâtiments », rubrique « À casser ». Au
 
 Les modèles sont dans `scripts/amusements.gd`, leurs réactions dans `scripts/surprise.gd` (avec `roulant.gd`, `vague.gd`, `billes.gd`, `feux.gd`). Pour en ajouter une :
 une fiche marquée `"surprise": true` dans `Metiers.FICHES`, une fonction qui pose ses blocs, et un cas dans `Surprise`. Essais : `attractions`, `captures-attractions`.
+
+### Les tours sur pilotis
+
+| La tour | Ses pieds | Le dernier pied vient de lâcher |
+|---|---|---|
+| ![Tour de bric et de broc](docs/tour_broc.png) La tour de bric et de broc : 12 pieds en bois, 48 m | ![Ses pieds](docs/tour_broc-pieds.png) | ![Sa chute](docs/tour_broc-chute.png) |
+| ![Tour de guet](docs/tour_guet.png) La tour de guet : 9 pieds en brique, 43 m | ![Ses pieds](docs/tour_guet-pieds.png) | ![Sa chute](docs/tour_guet-chute.png) |
+| ![Tour des archives](docs/tour_archives.png) La tour des archives : 20 pieds en béton, 51 m | ![Ses pieds](docs/tour_archives-pieds.png) | ![Sa chute](docs/tour_archives-chute.png) |
+| ![Gratte-ciel de NORMA](docs/tour_siege.png) Le gratte-ciel de NORMA : 36 pieds en acier, 74 m | ![Ses pieds](docs/tour_siege-pieds.png) | ![Sa chute](docs/tour_siege-chute.png) |
+
+Elles se posent dans l'éditeur : « Bâtiments », rubrique « Tours sur pilotis ».
+
+![Dans l'éditeur](docs/editeur-tours.png)
+
+- **La tour tient tant qu'il lui reste un pied.** Un bloc cassé emporte son pied entier. Couper la base d'un grand coup horizontal ne suffit pas : seuls les pieds touchés partent. On ne peut pas non plus la soulever.
+- Elle penche vers le côté où il manque des pieds, et c'est là qu'elle tombe : on choisit donc un peu où elle s'abat.
+- Des gardes arrivent en parachute au premier pied, puis à chaque tiers, sept au plus autour du héros. Roquettes et mitrailleurs seulement aux niveaux élevés. `Batiment.gardes = false` les éteint, pour une base qui a déjà les siens.
+- Au dernier pied : 1,3 seconde de craquements et une zone rouge au sol, puis la chute. Rester dessous blesse et projette le héros, une fois.
+- La vague de fin du monde du météore balaie tous les pieds d'un coup.
+- Une partie sauvegardée retient les pieds cassés.
+
+Les modèles sont dans `scripts/perchees.gd`, la règle des pieds dans `scripts/pilotis.gd`. Pour en ajouter une : une fiche marquée `"perchee": true` dans
+`Metiers.FICHES`, et une fonction qui commence par `_pattes`. `Batiment.nb_pieds()`, `pieds_debout()` et les signaux `pied_casse` et `cede` servent aux bases. Essais : `pilotis`, `captures-pilotis`.
 
 ### Les défis de destruction
 
@@ -1355,10 +1409,11 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
+| `cascade.gd` | une falaise, son rideau d'eau, sa grotte et son coffre |
 | `eau.gd`, `nage.gd` | les rivières et les lacs : lits, surface, poissons, coffres ; nager et plonger |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |
-| `recherche.gd`, `carton.gd` | les étoiles, les renforts, qui voit le héros, l'oubli ; le carton pour se cacher |
+| `recherche.gd`, `cachette.gd` | les étoiles, les renforts, qui voit le héros, l'oubli ; le carton pour se cacher |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les chatons |

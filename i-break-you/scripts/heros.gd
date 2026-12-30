@@ -37,7 +37,7 @@ var saut_tenu := false
 var acro := Acrobaties.new()
 var grimpe := Grimpe.new()
 var envol := Envol.new()
-var carton := Carton.new()
+var carton := Cachette.new()
 var nage := Nage.new()
 var fardeau := Fardeau.new()
 var aura := Aura.new()
@@ -716,7 +716,7 @@ func _physics_process(dt: float) -> void:
 		var v := entree.limit_length(1.0)
 		dir = Vector3(v.x, 0, v.y).rotated(Vector3.UP, monde.camera.lacet)
 		_cap = lerp_angle(_cap, atan2(-dir.x, -dir.z), minf(1.0, dt * 12.0))
-	var vit := dir * _allure_sol() * lerpf(1.0, SPRINT * competences.vaut(Competences.S.FULGURANT), sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) * nage.patauge() * (Carton.LENT if carton.actif else 1.0) + aspiration
+	var vit := dir * _allure_sol() * lerpf(1.0, SPRINT * competences.vaut(Competences.S.FULGURANT), sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) * nage.patauge() * (Cachette.LENT if carton.actif else 1.0) + aspiration
 	aspiration = Vector3.ZERO
 	if monde.visee.active and libre and _pouvoir < 0 and monde.visee.point().distance_to(position) < 11.0:
 		var face := monde.visee.point() - position  # Verrouillé : il tourne autour sans quitter la pièce des yeux.

@@ -55,6 +55,7 @@ var mur := Color.WHITE  ## Couleur des pignons, sous les tuiles.
 var _appuis := 0
 var _sans_sol := {}
 var _a_verifier := false
+var _corps_touche := false  ## Sur pilotis : elle a perdu autre chose que des pieds.
 var _entaille := Vector3.ZERO  ## Côté où sa base a été fauchée : il basculera par là.
 var souche := false  ## Abattu : seuls quelques blocs du bas restent plantés.
 var poses := {}  ## Blocs qui ne sont pas de simples cubes bien droits : indice -> Transform3D par rapport à leur case.
@@ -64,7 +65,23 @@ var annexes: Array[Batiment] = []  ## Les autres morceaux du même lieu : une to
 var principal: Batiment  ## Pour une annexe : le bâtiment qui la commande.
 var drapeau := Vector3.INF  ## Où planter le drapeau des habitants ; sinon, au bord du toit.
 var surprise: Surprise  ## Ce qui arrive quand on casse une attraction.
+var pieds := 0  ## Hauteur de ses pieds, en blocs, pour une tour sur pilotis. Elle tient tant qu'il en reste un.
+var pilotis: Pilotis
+var gardes := true  ## Une tour sur pilotis appelle des gardes quand on casse ses pieds. À éteindre là où il y a déjà une défense.
 var _elan := Vector3.ZERO  ## Dernier coup reçu : le bâtiment tombe de ce côté.
+
+
+signal pied_casse(restants: int, total: int)
+signal cede  ## Le dernier pied vient de lâcher : elle tombe dans Pilotis.CRAQUE secondes.
+
+
+## Combien de pieds elle avait, et combien il en reste.
+func nb_pieds() -> int:
+	return pilotis.total() if pilotis else 0
+
+
+func pieds_debout() -> int:
+	return pilotis.debout() if pilotis and not souche else 0
 
 
 static func formes() -> Array[Mesh]:
@@ -525,6 +542,41 @@ func renverse(vers: Vector3) -> Morceau:
 	return monde.destruction.morceaux.back() if monde.destruction.morceaux.size() > n else null
 
 
+## Ses pieds ont tous lâché : elle se couche en tombant.
+func couche_tout(vers: Vector3) -> Morceau:
+	var ids := PackedInt32Array()
+	var bord := 0.0
+	for i in cases.size():
+		if vivants[i]:
+			ids.append(i)
+			if cases[i].y == pieds:
+				bord = maxf(bord, vers.dot(centre_local(i)))
+	souche = true
+	_elan = vers * 6.0
+	for i in ids:
+		_retire(i, false)
+	PhysicsServer3D.body_set_space(_corps, RID())
+	var n: int = monde.destruction.morceaux.size()
+	monde.abat(self, ids, vers, global_position + vers * bord * 0.5 + Vector3.UP * pieds * cote, true)
+	return monde.destruction.morceaux.back() if monde.destruction.morceaux.size() > n else null
+
+
+## Plus rien, sans bruit : une partie reprise après sa chute.
+func vide() -> void:
+	souche = true
+	detruit = true
+	restants = 0
+	for i in cases.size():
+		if vivants[i]:
+			vivants[i] = 0
+			_multi[genres[i]].set_instance_transform(_place[i], Transform3D(Basis.from_scale(Vector3.ZERO), centre_local(i)))
+			if _vitre[i] >= 0:
+				_multi[Genre.VITRE].set_instance_transform(_vitre[i], Transform3D(Basis.from_scale(Vector3.ZERO), centre_local(i)))
+	for d in decors:
+		d.queue_free()
+	decors.clear()
+
+
 ## Le bâtiment suit son étage qui tombe.
 func deplace(t: Transform3D) -> void:
 	transform = t
@@ -558,9 +610,9 @@ func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degat
 	if vers.length() < 0.5:
 		vers = -a
 	_elan = vers.normalized() * 6.0
-	if bas <= 0:
+	if bas <= 0 and not pieds:
 		_entaille = vers.normalized()
-	var dun_coup := bas <= 0 and not souche and force >= int(Puissance.FORCES[mats[touches[0]]])
+	var dun_coup := bas <= 0 and not pieds and not souche and force >= int(Puissance.FORCES[mats[touches[0]]])
 	if dun_coup:  # Tout le bas s'en va, sauf la rangée du fond : c'est la charnière.
 		var selon_x := absf(vers.x) / taille.x > absf(vers.z) / taille.z
 		var fond := (0 if vers.x > 0.0 else taille.x - 1) if selon_x else (0 if vers.z > 0.0 else taille.z - 1)
@@ -584,7 +636,7 @@ func fauche(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degat
 
 ## Une explosion au pied du mur : si elle emporte assez d'appuis, il basculera de son côté.
 func mine_base(ici: Vector3, rayon: float) -> void:
-	if restants == 0 or fada or not boite_englobante().grow(rayon).has_point(ici) or ici.y - global_position.y > rayon * 0.7:
+	if restants == 0 or fada or pieds or not boite_englobante().grow(rayon).has_point(ici) or ici.y - global_position.y > rayon * 0.7:
 		return
 	var vers := Vector3(ici.x - global_position.x, 0, ici.z - global_position.z)
 	if vers.length() > 0.5:
@@ -629,6 +681,9 @@ func _desequilibre() -> Vector3:
 func _abat(vers: Vector3) -> void:
 	if fada and not monde.couleur:
 		return
+	if pilotis:  # La vague de fin du monde : tous les pieds d'un coup.
+		pilotis.balaie(vers)
+		return
 	souche = true
 	_elan = vers * 6.0
 	var haut := PackedInt32Array()
@@ -664,6 +719,7 @@ func _retire(i: int, solide := true) -> void:
 	vivants[i] = 0
 	restants -= 1
 	_blocs_perdus += 1
+	_corps_touche = _corps_touche or cases[i].y >= pieds
 	var quoi: String = Casse.MATIERES[mats[i]]
 	_pertes[quoi] = int(_pertes.get(quoi, 0)) + 1
 	var nul := Transform3D(Basis.from_scale(Vector3.ZERO), centre_local(i))
@@ -688,8 +744,14 @@ func non_soutenus() -> PackedInt32Array:
 	for k in portee + 1:
 		paliers.append(PackedInt32Array())
 	var au_sol := 0
+	if pieds and not souche:  # Sur pilotis, le plancher ne bouge pas tant que le dernier pied n'a pas lâché.
+		for i in cases.size():
+			if cases[i].y <= pieds and vivants[i]:
+				cout[i] = 0
+				paliers[0].append(i)
+		au_sol = _appuis
 	for i in cases.size():
-		if cases[i].y == 0 and vivants[i] and not _sans_sol.has(i):
+		if cases[i].y == 0 and vivants[i] and cout[i] == 99 and not _sans_sol.has(i):
 			au_sol += 1
 			cout[i] = 0
 			paliers[0].append(i)
@@ -733,12 +795,16 @@ func mine(vide: Callable) -> void:
 
 func verifie() -> void:
 	_a_verifier = false
+	if pilotis and not souche:
+		pilotis.regarde()
+		_a_verifier = false
 	if _entaille != Vector3.ZERO and not souche:
 		var vers := _desequilibre()
 		if vers != Vector3.ZERO:
 			_abat(vers)
 			_a_verifier = false
-	var chutes := non_soutenus()
+	var chutes := non_soutenus() if not pieds or souche or _corps_touche else PackedInt32Array()  # Un pied de moins ne change rien au reste.
+	_corps_touche = false
 	if not chutes.is_empty():
 		var attente := {}
 		for i in chutes:
@@ -820,5 +886,7 @@ func charge(d: Variant) -> void:
 			k.queue_free()
 	if surprise:
 		surprise.charge()
+	if pilotis:
+		pilotis.charge()
 	if restants > 0:
 		PhysicsServer3D.body_set_space(_corps, get_world_3d().space)

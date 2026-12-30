@@ -178,7 +178,12 @@ func eaux() -> void:
 	v.call(absf(eau.surface(180, 40) - haut + 1.5) < 0.05, "son niveau se règle")
 	var r := riviere([Vector2(250, -12), Vector2(232, 12), Vector2(210, 34), Vector2(182, 40)])
 	v.call(r != null and r.ajout.pts.size() >= 12 and eau.surface(232, 12) != Eau.SEC, "une rivière se dessine à la souris")
-	v.call(haut - 1.45 >= eau.surface(210, 34) and eau.surface(210, 34) >= eau.surface(232, 12) and eau.surface(232, 12) != Eau.SEC, "elle sort du lac et descend toujours, même dessinée à l'envers")
+	# Du bout le plus haut au plus bas : dans le carton, sans la crête du bord, c'est le lac qui est en bas.
+	var niv := [eau.surface(180, 40), eau.surface(210, 34), eau.surface(232, 12), eau.surface(248, -9)]
+	print("niveaux de la rivière, du lac à l'autre bout : ", niv)
+	var descend := range(3).all(func(k: int) -> bool: return niv[k] >= niv[k + 1] - 0.05)
+	var monte := range(3).all(func(k: int) -> bool: return niv[k] <= niv[k + 1] + 0.05)
+	v.call(not Eau.SEC in niv and (descend or monte), "reliée au lac, elle descend toujours dans le même sens, même dessinée à l'envers")
 	v.call(riviere([Vector2(330, 0), Vector2(333, 0)]) == null, "un simple clic ne fait pas une rivière")
 	ed._sol = Vector3(232, 0, 12)
 	v.call(Eau.dedans(ed.eau_de(r), Vector2(232, 12)) and ed.nom_de(r) == "Rivière", "on la reprend en cliquant dans l'eau")
@@ -196,7 +201,18 @@ func eaux() -> void:
 	ed.supprime()
 	v.call(eau.surface(-43, 5) == Eau.SEC, "la mare du hameau s'enlève")
 	ed._refait_eau()
-	v.call(eau.coffres.size() == 3, "chaque lac a son coffre")
+	v.call(eau.coffres.filter(func(c: Dictionary) -> bool: return not c.has("cascade")).size() == 3, "chaque lac a son coffre")
+	var chute := pose("eau", "cascade", Vector2(205, -120), 0.5)
+	v.call(chute != null and ed.nom_de(chute) == "Cascade" and eau.surface(207, -115) != Eau.SEC, "une cascade se pose, avec son bassin")
+	ed.regle(chute, "h", 18.0)
+	ed.regle(chute, "l", 12.0)
+	ed._refait_eau()
+	v.call(eau.cascades.any(func(c: Cascade) -> bool: return c.haut == 18.0 and c.large == 12.0), "sa taille se règle")
+	prends(chose("eau", "cascade", Vector2(230, -216)))
+	var cap: float = ed.place(ed.choix[0])[2]
+	ed.tourne()
+	ed._refait_eau()
+	v.call(ed.choix[0].ajout == null and absf(angle_difference(ed.place(ed.choix[0])[2], cap + PI / 12)) < 0.01 and eau.cascades.size() == 4, "une cascade du jeu se tourne")
 
 
 ## Ce que montre un monde : de quoi en comparer deux.
@@ -677,6 +693,10 @@ func captures() -> void:
 	ed.prend_modele("metier", "roue")
 	regarde.call(Vector2(170, -120), 70.0, -0.3)
 	await photo("editeur-casse")
+	ed.vue._defile.scroll_vertical = 850
+	ed.prend_modele("metier", "tour_siege")
+	regarde.call(Vector2(170, -120), 120.0, -0.3)
+	await photo("editeur-tours")
 	ed.prend_outil(Editeur.Outil.OBJETS)
 	await photo("editeur-objets")
 	ed.vue._tiroir = "À casser"
@@ -717,6 +737,16 @@ func captures_eau(regarde: Callable) -> void:
 	ed.vue.dis("")
 	regarde.call(Vector2(212, -90), 80.0, 0.35)
 	await photo("editeur-lac")
+	prends(chose("eau", "cascade", Vector2(205, -120)))
+	ed.supprime()
+	pose("eau", "cascade", Vector2(210, -108), -0.15)
+	ed.prend_outil(Editeur.Outil.EAU)
+	prends(chose("eau", "cascade", Vector2(210, -108)))
+	ed.choix_change.emit()
+	ed.vue.dis("")
+	regarde.call(Vector2(212, -98), 62.0, 0.35, -0.6)
+	await photo("editeur-cascade")
+	ed.supprime()
 	ed.choix.clear()
 	ed.choix_change.emit()
 	ed.prend_modele("eau", "riviere")
