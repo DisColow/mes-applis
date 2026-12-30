@@ -86,7 +86,7 @@ func _montagnes() -> void:
 func _terrain() -> void:
 	plan = Carte.new()
 	plan.zone = zone
-	_eaux(false)
+	_eaux()
 	_nuages_ciel()
 	for n in nuages:
 		n.position = Vector3(_rng.randf_range(-190, 190), _rng.randf_range(58, 92), _rng.randf_range(-2700, 60))
