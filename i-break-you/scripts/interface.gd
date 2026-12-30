@@ -308,6 +308,9 @@ func _construit_menu() -> void:
 		for c: Button in paire:
 			rang.add_child(c)
 		v.add_child(rang)
+	var essai := _bouton("Nouveau : film ou dessin ?", Color(0.98, 0.9, 0.62), compare_images, 350.0)
+	_menu.add_child(essai)
+	essai.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 28)
 	_suite = _bouton("", Color(0.5, 0.88, 0.45), _continue, 674.0)
 	v.add_child(_suite)
 	v.move_child(_suite, 2)
@@ -526,6 +529,36 @@ func _ouvre_dialogue(scene: String) -> SceneDialogue:
 		Jeu.scenes_vues[scene] = true
 		Jeu.enregistre())
 	return d
+
+
+# --- Film ou dessin ? ----------------------------------------------------------
+
+## Le même moment des dialogues, joué en film ou dessiné en plein écran : Po compare. La dernière façon choisie sert dans l'histoire.
+func compare_images() -> void:
+	var deja := monde is Debut
+	_ouvre_popup("FILM OU DESSIN ?", [
+		_ligne("Le même moment, de deux façons. Laquelle garde-t-on ?" if deja else "Ibrek remercie la table de pépé. Le même moment, de deux façons."),
+		_bouton("Voir en cinématique", JAUNE, _montre_extrait.bind(0), 460.0),
+		_bouton("Voir en illustration", Color(1.0, 0.68, 0.4), _montre_extrait.bind(1), 460.0),
+		_ligne("La dernière que tu regardes sera celle de l'histoire.\nÇa se change aussi dans les réglages.", 20),
+		_bouton("Retour au menu" if deja else "Retour", Color(0.45, 0.75, 0.9), func() -> void:
+			Debut.extrait = ""
+			_ferme_popup()
+			if deja:
+				_rideau(func() -> void: recommencer.emit()), 460.0),
+	])
+
+
+func _montre_extrait(facon: int) -> void:
+	Jeu.reglages.scenes = facon
+	Jeu.enregistre()
+	_ferme_popup()
+	Debut.extrait = "extrait_table"
+	_rideau(func() -> void:
+		if not monde is Debut:
+			demarre(-5)
+		_hud.visible = false
+		_ouvre_dialogue(Debut.extrait).finie.connect(compare_images))
 
 
 # --- Mission ------------------------------------------------------------------
@@ -1683,6 +1716,15 @@ func _reglages() -> void:
 		Jeu.enregistre())
 	maj_d.call()
 	grille.add_child(d)
+	var i := _bouton("", Color(0.6, 0.85, 0.5), Callable(), 400)  # Les moments imagés des dialogues.
+	i.add_theme_font_size_override("font_size", 23)
+	var maj_i := func() -> void: i.text = "Dialogues : " + ["cinématiques", "illustrations"][Jeu.reglages.scenes]
+	i.pressed.connect(func() -> void:
+		Jeu.reglages.scenes = 1 - int(Jeu.reglages.scenes)
+		maj_i.call()
+		Jeu.enregistre())
+	maj_i.call()
+	grille.add_child(i)
 	_ouvre_popup("RÉGLAGES", [grille, _ligne("Le carton et le nombre de débris (et de soldats) changent à la partie suivante.", 19),
 		_bouton("Fermer", JAUNE, func() -> void:
 			if get_tree().paused:

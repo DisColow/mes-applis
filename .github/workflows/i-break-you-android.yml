@@ -179,6 +179,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- armee
       - name: Les dialogues, avec chacun des choix
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- dialogue
+      - name: Les moments imagés des dialogues, en film et en dessin
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- images-dialogue
       - name: La planche volante
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- planche
       - name: Un robot fait les livraisons fragiles

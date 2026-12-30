@@ -3,7 +3,8 @@ extends RefCounted
 ## Les textes des dialogues. Les personnages ne savent pas tout : de temps en temps, un doute ou une question, en passant, jamais
 ## souligné ni commenté. Un ou deux par scène au plus, et la plupart des scènes s'en passent. Une réplique :
 ##   qui, mine, t (texte, BBCode permis), face (mine de celui qui écoute), gros (décor de Mines.DECORS : gros plan),
-##   effet (onomatopée géante), son. Un choix : {"choix": [[texte du bouton, [répliques]], …]}.
+##   effet (onomatopée géante), son, image (les répliques qui la portent se jouent en film ou en dessin plein écran :
+##   voir films_dialogue.gd et illustration.gd). Un choix : {"choix": [[texte du bouton, [répliques]], …]}.
 
 const I := "ibrek"
 const O := "odile"
@@ -97,8 +98,8 @@ const SCENES := {
 		{"qui": O, "mine": "malin", "t": "Tout ce qui dépasse, tout ce qui brille, tout ce qui fait rire, ils le jettent ici. Et toi, tu as une cape bleue et un slip rouge.", "face": "fier"},
 		{"qui": I, "mine": "fier", "t": "Beau slip.", "face": "mort"},
 		{"qui": O, "mine": "content", "t": "Très beau slip. Bienvenue chez les trop colorés.", "face": "extase"},
-		{"qui": I, "mine": "beat", "t": "Toi réparer moi. Toi gentille. Moi dire merci à la table aussi.", "effet": "CRAC !", "son": "casse", "face": "machoire"},
-		{"qui": O, "mine": "mort", "t": "C'était la table de pépé. Elle avait survécu à deux déménagements et une inondation.", "face": "fier"},
+		{"qui": I, "mine": "beat", "image": "table", "t": "Toi réparer moi. Toi gentille. Moi dire merci à la table aussi.", "effet": "CRAC !", "son": "casse", "face": "machoire"},
+		{"qui": O, "mine": "mort", "image": "table", "t": "C'était la table de pépé. Elle avait survécu à deux déménagements et une inondation.", "face": "fier"},
 		{"qui": O, "mine": "nerveux", "t": "D'accord. Tu es TRÈS fort. Alors on va avoir une règle. Une seule. On ne casse pas les gentils.", "face": "vide"},
 		{"qui": I, "mine": "pense", "t": "[shake rate=16 level=7]On… casse… pas… les… gentils…[/shake]", "gros": "cerveau", "son": "aspire"},
 		{"qui": I, "mine": "nerveux", "t": "Et la table, elle était gentille ?", "face": "poli"},
@@ -282,7 +283,14 @@ const SCENES := {
 
 
 ## Une scène, prête à être jouée. Dans l'histoire, ils se connaissent déjà en arrivant au hameau : on passe les présentations.
+## « extrait_table » : juste ce qu'il faut autour d'un moment imagé, pour comparer le film et le dessin.
 static func scene(nom: String) -> Array:
+	if nom.begins_with("extrait_"):
+		var image := nom.trim_prefix("extrait_")
+		for l: Array in SCENES.values():
+			for k in l.size():
+				if l[k].get("image", "") == image:
+					return l.slice(maxi(k - 3, 0), k + 4)
 	var l: Array = SCENES[nom].duplicate()
 	if nom == "histoire_arrivee":
 		var la := 0

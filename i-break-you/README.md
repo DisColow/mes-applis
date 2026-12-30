@@ -296,6 +296,22 @@ Chacun connaît les mêmes 18 grimaces, et celui qui écoute réagit aussi :
 ![Les grimaces d'Odile](docs/grimaces-odile.png)
 ![Les grimaces de M. Plinthe](docs/grimaces-plinthe.png)
 
+#### Les moments imagés : en film ou en dessin
+
+Quand il se passe vraiment quelque chose dans une réplique (Ibrek remercie la table de pépé, la table n'y survit pas), on le voit.
+Deux versions à comparer, avec le bouton **Nouveau : film ou dessin ?** en haut à droite du menu :
+
+| Cinématique en 3D | Illustration plein écran |
+|---|---|
+| ![Film](docs/image-table-film.png) | ![Dessin](docs/image-table-dessin.png) |
+
+![Le choix](docs/image-table-choix.png)
+
+La dernière version regardée est celle que l'histoire utilise ; **Réglages > Dialogues** en change aussi.
+Pour l'instant, un seul moment existe : la table. Pour en ajouter un, mettre `"image": "nom"` sur les répliques concernées dans
+`repliques.gd`, puis écrire son film dans `films_dialogue.gd` et son dessin dans `dialogue/illustration.gd`.
+Le film demande le décor de la décharge ; ailleurs, c'est le dessin qui s'affiche.
+
 ### La montée en puissance
 
 Tout ce qu'on casse rend plus fort, sur **60 niveaux**. Les poings nus n'arrivent qu'à la fin, et les dix derniers niveaux donnent les pouvoirs
@@ -1514,6 +1530,8 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `dialogue/portrait.gd`, `portrait_*.gd` | les visages : ressorts, yeux, bouche, larmes, puis un fichier par personnage |
 | `dialogue/encre.gd` | le trait à l'encre, les aplats et la trame de points |
 | `dialogue/scene_dialogue.gd`, `decor.gdshader` | la mise en scène : boîte de texte, cadrages, choix, fonds |
+| `dialogue/illustration.gd` | les illustrations plein écran des moments imagés, dessinées par le code |
+| `films_dialogue.gd` | les mêmes moments en cinématique 3D |
 | `visee.gd` | le verrouillage d'une pièce |
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
@@ -1631,6 +1649,8 @@ godot --headless --path . --fixed-fps 60 -- armee          # un robot balaie l'a
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-armee   # ses images
 godot --headless --path . --fixed-fps 60 -- dialogue       # la scène de dialogue, avec chacun des choix
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses images
+godot --headless --path . --fixed-fps 60 -- images-dialogue   # la table cassée, en film puis en dessin
+godot --path . --resolution 1560x720 --fixed-fps 60 -- captures-images film   # ses images (ou dessin), dans /tmp/film
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --headless --path . --fixed-fps 60 -- camps        # sirène, renforts, libération, couleur

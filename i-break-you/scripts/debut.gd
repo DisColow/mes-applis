@@ -49,6 +49,8 @@ const BOUT := -96.0  ## Le hameau commence derrière le virage.
 const CHUTE_COUSSIN := 1.35
 const RAYON_COUSSIN := 2.7
 
+static var extrait := ""  ## Un dialogue à montrer seul, sans l'histoire autour (Interface.compare_images).
+
 var etape := E.FILMS
 var fait := 0.0  ## Où en est la leçon : de 0 à 1, ou combien de fois.
 var bravo := 0.0  ## Au-dessus de zéro : elle est réussie, on souffle avant la suivante.
@@ -106,6 +108,7 @@ func _terrain() -> void:
 
 func _construit() -> void:
 	sol.aplanit(ATELIER, Vector2(5.5, 6.5))
+	sol.aplanit(FilmsDialogue.TABLE, Vector2(2.4, 3.4))
 	sol.construit()
 	_ordures()
 	_pose_atelier()
@@ -394,6 +397,10 @@ func commence(_niveau_depart := 1) -> void:
 	super(1)
 	heros.position = au_sol(DEPART) + Vector3.UP * 0.1
 	heros.mains_vides = true  # Le maillet, Odile le lui donnera.
+	if extrait != "":  # Il reste « en scène » : rien n'est gardé, rien ne commence.
+		heros.tourne_vers(Vector3.FORWARD)
+		camera.debut()
+		return
 	film.emit(films.monde_heureux, func() -> void:
 		film.emit(films.trouvaille, func() -> void:
 			heros.position = au_sol(DEPART) + Vector3.UP * 0.1

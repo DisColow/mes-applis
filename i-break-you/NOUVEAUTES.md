@@ -1,5 +1,12 @@
 **Les dialogues de l'histoire respirent mieux.** Les doutes ajoutés dans la 0.76 étaient trop appuyés : il n'en reste que quelques-uns, en passant.
 
+**Film ou dessin ? À toi de comparer.** Quand Ibrek remercie la table de pépé, on le voit enfin faire. Le même moment existe de deux façons, avec les mêmes répliques.
+
+- **Au menu, en haut à droite** : « Nouveau : film ou dessin ? » joue l'une, puis l'autre, autant de fois que tu veux.
+- **En cinématique** : la scène se joue dans la cour de l'atelier. Tap. Tap. Et la table part au ralenti.
+- **En illustration** : une image plein écran dessinée à l'encre, en deux temps, derrière le texte.
+- **La dernière regardée sert dans l'histoire.** Ça se change aussi dans les réglages, à « Dialogues ».
+
 **Le hameau du départ est entièrement refait, en pente.** Le bas du village, un ravin, une place perchée à six mètres, et un moulin géant tout en haut, qu'on voit de partout.
 
 - **Deux ponts, et ils cassent** : une règle d'écolier posée sur des crayons au-dessus du ravin, et une passerelle de bâtons de glace suspendue entre le moulin et la boîte d'allumettes. Fais tomber la maison, la passerelle suit.
