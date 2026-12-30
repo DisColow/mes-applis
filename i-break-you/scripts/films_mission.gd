@@ -350,6 +350,8 @@ func _fuite(c: Cinema) -> void:
 	if c.passe:
 		return
 	# En bas du village aussi.
+	for m in _gens:
+		m.queue_free()
 	_gens.clear()
 	for k in 11:
 		var m := _figurant(_sol([3.0, -1.5, 5.0, 0.5, -3.0, 8.5, 6.5, 9.5, 4.0, 1.5, 8.0][k], [-14.0, -12.0, -17.0, -20.0, -15.5, -19.0, -13.5, -16.0, -21.0, -16.5, -22.0][k]), FilmsHistoire.ROBES[(k + 2) % 6], [1.0, 0.94, 1.05][k % 3])

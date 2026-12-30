@@ -1296,6 +1296,7 @@ func captures_mission() -> void:
 	ecran._lance(-3)
 	await images(40)
 	var m := monde()
+	await images(110)
 	await photo("mission-arrivee")
 	await _chez_josette()
 	await _photos_lues({0: "flashback-vaches", 2: "flashback-village", 3: "flashback-place", 5: "flashback-chouquette", 6: "flashback-champ", 7: "mission-armee", 11: "flashback-baraques", 12: "mission-voiture", 15: "flashback-depart", 17: "flashback-loyer", 23: "flashback-audiences"})
