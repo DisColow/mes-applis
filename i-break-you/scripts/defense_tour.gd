@@ -46,7 +46,7 @@ func _physics_process(dt: float) -> void:
 	if not monde.en_jeu or not fachee():
 		return
 	var h := monde.heros
-	if h.sieste > 0.0 or not dessous(h.position):
+	if h.sieste > 0.0 or h.carton.actif or not dessous(h.position):
 		_compte = maxf(_compte, 1.0)
 		return
 	if not _dit:
@@ -105,6 +105,8 @@ func _ecrase(c: Dictionary) -> void:
 	var ici: Vector3 = c.ici
 	var h := monde.heros
 	if Vector2(h.position.x - ici.x, h.position.z - ici.z).length() < RAYON and absf(h.position.y - ici.y) < 2.6:
+		if h.carton.actif:  # Un colis sur un carton : l'imposture est finie.
+			h.carton.sort()
 		h.blesse(blessure)
 	for e: Ennemi in monde.ennemis.duplicate():
 		if not e.vole and e.position.distance_to(ici) < RAYON:
