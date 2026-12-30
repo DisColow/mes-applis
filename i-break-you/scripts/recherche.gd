@@ -2,7 +2,7 @@ class_name Recherche
 extends Node
 ## NORMA cherche Ibrek. Raser ses bâtiments ou démonter ses automates fait monter les étoiles, et chaque gros dégât appelle
 ## une vague de parachutistes. Pour avoir la paix, il suffit de ne plus être vu : derrière un mur, loin, sous l'eau, dans un camp
-## libéré ou sous un carton (carton.gd). Au bout de quelques secondes, tout le monde oublie et les renforts rentrent.
+## libéré ou sous un carton (cachette.gd). Au bout de quelques secondes, tout le monde oublie et les renforts rentrent.
 ## Seulement sur la grande carte. Les camps gardent leur sirène : dedans, aucune vague d'ici ne tombe (voir camp.gd).
 
 signal change(etoiles: int)

@@ -73,6 +73,7 @@ var prises := Prises.new()
 var montagne := Montagne.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
+var boite := Rect2(Carton.COIN, Carton.FIN - Carton.COIN)  ## Les parois de ce carton-là.
 var carton := false  ## Cette mapmonde-ci est dans un carton (voir carton.gd). Jamais Morneville, Chutt ni le début de l'histoire.
 var eau := Eau.new()
 var herbes: Array[Herbes] = [Herbes.gazon(), Herbes.touffes()]
@@ -280,12 +281,16 @@ func _terrain() -> void:
 	_nuages_ciel()
 	if not carton:
 		_mer(Color(0.3, 0.7, 0.95))
-	elif Carte.edition:  # Vues d'en haut, les parois gêneraient : juste la table.
-		_mer(Color(0.66, 0.46, 0.33))
 	else:
-		var c := Carton.new()
-		c.monde = self
-		add_child(c)
+		_met_en_carton()
+
+
+## Le carton, sa table et son sous-sol.
+func _met_en_carton(theme := "prairie") -> void:
+	var c := Carton.new()
+	c.monde = self
+	c.theme = theme
+	add_child(c)
 
 
 ## Les rivières et les lacs de la carte. `places` : ceux de la grande carte, en plus de ceux que l'éditeur a ajoutés.
@@ -360,7 +365,7 @@ func borne_vol(avant: Vector3, p: Vector3) -> Vector3:
 	p.x = clampf(p.x, Montagne.X0 - 60.0, Plaine.X1 + 60.0)
 	p.z = clampf(p.z, Plaine.Z1 - 60.0, Plaine.Z0 + 60.0)
 	if carton:
-		p = Carton.dedans(p)
+		p = Carton.dedans(p, boite)
 	if p.y < Envol.LIBRE and jouable(p).distance_to(p) > 0.05:
 		p.y = Envol.LIBRE
 	return p
@@ -460,7 +465,7 @@ func ecarte_nuages(pos: Vector3, dir: Vector3) -> void:
 		var tw := n.create_tween().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.tween_interval(clampf(devant * 0.004, 0.0, 0.7))
 		var la := n.position + vers * (110.0 - cote.length()) + dir * 25.0
-		tw.tween_property(n, "position", Carton.dedans(la) if carton else la, 1.6)
+		tw.tween_property(n, "position", Carton.dedans(la, boite) if carton else la, 1.6)
 
 
 ## Arrache le sol : cuvette, plaques de terre qui volent, et tout ce qui était posé dessus tombe.
@@ -557,6 +562,10 @@ func pose_ajout(a: Dictionary) -> Node3D:
 			n.rotation.y = a.rot
 		"portail":
 			n = pose_portail(a)
+		"decoupe":
+			n = Decoupe.new(a)
+			n.transform = Transform3D(Basis(Vector3.UP, a.rot), Vector3(a.x, Decoupe.pied(self, a.x, a.z, a.rot, a.l), a.z))
+			add_child(n)
 	return n
 
 
@@ -787,7 +796,7 @@ func _construit() -> void:
 			[8, -165, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
 			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
 		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
-	_pose_ajouts(["objet", "ennemi", "portail"])
+	_pose_ajouts(["objet", "ennemi", "portail", "decoupe"])
 	_fixe = true
 	guichet = Guichet.new()
 	guichet.monde = self

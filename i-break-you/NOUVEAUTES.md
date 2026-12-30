@@ -13,6 +13,12 @@
 - **Une seule étoile au début**, puis deux au niveau 8, trois au niveau 20 et quatre au niveau 35.
 - **Sous l'eau** et **dans un camp libéré**, tu es caché aussi. Dans les camps, seule la sirène appelle des renforts.
 
+**L'éditeur de monde est dans le carton, lui aussi.** On y voit les vraies parois, la table et les montagnes découpées. Celles qui te cacheraient la carte s'effacent toutes seules.
+
+- **Des décors en carton à poser** : « Objets », tiroir « Limites ». Montagnes, collines, sapins, immeubles ou paroi toute nue, pour délimiter un endroit. Rien ne les casse, rien ne passe à travers.
+- **Tire une ligne** : garde le bouton appuyé, et ils s'alignent tout du long. Longueur, hauteur et peinture se règlent ensuite.
+- **Tes zones ont chacune leur carton**, avec un décor assorti au sol : montagnes, dunes rouges, sommets enneigés ou immeubles.
+
 **Des tours géantes sur pilotis.** Quatre tours de NORMA, de 43 à 74 mètres de haut, posées sur 9 à 36 pieds rayés de jaune.
 
 - **Il faut casser TOUS les pieds.** Tant qu'il en reste un seul, la tour tient. Elle penche de plus en plus, et le compte s'affiche à chaque pied.
@@ -41,7 +47,7 @@
 - **Dedans** : les montagnes du bord sont des découpages peints, et les nuages du coton pendu à un fil.
 - **Pour revenir en arrière** : menu, « Réglages », « Dans un carton : non ». Les montagnes reviennent aussitôt.
 
-La taille du monde n'a pas changé. Morneville, Chutt et le début de l'histoire gardent leur ciel, comme les défis et les zones à part.
+La taille du monde n'a pas changé. Morneville, Chutt et le début de l'histoire gardent leur ciel, comme les défis.
 
 **Des rivières et des lacs.** Une rivière traverse la Grande Plaine et se jette dans un grand lac. Il y a aussi une mare au hameau, et de l'eau sous le pont de la plaine.
 

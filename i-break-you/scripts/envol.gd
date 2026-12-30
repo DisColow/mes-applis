@@ -122,7 +122,7 @@ func _vole(dt: float) -> void:
 	if h.position.y < LIBRE + 2.0 and allure > 12.0:  # Une crête arrive : il passe par-dessus tout seul.
 		var loin := h.position + plat * 0.9
 		if h.monde.carton:  # Une paroi de carton ne se survole pas.
-			loin = Carton.dedans(loin)
+			loin = Carton.dedans(loin, h.monde.boite)
 		if h.monde.jouable(loin).distance_to(loin) > 0.5:
 			vers = maxf(vers, 46.0 * fois)
 	if not descend and allure > 3.0:  # En rase-mottes, il suit les collines au lieu de les raboter.

@@ -115,6 +115,18 @@ Une partie commencée sur une autre carte ne reprend que le héros et sa progres
 mise à jour suivante l'apporte à tout le monde. Avant de publier, rejouer l'histoire dessus : `godot --headless --path . --fixed-fps 60 -- mission monde-officiel`
 (aussi `parcours` et `livraisons`). Une carte reçue avant sur le téléphone laisse la place au monde officiel s'il est plus récent.
 
+**Les décors en carton** : « Objets », tiroir « Limites ». Montagne, collines, sapins, immeubles ou paroi nue : un clic en pose un, tirer la souris en aligne
+autant qu'il faut. Longueur (6 à 60 m), hauteur (3 à 40 m) et peinture se règlent dans la fiche. Rien ne les casse et rien ne les traverse. Dans le code :
+`scripts/decoupe.gd`, qui dessine aussi le décor autour des cartes. Dans l'éditeur, le côté du décor qui cacherait la carte s'efface. Essais : `decoupes`, `captures-decoupes`.
+
+| La grande carte dans son carton | Les décors à poser |
+|---|---|
+| ![Carton](docs/editeur-carton-loin.png) | ![Décors](docs/editeur-decoupes.png) |
+| **Régler une montagne** | **Une zone « désert »** |
+| ![Réglages](docs/editeur-decoupe-reglee.png) | ![Désert](docs/editeur-zone-desert.png) |
+| **Le même désert, en jeu** | **Une zone « ville », en jeu** |
+| ![Désert en jeu](docs/zone-desert-carton.png) | ![Ville en jeu](docs/zone-ville-carton.png) |
+
 **Les zones** : le bouton en haut à gauche choisit la carte à modifier. La grande carte (hameau, plaine, village, ville), Chutt, et jusqu'à vingt-quatre
 zones créées dans l'éditeur, de 116 mètres sur 326. On passe de l'une à l'autre par un portail (« Objets », tiroir « Passages »), derrière un court chargement :
 une seule zone est en mémoire à la fois. Le héros garde son niveau, ses pièces et son équipement, et chaque zone reste comme on l'a laissée, sauvegarde comprise.
@@ -131,7 +143,8 @@ Essais : `editeur`, `mondes` (créer une zone, la relier, y voyager, y reprendre
 ## Le monde dans un carton
 
 La mapmonde tient dans un carton ouvert, posé sur une table, dans un sous-sol. Le réglage **Dans un carton** ramène les montagnes et le ciel d'avant ;
-rien d'autre ne change de place. Morneville, Chutt et le début de l'histoire gardent leur ciel.
+rien d'autre ne change de place. Les zones créées dans l'éditeur ont chacune leur carton, avec un décor assorti à leur sol. Morneville, Chutt, les défis et le
+début de l'histoire gardent leur ciel.
 
 | Au départ | Au pied d'une paroi |
 |---|---|

@@ -148,6 +148,8 @@ func empreinte() -> int:
 
 
 static func nom_objet(quoi: String) -> String:
+	if Decoupe.GENRES.has(quoi):
+		return Decoupe.GENRES[quoi].nom
 	if quoi == "portail":
 		return "Portail vers une zone"
 	return Bazar.FICHES[quoi].nom if Bazar.a(quoi) else OBJETS.get(quoi, quoi.capitalize())
@@ -284,6 +286,14 @@ static func _ajout(x: Variant) -> Dictionary:
 				a.dessus = str(x.get("dessus", "")).left(40)
 			if _nombre(x.get("e")):
 				a.e = clampf(x.e, 0.5, 3.0)
+		"decoupe":
+			if not Decoupe.GENRES.has(quoi):
+				return {}
+			for k: String in Decoupe.COTES:
+				a[k] = clampf(x[k] if _nombre(x.get(k)) else Decoupe.GENRES[quoi][k], Decoupe.COTES[k][0], Decoupe.COTES[k][1])
+			a.theme = str(x.get("theme", "prairie"))
+			if not Decoupe.PEINTURES.has(a.theme):
+				a.theme = "prairie"
 		"portail":
 			a.vers = str(x.get("vers", "")).left(40)
 		"ennemi":
