@@ -1,3 +1,12 @@
+**CASSE-TOUT : six défis de destruction.** Chacun a sa carte à part, avec son écran de chargement. On y va par le bouton « Défis » du menu, ou par le stand « CASSE-TOUT » du hameau.
+
+- **Un seul coup** : un coup, et tout le reste doit tomber tout seul. **Table rase** : une minute pour faire monter la facture.
+- **Les voisins dorment** : rase les tours grises sans abîmer les maisons. **Trois bombes** : bien lancées, et sans les poings.
+- **Le déménageur** : trois maisons à jeter sur le reste. **Météorite polie** : une seule chute, NORMA dessous, les voisins à côté.
+- **La force est prêtée**, la même pour tout le monde : ton record ne dépend que de toi. Bronze, argent, or, et on recommence d'un doigt.
+- **Les médailles rapportent** des pièces, et l'or un point de muscle. Le stand du hameau les paie.
+- **Dans l'éditeur**, les six cartes s'ouvrent avec le sélecteur, et se modifient comme le reste.
+
 **Des limites de zones enfin jolies.** Les rochers mauves tous pareils ont disparu : chaque endroit fermé annonce ce qu'il cache.
 
 - **Le jardin de pépé** : une haute haie de roses et sa barrière blanche. **La réserve de jouets** : des cubes géants empilés.

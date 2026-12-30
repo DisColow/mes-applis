@@ -279,8 +279,9 @@ func captures() -> void:
 		var h: Heros = essai.monde().heros
 		h.position = essai.monde().sol_pose(Vector2(g.devant().x + 1.0, g.devant().z + 0.5))
 		h.tourne_vers(g.position - h.position)
+		essai.monde().ennemis.clear()
 		essai.monde().camera.lacet = h._cap - 0.5
-		await essai.images(90)
+		await essai.images(420)
 		await essai.photo("defis-stand")
 		ui().defis.part(1)
 		while ui().get_children().filter(func(n: Node) -> bool: return n is Chargement and n._vu > 0.45).is_empty():

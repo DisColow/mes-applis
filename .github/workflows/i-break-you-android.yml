@@ -113,6 +113,10 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- attractions
       - name: L'éditeur de monde, sa carte et son envoi au téléphone
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- editeur
+      - name: Défis de destruction
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- defis
+      - name: Les cartes des défis dans l'éditeur
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- defis-editeur
       - name: Les zones, leurs portails et le sélecteur de carte
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- mondes
       - name: L'histoire se joue toujours sur la carte dessinée par Po

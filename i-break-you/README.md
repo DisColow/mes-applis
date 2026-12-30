@@ -909,6 +909,51 @@ Elles se posent dans l'éditeur : « Bâtiments », rubrique « À casser ». Au
 Les modèles sont dans `scripts/amusements.gd`, leurs réactions dans `scripts/surprise.gd` (avec `roulant.gd`, `vague.gd`, `billes.gd`, `feux.gd`). Pour en ajouter une :
 une fiche marquée `"surprise": true` dans `Metiers.FICHES`, une fonction qui pose ses blocs, et un cas dans `Surprise`. Essais : `attractions`, `captures-attractions`.
 
+### Les défis de destruction
+
+Six petites cartes à part, faites pour être recommencées. On les lance par « Défis » au menu, ou au stand « CASSE-TOUT » du hameau.
+
+| Le choix du défi | Le stand du hameau |
+|---|---|
+| ![Le choix](docs/defis-choix.png) | ![Le stand](docs/defis-stand.png) |
+| **L'écran de chargement** | **L'annonce** |
+| ![Chargement](docs/defis-chargement.png) | ![Annonce](docs/defis-annonce.png) |
+| **Une médaille** | **Sans déranger personne** |
+| ![Résultat](docs/defi-un-coup-resultat.png) | ![Résultat](docs/defi-voisins-resultat.png) |
+
+| Défi | Règle | Niveau prêté | Bronze | Argent | Or |
+|---|---|---|---|---|---|
+| **Un seul coup** | Un coup, le reste tombe tout seul | 23 | 20 % | 55 % | 90 % |
+| **Table rase** | Une minute pour faire monter la facture | 40 | 400 000 € | 700 000 € | 1 000 000 € |
+| **Les voisins dorment** | Raser les six tours grises en 2 min 30, sans abîmer les maisons | 23 | 50 blocs au plus | 20 | 3 |
+| **Trois bombes** | Trois bombes, pas de poings | 12 | 45 % | 70 % | 90 % |
+| **Le déménageur** | Trois maisons à soulever et à jeter | 55 | 40 % | 60 % | 80 % |
+| **Météorite polie** | Une seule chute : part de NORMA tombée, moins celle des voisins | 60 | 40 | 70 | 90 |
+
+| La carte | En jeu |
+|---|---|
+| ![Un seul coup](docs/defi-un-coup.png) Un seul coup | ![En jeu](docs/defi-un-coup-jeu.png) |
+| ![Table rase](docs/defi-table-rase.png) Table rase | ![En jeu](docs/defi-table-rase-jeu.png) |
+| ![Les voisins dorment](docs/defi-voisins.png) Les voisins dorment | ![En jeu](docs/defi-voisins-jeu.png) |
+| ![Trois bombes](docs/defi-trois-bombes.png) Trois bombes | ![En jeu](docs/defi-trois-bombes-jeu.png) |
+| ![Le déménageur](docs/defi-demenageur.png) Le déménageur | ![En jeu](docs/defi-demenageur-jeu.png) |
+| ![Météorite polie](docs/defi-meteorite.png) Météorite polie | ![En jeu](docs/defi-meteorite-jeu.png) |
+
+- Un tour de caméra montre la carte (toucher l'écran le passe), puis « 3, 2, 1 ». « Recommencer » saute le tour.
+- La force est prêtée, donc rien ne se gagne ni ne se perd pendant un défi. Un coup dans le vide ne compte pas.
+- À la fin, on attend que tout ait fini de tomber : ce qui s'écroule encore compte.
+- Le bronze rapporte 40 pièces, l'argent 60 de plus, l'or encore 100 et un point de muscle, une fois par partie. Le stand les paie.
+- Lancé du stand, un défi range la partie et la rend telle quelle au retour.
+
+Les cartes s'ouvrent dans l'éditeur, par le sélecteur. F5 lance le défi avec ses règles. Seul un défi retouché est gardé dans `monde.json` ; les autres suivent les mises
+à jour du jeu. Un portail posé dans un défi n'y apparaît pas.
+
+![Un défi dans l'éditeur](docs/editeur-defi.png)
+
+Dans le code : `scripts/defis.gd` (la liste, les règles, les médailles : c'est ici qu'on règle), `terrain_defi.gd` (le déroulement), `sol_defi.gd`, `defis_vue.gd` (l'écran),
+`guichet.gd` (le stand) et `chargement.gd` (l'écran de chargement, réutilisable). Pour un défi de plus : une ligne à la fin de `Defis.LISTE` et sa carte dans `cartes/defis/`.
+Essais : `defis`, `defis-editeur`, `defis-mesure ID` (un robot joue de plein de façons, pour régler les médailles), `captures-defis`.
+
 ### Les maisons habitées
 
 Au hameau et au village, les maisons à **drapeau vert** sont habitées. Tout le reste est à NORMA : les baraques grises au
@@ -1206,6 +1251,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - L'équilibre entre force, résistance et vitesse n'a été essayé que par des robots.
 - Chutt n'a été joué que par un robot : durée et difficulté pour un humain sont à régler.
 - Morneville n'a été essayée que par des robots, et la chute d'un étage entier n'a pas été mesurée sur un vrai téléphone.
+- Les défis de destruction n'ont été joués que par des robots : les médailles sont à régler avec de vrais doigts, et la fluidité de « Table rase » à mesurer sur un vrai téléphone.
 - Les ennemis ne contournent pas les bâtiments.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
   hésiter. Sa difficulté pour une vraie personne reste à vérifier.
@@ -1270,6 +1316,8 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `film_competence.gd`, `films_competences.gd` | le film d'une compétence avec son rang et ses boutons ; la liste des films, écrite par l'outil |
 | `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
 | `balayage.gd` | trait de vitesse du coup horizontal |
+| `defis.gd`, `terrain_defi.gd`, `sol_defi.gd`, `defis_vue.gd`, `guichet.gd` | les défis de destruction : liste et médailles, déroulement, terrain, écran, stand |
+| `chargement.gd` | l'écran entre deux cartes |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
 
 ```bash
@@ -1278,6 +1326,10 @@ godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
 godot --headless --path . --fixed-fps 60 -- mission        # un robot joue la première mission, trois fois
 godot --path . --fixed-fps 60 -- captures-films boss 20            # des images d'une cinématique (arrivee, vagues ou boss) dans /tmp/film
+godot --headless --path . --fixed-fps 60 -- defis          # les six défis : règles, fins, médailles, aller-retour
+godot --headless --path . --fixed-fps 60 -- defis-editeur  # leurs cartes dans l'éditeur
+godot --headless --path . --fixed-fps 60 -- defis-mesure table-rase       # des scores de robot, pour régler les médailles
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-defis     # leurs images (ou : captures-defis menu, captures-defis voisins)
 godot --headless --path . --fixed-fps 60 -- casse          # le compteur de casse
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la machine de près, dans /tmp/vues
