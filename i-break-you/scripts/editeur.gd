@@ -10,7 +10,7 @@ signal change  ## La carte vient de changer.
 signal choix_change
 signal dit(texte: String, grave: bool)
 
-enum Outil { CHOISIR, BATIMENTS, OBJETS, ENNEMIS, RELIEF, PEINDRE, FORET }
+enum Outil { CHOISIR, BATIMENTS, OBJETS, ENNEMIS, EAU, RELIEF, PEINDRE, FORET }
 enum Pinceau { MONTER, BAISSER, LISSER, APLANIR, ORIGINE }
 
 const JAUNE := Color(1.0, 0.82, 0.2)
@@ -40,7 +40,9 @@ class Chose:
 
 static var dossier := ""  ## Vide : Documents/I break you. Les essais en prennent un autre.
 
-var carte: Carte
+var racine: Carte  ## La grande carte, qui porte aussi toutes les zones. C'est elle qui va dans le fichier.
+var carte: Carte  ## La carte de la zone ouverte.
+var zone := "monde"  ## voir Mondes.
 var monde: Monde
 var vue: EditeurVue
 var partage := Partage.new()
@@ -56,8 +58,13 @@ var essence := 0  ## Mélangés, sapins, feuillus.
 var rayon := 9.0
 var force := 0.5
 var niveau_essai := 12
+var apercu := {}  ## Une étendue d'eau en train d'être réglée : {chose, quoi, v}.
 var enregistree := true
 var en_essai := false
+var _eau_sale := false
+var _eau_vue := 0
+var _cours := PackedVector2Array()  ## La rivière qu'on est en train de dessiner.
+var _pas_cours := 8.0
 
 # La caméra tourne autour d'un point du sol.
 var vise := Vector2(0, -30)
@@ -115,6 +122,7 @@ func _ready() -> void:
 		carte = Carte.ouvre(Carte.LIVREE)
 	if carte == null:
 		carte = Carte.new()
+	racine = carte
 	_garde_version()
 	add_child(partage)
 	cam.fov = 45.0
@@ -140,6 +148,101 @@ func _ready() -> void:
 	_ouvre_monde()
 
 
+## Seule la grande carte a sa Grande Plaine.
+func a_plaine() -> bool:
+	return monde.plaine.is_inside_tree()
+
+
+## Jusqu'où l'on se promène, et ce que montre la petite carte.
+func cadre_monde() -> Rect2:
+	return Rect2(-130, -385, 635, 445) if a_plaine() else Rect2(-65, -316, 130, 338)
+
+
+# --- Les zones ------------------------------------------------------------------------
+
+## Range la zone ouverte et ouvre une autre carte du jeu.
+func ouvre_zone(id: String) -> void:
+	if en_essai or monde == null or id == zone:
+		return
+	enregistre()
+	_ferme_monde()
+	await get_tree().process_frame
+	_annules.clear()
+	_refaits.clear()
+	zone = id
+	if id != "monde" and not racine.zones.has(id):
+		racine.zones[id] = Carte.neuve(id)
+	carte = racine if id == "monde" else racine.zones[id]
+	modele = {}
+	outil = Outil.CHOISIR
+	vise = Vector2(0, -20)
+	recul = 75.0
+	lacet = 0.0
+	tangage = -0.95
+	_ouvre_monde()
+	dit.emit(Mondes.nom(id), false)
+
+
+func neuve_zone(nom: String, theme: String) -> String:
+	var n := 1
+	while racine.zones.has("zone%d" % n):
+		n += 1
+	var c := Carte.neuve("zone%d" % n)
+	c.nom = nom if nom.strip_edges() != "" else "Zone %d" % n
+	c.theme = theme
+	racine.zones[c.zone] = c
+	_a_enregistrer()
+	return c.zone
+
+
+## La carte enlevée reste dans les anciennes versions, sur le disque.
+func jette_zone(id: String) -> void:
+	if id == zone or Mondes.FIXES.has(id):
+		return
+	enregistre()
+	_garde_version()
+	racine.zones.erase(id)
+	_refait_portails()
+	_a_enregistrer()
+
+
+func renomme_zone(id: String, nom: String) -> void:
+	if nom.strip_edges() == "" or Mondes.FIXES.has(id) or racine.zones[id].nom == nom:
+		return
+	racine.zones[id].nom = nom.strip_edges().left(30)
+	_refait_portails()
+	_a_enregistrer()
+
+
+## Leur panneau porte le nom de la zone d'en face.
+func _refait_portails() -> void:
+	for c in choses:
+		if c.genre == "portail":
+			c.noeud.queue_free()
+			c.noeud = fabrique(c.ajout, monde, monde)
+			_pose_noeud(c, place(c))
+	choix_change.emit()
+
+
+## Où peut mener un portail posé ici.
+func voisines() -> Array:
+	return Mondes.toutes().filter(func(id: String) -> bool: return id != zone and Mondes.visitable(id))
+
+
+## Choisit où mène un portail. Une zone neuve reçoit tout de suite le portail du retour, près de son départ.
+func relie(c: Chose, vers: String) -> void:
+	regle(c, "vers", vers)
+	if vers == "monde" or not racine.zones.has(vers):
+		return
+	var la: Carte = racine.zones[vers]
+	if la.ajoute.any(func(a: Dictionary) -> bool: return a.genre == "portail" and a.vers == zone):
+		return
+	var n := la.ajoute.filter(func(a: Dictionary) -> bool: return a.genre == "portail").size()
+	la.ajoute.append({"id": la.neuf_id(), "genre": "portail", "quoi": "portail", "x": 9.0 * ceilf(n / 2.0) * (1.0 if n % 2 else -1.0), "z": 10.0, "rot": PI})
+	la.ajoute[-1].vers = zone
+	dit.emit("Le portail du retour est posé dans « %s »." % la.nom, false)
+
+
 func _exit_tree() -> void:
 	Carte.edition = false
 	Carte.imposee = null
@@ -149,9 +252,9 @@ func _exit_tree() -> void:
 
 func _ouvre_monde() -> void:
 	Carte.edition = true
-	Carte.imposee = carte
+	Carte.imposee = racine
 	Barrages.leves = true
-	monde = Monde.new()
+	monde = Mondes.cree(zone)
 	monde.process_mode = PROCESS_MODE_DISABLED
 	add_child(monde)
 	move_child(monde, 0)
@@ -222,11 +325,22 @@ func _ouvre_monde() -> void:
 	for n: Node3D in debout:
 		if n.position.x > Sol.X0:
 			_poses_fixes.append({"noeud": n, "ecart": n.position.y - monde.hauteur(n.position.x, n.position.z)})
+	if zone == "monde":
+		for x: Dictionary in Eau.PLACES:
+			var c := Chose.new()
+			c.cle = Eau.cle(x)
+			c.genre = "eau"
+			c.quoi = x.quoi
+			c.base = [x.x, x.z, 0.0]
+			c.fiche = {"id": 0, "genre": "eau", "x": 0.0, "z": 0.0, "rot": 0.0, "monte": 0.0}.merged(x, true)
+			c.noeud = fabrique(c.fiche, monde, monde)
+			choses.append(c)
 	for a in carte.ajoute:
 		choses.append(_chose_ajoutee(a))
 	_accorde(true)
 	while _redessine() > 0:
 		pass
+	_refait_eau()
 	change.emit()
 
 
@@ -267,6 +381,22 @@ func est_batiment(c: Chose) -> bool:
 	return c.genre in ["batiment", "metier"]
 
 
+## Un bâtiment aplanit le sol, l'eau y creuse son lit : quand ça bouge, le relief est à refaire.
+func marque_le_sol(c: Chose) -> bool:
+	return est_batiment(c) or c.genre == "eau"
+
+
+## Une étendue d'eau comme Eau les veut. `p` : ailleurs qu'à sa place.
+func eau_de(c: Chose, p: Array = []) -> Dictionary:
+	var d: Dictionary = (c.ajout if c.ajout else c.fiche).duplicate()
+	if p.is_empty():
+		p = place(c)
+	d.merge({"x": p[0], "z": p[1], "rot": p[2]}, true)
+	if apercu.get("chose") == c:
+		d[apercu.quoi] = apercu.v
+	return d
+
+
 ## Largeur et profondeur en blocs, une fois tourné.
 func emprise(c: Chose) -> Vector2i:
 	if c.ajout:
@@ -286,6 +416,10 @@ func nom_de(c: Chose) -> String:
 			return nom_metier(c.quoi)
 		"ennemi":
 			return Carte.ENNEMIS[c.quoi]
+		"eau":
+			return "Lac" if c.quoi == "lac" else "Rivière"
+		"portail":
+			return "Portail : %s" % (Mondes.nom(c.ajout.vers) if Mondes.existe(c.ajout.vers) else "à régler")
 	return Carte.nom_objet(c.quoi)
 
 
@@ -349,12 +483,20 @@ static func fabrique(a: Dictionary, m: Monde, parent: Node) -> Node3D:
 			if a.quoi in Carte.PANNEAUX:
 				o.ecris(a.dessous, a.dessus)
 			return o
+		"portail":
+			var p := Portail.new(a.vers)
+			parent.add_child(p)
+			return p
 		"ennemi":
 			var e := Ennemi.new()
 			e.monde = m
 			e.type = int(a.quoi) as Ennemi.Type
 			parent.add_child(e)
 			return e
+		"eau":
+			var n := Eau.maquette(a)
+			parent.add_child(n)
+			return n
 	return null
 
 
@@ -385,8 +527,9 @@ func _accorde(relief: bool) -> void:
 	monde.plan = carte
 	monde.sol._plan = carte
 	monde.sol._peint = carte.peinture.sol
-	monde.plaine._plan = carte
-	monde.plaine._peint = carte.peinture.plaine
+	if a_plaine():
+		monde.plaine._plan = carte
+		monde.plaine._peint = carte.peinture.plaine
 	if relief:
 		_refait_sol()
 	for c in choses:
@@ -395,6 +538,8 @@ func _accorde(relief: bool) -> void:
 
 
 func _refait_sol() -> void:
+	monde.eau.prend(carte, zone == "monde")
+	_eau_sale = true
 	var l: Array[Array] = []
 	var qui: Array = []
 	var batis := choses.filter(func(c: Chose) -> bool: return est_batiment(c) and not Carte.dans_plaine(place(c)[0]))
@@ -419,18 +564,33 @@ func _refait_sol() -> void:
 			l.append([f[1], f[2]])
 			qui.append(null)
 	monde.sol.refait(l)
-	monde.plaine.refait()
+	if a_plaine():
+		monde.plaine.refait()
 	for k in qui.size():
 		if qui[k]:
 			qui[k].haut = monde.sol._replats[k][2]
 
 
+## La surface de l'eau. Pas pendant un coup de pinceau : ce serait trop long à chaque image.
+func _refait_eau() -> void:
+	_eau_sale = false
+	monde.eau.construit()
+	var h := var_to_str(monde.eau.corps).hash()
+	if h != _eau_vue:
+		_eau_vue = h
+		_herbe_partout()
+
+
 func _pose_noeud(c: Chose, p: Array) -> void:
+	if c.genre == "eau":  # Sa maquette ne se voit que pendant qu'on la tire.
+		c.noeud.transform = Transform3D(Basis(Vector3.UP, p[2]), Vector3(p[0], monde.eau.dessus(p[0], p[1]), p[1]))
+		c.noeud.visible = false
+		return
 	if c.genre == "foret":
 		var a: Dictionary = monde.plaine.arbres[c.k]
 		var ici := Vector2(p[0], p[1])
 		a.p = Vector3(ici.x, monde.hauteur(ici.x, ici.y) - 0.1, ici.y)
-		a.vivant = not enlevee(c) and not carte.replats_plaine().any(func(r: Array) -> bool: return ((ici - r[0]).abs() - r[1] - Vector2.ONE * 1.5).max(Vector2.ZERO) == Vector2.ZERO)
+		a.vivant = not enlevee(c) and not monde.eau.mouille(ici.x, ici.y) and not carte.replats_plaine().any(func(r: Array) -> bool: return ((ici - r[0]).abs() - r[1] - Vector2.ONE * 1.5).max(Vector2.ZERO) == Vector2.ZERO)
 		monde.plaine._lots[a.lot].multimesh.set_instance_transform(a.i, Transform3D(c.socle if a.vivant else Basis.from_scale(Vector3.ONE * 0.001), a.p))
 		return
 	if est_batiment(c):
@@ -460,10 +620,12 @@ func _pose_alentours(n: Node3D, p: Array) -> void:
 			o.transform = n.transform.affine_inverse() * o.transform
 
 
-## Un objet d'origine sous un bâtiment à métier : le jeu l'enlève (voir Monde.pose_metier).
+## Un objet d'origine sous un bâtiment à métier ou dans l'eau : le jeu l'enlève (voir Monde.pose_metier et Monde._objet).
 func _recouvert(c: Chose, p: Array) -> bool:
 	if c.genre != "objet" or c.ajout or carte.bouge.has(c.cle):
 		return false
+	if monde.eau.mouille(p[0], p[1], 0.8):
+		return true
 	for m in choses:
 		if m.genre == "metier" and not enlevee(m):
 			var q := place(m)
@@ -527,8 +689,14 @@ func refais() -> void:
 ## Remplace la carte entière, et ne refait que les modèles qui diffèrent.
 func _reprend(c: Carte) -> void:
 	var peints := [carte.peinture.sol, carte.peinture.plaine]
+	c.zone = zone
 	carte = c
-	Carte.imposee = c
+	if zone == "monde":
+		c.zones = racine.zones
+		racine = c
+	else:
+		racine.zones[zone] = c
+	Carte.imposee = racine
 	var gardees := choix.map(func(x: Chose) -> String: return x.cle if x.ajout == null else "+%d" % x.ajout.id)
 	var faites := {}
 	for x: Chose in choses.duplicate():
@@ -561,8 +729,8 @@ func _reprend(c: Carte) -> void:
 
 func enregistre() -> bool:
 	_attente = -1.0
-	carte.date = Time.get_unix_time_from_system()
-	enregistree = carte.enregistre(chemin())
+	racine.date = Time.get_unix_time_from_system()
+	enregistree = racine.enregistre(chemin())
 	if not enregistree:
 		dit.emit("Impossible d'écrire dans %s" % ou(), true)
 	change.emit()
@@ -609,13 +777,13 @@ func remplace(c: Carte) -> void:
 ## Pourquoi cette chose ne peut pas aller là, ou rien.
 func refus(c: Chose, x: float, z: float, avec: Array = []) -> String:
 	if not est_batiment(c):
-		return Carte.refus(x, z)
+		return monde.refus_ici(x, z)
 	return _refus_bati(emprise(c), x, z, [c] + avec)
 
 
 func _refus_bati(blocs: Vector2i, x: float, z: float, sauf: Array) -> String:
 	var demi := Vector2(blocs) * Batiment.T * 0.5
-	var r := Carte.refus(x, z, maxf(demi.x, demi.y))
+	var r := monde.refus_ici(x, z, maxf(demi.x, demi.y))
 	if r != "":
 		return r
 	var boite := Rect2(Vector2(x, z) - demi, demi * 2.0).grow(-0.05)
@@ -675,6 +843,7 @@ func tourne(sens := 1.0) -> void:
 				continue
 		else:
 			p[2] = fposmod(p[2] + PI / 12 * sens, TAU)
+			bati = bati or c.genre == "eau"
 		_deplace(c, p)
 	_refait_ajouts()
 	_valide(bati)
@@ -691,6 +860,8 @@ func _refait_ajouts() -> void:
 
 
 func supprimable(c: Chose) -> bool:
+	if zone == "chutt" and c.ajout == null and c.genre == "batiment":
+		return false
 	return c.ajout != null or c.genre != "batiment" or c.fiche.nom == ""
 
 
@@ -703,7 +874,7 @@ func supprime() -> void:
 	_commence()
 	var bati := false
 	for c: Chose in l:
-		bati = bati or est_batiment(c)
+		bati = bati or marque_le_sol(c)
 		_ote(c)
 	choix.clear()
 	_valide(bati)
@@ -731,10 +902,12 @@ func duplique() -> void:
 		if a.is_empty():
 			continue
 		var pas := (Carte.emprise(a).x + 1) * Batiment.T if est_batiment(c) else 2.5
+		if c.genre == "eau":
+			pas = float(a.rx) * 2.0 + 8.0 if c.quoi == "lac" else float(a.l) + 10.0
 		var place_libre := false
 		for k in 16:  # À droite, à gauche, devant, derrière, puis plus loin.
 			var d: Vector2 = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)][k % 4] * pas * (1.0 + k / 4)
-			var r := _refus_bati(Carte.emprise(a), a.x + d.x, a.z + d.y, []) if est_batiment(c) else Carte.refus(a.x + d.x, a.z + d.y)
+			var r := _refus_bati(Carte.emprise(a), a.x + d.x, a.z + d.y, []) if est_batiment(c) else monde.refus_ici(a.x + d.x, a.z + d.y)
 			if r == "":
 				a.x += d.x
 				a.z += d.y
@@ -747,7 +920,7 @@ func duplique() -> void:
 		dit.emit("Pas de place à côté pour une copie.", true)
 		return
 	choix = neuves
-	_valide(neuves.any(est_batiment))
+	_valide(neuves.any(marque_le_sol))
 	choix_change.emit()
 
 
@@ -759,6 +932,9 @@ func ajout_comme(c: Chose) -> Dictionary:
 	var a := {"id": 0, "genre": "objet" if c.genre == "foret" else c.genre, "quoi": c.quoi, "x": p[0], "z": p[1], "rot": p[2]}
 	if c.genre == "metier":
 		pass
+	elif c.genre == "eau":
+		a.merge(c.fiche.duplicate(true))
+		a.erase("cle")
 	elif c.genre == "batiment":
 		var f: Dictionary = c.fiche
 		a.merge({"quoi": ["bois", "brique", "beton", "acier"][f.mat], "l": f.l, "p": f.p, "h": f.h, "mur": f.mur, "toit": f.toit, "pignon": f.pignon,
@@ -785,9 +961,21 @@ func _ajoute(a: Dictionary) -> Chose:
 
 ## Règle une chose ajoutée : étages, couleurs, texte d'un panneau…
 func regle(c: Chose, quoi: String, valeur: Variant) -> void:
+	apercu = {}
+	if c.genre == "eau" and c.ajout == null:  # Celles du jeu ne savent que bouger : on la remplace par la même, à nous.
+		if is_equal_approx(c.fiche[quoi], valeur):
+			return
+		_commence()
+		var a := ajout_comme(c)
+		a[quoi] = valeur
+		_ote(c)
+		choix.assign([_ajoute(a)])
+		_valide(true)
+		choix_change.emit()
+		return
 	if c.ajout == null or c.ajout.get(quoi) == valeur:
 		return
-	if quoi in ["l", "p"]:
+	if quoi in ["l", "p"] and c.genre != "eau":
 		var a: Dictionary = c.ajout.duplicate()
 		a[quoi] = valeur
 		var r := _refus_bati(Carte.emprise(a), a.x, a.z, [c])
@@ -798,7 +986,7 @@ func regle(c: Chose, quoi: String, valeur: Variant) -> void:
 	_commence()
 	c.ajout[quoi] = valeur
 	_refait_ajouts()
-	_valide(quoi in ["l", "p"])
+	_valide(quoi in ["l", "p"] or c.genre == "eau")
 	choix_change.emit()
 
 
@@ -814,7 +1002,7 @@ func remet_en_place() -> void:
 	_commence()
 	for c: Chose in l:
 		carte.bouge.erase(c.cle)
-	_valide(l.any(est_batiment))
+	_valide(l.any(marque_le_sol))
 	choix_change.emit()
 
 
@@ -865,6 +1053,8 @@ func _lache_fantome() -> void:
 
 func _montre_fantome() -> void:
 	_lache_fantome()
+	if modele.genre == "eau" and modele.quoi == "riviere":  # Elle se dessine à la souris (voir _trace_riviere).
+		return
 	modele.rot = _rot
 	_fantome = fabrique(modele, monde, monde)
 	_suit_fantome()
@@ -872,14 +1062,14 @@ func _montre_fantome() -> void:
 
 func _suit_fantome() -> void:
 	if _fantome:
-		_fantome.position = Vector3(_sol.x, monde.hauteur(_sol.x, _sol.z), _sol.z)
+		_fantome.position = Vector3(_sol.x, monde.hauteur(_sol.x, _sol.z) if modele.genre != "eau" else monde.eau.dessus(_sol.x, _sol.z) + 0.3, _sol.z)
 		_fantome.rotation.y = 0.0 if modele.genre == "batiment" else _rot
 
 
 func _refus_modele() -> String:
 	if modele.genre in ["batiment", "metier"]:
 		return _refus_bati(Carte.emprise(modele), _sol.x, _sol.z, [])
-	return Carte.refus(_sol.x, _sol.z)
+	return monde.refus_ici(_sol.x, _sol.z)
 
 
 func _pose_modele() -> void:
@@ -893,7 +1083,10 @@ func _pose_modele() -> void:
 	a.z = _sol.z
 	a.rot = _rot
 	var c := _ajoute(a)
-	_valide(est_batiment(c))
+	_valide(marque_le_sol(c))
+	if c.genre == "eau":
+		_eau_posee(c)
+		return
 	if c.noeud:  # Un petit rebond, comme un jouet qu'on pose.
 		var n: Node3D = c.noeud
 		var bas := n.position.y
@@ -901,18 +1094,73 @@ func _pose_modele() -> void:
 		create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT).tween_property(n, "position:y", bas, 0.35)
 
 
+## Elle est prise tout de suite : ses réglages s'ouvrent.
+func _eau_posee(c: Chose) -> void:
+	modele = {}
+	_lache_fantome()
+	choix.assign([c])
+	choix_change.emit()
+	change.emit()
+	dit.emit("Règle sa taille à droite." if c.quoi == "lac" else "Elle coule toute seule vers le plus bas des deux bouts.", false)
+
+
+## La souris trace la rivière : un point tous les 8 m, de plus en plus espacés si elle est très longue.
+func _trace_riviere() -> void:
+	var p := Vector2(_sol.x, _sol.z)
+	if monde.refus_ici(p.x, p.y) == "Hors de la carte":
+		return
+	if _cours.is_empty() or _cours[-1].distance_to(p) > _pas_cours:
+		_cours.append(p)
+	if _cours.size() >= Eau.MAX_POINTS:
+		for k in range(_cours.size() - 2, 0, -2):
+			_cours.remove_at(k)
+		_pas_cours *= 2.0
+
+
+func _finit_riviere() -> void:
+	var p := Vector2(_sol.x, _sol.z)
+	if not _cours.is_empty() and _cours[-1].distance_to(p) > 3.0 and monde.refus_ici(p.x, p.y) != "Hors de la carte":
+		_cours.append(p)
+	var pts := _cours
+	_cours = PackedVector2Array()
+	var long := 0.0
+	for k in range(1, pts.size()):
+		long += pts[k].distance_to(pts[k - 1])
+	if long < 12.0:
+		dit.emit("Garde le bouton appuyé et dessine son chemin.", true)
+		return
+	if pts.size() > 3:  # La main tremble.
+		var doux := pts.duplicate()
+		for k in range(1, pts.size() - 1):
+			doux[k] = (pts[k - 1] + pts[k] * 2.0 + pts[k + 1]) * 0.25
+		pts = doux
+	var c := pts[pts.size() / 2]
+	var a := modele.duplicate()
+	a.x = snappedf(c.x, 0.01)
+	a.z = snappedf(c.y, 0.01)
+	a.rot = 0.0
+	a.pts = []
+	for q in pts:
+		a.pts.append(snappedf(q.x - a.x, 0.1))
+		a.pts.append(snappedf(q.y - a.z, 0.1))
+	_commence()
+	var n := _ajoute(a)
+	_valide(true)
+	_eau_posee(n)
+
+
 # --- Pinceaux -----------------------------------------------------------------------
 
 ## Appelle `fait` pour chaque point de grille sous le pinceau : (plaine ?, rang, douceur de 0 à 1).
 func _sous_pinceau(fait: Callable, au_moins_un := false) -> void:
 	var c := Vector2(_sol.x, _sol.z)
-	for plaine: bool in [false, true]:
+	for plaine: bool in ([false, true] if a_plaine() else [false]):
 		var pas := Plaine.PAS if plaine else Sol.PAS
 		var x0 := Plaine.X0 if plaine else Sol.X0
 		var z0 := Plaine.Z0 if plaine else Sol.Z0
 		var ni: int = Plaine.N + 1 if plaine else Sol.NX
 		var nj: int = Plaine.N + 1 if plaine else Sol.NZ
-		if (c.x > Plaine.X0) != plaine and absf(c.x - Plaine.X0) > rayon:
+		if a_plaine() and (c.x > Plaine.X0) != plaine and absf(c.x - Plaine.X0) > rayon:
 			continue
 		var touche := false
 		for j in range(maxi(0, ceili((z0 - c.y - rayon) / pas)), mini(nj - 1, floori((z0 - c.y + rayon) / pas)) + 1):
@@ -935,7 +1183,7 @@ func _sculpte(dt: float) -> void:
 	var bloque := [0]
 	_sous_pinceau(func(plaine: bool, k: int, doux: float) -> void:
 		var ici := _point(plaine, k)
-		if Carte.fige(ici.x, ici.y):
+		if monde.fige_ici(ici.x, ici.y):
 			bloque[0] += 1
 			return
 		var d: Dictionary = carte.relief.plaine if plaine else carte.relief.sol
@@ -1029,8 +1277,9 @@ func _prepare_semis() -> void:
 			_note_tronc(Vector2(q[0], q[1]))
 	for r: Rect2 in _batis_fixes:
 		_murs.append(r.grow(1.6))
-	for r in monde.plaine.route_boucle:
-		_murs.append(Rect2(r - Vector2.ONE * 6.5, Vector2.ONE * 13.0))
+	if a_plaine():
+		for r in monde.plaine.route_boucle:
+			_murs.append(Rect2(r - Vector2.ONE * 6.5, Vector2.ONE * 13.0))
 
 
 func _note_tronc(p: Vector2) -> void:
@@ -1047,7 +1296,7 @@ func _place_d_arbre(p: Vector2, ecart: float) -> bool:
 			for q: Vector2 in _troncs.get(c + Vector2i(i, j), PackedVector2Array()):
 				if q.distance_squared_to(p) < ecart * ecart:
 					return false
-	return Carte.refus(p.x, p.y) == "" and not monde.sol.sur_route(p.x, p.y) and not _murs.any(func(r: Rect2) -> bool: return r.has_point(p))
+	return monde.refus_ici(p.x, p.y) == "" and not monde.sol.sur_route(p.x, p.y) and not _murs.any(func(r: Rect2) -> bool: return r.has_point(p))
 
 
 func _herbe_partout() -> void:
@@ -1057,7 +1306,7 @@ func _herbe_partout() -> void:
 
 ## Quelques morceaux de sol par image : le trait reste fluide. Renvoie ce qu'il reste.
 func _redessine() -> int:
-	return monde.sol.redessine(4) + monde.plaine.redessine(2)
+	return monde.sol.redessine(4) + (monde.plaine.redessine(2) if a_plaine() else 0)
 
 
 # --- Souris et clavier ----------------------------------------------------------------
@@ -1073,7 +1322,7 @@ func _touche_sol() -> Vector3:
 	var d: Vector3 = r[1]
 	if d.y > -0.01:
 		return _sol
-	var h := func(p: Vector3) -> float: return monde.hauteur(clampf(p.x, Sol.X0, Plaine.X1), p.z)
+	var h := func(p: Vector3) -> float: return monde.eau.dessus(clampf(p.x, Sol.X0, Plaine.X1), p.z)
 	var t := maxf(0.0, (o.y - 75.0) / -d.y)
 	var fin := (o.y + 12.0) / -d.y
 	while t < fin:
@@ -1093,6 +1342,8 @@ func _touche_sol() -> Vector3:
 
 
 func _boite_de(c: Chose) -> Array:
+	if c.genre == "eau":
+		return [Transform3D(Basis(), c.noeud.position), AABB(Vector3(-1, -0.5, -1), Vector3(2, 1, 2))]
 	if c.genre == "foret":
 		var a: Dictionary = monde.plaine.arbres[c.k]
 		return [Transform3D(Basis(), a.p), AABB(Vector3(-1.1, 0, -1.1) * a.e, Vector3(2.2, 4.4, 2.2) * a.e)]
@@ -1106,6 +1357,8 @@ func _boite_de(c: Chose) -> Array:
 	if est_batiment(c):
 		var s := Vector3(c.noeud.taille) * Batiment.T
 		return [Transform3D(Basis(), c.noeud.position), AABB(Vector3(-s.x * 0.5, 0, -s.z * 0.5), s)]
+	if c.genre == "portail":
+		return [c.noeud.transform, AABB(Vector3(-3.4, 0, -0.9), Vector3(6.8, 7.6, 1.8))]
 	if c.quoi in ["sapin", "arbre"]:
 		return [Transform3D(Basis(), c.noeud.position), AABB(Vector3(-1.1, 0, -1.1), Vector3(2.2, 4.4, 2.2))]
 	for n: Node in c.noeud.get_children():
@@ -1120,7 +1373,7 @@ func _sous_souris() -> Chose:
 	var mieux: Chose = null
 	var loin: float = _sol.distance_to(r[0]) + 2.0
 	for c in choses:
-		if enlevee(c) or (c.genre != "foret" and not c.noeud.visible) or (c.genre == "foret" and not monde.plaine.arbres[c.k].vivant):
+		if c.genre == "eau" or enlevee(c) or (c.genre != "foret" and not c.noeud.visible) or (c.genre == "foret" and not monde.plaine.arbres[c.k].vivant):
 			continue
 		var b := _boite_de(c)
 		var t: Transform3D = b[0].affine_inverse()
@@ -1130,11 +1383,19 @@ func _sous_souris() -> Chose:
 			if d < loin:
 				loin = d
 				mieux = c
+	if mieux == null:  # Rien dessus : c'est l'eau elle-même.
+		for c in choses:
+			if c.genre == "eau" and not enlevee(c) and Eau.dedans(eau_de(c), Vector2(_sol.x, _sol.z)):
+				return c
 	return mieux
 
 
 ## Un lieu de l'histoire sous la souris ? On explique pourquoi il ne bouge pas.
 func _explique() -> void:
+	if zone != "monde":
+		if monde.refus_ici(_sol.x, _sol.z) not in ["", "Hors de la carte"]:
+			dit.emit("Un lieu de l'histoire : il reste à sa place.", false)
+		return
 	var p := Vector2(_sol.x, _sol.z)
 	if Camps.dedans(p, 2.0):
 		dit.emit("Un camp de NORMA : il reste à sa place.", false)
@@ -1202,6 +1463,11 @@ func _appuie(e: InputEventMouseButton) -> void:
 			_prepare_semis()
 		_tire = "pinceau"
 		return
+	if modele.get("quoi", "") == "riviere":
+		_cours = PackedVector2Array()
+		_pas_cours = 8.0
+		_tire = "riviere"
+		return
 	if not modele.is_empty():
 		_pose_modele()
 		return
@@ -1246,10 +1512,13 @@ func _relache() -> void:
 	var quoi := _tire
 	_tire = ""
 	match quoi:
+		"riviere":
+			if not modele.is_empty():
+				_finit_riviere()
 		"pinceau":
 			if _trait_change:
 				_valide(outil == Outil.RELIEF)
-				if outil == Outil.RELIEF or carte.peinture.plaine != _annules[-1].peinture.plaine:
+				if a_plaine() and (outil == Outil.RELIEF or carte.peinture.plaine != _annules[-1].peinture.plaine):
 					monde.plaine.redessine(0, true)
 				_herbe_partout()
 			_avant = null
@@ -1267,7 +1536,7 @@ func _relache() -> void:
 			for x: Array in l:
 				if x[0].suit == null or not x[0].suit in choix or carte.bouge.has(x[0].cle):  # Sa caisse suit déjà le bâtiment.
 					_deplace(x[0], x[1])
-			_valide(choix.any(est_batiment))
+			_valide(choix.any(marque_le_sol))
 			choix_change.emit()
 		"cadre":
 			if _bouge_vraiment():
@@ -1332,7 +1601,8 @@ func cadre_choix() -> void:
 
 
 func _borne_vise() -> void:
-	vise = vise.clamp(Vector2(-130, -385), Vector2(505, 60))
+	var r := cadre_monde()
+	vise = vise.clamp(r.position, r.end)
 
 
 # --- Chaque image ---------------------------------------------------------------------
@@ -1357,12 +1627,16 @@ func _process(dt: float) -> void:
 			Outil.RELIEF: _sculpte(dt)
 			Outil.PEINDRE: _peins()
 			Outil.FORET: _plante(dt)
+	elif _tire == "riviere":
+		_trace_riviere()
 	elif _tire == "deplace" and _bouge_vraiment():
 		for x: Array in _tirees():
 			_montre_ailleurs(x[0], x[1])
 		_accorde_suiveurs()
 	_suit_fantome()
 	_redessine()
+	if _eau_sale and _tire != "pinceau":
+		_refait_eau()
 	monde.heros.position = Vector3(vise.x, monde.hauteur(clampf(vise.x, Sol.X0, Plaine.X1), vise.y), vise.y)
 	for h in monde.herbes:
 		h._process(dt)
@@ -1380,6 +1654,8 @@ func _montre_ailleurs(c: Chose, p: Array) -> void:
 		c.noeud.position = Vector3(p[0], monde.hauteur(p[0], p[1]), p[1])
 		if c.genre == "metier":
 			_pose_alentours(c.noeud, p)
+		elif c.genre == "eau":
+			c.noeud.visible = true
 
 
 func _place_camera(dt: float) -> void:
@@ -1405,8 +1681,18 @@ func _dessine_traits() -> void:
 		for x: Array in _tirees():
 			tirees[x[0]] = refus(x[0], x[1][0], x[1][1], choix) != ""
 	for c in choix:
-		_boite_traits(_boite_de(c), ROUGE if tirees.get(c, false) else JAUNE)
-	if _fantome:
+		if c.genre == "eau":
+			_contour(eau_de(c, [c.noeud.position.x, c.noeud.position.z, c.noeud.rotation.y] if tire else []), ROUGE if tirees.get(c, false) else JAUNE)
+		else:
+			_boite_traits(_boite_de(c), ROUGE if tirees.get(c, false) else JAUNE)
+	if _tire == "riviere" and _cours.size() > 0:
+		var pts := []
+		for p in _cours + PackedVector2Array([Vector2(_sol.x, _sol.z)]):
+			pts.append_array([p.x, p.y])
+		_contour(modele.merged({"x": 0.0, "z": 0.0, "rot": 0.0, "pts": pts}, true), JAUNE)
+	if _fantome and modele.genre == "eau":
+		_contour(modele.merged({"x": _sol.x, "z": _sol.z, "rot": _rot}, true), JAUNE if _refus_modele() == "" else ROUGE)
+	elif _fantome:
 		var c := Chose.new()
 		c.genre = modele.genre
 		c.quoi = modele.quoi
@@ -1417,7 +1703,7 @@ func _dessine_traits() -> void:
 		var coul := Color.WHITE
 		if outil == Outil.PEINDRE and couleur >= 0:
 			coul = Color(Carte.PEINTURES[couleur].c, 1.0).lightened(0.2)
-		if Carte.refus(_sol.x, _sol.z) == "Hors de la carte":
+		if monde.refus_ici(_sol.x, _sol.z) == "Hors de la carte":
 			coul = ROUGE
 		for k in 48:
 			var a := _sol_a(Vector2(_sol.x, _sol.z) + Vector2.from_angle(k * TAU / 48) * rayon)
@@ -1425,8 +1711,15 @@ func _dessine_traits() -> void:
 	_traits.surface_end()
 
 
+## Les rives d'une étendue d'eau.
+func _contour(e: Dictionary, coul: Color) -> void:
+	for l in Eau.contour(e):
+		for k in l.size() - 1:
+			_segment(_sol_a(l[k]), _sol_a(l[k + 1]), coul)
+
+
 func _sol_a(p: Vector2) -> Vector3:
-	return Vector3(p.x, monde.hauteur(clampf(p.x, Sol.X0, Plaine.X1), p.y) + 0.15, p.y)
+	return Vector3(p.x, monde.eau.dessus(clampf(p.x, Sol.X0, Plaine.X1), p.y) + 0.15, p.y)
 
 
 ## Un trait plat, toujours de la même épaisseur à l'écran.
@@ -1458,7 +1751,7 @@ func essaie() -> void:
 		return
 	enregistre()
 	var ici := vise
-	if Carte.refus(ici.x, ici.y) != "":
+	if monde.refus_ici(ici.x, ici.y) != "":
 		ici = Vector2(0, 6)
 	var murs := _batis_fixes.duplicate()
 	for c in choses:
@@ -1472,10 +1765,10 @@ func essaie() -> void:
 	_ferme_monde()
 	await get_tree().process_frame
 	Carte.edition = false
-	Carte.imposee = carte
+	Carte.imposee = racine
 	vue.cache(true)
 	Jeu.reglages.merge({"son": true}, true)
-	get_parent().essaie(ici, lacet, niveau_essai)
+	get_parent().essaie(ici, lacet, niveau_essai, zone)
 
 
 func revient() -> void:

@@ -49,7 +49,7 @@ func avance(dt: float) -> void:
 	_repos -= dt
 	_mot -= dt
 	var avant := active
-	active = h.sprint > PRETE and not h.envol.vole and not h.planche.active and h._roule < 0.0 and h._pouvoir < 0 and not h.grimpe.accroche()
+	active = h.sprint > PRETE and not h.sobre and not h.envol.vole and not h.planche.active and h._roule < 0.0 and h._pouvoir < 0 and not h.grimpe.accroche()
 	if active and not avant:
 		Jeu.son("vent", 1.0, 1.3)
 		Jeu.vibre(25)

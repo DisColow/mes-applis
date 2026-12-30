@@ -9,6 +9,7 @@ uniform sampler2D taches : repeat_enable, filter_linear_mipmap;
 uniform float loin = 420.0;
 uniform vec3 ampoule = vec3(0.0, 600.0, 0.0);
 uniform vec3 brume : source_color = vec3(0.95, 0.85, 0.68);
+uniform float noye = 0.0;  // 1 : la caméra est sous l'eau, tout est bleu.
 uniform vec4 boite = vec4(-156.0, -380.0, 505.0, 60.0);  // x et z du coin, puis de l'autre coin.
 varying vec3 monde;
 varying vec2 quoi;
@@ -62,5 +63,5 @@ void fragment() {
 		float a = max(dot(vers, normalize(ampoule - CAMERA_POSITION_WORLD)), 0.0);
 		c += vec3(1.0, 0.72, 0.36) * (0.1 * pow(a, 10.0) + 0.55 * pow(a, 260.0)) * (k == 1 || k == 2 ? 0.35 : 1.0);
 	}
-	ALBEDO = c;
+	ALBEDO = mix(c, vec3(0.018, 0.2, 0.56), 0.93 * noye);
 }

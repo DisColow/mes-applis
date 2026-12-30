@@ -16,6 +16,7 @@ const TERRE := Color(0.68, 0.42, 0.3)
 const ROCHE := Color(0.5, 0.38, 0.56)
 
 var monde: Monde
+var eau: Eau  ## Creuse ses lits dans le relief, avant les replats.
 var creuse_total := 0  ## Nombre de points de grille abaissés.
 var _hauteurs := PackedFloat32Array()
 var _base := PackedFloat32Array()  ## Le relief d'origine, avant les coups.
@@ -55,7 +56,13 @@ func prend(plan: Carte) -> void:
 	_peint = plan.peinture.sol
 	for k: int in plan.relief.sol:
 		_base[k] = _brut[k] + float(plan.relief.sol[k])
-		_hauteurs[k] = _base[k]
+	_lits()
+	_hauteurs = _base.duplicate()
+
+
+func _lits() -> void:
+	if eau:
+		_base = eau.creuse("sol", _base, X0, Z0, PAS, NX, NZ, DALLE)
 
 
 ## Dans l'éditeur : le relief, puis chaque replat à sa nouvelle place. Ne redessine que les dalles qui ont changé.
@@ -64,6 +71,7 @@ func refait(replats: Array[Array]) -> void:
 	_base = _brut.duplicate()
 	for k: int in _plan.relief.sol:
 		_base[k] += float(_plan.relief.sol[k])
+	_lits()
 	_hauteurs = _base.duplicate()
 	_replats = []
 	for r in replats:
@@ -274,6 +282,8 @@ func creuse(x: float, z: float, rayon: float, profondeur: float) -> void:
 	for d: int in touchees:
 		if not d in _a_refaire:
 			_a_refaire.append(d)
+	if eau and not touchees.is_empty():
+		eau.refait_vers("sol", x, z, large + PAS)
 
 
 ## Deux dalles refaites par pas au maximum : la tranchée s'ouvre sans figer le jeu.
@@ -326,6 +336,10 @@ func _maille(d: int) -> Array:
 						if n >= 0:
 							teintes[q] = Carte.PEINTURES[n].c
 							peints += 1
+				if eau:
+					for q in 4:
+						var n: int = [k, k + NX, k + NX + 1, k + 1][q]
+						teintes[q] = eau.teinte("sol", n, _hauteurs[n], teintes[q])
 				f.lisse3([a, e, c], [ns[0], ns[1], ns[2]], [teintes[0], teintes[1], teintes[2]])
 				f.lisse3([a, c, b], [ns[0], ns[2], ns[3]], [teintes[0], teintes[2], teintes[3]])
 				if peints < 4:  # Peint partout : la route qui passait là est recouverte.
@@ -409,3 +423,5 @@ func charge(d: Variant) -> void:
 		var m := _maille(t)
 		_dalles[t].mesh = m[0]
 		_formes[t].shape = m[1]
+	if eau and not touchees.is_empty():
+		eau.refait_vers("sol", X0 + COLONNES * COTE * 0.5, Z0 - RANGEES * COTE * 0.5, RANGEES * COTE)

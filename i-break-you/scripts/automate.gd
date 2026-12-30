@@ -266,6 +266,8 @@ func pose(dt: float) -> void:
 		_planche(v)
 	elif h.grimpe.accroche():
 		_grimpe()
+	elif h.nage.actif:
+		_nage(v)
 	elif h.envol.vole or h.envol.meteore >= 0.0:
 		_vole(v)
 	elif h._roule >= 0.0 or h.acro._salto >= 0.0:
@@ -580,6 +582,40 @@ func _vole(v: Vector3) -> void:
 	cle = 0.6 + 3.0 * file
 
 
+func _nage(v: Vector3) -> void:
+	_repos = 0.0
+	var t := h.nage._brasse
+	var file := clampf(Vector2(v.x, v.z).length() * h._modele.scale.y / 4.0, 0.0, 1.0)
+	if h.nage.plonge:  # La brasse : les bras s'ouvrent et poussent, puis les jambes claquent comme une grenouille.
+		file = maxf(file, clampf(absf(v.y) / 4.0, 0.0, 1.0))
+		var c := fposmod(t * 0.17, 1.0)
+		var tire := smoothstep(0.0, 0.45, c) * (1.0 - smoothstep(0.6, 0.85, c))
+		var plie_ := smoothstep(0.3, 0.6, c) * (1.0 - smoothstep(0.62, 0.8, c))
+		for k in 2:
+			var s := _cote(k)
+			_bras_angles(k, Vector3(lerpf(0.5, 2.95, file), 0, 0.12 * s).lerp(Vector3(1.0, 0, 1.25 * s), tire), 0.25 + 0.9 * tire * (1.0 - tire) * 2.0)
+			_jambe_angles(k, 0.05 + 1.2 * plie_ * file, 0.25 + 1.7 * plie_ * file, 0.12 + 0.35 * plie_)
+		torse_r.x = 0.1 - 0.15 * tire
+		tete_r = Vector3(0.6 * file, 0, 0.06 * sin(t))
+		bouche = 0.05  # Il gonfle les joues, par habitude.
+		sourcil = 0.3
+	else:  # Le crawl d'un héros qui n'a jamais pris de leçon ; sur place, il barbote.
+		var gr := 1.0 - file
+		for k in 2:
+			var s := _cote(k)
+			var a := fposmod(t * 1.15 + k * PI, TAU)
+			var crawl := Vector3(3.0 - a, 0, 0.18 * s)
+			_bras_angles(k, crawl.lerp(Vector3(1.0 + 0.25 * sin(t * 2.0 + k * PI), 0, 1.1 * s), gr), 0.25 + 0.5 * maxf(0.0, sin(a)) * file + 0.5 * gr)
+			_jambe_angles(k, (0.05 + 0.42 * sin(t * 3.2 + k * PI)) * lerpf(1.0, 0.8, gr) + 0.35 * gr, 0.3 + 0.25 * sin(t * 3.2 + k * PI + 1.0) + 0.5 * gr, 0.08 + 0.12 * gr)
+		torse_r = Vector3(0.18 * file, 0.28 * sin(t * 1.15) * file, 0)
+		tete_r = Vector3(0.85 * file, 0.45 * sin(t * 1.15) * file, 0)
+		bouche = 0.35 + 0.45 * maxf(0.0, sin(t * 1.15)) * file
+		sourcil = -0.4 * file + 0.5 * gr
+	vif = 18.0
+	vif_pieds = 16.0
+	cle = 0.8 + 3.0 * file
+
+
 func _plane() -> void:
 	tete_r = Vector3(0.75, 0, 0.05 * sin(_t * 40.0))
 	torse_r.x = 0.15
@@ -751,7 +787,7 @@ func _haut_du_corps() -> void:
 		h._prise.visible = h.panne.r >= 0.0 or h.panne.t < Panne.CASSE
 		return
 	var occupe := h.grimpe.accroche() or h._roule >= 0.0 or h.sieste > 0.0 or h.acro._salto >= 0.0 or h._pouvoir >= 0
-	h._prise.visible = not h.mains_vides and h._arrachage <= 0.0 and h.porte == null and not h.grimpe.accroche() and not h.fardeau.occupe() and h.monde.livraisons.active < 0
+	h._prise.visible = not h.mains_vides and h._arrachage <= 0.0 and h.porte == null and not h.grimpe.accroche() and not h.fardeau.occupe() and h.monde.livraisons.active < 0 and (not h.nage.actif or h._frappe >= 0.0 or h.charge > 0.0)
 	var arme := _porte_arme()
 	if arme:  # Au repos, elle est posée sur l'épaule.
 		arme_dir = Vector3(0.12, 0.55, 0.83)

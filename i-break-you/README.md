@@ -27,6 +27,8 @@ monde de bâtiments tristes et d'antennes. Il va donc sauver le monde de la seul
 | ![Interdiction](docs/panneau-1.png) | ![Agglomération](docs/panneau-2.png) |
 | **Morneville, la ville grise** | **Un pilier repeint** |
 | ![Morneville](docs/ville.png) | ![Pilier repeint](docs/ville-peinture.png) |
+| **La planche sur le lac** | **Ibrek plonge** |
+| ![La planche sur le lac](docs/eau-planche.png) | ![Sous l'eau](docs/eau-plongee.png) |
 | **Pause** | **Réglages** |
 | ![Pause](docs/pause.png) | ![Réglages](docs/reglages.png) |
 
@@ -77,13 +79,25 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 | ![Bâtiments](docs/editeur-batiments.png) | ![Objets](docs/editeur-objets.png) |
 | **Neuf tiroirs d'objets, et une recherche** | **Une forêt en un coup de pinceau** |
 | ![À casser](docs/editeur-casser.png) | ![Forêt](docs/editeur-foret.png) |
+| **Le sélecteur de carte** | **Une zone neuve, « Les Dunes »** |
+| ![Choisir la carte](docs/editeur-zones.png) | ![Dans une zone](docs/editeur-dans-une-zone.png) |
+| **Choisir où mène un portail** | **Le même, dans le jeu** |
+| ![Régler un portail](docs/editeur-portail.png) | ![Le portail dans le jeu](docs/portail.png) |
+| **Le chargement** | **L'arrivée dans la zone** |
+| ![Chargement](docs/portail-chargement.png) | ![Arrivée](docs/portail-arrivee.png) |
+| **Une nouvelle zone** | |
+| ![Nouvelle zone](docs/editeur-zone-neuve.png) | |
 | **Le relief** | **Peindre le sol** |
 | ![Relief](docs/editeur-relief.png) | ![Peindre](docs/editeur-peindre.png) |
+| **Un lac et ses réglages** | **Une rivière dessinée à la souris** |
+| ![Régler un lac](docs/editeur-lac.png) | ![Dessiner une rivière](docs/editeur-riviere.png) |
 | **Envoyer au téléphone** | **« Ma carte », sur le téléphone** |
 | ![Envoi](docs/editeur-envoi.png) | ![Ma carte](docs/carte-telephone.png) |
 
 - **Choisir** : cliquer pour prendre, tirer pour déplacer, R pour tourner, Ctrl+D pour copier, Suppr pour enlever. Tirer dans le vide prend plusieurs choses.
 - **Bâtiments, Objets, Ennemis** : choisir une vignette, puis cliquer sur la carte. Un cadre rouge dit que la place est prise.
+- **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
+  règlent à droite, pour celle du jeu aussi. Le lit se creuse tout seul : le pinceau de relief n'y change rien.
 - **Relief, Peindre, Forêt** : des pinceaux. Ctrl + molette change leur taille.
 - **Essayer ici (F5)** : une vraie partie sur cette carte, là où l'on regarde. F5 encore pour revenir.
 - **Vue** : molette pour approcher, clic droit tenu pour tourner, ZQSD ou molette tenue pour avancer, ou un clic sur la petite carte.
@@ -94,19 +108,27 @@ Tout s'enregistre tout seul dans `Documents/I break you/monde.json`, et les vers
 Sans Wi-Fi, copier `monde.json` sur le téléphone et choisir « Ouvrir un fichier ». « Remettre la carte du jeu » revient en arrière.
 
 **Ce qui ne bouge pas** : les grands barrages, les camps de NORMA, le chantier, les étals, les passages barrés et le mont Bobo, liés à l'histoire. Les antennes, le
-siège, les baraques et les agences de NORMA se déplacent, mais ne s'enlèvent pas. Morneville, Chutt et le début de l'histoire ne s'éditent pas.
+siège, les baraques et les agences de NORMA se déplacent, mais ne s'enlèvent pas. Morneville et le début de l'histoire ne s'éditent pas.
 Une partie commencée sur une autre carte ne reprend que le héros et sa progression, pas les dégâts.
 
 **Le monde officiel du jeu** : Po le dessine dans l'éditeur, puis « Donner à Claude » dit comment remettre `monde.json`. Il va dans `cartes/monde.json`, et la
 mise à jour suivante l'apporte à tout le monde. Avant de publier, rejouer l'histoire dessus : `godot --headless --path . --fixed-fps 60 -- mission monde-officiel`
 (aussi `parcours` et `livraisons`). Une carte reçue avant sur le téléphone laisse la place au monde officiel s'il est plus récent.
 
+**Les zones** : le bouton en haut à gauche choisit la carte à modifier. La grande carte (hameau, plaine, village, ville), Chutt, et jusqu'à vingt-quatre
+zones créées dans l'éditeur, de 116 mètres sur 326. On passe de l'une à l'autre par un portail (« Objets », tiroir « Passages »), derrière un court chargement :
+une seule zone est en mémoire à la fois. Le héros garde son niveau, ses pièces et son équipement, et chaque zone reste comme on l'a laissée, sauvegarde comprise.
+Un portail ne marche pas pendant une mission. Dans Chutt, le clocher, l'Oreille et sa butte restent à leur place, et les maisons se déplacent sans pouvoir être
+supprimées. Morneville et le début de l'histoire ne se modifient pas encore.
+Dans le code : `scripts/mondes.gd` (la liste des cartes), `scripts/zone_libre.gd`, `scripts/sol_zone.gd`, `scripts/portail.gd`, `Monde.debarque` (l'arrivée).
+Dans le fichier, les zones sont dans `zones`, à côté des retouches de la grande carte.
+
 Dans le code : `scripts/carte.gd` (les retouches, et leur fichier), `scripts/editeur.gd` et `scripts/editeur_vue.gd` (l'éditeur et son écran), `scripts/partage.gd`
 (l'envoi par Wi-Fi). L'éditeur est le même projet, exporté avec l'option `editeur` ; pour l'ouvrir depuis Godot : `godot --path . -- ouvre-editeur`.
 Les objets de la palette sont dans `scripts/bazar.gd` : une ligne dans `FICHES`, un dessin dans `dessine()`, une place dans `TIROIRS`.
-Essais : `editeur`, `captures-editeur`, `planche-bazar` (tous les objets du bazar côte à côte).
+Essais : `editeur`, `mondes` (créer une zone, la relier, y voyager, y reprendre), `captures-editeur`, `captures-mondes`, `planche-bazar` (tous les objets du bazar côte à côte).
 
-## Le monde dans un carton (essai)
+## Le monde dans un carton
 
 La mapmonde tient dans un carton ouvert, posé sur une table, dans un sous-sol. Le réglage **Dans un carton** ramène les montagnes et le ciel d'avant ;
 rien d'autre ne change de place. Morneville, Chutt et le début de l'histoire gardent leur ciel.
@@ -756,6 +778,27 @@ d'amélioration, un défi terminé en donne deux, l'or un de plus. La clé en ha
 moteur, ressorts, accroche, turbo, trois crans chacun. Même au maximum, elle continue de déraper.
 Les améliorations durent le temps d'une partie ; les records des défis sont gardés.
 
+### Les rivières et les lacs
+
+Une rivière traverse la Grande Plaine, de sa source au grand lac. Le hameau a sa mare, et le pont de la plaine enjambe un vrai cours d'eau.
+
+| La planche lévite au-dessus | Ibrek nage |
+|---|---|
+| ![Planche](docs/eau-planche.png) | ![Nage](docs/eau-nage.png) |
+| **Il plonge** | **Un coffre au fond de chaque lac** |
+| ![Plongée](docs/eau-plongee.png) | ![Coffre](docs/eau-coffre.png) |
+| **Il bondit hors de l'eau** | **La rivière et le bois** |
+| ![Bond](docs/eau-bond.png) | ![Rivière](docs/eau-vue-riviere.png) |
+
+- **En planche**, l'eau est une route de plus : même vitesse, avec un sillage et des gerbes à l'atterrissage.
+- **À pied**, il marche tant qu'il a pied, puis il nage. **PLONGER** (K ou Alt au clavier) le fait descendre, **REMONTER** (saut) le ramène, et **SORTIR** le fait bondir à la surface.
+- Il ne se noie pas, et les tirs de NORMA ne l'atteignent pas sous l'eau. Pas de roulade ni de pouvoirs dans l'eau.
+- Le coffre d'un lac s'ouvre en plongeant jusqu'à lui : 30 pièces, une seule fois.
+- Les automates de NORMA contournent l'eau. S'ils y tombent, ils grillent.
+
+Dans le code : `scripts/eau.gd` (`PLACES` : celles de la grande carte ; lits, niveaux, surface, poissons, coffres), `scripts/nage.gd`, `ombrages/eau.gdshader`.
+La surface suit la grille du sol, donc un cratère au bord d'un lac se remplit. Essais : `eau`, `captures-eau`, `vue-eau`, `captures-editeur-eau`.
+
 ### Les livraisons fragiles
 
 Pour une fois, il ne faut rien casser. Le comptoir est à l'entrée de la Grande Plaine, à droite de la route ; le mode
@@ -887,6 +930,74 @@ habitants, et se cassent bloc par bloc : faucher les poteaux de la cabane la fai
 Une fonction par modèle dans `scripts/maisons.gd`, et une fiche marquée `"maison": true` dans `Metiers.FICHES`, qui l'ajoute toute seule à la
 palette. Les identifiants ne doivent plus changer : les cartes enregistrées s'y réfèrent.
 
+### Les structures à casser
+
+| Avant | Après un coup |
+|---|---|
+| ![Le château d'eau et sa vague](docs/casse-chateau_eau.png) Le château d'eau et sa vague | ![En action](docs/casse-chateau_eau-chute.png) |
+| ![Les dominos géants](docs/casse-dominos.png) Les dominos géants | ![En action](docs/casse-dominos-chute.png) |
+| ![Le bowling géant](docs/casse-bowling.png) Le bowling géant | ![En action](docs/casse-bowling-chute.png) |
+| ![La grande roue](docs/casse-roue.png) La grande roue | ![En action](docs/casse-roue-chute.png) |
+| ![Le distributeur de boules de gomme](docs/casse-distributeur.png) Le distributeur de boules de gomme | ![En action](docs/casse-distributeur-chute.png) |
+| ![Le stand de feux d'artifice](docs/casse-artifices.png) Le stand de feux d'artifice | ![En action](docs/casse-artifices-chute.png) |
+
+Elles se posent dans l'éditeur : « Bâtiments », rubrique « À casser ». Aucune n'est placée d'avance dans le monde.
+
+![Dans l'éditeur](docs/editeur-casse.png)
+
+- La vague pousse ennemis, objets et héros, et peut faire tomber un domino. La boule, la roue et les fusées qui se trompent de sens cassent ce qu'elles touchent.
+- Les dominos tombent dans le sens du coup : l'un après l'autre, chacun attend que le précédent le touche. Le dernier mesure 16 mètres.
+- La boule et la roue roulent en suivant le relief, au plus 14 secondes. Un coup les renvoie.
+- Dans une partie sauvegardée, une attraction déjà partie ne se rejoue pas.
+
+Les modèles sont dans `scripts/amusements.gd`, leurs réactions dans `scripts/surprise.gd` (avec `roulant.gd`, `vague.gd`, `billes.gd`, `feux.gd`). Pour en ajouter une :
+une fiche marquée `"surprise": true` dans `Metiers.FICHES`, une fonction qui pose ses blocs, et un cas dans `Surprise`. Essais : `attractions`, `captures-attractions`.
+
+### Les défis de destruction
+
+Six petites cartes à part, faites pour être recommencées. On les lance par « Défis » au menu, ou au stand « CASSE-TOUT » du hameau.
+
+| Le choix du défi | Le stand du hameau |
+|---|---|
+| ![Le choix](docs/defis-choix.png) | ![Le stand](docs/defis-stand.png) |
+| **L'écran de chargement** | **L'annonce** |
+| ![Chargement](docs/defis-chargement.png) | ![Annonce](docs/defis-annonce.png) |
+| **Une médaille** | **Sans déranger personne** |
+| ![Résultat](docs/defi-un-coup-resultat.png) | ![Résultat](docs/defi-voisins-resultat.png) |
+
+| Défi | Règle | Niveau prêté | Bronze | Argent | Or |
+|---|---|---|---|---|---|
+| **Un seul coup** | Un coup, le reste tombe tout seul | 23 | 20 % | 55 % | 90 % |
+| **Table rase** | Une minute pour faire monter la facture | 40 | 400 000 € | 700 000 € | 1 000 000 € |
+| **Les voisins dorment** | Raser les six tours grises en 2 min 30, sans abîmer les maisons | 23 | 50 blocs au plus | 20 | 3 |
+| **Trois bombes** | Trois bombes, pas de poings | 12 | 45 % | 70 % | 90 % |
+| **Le déménageur** | Trois maisons à soulever et à jeter | 55 | 40 % | 60 % | 80 % |
+| **Météorite polie** | Une seule chute : part de NORMA tombée, moins celle des voisins | 60 | 40 | 70 | 90 |
+
+| La carte | En jeu |
+|---|---|
+| ![Un seul coup](docs/defi-un-coup.png) Un seul coup | ![En jeu](docs/defi-un-coup-jeu.png) |
+| ![Table rase](docs/defi-table-rase.png) Table rase | ![En jeu](docs/defi-table-rase-jeu.png) |
+| ![Les voisins dorment](docs/defi-voisins.png) Les voisins dorment | ![En jeu](docs/defi-voisins-jeu.png) |
+| ![Trois bombes](docs/defi-trois-bombes.png) Trois bombes | ![En jeu](docs/defi-trois-bombes-jeu.png) |
+| ![Le déménageur](docs/defi-demenageur.png) Le déménageur | ![En jeu](docs/defi-demenageur-jeu.png) |
+| ![Météorite polie](docs/defi-meteorite.png) Météorite polie | ![En jeu](docs/defi-meteorite-jeu.png) |
+
+- Un tour de caméra montre la carte (toucher l'écran le passe), puis « 3, 2, 1 ». « Recommencer » saute le tour.
+- La force est prêtée, donc rien ne se gagne ni ne se perd pendant un défi. Un coup dans le vide ne compte pas.
+- À la fin, on attend que tout ait fini de tomber : ce qui s'écroule encore compte.
+- Le bronze rapporte 40 pièces, l'argent 60 de plus, l'or encore 100 et un point de muscle, une fois par partie. Le stand les paie.
+- Lancé du stand, un défi range la partie et la rend telle quelle au retour.
+
+Les cartes s'ouvrent dans l'éditeur, par le sélecteur. F5 lance le défi avec ses règles. Seul un défi retouché est gardé dans `monde.json` ; les autres suivent les mises
+à jour du jeu. Un portail posé dans un défi n'y apparaît pas.
+
+![Un défi dans l'éditeur](docs/editeur-defi.png)
+
+Dans le code : `scripts/defis.gd` (la liste, les règles, les médailles : c'est ici qu'on règle), `terrain_defi.gd` (le déroulement), `sol_defi.gd`, `defis_vue.gd` (l'écran),
+`guichet.gd` (le stand) et `chargement.gd` (l'écran de chargement, réutilisable). Pour un défi de plus : une ligne à la fin de `Defis.LISTE` et sa carte dans `cartes/defis/`.
+Essais : `defis`, `defis-editeur`, `defis-mesure ID` (un robot joue de plein de façons, pour régler les médailles), `captures-defis`.
+
 ### Les maisons habitées
 
 Au hameau et au village, les maisons à **drapeau vert** sont habitées. Tout le reste est à NORMA : les baraques grises au
@@ -980,6 +1091,18 @@ le cadeau, une colonne de lumière au-dessus et un panneau à cadenas : rouge av
 Les seuils de Force sont ceux du coup horizontal. La griffe et la couleur restent acquises d'une partie à l'autre ; les
 passages, eux, se referment à chaque nouvelle partie. Tant qu'un passage est fermé, il n'est pas sur la carte : ni les
 explosions, ni la grimpe, ni la planche, ni le vol ne le contournent. La pause donne la liste de ceux déjà trouvés.
+
+Le décor autour annonce ce qu'il y a derrière, et une colline le relie aux montagnes : une haie de roses, des cubes géants, une
+falaise à cascades, des cristaux dans l'ordre de l'arc-en-ciel, une enceinte d'usine. Tout est dans `scripts/abords.gd`, avec la
+falaise du tunnel et les clôtures. Ce n'est que du décor : les murs qui arrêtent le joueur restent dans `passages.gd` et `barrages.gd`.
+
+| La haie du jardin | Les cubes de la réserve |
+|---|---|
+| ![Une haie de roses](docs/abords-1.png) | ![Des cubes géants](docs/abords-2.png) |
+| **Les cascades de la source** | **Les cristaux de l'arc-en-ciel** |
+| ![Deux cascades](docs/abords-3.png) | ![Des cristaux](docs/abords-4.png) |
+| **L'enceinte du hangar** | **La falaise du tunnel** |
+| ![Une enceinte d'usine](docs/abords-5.png) | ![Une falaise d'un bord à l'autre](docs/abords-tunnel.png) |
 
 | Brique | Pneus |
 |---|---|
@@ -1172,6 +1295,8 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - L'équilibre entre force, résistance et vitesse n'a été essayé que par des robots.
 - Chutt n'a été joué que par un robot : durée et difficulté pour un humain sont à régler.
 - Morneville n'a été essayée que par des robots, et la chute d'un étage entier n'a pas été mesurée sur un vrai téléphone.
+- Les défis de destruction n'ont été joués que par des robots : les médailles sont à régler avec de vrais doigts, et la fluidité de « Table rase » à mesurer sur un vrai téléphone.
+- L'eau n'a été essayée que par des robots, et sa fluidité n'a pas encore été mesurée sur un vrai téléphone.
 - Les ennemis ne contournent pas les bâtiments.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
   hésiter. Sa difficulté pour une vraie personne reste à vérifier.
@@ -1210,6 +1335,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
+| `eau.gd`, `nage.gd` | les rivières et les lacs : lits, surface, poissons, coffres ; nager et plonger |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
@@ -1236,6 +1362,8 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `film_competence.gd`, `films_competences.gd` | le film d'une compétence avec son rang et ses boutons ; la liste des films, écrite par l'outil |
 | `structure.gd`, `bombes.gd` | échafaudage, grue, monte-charge ; bombes à ramasser et à lancer |
 | `balayage.gd` | trait de vitesse du coup horizontal |
+| `defis.gd`, `terrain_defi.gd`, `sol_defi.gd`, `defis_vue.gd`, `guichet.gd` | les défis de destruction : liste et médailles, déroulement, terrain, écran, stand |
+| `chargement.gd` | l'écran entre deux cartes |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
 
 ```bash
@@ -1244,6 +1372,12 @@ godot --headless --path . --fixed-fps 60 -- logique        # essais des règles
 godot --headless --path . --fixed-fps 60 -- machine        # le combat contre le Tamanorme
 godot --headless --path . --fixed-fps 60 -- mission        # un robot joue la première mission, trois fois
 godot --path . --fixed-fps 60 -- captures-films boss 20            # des images d'une cinématique (arrivee, vagues ou boss) dans /tmp/film
+godot --headless --path . --fixed-fps 60 -- defis          # les six défis : règles, fins, médailles, aller-retour
+godot --headless --path . --fixed-fps 60 -- defis-editeur  # leurs cartes dans l'éditeur
+godot --headless --path . --fixed-fps 60 -- defis-mesure table-rase       # des scores de robot, pour régler les médailles
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-defis     # leurs images (ou : captures-defis menu, captures-defis voisins)
+godot --headless --path . --fixed-fps 60 -- eau            # rivières, lacs, planche, nage, plongée, coffres
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-eau       # leurs images (aussi : captures-editeur-eau)
 godot --headless --path . --fixed-fps 60 -- casse          # le compteur de casse
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la machine de près, dans /tmp/vues
@@ -1262,6 +1396,7 @@ godot --headless --path . --fixed-fps 60 -- barrages       # grands barrages : c
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-barrages  # leurs images
 godot --headless --path . --fixed-fps 60 -- passages       # passages barrés : rien ne les contourne, puis on les ouvre
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-passages  # leurs images
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-abords  # les limites des zones, sans interface
 godot --headless --path . --fixed-fps 60 -- ville-partie   # une partie au niveau 35
 godot --headless --path . --fixed-fps 60 -- ville-chute    # toute la ville par terre
 godot --headless --path . --fixed-fps 60 -- cachettes      # Morneville : le masquage suit la casse

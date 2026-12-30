@@ -22,6 +22,7 @@ const PRIX := {
 	"vitre": ["Vitre, vue sur parking", 75],
 	"caisse": ["Caisse, contenu confidentiel", 110],
 	"pompe": ["Pompe à essence, plein compris", 380],
+	"quille_geante": ["Quille géante, partie en orbite", 240],
 	"explosif": ["Caisse rouge « Ne pas taper »", 260],
 	"abri": ["Abri réglementaire", 400],
 	"panneau": ["Panneau « Merci de ne rien casser »", 150],
@@ -66,6 +67,16 @@ func _init(m: Monde, nom: String) -> void:
 	if nouveau:
 		Jeu.factures[mission] = total
 		Jeu.enregistre()
+
+
+## Ce que vaut une casse, sans frais de dossier.
+static func valeur(totaux: Dictionary) -> int:
+	var n := _regroupe(totaux)
+	var v := 0
+	for k: String in n:
+		if PRIX.has(k):
+			v += int(n[k]) * int(PRIX[k][1])
+	return v
 
 
 static func _regroupe(l: Dictionary) -> Dictionary:

@@ -70,6 +70,7 @@ func _process(_dt: float) -> void:
 	var c := get_viewport().get_camera_3d()
 	if c:
 		_mat.set_shader_parameter("loin", c.far)
+		_mat.set_shader_parameter("noye", monde.camera.sous_l_eau if c == monde.camera else 0.0)
 
 
 ## La lumière jaune d'une ampoule, et un air un peu poussiéreux.

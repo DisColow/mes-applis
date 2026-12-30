@@ -358,6 +358,7 @@ func _ready() -> void:
 		var l := {"noeud": n, "ouvert": false, "pris": false, "annonce": false, "pret": false, "anime": null}
 		lieux.append(l)
 		_rochers(n)
+		Abords.passage(n, k, _rng)
 		_plancher(n, k)
 		_pose_mur(l, k)
 		_pose_panneau(l)
@@ -377,7 +378,7 @@ func _boite(corps: StaticBody3D, taille: Vector3, pos: Vector3) -> void:
 	corps.add_child(c)
 
 
-## Un grand U de rochers, avec un couloir à l'entrée. La physique, elle, monte bien plus haut : rien à escalader.
+## Un grand U, avec un couloir à l'entrée. Des murs invisibles qui montent bien plus haut que le décor (voir abords.gd) : rien à escalader.
 func _rochers(n: Node3D) -> void:
 	var corps := StaticBody3D.new()
 	corps.collision_layer = 1
@@ -387,29 +388,6 @@ func _rochers(n: Node3D) -> void:
 		_boite(corps, Vector3(9.0, 30.0, GORGE_FIN - 0.9), Vector3(s * (GORGE + 5.2), 15.0, -(GORGE_FIN + 0.9) * 0.5))
 		_boite(corps, Vector3(4.0, 30.0, FOND + 4.0 - GORGE_FIN), Vector3(s * (LARGE + 2.8), 15.0, -(FOND + 4.0 + GORGE_FIN) * 0.5))
 	_boite(corps, Vector3(2.0 * LARGE + 8.0, 30.0, 4.0), Vector3(0, 15.0, -FOND - 2.8))
-	var f := Formes.new()
-	var pierre := func(x: float, z: float, r: float, h: float) -> void:
-		var c := PIERRE.lerp(Color(0.95, 0.74, 0.74), 0.4 * _rng.randf()).darkened(0.12 * _rng.randf())
-		var rot := Vector3(_rng.randf_range(-0.06, 0.06), _rng.randf() * TAU, _rng.randf_range(-0.06, 0.06))
-		f.cylindre(r, r * 0.74, h, Vector3(x, h * 0.5 - 0.4, z), c, rot, 7)
-		f.cylindre(r * 0.76, r * 0.5, 0.8, Vector3(x, h - 0.1, z), Montagne.HERBE.lightened(0.12 * _rng.randf()), rot, 7)
-	for s: float in [-1.0, 1.0]:
-		pierre.call(s * (GORGE + 3.0), -3.2, 2.6, 8.6)
-		pierre.call(s * (GORGE + 2.4), -7.0, 2.3, 7.4)
-		pierre.call(s * (GORGE + 7.4), -4.2, 3.0, 6.6)
-		pierre.call(s * (GORGE + 11.4), -5.0, 2.6, 4.2)
-		var z := -10.0
-		while z > -FOND - 2.0:
-			var r := _rng.randf_range(2.3, 3.1)
-			pierre.call(s * (LARGE + 0.7 + r), z, r, _rng.randf_range(6.5, 10.5))
-			pierre.call(s * (LARGE + 4.8 + r), z - 1.8, r * 1.1, _rng.randf_range(4.0, 7.0))
-			z -= r * 1.45
-	var x := -LARGE - 1.0
-	while x < LARGE + 2.5:
-		var r := _rng.randf_range(2.4, 3.3)
-		pierre.call(x, -FOND - 0.7 - r, r, _rng.randf_range(8.5, 12.5))
-		x += r * 1.4
-	n.add_child(f.noeud())
 
 
 func _plancher(n: Node3D, k: int) -> void:

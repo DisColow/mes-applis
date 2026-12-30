@@ -22,6 +22,9 @@ var _roulis := 0.0
 var _vu_de := 0.0
 var _film := {}  ## Plan large le temps d'une grande chute : d'où, vers où, temps restant.
 var _film_k := 0.0
+var sous_l_eau := 0.0  ## De 0 à 1 : l'interface pose alors un voile bleu (voir interface.gd).
+var _fond := false
+var _brume_avant := []
 var pietonne := false  ## Au pied des tours : plus près, plus large, et le regard peut monter.
 
 
@@ -91,6 +94,8 @@ func _voit_loin(y: float) -> void:
 	y = maxf(0.0, y - 20.0)
 	if absf(y - _vu_de) < 0.01:
 		return
+	if _fond:
+		return
 	_vu_de = y
 	far = 420.0 + 5.0 * y
 	monde.ambiance.fog_depth_begin = 70.0 + 2.5 * y
@@ -125,7 +130,7 @@ func _process(dt: float) -> void:
 		if absf(pente) > 0.15:
 			tangage = lerpf(tangage, -0.28 + (0.3 if pente > 0.0 else 0.5) * pente, (1.0 - exp(-1.3 * dt)) * calme)
 	else:
-		envol = 1.6 * h.sprint
+		envol = 1.6 * h.sprint - (1.0 if h.nage.plonge else 0.0)
 	if h.fardeau.tient():
 		envol += h.fardeau.hauteur() * 1.0 + 4.0
 	_dessus = lerpf(_dessus, h.fardeau.hauteur() * 0.45, minf(1.0, dt * 2.5))  # Le bâtiment qu'il porte doit tenir dans l'image.
@@ -175,6 +180,7 @@ func _process(dt: float) -> void:
 		voulu = maxf(1.8, _cible.distance_to(r.position) - 0.4)
 	_recul = lerpf(_recul, voulu, minf(1.0, dt * (14.0 if voulu < _recul else 3.0)))
 	position = _cible + arriere * _recul
+	_au_ras(dt)
 	_roulis = lerpf(_roulis, h.envol._vire * 0.1 if h.envol.vole else 0.0, 1.0 - exp(-5.0 * dt))
 	basis = Basis.from_euler(Vector3(tangage, lacet, _roulis))
 	_plan_large(dt)
@@ -183,6 +189,40 @@ func _process(dt: float) -> void:
 	h_offset = randf_range(-1, 1) * a * 0.55
 	v_offset = randf_range(-1, 1) * a * 0.55
 	fov = lerpf(fov, (74.0 if pietonne else 62.0) + 10.0 * h.charge + 11.0 * allure + (9.0 if h.planche.pousse else 0.0) + 14.0 * h.envol.elan + 12.0 * h.envol.turbo + 9.0 * h.sprint + (16.0 if h.envol.meteore > 0.35 else 0.0), minf(1.0, dt * 6.0))
+
+
+## Jamais à moitié dans l'eau : tant qu'il nage en surface elle reste au-dessus, et s'il plonge elle plonge avec lui.
+func _au_ras(dt: float) -> void:
+	var h := monde.heros
+	var y := monde.eau.surface(position.x, position.z)
+	if y != Eau.SEC and absf(position.y - y) < 6.0:
+		if h.nage.plonge and h.position.y < y - h.nage.flot() - 0.8:
+			position.y = minf(position.y, y - 0.35)
+		elif not h.nage.plonge:
+			position.y = maxf(position.y, y + 0.4)
+	var fond := y != Eau.SEC and position.y < y
+	sous_l_eau = move_toward(sous_l_eau, 1.0 if fond else 0.0, dt * 6.0)
+	if fond != _fond:
+		_fond = fond
+		_brume(fond)
+
+
+## Sous l'eau, on ne voit pas loin, et tout est bleu.
+func _brume(fond: bool) -> void:
+	var a := monde.ambiance
+	if fond:
+		_brume_avant = [a.fog_depth_begin, a.fog_depth_end, a.fog_light_color, a.fog_density, a.fog_sky_affect]
+		a.fog_depth_begin = 1.0
+		a.fog_depth_end = 34.0
+		a.fog_light_color = Color(0.13, 0.5, 0.78)
+		a.fog_density = 0.93
+		a.fog_sky_affect = 1.0
+	else:
+		a.fog_depth_begin = _brume_avant[0]
+		a.fog_depth_end = _brume_avant[1]
+		a.fog_light_color = _brume_avant[2]
+		a.fog_density = _brume_avant[3]
+		a.fog_sky_affect = _brume_avant[4]
 
 
 ## On le remonte : elle le montre de trois quarts dos, tout près, puis reprend sa place en tournant.

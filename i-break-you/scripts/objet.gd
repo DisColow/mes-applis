@@ -52,6 +52,13 @@ static func cree(quoi: String, nuance := Color.TRANSPARENT) -> Objet:
 			o.explosif = true
 			o.solidite = 4.0
 			o.xp = 6
+		"quille_geante":
+			t = Vector3(1.1, 3.0, 1.1)
+			o.couleur = Color(0.98, 0.97, 0.94)
+			o.fragile = false
+			o.solidite = 4.0
+			o.xp = 5
+			Amusements.quille(f)
 		"pompe":  # À essence. Elle saute comme une caisse rouge.
 			t = Vector3(1.1, 2.1, 0.8)
 			o.couleur = Color(0.9, 0.2, 0.17)

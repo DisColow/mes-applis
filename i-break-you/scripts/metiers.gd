@@ -32,6 +32,14 @@ const FICHES := {
 	"pilotis": {"nom": "la cabane sur pilotis", "maison": true, "emprise": Vector2i(7, 8), "camp": Casse.Camp.VILLAGE, "parties": [["pilotis", 0, 0]]},
 	"champignon": {"nom": "la maison champignon", "maison": true, "emprise": Vector2i(9, 9), "camp": Casse.Camp.VILLAGE, "parties": [["champignon", 0, 0]]},
 	"rangee": {"nom": "les maisons de ville", "maison": true, "emprise": Vector2i(9, 6), "camp": Casse.Camp.VILLAGE, "parties": [["rangee", 0, 0]]},
+	# Les attractions : leur construction est dans amusements.gd, et `surprise` dit ce qui arrive quand on les casse (voir Surprise).
+	"chateau_eau": {"nom": "le château d'eau", "surprise": true, "emprise": Vector2i(7, 7), "camp": Casse.Camp.NORMA, "parties": [["chateau_eau", 0, 0]]},
+	"dominos": {"nom": "les dominos géants", "surprise": true, "emprise": Vector2i(5, 18), "camp": Casse.Camp.NORMA,
+		"parties": [["domino", 0, 13.6, 0], ["domino", 0, 10.4, 1], ["domino", 0, 7.2, 2], ["domino", 0, 2.4, 3], ["domino", 0, -2.4, 4], ["domino", 0, -7.2, 5], ["domino", 0, -13.6, 6]]},
+	"bowling": {"nom": "le bowling géant", "surprise": true, "emprise": Vector2i(7, 18), "camp": Casse.Camp.NORMA, "parties": [["lanceur", 0, 12.0], ["fronton", 0, -13.6]]},
+	"roue": {"nom": "la grande roue", "surprise": true, "emprise": Vector2i(10, 4), "camp": Casse.Camp.NORMA, "parties": [["roue", 0, 0]]},
+	"distributeur": {"nom": "le distributeur de gommes", "surprise": true, "emprise": Vector2i(5, 5), "camp": Casse.Camp.NORMA, "parties": [["distributeur", 0, 0]]},
+	"artifices": {"nom": "le stand de feux d'artifice", "surprise": true, "emprise": Vector2i(6, 5), "camp": Casse.Camp.NORMA, "parties": [["artifices", 0, 0]]},
 }
 
 ## Où ils sont sur la carte : [métier, x, z, quarts de tour]. 0 = façade vers +z, 1 = vers +x.
@@ -60,6 +68,8 @@ static func construit(quoi: String, quart: int, monde: Node, rng: RandomNumberGe
 		b.camp = fiche.camp
 		if fiche.has("maison"):
 			Callable(Maisons, p[0]).call(b, rng)
+		elif fiche.has("surprise"):
+			Callable(Amusements, p[0]).callv([b, rng] + p.slice(3))
 		else:
 			Callable(Metiers, "_" + p[0]).call(b, rng)
 		b.tourne(quart)
@@ -68,6 +78,8 @@ static func construit(quoi: String, quart: int, monde: Node, rng: RandomNumberGe
 			b.principal = tout[0]
 			tout[0].annexes.append(b)
 		tout.append(b)
+	if fiche.has("surprise"):
+		Surprise.ajoute(quoi, tout[0], quart)
 	return tout
 
 
@@ -84,6 +96,12 @@ static func recouvre(centre: Vector3, demi: Vector2, p: Vector3) -> bool:
 ## Ce qui est garé ou posé devant : [objet, x, z, cap, couleur], dans le repère de la façade.
 static func alentours(quoi: String) -> Array:
 	match quoi:
+		"bowling":  # Dix quilles, en triangle.
+			var l := []
+			for r in 4:
+				for k in r + 1:
+					l.append(["quille_geante", (k - r * 0.5) * 1.55, -6.2 - 1.5 * r, 0.0])
+			return l
 		"caserne": return [["pompiers", -2.4, 7.4, 0.0]]
 		"commissariat": return [["citadine", 5.2, 9.0, PI / 2 - 0.2, BLEU.lightened(0.1)]]
 		"hopital": return [["fourgon", -8.4, 8.6, PI / 2, BLANC]]

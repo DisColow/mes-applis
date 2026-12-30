@@ -5,6 +5,7 @@ extends Node3D
 
 signal niveau_monte(niveau: int, nouvelle_arme: bool)
 signal objectif_change(texte: String)
+signal voyage(vers: String)  ## Il vient de passer sous un portail.
 signal message(texte: String)
 signal gagne
 signal machine_reveillee
@@ -43,12 +44,17 @@ var siestes := 0
 var _dormait := false
 var reprises := Reprises.new()
 var sauvegarde := Sauvegarde.new()
+var zone := "monde"  ## Quelle carte du jeu c'est (voir Mondes).
+var ailleurs := {}  ## Les autres zones visitées pendant cette partie, telles qu'on les a laissées : id -> sauvegarde.
+var portails: Array[Portail] = []
 var partie := 0  ## Le code du mode, celui d'Interface.demarre.
 var histoire := false  ## Vrai dans le mode histoire, du début (debut.gd) à la suite, dans ce monde-ci.
 var _modele := {}  ## Le monde tel qu'il vient d'être construit : c'est par leur rang qu'une sauvegarde nomme les choses.
 var pieces := 0
 var magasins: Array[Magasin] = []
 var livraisons := Livraisons.new()
+var guichet: Guichet  ## Le stand des défis, dans le hameau.
+var defis_payes := {}  ## Défi -> médaille déjà payée dans cette partie (voir Guichet.paie).
 var plan: Carte  ## Les retouches de l'éditeur, dans ce monde-ci seulement (ni Morneville, ni Chutt).
 var elements: Array[Dictionary] = []  ## Dans l'éditeur : tout ce qui peut être pris à la souris.
 var rang_ajouts := 0  ## Dans l'éditeur : après combien de replats viennent ceux de ses bâtiments.
@@ -67,12 +73,15 @@ var montagne := Montagne.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
 var carton := false  ## Cette mapmonde-ci est dans un carton (voir carton.gd). Jamais Morneville, Chutt ni le début de l'histoire.
+var eau := Eau.new()
 var herbes: Array[Herbes] = [Herbes.gazon(), Herbes.touffes()]
 var armee: Armee  ## Seulement dans le mode « Armée géante ».
 var nuages: Array[MeshInstance3D] = []
 var batiments: Array[Batiment] = []
 var ennemis: Array[Ennemi] = []
 var objets: Array[Objet] = []
+var surprises: Array[Surprise] = []  ## Celles des attractions (voir Amusements).
+var billes: Array[Billes] = []
 var objets_partis: Array[Objet] = []
 const NIVEAU_MACHINE := 12  ## Avec la masse de chantier.
 const NIVEAU_SIEGE := 25
@@ -244,9 +253,10 @@ func _cretes(ouvertes := true) -> void:
 func _terrain() -> void:
 	carton = Carton.actif()
 	plan = Carte.courante()
-	if not plan.vide() or Carte.edition:
-		sol.prend(plan)
-		plaine.prend(plan)
+	_eaux(true)
+	sol.prend(plan)
+	plaine.eau = eau
+	plaine.prend(plan)
 	_cretes()
 	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.95, 0.79, 0.52))
 	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.5, 0.52, 0.62))
@@ -273,6 +283,13 @@ func _terrain() -> void:
 		var c := Carton.new()
 		c.monde = self
 		add_child(c)
+
+
+## Les rivières et les lacs de la carte. `places` : ceux de la grande carte, en plus de ceux que l'éditeur a ajoutés.
+func _eaux(places: bool) -> void:
+	eau.monde = self
+	eau.prend(plan, places)
+	sol.eau = eau
 
 
 func _mer(coul: Color) -> void:
@@ -348,6 +365,12 @@ func sol_sous(p: Vector3) -> float:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2, Vector3(p.x, -1, p.z), 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	return 0.0 if r.is_empty() else r.position.y
+
+
+## Le sol sous un point, ou la surface de l'eau s'il est au-dessus.
+func dessus_sous(p: Vector3) -> float:
+	var y := eau.surface(p.x, p.z)
+	return maxf(sol_sous(p), y) if y != Eau.SEC else sol_sous(p)
 
 
 ## La même, avant que le sol soit creusé.
@@ -524,7 +547,27 @@ func pose_ajout(a: Dictionary) -> Node3D:
 			ajoute_ennemi(Vector3(a.x, 0.1, a.z), int(a.quoi))
 			n = ennemis[-1]
 			n.rotation.y = a.rot
+		"portail":
+			n = pose_portail(a)
 	return n
+
+
+func pose_portail(a: Dictionary) -> Portail:
+	var p := Portail.new(a.vers)
+	p.monde = self
+	p.transform = Transform3D(Basis(Vector3.UP, a.rot), Vector3(a.x, hauteur(a.x, a.z), a.z))
+	add_child(p)
+	portails.append(p)
+	return p
+
+
+## Les règles de l'éditeur pour cette carte-ci : pourquoi on ne pose rien là, et où le sol ne se retouche pas.
+func refus_ici(x: float, z: float, demi := 0.0) -> String:
+	return Carte.refus(x, z, demi)
+
+
+func fige_ici(x: float, z: float) -> bool:
+	return Carte.fige(x, z)
 
 
 func _pose_ajouts(genres: Array) -> void:
@@ -555,6 +598,8 @@ func _bati_metier(quoi: String, place: Vector3, quart: int) -> Batiment:
 		add_child(b)
 		b.finalise()
 		batiments.append(b)
+	if tout[0].surprise:
+		surprises.append(tout[0].surprise)
 	for o: Objet in objets.duplicate():  # Un arbre ne pousse pas dans un mur. Ce que l'éditeur a déplacé exprès reste.
 		if not o.has_meta("bouge") and Metiers.recouvre(place, demi, o.position):
 			objets.erase(o)
@@ -613,7 +658,8 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0, repere := "", nuance :
 	var o := Objet.cree(quoi, nuance)
 	if cle != "" and plan.bouge.has(cle):
 		o.set_meta("bouge", true)
-	if enleve and not Carte.edition:
+	var noye := cle != "" and not plan.bouge.has(cle) and eau.mouille(x, z, 0.8)  # Le décor d'origine laisse la place à l'eau.
+	if (noye or enleve) and not Carte.edition:
 		_jetes.append(o)
 		return o
 	couche(o, x, z, rot)
@@ -704,6 +750,8 @@ func _construit() -> void:
 	camps.monde = self
 	add_child(camps)
 	sol.construit()
+	add_child(eau)
+	eau.construit()
 	for h in herbes:
 		h.monde = self
 		add_child(h)
@@ -731,8 +779,13 @@ func _construit() -> void:
 			[8, -165, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
 			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
 		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
-	_pose_ajouts(["objet", "ennemi"])
+	_pose_ajouts(["objet", "ennemi", "portail"])
 	_fixe = true
+	guichet = Guichet.new()
+	guichet.monde = self
+	guichet.position = sol_pose(Vector2(Guichet.PLACE.x, Guichet.PLACE.z))
+	guichet.rotation.y = Guichet.CAP
+	add_child(guichet)
 	for n in _jetes:
 		n.free()
 	_jetes.clear()
@@ -1063,6 +1116,10 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 	var n := 0
 	var avant := fautif
 	fautif = fautif and vient_du_heros
+	for x in surprises:
+		n += x.frappe(centre, rayon, impulsion)
+	for x in billes:
+		n += x.frappe(centre, rayon, impulsion)
 	for b in batiments:
 		if not barrages.abrite(b.position):
 			n += b.frappe(centre, rayon, degats, impulsion)
@@ -1105,6 +1162,10 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 ## Coup horizontal du héros : un éventail au ras du sol, large mais moins fort que le coup vertical.
 func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, degats: float, force: int, couches: int, impulsion: Vector3) -> int:
 	var n := 0
+	for x in surprises:
+		n += x.frappe(centre + a * portee * 0.5, portee * 0.5, a * 9.0)
+	for x in billes:
+		n += x.frappe(centre + a * portee * 0.5, portee * 0.5, a * 9.0)
 	for b in batiments:
 		if not barrages.abrite(b.position):
 			n += b.fauche(centre, a, portee, demi_angle, degats * 1.3, force, couches, impulsion)
@@ -1281,6 +1342,8 @@ func arret_sur_image(duree: float) -> void:
 
 
 func _exit_tree() -> void:
+	if not eau.is_inside_tree():
+		eau.queue_free()
 	Engine.time_scale = 1.0
 
 
@@ -1324,6 +1387,8 @@ func _envoie_renfort() -> void:
 		p.z = maxf(p.z, barrages.nord() + 2.0)
 		if p.z < Barrages.ROC_Z0 + 1.0 and p.z > Barrages.ROC_Z1 - 1.0:  # Pas sur les rochers.
 			p.z = Barrages.ROC_Z0 + 3.0
+		if eau.mouille(p.x, p.z):  # Un automate de NORMA ne sait pas nager.
+			continue
 		p.y = 26.0
 		var t := 0
 		if Puissance.cran(niveau) >= 5.0 and randf() < 0.35:
@@ -1347,7 +1412,7 @@ func _livre_abri() -> void:
 	for essai in 8:
 		var a := randf() * TAU
 		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(6.0, 11.0)
-		var libre := absf(p.x) < BORD_X - 5.0 and p.z > barrages.nord() + 3.0 and not Barrages.reserve(p.x, p.z) and sol.hauteur(p.x, p.z) > -0.2
+		var libre := absf(p.x) < BORD_X - 5.0 and p.z > barrages.nord() + 3.0 and not Barrages.reserve(p.x, p.z) and sol.hauteur(p.x, p.z) > -0.2 and not eau.mouille(p.x, p.z)
 		for b in batiments:
 			libre = libre and (b.restants == 0 or not b.boite_englobante().grow(2.5).has_point(Vector3(p.x, 1, p.z)))
 		if not libre:
@@ -1411,7 +1476,11 @@ func sauve() -> Dictionary:
 		"objets": PackedByteArray(_modele.objets.map(func(o: Variant) -> int: return int(is_instance_valid(o) and not o._parti))),
 		"structures": PackedFloat32Array(_modele.structures.map(func(s: Variant) -> float: return s.pv if is_instance_valid(s) and not s.tombe else 0.0)),
 		"ennemis": PackedByteArray(_modele.ennemis.map(func(e: Variant) -> int: return int(is_instance_valid(e) and not e.vole and e in ennemis))),
-		"heros": heros.sauve(), "bombes": bombes.sauve(), "butin": butin.sauve(), "casse": casse.totaux, "sol": sol.sauve(), "voisinage": voisinage.sauve(), "reprises": reprises.sauve()}
+		"heros": heros.sauve(), "bombes": bombes.sauve(), "butin": butin.sauve(), "casse": casse.totaux, "sol": sol.sauve(), "eau": eau.sauve(), "voisinage": voisinage.sauve(), "reprises": reprises.sauve()}
+	if zone != "monde":
+		d.zone = zone
+	if not ailleurs.is_empty():
+		d.ailleurs = ailleurs
 	if mission:
 		d.mission = mission.sauve()
 	if passages.is_inside_tree():
@@ -1422,6 +1491,7 @@ func sauve() -> Dictionary:
 		d.barrages = barrages.sauve()
 		d.camps = camps.sauve()
 		d.quetes = quetes.sauve()
+		d.defis = defis_payes
 	return d
 
 
@@ -1431,7 +1501,7 @@ func _signature() -> int:
 	for b: Variant in _modele.batiments:
 		if is_instance_valid(b):
 			blocs += b.total
-	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), plaine.boulons.size(), plaine.defis.size(), blocs] + ([plan.empreinte()] if plan and plan.empreinte() else []))
+	return hash([_modele.batiments.size(), _modele.objets.size(), _modele.structures.size(), _modele.ennemis.size(), plaine.arbres.size(), plaine.boulons.size(), plaine.defis.size(), blocs, Eau.empreinte()] + ([plan.empreinte()] if plan and plan.empreinte() else []))
 
 
 ## Remet cette partie-là dans un monde qui vient d'être construit, puis pose le héros à son point de reprise.
@@ -1446,7 +1516,71 @@ func reprend(d: Dictionary) -> void:
 	sauvegarde.herite(d)
 
 
+## Au retour d'un défi : il reprend devant le stand, sans avoir été en panne.
+func revient_du_defi(d: Dictionary) -> void:
+	charge(d)
+	var p := guichet.devant()
+	heros.position = Vector3(p.x, hauteur(p.x, p.z) + 0.1, p.z)
+	heros.fige = false
+	en_jeu = true
+	camera.debut()
+	heros.tourne_vers(guichet.position - heros.position)
+	camera.lacet = heros._cap
+	_maj_objectif()
+	sauvegarde.herite(d)
+
+
+## On arrive par un portail, au milieu d'une partie. `d` : celle qu'on vient de quitter, dans la zone `de`.
+func debarque(d: Dictionary, de: String) -> void:
+	var laissee: Dictionary = d.get("ailleurs", {}).get(zone, {})
+	if laissee.is_empty():
+		_charge_joueur(d)
+	else:  # La zone telle qu'on l'avait laissée, avec le héros tel qu'il est maintenant.
+		var e := laissee.duplicate()
+		for k: String in JOUEUR:
+			e[k] = d[k]
+		charge(e)
+	ailleurs = d.get("ailleurs", {}).duplicate()
+	ailleurs.erase(zone)
+	var garde := d.duplicate()
+	garde.erase("ailleurs")
+	ailleurs[de] = garde
+	var vers := Vector3.FORWARD
+	heros.position = Vector3(0, hauteur(0, 6) + 0.2, 6)
+	for p in portails:
+		if p.vers == de:
+			heros.position = p.sortie()
+			vers = p.global_basis.z
+			break
+	heros.fige = false
+	heros.tourne_vers(vers)
+	en_jeu = true
+	camera.debut()
+	camera.lacet = atan2(-vers.x, -vers.z)
+	if laissee.is_empty():
+		reprises.depart(heros.position)
+	_maj_objectif()
+	defi_annonce.emit(Mondes.nom(zone).to_upper(), "")
+	sauvegarde.demande()
+
+
+const JOUEUR := ["partie", "rencontre", "histoire", "niveau", "xp", "pieces", "temps", "siestes", "magasin", "heros"]
+
+
+func _charge_joueur(d: Dictionary) -> void:
+	partie = d.partie
+	histoire = d.get("histoire", false)
+	niveau = d.niveau
+	xp = d.xp
+	pieces = d.pieces
+	temps = d.temps
+	siestes = d.siestes
+	_magasin_dit = d.magasin
+	heros.charge_partie(d.heros)
+
+
 func charge(d: Dictionary) -> void:
+	ailleurs = d.get("ailleurs", {})
 	partie = d.partie
 	rencontre = d.rencontre
 	histoire = d.get("histoire", false)
@@ -1455,6 +1589,7 @@ func charge(d: Dictionary) -> void:
 	pieces = d.pieces
 	temps = d.temps
 	siestes = d.siestes
+	defis_payes = d.get("defis", {})
 	_magasin_dit = d.magasin
 	heros.charge_partie(d.heros)
 	if d.has("quetes"):
@@ -1471,6 +1606,7 @@ func charge(d: Dictionary) -> void:
 	chats_sauves = d.chats_sauves
 	casse.totaux = d.casse
 	sol.charge(d.sol)
+	eau.charge(d.get("eau", []))
 	for k in d.batiments.size():
 		batiments[k].charge(d.batiments[k])
 		if batiments[k].detruit:

@@ -1,11 +1,53 @@
-**Essai : le monde dans un carton.** Le jeu se passe maintenant dans un grand carton ouvert, posé sur une table, dans un sous-sol.
+**Le monde est dans un carton.** Le jeu se passe maintenant dans un grand carton ouvert, posé sur une table, dans un sous-sol.
 
 - **Les bords** : quatre parois de carton avec du scotch, des plis, « FRAGILE » et « NE PAS SECOUER ». Dans la plaine, on va jusqu'à les toucher.
 - **Autour** : les rabats, la table, les étagères et l'escalier de la cave, avec une ampoule en guise de soleil. Vole haut pour tout voir.
 - **Dedans** : les montagnes du bord sont des découpages peints, et les nuages du coton pendu à un fil.
 - **Pour revenir en arrière** : menu, « Réglages », « Dans un carton : non ». Les montagnes reviennent aussitôt.
 
-La taille du monde n'a pas changé. Morneville, Chutt et le début de l'histoire gardent leur ciel.
+La taille du monde n'a pas changé. Morneville, Chutt et le début de l'histoire gardent leur ciel, comme les défis et les zones à part.
+
+**Des rivières et des lacs.** Une rivière traverse la Grande Plaine et se jette dans un grand lac. Il y a aussi une mare au hameau, et de l'eau sous le pont de la plaine.
+
+- **La planche lévite dessus** sans ralentir, avec une gerbe d'eau et un sillage. On peut en descendre au milieu du lac.
+- **Ibrek nage** dès qu'il n'a plus pied. **PLONGER** l'emmène sous l'eau, **AU FOND** le fait descendre, **REMONTER** le ramène, et **SORTIR** le fait bondir hors de l'eau.
+- **Il ne se noie jamais** : un automate ne respire pas. Sous l'eau, les tirs de NORMA ne l'atteignent pas.
+- **Un coffre au trésor** attend au fond de chaque lac.
+- **Les ennemis évitent l'eau** : s'ils y tombent, ils grillent.
+- **Dans l'éditeur, l'outil « Eau »** : clique pour poser un lac, dessine une rivière à la souris. Le lit se creuse tout seul. Taille, profondeur et niveau se règlent, même pour l'eau du jeu.
+
+**CASSE-TOUT : six défis de destruction.** Chacun a sa carte à part, avec son écran de chargement. On y va par le bouton « Défis » du menu, ou par le stand « CASSE-TOUT » du hameau.
+
+- **Un seul coup** : un coup, et tout le reste doit tomber tout seul. **Table rase** : une minute pour faire monter la facture.
+- **Les voisins dorment** : rase les tours grises sans abîmer les maisons. **Trois bombes** : bien lancées, et sans les poings.
+- **Le déménageur** : trois maisons à jeter sur le reste. **Météorite polie** : une seule chute, NORMA dessous, les voisins à côté.
+- **La force est prêtée**, la même pour tout le monde : ton record ne dépend que de toi. Bronze, argent, or, et on recommence d'un doigt.
+- **Les médailles rapportent** des pièces, et l'or un point de muscle. Le stand du hameau les paie.
+- **Dans l'éditeur**, les six cartes s'ouvrent avec le sélecteur, et se modifient comme le reste.
+
+**Des limites de zones enfin jolies.** Les rochers mauves tous pareils ont disparu : chaque endroit fermé annonce ce qu'il cache.
+
+- **Le jardin de pépé** : une haute haie de roses et sa barrière blanche. **La réserve de jouets** : des cubes géants empilés.
+- **La source** : une falaise et ses cascades. **L'arc-en-ciel** : des cristaux dans l'ordre des couleurs. **Le hangar** : une enceinte d'usine, barbelés et projecteurs.
+- **Le tunnel** traverse une vraie falaise d'un bord à l'autre de la carte. Clôture du pont et terrasse du siège refaites aussi.
+- Pour ouvrir, rien ne change, et aucun objet de la carte n'a bougé.
+
+**L'éditeur de monde : un sélecteur de carte, et des zones reliées par des portails.**
+
+- **Choisis la carte à modifier** : le bouton en haut à gauche ouvre la grande carte, Chutt, ou une zone à toi.
+- **Nouvelle zone** : un nom, un sol (prairie, désert, neige ou ville), et tu la remplis avec les mêmes outils que le reste.
+- **Des portails** : dans « Objets », tiroir « Passages ». Tu choisis où ils mènent, et celui du retour se pose tout seul. Dans le jeu, passer dessous lance un court chargement. Ibrek garde tout, et ce qu'il a cassé reste cassé.
+- **Un seul fichier** garde toutes les zones : l'envoi au téléphone et « Donner à Claude » marchent comme avant.
+- **Corrigé** : « Essayer ici » (F5) affichait un écran noir.
+
+**Six structures à casser juste pour le plaisir.** Dans l'éditeur : « Bâtiments », rubrique « À casser ». À toi de les placer, puis F5 pour essayer.
+
+- **Le château d'eau** : fauche ses pattes, la cuve s'écrase et une vague emporte tout autour.
+- **Les dominos géants** : une pichenette sur le premier, et les sept tombent, de plus en plus grands.
+- **Le bowling géant** : pousse la boule du haut de sa rampe. Dix quilles, et un vrai « STRIKE ! ».
+- **La grande roue** : sans ses pieds, elle s'en va en roulant et écrase ce qu'elle croise. Un coup la renvoie ailleurs.
+- **Le distributeur de boules de gomme** : 64 boules qui rebondissent partout, et que tu peux taper.
+- **Le stand de feux d'artifice** : tout part en même temps, et quelques fusées se trompent de sens.
 
 **L'éditeur de monde : bien plus de choses à poser, et une forêt qui pousse d'un coup.**
 
