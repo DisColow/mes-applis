@@ -5,6 +5,12 @@
 - **À explorer aussi** : un sentier jusqu'à la source, deux cabanes au bord du lac, et une pompe de NORMA qui ne demande qu'à tomber.
 - **Dans l'éditeur** : la vallée s'ouvre avec le sélecteur de carte et se modifie en entier. L'outil « Eau » marche partout, et sait poser des cascades. Une eau que tu avais déjà réglée ou déplacée dans la grande carte y reste.
 
+**Le défi des pilotis, dans deux camps de NORMA.** Une tour de guet sur 9 pieds à « La salle d'attente », la tour des archives sur 20 pieds à « L'usine à gris ».
+
+- **La tour se défend** dès le premier pied cassé : des colis tombent de ses trappes, de plus en plus vite. Un rond rouge les annonce.
+- **Des soldats sautent en parachute** en cours de route. Un colis bien placé les écrase aussi.
+- **Pour souffler, sors de dessous.** Les pieds cassés le restent : tu peux finir en plusieurs fois.
+
 **NORMA te recherche.** Rase un de ses bâtiments ou démonte ses automates : des étoiles s'allument et des parachutistes tombent.
 
 - **Avoir la paix est facile** : sors de leur vue, derrière un mur ou en courant. Une barre se vide, et tout le monde oublie.
