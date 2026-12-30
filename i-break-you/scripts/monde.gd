@@ -73,6 +73,8 @@ var prises := Prises.new()
 var montagne := Montagne.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
+var boite := Rect2(Carton.COIN, Carton.FIN - Carton.COIN)  ## Les parois de ce carton-là.
+var carton := false  ## Cette mapmonde-ci est dans un carton (voir carton.gd). Jamais Morneville, Chutt ni le début de l'histoire.
 var eau := Eau.new()
 var herbes: Array[Herbes] = [Herbes.gazon(), Herbes.touffes()]
 var armee: Armee  ## Seulement dans le mode « Armée géante ».
@@ -214,6 +216,8 @@ func _cretes(ouvertes := true) -> void:
 			return 0.0
 		# Le vallon du mont Bobo, plat, avec ses propres rochers.
 		var vallon := Vector2(maxf(Montagne.X0 - x, x - Montagne.X1), maxf(z - Montagne.Z0, Montagne.Z1 - z)).max(Vector2.ZERO).length()
+		if carton:  # À peine vallonné : les découpes de carton font le décor.
+			return maxf(0.0, 1.6 + 3.0 * bruit.get_noise_2d(x * 1.5, z * 1.5)) * smoothstep(0.0, 30.0, dehors) * smoothstep(0.0, 20.0, vallon) * Passages.creux(x, z)
 		return (smoothstep(0.0, 20.0, vallon) * Passages.creux(x, z) if ouvertes else 1.0) * (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
 	const NI := 25
 	const NJ := 41
@@ -228,6 +232,8 @@ func _cretes(ouvertes := true) -> void:
 		for j in NJ - 1:
 			if i >= 7 and i < 17 and j >= 6 and j < 32:
 				continue  # La zone de jeu, gérée par Sol.
+			if carton and (j < 3 or j >= 37):
+				continue  # Derrière la paroi.
 			if ouvertes and i >= 17 and j >= 3:
 				continue  # La Grande Plaine, avec ses propres collines.
 			var p: Array[Vector3] = []
@@ -235,6 +241,8 @@ func _cretes(ouvertes := true) -> void:
 			var c4: Array[Color] = []
 			for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 				var q := Vector3(-156.0 + (i + d.x) * pas, hs[(j + d.y) * NI + i + d.x], 100.0 - (j + d.y) * pas)
+				if carton:
+					q.z = clampf(q.z, Carton.COIN.y, Carton.FIN.y)
 				p.append(q)
 				n4.append(normale.call(i + d.x, j + d.y))
 				c4.append(teinte_relief(sol._herbe(q.x, q.z), q.y))
@@ -247,6 +255,7 @@ func _cretes(ouvertes := true) -> void:
 
 
 func _terrain() -> void:
+	carton = Carton.actif()
 	plan = Carte.courante()
 	_eaux(true)
 	sol.prend(plan)
@@ -270,7 +279,18 @@ func _terrain() -> void:
 	plaine.monde = self
 	add_child(plaine)
 	_nuages_ciel()
-	_mer(Color(0.3, 0.7, 0.95))
+	if not carton:
+		_mer(Color(0.3, 0.7, 0.95))
+	else:
+		_met_en_carton()
+
+
+## Le carton, sa table et son sous-sol.
+func _met_en_carton(theme := "prairie") -> void:
+	var c := Carton.new()
+	c.monde = self
+	c.theme = theme
+	add_child(c)
 
 
 ## Les rivières et les lacs de la carte. `places` : ceux de la grande carte, en plus de ceux que l'éditeur a ajoutés.
@@ -298,6 +318,11 @@ func hauteur(x: float, z: float) -> float:
 	return plaine.hauteur(x, z) if x > Plaine.X0 else (sol.hauteur(x, z) if x > Montagne.X1 else 0.0)
 
 
+## Un monde dont le sol n'est ni Sol ni Plaine dit ici la couleur de son herbe ; transparent, il n'en pousse pas.
+func herbe_ici(_x: float, _z: float) -> Variant:
+	return null
+
+
 ## La même, avant que le sol soit creusé.
 func hauteur_neuve(x: float, z: float) -> float:
 	return plaine.hauteur(x, z) + plaine.trou(x, z) if x > Plaine.X0 else (sol.hauteur_neuve(x, z) if x > Montagne.X1 else 0.0)
@@ -318,13 +343,18 @@ func jouable(p: Vector3) -> Vector3:
 	ouvertes.append_array([Rect2(-BORD_X, barrages.nord(), BORD_X + barrages.est(), DEBUT_Z - barrages.nord()),
 			Rect2(Montagne.X0 + 0.7, Montagne.Z1 + 1.6, -BORD_X - Montagne.X0 - 0.7, Montagne.Z0 - Montagne.Z1 - 3.2)])
 	if barrages.plaine_ouverte():
-		ouvertes.append(Rect2(BORD_X, Plaine.Z1 + 12.0, Plaine.X1 - 12.0 - BORD_X, Plaine.Z0 - Plaine.Z1 - 24.0))
+		ouvertes.append(Rect2(BORD_X, Plaine.Z1 + _marge(), Plaine.X1 - _marge() - BORD_X, Plaine.Z0 - Plaine.Z1 - 2.0 * _marge()))
 	for r in ouvertes:
 		var q := Vector3(clampf(p.x, r.position.x, r.end.x), p.y, clampf(p.z, r.position.y, r.end.y))
 		if q.distance_to(p) < loin:
 			loin = q.distance_to(p)
 			mieux = q
 	return mieux
+
+
+## Jusqu'où l'on s'approche du bord de la plaine : au pied des crêtes, ou contre la paroi du carton.
+func _marge() -> float:
+	return Carton.MARGE if carton else 12.0
 
 
 ## En vol : libre au-dessus des crêtes, mais on ne redescend que sur la carte.
@@ -334,6 +364,8 @@ func borne_vol(avant: Vector3, p: Vector3) -> Vector3:
 		return Vector3(q.x, p.y, q.z)
 	p.x = clampf(p.x, Montagne.X0 - 60.0, Plaine.X1 + 60.0)
 	p.z = clampf(p.z, Plaine.Z1 - 60.0, Plaine.Z0 + 60.0)
+	if carton:
+		p = Carton.dedans(p, boite)
 	if p.y < Envol.LIBRE and jouable(p).distance_to(p) > 0.05:
 		p.y = Envol.LIBRE
 	return p
@@ -385,10 +417,10 @@ func borne(avant: Vector3, p: Vector3) -> Vector3:
 	if avant.x < -BORD_X - 1.0:  # Il longe le bord du vallon.
 		p.z = clampf(p.z, Montagne.Z1 + 1.51, Montagne.Z0 - 1.51)
 		return p
-	p.x = clampf(p.x, -BORD_X, Plaine.X1 - 12.0 if barrages.plaine_ouverte() else barrages.est())
+	p.x = clampf(p.x, -BORD_X, Plaine.X1 - _marge() if barrages.plaine_ouverte() else barrages.est())
 	var fond := barrages.nord()
 	if p.x > BORD_X:
-		p.z = clampf(p.z, Plaine.Z1 + 12.0, Plaine.Z0 - 12.0)
+		p.z = clampf(p.z, Plaine.Z1 + _marge(), Plaine.Z0 - _marge())
 	elif p.z != clampf(p.z, fond, DEBUT_Z):
 		if avant.x > BORD_X:  # Il revient de la plaine par la crête : la crête s'arrête là.
 			p.x = BORD_X + 0.01
@@ -406,6 +438,8 @@ func _nuages_ciel() -> void:
 			var gros := _rng.randf_range(0.7, 1.1) * (1.0 if j in [1, 2] else 0.7)
 			f.boule(Vector3(9, 3.2, 6.5) * gros, Vector3(x, 0, _rng.randf_range(-3, 3)), Color(0.97, 0.97, 1.0, 0.0), 6, 4)
 			f.boule(Vector3(5.5, 5.5, 5) * gros, Vector3(x + _rng.randf_range(-2, 2), 3.6 * gros, _rng.randf_range(-2, 2)), Color(1, 1, 1, 0.0), 6, 4)
+		if carton:  # Du coton, pendu à un fil.
+			f.boite(Vector3(0.3, 260, 0.3), Vector3(0, 132, 0), Color(0.96, 0.93, 0.88, 0.0))
 		var n := f.noeud(false)
 		n.material_override = Formes.materiau_sol()
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -430,7 +464,8 @@ func ecarte_nuages(pos: Vector3, dir: Vector3) -> void:
 		var vers := cote.normalized() if cote.length() > 1.0 else dir.cross(Vector3.UP)
 		var tw := n.create_tween().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.tween_interval(clampf(devant * 0.004, 0.0, 0.7))
-		tw.tween_property(n, "position", n.position + vers * (110.0 - cote.length()) + dir * 25.0, 1.6)
+		var la := n.position + vers * (110.0 - cote.length()) + dir * 25.0
+		tw.tween_property(n, "position", Carton.dedans(la, boite) if carton else la, 1.6)
 
 
 ## Arrache le sol : cuvette, plaques de terre qui volent, et tout ce qui était posé dessus tombe.
@@ -527,6 +562,10 @@ func pose_ajout(a: Dictionary) -> Node3D:
 			n.rotation.y = a.rot
 		"portail":
 			n = pose_portail(a)
+		"decoupe":
+			n = Decoupe.new(a)
+			n.transform = Transform3D(Basis(Vector3.UP, a.rot), Vector3(a.x, Decoupe.pied(self, a.x, a.z, a.rot, a.l), a.z))
+			add_child(n)
 	return n
 
 
@@ -757,7 +796,7 @@ func _construit() -> void:
 			[8, -165, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
 			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
 		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
-	_pose_ajouts(["objet", "ennemi", "portail"])
+	_pose_ajouts(["objet", "ennemi", "portail", "decoupe"])
 	_fixe = true
 	guichet = Guichet.new()
 	guichet.monde = self

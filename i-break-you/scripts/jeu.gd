@@ -8,7 +8,7 @@ const DEBRIS := [140, 400, 600]
 ## Sons que la sourdine de Chutt laisse passer.
 const PAS_SOURDS := ["cloche", "chant", "clic", "voix_ibrek", "voix_odile", "voix_philomene", "voix_diva"]
 
-var reglages := {"son": true, "musique": true, "vibrations": true, "ombres": true, "trait_": true, "herbe": true, "debris": 1, "fps": false, "figurines": true}
+var reglages := {"son": true, "musique": true, "vibrations": true, "ombres": true, "trait_": true, "herbe": true, "debris": 1, "fps": false, "figurines": true, "carton": true}
 var meilleur_temps := 0.0
 var records := {}  ## Meilleur temps de chaque défi.
 var factures := {}  ## La plus grosse facture de chaque mission.
@@ -34,7 +34,7 @@ func _ready() -> void:
 		records = f.get_value("scores", "defis", {})
 	for n: String in ["baffe", "vent", "casse", "boum", "ting", "tir", "roquette", "saut", "clic", "miaou", "niveau", "envol",
 			"rot", "toupie", "pret", "sol", "foule",
-			"tarzan", "aspire", "arrache", "alarme", "voix_ibrek", "voix_odile", "voix_plinthe", "voix_josette", "cloche", "chant", "voix_philomene", "voix_diva", "tic", "boing", "plouf"]:
+			"tarzan", "aspire", "arrache", "alarme", "voix_ibrek", "voix_odile", "voix_plinthe", "voix_josette", "cloche", "chant", "voix_philomene", "voix_diva", "tic", "boing", "plouf", "rugit", "croc"]:
 		_sons[n] = load("res://sons/%s.wav" % n)
 	for i in 14:
 		var v := AudioStreamPlayer.new()
@@ -84,6 +84,11 @@ func son(nom: String, volume := 0.0, hauteur := 1.0) -> void:
 			v.pitch_scale = hauteur * randf_range(0.92, 1.08) * (1.0 - 0.25 * bas)
 			v.play()
 			return
+
+
+## La poursuite presse un peu le tempo. À 1, tout redevient normal.
+func presse_musique(v: float) -> void:
+	_musique.pitch_scale = v
 
 
 func regle_sourdine(s: float) -> void:

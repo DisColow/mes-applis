@@ -19,6 +19,7 @@ signal rejouer(quoi: int)  ## Un monde neuf, puis directement cette partie (voir
 signal mesurer
 signal defier(rang: int, vite: bool)  ## Un défi de destruction (voir Defis). vite : sans le tour de caméra.
 signal quitter_defi
+signal fuir(vite: bool)  ## La course-poursuite (voir Poursuite). vite : sans le film.
 
 const ENCRE := Color(0.1, 0.07, 0.17)
 const JAUNE := Color(1.0, 0.8, 0.2)
@@ -32,6 +33,7 @@ var quetes := QuetesVue.new(self)
 var garde_robe := GardeRobe.new(self)
 var lecon := LeconVue.new(self)
 var defis := DefisVue.new(self)
+var poursuite := PoursuiteVue.new(self)
 var _titre_police: Font = load("res://polices/Bangers.ttf")
 var _police: Font = load("res://polices/LilitaOne.ttf")
 var _hud := Control.new()
@@ -111,8 +113,9 @@ func _ready() -> void:
 	_hud.add_child(_fps)
 	_radio.interface = self
 	_hud.add_child(_radio)
-	defis.couche.theme = theme
-	add_child(defis.couche)
+	for c: Control in [defis.couche, poursuite.couche]:
+		c.theme = theme
+		add_child(c)
 	_construit_menu()
 	_voile.color = ENCRE
 	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -174,6 +177,7 @@ func branche(m: Monde) -> void:
 	m.livraisons.finie.connect(livraisons.bilan)
 	quetes.branche(m)
 	defis.branche(m)
+	poursuite.branche(m)
 	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche le nom de ton arme pour t'équiper)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
 	m.defi_annonce.connect(func(t: String, sous: String) -> void: _montre_banniere(t, sous, 1.8))
 
@@ -295,7 +299,7 @@ func _construit_menu() -> void:
 	for paire: Array in [
 		[_bouton("Histoire", JAUNE, func() -> void: _lance(-5), 240.0), _bouton("Première mission", Color(1.0, 0.68, 0.4), func() -> void: _lance(-3), 250.0), _bouton("Jeu libre", Color(1.0, 0.68, 0.4), _choisit_depart, 156.0)],
 		[_bouton("Défis", Color(1.0, 0.55, 0.45), func() -> void: defis.choix(), 170.0), _bouton("Planche volante", Color(0.4, 0.82, 0.95), func() -> void: _lance(-1), 236.0), _bouton("Le Tamanorme", Color(0.98, 0.6, 0.25), func() -> void: _lance(0), 240.0)],
-		[_bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2)), _bouton("Cataclysme (niveau %d)" % Puissance.MAX, ROUGE, func() -> void: _lance(Puissance.MAX))],
+		[_bouton("Course-poursuite", Color(0.62, 0.62, 0.95), func() -> void: poursuite.part(), 250.0), _bouton("Armée géante", Color(0.78, 0.55, 0.95), func() -> void: _lance(-2), 210.0), _bouton("Cataclysme", ROUGE, func() -> void: _lance(Puissance.MAX), 186.0)],
 		[_bouton("Chutt, on y chuchote", Color(0.72, 0.68, 0.98), func() -> void: _lance(-4)), _bouton("Morneville, ville grise", Color(0.76, 0.79, 0.84), _choisit_ville)],
 		[_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages, 186.0), _bouton("Intro", Color(1.0, 0.62, 0.75), revoit_intro, 112.0),
 			_bouton("Ma carte", Color(0.98, 0.9, 0.62), _popup_carte, 150.0), _bouton("Banc d'essai", Color(0.6, 0.85, 0.5), _explique_mesure, 184.0)]]:
@@ -804,6 +808,9 @@ func pause() -> void:
 
 
 func _popup_pause() -> void:
+	if poursuite.en_cours():
+		poursuite.pause()
+		return
 	if defis.en_cours():
 		_ouvre_popup("PAUSE", [
 			_ligne("%s\n%s" % [defis.terrain().fiche.regle, defis.terrain().fiche.conseil], 22),
@@ -881,7 +888,7 @@ func _rang_passage(nom: String, etat: String, ouvert: bool, bon: bool, petit := 
 ## Fiche du héros : la caméra passe devant lui, et chaque choix se voit aussitôt.
 ## ecran : ce qui s'ouvre à droite, sa fiche ou sa garde-robe.
 func fiche(ecran := _popup_fiche) -> void:
-	if not _joue() or defis.en_cours():
+	if not _joue() or _a_part():
 		return
 	_relache()
 	get_tree().paused = true
@@ -1637,7 +1644,7 @@ func _quitte() -> void:
 
 
 func _reglages() -> void:
-	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "figurines": "Figurines", "herbe": "Herbe épaisse", "fps": "Afficher les images par seconde"}
+	var noms := {"musique": "Musique", "son": "Bruitages", "vibrations": "Vibrations", "ombres": "Ombres", "trait_": "Trait d'encre", "figurines": "Figurines", "herbe": "Herbe épaisse", "carton": "Dans un carton", "fps": "Afficher les images par seconde"}
 	var grille := GridContainer.new()
 	grille.columns = 2
 	grille.add_theme_constant_override("h_separation", 12)
@@ -1657,6 +1664,11 @@ func _reglages() -> void:
 			Formes.regle_trait()
 			if k == "figurines":
 				monde.regle_figurines()
+			if k == "carton" and _menu.visible:  # Le monde du menu change tout de suite ; en partie, ce sera au retour.
+				Jeu.enregistre()
+				_ferme_popup()
+				_rideau(func() -> void: recommencer.emit())
+				return
 			if monde.armee:
 				monde.armee.regle_trait()
 			Jeu.enregistre())
@@ -1671,7 +1683,7 @@ func _reglages() -> void:
 		Jeu.enregistre())
 	maj_d.call()
 	grille.add_child(d)
-	_ouvre_popup("RÉGLAGES", [grille, _ligne("Le nombre de débris (et de soldats) change à la partie suivante.", 19),
+	_ouvre_popup("RÉGLAGES", [grille, _ligne("Le carton et le nombre de débris (et de soldats) changent à la partie suivante.", 19),
 		_bouton("Fermer", JAUNE, func() -> void:
 			if get_tree().paused:
 				_popup_pause()
@@ -1749,7 +1761,7 @@ func _sur_chutt_sauve() -> void:
 # --- Annonces ------------------------------------------------------------------
 
 func _sur_niveau(n: int, nouvelle_arme: bool) -> void:
-	if defis.en_cours():  # Une force prêtée ne se fête pas.
+	if _a_part():  # Une force prêtée ne se fête pas.
 		return
 	var a := Puissance.arme(n)
 	var sous: String = Puissance.TITRES[n - 1]
@@ -1966,11 +1978,16 @@ func _relache() -> void:
 
 
 func _joue() -> bool:
-	return _hud.visible and _popup == null and not get_tree().paused and monde.en_jeu and not monde.heros.fige
+	return _hud.visible and _popup == null and not get_tree().paused and monde.en_jeu and (not monde.heros.fige or poursuite.en_fuite())
+
+
+## Un défi ou la course-poursuite : la force est prêtée, sa partie attend ailleurs.
+func _a_part() -> bool:
+	return defis.en_cours() or poursuite.en_cours()
 
 
 func _input(e: InputEvent) -> void:
-	if defis.passe(e):
+	if defis.passe(e) or poursuite.passe(e):
 		return
 	if not _joue():
 		return
@@ -2018,6 +2035,8 @@ func _input(e: InputEvent) -> void:
 		elif p.distance_to(_pos_pause()) < 48:
 			Jeu.son("clic")
 			pause()
+		elif poursuite.touche(e.index, p):
+			pass
 		elif monde.heros.planche.active and p.distance_to(_pos_pouce()) < 92:
 			_doigt_gaz = e.index
 			monde.heros.planche.veut_gaz = true
@@ -2052,18 +2071,18 @@ func _input(e: InputEvent) -> void:
 			else:
 				monde.heros.saut_tenu = true
 				monde.heros.veut_sauter = true
-		elif not defis.en_cours() and p.distance_to(Vector2(62, 54)) < 48:
+		elif not _a_part() and p.distance_to(Vector2(62, 54)) < 48:
 			Jeu.son("clic")
 			fiche()
-		elif not defis.en_cours() and garde_robe.touche(p):
+		elif not _a_part() and garde_robe.touche(p):
 			pass
-		elif not defis.en_cours() and _arbre_vu > 0.8 and p.distance_to(_pos_arbre()) < 44:
+		elif not _a_part() and _arbre_vu > 0.8 and p.distance_to(_pos_arbre()) < 44:
 			Jeu.son("clic")
 			arbre()
 		elif _magasin_vu > 0.7 and _boite_magasin().grow(8).has_point(p):
 			Jeu.son("clic")
 			magasin()
-		elif defis.touche(p) or livraisons.touche(p) or (not defis.en_cours() and quetes.touche(p)):
+		elif defis.touche(p) or livraisons.touche(p) or (not _a_part() and quetes.touche(p)):
 			pass
 		elif _touche_carte(p):
 			pass
@@ -2173,7 +2192,7 @@ func _input(e: InputEvent) -> void:
 				if e.pressed and monde.visee.suivante(-1 if e.physical_keycode == KEY_Q else 1):
 					_bat_visee = 1.0
 			KEY_O:
-				if e.pressed and not defis.en_cours():
+				if e.pressed and not _a_part():
 					quetes.ouvre()
 			KEY_N:
 				if e.pressed:
@@ -2226,6 +2245,7 @@ func _lance_pouvoir(p: int) -> void:
 func _process(dt: float) -> void:
 	if monde:
 		defis.avance()
+		poursuite.avance()
 	garde_robe.anime(dt)
 	for p in 4:
 		_eclat[p] = move_toward(_eclat[p], 0.0, dt * 3.5)
@@ -2453,6 +2473,12 @@ func _dessine() -> void:
 	_dessine_endurance()
 	if defis.en_cours():
 		defis.dessine()
+	elif poursuite.en_cours():
+		poursuite.dessine()
+		if poursuite.en_fuite():
+			poursuite.dessine_commandes()
+		if not poursuite.a_pied():
+			return
 	else:
 		_dessine_fiche()
 	_dessine_commandes()

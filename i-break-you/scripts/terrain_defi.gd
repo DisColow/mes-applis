@@ -88,7 +88,7 @@ func _construit() -> void:
 func _chantier() -> Array[Callable]:
 	var l: Array[Callable] = []
 	if not Carte.edition:  # L'éditeur les pose lui-même.
-		for genres: Array in [["batiment", "metier"], ["objet", "ennemi"]]:
+		for genres: Array in [["batiment", "metier"], ["objet", "ennemi", "decoupe"]]:
 			for a in plan.ajoute:
 				if a.genre in genres:
 					l.append(pose_ajout.bind(a))

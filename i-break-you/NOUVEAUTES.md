@@ -7,6 +7,42 @@
 - **Une seule étoile au début**, puis deux au niveau 8, trois au niveau 20 et quatre au niveau 35.
 - **Sous l'eau** et **dans un camp libéré**, tu es caché aussi. Dans les camps, seule la sirène appelle des renforts.
 
+**L'éditeur de monde est dans le carton, lui aussi.** On y voit les vraies parois, la table et les montagnes découpées. Celles qui te cacheraient la carte s'effacent toutes seules.
+
+- **Des décors en carton à poser** : « Objets », tiroir « Limites ». Montagnes, collines, sapins, immeubles ou paroi toute nue, pour délimiter un endroit. Rien ne les casse, rien ne passe à travers.
+- **Tire une ligne** : garde le bouton appuyé, et ils s'alignent tout du long. Longueur, hauteur et peinture se règlent ensuite.
+- **Tes zones ont chacune leur carton**, avec un décor assorti au sol : montagnes, dunes rouges, sommets enneigés ou immeubles.
+
+**Des tours géantes sur pilotis.** Quatre tours de NORMA, de 43 à 74 mètres de haut, posées sur 9 à 36 pieds rayés de jaune.
+
+- **Il faut casser TOUS les pieds.** Tant qu'il en reste un seul, la tour tient. Elle penche de plus en plus, et le compte s'affiche à chaque pied.
+- **NORMA envoie des gardes** au premier pied, puis à chaque tiers des pieds cassés. Les pieds servent d'abri.
+- **Au dernier pied, elle craque**, et le sol devient rouge du côté où elle va s'abattre. Il reste une bonne seconde pour filer.
+- **Dans l'éditeur, rubrique « Tours sur pilotis »** : la tour de bric et de broc, la tour de guet, la tour des archives et le gratte-ciel de NORMA. Aucune n'est placée d'avance.
+
+**Une course-poursuite.** L'Hippopotanorme, un broyeur géant de NORMA, a mangé ta masse et te poursuit en broyant tout le paysage. Bouton « Course-poursuite » du menu.
+
+- **Tu fuis en planche** sur deux kilomètres et demi : campagne, village, forêt, zone grise, canyon. Deux flèches, SAUT et TURBO, elle accélère toute seule.
+- **Suis les pièces** : elles montrent le bon chemin et rechargent le turbo.
+- **La caméra se retourne** au village et dans la zone grise, pour voir la bête avaler les immeubles.
+- **Croqué ?** Tu repars au début du tronçon. Or sans une seule morsure, argent jusqu'à deux.
+- **Au bout**, un grand saut, puis une petite explication à coups de poing.
+
+**Des cascades, et ce qu'elles cachent.** Trois dans la Grande Plaine : à la source de la rivière, au bord du grand lac et près des Quenottes.
+
+- **Une grotte derrière chaque rideau d'eau** : on y entre en nageant à travers la chute, ou à pied par la corniche, d'un côté ou de l'autre.
+- **Un coffre au fond** : 60 pièces, et un point de muscle pour chacune des trois. Une lueur dorée trahit celles qui ne sont pas encore vidées.
+- **Dans l'éditeur** : outil « Eau », « Cascade ». Clique pour la poser, R pour la tourner, puis règle sa largeur et sa hauteur. Son bassin se creuse tout seul.
+
+**Le monde est dans un carton.** Le jeu se passe maintenant dans un grand carton ouvert, posé sur une table, dans un sous-sol.
+
+- **Les bords** : quatre parois de carton avec du scotch, des plis, « FRAGILE » et « NE PAS SECOUER ». Dans la plaine, on va jusqu'à les toucher.
+- **Autour** : les rabats, la table, les étagères et l'escalier de la cave, avec une ampoule en guise de soleil. Vole haut pour tout voir.
+- **Dedans** : les montagnes du bord sont des découpages peints, et les nuages du coton pendu à un fil.
+- **Pour revenir en arrière** : menu, « Réglages », « Dans un carton : non ». Les montagnes reviennent aussitôt.
+
+La taille du monde n'a pas changé. Morneville, Chutt et le début de l'histoire gardent leur ciel, comme les défis.
+
 **Des rivières et des lacs.** Une rivière traverse la Grande Plaine et se jette dans un grand lac. Il y a aussi une mare au hameau, et de l'eau sous le pont de la plaine.
 
 - **La planche lévite dessus** sans ralentir, avec une gerbe d'eau et un sillage. On peut en descendre au milieu du lac.

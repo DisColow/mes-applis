@@ -13,9 +13,10 @@ def bruit(d): return rng.uniform(-1, 1, int(F * d))
 def grave(x, a):                       # filtre passe-bas simple
     n = max(1, int(1 / a)); return np.convolve(x, np.ones(n) / n, "same")
 def glisse(d, f0, f1): return np.sin(2 * np.pi * np.cumsum(np.geomspace(f0, f1, int(F * d))) / F)
-def ecrit(nom, x, v=0.9):
+def ecrit(nom, x, v=0.9, boucle=False):
     x = x / (np.abs(x).max() + 1e-9) * v
-    n = min(len(x), 200); x[-n:] *= np.linspace(1, 0, n)
+    n = 0 if boucle else min(len(x), 200)
+    if n: x[-n:] *= np.linspace(1, 0, n)
     with wave.open(str(D / f"{nom}.wav"), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(F)
         w.writeframes((x * 32767).astype("<i2").tobytes())
@@ -141,3 +142,26 @@ for debut, f0, g in [(.05, 190, 1.0), (.3, 300, .5), (.44, 420, .32)]:
     i = int(debut * F); q = s[:len(s) - i]
     x[i:] += g * np.sin(2 * np.pi * np.cumsum(f0 * (1 + 2.6 * q)) / F) * np.exp(-q * 15) * np.minimum(1, q * 200)
 ecrit("plouf", x, .85)
+# Une cascade, qui boucle sans couture : le bruit se referme sur lui-même par un fondu.
+chute = np.random.default_rng(60); d = 2.6; s = t(d + .4); brut = lambda a: grave(chute.uniform(-1, 1, len(s)), a)
+x = 1.6 * brut(.06) + .55 * brut(.35) + .16 * brut(.9); k = int(.4 * F); w = np.linspace(0, 1, k)
+x = np.concatenate([x[-k:] * np.sqrt(1 - w) + x[:k] * np.sqrt(w), x[k:-k]])
+ecrit("cascade", x, .7, True)
+
+# --- La course-poursuite ----------------------------------------------------------
+d = 2.0                                                            # Le broyeur, en boucle : moteur, chaînes et dents
+x = sum(np.sign(np.sin(2 * np.pi * f * t(d))) / k for k, f in enumerate([31, 46.5, 62], 1))
+x = grave(x, .06) * (1 + .5 * np.sin(2 * np.pi * 5 * t(d)))
+g = np.random.default_rng(11); b = grave(g.uniform(-1, 1, int(F * d)), .12)
+x = x + 1.4 * b * (np.sin(2 * np.pi * 9 * t(d)) > 0) + .25 * np.sin(2 * np.pi * 510 * t(d)) * (np.sin(2 * np.pi * 9 * t(d)) > .8)
+with wave.open(str(D / "broyeur.wav"), "wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(F); w.writeframes((x / np.abs(x).max() * 22000).astype("<i2").tobytes())
+d = 1.7                                                            # Son rugissement : un hippopotame dans un tuyau
+f = np.interp(t(d), [0, .25, 1.0, d], [70, 128, 96, 48]) * (1 + .05 * np.sin(2 * np.pi * 23 * t(d)))
+p = 2 * np.pi * np.cumsum(f) / F
+x = np.sign(np.sin(p)) + .7 * np.sign(np.sin(1.5 * p)) + .9 * grave(g.uniform(-1, 1, int(F * d)), .2)
+ecrit("rugit", grave(x, .1) * (1 + .5 * np.sin(2 * np.pi * 17 * t(d))) * np.minimum(1, t(d) * 14) * np.minimum(1, (d - t(d)) * 2.4), .95)
+x = 1.2 * glisse(.5, 190, 38) * np.exp(-t(.5) * 9)                 # Les mâchoires qui claquent
+for i, v in [(0, 1.0), (.045, .7)]:
+    a = int(i * F); c = grave(g.uniform(-1, 1, int(F * .12)), .5) * np.exp(-t(.12) * 45); x[a:a + len(c)] += v * c[:len(x) - a]
+ecrit("croc", x, .95)

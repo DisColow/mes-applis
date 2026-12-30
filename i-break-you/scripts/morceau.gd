@@ -258,12 +258,12 @@ func _heurte() -> void:
 			continue
 		var p := position + basis * blocs[_curseur]
 		for b in _voisins:
-			if b.bloc_a(p) < 0:
+			if b.bloc_a(p) < 0 or (b.pieds and not lance and p.y < b.global_position.y + (b.pieds + 2) * b.cote):  # Les pieds d'une tour, c'est au joueur de les casser.
 				continue
 			if lance:
 				if not _choc:
 					_percute(p)
-					if not b.souche and b.restants > 6:
+					if not b.souche and b.restants > 6 and not b.pieds:
 						b._abat(Vector3(vitesse.x, 0, vitesse.z).normalized())
 				b.frappe(p, 2.4, 160.0, vitesse * 0.6)
 				vivants[_curseur] = 0

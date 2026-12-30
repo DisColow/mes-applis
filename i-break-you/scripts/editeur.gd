@@ -331,7 +331,7 @@ func _ouvre_monde() -> void:
 			c.cle = Eau.cle(x)
 			c.genre = "eau"
 			c.quoi = x.quoi
-			c.base = [x.x, x.z, 0.0]
+			c.base = [x.x, x.z, float(x.get("rot", 0.0))]
 			c.fiche = {"id": 0, "genre": "eau", "x": 0.0, "z": 0.0, "rot": 0.0, "monte": 0.0}.merged(x, true)
 			c.noeud = fabrique(c.fiche, monde, monde)
 			choses.append(c)
@@ -417,7 +417,7 @@ func nom_de(c: Chose) -> String:
 		"ennemi":
 			return Carte.ENNEMIS[c.quoi]
 		"eau":
-			return "Lac" if c.quoi == "lac" else "Rivière"
+			return {"lac": "Lac", "riviere": "Rivière", "cascade": "Cascade"}[c.quoi]
 		"portail":
 			return "Portail : %s" % (Mondes.nom(c.ajout.vers) if Mondes.existe(c.ajout.vers) else "à régler")
 	return Carte.nom_objet(c.quoi)
@@ -483,6 +483,10 @@ static func fabrique(a: Dictionary, m: Monde, parent: Node) -> Node3D:
 			if a.quoi in Carte.PANNEAUX:
 				o.ecris(a.dessous, a.dessus)
 			return o
+		"decoupe":
+			var d := Decoupe.new(a)
+			parent.add_child(d)
+			return d
 		"portail":
 			var p := Portail.new(a.vers)
 			parent.add_child(p)
@@ -903,7 +907,7 @@ func duplique() -> void:
 			continue
 		var pas := (Carte.emprise(a).x + 1) * Batiment.T if est_batiment(c) else 2.5
 		if c.genre == "eau":
-			pas = float(a.rx) * 2.0 + 8.0 if c.quoi == "lac" else float(a.l) + 10.0
+			pas = float(a.rx) * 2.0 + 8.0 if c.quoi == "lac" else float(a.l) + (16.0 if c.quoi == "cascade" else 10.0)
 		var place_libre := false
 		for k in 16:  # À droite, à gauche, devant, derrière, puis plus loin.
 			var d: Vector2 = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)][k % 4] * pas * (1.0 + k / 4)
@@ -975,7 +979,7 @@ func regle(c: Chose, quoi: String, valeur: Variant) -> void:
 		return
 	if c.ajout == null or c.ajout.get(quoi) == valeur:
 		return
-	if quoi in ["l", "p"] and c.genre != "eau":
+	if quoi in ["l", "p"] and c.genre == "batiment":
 		var a: Dictionary = c.ajout.duplicate()
 		a[quoi] = valeur
 		var r := _refus_bati(Carte.emprise(a), a.x, a.z, [c])
@@ -1060,8 +1064,51 @@ func _montre_fantome() -> void:
 	_suit_fantome()
 
 
+## Tirer avec un décor de carton en main en aligne assez pour aller jusqu'à la souris : [milieu, sens, longueur, combien], ou rien.
+func _rangee() -> Array:
+	var d := Vector2(_sol.x - _depart.x, _sol.z - _depart.z)
+	if _tire != "rangee" and _tire != "" or not _bouge_vraiment() or d.length() < 5.0:
+		return []
+	var rot := atan2(-d.y, d.x)
+	var m := (_sol + _depart) * 0.5
+	if Vector3(sin(rot), 0, cos(rot)).dot(cam.global_position - m) < 0.0:  # La face peinte vers celui qui dessine.
+		rot += PI
+	return [m, rot, d.length(), maxi(1, roundi(d.length() / modele.l))]
+
+
+func _pose_rangee() -> void:
+	var r := _rangee()
+	if r.is_empty():
+		_sol = _depart
+		_pose_modele()
+		return
+	_commence()
+	var n: int = r[3]
+	var refuses := 0
+	for k in n:
+		var p: Vector3 = _depart.lerp(_sol, (k + 0.5) / n)
+		if monde.refus_ici(p.x, p.z) != "":
+			refuses += 1
+			continue
+		var a := modele.duplicate()
+		a.x = p.x
+		a.z = p.z
+		a.rot = r[1]
+		a.l = clampf(r[2] / n + (1.0 if n > 1 else 0.0), Decoupe.COTES.l[0], Decoupe.COTES.l[1])  # Ils se recouvrent un peu.
+		_ajoute(a)
+	_valide(false)
+	if refuses > 0:
+		dit.emit("Une partie de la ligne n'a pas la place.", true)
+
+
 func _suit_fantome() -> void:
-	if _fantome:
+	if _fantome and modele.genre == "decoupe":
+		var r := _rangee() if _tire == "rangee" else []
+		var ou: Vector3 = _sol if r.is_empty() else r[0]
+		var rot: float = _rot if r.is_empty() else r[1]
+		var long: float = modele.l if r.is_empty() else r[2]
+		_fantome.transform = Transform3D(Basis(Vector3.UP, rot) * Basis.from_scale(Vector3(long / modele.l, 1, 1)), Vector3(ou.x, Decoupe.pied(monde, ou.x, ou.z, rot, long), ou.z))
+	elif _fantome:
 		_fantome.position = Vector3(_sol.x, monde.hauteur(_sol.x, _sol.z) if modele.genre != "eau" else monde.eau.dessus(_sol.x, _sol.z) + 0.3, _sol.z)
 		_fantome.rotation.y = 0.0 if modele.genre == "batiment" else _rot
 
@@ -1101,7 +1148,7 @@ func _eau_posee(c: Chose) -> void:
 	choix.assign([c])
 	choix_change.emit()
 	change.emit()
-	dit.emit("Règle sa taille à droite." if c.quoi == "lac" else "Elle coule toute seule vers le plus bas des deux bouts.", false)
+	dit.emit("Règle sa taille à droite. R pour la tourner." if c.quoi != "riviere" else "Elle coule toute seule vers le plus bas des deux bouts.", false)
 
 
 ## La souris trace la rivière : un point tous les 8 m, de plus en plus espacés si elle est très longue.
@@ -1357,6 +1404,8 @@ func _boite_de(c: Chose) -> Array:
 	if est_batiment(c):
 		var s := Vector3(c.noeud.taille) * Batiment.T
 		return [Transform3D(Basis(), c.noeud.position), AABB(Vector3(-s.x * 0.5, 0, -s.z * 0.5), s)]
+	if c.genre == "decoupe":
+		return [c.noeud.transform, AABB(Vector3(-c.ajout.l * 0.5, 0, -0.8), Vector3(c.ajout.l, c.ajout.h, 1.2))]
 	if c.genre == "portail":
 		return [c.noeud.transform, AABB(Vector3(-3.4, 0, -0.9), Vector3(6.8, 7.6, 1.8))]
 	if c.quoi in ["sapin", "arbre"]:
@@ -1468,6 +1517,9 @@ func _appuie(e: InputEventMouseButton) -> void:
 		_pas_cours = 8.0
 		_tire = "riviere"
 		return
+	if modele.get("genre", "") == "decoupe":
+		_tire = "rangee"
+		return
 	if not modele.is_empty():
 		_pose_modele()
 		return
@@ -1515,6 +1567,9 @@ func _relache() -> void:
 		"riviere":
 			if not modele.is_empty():
 				_finit_riviere()
+		"rangee":
+			if not modele.is_empty():
+				_pose_rangee()
 		"pinceau":
 			if _trait_change:
 				_valide(outil == Outil.RELIEF)
@@ -1651,7 +1706,7 @@ func _montre_ailleurs(c: Chose, p: Array) -> void:
 	elif c.genre == "objet":
 		monde.couche(c.noeud, p[0], p[1], p[2])
 	else:
-		c.noeud.position = Vector3(p[0], monde.hauteur(p[0], p[1]), p[1])
+		c.noeud.position = Vector3(p[0], monde.hauteur(p[0], p[1]) if c.genre != "decoupe" else Decoupe.pied(monde, p[0], p[1], p[2], c.ajout.l), p[1])
 		if c.genre == "metier":
 			_pose_alentours(c.noeud, p)
 		elif c.genre == "eau":
