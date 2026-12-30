@@ -21,7 +21,7 @@ const PLACES := [
 	{"quoi": "lac", "x": 277.0, "z": -270.0, "rx": 11.0, "rz": 10.0, "prof": 4.0},
 	{"quoi": "riviere", "x": 277.0, "z": -268.0, "l": 14.0, "prof": 3.6,
 		"pts": [0, 0, -14, 28, -18, 56, 0, 82, 2, 112, -9, 146, 6, 178, 28, 206, 24, 236]},
-	{"quoi": "cascade", "x": 276.0, "z": -276.5, "rot": 0.0, "l": 8.0, "h": 13.0, "muscle": 1},
+	{"quoi": "cascade", "x": 276.0, "z": -272.5, "rot": 0.0, "l": 8.0, "h": 13.0, "muscle": 1},
 	{"quoi": "cascade", "x": 331.0, "z": -24.0, "rot": -1.571, "l": 11.0, "h": 17.0, "muscle": 1},
 	{"quoi": "cascade", "x": 230.0, "z": -216.0, "rot": 0.35, "l": 7.0, "h": 12.0, "muscle": 1},
 ]
@@ -285,7 +285,7 @@ func _assoit(c: Dictionary, g: Dictionary, h: PackedFloat32Array) -> void:
 		if monde.fige_ici(p.x, p.y) or absf(q.x) > a or q.y > Cascade.RIDEAU + float(g.pas) * 1.45 or q.y < -Cascade.GROTTE - float(g.pas) * 1.45:
 			return
 		if q.y < 0.4:
-			h[k] = c.niveau + 0.12
+			h[k] = c.niveau + 0.12 if g.niv[k] != SEC else minf(h[k], c.niveau + 0.12)  # Au sec, on ne remonte pas la route voisine.
 		elif h[k] > c.niveau:
 			h[k] = minf(h[k], c.niveau + 0.4))
 

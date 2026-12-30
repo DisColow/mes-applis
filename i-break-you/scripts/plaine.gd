@@ -47,6 +47,7 @@ static var _h0 := PackedFloat32Array()
 static var _mailles: Array[ArrayMesh] = []
 static var _collisions: Array[ConcavePolygonShape3D] = []
 static var _rubans: Array[ArrayMesh] = []
+static var _plate := false  ## Relief fait pour le carton : il reste bas jusqu'aux parois, sans crêtes autour.
 
 const LOTS := 4  ## Le terrain est découpé en 4 x 4 morceaux, refaits un par un quand on creuse.
 const BANDE := 26  ## Longueur d'un morceau de route, en pas de 4 m.
@@ -98,6 +99,13 @@ func _init() -> void:
 	_rng.seed = 512
 	route_boucle = spline(BOUCLE, true, 4.0)
 	sentier = spline(SENTIER, false, 2.5)
+	if _plate != Carton.actif():
+		_plate = Carton.actif()
+		_h0 = PackedFloat32Array()
+		_mailles = []
+		_collisions = []
+		_rubans = []
+		_refaites = {}
 	var neuf := _h0.is_empty()
 	if neuf:
 		_releve()
@@ -208,7 +216,8 @@ func _releve() -> void:
 		h = lerpf(0.0, h, smoothstep(0.35, 1.0, entree))
 		h += 24.0 * sin(PI * entree) * (0.75 + 0.5 * fin.get_noise_2d(x, z)) * col
 		var bord := minf(X1 - x, minf(Z0 - z, z - Z1))
-		h += pow(clampf((42.0 - bord) / 42.0, 0.0, 1.0), 1.6) * 44.0 * (0.85 + 0.5 * fin.get_noise_2d(x, z))
+		if not _plate:
+			h += pow(clampf((42.0 - bord) / 42.0, 0.0, 1.0), 1.6) * 44.0 * (0.85 + 0.5 * fin.get_noise_2d(x, z))
 		return maxf(h, 0.0)
 	_h0.resize((N + 1) * (N + 1))
 	for j in N + 1:
