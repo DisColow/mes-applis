@@ -81,6 +81,7 @@ var _t := 0.0
 var _pts: Array[Vector3] = []
 var _avant: Array[Vector3] = []
 var humeur := 0.0  ## Pendant une cinématique : -1 furieux, 1 ébahi, le nez en l'air.
+var geste := Callable()  ## Dans un film : retouche la pose voulue, juste avant de la prendre.
 var eteint := false  ## À la décharge : les yeux fermés, plus un souffle. Il pend, ou il gît (Heros.gisant).
 var tour_cle := 0.0  ## Éteint, c'est quelqu'un d'autre qui tourne sa clé : tours par seconde.
 var perchoir := Node3D.new()  ## Sur l'épaule gauche, bien à plat : la place d'un chaton.
@@ -300,6 +301,8 @@ func pose(dt: float) -> void:
 		bouche = maxf(bouche, 0.7 * humeur)
 		tete_r = Vector3(0.45 * maxf(humeur, 0.0), 0, 0)
 		regard = Vector2(0, maxf(humeur, 0.0))
+	if geste.is_valid():
+		geste.call()
 	_place(dt)
 	_cape(dt, ech)
 	h.panne.disperse(self, dt)

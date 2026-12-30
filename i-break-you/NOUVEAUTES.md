@@ -1,3 +1,10 @@
+**Film ou dessin ? À toi de comparer.** Quand Ibrek remercie la table de pépé, on le voit enfin faire. Le même moment existe de deux façons, avec les mêmes répliques.
+
+- **Au menu, en haut à droite** : « Nouveau : film ou dessin ? » joue l'une, puis l'autre, autant de fois que tu veux.
+- **En cinématique** : la scène se joue dans la cour de l'atelier. Tap. Tap. Et la table part au ralenti.
+- **En illustration** : une image plein écran dessinée à l'encre, en deux temps, derrière le texte.
+- **La dernière regardée sert dans l'histoire.** Ça se change aussi dans les réglages, à « Dialogues ».
+
 **Les personnages doutent.** Odile et Ibrek n'ont plus réponse à tout : ils hésitent, se trompent, et se posent des questions qui restent parfois sans réponse.
 
 - **À la décharge**, Odile se demande si elle cherche au bon endroit. Et elle repart d'abord sans Ibrek : on ne ramène pas un soldat chez soi. Normalement.
