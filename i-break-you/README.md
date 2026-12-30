@@ -182,7 +182,7 @@ La partie se garde dans sa propre case, « Histoire ».
 | ![Montre](docs/histoire-montre.png) | ![Grelot](docs/histoire-grelot.png) |
 | **L'atelier** | **Un tour de clé** |
 | ![Atelier](docs/histoire-atelier.png) | ![Clé](docs/histoire-cle.png) |
-| **L'horloge repart** | **Le réveil** |
+| **L'horloge repart, Ibrek aussi** | **Le réveil** |
 | ![Horloge](docs/histoire-horloge.png) | ![Réveil](docs/histoire-reveil.png) |
 | **Première leçon** | **Faucher** |
 | ![Marcher](docs/histoire-marcher.png) | ![Faucher](docs/histoire-faucher.png) |
