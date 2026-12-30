@@ -15,7 +15,7 @@ const RUE_HAUTE: Array[Vector2] = [Vector2(0, -54), Vector2(2.4, -60), Vector2(0
 const ESCALIER: Array[Vector3] = [Vector3(-8, 6, -56.5), Vector3(-18.5, 14, -57)]  ## Des livres empilés, depuis la place.
 const LACET: Array[Vector3] = [Vector3(-5, 6, -57.5), Vector3(-13, 8.2, -64.5), Vector3(-21, 10.8, -69), Vector3(-28, 14, -65)]  ## Le chemin en pente douce, pour la planche.
 ## Les maisons : [modèle, x, z]. Le rang compte : chats, caisses rouges et drapeaux s'en servent.
-const MAISONS := [["theiere", -17.0, -9.5], ["allumettes", 17.0, -50.0], ["oeufs", -22.0, -22.0], ["lait", 24.0, -11.0], ["livre", -13.0, -46.0], ["chaussure", 16.0, -29.5]]
+const MAISONS := [["theiere", -17.0, -9.5], ["allumettes", 17.0, -50.0], ["oeufs", -22.0, -22.0], ["lait", 24.0, -11.0], ["livre", -13.0, -46.0], ["chaussure", 16.0, -28.8]]
 const BARAQUES: Array[Vector2] = [Vector2(13, -3.2), Vector2(12.5, -22), Vector2(27, -23), Vector2(12, -58.5)]
 const VERGER := [[-50, -4], [-51, -13], [-49.5, -31], [-52, -22], [-33, 1], [-25, 2.5], [-27, -1.5], [31.5, 1], [33, -26.5], [40, -27], [47, -24.5], [52, -29], [37, -31], [44, -32.5], [27, -31.5], [52, -5], [48, 4], [-46, -46.5], [-50, -52], [-45, -60], [-51, -64], [24.5, -63], [51, -48], [51, -60]]  ## Des arbres en fleurs, en plus.
 const FLEURS: Array[Color] = [Color(1.0, 0.83, 3.6), Color(1.0, 1.28, 4.4), Color(1.0, 0.72, 2.6)]  ## Trois roses.
@@ -41,7 +41,7 @@ static func hauteur(x: float, z: float, avant: float) -> float:
 	y = maxf(y, avant * smoothstep(26.0, 44.0, ax) * smoothstep(-2.0, -12.0, z)) if z < -2.0 else avant
 	# Le ravin s'ouvre des deux côtés sur le bas : on y descend à pied, et on en remonte.
 	var creux := 1.0 - clampf((absf(z - RAVIN - 0.8 * sin(x * 0.22)) - 2.0) / 4.2, 0.0, 1.0)
-	y = lerpf(y, minf(y, lerpf(-1.8, y, smoothstep(16.0, 31.0, ax))), creux)
+	y = lerpf(y, minf(y, lerpf(-1.8, y, smoothstep(4.0, 31.0, ax))), creux)
 	var butte := 1.0 - clampf((Vector2(x, z).distance_to(MOULIN) - 7.5) / 6.0, 0.0, 1.0)
 	y = maxf(y, lerpf(y, HAUT_MOULIN, butte))
 	y = _pente(ESCALIER, 1.7, 1.8, x, z, y)

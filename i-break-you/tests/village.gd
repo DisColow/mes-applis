@@ -96,6 +96,11 @@ func verifie_tout() -> void:
 		essai.verifie(await marche([Vector2(signf(p[0]) * (24.0 if p[0] < 0 else 6.5), -31.0), Vector2(signf(p[0]) * (27.0 if p[0] < 0 else 6.5), -31.0 if p[0] < 0 else -35.0)]), "on se promène au fond du ravin vers " + p[1])
 	await _pose(3.5, -30.5)
 	essai.verifie(await marche([Vector2(3.5, -40)]) and h.position.y > 5.0, "on remonte du ravin à pied")
+	for x: float in [-17.0, -9.0, 7.5, 9.0, 23.5]:  # Sans sauter, de partout : personne ne reste coincé là.
+		for z: float in [-41.0, -20.0]:
+			if z < -30.0 or absf(x) < 8.0:  # Au sud, le reste est bâti.
+				await _pose(x, -31.5)
+				essai.verifie(await marche([Vector2(x, z)]), "on sort du ravin tout droit (x = %.0f, vers %.0f)" % [x, z])
 	# La planche passe sur la règle et par le lacet.
 	Barrages.leves = true
 	for t: Array in [[Vector2(0, -16), [Vector2(0, -24), Vector2(0, -31), Vector2(0, -40)], 5.0, "la planche traverse la règle"]]:
