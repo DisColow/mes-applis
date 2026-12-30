@@ -938,6 +938,11 @@ func _fait_lecon(m: Debut, i: int) -> void:
 			m.camera.lacet = 0.0
 			h.entree = Vector2(0, -1).rotated(i * PI / 2)
 			await images(40)
+		Debut.E.BORNE:  # Il y va à pied.
+			m.camera.lacet = 0.0
+			var d: Vector3 = m.cible.position - h.position
+			h.entree = Vector2(d.x, d.z).normalized()
+			await images(30)
 
 
 func _glisse_doigt(de: Vector2, vers: Vector2) -> void:
@@ -1032,6 +1037,9 @@ func histoire() -> void:
 		verifie(m.etape != e or _scene_ouverte() != null, "%s : réussie en %d gestes" % [nom, i])
 	verifie(m.xp == xp and m.niveau == 1, "l'entraînement ne fait pas monter de niveau")
 	h.entree = Vector2.ZERO
+	verifie(m.reprises.points[m.reprises.actif].nom == "la cour d'Odile" and m.reprises.points.size() == 2, "la borne de la leçon est allumée")
+	verifie(_scene_ouverte() != null and var_to_str(_scene_ouverte()._file).contains("morceaux"), "Odile explique à quoi elle sert")
+	await _lis()
 	verifie(_scene_ouverte() != null and not m.ouvert, "Odile a quelque chose à demander, le portail est fermé")
 	verifie(var_to_str(Repliques.scene("histoire_quete")).contains("[b]pépé[/b]"), "elle nomme pépé")
 	await _lis()
@@ -1212,6 +1220,23 @@ func captures_histoire() -> void:
 			while m._coussin_t < 0.85:
 				await images(1)
 			await photo("/tmp/film/lecon-%d-rouge" % e)
+		elif e == Debut.E.BORNE:
+			_met(m.cible.position + Vector3(0.9, 0, 2.6), Vector3.FORWARD)
+			await images(24)
+			await photo("/tmp/film/lecon-borne")
+			while _scene_ouverte() == null:
+				await images(1)
+			for k in 9:
+				await images(24)
+				_scene_ouverte().avance()
+				await images(30)
+				await photo("/tmp/film/borne-%d" % k)
+				_scene_ouverte().avance()
+			await images(60)
+			_scene_ouverte().termine()  # La quête a sa propre série.
+			await images(60)
+			m._passe(e as Debut.E)
+			await images(10)
 		elif e != Debut.E.FAUCHER:
 			m.fait = Debut.LECONS[e][2]
 			await images(24)

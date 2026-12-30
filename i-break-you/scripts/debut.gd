@@ -13,7 +13,7 @@ signal tais_toi  ## La phrase en cours dans l'oreillette n'a plus lieu d'être.
 signal film(recette: Callable, suite: Callable)
 signal arrive  ## Au bout de la route : place au hameau.
 
-enum E { FILMS, MARCHER, REGARDER, SAUTER, CASSER, CHARGER, FAUCHER, PIQUER, ROULER, SPRINTER, ROUTE, FIN }
+enum E { FILMS, MARCHER, REGARDER, SAUTER, CASSER, CHARGER, FAUCHER, PIQUER, ROULER, SPRINTER, BORNE, ROUTE, FIN }
 
 ## Le titre, quoi faire, combien de fois (1 : une jauge qui se remplit), et ce que le doigt montre (voir LeconVue).
 const LECONS := {
@@ -26,6 +26,7 @@ const LECONS := {
 	E.PIQUER: ["ATTAQUE PIQUÉE", "Touche SAUT, puis CASSER pendant que tu es en l'air.", 2, "piquer"],
 	E.ROULER: ["ROULADE", "Rouge au sol, danger ! Touche ROULADE avant que ça tombe.", 2, "roulade"],
 	E.SPRINTER: ["SPRINT", "Touche SPRINT, et cours !", 1, "sprint"],
+	E.BORNE: ["BORNE DE REMONTAGE", "Approche-toi de la borne : elle s'allume toute seule.", 1, "borne"],
 }
 ## Ce qu'Odile dit au début de chaque leçon.
 const MOTS := {
@@ -37,11 +38,13 @@ const MOTS := {
 	E.FAUCHER: ["malin", "NORMA a oublié une cabane. Tape à la base, de côté, et écarte-toi."],
 	E.PIQUER: ["extase", "Et maintenant, d'en haut ! Tu sautes, et tu tombes exprès."],
 	E.ROULER: ["nerveux", "Ce qui est rouge au sol, ça va faire mal. Là, c'est des coussins. Après, non."],
-	E.SPRINTER: ["content", "Dernière chose : cours. Vite. Vers n'importe quoi."],
+	E.SPRINTER: ["content", "Maintenant, cours. Vite. Vers n'importe quoi."],
+	E.BORNE: ["poli", "Dernière chose, et c'est la plus utile. Va voir la grosse clé qui vient d'arriver."],
 }
 const BRAVOS := ["BRAVO !", "PARFAIT !", "ÇA MARCHE !", "BIEN JOUÉ !", "QUELLE GRÂCE !"]
 const DEPART := Vector2(0, 2)
 const BORNE := Vector2(9, -8)  ## De remontage, au bord de la cour.
+const BORNE_LECON := Vector2(-9, -20)  ## Celle qu'il apprend à allumer.
 const ATELIER := Vector2(-19, -7)
 const POSTE := Vector2(-8.5, -5.5)  ## D'où Odile regarde.
 const PORTAIL := -38.5
@@ -451,6 +454,8 @@ func _passe(e: E) -> void:
 			_livre_cabane()
 		E.ROULER:
 			_coussin_t = -2.2
+		E.BORNE:
+			_livre_borne()
 		E.ROUTE:
 			_ouvre_portail()
 			radio.emit("odile", "content", "Suis la route, tout droit. Je te parle dans l'oreillette. Enfin, dans ce qu'il en reste.")
@@ -472,7 +477,7 @@ func _quete() -> void:
 func _maj_objectif() -> void:
 	if fini or not en_jeu:
 		return
-	cible = _panneau if etape == E.ROUTE else null
+	cible = _panneau if etape == E.ROUTE else (reprises.points[_borne()].noeud if etape == E.BORNE else null)
 	var t := "Suis la route jusqu'au hameau de mamie Josette" if etape == E.ROUTE else ""  # Pendant les leçons, la carte suffit.
 	if t != _objectif:
 		_objectif = t
@@ -480,7 +485,7 @@ func _maj_objectif() -> void:
 
 
 func hauteur_cible() -> float:
-	return 4.0
+	return 6.4 if etape == E.BORNE else 4.0
 
 
 ## Rien ne tombe du ciel ici, à part des coussins.
@@ -510,8 +515,8 @@ func _physics_process(dt: float) -> void:
 	if bravo > 0.0:
 		bravo -= dt
 		if bravo <= 0.0:
-			if etape == E.SPRINTER:
-				_quete()
+			if etape == E.BORNE:  # À quoi elle sert : le ressort à plat, et ce qu'on garde.
+				_joue("histoire_borne", _quete)
 			else:
 				_passe((etape + 1) as E)
 		_retiens()
@@ -561,6 +566,8 @@ func _mesure(dt: float) -> void:
 		E.SPRINTER:
 			if h.sprint > 0.6 and Vector2(h.velocity.x, h.velocity.z).length() > 4.0:
 				fait += dt / 1.8
+		E.BORNE:
+			fait = 1.0 if reprises.actif == _borne() else 0.0
 
 
 func _retiens() -> void:
@@ -589,6 +596,29 @@ func _livre_caisses(n: int) -> void:
 		tw.tween_callback(func() -> void:
 			destruction.poussiere(o.position + Vector3.UP * 0.3, 1.4, Color(0.85, 0.78, 0.65))
 			Jeu.son("boum", -14.0, 1.7))
+
+
+## Le rang de la borne de la leçon, ou -1.
+func _borne() -> int:
+	for k in reprises.points.size():
+		if reprises.points[k].nom == "la cour d'Odile":
+			return k
+	return -1
+
+
+## Elle tombe du ciel, éteinte (Reprises la repose au sol). Après « Continuer », elle est déjà là.
+func _livre_borne() -> void:
+	Jeu.scenes_vues["borne"] = true  # Il aura l'explication complète.
+	if _borne() >= 0:
+		return
+	var n: Node3D = reprises.points[reprises.ajoute(au_sol(BORNE_LECON), "la cour d'Odile", false)].noeud
+	n.position.y += 12.0
+	var tw := n.create_tween()
+	tw.tween_interval(1.0)
+	tw.tween_callback(func() -> void:
+		destruction.poussiere(n.position + Vector3.UP * 0.2, 2.2, Color(0.85, 0.78, 0.65))
+		secousse(n.position, 0.35)
+		Jeu.son("boum", -6.0, 1.1))
 
 
 func _livre_cabane() -> void:
@@ -669,12 +699,16 @@ func sauvable() -> bool:
 func sauve() -> Dictionary:
 	var d := super()
 	d.debut = etape
+	d.debut_borne = true
 	return d
 
 
 func charge(d: Dictionary) -> void:
 	super(d)
 	horloge_repart()
-	if d.debut >= E.ROUTE:
+	var e: int = d.debut
+	if not d.has("debut_borne") and e >= E.BORNE:  # Une partie d'avant la leçon de la borne : tout était décalé d'un rang.
+		e += 1
+	if e >= E.ROUTE:
 		_ouvre_portail(true)
-	_passe(d.debut as E)
+	_passe(e as E)

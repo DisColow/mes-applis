@@ -129,6 +129,9 @@ func _allume(k: int, annonce := true) -> void:
 	if annonce:
 		Jeu.son("pret", -3.0, 1.3)
 		monde.message.emit("Borne de remontage : %s" % p.nom)
+		if not Jeu.scenes_vues.has("borne"):  # Pour qui n'a pas fait l'entraînement.
+			Jeu.scenes_vues["borne"] = true
+			monde.message.emit("En panne, c'est ici qu'on te remonte.")
 		monde.sauvegarde.demande()
 	change.emit(p.nom)
 

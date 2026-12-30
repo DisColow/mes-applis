@@ -109,6 +109,18 @@ const SCENES := {
 		{"qui": I, "mine": "beat", "t": "C'est fait !", "effet": "CRAC !", "son": "casse", "face": "machoire"},
 		{"qui": O, "mine": "mort", "t": "Trente-neuf.", "face": "fier"},
 	],
+	# Les points de reprise (voir reprises.gd et sauvegarde.gd) : la règle doit rester vraie, mot pour mot.
+	"histoire_borne": [
+		{"qui": I, "mine": "surpris", "t": "Grosse clé !", "face": "content"},
+		{"qui": O, "mine": "poli", "t": "C'est une [b]borne de remontage[/b]. Quand tu passes à côté, elle s'allume.", "face": "pense"},
+		{"qui": I, "mine": "surpris", "t": "Et ça sert à quoi ?", "face": "nerveux"},
+		{"qui": O, "mine": "nerveux", "t": "Si tu prends trop de coups, ton ressort se vide et tu tombes en morceaux. La dernière borne allumée te remonte.", "face": "machoire"},
+		{"qui": I, "mine": "nerveux", "t": "Et moi oublier encore ?", "face": "poli"},
+		{"qui": O, "mine": "poli", "t": "Non. Mais tout redevient comme à la dernière [b]sauvegarde[/b]. Ce que tu as fait depuis, il faudra le refaire.", "face": "vide"},
+		{"qui": O, "mine": "content", "t": "Ça sauvegarde à chaque borne, à chaque étape, et toutes les deux minutes. Tu verras une petite clé tourner en bas.", "face": "pense"},
+		{"qui": I, "mine": "beat", "t": "Moi tomber en morceaux pour essayer ?", "face": "mort"},
+		{"qui": O, "mine": "mort", "t": "Non.", "face": "beat"},
+	],
 	# Ce qu'elle cherche. La montre, le silence de l'atelier et la décharge s'expliquent ici.
 	"histoire_quete": [
 		{"qui": O, "mine": "content", "t": "Les jambes : bon. Les bras : bon. La tête…", "face": "beat"},
