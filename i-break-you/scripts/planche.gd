@@ -190,7 +190,7 @@ func descend() -> void:
 	sur_eau = false
 	if _embruns:
 		_embruns.emitting = false
-	h.collision_mask |= 256
+	h.collision_mask |= 256 | Plaine.COUCHE_TUYAUX
 	visible = false
 	pousse = false
 	_moteur.stop()
@@ -223,6 +223,7 @@ func pilote(dt: float, libre: bool) -> void:
 	else:
 		_conduit(dt, volant)
 	var avant_choc := h.velocity
+	h.set_collision_mask_value(11, rail < 0)  # Plaine.COUCHE_TUYAUX : on glisse sur un tuyau, ou on s'y cogne.
 	h.move_and_slide()
 	_murs(avant_choc)
 	_obstacles(m)
@@ -479,6 +480,8 @@ func _murs(avant: Vector3) -> void:
 		else:
 			h.velocity = avant.bounce(n) * 0.45 + Vector3.UP * 2.0
 			_bosse(force)
+			if c.get_collider() and (c.get_collider() as CollisionObject3D).collision_layer & Plaine.COUCHE_TUYAUX:
+				Jeu.son("ting", 2.0, 0.55)  # Un tuyau, ça résonne.
 		return
 
 

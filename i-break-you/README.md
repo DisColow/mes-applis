@@ -158,10 +158,34 @@ Dans le code : `scripts/carton.gd` (parois, rabats, table, sous-sol, découpes),
 limite de vue, donc sans regarder plus loin), `images/carton/planche.png`, peinte par `outils/dessin_carton.py`. Dans le carton, `Plaine` n'a plus sa crête de
 bord. Essais : `carton`, `captures-carton` ; `sans-carton` ajouté après un mode le rejoue dans le monde aux montagnes.
 
+## Le hameau du départ
+
+Le premier village est en terrasses : le bas du village au niveau du sol, une place ronde à 6 m et un moulin à 14 m.
+On le voit de partout, il dit où l'on est.
+
+| L'arrivée | Vu d'en haut |
+|---|---|
+| ![L'arrivée au hameau](docs/village-depart.png) | ![Le hameau vu d'en haut](docs/village-ciel.png) |
+| **Le ravin et la règle** | **Le moulin aux cartes à jouer** |
+| ![Le ravin](docs/village-ravin.png) | ![Le moulin](docs/village-moulin.png) |
+
+![La passerelle entre le moulin et la boîte d'allumettes](docs/village-passerelle.png)
+
+- **Deux ponts qui cassent.** La règle d'écolier tient deux gros coups. La passerelle de bâtons de glace, plus fragile,
+  tombe aussi avec la boîte d'allumettes qui la porte. Sans pont, on traverse le ravin à pied.
+- **Deux montées vers le moulin** : l'escalier de livres, depuis la place, et un chemin en lacet assez doux pour la planche.
+- **Sept maisons en objets de la cave**, dans `scripts/cave.gd` : théière, boîte d'allumettes, boîte à œufs, brique de lait,
+  livre ouvert, godasse et moulin en boîte à biscuits. Elles se posent aussi dans l'éditeur, rubrique « Maisons ».
+- **La vie** : linge et fanions au vent, poules qui détalent, cerisiers. Le gris mauve est réservé à NORMA.
+
+Le relief, les chemins et la vie sont dans `scripts/village.gd`, les ponts dans `scripts/pont.gd`.
+Essais : `village` et `captures-village`.
+
 ## Le mode histoire
 
-**Histoire**, au menu. Un film montre le monde d'avant, quand chaque village avait sa couleur, jusqu'au jour où NORMA arrive. Puis Odile
-trouve Ibrek à la décharge, le ramène à son atelier sur une porte et le répare.
+**Histoire**, au menu. Un film montre le monde d'avant, quand chaque village avait sa couleur, jusqu'au jour où NORMA arrive. Puis la
+décharge : Odile y parle toute seule à la montre arrêtée de pépé depuis deux cent douze jours, quand elle trouve Ibrek, un grelot de chat dans la main.
+Elle le ramène à l'atelier sur une porte et passe trois jours à le réparer. À son réveil, il a oublié d'où il vient.
 
 Vient l'**entraînement**, dans la cour : marcher, regarder, sauter, casser, coup chargé, faucher, attaque piquée, roulade, sprint. Une carte dit quoi
 faire et un doigt montre le bouton. La leçon suivante arrive quand le geste est réussi, et **Passer** va droit à la suite.
@@ -177,8 +201,12 @@ La partie se garde dans sa propre case, « Histoire ».
 | ![Dirigeables](docs/histoire-jour.png) | ![Gris](docs/histoire-gris.png) |
 | **La décharge** | **Odile trouve Ibrek** |
 | ![Décharge](docs/histoire-decharge.png) | ![Trouvé](docs/histoire-trouve.png) |
+| **La montre de pépé** | **Le grelot** |
+| ![Montre](docs/histoire-montre.png) | ![Grelot](docs/histoire-grelot.png) |
 | **L'atelier** | **Un tour de clé** |
 | ![Atelier](docs/histoire-atelier.png) | ![Clé](docs/histoire-cle.png) |
+| **L'horloge repart, Ibrek aussi** | **Le réveil** |
+| ![Horloge](docs/histoire-horloge.png) | ![Réveil](docs/histoire-reveil.png) |
 | **Première leçon** | **Faucher** |
 | ![Marcher](docs/histoire-marcher.png) | ![Faucher](docs/histoire-faucher.png) |
 | **Esquiver les coussins** | **La quête d'Odile** |
@@ -387,8 +415,10 @@ Contre les automates, il balaie tout ce qui est devant sur environ 140°, en fai
 | La plus belle vue | Yvonne, au hameau | Monter au mont Bobo et revenir raconter | 50 pièces, 1 muscle |
 | Livreur de l'année | commence seule | Trouver la poule et livrer les trois colis | 60 pièces, 1 compétence |
 | Ne pas taper. Vraiment. | la première caisse rouge qui saute | En faire sauter 6 | 50 pièces |
+| Le permis planche | commence seule, une fois la plaine ouverte | Terminer les deux courses, puis la course-poursuite | 80 pièces, 1 compétence |
 | Rendez-nous les couleurs | la Grande Plaine, ou le niveau 4 | Libérer les trois camps de NORMA | 60 pièces, 2 compétences |
-| Chutt, le village qui chuchote | commence seule | Libérer Chutt, depuis le menu | 60 pièces, 1 muscle, une seule fois |
+| Chutt, le village qui chuchote | commence seule | Traverser la Grande Plaine jusqu'à l'arche et libérer Chutt | 60 pièces, 1 muscle, une seule fois |
+| Effacer Morneville | le grand escalier, une fois ouvert | Passer sous l'arche à droite du siège et faire tomber la ville | 150 pièces, 2 muscles, 2 compétences |
 | Les cinq passages barrés | le mur, quand on le voit | Trouver de quoi passer, casser, se servir | le cadeau du passage |
 
 Ce qui est déjà fait compte : les caisses cassées avant de parler à Paulette ne sont pas perdues. Les quêtes repartent de zéro à chaque partie.
@@ -811,7 +841,7 @@ avant le virage et laisser glisser.
 - **FREIN** : ralentir, puis reculer une fois à l'arrêt. Freiner en tournant met la planche en travers.
 - **SAUT** : maintenir pour se tasser, relâcher pour bondir. Une flèche tenue en l'air fait tourner.
 - **TURBO** : maintenir, ou y glisser le pouce depuis GAZ. La jauge remonte en dérapant, en sautant, en frôlant des arbres, en percutant
-  des choses et en glissant sur les tuyaux rouges et blancs (il suffit de retomber dessus).
+  des choses et en glissant sur les tuyaux rouges et blancs (il suffit de retomber dessus). Foncer dedans au ras du sol, en revanche, fait mal : ils sont solides, comme le dos et les flancs des tremplins. [En image](docs/rampe-bonk.png).
 - **CASSER**, plus petit, marche aussi en roulant. Les pouvoirs attendent qu'il redescende.
 - Caisses, clôtures, bottes de foin et automates s'envolent sans ralentir la planche. Un arbre part aussi,
   mais coûte plus de la moitié de la vitesse. Les rochers, eux, ne cassent pas. À partir du niveau 29, on peut
@@ -1091,9 +1121,26 @@ Dans le code : `scripts/defis.gd` (la liste, les règles, les médailles : c'est
 `guichet.gd` (le stand) et `chargement.gd` (l'écran de chargement, réutilisable). Pour un défi de plus : une ligne à la fin de `Defis.LISTE` et sa carte dans `cartes/defis/`.
 Essais : `defis`, `defis-editeur`, `defis-mesure ID` (un robot joue de plein de façons, pour régler les médailles), `captures-defis`.
 
+### Les arches
+
+Une arche mène d'une carte à l'autre, avec un court chargement. On garde son niveau, ses pièces, ses muscles et ses quêtes, et chaque carte reste telle qu'on l'a laissée.
+
+| Chutt, au bout de la plaine | Morneville, près du siège | La course-poursuite, encore barrée |
+|---|---|---|
+| ![Chutt](docs/arche-chutt.png) | ![Morneville](docs/arche-morneville.png) | ![Course-poursuite](docs/arche-poursuite.png) |
+
+| Arche | Où | Pour passer |
+|---|---|---|
+| Vallée des cascades | à l'ouest du hameau | rien |
+| Course-poursuite | à l'entrée de la Grande Plaine | terminer les deux courses de planche |
+| Chutt | à l'autre bout de la Grande Plaine | ouvrir le pont |
+| Morneville | à droite du siège de NORMA | ouvrir le grand escalier ; niveau 35 conseillé |
+
+Les arches se déplacent dans l'éditeur. Dans le code : `Mondes` (où elles mènent), `Portail.verrou` (ce qui les barre), `Monde.accueille` (ce qui se passe en arrivant). Essais : `voyages`, `rampes`, `captures-voyages`.
+
 ### La course-poursuite
 
-Bouton **Course-poursuite** du menu. L'**Hippopotanorme**, un broyeur de NORMA haut comme un immeuble, avale la masse d'Ibrek et se lance derrière lui. Il reste la planche, et deux kilomètres et demi de route. Une course dure un peu moins de deux minutes.
+Bouton **Course-poursuite** du menu, ou l'arche à l'entrée de la Grande Plaine, barrée tant que les deux courses de planche ne sont pas terminées. On revient ensuite devant l'arche, sans avoir rien perdu. L'**Hippopotanorme**, un broyeur de NORMA haut comme un immeuble, avale la masse d'Ibrek et se lance derrière lui. Il reste la planche, et deux kilomètres et demi de route. Une course dure un peu moins de deux minutes.
 
 | Elle arrive | Le village, vu de face |
 |---|---|
@@ -1245,7 +1292,7 @@ falaise du tunnel et les clôtures. Ce n'est que du décor : les murs qui arrêt
 
 ### Chutt, le village qui chuchote
 
-Bouton **Chutt** du menu, niveau 12, avec la masse. Le premier des villages coupés du monde : personne n'y parle plus fort
+Une arche y mène, tout au bout de la Grande Plaine. Ou le bouton **Chutt** du menu, niveau 12, avec la masse. Le premier des villages coupés du monde : personne n'y parle plus fort
 qu'un murmure, de peur de réveiller le **Dormeur**, là-haut sur la butte. NORMA lui a pris sa voix, et son **rouge** :
 toits, lampions et fraises sont gris.
 
@@ -1276,7 +1323,7 @@ toits, lampions et fraises sont gris.
 
 ### Morneville, la ville grise
 
-Bouton **Morneville** du menu. NORMA y a bâti la ville idéale : quatre niveaux empilés, tout en gris, en tôle et en
+Une arche y mène, à droite du siège de NORMA (niveau 35 conseillé). Ou le bouton **Morneville** du menu. NORMA y a bâti la ville idéale : quatre niveaux empilés, tout en gris, en tôle et en
 béton. Il faut la faire tomber en entier.
 
 - **On s'y sent minuscule**, comme à pied dans New York : des rues étroites au fond de canyons de vingt étages, des tours

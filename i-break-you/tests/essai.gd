@@ -11,7 +11,7 @@ extends Node
 ##   mission   un robot joue la première mission jusqu'à la facture, puis la rejoue ;
 ##   captures-films [arrivee|vagues|boss] [n]  une image toutes les n (40) des cinématiques, dans /tmp/film, à créer ;
 ##   histoire  un robot suit le début de l'histoire : films, chaque leçon, quête, hameau, puis la planche débloquée ;
-##   captures-histoire [monde|trouvaille|lecons|route|planche] [n]  une image toutes les n (40), dans /tmp/film, à créer ;
+##   captures-histoire [monde|trouvaille|lecons|route|planche|textes] [n]  une image toutes les n (40 ; 0 : une par phrase), dans /tmp/film, à créer ;
 ##   captures-mission  refait ses images, de Josette à la facture ;
 ##   combat    vérifie les abris et les grosses attaques ;
 ##   captures-combat  refait leurs images ;
@@ -35,6 +35,8 @@ extends Node
 ##   butin     vérifie l'endurance, les pièces et les burgers ; captures-butin refait leurs images ;
 ##   livraisons  un robot livre les œufs, la pièce montée et le cadeau, trop vite puis en douceur ; captures-livraisons refait leurs images ;
 ##   poursuite  un robot court devant l'Hippopotanorme jusqu'au bout, puis se fait croquer exprès ;
+##   voyages   va à Chutt, à Morneville et à la course-poursuite par les portails, et en revient (voir tests/voyages.gd) ;
+##   rampes    fonce dans les rampes, par tous les côtés ; captures-voyages : les images des deux ;
 ##   captures-poursuite [film|un|deux|trois|quatre]  refait ses images (voir tests/poursuite.gd) ;
 ##   magasin   vérifie les étals, chaque achat et les effets ; captures-magasin refait leurs images ;
 ##   arbre     vérifie l'arbre de compétences : points, prix, ordre, panneau, films ; captures-arbre refait ses images ;
@@ -138,6 +140,7 @@ func _ready() -> void:
 		"captures-editeur-eau": await _editeur().captures_eaux()
 		"captures-editeur": await _editeur().captures()
 		"defis", "defis-mesure", "captures-defis": await _defis()
+		"voyages", "rampes", "captures-voyages": await _voyages()
 		"poursuite", "poursuite-mesure", "captures-poursuite": await _poursuite()
 		"eau", "captures-eau", "vue-eau", "cascades", "captures-cascades": await _eau()
 		"barrages": await barrages()
@@ -298,6 +301,13 @@ func _recherche() -> void:
 	e.essai = self
 	add_child(e)
 	await e.call({"recherche": "joue", "captures-recherche": "captures"}[mode])
+
+
+func _voyages() -> void:
+	var e: Node = load("res://tests/voyages.gd").new()
+	e.essai = self
+	add_child(e)
+	await e.call({"captures-voyages": "captures"}.get(mode, mode))
 
 
 func _poursuite() -> void:
@@ -828,6 +838,15 @@ func captures_films() -> void:
 func _filme_tout(nom: String, pas: int) -> void:
 	var k := 0
 	var temps := 0
+	while pas == 0 and _film():  # Une image par phrase, quand elle est toute écrite, et une de temps en temps quand personne ne parle.
+		await images(1)
+		temps += 1
+		var c := _film()
+		if c and pas == 0 and (c._invite > 1.6 or not c._tient and temps % 40 == 0):
+			await photo("/tmp/film/%s-%02d" % [nom, k])
+			k += 1
+			if _film() and c._tient:
+				c.avance()
 	while _film():
 		await photo("/tmp/film/%s-%02d" % [nom, k])
 		for i in pas:
@@ -945,8 +964,9 @@ func histoire() -> void:
 	verifie(lues == 8, "huit phrases à lire (%d)" % lues)
 	verifie(gris.call() == 0.0, "le film a tout rangé, couleurs comprises")
 	verifie(_film() != null and m.heros.automate.eteint, "puis la décharge : Ibrek ne bouge plus")
+	verifie(not m.horloge.has_meta("marche"), "l'horloge de pépé est arrêtée")
 	lues = await _devore_film()
-	verifie(lues == 12, "douze phrases à lire (%d)" % lues)
+	verifie(lues == 46, "toutes les phrases à lire (%d)" % lues)
 	var h := m.heros
 	verifie(not h.automate.eteint and h.gisant == 0.0 and h.is_physics_processing() and h.automate._cotes[0].main.visible, "il est réparé, et debout")
 	verifie(_scene_ouverte() != null and m.camera.current and h.fige, "Odile et lui font connaissance")
@@ -1103,6 +1123,32 @@ func captures_histoire() -> void:
 	var pas := int(args[2]) if args.size() > 2 else 40
 	if quoi == "planche":
 		await _captures_planche()
+		return
+	if quoi == "textes":  # Le réveil et la quête, réplique par réplique.
+		principal.interface._lance(-5)
+		await images(30)
+		await _passe_film()
+		await _passe_film()
+		await images(20)
+		_scene_ouverte().termine()
+		await images(30)
+		for nom: String in ["histoire_reveil", "histoire_quete"]:
+			var d: SceneDialogue = principal.interface.dialogue(nom)
+			await images(20)
+			var k := 0
+			while is_instance_valid(d) and not d._fin:
+				if d._choix:
+					await images(30)
+					await photo("/tmp/film/%s-%02d" % [nom, k])
+					d._choix.get_child(d._choix.get_child_count() - 1).pressed.emit()
+				else:
+					d.avance()
+					await images(24)
+					await photo("/tmp/film/%s-%02d" % [nom, k])
+					d.avance()
+				k += 1
+				await images(12)
+			await images(60)
 		return
 	principal.interface._lance(-5)
 	await images(30)
@@ -7408,7 +7454,7 @@ func quetes() -> void:
 	var qs := m.quetes
 	m.machine.set_physics_process(false)
 	await images(30)
-	verifie(qs.liste.size() == 8 + Passages.LIEUX.size(), "%d petites quêtes au catalogue" % qs.liste.size())
+	verifie(qs.liste.size() == 10 + Passages.LIEUX.size(), "%d petites quêtes au catalogue" % qs.liste.size())
 	verifie(qs.suivie == null and qs.en_vue() == null, "au départ, la grande quête est suivie")
 	var caisses := qs.trouve("caisses")
 	verifie(caisses.etat == Quete.Etat.PROPOSEE and qs._signes[caisses].visible, "Paulette attend, avec son point d'exclamation")
@@ -7525,7 +7571,7 @@ func quetes() -> void:
 	await images(30)
 	verifie(ui._popup != null and get_tree().paused and qs.neuves() == 0, "toucher le bandeau ouvre le carnet")
 	var suivre := ui._popup.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Suivre")
-	verifie(suivre.size() == 1, "une seule quête à suivre encore : le livreur (%d)" % suivre.size())
+	verifie(suivre.size() == 3, "trois quêtes à suivre encore : le livreur d'abord, les courses, Morneville (%d)" % suivre.size())
 	suivre[0].pressed.emit()
 	await images(20)
 	verifie(qs.suivie == livreur and not get_tree().paused, "on choisit la quête suivie")

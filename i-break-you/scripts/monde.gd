@@ -23,6 +23,9 @@ const DEBUT_Z := 14.0
 const FOND_Z := -312.0
 const VERS_VALLEE := Vector2(-43, 5)  ## Le portail du hameau vers la Vallée des cascades.
 const CAP_VALLEE := PI / 2
+const VERS_CHUTT := Vector2(484, -76)  ## Tout au bout de la Grande Plaine : on y va en planche.
+const VERS_MORNEVILLE := Vector2(40, -286)  ## Dans la ville de NORMA, à droite du siège.
+const VERS_POURSUITE := Vector2(137, -61)  ## À l'entrée de la plaine, près de la première porte du tour.
 const VILLE_Z := -155.0  ## Au-delà, le sol est pavé.
 const SOLEIL := Vector3(-0.5, 0.72, 0.45)  ## D'où vient la lumière.
 const GRIS := [Color(0.6, 0.7, 0.92), Color(0.74, 0.67, 0.9), Color(0.9, 0.82, 0.86), Color(0.56, 0.78, 0.86)]
@@ -48,6 +51,9 @@ var recherche := Recherche.new()
 var reprises := Reprises.new()
 var sauvegarde := Sauvegarde.new()
 var zone := "monde"  ## Quelle carte du jeu c'est (voir Mondes).
+var retour := ""  ## Dans une carte à histoire (Chutt, Morneville) : la zone d'où il est venu par une arche. Vide : lancée du menu.
+var poursuite_faite := false  ## Il est revenu entier de la course-poursuite, dans cette partie.
+var _neuve := false  ## Il découvre cette zone.
 var ailleurs := {}  ## Les autres zones visitées pendant cette partie, telles qu'on les a laissées : id -> sauvegarde.
 var portails: Array[Portail] = []
 var partie := 0  ## Le code du mode, celui d'Interface.demarre.
@@ -603,10 +609,36 @@ func pose_ajout(a: Dictionary) -> Node3D:
 func pose_portail(a: Dictionary) -> Portail:
 	var p := Portail.new(a.vers)
 	p.monde = self
+	if a.vers == Mondes.POURSUITE:
+		p.verrou = verrou_poursuite
 	p.transform = Transform3D(Basis(Vector3.UP, a.rot), Vector3(a.x, hauteur(a.x, a.z), a.z))
 	add_child(p)
 	portails.append(p)
 	return p
+
+
+## L'arche qui mène à cette zone, si elle existe encore.
+func portail_vers(id: String) -> Portail:
+	for p in portails:
+		if p.vers == id:
+			return p
+	return null
+
+
+## Fuir une bête en planche, ça s'apprend : d'abord les deux courses de la plaine.
+func verrou_poursuite() -> String:
+	var restent := plaine.defis.filter(func(d: Plaine.Defi) -> bool: return not d.fini)
+	if restent.is_empty():
+		return ""
+	return "Termine d'abord les deux courses de la plaine." if restent.size() > 1 else "Encore une course à terminer : %s." % String(restent[0].nom).to_lower()
+
+
+## L'arche du retour, dos au départ, dans une carte à histoire où il est venu à pied. Ne la pose qu'une fois.
+func _pose_retour(vers: String) -> void:
+	if retour != "" or vers == "":
+		return
+	retour = vers
+	pose_portail({"vers": vers, "x": 0.0, "z": 11.5, "rot": PI})
 
 
 ## Les règles de l'éditeur pour cette carte-ci : pourquoi on ne pose rien là, et où le sol ne se retouche pas.
@@ -849,6 +881,9 @@ func _construit() -> void:
 			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
 		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
 	_portail_prevu(Mondes.VALLEE, VERS_VALLEE.x, VERS_VALLEE.y, CAP_VALLEE)
+	_portail_prevu(Mondes.CHUTT, VERS_CHUTT.x, VERS_CHUTT.y, -PI / 2)
+	_portail_prevu(Mondes.MORNEVILLE, VERS_MORNEVILLE.x, VERS_MORNEVILLE.y, -PI / 2)
+	_portail_prevu(Mondes.POURSUITE, VERS_POURSUITE.x, VERS_POURSUITE.y, -PI / 2)
 	_pose_ajouts(["objet", "ennemi", "portail", "decoupe"])
 	_fixe = true
 	guichet = Guichet.new()
@@ -1525,6 +1560,10 @@ func sauve() -> Dictionary:
 		"heros": heros.sauve(), "bombes": bombes.sauve(), "butin": butin.sauve(), "casse": casse.totaux, "sol": sol.sauve(), "eau": eau.sauve(), "voisinage": voisinage.sauve(), "reprises": reprises.sauve()}
 	if zone != "monde":
 		d.zone = zone
+	if retour != "":
+		d.retour = retour
+	if poursuite_faite:
+		d.poursuite = true
 	if not ailleurs.is_empty():
 		d.ailleurs = ailleurs
 	if mission:
@@ -1562,15 +1601,15 @@ func reprend(d: Dictionary) -> void:
 	sauvegarde.herite(d)
 
 
-## Au retour d'un défi : il reprend devant le stand, sans avoir été en panne.
-func revient_du_defi(d: Dictionary) -> void:
+## Au retour d'un défi : il reprend devant le stand, sans avoir été en panne. Ou devant l'arche par où il était parti.
+func revient_du_defi(d: Dictionary, arche: Portail = null) -> void:
 	charge(d)
-	var p := guichet.devant()
+	var p := arche.sortie() if arche else guichet.devant()
 	heros.position = Vector3(p.x, hauteur(p.x, p.z) + 0.1, p.z)
 	heros.fige = false
 	en_jeu = true
 	camera.debut()
-	heros.tourne_vers(guichet.position - heros.position)
+	heros.tourne_vers(arche.global_basis.z if arche else guichet.position - heros.position)
 	camera.lacet = heros._cap
 	_maj_objectif()
 	sauvegarde.herite(d)
@@ -1579,6 +1618,7 @@ func revient_du_defi(d: Dictionary) -> void:
 ## On arrive par un portail, au milieu d'une partie. `d` : celle qu'on vient de quitter, dans la zone `de`.
 func debarque(d: Dictionary, de: String) -> void:
 	var laissee: Dictionary = d.get("ailleurs", {}).get(zone, {})
+	_neuve = laissee.is_empty()
 	if laissee.is_empty():
 		_charge_joueur(d)
 	else:  # La zone telle qu'on l'avait laissée, avec le héros tel qu'il est maintenant.
@@ -1606,11 +1646,15 @@ func debarque(d: Dictionary, de: String) -> void:
 	if laissee.is_empty():
 		reprises.depart(heros.position)
 	_maj_objectif()
-	defi_annonce.emit(Mondes.nom(zone).to_upper(), "")
 	sauvegarde.demande()
 
 
-const RELIEF := 72  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
+## Une fois l'écran prêt : la zone se présente. Celles qui ont une histoire la commencent ici.
+func accueille() -> void:
+	defi_annonce.emit(Mondes.nom(zone).to_upper(), "")
+
+
+const RELIEF := 74  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
 const JOUEUR := ["partie", "rencontre", "histoire", "niveau", "xp", "pieces", "temps", "siestes", "magasin", "heros"]
 
 
@@ -1637,6 +1681,7 @@ func charge(d: Dictionary) -> void:
 	temps = d.temps
 	siestes = d.siestes
 	defis_payes = d.get("defis", {})
+	poursuite_faite = d.get("poursuite", false)
 	_magasin_dit = d.magasin
 	heros.charge_partie(d.heros)
 	if d.has("quetes"):

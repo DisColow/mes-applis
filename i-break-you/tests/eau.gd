@@ -122,8 +122,8 @@ func eau() -> void:
 	ok(m().eau.surface(-43, 5) == Eau.SEC and m().eau.surface(300, -22) == Eau.SEC, "le hameau et la plaine sont au sec")
 	_debut()
 	await _sort_de([[58.0, -26.0], [58.0, -55.0]])
-	var la: Portail = m().portails[0]
-	ok(m().portails.size() == 1 and la.vers == Mondes.VALLEE, "le portail du hameau mène à la vallée")
+	var la := m().portail_vers(Mondes.VALLEE)
+	ok(la != null and la.vers == Mondes.VALLEE, "le portail du hameau mène à la vallée")
 	for o in m().objets + m().batiments:
 		if Vector2(o.position.x - la.position.x, o.position.z - la.position.z).length() < 5.0:
 			ok(false, "gêne le portail : %s" % o)

@@ -1727,29 +1727,43 @@ func _sur_armee_vaincue() -> void:
 
 func _sur_ville_tombee() -> void:
 	_relache()
-	Sauvegarde.efface("ville")
+	var fin: Array = [_bouton("Retour au menu", JAUNE, _quitte)]
+	if monde.retour != "":  # Venu par l'arche : sa partie continue.
+		fin = [_bouton("RESTER UN PEU", JAUNE, _reste_ici), _bouton("Rentrer", Color(1.0, 0.68, 0.4), _rentre)]
+	else:
+		Sauvegarde.efface("ville")
 	_ouvre_popup("MORNEVILLE EST TOMBÉE !", [
 		_ligne("(Les habitants demandent enfin du papier peint.)", 21),
 		_ligne("Temps : %d min %02d s" % [int(monde.temps) / 60, int(monde.temps) % 60]),
 		_ligne("Blocs cassés : %d" % monde.blocs_casses),
 		_ligne("Automates démontés : %d" % monde.ennemis_envoles),
 		_bouton("Voir la facture", Color(0.4, 0.82, 0.95), func() -> void:
-			montre_facture(Facture.new(monde, "ville"), [_bouton("Retour au menu", JAUNE, _quitte)])),
-		_bouton("Retour au menu", JAUNE, _quitte),
-	])
+			montre_facture(Facture.new(monde, "ville"), [_bouton("RESTER UN PEU", JAUNE, _reste_ici), _bouton("Rentrer", Color(1.0, 0.68, 0.4), _rentre)] if monde.retour != "" else [_bouton("Retour au menu", JAUNE, _quitte)])),
+	] + fin)
+
+
+## La fin de Chutt ou de Morneville, quand il y est venu par l'arche.
+func _reste_ici() -> void:
+	_ferme_popup()
+	get_tree().paused = false
+	monde.heros.fige = false
+	monde.call("reste")
+
+
+func _rentre() -> void:
+	_reste_ici()
+	voyage.emit(monde.retour)
 
 
 func _sur_chutt_sauve() -> void:
 	_relache()
-	Sauvegarde.efface("chutt")
 	var v: VillageChutt = monde
+	if v.retour == "":
+		Sauvegarde.efface("chutt")
 	v.heros.fige = true
 	var boutons: Array[Button] = [
-		_bouton("RESTER UN PEU", JAUNE, func() -> void:
-			_ferme_popup()
-			v.heros.fige = false
-			v.reste()),
-		_bouton("Retour au menu", ROUGE, _quitte)]
+		_bouton("RESTER UN PEU", JAUNE, _reste_ici),
+		_bouton("Retour au menu", ROUGE, _quitte) if v.retour == "" else _bouton("Rentrer", Color(1.0, 0.68, 0.4), _rentre)]
 	_ouvre_popup("CHUTT A RETROUVÉ SA VOIX !", [
 		_ligne("(Les villages voisins l'ont entendue aussi.)", 21),
 		_ligne("Temps : %d min %02d s" % [int(v.temps) / 60, int(v.temps) % 60]),

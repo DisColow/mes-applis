@@ -385,6 +385,20 @@ func commence(niveau_depart := NIVEAU) -> void:
 	_joue("chutt_debut", func() -> void: _passe(E.CORNETS))
 
 
+## Il arrive par l'arche, avec sa partie à lui : l'histoire du village commence, ou reprend où il l'avait laissée.
+func debarque(d: Dictionary, de: String) -> void:
+	_pose_retour(de)
+	super(d, de)
+
+
+func accueille() -> void:
+	if not _neuve:
+		super()
+		return
+	Jeu.regle_sourdine(1.0)
+	_joue("chutt_debut", func() -> void: _passe(E.CORNETS))
+
+
 func _joue(nom: String, suite: Callable) -> void:
 	_attend = true
 	scene.emit(nom, func() -> void:
@@ -832,7 +846,7 @@ func _libere() -> void:
 		var depuis: PackedColorArray = b.couleurs.duplicate()
 		var origine: PackedColorArray = _origine[b]
 		var tuiles: Dictionary = _toits[b]
-		_teinte_vers(b, depuis, func(i: int) -> Color: return ROUGE.lightened(0.12 * ((i * 7) % 5) / 5.0) if tuiles.has(i) else origine[i], 0.7, 0.9 + 0.28 * (maisons.size() - 1 - k))
+		_teinte_vers(b, depuis, func(i: int) -> Color: return _rouge(i) if tuiles.has(i) else origine[i], 0.7, 0.9 + 0.28 * (maisons.size() - 1 - k))
 	for k in _ternes.size():
 		_eclot(_rouges[k], 1.2 + 0.4 * (_ternes.size() - k), _ternes[k])
 	for k in range(_ternes.size(), _rouges.size()):
@@ -859,13 +873,16 @@ func _eclot(n: Node3D, retard: float, remplace: Node3D = null) -> void:
 ## On peut rester dans le village : il est devenu très bruyant.
 func reste() -> void:
 	_attend = false
+	if retour != "":  # Il est venu à pied : la partie continue, et l'arche du retour l'attend.
+		fini = false
+		sauvegarde.demande()
 	objectif_change.emit("Reste autant que tu veux. BOUCHE-TOI LES OREILLES !")
 
 
 # --- Sauvegarde ------------------------------------------------------------------
 
 func sauvable() -> bool:
-	return not _attend and etape not in [E.ARRIVEE, E.CHUTE, E.FIN]
+	return not _attend and etape not in [E.ARRIVEE, E.CHUTE] and (etape != E.FIN or retour != "")
 
 
 func sauve() -> Dictionary:
@@ -881,6 +898,7 @@ func sauve() -> Dictionary:
 ## Chaque étape repart de son début, sans ses dialogues. Contre l'Oreille, le combat recommence.
 func charge(d: Dictionary) -> void:
 	super(d)
+	_pose_retour(d.get("retour", ""))
 	etape = E.CORNETS
 	Jeu.regle_sourdine(1.0)
 	if d.carte != _signature():
@@ -906,3 +924,26 @@ func charge(d: Dictionary) -> void:
 		oreille.active = true
 	else:
 		oreille.deja_a_terre()
+	if etape == E.FIN:
+		_deja_libre()
+
+
+## Une partie reprise après la fête : les toits rouges, les lampions, et le portrait par terre.
+func _deja_libre() -> void:
+	libre = true
+	_mangees.clear()
+	for b in maisons:
+		var origine: PackedColorArray = _origine[b]
+		var tuiles: Dictionary = _toits[b]
+		b.reteinte(func(i: int) -> Color: return _rouge(i) if tuiles.has(i) else origine[i])
+		b.charge_couleurs()
+	for n in _ternes:
+		n.visible = false
+	for n in _rouges:
+		n.visible = true
+	_portrait_tombe = true
+	_portrait.rotation.x = -PI * 0.49
+
+
+static func _rouge(i: int) -> Color:
+	return ROUGE.lightened(0.12 * ((i * 7) % 5) / 5.0)
