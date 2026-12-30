@@ -4,6 +4,16 @@
 - **À l'atelier** : trois jours de réparation, des horloges muettes, et un tic-tac qui ne devrait pas être là.
 - **Le réveil et la quête d'Odile** ont de nouveaux dialogues, plus longs, avec de nouvelles réponses à choisir.
 
+**Chutt et Morneville sont dans le monde.** On y va à pied ou en planche, sous une arche, avec son niveau, ses pièces et ses muscles.
+
+- **Chutt** est tout au bout de la Grande Plaine. **Morneville** est à droite du siège de NORMA, niveau 35 conseillé.
+- **On entre et on sort quand on veut** : chaque ville reste comme tu l'as laissée. Une fois sauvée ou tombée, tu peux y rester ou rentrer.
+- **Le carnet de quêtes t'y emmène**, flèche comprise. Les boutons du menu marchent toujours.
+
+**La course-poursuite a son arche à l'entrée de la plaine.** Elle reste barrée tant que tu n'as pas terminé les deux courses de planche. Nouvelle quête : « Le permis planche ».
+
+**Les rampes de glisse sont solides.** Foncer dans un tuyau rouge et blanc fait BONK. Il faut sauter dessus pour glisser.
+
 **Nouvelle zone : la Vallée des cascades.** Le portail bleu à l'ouest du hameau y mène. La rivière et les lacs y sont maintenant, avec trois cascades. Le hameau et la Grande Plaine ont retrouvé leur terrain d'avant.
 
 - **Une grotte derrière chaque rideau d'eau** : on y entre en nageant à travers la chute, ou à pied par la corniche, d'un côté ou de l'autre.

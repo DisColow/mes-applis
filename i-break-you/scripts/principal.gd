@@ -4,7 +4,9 @@ extends Node
 var monde: Monde
 var interface: Interface
 var banc: Banc
-var _partie_laissee := {}  ## La partie qu'il a quittée au stand pour aller faire un défi.
+var _partie_laissee := {}  ## La partie qu'il a quittée au stand pour aller faire un défi, ou sous l'arche de la course-poursuite.
+var _par_l_arche := false
+var _echappe := false  ## Il est allé au bout de la course-poursuite.
 
 
 func _ready() -> void:
@@ -31,12 +33,19 @@ func _ready() -> void:
 ## Un portail : le monde d'après se construit derrière un écran de chargement, avec le même héros.
 func _voyage(vers: String) -> void:
 	var de := monde.zone
+	if vers == Mondes.POURSUITE:  # Elle prête sa force et sa planche : la partie attend devant l'arche.
+		_partie_laissee = monde.sauve()
+		monde.heros.fige = true
+		_par_l_arche = true
+		_a_la_poursuite(false)
+		return
 	monde.heros.fige = true
 	interface.passe_portail(Mondes.nom(vers), func() -> void:
 		var d := monde.sauve()
 		_change_monde(Mondes.cree(vers))
 		monde.debarque(d, de)
-		interface.en_partie())
+		interface.en_partie()
+		monde.accueille())
 
 
 func _branche_interface() -> void:
@@ -169,6 +178,7 @@ func _a_la_poursuite(vite: bool) -> void:
 		var t := TerrainPoursuite.new()
 		_change_monde(t)
 		t.progresse.connect(func(p: float) -> void: c.avance(0.1 + 0.9 * p))
+		t.termine.connect(func(_b: Dictionary) -> void: _echappe = true)
 		await t.peuple()
 		interface.en_partie()
 		t.commence(0, vite), Color(0.62, 0.62, 0.95))
@@ -181,9 +191,13 @@ func _sort_du_defi() -> void:
 			n.revient()
 			return
 	var d := _partie_laissee
+	var arche := _par_l_arche
+	var echappe := _echappe
 	_partie_laissee = {}
+	_par_l_arche = false
+	_echappe = false
 	var au_menu := d.is_empty()
-	Chargement.passe(interface, "RETOUR AU HAMEAU" if not au_menu else "I BREAK YOU", "Rien n'a bougé. C'est louche." if not au_menu else "Il ne sait que casser. Il va sauver le monde.", func(c: Chargement) -> void:
+	Chargement.passe(interface, ("RETOUR À LA PLAINE" if arche else "RETOUR AU HAMEAU") if not au_menu else "I BREAK YOU", "Rien n'a bougé. C'est louche." if not au_menu else "Il ne sait que casser. Il va sauver le monde.", func(c: Chargement) -> void:
 		interface._ferme_popup(false)
 		get_tree().paused = false
 		c.avance(0.4)
@@ -191,6 +205,12 @@ func _sort_du_defi() -> void:
 		_change_monde(Monde.new())
 		if au_menu:
 			interface.montre_menu()
+		elif arche:
+			monde.revient_du_defi(d, monde.portail_vers(Mondes.POURSUITE))
+			interface.en_partie()
+			if echappe:
+				monde.poursuite_faite = true
+				monde.sauvegarde.demande()
 		else:
 			monde.revient_du_defi(d)
 			interface.en_partie()

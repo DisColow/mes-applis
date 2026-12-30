@@ -35,6 +35,8 @@ extends Node
 ##   butin     vérifie l'endurance, les pièces et les burgers ; captures-butin refait leurs images ;
 ##   livraisons  un robot livre les œufs, la pièce montée et le cadeau, trop vite puis en douceur ; captures-livraisons refait leurs images ;
 ##   poursuite  un robot court devant l'Hippopotanorme jusqu'au bout, puis se fait croquer exprès ;
+##   voyages   va à Chutt, à Morneville et à la course-poursuite par les portails, et en revient (voir tests/voyages.gd) ;
+##   rampes    fonce dans les rampes, par tous les côtés ; captures-voyages : les images des deux ;
 ##   captures-poursuite [film|un|deux|trois|quatre]  refait ses images (voir tests/poursuite.gd) ;
 ##   magasin   vérifie les étals, chaque achat et les effets ; captures-magasin refait leurs images ;
 ##   arbre     vérifie l'arbre de compétences : points, prix, ordre, panneau, films ; captures-arbre refait ses images ;
@@ -136,6 +138,7 @@ func _ready() -> void:
 		"captures-editeur-eau": await _editeur().captures_eaux()
 		"captures-editeur": await _editeur().captures()
 		"defis", "defis-mesure", "captures-defis": await _defis()
+		"voyages", "rampes", "captures-voyages": await _voyages()
 		"poursuite", "poursuite-mesure", "captures-poursuite": await _poursuite()
 		"eau", "captures-eau", "vue-eau", "cascades", "captures-cascades": await _eau()
 		"barrages": await barrages()
@@ -289,6 +292,13 @@ func _recherche() -> void:
 	e.essai = self
 	add_child(e)
 	await e.call({"recherche": "joue", "captures-recherche": "captures"}[mode])
+
+
+func _voyages() -> void:
+	var e: Node = load("res://tests/voyages.gd").new()
+	e.essai = self
+	add_child(e)
+	await e.call({"captures-voyages": "captures"}.get(mode, mode))
 
 
 func _poursuite() -> void:
@@ -7432,7 +7442,7 @@ func quetes() -> void:
 	var qs := m.quetes
 	m.machine.set_physics_process(false)
 	await images(30)
-	verifie(qs.liste.size() == 8 + Passages.LIEUX.size(), "%d petites quêtes au catalogue" % qs.liste.size())
+	verifie(qs.liste.size() == 10 + Passages.LIEUX.size(), "%d petites quêtes au catalogue" % qs.liste.size())
 	verifie(qs.suivie == null and qs.en_vue() == null, "au départ, la grande quête est suivie")
 	var caisses := qs.trouve("caisses")
 	verifie(caisses.etat == Quete.Etat.PROPOSEE and qs._signes[caisses].visible, "Paulette attend, avec son point d'exclamation")
@@ -7549,7 +7559,7 @@ func quetes() -> void:
 	await images(30)
 	verifie(ui._popup != null and get_tree().paused and qs.neuves() == 0, "toucher le bandeau ouvre le carnet")
 	var suivre := ui._popup.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Suivre")
-	verifie(suivre.size() == 1, "une seule quête à suivre encore : le livreur (%d)" % suivre.size())
+	verifie(suivre.size() == 3, "trois quêtes à suivre encore : le livreur d'abord, les courses, Morneville (%d)" % suivre.size())
 	suivre[0].pressed.emit()
 	await images(20)
 	verifie(qs.suivie == livreur and not get_tree().paused, "on choisit la quête suivie")
