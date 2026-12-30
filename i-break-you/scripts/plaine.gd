@@ -167,8 +167,8 @@ func salit(k: int) -> void:
 	var lot := N / LOTS
 	var i := k % (N + 1)
 	var j := k / (N + 1)
-	for bi in range(maxi(0, i - 2) / lot, mini(LOTS - 1, (i + 1) / lot) + 1):
-		for bj in range(maxi(0, j - 2) / lot, mini(LOTS - 1, (j + 1) / lot) + 1):
+	for bi in range(maxi(0, i - 3) / lot, mini(LOTS - 1, (i + 2) / lot) + 1):
+		for bj in range(maxi(0, j - 3) / lot, mini(LOTS - 1, (j + 2) / lot) + 1):
 			if not bj * LOTS + bi in _lots_a_refaire:
 				_lots_a_refaire.append(bj * LOTS + bi)
 
@@ -179,6 +179,18 @@ static func point(x: float, z: float) -> int:
 
 func peinture(x: float, z: float) -> int:
 	return _peint.get(point(x, z), -1)
+
+
+## Ici, une peinture cache-t-elle l'herbe ? Au même endroit que le bord qu'on voit.
+func couvert(x: float, z: float) -> bool:
+	return Carte.recouvre(_peint, clampf((x - X0) / PAS, 0, N - 0.001), clampf((Z0 - z) / PAS, 0, N - 0.001), N + 1)
+
+
+## Le sable et la peinture d'un point de grille, pour Formes.nappe3. Ce que Po peint passe par-dessus le sable.
+func _nappe(k: int) -> Array:
+	var p := Carte.couvert(_peint, k, N + 1) if not _peint.is_empty() else Color(0, 0, 0, 0)
+	var s := eau.sable("plaine", k, _sol[k]) if eau else Vector2.ZERO
+	return [Vector2(minf(s.x, 0.4), s.y) if _peint.has(k) else s, p]
 
 
 ## Dans l'éditeur, le temps est arrêté : c'est lui qui redessine. Renvoie ce qu'il reste à faire.
@@ -362,13 +374,9 @@ func normale(x: float, z: float) -> Vector3:
 func couleur(x: float, y: float, z: float) -> Color:
 	if not _peint.is_empty():
 		var n := peinture(x, z)
-		if n >= 0:
+		if n >= 0 and Carte.PEINTURES[n].c.a > 0.5:
 			return Carte.PEINTURES[n].c
 	var c := PALE
-	if eau:
-		c = eau.teinte("plaine", point(x, z), y, c)
-		if c != PALE:
-			return c
 	var d := Vector2(x, z).distance_to(BOIS)
 	if d < BOIS_R + 6.0:
 		c = c.lerp(Color(0.34, 0.66, 0.36), smoothstep(BOIS_R + 6.0, BOIS_R - 4.0, d))
@@ -409,8 +417,16 @@ func _maille_lot(b: int, mailles: Array[ArrayMesh], collisions: Array[ConcavePol
 				var nc := _normale(i + 1, j + 1)
 				var ca := couleur(a.x, a.y, a.z)
 				var cc := couleur(c.x, c.y, c.z)
-				f.lisse3([a, e, c], [na, _normale(i, j + 1), nc], [ca, couleur(e.x, e.y, e.z), cc])
-				f.lisse3([a, c, q], [na, nc, _normale(i + 1, j)], [ca, cc, couleur(q.x, q.y, q.z)])
+				if _peint.is_empty() and (eau == null or eau.vide()):
+					f.lisse3([a, e, c], [na, _normale(i, j + 1), nc], [ca, couleur(e.x, e.y, e.z), cc])
+					f.lisse3([a, c, q], [na, nc, _normale(i + 1, j)], [ca, cc, couleur(q.x, q.y, q.z)])
+				else:
+					var va := _nappe(k)
+					var vq := _nappe(k + 1)
+					var vc := _nappe(k + N + 2)
+					var ve := _nappe(k + N + 1)
+					f.nappe3([a, e, c], [na, _normale(i, j + 1), nc], [ca, couleur(e.x, e.y, e.z), cc], [va[0], ve[0], vc[0]], [va[1], ve[1], vc[1]])
+					f.nappe3([a, c, q], [na, nc, _normale(i + 1, j)], [ca, cc, couleur(q.x, q.y, q.z)], [va[0], vc[0], vq[0]], [va[1], vc[1], vq[1]])
 			points.append_array(PackedVector3Array([a, e, c, a, c, q]))
 	mailles.append(f.maillage(false))
 	mailles[-1].surface_set_material(0, Formes.materiau_sol())

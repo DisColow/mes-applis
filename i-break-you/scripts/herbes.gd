@@ -157,7 +157,9 @@ func _couleur_sol(x: float, z: float) -> Color:
 	if monde.eau.plage(x, z):
 		return Color.TRANSPARENT
 	var peint := monde.plaine.peinture(x, z) if x > Plaine.X0 else (monde.sol.peinture(x, z) if x > Sol.X0 else -1)
-	if peint >= 0 and absf(monde.plaine.trou(x, z) if x > Plaine.X0 else monde.sol.trou(x, z)) < 0.1:
+	if monde.plaine.couvert(x, z) if x > Plaine.X0 else (x > Sol.X0 and monde.sol.couvert(x, z)):
+		return Color.TRANSPARENT
+	if peint >= 0 and Carte.PEINTURES[peint].c.a > 0.5 and absf(monde.plaine.trou(x, z) if x > Plaine.X0 else monde.sol.trou(x, z)) < 0.1:
 		return Carte.PEINTURES[peint].c
 	if x > Plaine.X0:
 		if x > Plaine.X1 or z < Plaine.Z1 or z > Plaine.Z0 or absf(monde.plaine.trou(x, z)) > 0.2:

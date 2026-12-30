@@ -119,6 +119,14 @@ func eau() -> void:
 	# La grande carte n'a plus que le cours d'eau sous le pont, et un portail vers la vallée.
 	ok(m().eau.corps.is_empty() and m().eau.coffres.is_empty(), "ni lac ni rivière dans la grande carte")
 	ok(m().eau.surface(58, -30) != Eau.SEC and m().eau.surface(58, Plaine.PASSAGE) == Eau.SEC, "il y a de l'eau de part et d'autre du pont, pas dessus")
+	# Ce qui est peint : un point tout seul se voit, un trou reste un trou, et le bord d'une diagonale passe au milieu des cases.
+	var peint := {}
+	for q in 400:
+		if q % 20 > q / 20:
+			peint[q] = 4
+	var seul := Carte.couvert({210: 4}, 210, 20).a
+	ok(seul > 0.5 and Carte.couvert({210: 4}, 211, 20).a < 0.5 and Carte.couvert(peint, 215, 20).a > 0.5 and Carte.couvert(peint, 205, 20).a < 0.5, "le bord de la peinture sépare bien ce qui est peint du reste")
+	ok(Carte.recouvre(peint, 10.9, 10.1, 20) and not Carte.recouvre(peint, 10.1, 10.6, 20) and not Carte.recouvre({}, 3.0, 3.0, 20), "et l'herbe s'arrête au même endroit")
 	ok(m().eau.surface(-43, 5) == Eau.SEC and m().eau.surface(300, -22) == Eau.SEC, "le hameau et la plaine sont au sec")
 	_debut()
 	await _sort_de([[58.0, -26.0], [58.0, -55.0]])

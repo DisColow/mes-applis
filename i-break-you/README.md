@@ -897,6 +897,8 @@ Une rivière y descend de sa source au grand lac, avec une mare, deux cabanes, e
 Dans le code : `scripts/cascade.gd` et `ombrages/rideau.gdshader`. Essais : `cascades`, `captures-cascades`.
 
 Dans le code : `cartes/zones/vallee.json` (la vallée, faite par `outils/vallee.py`, retouchable dans l'éditeur), `scripts/eau.gd` (lits, niveaux, surface, poissons, coffres), `scripts/nage.gd`, `ombrages/eau.gdshader`.
+Le bord du sable et des peintures ne suit pas cette grille : chaque point porte un poids (`Eau.sable`, `Carte.couvert`), et `ombrages/sol.gdshader`
+trace le bord là où il vaut un demi, au pixel près (`Formes.nappe3`). Sans cela, le bord ferait des marches de 2 m.
 La surface suit la grille du sol, donc un cratère au bord d'un lac se remplit. Essais : `eau`, `captures-eau`, `vue-eau`, `captures-editeur-eau`.
 
 ### Les livraisons fragiles

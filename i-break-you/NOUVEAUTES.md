@@ -6,6 +6,8 @@
 - **Le village vit** : linge et fanions au vent, poules qui détalent, fumée au bec de la théière, cerisiers en fleurs. Le gris reste à NORMA.
 - **Dans l'éditeur**, ces sept maisons se posent aussi où tu veux.
 
+**Des rives et des chemins lisses.** Le bord du sable, de l'eau et des chemins ne fait plus de marches d'escalier. Ce que tu peins dans l'éditeur a aussi un bord net et arrondi.
+
 **L'intro de l'histoire est réécrite, de la décharge à la route.** On prend enfin le temps de connaître Odile, et de savoir ce qu'elle cherche.
 
 - **À la décharge** : deux cent douze jours qu'elle parle toute seule à la montre arrêtée de pépé. Puis elle trouve une chaussure, avec quelqu'un au bout, et un grelot de chat dans sa main.

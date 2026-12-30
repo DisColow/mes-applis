@@ -5,8 +5,7 @@ extends Node3D
 ## La planche glisse dessus (voir planche.gd), Ibrek y nage et y plonge (voir nage.gd).
 
 const SEC := -9999.0  ## Pas d'eau ici.
-const SABLE := Color(0.98, 0.86, 0.6, 0.0)
-const VASE := Color(0.42, 0.62, 0.62, 0.0)
+const PLAGE := 2.2  ## Largeur du sable, depuis la rive. Ses teintes sont dans ombrages/sol.gdshader.
 const RAVIN := -2.7  ## Niveau de la rivière sous le pont de la plaine : son lit est creusé dans Sol.ravin().
 const TRESOR := 30  ## Pièces au fond d'un lac.
 const TRESOR_CASCADE := 60  ## Et derrière une cascade.
@@ -26,7 +25,7 @@ const ANCIENNES := [
 
 var monde: Monde
 var corps: Array[Dictionary] = []  ## Les étendues d'eau : {quoi, x, z, rot, prof, cle, …}
-var _grilles := {}  ## "sol" et "plaine" -> {x0, z0, pas, nx, nz, bloc, niv, flux}
+var _grilles := {}  ## "sol" et "plaine" -> {x0, z0, pas, nx, nz, bloc, niv, flux, sable}
 var _noeuds := {}  ## [grille, morceau] -> MeshInstance3D
 var _a_refaire: Array[Array] = []
 var _decor: Array[Node3D] = []
@@ -175,7 +174,7 @@ static func maquette(c: Dictionary) -> Node3D:
 
 ## Creuse les lits dans une grille de relief, et note le niveau de l'eau à chacun de ses points. Renvoie le relief creusé.
 func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: float, nx: int, nz: int, bloc: int) -> PackedFloat32Array:
-	var g := {"x0": x0, "z0": z0, "pas": pas, "nx": nx, "nz": nz, "bloc": bloc, "niv": PackedFloat32Array(), "flux": {}}
+	var g := {"x0": x0, "z0": z0, "pas": pas, "nx": nx, "nz": nz, "bloc": bloc, "niv": PackedFloat32Array(), "flux": {}, "sable": {}}
 	g.niv.resize(h.size())
 	g.niv.fill(SEC)
 	_grilles.erase(quoi)
@@ -204,6 +203,7 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 			var r := maxf(c.rx, c.rz) * 1.15 + berge
 			_autour(g, Vector2(c.x, c.z), r, func(k: int, p: Vector2) -> void:
 				var s := du_bord(c, p)
+				_ensable(g, k, s)
 				if s < berge and (not bord.has(k) or s < bord[k][0]):
 					bord[k] = [s, c.niveau, c.prof, minf(c.rx, c.rz) * 0.55, Vector2.ZERO])
 			continue
@@ -229,21 +229,23 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 			_autour(g, (a + b) * 0.5, demi + berge + PAS, func(k: int, p: Vector2) -> void:
 				var q := Geometry2D.get_closest_point_to_segment(p, a, b)
 				var s := p.distance_to(q) - demi
+				_ensable(g, k, s)
 				if s < berge and (not bord.has(k) or s < bord[k][0] and (bord[k][0] > 0.0 or bord[k][4] != Vector2.ZERO)):
 					bord[k] = [s, lerpf(niv[i], niv[i + 1], a.distance_to(q) / maxf(a.distance_to(b), 0.1)), c.prof, minf(4.5, demi * 0.75), vers * (1.0 + 7.0 * pente)]
 				elif bord.has(k) and s < -demi * 0.3 and bord[k][4] == Vector2.ZERO:  # L'embouchure : pas de marche dans le lit.
 					bord[k][2] = maxf(bord[k][2], c.prof))
+	var pente := 0.7 / pas  # Au bord, le sol suit la distance à la rive : l'eau s'arrête sur une courbe, pas sur les cases.
 	for k: int in bord:
 		var p := Vector2(x0 + (k % nx) * pas, z0 - (k / nx) * pas)
 		if monde.fige_ici(p.x, p.y):
 			continue
 		var b: Array = bord[k]
 		if b[0] < 0.0:
-			h[k] = b[1] - 0.3 - (b[2] - 0.3) * smoothstep(0.0, b[3], -b[0])
+			h[k] = b[1] - minf(0.3, -b[0] * pente) - (b[2] - 0.3) * smoothstep(0.0, b[3], -b[0])
 		else:
-			h[k] = lerpf(b[1] + 0.55, h[k], smoothstep(pas * 0.4, berge, b[0]))
+			h[k] = lerpf(b[1] + minf(0.55, b[0] * pente), h[k], smoothstep(pas * 0.4, berge, b[0]))
 			if b[0] < pas * 1.6:  # Jamais de flaque derrière la rive.
-				h[k] = maxf(h[k], b[1] + 0.3)
+				h[k] = maxf(h[k], b[1] + minf(0.3, b[0] * pente))
 		if b[0] < pas * 1.5:
 			g.niv[k] = b[1]
 			if b[4] != Vector2.ZERO:
@@ -255,9 +257,17 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 		_autour(g, Vector2(58, Plaine.PASSAGE), 40.0, func(k: int, p: Vector2) -> void:
 			if absf(p.x - 58.0) < 8.0 and absf(p.y - Plaine.PASSAGE) < 30.0:
 				g.niv[k] = RAVIN
+				_ensable(g, k, (h[k] - RAVIN - 0.7) * 2.0 + PLAGE)
 				g.flux[k] = Vector2(0, 1))
 	_grilles[quoi] = g
 	return h
+
+
+## Le poids du sable, d'après la distance à la rive : un demi pile au bord de la plage. `sable` ne garde que les points proches.
+static func _ensable(g: Dictionary, k: int, s: float) -> void:
+	var w := clampf(0.5 + (PLAGE - s) / (6.0 * float(g.pas)), 0.0, 1.0)
+	if w > g.sable.get(k, 0.0):
+		g.sable[k] = w
 
 
 ## Le sol sous une cascade : jamais plus haut que le plancher de sa grotte, jamais sous l'eau.
@@ -345,8 +355,14 @@ func mouille(x: float, z: float, marge := 1.5) -> bool:
 
 ## Sur le sable de la rive ?
 func plage(x: float, z: float) -> bool:
-	var y := _pres(Vector2(x, z))
-	return y != SEC and monde.hauteur(x, z) < y + 0.7
+	var g: Dictionary = _grilles.get("plaine" if x > Plaine.X0 else "sol", {})
+	if g.is_empty() or g.sable.is_empty():
+		return false
+	var i := clampf((x - g.x0) / g.pas, 0.0, g.nx - 1.001)
+	var j := clampf((g.z0 - z) / g.pas, 0.0, g.nz - 1.001)
+	var k: int = int(j) * int(g.nx) + int(i)
+	var u := i - floorf(i)
+	return lerpf(lerpf(g.sable.get(k, 0.0), g.sable.get(k + 1, 0.0), u), lerpf(g.sable.get(k + g.nx, 0.0), g.sable.get(k + g.nx + 1, 0.0), u), j - floorf(j)) > 0.47
 
 
 ## Combien d'eau au-dessus du fond.
@@ -370,13 +386,12 @@ func dessus(x: float, z: float) -> float:
 	return maxf(monde.hauteur(x, z), surface(x, z))
 
 
-## La couleur du sol sous l'eau et au ras de la rive : du sable, puis de la vase. `c` si on est au sec.
-func teinte(quoi: String, k: int, y: float, c: Color) -> Color:
+## Le sable en un point de grille : son poids (un demi au bord de la plage), et combien d'eau il a au-dessus de lui.
+func sable(quoi: String, k: int, y: float) -> Vector2:
 	var g: Dictionary = _grilles.get(quoi, {})
-	if g.is_empty() or g.niv[k] == SEC:
-		return c
-	var d: float = g.niv[k] - y
-	return c if d < -0.7 else SABLE.lerp(VASE, smoothstep(0.8, 4.0, d))
+	if g.is_empty() or not g.sable.has(k):
+		return Vector2.ZERO
+	return Vector2(g.sable[k], maxf(0.0, g.niv[k] - y) if g.niv[k] != SEC else 0.0)
 
 
 # --- La surface --------------------------------------------------------------------

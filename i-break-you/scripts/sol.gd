@@ -88,8 +88,8 @@ func refait(replats: Array[Array]) -> void:
 func salit(k: int) -> void:
 	var i := k % NX
 	var j := k / NX
-	for di in range(maxi(0, i - 2) / DALLE, mini(COLONNES - 1, (i + 1) / DALLE) + 1):
-		for dj in range(maxi(0, j - 2) / DALLE, mini(RANGEES - 1, (j + 1) / DALLE) + 1):
+	for di in range(maxi(0, i - 3) / DALLE, mini(COLONNES - 1, (i + 2) / DALLE) + 1):
+		for dj in range(maxi(0, j - 3) / DALLE, mini(RANGEES - 1, (j + 2) / DALLE) + 1):
 			var d := dj * COLONNES + di
 			if not d in _a_refaire:
 				_a_refaire.append(d)
@@ -110,6 +110,11 @@ static func point(x: float, z: float) -> int:
 ## Ce qui a été peint à cet endroit, ou -1.
 func peinture(x: float, z: float) -> int:
 	return _peint.get(point(x, z), -1)
+
+
+## Ici, une peinture cache-t-elle l'herbe ? Au même endroit que le bord qu'on voit.
+func couvert(x: float, z: float) -> bool:
+	return Carte.recouvre(_peint, clampf((x - X0) / PAS, 0, NX - 1.001), clampf((Z0 - z) / PAS, 0, NZ - 1.001), NX)
 
 
 ## La rue monte et descend en pente douce ; les côtés font de petites collines. Tout finit à zéro au bord,
@@ -360,6 +365,7 @@ func _maille(d: int) -> Array:
 	var i0 := (d % COLONNES) * DALLE
 	var j0 := (d / COLONNES) * DALLE
 	var entieres := {}
+	var vus := {}  ## Ce qui est peint, point par point.
 	for j in range(j0, j0 + DALLE):
 		for i in range(i0, i0 + DALLE):
 			var k := j * NX + i
@@ -381,18 +387,29 @@ func _maille(d: int) -> Array:
 				var haut := _herbe(x, z - PAS + 0.01)
 				var teintes: Array[Color] = [bas, haut, haut, bas]
 				var peints := 0
+				var nu := true  # Que de l'herbe : rien à recouvrir.
+				var sable: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+				var peint: Array[Color] = [Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]
 				if not _peint.is_empty():
 					for q in 4:
-						var n: int = _peint.get([k, k + NX, k + NX + 1, k + 1][q], -1)
-						if n >= 0:
-							teintes[q] = Carte.PEINTURES[n].c
-							peints += 1
+						var n: int = [k, k + NX, k + NX + 1, k + 1][q]
+						peints += int(_peint.has(n))
+						teintes[q] = Carte.herbe_peinte(_peint, n, teintes[q])
+						if not vus.has(n):
+							vus[n] = Carte.couvert(_peint, n, NX)
+						peint[q] = vus[n]
+						nu = nu and peint[q].a == 0.0
 				if eau:
 					for q in 4:
 						var n: int = [k, k + NX, k + NX + 1, k + 1][q]
-						teintes[q] = eau.teinte("sol", n, _hauteurs[n], teintes[q])
-				f.lisse3([a, e, c], [ns[0], ns[1], ns[2]], [teintes[0], teintes[1], teintes[2]])
-				f.lisse3([a, c, b], [ns[0], ns[2], ns[3]], [teintes[0], teintes[2], teintes[3]])
+						sable[q] = eau.sable("sol", n, _hauteurs[n])
+						nu = nu and sable[q].x == 0.0
+				if nu:
+					f.lisse3([a, e, c], [ns[0], ns[1], ns[2]], [teintes[0], teintes[1], teintes[2]])
+					f.lisse3([a, c, b], [ns[0], ns[2], ns[3]], [teintes[0], teintes[2], teintes[3]])
+				else:
+					f.nappe3([a, e, c], [ns[0], ns[1], ns[2]], [teintes[0], teintes[1], teintes[2]], [sable[0], sable[1], sable[2]], [peint[0], peint[1], peint[2]])
+					f.nappe3([a, c, b], [ns[0], ns[2], ns[3]], [teintes[0], teintes[2], teintes[3]], [sable[0], sable[2], sable[3]], [peint[0], peint[2], peint[3]])
 				if peints < 4:  # Peint partout : la route qui passait là est recouverte.
 					entieres[Vector2i(i, j)] = [a, b, c, e, ns]
 				continue
