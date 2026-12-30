@@ -234,7 +234,7 @@ func relie(c: Chose, vers: String) -> void:
 	regle(c, "vers", vers)
 	if Carte.livree(vers) and not racine.zones.has(vers):
 		racine.zones[vers] = Carte.neuve(vers)
-	if vers == "monde" or not racine.zones.has(vers):
+	if vers in ["monde", Mondes.CHUTT] or not racine.zones.has(vers):
 		return
 	var la: Carte = racine.zones[vers]
 	if la.ajoute.any(func(a: Dictionary) -> bool: return a.genre == "portail" and a.vers == zone):

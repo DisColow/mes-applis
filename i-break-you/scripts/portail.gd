@@ -10,6 +10,11 @@ const ENCRE := Color(0.17, 0.14, 0.24)
 var monde: Monde
 var vers := ""
 var nom := ""
+var verrou := Callable()  ## Rend ce qu'il reste à faire avant de passer, ou un texte vide quand c'est ouvert.
+var _barre := MeshInstance3D.new()  ## Les planches clouées en travers tant que le verrou tient.
+var _barree := false
+var _regarde := 0.0
+var _prevenu := false
 var _arme := false  ## Il faut venir de dehors : une partie reprise sous l'arche n'emporte pas aussitôt.
 var _dit := 0.0
 var _t := 0.0
@@ -79,7 +84,36 @@ func _init(ou := "") -> void:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_anneaux.append(n)
 		add_child(n)
+	_barre.mesh = Formes.new().boite(Vector3(5.4, 0.62, 0.24), Vector3(0, 1.5, 0.12), Color(0.86, 0.6, 0.34), Vector3(0, 0, 0.3)).boite(Vector3(5.4, 0.62, 0.24), Vector3(0, 2.5, -0.12), Color(0.72, 0.48, 0.28), Vector3(0, 0, -0.34)) \
+		.boite(Vector3(1.5, 1.2, 0.4), Vector3(0, 2.0, 0), Color(1.0, 0.8, 0.22)).boite(Vector3(0.26, 0.5, 0.44), Vector3(0, 1.95, 0), ENCRE).maillage()
+	_barre.material_override = Formes.materiau()
+	_barre.visible = false
+	add_child(_barre)
 	_anime()
+
+
+## Le verrou vient de changer d'avis : les planches se posent, ou s'envolent.
+func _suit_verrou(dt: float) -> void:
+	_regarde -= dt
+	if _regarde > 0.0 or not verrou.is_valid():
+		return
+	_regarde = 0.3
+	var ferme: bool = verrou.call() != ""
+	if ferme == _barree:
+		return
+	_barree = ferme
+	if ferme:
+		_barre.visible = true
+		return
+	var pres := to_local(monde.heros.global_position).length() < 90.0
+	if not pres:
+		_barre.visible = false
+		return
+	Jeu.son("niveau", -4.0, 1.2)
+	monde.destruction.poussiere(to_global(Vector3(0, 2.2, 0)), 2.4, Color(1.0, 0.9, 0.6))
+	var tw := _barre.create_tween()
+	tw.tween_property(_barre, "scale", Vector3.ONE * 0.01, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_callback(_barre.hide)
 
 
 func _anime() -> void:
@@ -92,6 +126,7 @@ func _process(dt: float) -> void:
 	if monde == null:
 		return
 	_dit -= dt
+	_suit_verrou(dt)
 	var h := monde.heros
 	var p := to_local(h.global_position)
 	if p.length() < 90.0:
@@ -99,9 +134,16 @@ func _process(dt: float) -> void:
 		_anime()
 		var oeil := to_local(monde.camera.global_position)  # Entre la caméra et le héros, le rideau s'ouvre : on arrive en le voyant.
 		var ouvert := signf(oeil.z) != signf(p.z) and absf(p.z) > 0.9 and p.length() < 14.0 and oeil.length() < 16.0
-		_voile.visible = not ouvert
+		_voile.visible = not ouvert and not _barree
 		for n in _anneaux:
-			n.visible = not ouvert
+			n.visible = not ouvert and not _barree
+	if p.length() > 30.0:
+		_prevenu = false
+	elif p.length() < 13.0 and not _prevenu and monde.en_jeu and not h.fige:
+		_prevenu = true
+		var conseil: int = Mondes.A_PART.get(vers, {}).get("niveau", 0)
+		if monde.niveau < conseil:
+			monde.message.emit("%s : niveau %d conseillé. Tu es au %d." % [nom, conseil, monde.niveau])
 	var dessous := absf(p.x) < LARGE and absf(p.z) < 0.9 and p.y > -1.5 and p.y < HAUT
 	if not dessous:
 		_arme = true
@@ -112,6 +154,12 @@ func _process(dt: float) -> void:
 		if _dit <= 0.0:
 			_dit = 5.0
 			monde.message.emit("Finis d'abord ta mission." if monde.mission else "Ce portail est fermé pour travaux.")
+		return
+	var reste: String = verrou.call() if verrou.is_valid() else ""
+	if reste != "":
+		if _dit <= 0.0:
+			_dit = 5.0
+			monde.message.emit(reste)
 		return
 	_arme = false
 	Jeu.son("pret", 0.0, 0.7)

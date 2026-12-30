@@ -23,6 +23,7 @@ const BOIS_R := 64.0
 const QUENOTTES := Vector2(215, -262)
 ## x, z, cap en degrés (0 = nord, 90 = ouest), hauteur.
 const TREMPLINS := [[205, -95, 0, 2.8], [250, -150, -90, 3.4], [180, -170, 40, 2.8], [285, -215, 90, 3.6], [240, -40, 60, 3.0], [160, -240, -80, 3.0]]
+const COUCHE_TUYAUX := 1024  ## À part : la planche s'y cogne, mais n'y voit pas un sol où monter, et passe quand elle glisse dessus.
 const PAR_POINT := 5  ## Boulons dorés pour un point d'amélioration.
 
 var monde: Monde
@@ -575,6 +576,8 @@ func _tremplins() -> void:
 
 func _rails() -> void:
 	var f := Formes.new()
+	var corps := _corps()
+	corps.collision_layer = COUCHE_TUYAUX
 	for d: Array in [
 		[[Vector2(178, -62), Vector2(225, -72), Vector2(275, -60), Vector2(310, -48)], 1.5],
 		[[Vector2(160, -140), Vector2(200, -132), Vector2(228, -170), Vector2(262, -186)], 1.5],
@@ -592,12 +595,27 @@ func _rails() -> void:
 			var v := l[k + 1] - l[k]
 			var b := Basis.looking_at(v, Vector3.UP) * Basis(Vector3.RIGHT, PI / 2)
 			f.ajoute(_tuyau(v.length() + 0.1), Transform3D(b, (l[k] + l[k + 1]) * 0.5 - Vector3.UP * 0.18), Color(0.92, 0.3, 0.26) if k % 2 else Color(0.95, 0.92, 0.86))
+			var tube := CapsuleShape3D.new()  # Des bouts ronds : pas d'arête entre deux morceaux.
+			tube.radius = 0.2
+			tube.height = v.length() + 0.4
+			_solide(corps, tube, Transform3D(b.orthonormalized(), (l[k] + l[k + 1]) * 0.5 - Vector3.UP * 0.18))
 			if k % 2 == 0:
 				var sol := hauteur(l[k].x, l[k].z) - 0.5
 				f.cylindre(0.09, 0.09, l[k].y - sol, Vector3(l[k].x, (l[k].y + sol) * 0.5 - 0.2, l[k].z), Color(0.35, 0.37, 0.45), Vector3.ZERO, 5)
+				var pied := CylinderShape3D.new()
+				pied.radius = 0.12
+				pied.height = l[k].y - sol
+				_solide(corps, pied, Transform3D(Basis.IDENTITY, Vector3(l[k].x, (l[k].y + sol) * 0.5 - 0.2, l[k].z)))
 		for k in 3:
 			boulons.append(l[l.size() * (k + 1) / 4] + Vector3.UP * 1.0)
 	_pose(f.maillage(), true)
+
+
+func _solide(corps: StaticBody3D, forme: Shape3D, ou: Transform3D) -> void:
+	var c := CollisionShape3D.new()
+	c.shape = forme
+	c.transform = ou
+	corps.add_child(c)
 
 
 func _dessus(x: float, z: float) -> float:
