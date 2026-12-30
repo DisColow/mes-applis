@@ -1,3 +1,5 @@
+**Odile explique les bornes de remontage.** Une dernière leçon à l'entraînement : tu en allumes une, et Odile dit où tu reviens quand ton ressort est à plat, ce qui est gardé et quand ça se sauvegarde. Si tu as passé l'entraînement, un petit mot l'explique à la première borne.
+
 **L'arrivée au premier village change.** Plus de film dès l'entrée : tu te promènes dans un village déjà occupé, et la flèche te mène à **Josette, la mairesse**. C'est elle qui raconte.
 
 - **Son récit est un flashback** : les vaches, le village vu du ciel, la place animée, Chouquette qui dort sur le comptoir. Puis l'armée, dans un grand champ de blé fait exprès pour le film.

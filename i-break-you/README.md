@@ -187,7 +187,7 @@ Essais : `village` et `captures-village`.
 décharge : Odile y parle toute seule à la montre arrêtée de pépé depuis deux cent douze jours, quand elle trouve Ibrek, un grelot de chat dans la main.
 Elle le ramène à l'atelier sur une porte et passe trois jours à le réparer. À son réveil, il a oublié d'où il vient.
 
-Vient l'**entraînement**, dans la cour : marcher, regarder, sauter, casser, coup chargé, faucher, attaque piquée, roulade, sprint. Une carte dit quoi
+Vient l'**entraînement**, dans la cour : marcher, regarder, sauter, casser, coup chargé, faucher, attaque piquée, roulade, sprint, borne de remontage. Une carte dit quoi
 faire et un doigt montre le bouton. La leçon suivante arrive quand le geste est réussi, et **Passer** va droit à la suite.
 
 Odile explique alors ce qu'elle cherche : **pépé**, son grand-père horloger, enlevé par NORMA. La route mène au hameau de mamie Josette, où se joue la
@@ -211,6 +211,8 @@ La partie se garde dans sa propre case, « Histoire ».
 | ![Marcher](docs/histoire-marcher.png) | ![Faucher](docs/histoire-faucher.png) |
 | **Esquiver les coussins** | **La quête d'Odile** |
 | ![Roulade](docs/histoire-roulade.png) | ![Pépé](docs/histoire-pepe.png) |
+| **La borne de remontage** | **Et à quoi elle sert** |
+| ![Borne](docs/histoire-borne.png) | ![Règle](docs/histoire-borne-regle.png) |
 | **La route du hameau** | **La planche, après le premier village** |
 | ![Route](docs/histoire-route.png) | ![Planche](docs/histoire-planche.png) |
 
