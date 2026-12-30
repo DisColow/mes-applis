@@ -11,6 +11,7 @@ signal visiter(niveau: int)  ## La ville grise.
 signal mission
 signal histoire  ## Le mode histoire, depuis le début (voir debut.gd).
 signal hameau  ## La suite de l'histoire : la première mission.
+signal voyage(vers: String)  ## Le héros est passé sous un portail.
 signal chutt  ## Le village qui chuchote.
 signal recommencer
 signal reprendre(partie: Dictionary)  ## Une partie sauvegardée (voir sauvegarde.gd).
@@ -142,6 +143,7 @@ func branche(m: Monde) -> void:
 	m.objectif_change.connect(quetes.objectif_change)
 	m.message.connect(_sur_message)
 	m.gagne.connect(_sur_victoire)
+	m.voyage.connect(voyage.emit)
 	m.machine_reveillee.connect(_sur_machine)
 	m.machine.piece_perdue.connect(_sur_piece)
 	m.machine_vaincue.connect(_sur_machine_vaincue)
@@ -237,6 +239,37 @@ func _rideau(action: Callable) -> void:
 	tw.tween_callback(func() -> void: _voile.mouse_filter = Control.MOUSE_FILTER_IGNORE)
 
 
+## Le chargement entre deux zones. Le monde change une fois l'écran entièrement couvert.
+func passe_portail(titre: String, action: Callable) -> void:
+	_voile.mouse_filter = Control.MOUSE_FILTER_STOP
+	var taille := get_viewport().get_visible_rect().size
+	_voile.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_voile.size = taille
+	_voile.position.x = -taille.x
+	var l := Label.new()
+	l.text = titre
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", load("res://polices/Bangers.ttf"))
+	l.add_theme_font_size_override("font_size", 84)
+	l.add_theme_color_override("font_color", JAUNE)
+	l.add_theme_color_override("font_outline_color", Color(0.11, 0.09, 0.2))
+	l.add_theme_constant_override("outline_size", 22)
+	l.size = taille
+	l.pivot_offset = taille / 2
+	_voile.add_child(l)
+	var tw := create_tween().set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(_voile, "position:x", 0.0, 0.28).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "scale", Vector2.ONE, 0.3).from(Vector2.ONE * 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.1)
+	tw.tween_callback(action)
+	tw.tween_interval(0.35)
+	tw.tween_property(_voile, "position:x", taille.x, 0.34).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		l.queue_free()
+		_voile.mouse_filter = Control.MOUSE_FILTER_IGNORE)
+
+
 # --- Menu ----------------------------------------------------------------------
 
 func _construit_menu() -> void:
@@ -276,13 +309,8 @@ func _construit_menu() -> void:
 			c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 
-func montre_menu() -> void:
-	_hud.visible = false
-	_menu.visible = true
-	var l := Sauvegarde.parties()
-	_suite.visible = not l.is_empty()
-	if not l.is_empty():
-		_suite.text = "CONTINUER : %s" % _nom_partie(l[0])
+## Au lancement, tout est caché derrière le voile : il s'efface.
+func leve_voile() -> void:
 	_voile.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_voile.position = Vector2.ZERO
 	_voile.color.a = 1.0
@@ -291,6 +319,21 @@ func montre_menu() -> void:
 	tw.tween_callback(func() -> void:
 		_voile.position.x = -9999
 		_voile.color.a = 1.0)
+
+
+## Vrai si on voit le jeu.
+func degagee() -> bool:
+	return not _voile.get_global_rect().intersects(get_viewport().get_visible_rect())
+
+
+func montre_menu() -> void:
+	_hud.visible = false
+	_menu.visible = true
+	var l := Sauvegarde.parties()
+	_suite.visible = not l.is_empty()
+	if not l.is_empty():
+		_suite.text = "CONTINUER : %s" % _nom_partie(l[0])
+	leve_voile()
 	await get_tree().process_frame
 	var k := 0
 	for c: Control in _menu.get_node("Colonne").get_children():

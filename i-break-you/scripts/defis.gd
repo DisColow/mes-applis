@@ -13,6 +13,7 @@ enum M { RIEN, BRONZE, ARGENT, OR }
 enum Note { CASSE, EUROS, VOISINS, PRECIS }
 
 const PARTIE := -10
+const ZONE := "defi/"  ## Le nom de sa carte dans l'éditeur : "defi/un-coup" (voir Mondes).
 const NOMS := ["", "BRONZE", "ARGENT", "OR"]
 const TEINTES := [Color(0.8, 0.77, 0.72), Color(0.86, 0.56, 0.34), Color(0.8, 0.84, 0.92), Color(1.0, 0.8, 0.2)]
 const PIECES := [0, 40, 60, 100]  ## Ce que rapporte chaque médaille, une fois par partie. L'or ajoute un point de muscle.
@@ -45,6 +46,11 @@ static func rang(partie: int) -> int:
 	return PARTIE - partie
 
 
+static func zone(id: String) -> String:
+	return ZONE + id
+
+
+## Sa carte telle que le jeu la livre. Les retouches de l'éditeur sont dans Carte.zones, comme celles des autres zones.
 static func chemin(id: String) -> String:
 	return "%s/%s.json" % [dossier, id]
 

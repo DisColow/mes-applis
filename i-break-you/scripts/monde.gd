@@ -5,6 +5,7 @@ extends Node3D
 
 signal niveau_monte(niveau: int, nouvelle_arme: bool)
 signal objectif_change(texte: String)
+signal voyage(vers: String)  ## Il vient de passer sous un portail.
 signal message(texte: String)
 signal gagne
 signal machine_reveillee
@@ -43,6 +44,9 @@ var siestes := 0
 var _dormait := false
 var reprises := Reprises.new()
 var sauvegarde := Sauvegarde.new()
+var zone := "monde"  ## Quelle carte du jeu c'est (voir Mondes).
+var ailleurs := {}  ## Les autres zones visitées pendant cette partie, telles qu'on les a laissées : id -> sauvegarde.
+var portails: Array[Portail] = []
 var partie := 0  ## Le code du mode, celui d'Interface.demarre.
 var histoire := false  ## Vrai dans le mode histoire, du début (debut.gd) à la suite, dans ce monde-ci.
 var _modele := {}  ## Le monde tel qu'il vient d'être construit : c'est par leur rang qu'une sauvegarde nomme les choses.
@@ -503,7 +507,27 @@ func pose_ajout(a: Dictionary) -> Node3D:
 			ajoute_ennemi(Vector3(a.x, 0.1, a.z), int(a.quoi))
 			n = ennemis[-1]
 			n.rotation.y = a.rot
+		"portail":
+			n = pose_portail(a)
 	return n
+
+
+func pose_portail(a: Dictionary) -> Portail:
+	var p := Portail.new(a.vers)
+	p.monde = self
+	p.transform = Transform3D(Basis(Vector3.UP, a.rot), Vector3(a.x, hauteur(a.x, a.z), a.z))
+	add_child(p)
+	portails.append(p)
+	return p
+
+
+## Les règles de l'éditeur pour cette carte-ci : pourquoi on ne pose rien là, et où le sol ne se retouche pas.
+func refus_ici(x: float, z: float, demi := 0.0) -> String:
+	return Carte.refus(x, z, demi)
+
+
+func fige_ici(x: float, z: float) -> bool:
+	return Carte.fige(x, z)
 
 
 func _pose_ajouts(genres: Array) -> void:
@@ -712,7 +736,7 @@ func _construit() -> void:
 			[8, -165, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
 			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
 		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
-	_pose_ajouts(["objet", "ennemi"])
+	_pose_ajouts(["objet", "ennemi", "portail"])
 	_fixe = true
 	guichet = Guichet.new()
 	guichet.monde = self
@@ -1406,6 +1430,10 @@ func sauve() -> Dictionary:
 		"structures": PackedFloat32Array(_modele.structures.map(func(s: Variant) -> float: return s.pv if is_instance_valid(s) and not s.tombe else 0.0)),
 		"ennemis": PackedByteArray(_modele.ennemis.map(func(e: Variant) -> int: return int(is_instance_valid(e) and not e.vole and e in ennemis))),
 		"heros": heros.sauve(), "bombes": bombes.sauve(), "butin": butin.sauve(), "casse": casse.totaux, "sol": sol.sauve(), "voisinage": voisinage.sauve(), "reprises": reprises.sauve()}
+	if zone != "monde":
+		d.zone = zone
+	if not ailleurs.is_empty():
+		d.ailleurs = ailleurs
 	if mission:
 		d.mission = mission.sauve()
 	if passages.is_inside_tree():
@@ -1455,7 +1483,57 @@ func revient_du_defi(d: Dictionary) -> void:
 	sauvegarde.herite(d)
 
 
+## On arrive par un portail, au milieu d'une partie. `d` : celle qu'on vient de quitter, dans la zone `de`.
+func debarque(d: Dictionary, de: String) -> void:
+	var laissee: Dictionary = d.get("ailleurs", {}).get(zone, {})
+	if laissee.is_empty():
+		_charge_joueur(d)
+	else:  # La zone telle qu'on l'avait laissée, avec le héros tel qu'il est maintenant.
+		var e := laissee.duplicate()
+		for k: String in JOUEUR:
+			e[k] = d[k]
+		charge(e)
+	ailleurs = d.get("ailleurs", {}).duplicate()
+	ailleurs.erase(zone)
+	var garde := d.duplicate()
+	garde.erase("ailleurs")
+	ailleurs[de] = garde
+	var vers := Vector3.FORWARD
+	heros.position = Vector3(0, hauteur(0, 6) + 0.2, 6)
+	for p in portails:
+		if p.vers == de:
+			heros.position = p.sortie()
+			vers = p.global_basis.z
+			break
+	heros.fige = false
+	heros.tourne_vers(vers)
+	en_jeu = true
+	camera.debut()
+	camera.lacet = atan2(-vers.x, -vers.z)
+	if laissee.is_empty():
+		reprises.depart(heros.position)
+	_maj_objectif()
+	defi_annonce.emit(Mondes.nom(zone).to_upper(), "")
+	sauvegarde.demande()
+
+
+const JOUEUR := ["partie", "rencontre", "histoire", "niveau", "xp", "pieces", "temps", "siestes", "magasin", "heros"]
+
+
+func _charge_joueur(d: Dictionary) -> void:
+	partie = d.partie
+	histoire = d.get("histoire", false)
+	niveau = d.niveau
+	xp = d.xp
+	pieces = d.pieces
+	temps = d.temps
+	siestes = d.siestes
+	_magasin_dit = d.magasin
+	heros.charge_partie(d.heros)
+
+
 func charge(d: Dictionary) -> void:
+	ailleurs = d.get("ailleurs", {})
 	partie = d.partie
 	rencontre = d.rencontre
 	histoire = d.get("histoire", false)

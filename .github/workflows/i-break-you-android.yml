@@ -113,6 +113,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- attractions
       - name: L'éditeur de monde, sa carte et son envoi au téléphone
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- editeur
+      - name: Les zones, leurs portails et le sélecteur de carte
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- mondes
       - name: L'histoire se joue toujours sur la carte dessinée par Po
         run: |
           [ -f cartes/monde.json ] || { echo "Pas encore de carte livrée."; exit 0; }

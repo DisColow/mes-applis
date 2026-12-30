@@ -22,6 +22,7 @@ var etape := E.VISITE
 var t := 0.0  ## Depuis le début de l'étape.
 var reste := 0.0  ## Secondes de jeu qu'il reste, quand le temps est compté.
 var faits := 0  ## Coups, bombes, jets ou chutes déjà dépensés.
+var d_un_coup := false  ## Construit d'une traite, sans écran de chargement : pour l'éditeur.
 var pret := false  ## Tout est construit.
 var _calme := 0.0
 var _norma: Array[Batiment] = []
@@ -33,6 +34,7 @@ var _bombes_vues := 0
 func _init(quel: Variant = 0) -> void:
 	rang = quel if quel is int else Defis.LISTE.find_custom(func(d: Dictionary) -> bool: return d.id == quel)
 	fiche = Defis.LISTE[rang]
+	zone = Defis.zone(fiche.id)
 	sol.free()
 	sol = SolDefi.new()
 	sol.herbe = fiche.herbe
@@ -54,9 +56,7 @@ func _montagnes() -> void:
 
 
 func _terrain() -> void:
-	plan = Carte.imposee if Carte.edition and Carte.imposee else Carte.ouvre(Defis.chemin(fiche.id))
-	if plan == null:
-		plan = Carte.new()
+	plan = Carte.pour(zone)
 	sol.prend(plan)
 	_cretes(false)
 	sol.monde = self
@@ -77,9 +77,10 @@ func _construit() -> void:
 	voisinage.monde = self
 	butin.ferme = true
 	reprises.visible = false
-	if Carte.edition:
+	if d_un_coup:
 		for e in _chantier():
 			e.call()
+		pret = true
 
 
 ## Tout ce qu'il y a à construire, en petits morceaux.
@@ -215,7 +216,7 @@ func refus_ici(x: float, z: float, demi := 0.0) -> String:
 
 ## Pour l'éditeur : là où le relief ne se retouche pas.
 func fige_ici(x: float, z: float) -> bool:
-	return x < Sol.X0 + 9.0 or x > -Sol.X0 - 9.0 or z > Sol.Z0 - 10.0 or z < Sol.Z0 - (Sol.NZ - 1) * Sol.PAS + 10.0
+	return Carte.au_bord(x, z)
 
 
 func places_reprises() -> Array:
