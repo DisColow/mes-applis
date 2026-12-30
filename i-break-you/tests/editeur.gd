@@ -92,12 +92,12 @@ func trait_(o: Editeur.Outil, ou: Vector2, secondes := 0.5) -> void:
 
 ## Toutes sortes de retouches, dans les deux parties de la carte.
 func retouche() -> void:
-	prends(chose("batiment", "", Vector2(13, -13)))
+	prends(chose("batiment", "", Vector2(24, -11)))
 	essai.verifie(tire(Vector2(27, -6)), "une maison se déplace")
 	prends(chose("batiment", "", Vector2(14, -80)))
 	ed.tourne()
 	essai.verifie(ed.choix[0].noeud.taille.x == 6 and ed.choix[0].noeud.taille.z == 5, "un bâtiment tourne d'un quart de tour")
-	prends(chose("batiment", "", Vector2(-13, -31)))
+	prends(chose("batiment", "", Vector2(-22, -22)))
 	essai.verifie(tire(Vector2(260, -70)), "une maison déménage dans la Grande Plaine")
 	prends(chose("batiment", "", Vector2(16, -167)))
 	ed.supprime()
@@ -230,7 +230,7 @@ func telephone() -> void:
 	var p: Node = essai.principal
 	var ui: Interface = p.interface
 	var c := Carte.new()
-	c.bouge[Carte.cle("batiment", -13, -13)] = [-20.0, 0.0, 0.0, 5.0, 5.0]
+	c.bouge[Carte.cle("batiment", -17, -9.5)] = [-20.0, 0.0, 0.0, 5.0, 5.0]
 	c.date = 1767000000.0
 	Carte.oublie_recue()
 	Carte.permise = true
@@ -278,8 +278,8 @@ func joue() -> void:
 	prends(chose("batiment", "", Vector2(0, -136)))
 	ed.supprime()
 	v.call(ed.carte.vide(), "l'antenne du village ne s'enlève pas")
-	prends(chose("batiment", "", Vector2(13, -13)))
-	v.call(not tire(Vector2(-13, -31)) and not tire(Vector2(90, -500)) and not tire(Vector2(55, -40)) and ed.carte.vide(), "pas de bâtiment sur un autre, hors de la carte ou sur un barrage")
+	prends(chose("batiment", "", Vector2(24, -11)))
+	v.call(not tire(Vector2(-22, -22)) and not tire(Vector2(90, -500)) and not tire(Vector2(55, -40)) and ed.carte.vide(), "pas de bâtiment sur un autre, hors de la carte ou sur un barrage")
 	trait_(Editeur.Outil.RELIEF, Vector2(189, -29))
 	v.call(ed.carte.vide(), "le sol d'un camp ne se creuse pas")
 	# Une caisse explosive suit son bâtiment.

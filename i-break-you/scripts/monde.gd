@@ -18,7 +18,7 @@ signal mission_commence(m: Mission)
 
 const BORD_X := 58.0
 ## Où se tiennent les mamies du village, avec la couleur de leur robe et de leur gilet.
-const PLACES_HABITANTS := [[5.5, -8.0, [Color("8a4fb5"), Color("19a3a3")]], [-6.0, -36.0, [Color("d9512c"), Color("f2b632")]], [6.5, -52.0, [Color("2f7fc4"), Color("e0669a")]]]
+const PLACES_HABITANTS := [[5.5, -8.0, [Color("8a4fb5"), Color("19a3a3")]], [-6.5, -44.0, [Color("d9512c"), Color("f2b632")]], [6.5, -52.0, [Color("2f7fc4"), Color("e0669a")]]]
 const DEBUT_Z := 14.0
 const FOND_Z := -312.0
 const VERS_VALLEE := Vector2(-43, 5)  ## Le portail du hameau vers la Vallée des cascades.
@@ -75,6 +75,7 @@ var prises := Prises.new()
 var montagne := Montagne.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
+var village: Village  ## Seulement sur la grande carte.
 var boite := Rect2(Carton.COIN, Carton.FIN - Carton.COIN)  ## Les parois de ce carton-là.
 var carton := false  ## Cette mapmonde-ci est dans un carton (voir carton.gd). Jamais Morneville, Chutt ni le début de l'histoire.
 var eau := Eau.new()
@@ -264,7 +265,8 @@ func _terrain() -> void:
 	plaine.eau = eau
 	plaine.prend(plan)
 	_cretes()
-	sol.route(-3.5, 3.5, 20.0, -66.0, 0.04, Color(0.95, 0.79, 0.52))
+	sol.village = true
+	Village.trace(sol)
 	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.5, 0.52, 0.62))
 	sol.route(-65.0, -3.5, Montagne.PASSAGE + 2.4, Montagne.PASSAGE - 2.4, 0.045, Color(0.95, 0.79, 0.52))
 	for z: float in [-104.0, -178.0, -201.0, -224.0]:
@@ -272,7 +274,8 @@ func _terrain() -> void:
 	for k in range(1, Passages.LIEUX.size()):  # La rue continue jusqu'aux passages fermés.
 		var p: Vector2 = Passages.LIEUX[k].bord
 		sol.route(-64.0, -53.0, p.y + 3.0, p.y - 3.0, 0.05, Color(0.53, 0.55, 0.65))
-	sol.route(3.5, 65.0, Plaine.PASSAGE + 3.6, Plaine.PASSAGE - 3.6, 0.05, Plaine.GOUDRON)
+	sol.route(3.5, 45.0, Plaine.PASSAGE + 3.0, Plaine.PASSAGE - 3.0, 0.05, Village.SABLE)
+	sol.route(45.0, 65.0, Plaine.PASSAGE + 3.6, Plaine.PASSAGE - 3.6, 0.05, Plaine.GOUDRON)
 	sol.route(-24.0, 24.0, -262.0, -308.0, 0.05, Color(0.72, 0.7, 0.84))
 	for k in 34:
 		sol.route(-0.2, 0.2, -68.0 - k * 6.0, -71.0 - k * 6.0, 0.07, Color(1, 0.95, 0.7))
@@ -376,7 +379,13 @@ func borne_vol(avant: Vector3, p: Vector3) -> Vector3:
 ## Hauteur du sol sous un point. Au mont Bobo, il y a plusieurs étages les uns au-dessus des autres.
 func sol_sous(p: Vector3) -> float:
 	if p.x > Montagne.X1:
-		return hauteur(p.x, p.z)
+		var y := hauteur(p.x, p.z)
+		for s in structures:
+			if s is Pont:
+				var d: float = s.dessus(p.x, p.z)
+				if d > y and p.y > d - 0.7:
+					y = d
+		return y
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2, Vector3(p.x, -1, p.z), 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	return 0.0 if r.is_empty() else r.position.y
@@ -486,9 +495,14 @@ func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) ->
 			o.encaisse(999.0, dir * 8.0 + Vector3.UP * 6.0, self)
 
 
-func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, coul: Color, toit: Color, pignon: bool, ant := 0, nom_ := "") -> Batiment:
+func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, coul: Color, toit: Color, pignon: bool, ant := 0, nom_ := "", modele := "") -> Batiment:
 	var cle := _cle("batiment", x, z)
 	var place := [x, z, 0.0]
+	var fiche := {"l": l, "p": p, "h": h, "mat": mat, "mur": coul, "toit": toit, "pignon": pignon, "ant": ant, "nom": nom_}
+	if modele:  # Une maison en objet de la cave.
+		var e := Metiers.emprise(modele, 0)
+		l = e.x
+		p = e.y
 	if cle != "" and plan.bouge.has(cle):
 		place = plan.bouge[cle]
 		if Carte.quart(place[2]) % 2:
@@ -501,7 +515,15 @@ func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, co
 	var rang := sol._replats.size()
 	b.position = _replat(place[0], place[1], Vector2i(l, p))
 	add_child(b)
-	b.genere(l, p, h, mat, coul, toit, pignon, _rng)
+	if modele:
+		_hasard_de(5, 5, 2)
+		b.nom = Metiers.FICHES[modele].nom
+		var hasard := RandomNumberGenerator.new()
+		hasard.seed = hash(modele)
+		Callable(Cave, modele).call(b, hasard)
+		b.tourne(Carte.quart(place[2]))
+	else:
+		b.genere(l, p, h, mat, coul, toit, pignon, _rng)
 	if ant > 0:
 		b.antenne(ant, Color(0.88, 0.2, 0.2))
 		_antennes.append(b)
@@ -510,8 +532,15 @@ func _batiment(x: float, z: float, l: int, p: int, h: int, mat: Batiment.Mat, co
 	if cle != "":
 		if plan.enleve.has(cle) and nom_ == "" and not Carte.edition:
 			b.efface()
-		_note({"cle": cle, "genre": "batiment", "quoi": "", "noeud": b, "base": [x, z, 0.0], "rang": rang, "fiche": {"l": l, "p": p, "h": h, "mat": mat, "mur": coul, "toit": toit, "pignon": pignon, "ant": ant, "nom": nom_}})
+		_note({"cle": cle, "genre": "batiment", "quoi": "", "noeud": b, "base": [x, z, 0.0], "rang": rang, "fiche": fiche.merged({"l": l, "p": p}, true)})
 	return b
+
+
+## Fait autant de tirages au sort qu'une maison ordinaire : le reste du décor garde sa place, et les retouches de Po aussi.
+func _hasard_de(l: int, p: int, h: int) -> void:
+	var b := Batiment.new()
+	b.genere(l, p, h, Batiment.Mat.BOIS, Color.WHITE, Color.WHITE, true, _rng)
+	b.free()
 
 
 ## La clé d'une chose du monde d'origine, ou rien si l'éditeur ne s'en occupe pas.
@@ -709,13 +738,14 @@ func _construit() -> void:
 	_fixe = false
 	# Hameau en bois.
 	for k in 6:
-		var s := -1.0 if k % 2 == 0 else 1.0
-		_batiment(s * (13.0 + (k % 3) * 2.0), -13.0 - (k / 2) * 18.0, 5, 5, 2, Batiment.Mat.BOIS, murs[k % 3], toits[k % 3], true)
+		var m: Array = Village.MAISONS[k]
+		_batiment(m[1], m[2], 5, 5, 2, Batiment.Mat.BOIS, murs[k % 3], toits[k % 3], true, 0, "", m[0])
 	for k in 14:
 		_objet("caisse", _rng.randf_range(-7, 7) + (3.0 if k % 2 else -3.0), -3.0 - k * 3.6, _rng.randf() * TAU)
 	for k in 10:
 		var s := -1.0 if k % 2 == 0 else 1.0
-		_objet("cloture", s * 6.4, -6.0 - (k / 2) * 9.0, PI / 2)
+		if k < 6 or k > 7:  # Pas en travers du ravin.
+			_objet("cloture", s * 6.4, -6.0 - (k / 2) * 9.0, PI / 2)
 	# Village en brique.
 	var briques := [Color(0.95, 0.47, 0.38), Color(1.0, 0.68, 0.4), Color(1.0, 0.86, 0.6)]
 	for k in 8:
@@ -741,8 +771,13 @@ func _construit() -> void:
 		var z := 8.0 - k * 3.3
 		var x := s * _rng.randf_range(42 if z < -66 else 22, 55)
 		var rot := _rng.randf() * TAU
-		if absf(z - Plaine.PASSAGE) > 7.0 and not Passages.devant(x, z) and not Barrages.reserve(x, z):  # Rien sur la route de la plaine, ni sur le chemin du mont Bobo.
-			_objet("sapin" if k % 3 else "arbre", x, z, rot)
+		if absf(z - Plaine.PASSAGE) > 7.0 and not Passages.devant(x, z) and not Barrages.reserve(x, z) and not Village.pris(x, z):  # Rien sur la route de la plaine, ni sur le chemin du mont Bobo.
+			if z > Village.NORD:  # Des vergers en fleurs, autour du hameau.
+				_objet("arbre", x, z, rot, "", Village.FLEURS[k % 3])
+			else:
+				_objet("sapin" if k % 3 else "arbre", x, z, rot)
+	for k in Village.VERGER.size():
+		_objet("arbre", Village.VERGER[k][0], Village.VERGER[k][1], k * 2.4, "", Village.FLEURS[k % 3])
 	for k in 16:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		if not Barrages.reserve(s * 5.2, -72.0 - k * 12.0):
@@ -776,6 +811,9 @@ func _construit() -> void:
 	_pose_metiers()
 	_pose_ajouts(["batiment", "metier"])
 	_fixe = true
+	village = Village.new()
+	village.monde = self
+	village.ponts()
 	_recouche()
 	camps.monde = self
 	add_child(camps)
@@ -786,6 +824,7 @@ func _construit() -> void:
 		h.monde = self
 		add_child(h)
 	montagne.meuble()
+	add_child(village)
 	machine = Machine.new()
 	machine.monde = self
 	machine.position = Machine.CHEZ_LUI + Vector3.UP * hauteur(Machine.CHEZ_LUI.x, Machine.CHEZ_LUI.z)
@@ -866,7 +905,7 @@ func _structure(s: Structure, pos: Vector3, cap := 0.0) -> Structure:
 func _pose_baraques() -> void:
 	var tirage := _rng.state  # Le reste du décor garde sa place.
 	var rouge := Color(0.88, 0.2, 0.2)
-	for p: Vector2 in [Vector2(13, -3.2), Vector2(12.5, -22), Vector2(-12, -57), Vector2(12, -57)]:
+	for p: Vector2 in Village.BARAQUES:
 		_batiment(p.x, p.y, 4, 4, 2, Batiment.Mat.BOIS, Color(0.6, 0.63, 0.78), rouge, false, 0, "la baraque de NORMA")
 	for x: float in [-14.0, 14.0]:
 		_batiment(x, -99, 5, 5, 3, Batiment.Mat.BRIQUE, Color(0.55, 0.58, 0.76), rouge, false, 0, "l'agence de NORMA")
@@ -924,11 +963,11 @@ func _pose_explosifs() -> void:
 	for p: Vector2 in [Vector2(-4, -106), Vector2(4.5, -133), Vector2(4, -183), Vector2(-4.5, -208),
 			Vector2(-3.6, -279.4), Vector2(0, -279.4), Vector2(3.6, -279.4)]:
 		_objet("explosif", p.x, p.y, 0.2)
-	_objet("danger", 6.8, -27.6, -0.4).ecris("CAISSES ROUGES\nNe pas taper. Vraiment.")
+	_objet("danger", 6.2, -20.5, -0.4).ecris("CAISSES ROUGES\nNe pas taper. Vraiment.")
 
 
 func _peuple_plaine() -> void:
-	_objet("direction", 7.4, Plaine.PASSAGE + 4.5, -0.2).ecris("Planches interdites", "La Grande Plaine")
+	_objet("direction", 10.5, Plaine.PASSAGE - 5.2, -0.2).ecris("Planches interdites", "La Grande Plaine")
 	var r := plaine.route_boucle
 	for k in 9:
 		var i := (k * r.size() / 9 + 22) % r.size()
@@ -959,7 +998,7 @@ func _peuple_plaine() -> void:
 func _chat(b: Batiment) -> void:
 	var n := Chaton.cree(chats_total % 3 as Chaton.Robe)
 	n.scale = Vector3.ONE * 1.5
-	n.position = b.position + Vector3(0, b.taille.y * b.cote, 0)
+	n.position = b.position + Vector3(0, b.get_meta("haut", b.taille.y * b.cote), 0)
 	add_child(n)
 	_chats.append({"noeud": n, "batiment": b, "tombe": false, "sauve": false})
 	chats_total += 1
@@ -1571,7 +1610,7 @@ func debarque(d: Dictionary, de: String) -> void:
 	sauvegarde.demande()
 
 
-const RELIEF := 62  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
+const RELIEF := 72  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
 const JOUEUR := ["partie", "rencontre", "histoire", "niveau", "xp", "pieces", "temps", "siestes", "magasin", "heros"]
 
 

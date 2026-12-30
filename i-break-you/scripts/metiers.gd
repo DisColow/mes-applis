@@ -32,6 +32,14 @@ const FICHES := {
 	"pilotis": {"nom": "la cabane sur pilotis", "maison": true, "emprise": Vector2i(7, 8), "camp": Casse.Camp.VILLAGE, "parties": [["pilotis", 0, 0]]},
 	"champignon": {"nom": "la maison champignon", "maison": true, "emprise": Vector2i(9, 9), "camp": Casse.Camp.VILLAGE, "parties": [["champignon", 0, 0]]},
 	"rangee": {"nom": "les maisons de ville", "maison": true, "emprise": Vector2i(9, 6), "camp": Casse.Camp.VILLAGE, "parties": [["rangee", 0, 0]]},
+	# Les maisons du hameau, en objets de la cave : `cave` dit que leur construction est dans cave.gd.
+	"theiere": {"nom": "la théière", "maison": true, "cave": true, "emprise": Vector2i(7, 7), "camp": Casse.Camp.VILLAGE, "parties": [["theiere", 0, 0]]},
+	"allumettes": {"nom": "la boîte d'allumettes", "maison": true, "cave": true, "emprise": Vector2i(5, 5), "camp": Casse.Camp.VILLAGE, "parties": [["allumettes", 0, 0]]},
+	"oeufs": {"nom": "la boîte à œufs", "maison": true, "cave": true, "emprise": Vector2i(7, 5), "camp": Casse.Camp.VILLAGE, "parties": [["oeufs", 0, 0]]},
+	"lait": {"nom": "la brique de lait", "maison": true, "cave": true, "emprise": Vector2i(5, 5), "camp": Casse.Camp.VILLAGE, "parties": [["lait", 0, 0]]},
+	"livre": {"nom": "la maison au livre", "maison": true, "cave": true, "emprise": Vector2i(5, 5), "camp": Casse.Camp.VILLAGE, "parties": [["livre", 0, 0]]},
+	"chaussure": {"nom": "la godasse", "maison": true, "cave": true, "emprise": Vector2i(7, 3), "camp": Casse.Camp.VILLAGE, "parties": [["chaussure", 0, 0]]},
+	"moulin_boite": {"nom": "le grand moulin", "maison": true, "cave": true, "emprise": Vector2i(7, 7), "camp": Casse.Camp.VILLAGE, "parties": [["moulin_boite", 0, 0]]},
 	# Les attractions : leur construction est dans amusements.gd, et `surprise` dit ce qui arrive quand on les casse (voir Surprise).
 	"chateau_eau": {"nom": "le château d'eau", "surprise": true, "emprise": Vector2i(7, 7), "camp": Casse.Camp.NORMA, "parties": [["chateau_eau", 0, 0]]},
 	"dominos": {"nom": "les dominos géants", "surprise": true, "emprise": Vector2i(5, 18), "camp": Casse.Camp.NORMA,
@@ -48,8 +56,8 @@ const FICHES := {
 }
 
 ## Où ils sont sur la carte : [métier, x, z, quarts de tour]. 0 = façade vers +z, 1 = vers +x.
-const PLACES := [["eglise", -37.0, -19.0, 0], ["station", 37.0, -55.0, 0], ["caserne", 34.5, -113.0, 0], ["garage", -33.0, -62.0, 0],
-	["commissariat", 35.0, -139.0, 3], ["hopital", -36.0, -239.0, 0], ["centrale", 37.0, -238.0, 0]]
+const PLACES := [["eglise", -37.0, -19.0, 0], ["station", 37.0, -55.0, 0], ["caserne", 34.5, -113.0, 0], ["garage", 42.0, -14.0, 0],
+	["commissariat", 35.0, -139.0, 3], ["hopital", -36.0, -239.0, 0], ["centrale", 37.0, -238.0, 0], ["moulin_boite", -27.0, -57.0, 0]]
 
 const ENCRE := Color(0.16, 0.13, 0.24)
 const BLANC := Color(0.98, 0.97, 0.94)
@@ -72,7 +80,7 @@ static func construit(quoi: String, quart: int, monde: Node, rng: RandomNumberGe
 		b.metier = quoi
 		b.camp = fiche.camp
 		if fiche.has("maison"):
-			Callable(Maisons, p[0]).call(b, rng)
+			Callable(Cave if fiche.has("cave") else Maisons, p[0]).call(b, rng)
 		elif fiche.has("surprise"):
 			Callable(Amusements, p[0]).callv([b, rng] + p.slice(3))
 		elif fiche.has("perchee"):

@@ -24,6 +24,7 @@ var _dalles: Array[MeshInstance3D] = []
 var _formes: Array[CollisionShape3D] = []
 var _a_refaire: Array[int] = []
 var _touche := false
+var village := false  ## Le hameau en terrasses est sur ce sol-là (voir village.gd).
 var _routes: Array[Dictionary] = []
 var _larges: Array[Rect2] = []
 
@@ -45,7 +46,9 @@ func _init() -> void:
 	bruit.frequency = 0.017
 	for j in NZ:
 		for i in NX:
-			_base[j * NX + i] = _relief(X0 + i * PAS, Z0 - j * PAS, bruit)
+			var x := X0 + i * PAS
+			var z := Z0 - j * PAS
+			_base[j * NX + i] = Village.hauteur(x, z, _relief(x, z, bruit))
 	_brut = _base.duplicate()
 	_hauteurs = _base.duplicate()
 
@@ -133,13 +136,14 @@ static func ravin(x: float, z: float) -> float:
 ## Un replat pour poser un bâtiment, à fondre dans la pente. Renvoie sa hauteur.
 func aplanit(centre: Vector2, demi: Vector2) -> float:
 	var niveau := hauteur(centre.x, centre.y)
-	var bord := 9.0
+	var serre := village and centre.y > Village.NORD  # En terrasses : un replat trop large mangerait les talus.
+	var bord := 4.8 if serre else 9.0
 	for j in range(maxi(0, floori((Z0 - centre.y - demi.y - bord) / PAS)), mini(NZ - 1, ceili((Z0 - centre.y + demi.y + bord) / PAS)) + 1):
 		for i in range(maxi(0, floori((centre.x - demi.x - bord - X0) / PAS)), mini(NX - 1, ceili((centre.x + demi.x + bord - X0) / PAS)) + 1):
 			var p := Vector2(X0 + i * PAS, Z0 - j * PAS)
 			var d := ((p - centre).abs() - demi).max(Vector2.ZERO).length()
 			var k := j * NX + i
-			_base[k] = lerpf(niveau, _base[k], smoothstep(2.4, bord, d))
+			_base[k] = lerpf(niveau, _base[k], smoothstep(2.3 if serre else 2.4, bord, d))
 			_hauteurs[k] = _base[k]
 	_replats.append([centre, demi, niveau])
 	return niveau
@@ -149,6 +153,45 @@ func route(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> vo
 	_routes.append({"r": Rect2(x0, z1, x1 - x0, z0 - z1), "y": y, "c": c})
 	if x1 - x0 > 1.0:  # Pas les pointillés : ils sont déjà sur la route.
 		_larges.append(_routes[-1].r.grow(0.3))
+
+
+## Un morceau de chemin de n'importe quelle forme sans creux : ses coins, dans l'ordre.
+func pave(coins: PackedVector2Array, y: float, c: Color) -> void:
+	var milieu := Vector2.ZERO
+	var cadre := Rect2(coins[0], Vector2.ZERO)
+	for p in coins:
+		milieu += p / coins.size()
+		cadre = cadre.expand(p)
+	var plans: Array[Plane] = []
+	for k in coins.size():
+		var a := coins[k]
+		var t := (coins[(k + 1) % coins.size()] - a).normalized()
+		var n := Vector2(t.y, -t.x)
+		if n.dot(milieu - a) > 0.0:
+			n = -n
+		plans.append(Plane(Vector3(n.x, 0, n.y), n.dot(a)))
+	_routes.append({"r": cadre, "y": y, "c": c, "plans": plans})
+
+
+## Une rue qui tourne, le long de ces points.
+func ruelle(points: PackedVector2Array, demi: float, y: float, c: Color) -> void:
+	for k in points.size():
+		if k > 0:
+			var cote := (points[k] - points[k - 1]).orthogonal().normalized() * demi
+			pave([points[k - 1] + cote, points[k] + cote, points[k] - cote, points[k - 1] - cote], y, c)
+		if k > 0 and k < points.size() - 1:
+			rond(points[k], demi, y, c)
+
+
+func rond(centre: Vector2, rayon: float, y: float, c: Color, cotes := 14) -> void:
+	pave(range(cotes).map(func(k: int) -> Vector2: return centre + Vector2.from_angle((k + 0.5) * TAU / cotes) * rayon), y, c)
+
+
+static func _dans(plans: Array[Plane], p: Vector2, marge := 0.0) -> bool:
+	for q in plans:
+		if q.distance_to(Vector3(p.x, 0, p.y)) > marge:
+			return false
+	return true
 
 
 func _ready() -> void:
@@ -231,7 +274,9 @@ func _lit(h: PackedFloat32Array, x: float, z: float) -> float:
 
 
 ## Couleur du sol : une par quartier, fondues l'une dans l'autre.
-func _herbe(_x: float, z: float) -> Color:
+func _herbe(x: float, z: float) -> Color:
+	if village and z > Village.NORD and absf(x) < Monde.BORD_X:
+		return Village.couleur(self, x, z)
 	if z < Monde.VILLE_Z:
 		return Color(0.78, 0.77, 0.84, 0.0)  # Transparent = pas de l'herbe (voir ombrages/sol.gdshader).
 	return Color(0.48, 0.8, 0.35).lerp(Color(0.66, 0.83, 0.36), smoothstep(-50.0, -85.0, z))
@@ -241,6 +286,9 @@ func sur_route(x: float, z: float) -> bool:
 	for r in _larges:
 		if r.has_point(Vector2(x, z)):
 			return true
+	for r in _routes:
+		if r.has("plans") and _dans(r.plans, Vector2(x, z), 0.3):
+			return true
 	return false
 
 
@@ -249,7 +297,10 @@ func _surface(x: float, z: float) -> Color:
 	var i := Vector2(X0 + (floorf((x - X0) / PAS) + 0.5) * PAS, Z0 - (floorf((Z0 - z) / PAS) + 0.5) * PAS)
 	var c := _herbe(x, z)
 	for r in _routes:
-		if r.r.size.x > 1.0 and r.r.has_point(i):
+		if r.has("plans"):
+			if _dans(r.plans, i):
+				c = r.c
+		elif r.r.size.x > 1.0 and r.r.has_point(i):
 			c = r.c
 	return c
 
@@ -354,7 +405,7 @@ func _maille(d: int) -> Array:
 	for r in _routes:
 		var q: Rect2 = r.r.intersection(cadre)
 		if q.size.x > 0.01 and q.size.y > 0.01:
-			_drape(f, q, r.y, Color(r.c, 0.0), entieres)
+			_drape(f, q, r.y, Color(r.c, 0.0), entieres, r.get("plans", _bords(r.r)))
 	var m := f.maillage(false)
 	m.surface_set_material(0, Formes.materiau_sol())
 	var s := ConcavePolygonShape3D.new()
@@ -364,7 +415,7 @@ func _maille(d: int) -> Array:
 
 
 ## Pose un rectangle de route sur le relief : chaque triangle du sol est découpé à ses bords.
-func _drape(f: Formes, q: Rect2, y: float, coul: Color, entieres: Dictionary) -> void:
+func _drape(f: Formes, q: Rect2, y: float, coul: Color, entieres: Dictionary, plans: Array[Plane]) -> void:
 	var leve := Vector3.UP * y
 	for j in range(floori((Z0 - q.end.y) / PAS + 0.001), ceili((Z0 - q.position.y) / PAS - 0.001)):
 		for i in range(floori((q.position.x - X0) / PAS + 0.001), ceili((q.end.x - X0) / PAS - 0.001)):
@@ -373,13 +424,17 @@ func _drape(f: Formes, q: Rect2, y: float, coul: Color, entieres: Dictionary) ->
 			var v: Array = entieres[Vector2i(i, j)]
 			var n: Vector3 = v[4][0]
 			for t: Array in [[v[0], v[3], v[2]], [v[0], v[2], v[1]]]:
-				var p := _coupe(PackedVector3Array(t), q)
+				var p := _coupe(PackedVector3Array(t), plans)
 				for k in range(2, p.size()):
 					f.lisse3([p[0] + leve, p[k - 1] + leve, p[k] + leve], [n, n, n], [coul, coul, coul])
 
 
-static func _coupe(p: PackedVector3Array, q: Rect2) -> PackedVector3Array:
-	for plan: Plane in [Plane(Vector3(1, 0, 0), q.end.x), Plane(Vector3(-1, 0, 0), -q.position.x), Plane(Vector3(0, 0, 1), q.end.y), Plane(Vector3(0, 0, -1), -q.position.y)]:
+static func _bords(q: Rect2) -> Array[Plane]:
+	return [Plane(Vector3(1, 0, 0), q.end.x), Plane(Vector3(-1, 0, 0), -q.position.x), Plane(Vector3(0, 0, 1), q.end.y), Plane(Vector3(0, 0, -1), -q.position.y)]
+
+
+static func _coupe(p: PackedVector3Array, plans: Array[Plane]) -> PackedVector3Array:
+	for plan in plans:
 		var r := PackedVector3Array()
 		for k in p.size():
 			var a := p[k]

@@ -90,6 +90,7 @@ extends Node
 ##   captures-ville  refait ses images ;
 ##   carton    vérifie les parois du carton, à pied, en planche et en vol, et le retour aux montagnes ; captures-carton refait ses images ;
 ##             « sans-carton » après un mode : le rejoue dans le monde aux montagnes ;
+##   village   vérifie le hameau en terrasses : étages, ponts, montées, ravin (voir tests/village.gd) ; captures-village refait ses images ;
 ##   editeur   retouche la mapmonde dans l'éditeur, puis la compare au vrai jeu ; captures-editeur refait ses images ;
 ##   chutt     vérifie Chutt : bruit, oreiller, cloche, couleurs mangées, portrait qu'on rate ;
 ##   chutt-partie  un robot joue tout le village en silence, puis en vacarme ; captures-chutt refait ses images ;
@@ -125,6 +126,7 @@ func _ready() -> void:
 	match mode:
 		"carton": await carton()
 		"captures-carton": await captures_carton()
+		"village", "captures-village", "vue-village": await _village()
 		"editeur": await _editeur().joue()
 		"decoupes": await _editeur().decoupes()
 		"captures-decoupes": await _editeur().captures_decoupes()
@@ -279,6 +281,13 @@ func _editeur() -> Node:
 
 func _eau() -> void:
 	var e: Node = load("res://tests/eau.gd").new()
+	e.essai = self
+	add_child(e)
+	await e.joue()
+
+
+func _village() -> void:
+	var e: Node = load("res://tests/village.gd").new()
 	e.essai = self
 	add_child(e)
 	await e.joue()
@@ -1627,8 +1636,11 @@ func zones() -> void:
 					var t: Ennemi = m.ennemis[-1]
 					t.set_physics_process(false)
 					poses.append(t)
+			for t in m.structures.duplicate():  # Un pont qui tombe écrase aussi : ce n'est pas le coup.
+				m.structures.erase(t)
+				t.queue_free()
 			for o: Objet in m.objets.duplicate():
-				if absf(o.position.x) < 18.0:
+				if absf(o.position.x) < 26.0:
 					m.objets.erase(o)
 					o.queue_free()
 			var p := h._portee(niv, charge)
@@ -2388,12 +2400,12 @@ func acrobaties() -> void:
 	# Vol plané, du haut de 12 m.
 	var loin: Array[float] = []
 	for niv: int in [6, 9, 32]:
-		await _pose_heros(au_sol(0, 5), Vector3.FORWARD, niv)
-		h.position.y = 12.0
+		await _pose_heros(au_sol(3.8, -68), Vector3.FORWARD, niv)  # Au bout du hameau : plus au sud, la place est trop haute.
+		h.position.y = 12.5
 		h.saut_tenu = true
 		await images(2)
 		var n := await _au_sol()
-		loin.append(5.0 - h.position.z)
+		loin.append(-68.0 - h.position.z)
 		h.saut_tenu = false
 		print("  niveau %d : %.0f m en %.1f s" % [niv, loin[-1], n / 60.0])
 	verifie(loin[0] < 3.0, "avant de l'apprendre, il tombe comme une pierre")
@@ -2427,7 +2439,7 @@ func acrobaties() -> void:
 	var force: Array[float] = []
 	for y: float in [2.5, 9.0, 25.0]:
 		await _pose_heros(au_sol(0, -40), Vector3.FORWARD, 20)
-		h.position.y = y
+		h.position.y += y
 		await images(1)
 		await coup()
 		force.append(h.plongeon())
@@ -2560,7 +2572,7 @@ func chantier() -> void:
 	var m := monde()
 	var h := m.heros
 	_calme()
-	verifie(m.structures.size() == 2 + 7 and m.bombes.places.size() == 10, "un échafaudage, une grue, dix bombes avec celles du mont Bobo")
+	verifie(m.structures.size() == 4 + 7 and m.bombes.places.size() == 10, "un échafaudage, une grue, dix bombes avec celles du mont Bobo")
 	await images(30)
 	verifie(m.bombes.places.all(func(l: Dictionary) -> bool: return l.noeud != null) and m.bombes._vol.is_empty(), "les bombes tiennent en place")
 	# L'échafaudage : un saut simple par étage, dès le niveau 1.
@@ -2648,7 +2660,7 @@ func chantier() -> void:
 	verifie(not is_instance_valid(g) and apres < avant - 20, "la grue tombe et casse %d blocs" % (avant - apres))
 	immeuble.fauche(immeuble.position + Vector3(0, 0.8, 5.5), Vector3.FORWARD, 9.0, 1.25, 999.0, 999, 1, Vector3.ZERO)
 	await images(300)
-	verifie(m.structures.size() == 7, "l'échafaudage tombe avec son immeuble")
+	verifie(m.structures.size() == 2 + 7, "l'échafaudage tombe avec son immeuble")
 	# Le bouton : tenir pour viser, relâcher pour lancer.
 	principal.interface._lance(1)
 	await images(120)
@@ -3590,7 +3602,7 @@ func voisins() -> void:
 	m.camera.menu = false
 	m.en_jeu = true
 	var habites := m.batiments.filter(func(b: Batiment) -> bool: return b.camp == Casse.Camp.VILLAGE and b.principal == null).size()
-	verifie(habites == 19 and v._drapeaux.size() == habites, "un drapeau sur chaque maison habitée, et sur l'église, la caserne, le garage, la station et l'hôpital")
+	verifie(habites == 20 and v._drapeaux.size() == habites, "un drapeau sur chaque maison habitée, et sur l'église, la caserne, le garage, la station et l'hôpital")
 	for x in m.magasins:
 		for b in m.batiments:
 			if b.nom.contains("baraque") and b.position.distance_to(x.position) < 8.0:
@@ -4611,7 +4623,7 @@ func _essai_verrou() -> void:
 	await doigt(ecran._pos_piece("queue"))
 	verifie(not m.visee.active, "pas de verrou tant que la machine dort")
 	h.position = au_sol(0, -50)
-	x.position = Vector3(0, 0, -60)
+	x.position = au_sol(0, -60)
 	x.reveille()
 	x._sonne(60.0)
 	await images(5)
@@ -7436,7 +7448,7 @@ func quetes() -> void:
 	verifie(m.pieces == avant + 40, "payée une seule fois")
 	# Chatons.
 	var minous := qs.trouve("chatons")
-	m.heros.position = au_sol(-6, -33)
+	m.heros.position = au_sol(-6.5, -41.5)
 	await images(20)
 	qs.accepte(qs.proche())
 	verifie(minous.etat == Quete.Etat.EN_COURS and minous.but() is Vector3, "Simone envoie vers un chaton")
