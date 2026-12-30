@@ -96,7 +96,7 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 
 - **Choisir** : cliquer pour prendre, tirer pour déplacer, R pour tourner, Ctrl+D pour copier, Suppr pour enlever. Tirer dans le vide prend plusieurs choses.
 - **Bâtiments, Objets, Ennemis** : choisir une vignette, puis cliquer sur la carte. Un cadre rouge dit que la place est prise.
-- **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
+- **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé ; « Cascade », puis cliquer, et R pour la tourner. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
   règlent à droite, pour celle du jeu aussi. Le lit se creuse tout seul : le pinceau de relief n'y change rien.
 - **Relief, Peindre, Forêt** : des pinceaux. Ctrl + molette change leur taille.
 - **Essayer ici (F5)** : une vraie partie sur cette carte, là où l'on regarde. F5 encore pour revenir.
@@ -115,6 +115,18 @@ Une partie commencée sur une autre carte ne reprend que le héros et sa progres
 mise à jour suivante l'apporte à tout le monde. Avant de publier, rejouer l'histoire dessus : `godot --headless --path . --fixed-fps 60 -- mission monde-officiel`
 (aussi `parcours` et `livraisons`). Une carte reçue avant sur le téléphone laisse la place au monde officiel s'il est plus récent.
 
+**Les décors en carton** : « Objets », tiroir « Limites ». Montagne, collines, sapins, immeubles ou paroi nue : un clic en pose un, tirer la souris en aligne
+autant qu'il faut. Longueur (6 à 60 m), hauteur (3 à 40 m) et peinture se règlent dans la fiche. Rien ne les casse et rien ne les traverse. Dans le code :
+`scripts/decoupe.gd`, qui dessine aussi le décor autour des cartes. Dans l'éditeur, le côté du décor qui cacherait la carte s'efface. Essais : `decoupes`, `captures-decoupes`.
+
+| La grande carte dans son carton | Les décors à poser |
+|---|---|
+| ![Carton](docs/editeur-carton-loin.png) | ![Décors](docs/editeur-decoupes.png) |
+| **Régler une montagne** | **Une zone « désert »** |
+| ![Réglages](docs/editeur-decoupe-reglee.png) | ![Désert](docs/editeur-zone-desert.png) |
+| **Le même désert, en jeu** | **Une zone « ville », en jeu** |
+| ![Désert en jeu](docs/zone-desert-carton.png) | ![Ville en jeu](docs/zone-ville-carton.png) |
+
 **Les zones** : le bouton en haut à gauche choisit la carte à modifier. La grande carte (hameau, plaine, village, ville), Chutt, et jusqu'à vingt-quatre
 zones créées dans l'éditeur, de 116 mètres sur 326. On passe de l'une à l'autre par un portail (« Objets », tiroir « Passages »), derrière un court chargement :
 une seule zone est en mémoire à la fois. Le héros garde son niveau, ses pièces et son équipement, et chaque zone reste comme on l'a laissée, sauvegarde comprise.
@@ -131,7 +143,8 @@ Essais : `editeur`, `mondes` (créer une zone, la relier, y voyager, y reprendre
 ## Le monde dans un carton
 
 La mapmonde tient dans un carton ouvert, posé sur une table, dans un sous-sol. Le réglage **Dans un carton** ramène les montagnes et le ciel d'avant ;
-rien d'autre ne change de place. Morneville, Chutt et le début de l'histoire gardent leur ciel.
+rien d'autre ne change de place. Les zones créées dans l'éditeur ont chacune leur carton, avec un décor assorti à leur sol. Morneville, Chutt, les défis et le
+début de l'histoire gardent leur ciel.
 
 | Au départ | Au pied d'une paroi |
 |---|---|
@@ -796,6 +809,20 @@ Une rivière traverse la Grande Plaine, de sa source au grand lac. Le hameau a s
 - Le coffre d'un lac s'ouvre en plongeant jusqu'à lui : 30 pièces, une seule fois.
 - Les automates de NORMA contournent l'eau. S'ils y tombent, ils grillent.
 
+**Les cascades** : trois falaises dans la Grande Plaine, à la source de la rivière, au bord du grand lac et près des Quenottes. Derrière chaque rideau d'eau, une grotte.
+
+| La cascade du grand lac | Derrière le rideau |
+|---|---|
+| ![Cascade](docs/cascade-bassin.png) | ![Grotte](docs/cascade-grotte.png) |
+| **Le trésor** | **Dans l'éditeur** |
+| ![Trésor](docs/cascade-tresor.png) | ![Cascade dans l'éditeur](docs/editeur-cascade.png) |
+
+- On y entre à la nage, à travers la chute, ou à pied par la corniche qui longe la falaise. De l'intérieur, le rideau devient transparent.
+- Le coffre donne 60 pièces, plus un point de muscle pour les trois du jeu. Tant qu'il est plein, une lueur dorée se voit à travers l'eau.
+- Dans l'éditeur, une cascade posée dans un lac y tombe directement ; ailleurs, elle creuse son propre bassin, d'où une rivière peut partir.
+
+Dans le code : `scripts/cascade.gd` et `ombrages/rideau.gdshader`. Essais : `cascades`, `captures-cascades`, `places-cascades` (cherche où en poser une).
+
 Dans le code : `scripts/eau.gd` (`PLACES` : celles de la grande carte ; lits, niveaux, surface, poissons, coffres), `scripts/nage.gd`, `ombrages/eau.gdshader`.
 La surface suit la grille du sol, donc un cratère au bord d'un lac se remplit. Essais : `eau`, `captures-eau`, `vue-eau`, `captures-editeur-eau`.
 
@@ -1335,6 +1362,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
+| `cascade.gd` | une falaise, son rideau d'eau, sa grotte et son coffre |
 | `eau.gd`, `nage.gd` | les rivières et les lacs : lits, surface, poissons, coffres ; nager et plonger |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |

@@ -18,7 +18,7 @@ const AIDES := [
 	"Choisis un bâtiment, puis clique sur la carte. R pour le tourner, clic droit pour le lâcher.",
 	"Choisis un objet, puis clique sur la carte. R pour le tourner, clic droit pour le lâcher.",
 	"Choisis un ennemi, puis clique sur la carte.",
-	"Lac : clique pour le poser. Rivière : garde le bouton appuyé et dessine son chemin.",
+	"Lac et cascade : clique pour poser, R pour tourner. Rivière : garde le bouton appuyé et dessine son chemin.",
 	"Garde le bouton appuyé et passe sur le sol. Ctrl + molette : taille du pinceau.",
 	"Garde le bouton appuyé et passe sur le sol. Ctrl + molette : taille du pinceau.",
 	"Garde le bouton appuyé pour planter ou éclaircir. Ctrl + molette : taille du pinceau.",
@@ -322,8 +322,8 @@ func _fait_palette() -> void:
 			_grille(Carte.ENNEMIS.keys().map(func(k: String) -> Array: return ["ennemi", k, Carte.ENNEMIS[k]]))
 			_palette.add_child(ligne("Ils sont là en jeu libre. La première mission a ses propres ennemis au village.", 14))
 		Editeur.Outil.EAU:
-			_grille([["eau", "lac", "Lac"], ["eau", "riviere", "Rivière"]])
-			_palette.add_child(ligne("L'eau creuse son lit toute seule, et le sol s'y accorde. Une rivière qui touche un lac s'y jette.\n\nPour la reprendre, clique dessus : taille, profondeur et niveau se règlent à droite.\n\nChaque lac assez profond cache un coffre au fond.", 14))
+			_grille([["eau", "lac", "Lac"], ["eau", "riviere", "Rivière"], ["eau", "cascade", "Cascade"]])
+			_palette.add_child(ligne("L'eau creuse son lit toute seule, et le sol s'y accorde. Une rivière qui touche un lac s'y jette.\n\nPour la reprendre, clique dessus : taille, profondeur et niveau se règlent à droite.\n\nChaque lac assez profond cache un coffre au fond. Derrière une cascade, une grotte cache le sien.", 14))
 		Editeur.Outil.RELIEF:
 			_choix_uni([["Monter", 0], ["Baisser", 1], ["Lisser", 2], ["Aplanir", 3], ["Comme avant", 4]], editeur.pinceau, func(v: int) -> void: editeur.pinceau = v as Editeur.Pinceau)
 			_glissieres()
@@ -573,7 +573,8 @@ func _fiche_batiment(v: VBoxContainer, c: Editeur.Chose) -> void:
 func _fiche_eau(v: VBoxContainer, c: Editeur.Chose) -> void:
 	var e := editeur.eau_de(c)
 	var l := [["rx", "Longueur", 2.0], ["rz", "Largeur", 2.0]] if c.quoi == "lac" else [["l", "Largeur", 1.0]]
-	for x: Array in l + [["prof", "Profondeur", 1.0], ["monte", "Niveau", 1.0]]:
+	l.append(["h", "Hauteur", 1.0] if c.quoi == "cascade" else ["prof", "Profondeur", 1.0])
+	for x: Array in l + [["monte", "Niveau", 1.0]]:
 		var dis_ := func(n: float) -> String: return ("%s : %+.1f m" if x[0] == "monte" else "%s : %.1f m") % [x[1], n * x[2]]
 		var t := ligne(dis_.call(e[x[0]]), 15)
 		v.add_child(t)
@@ -1021,7 +1022,7 @@ static func modele_neuf(genre: String, quoi: String) -> Dictionary:
 	elif quoi in ["sapin", "arbre"]:
 		a.e = 1.0
 	elif genre == "eau":
-		a.merge({"rx": 14.0, "rz": 10.0, "prof": 3.5, "monte": 0.0} if quoi == "lac" else {"l": 12.0, "prof": 3.0, "monte": 0.0, "pts": [-16, -9, -6, -6, 0, 3, 8, 5, 18, 11]})
+		a.merge({"rx": 14.0, "rz": 10.0, "prof": 3.5, "monte": 0.0} if quoi == "lac" else {"l": 8.0, "h": 12.0, "monte": 0.0} if quoi == "cascade" else {"l": 12.0, "prof": 3.0, "monte": 0.0, "pts": [-16, -9, -6, -6, 0, 3, 8, 5, 18, 11]})
 	elif genre == "decoupe":
 		a.merge({"l": Decoupe.GENRES[quoi].l, "h": Decoupe.GENRES[quoi].h, "theme": "prairie"})
 	elif genre == "portail":
