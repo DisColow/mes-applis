@@ -1,3 +1,12 @@
+**NORMA te recherche.** Rase un de ses bâtiments ou démonte ses automates : des étoiles s'allument et des parachutistes tombent.
+
+- **Avoir la paix est facile** : sors de leur vue, derrière un mur ou en courant. Une barre se vide, et tout le monde oublie.
+- **Le CARTON** : dès qu'on te cherche, un bouton te cache dessous, et on t'oublie en trois secondes. Tu peux marcher avec, à petits pas.
+- **Une fois la paix revenue**, les renforts rouvrent leur parachute et remontent au ciel.
+- **Sans rien casser chez NORMA, plus aucun renfort ne vient.** Avant, il en tombait sans arrêt dans le village et la ville.
+- **Une seule étoile au début**, puis deux au niveau 8, trois au niveau 20 et quatre au niveau 35.
+- **Sous l'eau** et **dans un camp libéré**, tu es caché aussi. Dans les camps, seule la sirène appelle des renforts.
+
 **Des rivières et des lacs.** Une rivière traverse la Grande Plaine et se jette dans un grand lac. Il y a aussi une mare au hameau, et de l'eau sous le pont de la plaine.
 
 - **La planche lévite dessus** sans ralentir, avec une gerbe d'eau et un sillage. On peut en descendre au milieu du lac.

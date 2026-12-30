@@ -144,6 +144,9 @@ func branche(m: Monde) -> void:
 	m.message.connect(_sur_message)
 	m.gagne.connect(_sur_victoire)
 	m.voyage.connect(voyage.emit)
+	_recherche_vue = 0.0
+	_paix_vue = 0.0
+	m.recherche.paix_revenue.connect(func() -> void: _paix_vue = 2.2)
 	m.machine_reveillee.connect(_sur_machine)
 	m.machine.piece_perdue.connect(_sur_piece)
 	m.machine_vaincue.connect(_sur_machine_vaincue)
@@ -1917,6 +1920,11 @@ func _pos_planche() -> Vector2:
 	return Vector2(_hud.size.x - 78, 176)
 
 
+## CACHE-TOI : à droite du manche, quand NORMA le cherche.
+func _pos_carton() -> Vector2:
+	return Vector2(344, _hud.size.y - 74)
+
+
 func _pos_atelier() -> Vector2:
 	return Vector2(_hud.size.x - 78, 280)
 
@@ -2004,6 +2012,9 @@ func _input(e: InputEvent) -> void:
 				monde.heros.planche.veut_turbo = false
 		elif lecon.touche(p):
 			pass
+		elif _carton_vu > 0.6 and p.distance_to(_pos_carton()) < 56:
+			_presse_carton = 1.0
+			monde.heros.carton.bascule()
 		elif p.distance_to(_pos_pause()) < 48:
 			Jeu.son("clic")
 			pause()
@@ -2132,6 +2143,9 @@ func _input(e: InputEvent) -> void:
 			KEY_E:
 				if e.pressed:
 					monde.heros.monte_descend()
+			KEY_X:
+				if e.pressed:
+					monde.heros.carton.bascule()
 			KEY_C:
 				if e.pressed:
 					fiche()
@@ -2307,6 +2321,12 @@ var _humeur_bat := 0.0
 var _magasin_vu := 0.0
 var _pieces_bat := 0.0
 var _endurance_vue := 0.0
+var _recherche_vue := 0.0
+var _etoiles_bat := [0.0, 0.0, 0.0, 0.0]
+var _etoiles_vues := 0
+var _paix_vue := 0.0  ## Le mot « La paix ! ».
+var _carton_vu := 0.0
+var _presse_carton := 0.0
 
 
 func _boite_ronde(coul: Color, rayon: float) -> StyleBoxFlat:
@@ -2458,6 +2478,7 @@ func _dessine_fiche() -> void:
 	_disque(Vector2(92, 84), 13, ROUGE if pts > 0 else CREME)  # Toucher le médaillon ouvre la fiche.
 	_mot(Vector2(92, 84), str(pts) if pts > 0 else "+", 18, CREME if pts > 0 else JAUNE)
 	garde_robe.dessine()
+	_dessine_recherche()
 
 
 func _dessine_commandes() -> void:
@@ -2537,6 +2558,7 @@ func _dessine_commandes() -> void:
 	_etat_ville()
 	_etat_chutt()
 	_etat_camp()
+	_dessine_carton()
 	_fleche_cible()
 	_dessine_visee()
 	_dessine_alertes()
@@ -2656,6 +2678,75 @@ func _dessine_alertes() -> void:
 			p.y -= 34.0  # Au-dessus de sa bulle.
 		_disque(p, 25 + 5 * bat, ROUGE, 0.95)
 		_mot(p, "!", 40, CREME, _titre_police)
+
+
+func _etoile(c: Vector2, r: float, coul: Color) -> void:
+	var p := PackedVector2Array()
+	for k in 10:
+		p.append(c + Vector2.UP.rotated(k * PI / 5.0) * (r if k % 2 == 0 else r * 0.48))
+	_hud.draw_colored_polygon(p, coul)
+
+
+## Sous la fiche : les étoiles, puis ce que NORMA sait. La barre se vide quand elle l'a perdu ; vide, c'est la paix.
+func _dessine_recherche() -> void:
+	var rch := monde.recherche
+	var dt := get_process_delta_time()
+	_paix_vue = maxf(0.0, _paix_vue - dt)
+	_recherche_vue = move_toward(_recherche_vue, 1.0 if rch.traque() or _paix_vue > 0.0 else 0.0, dt * 4.0)
+	if rch.etoiles > _etoiles_vues:
+		for k in range(_etoiles_vues, rch.etoiles):
+			_etoiles_bat[k] = 1.0
+	_etoiles_vues = rch.etoiles
+	if _recherche_vue <= 0.0:
+		return
+	var o := Vector2(lerpf(-190.0, 34.0, ease(_recherche_vue, 0.3)), 152)
+	var t := Time.get_ticks_msec() * 0.001
+	var perdu := rch.etat == Recherche.Etat.PERDU
+	if rch.traque():
+		for k in Recherche.SEUILS.size():
+			_etoiles_bat[k] = maxf(0.0, _etoiles_bat[k] - dt * 2.0)
+			if monde.niveau < Recherche.NIVEAUX[k]:
+				continue
+			var c := o + Vector2(16 + 42 * k, 0)
+			var plein := k < rch.etoiles
+			var coul := JAUNE if plein else Color(0.42, 0.4, 0.52)
+			if plein and perdu and fposmod(t * 2.2, 1.0) < 0.4:
+				coul = CREME
+			var r := 17.0 + 11.0 * sin(_etoiles_bat[k] * PI)
+			_etoile(c + Vector2(0, 2), r + 7.0, ENCRE)
+			_etoile(c, r, coul)
+	var mot := "LA PAIX !"
+	var vert := Color(0.5, 0.88, 0.45)
+	var teinte := vert
+	if rch.cache and rch.traque():
+		mot = "BIEN CACHÉ"
+	elif perdu:
+		mot = "ON TE CHERCHE"
+		teinte = JAUNE
+	elif rch.etat == Recherche.Etat.VU:
+		mot = "REPÉRÉ !"
+		teinte = Color(1.0, 0.45, 0.38)
+	var y := 38.0 if rch.traque() else 0.0
+	var l := _titre_police.get_string_size(mot, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	_mot(o + Vector2(l * 0.5, y), mot, 24, teinte, _titre_police)
+	if rch.traque() and (perdu or rch.cache):
+		_jauge(Rect2(o.x, o.y + y + 22, 150, 10), rch.reste(), teinte)
+
+
+## Le bouton n'existe que quand il sert : NORMA le cherche, ou il est déjà dessous.
+func _dessine_carton() -> void:
+	var h := monde.heros
+	var dt := get_process_delta_time()
+	_presse_carton = maxf(0.0, _presse_carton - dt * 5.0)
+	var oui := h.carton.actif or (monde.recherche.traque() and not h.planche.active and not h.nage.actif and not h.envol.vole)
+	_carton_vu = move_toward(_carton_vu, 1.0 if oui else 0.0, dt * 5.0)
+	if _carton_vu <= 0.0:
+		return
+	var c := _pos_carton()
+	var r := (44.0 - 6.0 * _presse_carton) * ease(_carton_vu, 0.4)
+	_disque(c, r, Color(0.78, 0.55, 0.32) if not h.carton.actif else Color(0.4, 0.75, 0.42), 0.95)
+	if _carton_vu > 0.6:
+		_mot(c, "CARTON" if not h.carton.actif else "SORTIR", 21, CREME, _titre_police)
 
 
 func _compte_armee() -> void:

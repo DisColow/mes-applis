@@ -12,6 +12,8 @@ const CRIS_ALERTE := ["Bzzt. Formulaire 12-B ?", "Cible… en slip. Relecture.",
 const CRIS_PEUR := ["Erreur : courage introuvable.", "Remontage requis. Vite.", "Notice, page 1 : fuir.",
 	"Garantie expirée. Garantie expirée.", "Calcul des chances… zéro.", "Mon ressort tremble."]
 const CRIS_ENVOL := ["Boiiiing !", "Tic tac tiiiiic…", "Pièce manquante. Toutes.", "Retour à l'usiiine !", "Dzoing !"]
+const CRIS_FOUILLE := ["Cible égarée. Formulaire ?", "Rien ici. Un carton. Conforme.", "Slip aperçu. Slip perdu.", "Je cherche. Je cherche. Tic."]
+const CRIS_RETOUR := ["Fin de service. Tic.", "Dossier classé.", "17 h. Je rentre.", "Rien vu. Tout signé."]
 
 var monde: Monde
 var type := Type.FUSIL
@@ -31,6 +33,11 @@ var _bulle_t := 0.0
 var _alerte := false
 var camp: Camp  ## Il garde un camp : il reste à son poste et ne voit pas loin tant que tout est calme.
 var poste := Vector3.INF
+var renfort := false  ## Envoyé par la recherche (recherche.gd) : il repart quand la paix revient.
+var rentre := false  ## Il remonte au ciel.
+var distrait := 0.0  ## Il vient d'oublier le héros : pendant ce temps, il faut lui passer sous le nez pour qu'il se réveille.
+var en_vue := false  ## Rien entre lui et le héros. Tenu à jour par la recherche.
+var _tour_fouille := randf() * TAU  ## Son coin à fouiller, autour du dernier endroit où on l'a vu.
 var occupe := false  ## En pleine grosse attaque.
 var _grosse := 0.0  ## Temps avant d'en demander une autre.
 var _errance := Vector3.ZERO
@@ -199,6 +206,7 @@ func encaisse(degats: float, elan: Vector3) -> bool:
 	if vole:
 		return false
 	pv -= degats
+	distrait = 0.0
 	if pv > 0.0:
 		_culbuto.pousse(8.0)
 		velocity += elan * 0.15
@@ -218,6 +226,9 @@ func encaisse(degats: float, elan: Vector3) -> bool:
 		_perd_la_tete(elan)
 	if _parachute:
 		_parachute.visible = false
+	rentre = false
+	_temps_vol = 0.0
+	monde.recherche.ennemi_battu(self)
 	collision_layer = 0
 	var lourd := 0.75 if type == Type.CHAR else 1.0
 	_elan = (elan * 1.5 + Vector3.UP * (5.0 + elan.length() * 0.55)) * lourd * randf_range(0.85, 1.15)
@@ -246,6 +257,13 @@ func _physics_process(dt: float) -> void:
 	if vole:
 		_physique_envol(dt)
 		return
+	if rentre:
+		position.y += dt * minf(9.0, 2.0 + _temps_vol * 5.0)
+		_temps_vol += dt
+		if _temps_vol > 6.0:
+			monde.retire_ennemi(self)
+		return
+	distrait = maxf(0.0, distrait - dt)
 	var h := monde.heros
 	var d := h.position - position
 	d.y = 0
@@ -262,9 +280,10 @@ func _physics_process(dt: float) -> void:
 	var peur := Puissance.cran(monde.niveau) >= 8.0 and type in [Type.FUSIL, Type.ROQUETTE]
 	if camp and not _alerte and dist < camp.vue() and dist > 11.0 and absf(position.y - h.position.y) > 9.0:
 		dist = 99.0  # Il ne lève pas la tête.
-	if dist < (camp.vue() if camp else 34.0) and h.sieste <= 0.0 and not h.fige:
+	if dist < (camp.vue() if camp else 34.0) and h.sieste <= 0.0 and not h.fige and monde.recherche.voit(self, dist):
 		if not _alerte:
 			_alerte = true
+			distrait = 0.0
 			_durcit()
 			dit((CRIS_PEUR if Puissance.cran(monde.niveau) >= 6.0 else CRIS_ALERTE).pick_random())
 		var u := d / maxf(dist, 0.01)
@@ -286,6 +305,8 @@ func _physics_process(dt: float) -> void:
 		_tir -= dt
 		if _tir <= 0.0 and dist < 28.0:
 			_tire(h)
+	elif _alerte and camp == null and monde.recherche.etat == Recherche.Etat.PERDU:
+		but = _fouille(dt)
 	else:
 		if randf() < dt * 0.4:
 			_errance = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 1.5
@@ -344,6 +365,42 @@ func _durcit() -> void:
 		pv = maxf(pv, d * 2.2)
 	elif type == Type.CHAR:
 		pv = maxf(pv, d * 2.6)
+
+
+## Il l'a perdu de vue : il va voir au dernier endroit connu, et regarde partout sauf dans le carton.
+func _fouille(dt: float) -> Vector3:
+	occupe = false
+	_tour_fouille += dt * 0.35
+	var but := monde.recherche.lieu + Vector3(cos(_tour_fouille), 0, sin(_tour_fouille)) * 5.0 - position
+	but.y = 0.0
+	if randf() < dt * 0.12:
+		dit(CRIS_FOUILLE.pick_random())
+	if but.length() < 1.5:
+		_modele.rotation.y += dt * 1.6
+		return Vector3.ZERO
+	_modele.rotation.y = lerp_angle(_modele.rotation.y, atan2(-but.x, -but.z), minf(1.0, dt * 4.0))
+	return but.normalized() * 2.8
+
+
+## La paix : il oublie tout. Un renfort rouvre son parachute et remonte d'où il vient.
+func oublie() -> void:
+	_alerte = false
+	distrait = 40.0
+	en_vue = false
+	if not renfort or rentre:
+		return
+	rentre = true
+	occupe = false
+	_temps_vol = 0.0
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	if _parachute == null:
+		_parachute = MeshInstance3D.new()
+		_parachute.mesh = maillage("PARACHUTE")
+		add_child(_parachute)
+		_parachute.create_tween().tween_property(_parachute, "scale", Vector3.ONE, 0.5).from(Vector3.ONE * 0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if randf() < 0.6:
+		dit(CRIS_RETOUR.pick_random())
 
 
 func regarde(sens: Vector3) -> void:
