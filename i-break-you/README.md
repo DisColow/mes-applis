@@ -1003,6 +1003,18 @@ Les seuils de Force sont ceux du coup horizontal. La griffe et la couleur resten
 passages, eux, se referment à chaque nouvelle partie. Tant qu'un passage est fermé, il n'est pas sur la carte : ni les
 explosions, ni la grimpe, ni la planche, ni le vol ne le contournent. La pause donne la liste de ceux déjà trouvés.
 
+Le décor autour annonce ce qu'il y a derrière, et une colline le relie aux montagnes : une haie de roses, des cubes géants, une
+falaise à cascades, des cristaux dans l'ordre de l'arc-en-ciel, une enceinte d'usine. Tout est dans `scripts/abords.gd`, avec la
+falaise du tunnel et les clôtures. Ce n'est que du décor : les murs qui arrêtent le joueur restent dans `passages.gd` et `barrages.gd`.
+
+| La haie du jardin | Les cubes de la réserve |
+|---|---|
+| ![Une haie de roses](docs/abords-1.png) | ![Des cubes géants](docs/abords-2.png) |
+| **Les cascades de la source** | **Les cristaux de l'arc-en-ciel** |
+| ![Deux cascades](docs/abords-3.png) | ![Des cristaux](docs/abords-4.png) |
+| **L'enceinte du hangar** | **La falaise du tunnel** |
+| ![Une enceinte d'usine](docs/abords-5.png) | ![Une falaise d'un bord à l'autre](docs/abords-tunnel.png) |
+
 | Brique | Pneus |
 |---|---|
 | ![Le jardin de pépé, fermé](docs/passage-1.png) | ![Les pneus renvoient le coup](docs/passage-rebond.png) |
@@ -1284,6 +1296,7 @@ godot --headless --path . --fixed-fps 60 -- barrages       # grands barrages : c
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-barrages  # leurs images
 godot --headless --path . --fixed-fps 60 -- passages       # passages barrés : rien ne les contourne, puis on les ouvre
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-passages  # leurs images
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-abords  # les limites des zones, sans interface
 godot --headless --path . --fixed-fps 60 -- ville-partie   # une partie au niveau 35
 godot --headless --path . --fixed-fps 60 -- ville-chute    # toute la ville par terre
 godot --headless --path . --fixed-fps 60 -- cachettes      # Morneville : le masquage suit la casse

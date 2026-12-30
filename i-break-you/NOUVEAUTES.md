@@ -1,3 +1,10 @@
+**Des limites de zones enfin jolies.** Les rochers mauves tous pareils ont disparu : chaque endroit fermé annonce ce qu'il cache.
+
+- **Le jardin de pépé** : une haute haie de roses et sa barrière blanche. **La réserve de jouets** : des cubes géants empilés.
+- **La source** : une falaise et ses cascades. **L'arc-en-ciel** : des cristaux dans l'ordre des couleurs. **Le hangar** : une enceinte d'usine, barbelés et projecteurs.
+- **Le tunnel** traverse une vraie falaise d'un bord à l'autre de la carte. Clôture du pont et terrasse du siège refaites aussi.
+- Pour ouvrir, rien ne change, et aucun objet de la carte n'a bougé.
+
 **L'éditeur de monde : un sélecteur de carte, et des zones reliées par des portails.**
 
 - **Choisis la carte à modifier** : le bouton en haut à gauche ouvre la grande carte, Chutt, ou une zone à toi.

@@ -106,7 +106,7 @@ func _ready() -> void:
 	Jeu.set_process(false)
 	Competences.automatique = not mode in ["arbre", "captures-arbre", "captures-butin"]
 	Jeu.scenes_vues["arrivee"] = true  # Les parties d'essai commencent sans dialogue.
-	Barrages.leves = not mode in ["barrages", "captures-barrages", "mission", "captures-mission", "captures-films"]
+	Barrages.leves = not mode in ["barrages", "captures-barrages", "mission", "captures-mission", "captures-films", "captures-abords"]
 	if Barrages.leves:
 		monde().barrages.ouvre_tout()
 	await images(5)
@@ -195,6 +195,7 @@ func _ready() -> void:
 		"captures-magasin": await captures_magasin()
 		"passages": await passages()
 		"captures-passages": await captures_passages()
+		"captures-abords": await captures_abords()
 		"quetes": await quetes()
 		"captures-quetes": await captures_quetes()
 		"ville": await ville()
@@ -7139,6 +7140,47 @@ func _entre(k: int) -> void:
 	h.position = l.noeud.to_global(Vector3(0, 0.2, -12))
 	await _pousse_jusque(l.noeud.basis.z, func() -> bool: return _dedans(k).z > 2.0, 300)
 	verifie(_dedans(k).z > 2.0, "et il ressort (%.1f)" % _dedans(k).z)
+
+
+## Les limites des zones, vues par une caméra libre et sans interface.
+func captures_abords() -> void:
+	RenderingServer.render_loop_enabled = false  # Rapide, mais il faut garder --fixed-fps 60.
+	await images(60)
+	_calme()
+	var m := monde()
+	m.commence(1)
+	principal.interface._menu.visible = false
+	principal.interface._hud.visible = false
+	await images(60)
+	var cam := Camera3D.new()
+	cam.fov = 62.0
+	cam.far = 1500.0
+	add_child(cam)
+	cam.make_current()
+	var vue := func(nom: String, de: Vector3, vers: Vector3) -> void:
+		m.heros.position = au_sol(de.x, de.z) + Vector3.UP * 0.2
+		m.heros.visible = false
+		de.y += m.hauteur(de.x, de.z)
+		await images(12)
+		cam.look_at_from_position(de, vers)
+		cam.make_current()
+		await photo(nom)
+		print("%s : %d triangles, %d appels de dessin" % [nom, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	for k in 5:
+		var n: Node3D = m.passages.lieux[k].noeud
+		await vue.call("abords-%d" % (k + 1), n.to_global(Vector3(5.0 if k == 2 else 9.0, 5.5, 13.0 if k == 2 else 21.0)), n.to_global(Vector3(0, 3.6, 0)))
+		await vue.call("abords-haut-%d" % (k + 1), n.to_global(Vector3(6, 24, 24)), n.to_global(Vector3(0, 0, -14)))
+		await vue.call("abords-dedans-%d" % (k + 1), n.to_global(Vector3(3, 4.5, -10)), n.to_global(Vector3(-1, 3.0, -28)))
+	await vue.call("abords-tunnel", Vector3(9, 8, -128), Vector3(-2, 6, -153))
+	await vue.call("abords-tunnel-cote", Vector3(20, 12, -126), Vector3(46, 6, -154))
+	await vue.call("abords-tunnel-ville", Vector3(-9, 8, -186), Vector3(2, 6, -160))
+	await vue.call("abords-tunnel-haut", Vector3(0, 42, -110), Vector3(0, 0, -160))
+	await vue.call("abords-pont", Vector3(32, 9, -28), Vector3(56, 3, -42))
+	await vue.call("abords-pont-cote", Vector3(38, 6, -36), Vector3(53, 2, -56))
+	await vue.call("abords-escalier", Vector3(14, 9, -222), Vector3(-2, 5, -250))
+	await vue.call("abords-escalier-cote", Vector3(10, 6, -238), Vector3(34, 4, -251))
+	cam.queue_free()
+	RenderingServer.render_loop_enabled = true
 
 
 func captures_passages() -> void:
