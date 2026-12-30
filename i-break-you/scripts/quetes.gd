@@ -260,6 +260,15 @@ func _catalogue() -> void:
 			func() -> Variant: return plus_proche(monde.objets.filter(func(o: Objet) -> bool: return o.explosif and not o._parti)))
 		.donne({"pieces": 50}))
 
+	# Les courses d'abord, la bête ensuite : l'arche ne s'ouvre qu'à ceux qui tiennent debout sur la planche.
+	var courses := Quete.new("courses", "Le permis planche", "Deux courses pour apprendre à tenir debout. Et une troisième, pour courir vraiment.")
+	courses.apparait(func() -> bool: return monde.barrages.plaine_ouverte() and not monde.heros.planche.verrouillee)
+	for k in monde.plaine.defis.size():
+		var d := monde.plaine.defis[k]
+		courses.etape("Termine la course : %s" % d.nom.to_lower(), func() -> bool: return d.fini, 1, func() -> Vector3: return chemin(d.portes[0].origin))
+	ajoute(courses.etape("Passe sous l'arche de la course-poursuite, et reviens entier", func() -> bool: return monde.poursuite_faite, 1, _arche.bind(Mondes.POURSUITE))
+		.donne({"pieces": 80, "savoir": 1}))
+
 	ajoute(Quete.new("camps", "Rendez-nous les couleurs", "NORMA a posé ses camps dans la Grande Plaine. Autour, même l'herbe est grise.")
 		.apparait(func() -> bool: return monde.barrages.plaine_ouverte() and (monde.niveau >= 4 or monde.heros.position.x > Plaine.X0))
 		.etape("Libère les camps de NORMA", func() -> int: return monde.camps.liberes(), Camps.LIEUX.size(),
@@ -271,8 +280,12 @@ func _catalogue() -> void:
 	# Chutt est un monde à part : la récompense attend le retour en jeu libre, et ne tombe qu'une fois.
 	ajoute(Quete.new("chutt", "Chutt, le village qui chuchote", "Là-bas, tout le monde murmure. NORMA a posé des oreilles partout.")
 		.apparait(func() -> bool: return monde.temps > 45.0 and not Jeu.cles.has("chutt_payee"))
-		.etape("Libère Chutt, depuis le menu", func() -> bool: return Jeu.cles.has(VillageChutt.CLE))
+		.etape("Traverse la Grande Plaine jusqu'à l'arche, et libère Chutt", func() -> bool: return Jeu.cles.has(VillageChutt.CLE), 1, _arche.bind(Mondes.CHUTT))
 		.donne({"pieces": 60, "muscle": 1}))
+	ajoute(Quete.new("morneville", "Effacer Morneville", "Une ville entière sans une couleur, cachée derrière une arche, à côté du siège de NORMA. Niveau 35 conseillé.")
+		.apparait(func() -> bool: return monde.barrages.lieux[Barrages.B.ESCALIER].ouvert and monde.temps > 45.0)
+		.etape("Passe sous l'arche, à droite du siège, et fais tomber Morneville", func() -> bool: return monde.ailleurs.get(Mondes.MORNEVILLE, {}).get("tombee", false), 1, _arche.bind(Mondes.MORNEVILLE))
+		.donne({"pieces": 150, "muscle": 2, "savoir": 2}))
 	finie.connect(func(q: Quete) -> void:
 		if q.id == "chutt":
 			Jeu.cles["chutt_payee"] = true
@@ -280,6 +293,12 @@ func _catalogue() -> void:
 
 	for k in Passages.LIEUX.size():
 		_passage(k)
+
+
+## L'arche qui mène là, ou rien si l'éditeur l'a retirée.
+func _arche(vers: String) -> Variant:
+	var p := monde.portail_vers(vers)
+	return chemin(p.global_position) if p else null
 
 
 func _chat_proche() -> Variant:

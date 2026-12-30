@@ -28,6 +28,7 @@ var salles := {}  ## Nom -> Batiment, pour les bâtiments où l'on entre.
 var _blocs := 0
 var _file: Array[Dictionary] = []  ## Bâtiments qui s'écrouleront d'ici une fraction de seconde.
 var _vus := {}
+var tombee := false  ## Il ne reste plus rien, et il se promène dans les restes.
 var _tinte := 0.0
 var _tinte_dit := 0.0
 var _fadeur := 1.0
@@ -44,6 +45,7 @@ var cachettes := Cachettes.new()
 
 
 func _init() -> void:
+	zone = Mondes.MORNEVILLE
 	sol.free()
 	sol = SolGris.new()
 	bombes.free()
@@ -724,7 +726,7 @@ func _physics_process(dt: float) -> void:
 			x.b.ecroule(x.vers)
 	if heros.protege and not camera.filme_encore() and not etages.any(func(e: Etage) -> bool: return e.etat == Etage.Etat.TOMBE):
 		heros.protege = false
-	if Engine.get_physics_frames() % 15 == 0 and en_jeu and not fini:
+	if Engine.get_physics_frames() % 15 == 0 and en_jeu and not fini and not tombee:
 		var n := _dalles()
 		for b in batiments:
 			n += b.restants
@@ -764,6 +766,20 @@ func commence(niveau_depart := 35) -> void:
 	get_tree().create_timer(6.0, false).timeout.connect(_rassure)
 
 
+## Il arrive par l'arche, avec sa partie à lui.
+func debarque(d: Dictionary, de: String) -> void:
+	_pose_retour(de)
+	super(d, de)
+	camera.pietonne = true
+	camera.tangage = 0.1
+
+
+func accueille() -> void:
+	super()
+	if _neuve:
+		get_tree().create_timer(6.0, false).timeout.connect(_rassure)
+
+
 ## On casse une ville, jamais des gens : autant le dire d'entrée.
 func _rassure() -> void:
 	if en_jeu:
@@ -783,6 +799,11 @@ func _maj_objectif() -> void:
 	if fini or not en_jeu:
 		return
 	cible = null
+	if tombee:
+		if _objectif != "Morneville : supprimée.":
+			_objectif = "Morneville : supprimée."
+			objectif_change.emit(_objectif)
+		return
 	var t := "Finis le travail : il reste %d %% de la ville" % ceili(debout * 100.0)
 	var hauts := etages.filter(func(e: Etage) -> bool: return e.tient())
 	if hauts.any(func(e: Etage) -> bool: return e.etat == Etage.Etat.GRONDE):
@@ -824,7 +845,7 @@ func grande_quete() -> Dictionary:
 	var l := []
 	for k in etages.size():
 		l.append(["Fais tomber l'étage %d" % (k + 1), not etages[k].tient()])
-	l.append(["Finis ce qui reste debout", fini])
+	l.append(["Finis ce qui reste debout", fini or tombee])
 	return {"nom": "Effacer Morneville", "resume": "Une ville entière sans une couleur. Seule la peinture vient à bout de ses piliers.", "etapes": l}
 
 
@@ -840,6 +861,14 @@ func _victoire() -> void:
 	await get_tree().create_timer(5.5).timeout
 	heros.fige = true
 	ville_tombee.emit()
+
+
+## Venu par l'arche, il peut rester : la partie continue.
+func reste() -> void:
+	tombee = true
+	fini = false
+	heros.fige = false
+	sauvegarde.demande()
 
 
 func _arc_en_ciel() -> void:
@@ -866,7 +895,7 @@ func _arc_en_ciel() -> void:
 
 ## Des renforts en parachute, sous le plafond, sur le plancher où se trouve le héros.
 func _envoie_renfort() -> void:
-	if heros.position.z > -16.0 or heros.protege:
+	if heros.position.z > -16.0 or heros.protege or tombee:
 		return
 	var bas := sol_sous(heros.position)
 	var proches := 0
@@ -897,11 +926,14 @@ func sauve() -> Dictionary:
 	d.pompes = pompes.map(func(p: Dictionary) -> float: return p.pv)
 	d.vus = _vus.keys()
 	d.horloge = horloge
+	if tombee:
+		d.tombee = true
 	return d
 
 
 func charge(d: Dictionary) -> void:
 	super(d)
+	_pose_retour(d.get("retour", ""))
 	camera.pietonne = true
 	camera.tangage = 0.1
 	if d.carte != _signature():
@@ -919,8 +951,9 @@ func charge(d: Dictionary) -> void:
 			_gravats(e, e.haut() - Etage.EP, Rect2(e.x0, e.z0 - e.nz * Etage.T, e.nx * Etage.T, e.nz * Etage.T))
 		pompes[k].pv = d.pompes[k]
 		pompes[k].noeud.visible = d.pompes[k] > 0.0
+	tombee = d.get("tombee", false)
 	if restent < 3:
-		_regle_fadeur(restent / 3.0 * 0.9 + 0.1)
+		_regle_fadeur(0.0 if tombee else restent / 3.0 * 0.9 + 0.1)
 
 
 func reprend(d: Dictionary) -> void:

@@ -519,7 +519,7 @@ func zones() -> void:
 	var pr: Node = essai.principal
 	v.call(pr.interface.degagee(), "« Essayer ici » montre bien le jeu, sans voile noir")
 	var jeu: Monde = pr.monde
-	v.call(jeu.portails.size() == 2, "le portail est dans le jeu")
+	v.call(jeu.portail_vers(id) != null, "le portail est dans le jeu")
 	jeu.pieces = 77
 	jeu.sans_arret = true
 	jeu.frappe_zone(jeu.batiments[0].position + Vector3.UP * 2, 6.0, 999.0, Vector3.LEFT)

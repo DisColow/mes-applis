@@ -1,13 +1,22 @@
 class_name Mondes
 ## Toutes les cartes du jeu qu'on peut ouvrir dans l'éditeur, et celles où l'on va par un portail, avec un chargement.
 ##   "monde"   la grande carte : hameau, plaine, village, ville
-##   "chutt"   le village qui chuchote
+##   "chutt"   le village qui chuchote : arche au bout de la Grande Plaine, ou menu
 ##   "vallee"  la Vallée des cascades : rivière, lac et trésors, livrée toute faite (cartes/zones/vallee.json)
 ##   "defi/…"  un défi de destruction (voir Defis) : on y va par le stand ou le menu
+##   "morneville", "poursuite"  des cartes faites par le code, avec leur arche dans la grande carte. Pas dans l'éditeur : voir A_PART
 ##   autre     une zone créée dans l'éditeur (voir zone_libre.gd), rangée dans Carte.zones
 ## Pour ajouter une carte faite dans le code : une ligne dans FIXES (les défis s'y ajoutent tout seuls), son monde dans cree(), et dans ce monde lire Carte.pour(id).
 
 const VALLEE := "vallee"
+const CHUTT := "chutt"
+const MORNEVILLE := "morneville"
+const POURSUITE := "poursuite"
+## On y va par une arche, mais l'éditeur ne les ouvre pas. niveau : conseillé, dit en approchant s'il ne l'a pas.
+const A_PART := {
+	MORNEVILLE: {"nom": "Morneville", "teinte": Color(0.72, 0.75, 0.82), "niveau": 35},
+	POURSUITE: {"nom": "Course-poursuite", "teinte": Color(0.62, 0.62, 0.95)},
+}
 
 static var FIXES := _fixes({
 	"monde": {"nom": "La grande carte", "quoi": "Hameau, plaine, village et ville", "teinte": Color(0.5, 0.88, 0.45)},
@@ -31,18 +40,19 @@ static func _fixes(f: Dictionary) -> Dictionary:
 
 
 static func existe(id: String) -> bool:
-	return FIXES.has(id) or Carte.courante().zones.has(id)
+	return FIXES.has(id) or A_PART.has(id) or Carte.courante().zones.has(id)
 
 
-## Un portail peut-il y mener ? Chutt a son histoire à lui : on y va par le menu.
+## Un portail peut-il y mener ? Un défi, non : on y va par le stand.
 static func visitable(id: String) -> bool:
-	return id in ["monde", VALLEE] or (not FIXES.has(id) and Carte.courante().zones.has(id))
+	return id in ["monde", VALLEE, CHUTT] or A_PART.has(id) or (not FIXES.has(id) and Carte.courante().zones.has(id))
 
 
 static func cree(id: String) -> Monde:
 	match id:
 		"monde": return Monde.new()
-		"chutt": return VillageChutt.new()
+		CHUTT: return VillageChutt.new()
+		MORNEVILLE: return VilleGrise.new()
 	if id.begins_with(Defis.ZONE):
 		var t := TerrainDefi.new(id.trim_prefix(Defis.ZONE))
 		t.d_un_coup = true
@@ -51,12 +61,14 @@ static func cree(id: String) -> Monde:
 
 
 static func nom(id: String) -> String:
-	if FIXES.has(id):
-		return FIXES[id].nom
+	if FIXES.has(id) or A_PART.has(id):
+		return (FIXES[id] if FIXES.has(id) else A_PART[id]).nom
 	return Carte.courante().zones[id].nom if existe(id) else "Zone perdue"
 
 
 static func teinte(id: String) -> Color:
+	if A_PART.has(id):
+		return A_PART[id].teinte
 	return FIXES[id].teinte if FIXES.has(id) else Color(THEMES[Carte.pour(id).theme].sol, 1.0)
 
 
