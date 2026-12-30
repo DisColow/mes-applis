@@ -582,7 +582,7 @@ func _robot_mission(i: int) -> void:
 	elif (i / 90) % 5 == 4:  # Il contourne ce qui le bloque.
 		u = u.rotated(Vector3.UP, 0.9)
 	h.entree = Vector2(u.x, u.z)
-	if m.mission.etape != Mission.E.RETOUR:
+	if m.mission.etape != Mission.E.RETOUR or _bloque > 8:  # Entré dans une maison par un trou, il en ressort comme il y est entré.
 		h.bouton_frappe = i % 26 < 5 or i % 260 < 50
 
 
