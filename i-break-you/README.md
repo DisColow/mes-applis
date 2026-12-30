@@ -96,7 +96,7 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 
 - **Choisir** : cliquer pour prendre, tirer pour déplacer, R pour tourner, Ctrl+D pour copier, Suppr pour enlever. Tirer dans le vide prend plusieurs choses.
 - **Bâtiments, Objets, Ennemis** : choisir une vignette, puis cliquer sur la carte. Un cadre rouge dit que la place est prise.
-- **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
+- **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé ; « Cascade », puis cliquer, et R pour la tourner. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
   règlent à droite, pour celle du jeu aussi. Le lit se creuse tout seul : le pinceau de relief n'y change rien.
 - **Relief, Peindre, Forêt** : des pinceaux. Ctrl + molette change leur taille.
 - **Essayer ici (F5)** : une vraie partie sur cette carte, là où l'on regarde. F5 encore pour revenir.
@@ -779,6 +779,20 @@ Une rivière traverse la Grande Plaine, de sa source au grand lac. Le hameau a s
 - Le coffre d'un lac s'ouvre en plongeant jusqu'à lui : 30 pièces, une seule fois.
 - Les automates de NORMA contournent l'eau. S'ils y tombent, ils grillent.
 
+**Les cascades** : trois falaises dans la Grande Plaine, à la source de la rivière, au bord du grand lac et près des Quenottes. Derrière chaque rideau d'eau, une grotte.
+
+| La cascade du grand lac | Derrière le rideau |
+|---|---|
+| ![Cascade](docs/cascade-bassin.png) | ![Grotte](docs/cascade-grotte.png) |
+| **Le trésor** | **Dans l'éditeur** |
+| ![Trésor](docs/cascade-tresor.png) | ![Cascade dans l'éditeur](docs/editeur-cascade.png) |
+
+- On y entre à la nage, à travers la chute, ou à pied par la corniche qui longe la falaise. De l'intérieur, le rideau devient transparent.
+- Le coffre donne 60 pièces, plus un point de muscle pour les trois du jeu. Tant qu'il est plein, une lueur dorée se voit à travers l'eau.
+- Dans l'éditeur, une cascade posée dans un lac y tombe directement ; ailleurs, elle creuse son propre bassin, d'où une rivière peut partir.
+
+Dans le code : `scripts/cascade.gd` et `ombrages/rideau.gdshader`. Essais : `cascades`, `captures-cascades`, `places-cascades` (cherche où en poser une).
+
 Dans le code : `scripts/eau.gd` (`PLACES` : celles de la grande carte ; lits, niveaux, surface, poissons, coffres), `scripts/nage.gd`, `ombrages/eau.gdshader`.
 La surface suit la grille du sol, donc un cratère au bord d'un lac se remplit. Essais : `eau`, `captures-eau`, `vue-eau`, `captures-editeur-eau`.
 
@@ -1318,6 +1332,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
 | `planche.gd` | la planche volante : élan, sauts, turbo, chocs, améliorations |
+| `cascade.gd` | une falaise, son rideau d'eau, sa grotte et son coffre |
 | `eau.gd`, `nage.gd` | les rivières et les lacs : lits, surface, poissons, coffres ; nager et plonger |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |

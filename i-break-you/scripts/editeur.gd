@@ -331,7 +331,7 @@ func _ouvre_monde() -> void:
 			c.cle = Eau.cle(x)
 			c.genre = "eau"
 			c.quoi = x.quoi
-			c.base = [x.x, x.z, 0.0]
+			c.base = [x.x, x.z, float(x.get("rot", 0.0))]
 			c.fiche = {"id": 0, "genre": "eau", "x": 0.0, "z": 0.0, "rot": 0.0, "monte": 0.0}.merged(x, true)
 			c.noeud = fabrique(c.fiche, monde, monde)
 			choses.append(c)
@@ -417,7 +417,7 @@ func nom_de(c: Chose) -> String:
 		"ennemi":
 			return Carte.ENNEMIS[c.quoi]
 		"eau":
-			return "Lac" if c.quoi == "lac" else "Rivière"
+			return {"lac": "Lac", "riviere": "Rivière", "cascade": "Cascade"}[c.quoi]
 		"portail":
 			return "Portail : %s" % (Mondes.nom(c.ajout.vers) if Mondes.existe(c.ajout.vers) else "à régler")
 	return Carte.nom_objet(c.quoi)
@@ -903,7 +903,7 @@ func duplique() -> void:
 			continue
 		var pas := (Carte.emprise(a).x + 1) * Batiment.T if est_batiment(c) else 2.5
 		if c.genre == "eau":
-			pas = float(a.rx) * 2.0 + 8.0 if c.quoi == "lac" else float(a.l) + 10.0
+			pas = float(a.rx) * 2.0 + 8.0 if c.quoi == "lac" else float(a.l) + (16.0 if c.quoi == "cascade" else 10.0)
 		var place_libre := false
 		for k in 16:  # À droite, à gauche, devant, derrière, puis plus loin.
 			var d: Vector2 = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)][k % 4] * pas * (1.0 + k / 4)
@@ -1101,7 +1101,7 @@ func _eau_posee(c: Chose) -> void:
 	choix.assign([c])
 	choix_change.emit()
 	change.emit()
-	dit.emit("Règle sa taille à droite." if c.quoi == "lac" else "Elle coule toute seule vers le plus bas des deux bouts.", false)
+	dit.emit("Règle sa taille à droite. R pour la tourner." if c.quoi != "riviere" else "Elle coule toute seule vers le plus bas des deux bouts.", false)
 
 
 ## La souris trace la rivière : un point tous les 8 m, de plus en plus espacés si elle est très longue.

@@ -1,3 +1,9 @@
+**Des cascades, et ce qu'elles cachent.** Trois dans la Grande Plaine : à la source de la rivière, au bord du grand lac et près des Quenottes.
+
+- **Une grotte derrière chaque rideau d'eau** : on y entre en nageant à travers la chute, ou à pied par la corniche, d'un côté ou de l'autre.
+- **Un coffre au fond** : 60 pièces, et un point de muscle pour chacune des trois. Une lueur dorée trahit celles qui ne sont pas encore vidées.
+- **Dans l'éditeur** : outil « Eau », « Cascade ». Clique pour la poser, R pour la tourner, puis règle sa largeur et sa hauteur. Son bassin se creuse tout seul.
+
 **Des rivières et des lacs.** Une rivière traverse la Grande Plaine et se jette dans un grand lac. Il y a aussi une mare au hameau, et de l'eau sous le pont de la plaine.
 
 - **La planche lévite dessus** sans ralentir, avec une gerbe d'eau et un sillage. On peut en descendre au milieu du lac.
