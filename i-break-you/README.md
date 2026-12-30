@@ -1358,7 +1358,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `eau.gd`, `nage.gd` | les rivières et les lacs : lits, surface, poissons, coffres ; nager et plonger |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |
-| `recherche.gd`, `carton.gd` | les étoiles, les renforts, qui voit le héros, l'oubli ; le carton pour se cacher |
+| `recherche.gd`, `cachette.gd` | les étoiles, les renforts, qui voit le héros, l'oubli ; le carton pour se cacher |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
 | `monde.gd` | la carte, les objectifs, les chatons |

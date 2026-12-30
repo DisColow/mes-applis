@@ -1,4 +1,4 @@
-class_name Carton
+class_name Cachette
 extends Node3D
 ## La meilleure cachette du monde : un carton. Dessous, il marche à petits pas et aucun automate de NORMA ne fait le rapprochement.
 ## On ne l'enfile pas sous le nez d'un automate, et marcher juste à côté de lui finit par l'intriguer.
