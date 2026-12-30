@@ -108,24 +108,34 @@ class TrajetTest {
         assertEquals(0, alertes(Options(fausses = setOf(v.cle))))
     }
 
-    /** Le trajet de l'essai dans l'émulateur, dont le GPS ne donne pas de cap. */
-    @Test fun trajetSansCap() {
+    @Test fun trajetSansCap() = suivreTrajet(null)
+
+    /** Comme le GPS de l'émulateur, qui annonce toujours le nord. */
+    @Test fun trajetAvecCapBidon() = suivreTrajet(0.0)
+
+    /** Le trajet de l'essai dans l'émulateur : les huit rues attendues, et assez tôt. */
+    private fun suivreTrajet(cap: Double?) {
         val points = File("../essais/trajet.txt").readLines().filter { !it.startsWith("#") }
             .map { l -> l.split(' ').map(String::toDouble) }
         val suivi = Suivi()
         val rues = ArrayList<String>()
+        val distances = ArrayList<Double>()
         var reste = 0.0
         for ((a, b) in points.zipWithNext()) {
             val l = Math.hypot((b[0] - a[0]) * 111_195, (b[1] - a[1]) * 75_300)
             while (reste < l) {
                 val k = reste / l
-                val r = suivi.lire(reseau, Position(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 8.0, null, 0), Options())
-                if (r.alerter) rues += r.prochain!!.verdict.rueDroite
+                val r = suivi.lire(reseau, Position(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 8.0, cap, 0), Options())
+                if (r.alerter) {
+                    rues += r.prochain!!.verdict.rueDroite
+                    distances += r.prochain!!.distance
+                }
                 reste += 8
             }
             reste -= l
         }
-        println("rues=$rues")
-        assertTrue("$rues", rues.size >= 4)
+        println("rues=$rues distances=${distances.map { it.toInt() }}")
+        assertEquals("$rues", 8, rues.toSet().size)
+        assertTrue("$distances", distances.count { it >= 25 } >= 7)
     }
 }

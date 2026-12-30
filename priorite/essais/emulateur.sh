@@ -58,5 +58,7 @@ wait
 adb logcat -d -s Priorite
 N=$(adb logcat -d -s Priorite | grep -c ALERTE || true)
 if adb logcat -d | grep -A15 "FATAL EXCEPTION"; then exit 1; fi
-echo "$N alertes"
-[ "$N" -ge 3 ]
+# Le trajet va vers l'est (secteur 2) et compte huit priorités à droite : bien orientées, et annoncées assez tôt.
+BONNES=$(adb logcat -d -s Priorite | grep -oP 'ALERTE \d+/[123] \w+ a \K\d+' | awk '$1 >= 25' | wc -l)
+echo "$N alertes, dont $BONNES justes et à temps"
+[ "$BONNES" -ge 5 ] && [ "$N" -le 10 ]

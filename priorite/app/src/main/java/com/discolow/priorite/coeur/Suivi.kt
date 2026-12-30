@@ -79,7 +79,8 @@ class Suivi {
 
     /** Le cap du GPS n'est fiable qu'en roulant ; sinon on garde le dernier, ou on le déduit du déplacement. */
     private fun orienter(r: Reseau, p: Position) {
-        if (p.cap != null && p.vitesse > 1.5) {
+        // Certains GPS annoncent exactement 0° quand ils ne connaissent pas le cap.
+        if (p.cap != null && p.cap != 0.0 && p.vitesse > 1.5) {
             cap = p.cap
             ancre = p
             return
