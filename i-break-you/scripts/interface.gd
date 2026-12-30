@@ -547,15 +547,16 @@ func compare_images() -> void:
 
 
 func _montre_extrait(facon: int) -> void:
-	Jeu.reglages.scenes = facon
-	Jeu.enregistre()
+	Jeu.reglages.moments = facon
 	_ferme_popup()
 	Debut.extrait = "extrait_table"
 	_rideau(func() -> void:
 		if not monde is Debut:
 			demarre(-5)
 		_hud.visible = false
-		_ouvre_dialogue(Debut.extrait).finie.connect(compare_images))
+		_ouvre_dialogue(Debut.extrait).finie.connect(func() -> void:
+			Jeu.enregistre()  # Seulement une fois vu jusqu'au bout : une panne ne doit pas revenir dans l'histoire.
+			compare_images()))
 
 
 # --- Mission ------------------------------------------------------------------
@@ -1707,9 +1708,9 @@ func _reglages() -> void:
 	grille.add_child(d)
 	var i := _bouton("", Color(0.6, 0.85, 0.5), Callable(), 400)  # Les moments imagés des dialogues.
 	i.add_theme_font_size_override("font_size", 23)
-	var maj_i := func() -> void: i.text = "Dialogues : " + ["cinématiques", "illustrations"][Jeu.reglages.scenes]
+	var maj_i := func() -> void: i.text = "Dialogues : " + ["cinématiques", "illustrations"][Jeu.reglages.moments]
 	i.pressed.connect(func() -> void:
-		Jeu.reglages.scenes = 1 - int(Jeu.reglages.scenes)
+		Jeu.reglages.moments = 1 - int(Jeu.reglages.moments)
 		maj_i.call()
 		Jeu.enregistre())
 	maj_i.call()
