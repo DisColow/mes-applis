@@ -86,7 +86,7 @@ func joue(scene: String) -> void:
 
 ## Les moments marqués « image » (repliques.gd) se jouent en 3D ou en dessin, au choix du joueur. Le film a besoin de son lieu.
 func _en_film() -> bool:
-	return Jeu.reglages.scenes == 0 and interface.monde is Debut
+	return Jeu.reglages.moments == 0 and interface.monde is Debut
 
 
 ## Toutes les répliques marquées qui se suivent forment un seul film. La scène reprend ensuite, là où elle en était.
@@ -162,6 +162,7 @@ func _suivante() -> void:
 		return
 	if _illustre:
 		_illustre = false
+		_cache_monde(false)
 		_image.cache()
 		_plateau.visible = true
 		_decor.visible = true
@@ -233,7 +234,8 @@ func _montre_image(r: Dictionary) -> void:
 		create_tween().tween_callback(func() -> void:
 			if _illustre:
 				_plateau.visible = false
-				_decor.visible = false).set_delay(0.3)
+				_decor.visible = false
+				_cache_monde(true)).set_delay(0.35)
 		if r.has("effet"):
 			_coup = 0.45
 			_image.set_meta("coup", r)
@@ -242,6 +244,12 @@ func _montre_image(r: Dictionary) -> void:
 	_image.acteurs[_autre(_qui)].prends(r.get("face", "repos"))
 	if r.has("son"):
 		Jeu.son(r.son, -3.0)
+
+
+## L'image couvre tout : inutile de faire dessiner le monde derrière.
+func _cache_monde(oui: bool) -> void:
+	if is_instance_valid(interface.monde):
+		interface.monde.visible = not oui
 
 
 func _autre(qui: String) -> String:
@@ -353,6 +361,7 @@ func termine() -> void:
 		_choix = null
 	_met_decor("")
 	if _illustre:
+		_cache_monde(false)
 		_image.cache()
 	for q: String in _acteurs:
 		var a: Portrait = _acteurs[q]

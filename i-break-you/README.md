@@ -320,6 +320,8 @@ Deux versions à comparer, avec le bouton **Nouveau : film ou dessin ?** en haut
 La dernière version regardée est celle que l'histoire utilise ; **Réglages > Dialogues** en change aussi.
 Pour l'instant, un seul moment existe : la table. Pour en ajouter un, mettre `"image": "nom"` sur les répliques concernées dans
 `repliques.gd`, puis écrire son film dans `films_dialogue.gd` et son dessin dans `dialogue/illustration.gd`.
+Les illustrations sont rangées dans des planches (`images/dialogues`) : après une retouche du dessin, relancer `fabrique-images`, puis `--import`.
+Jamais de tracé en direct à l'écran : dans la 0.78, ses 450 000 sommets sont la cause probable d'un redémarrage de téléphone. `images-dialogue` surveille ce poids.
 Le film demande le décor de la décharge ; ailleurs, c'est le dessin qui s'affiche.
 
 ### La montée en puissance
@@ -1660,6 +1662,7 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-armee   # ses im
 godot --headless --path . --fixed-fps 60 -- dialogue       # la scène de dialogue, avec chacun des choix
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses images
 godot --headless --path . --fixed-fps 60 -- images-dialogue   # la table cassée, en film puis en dessin
+godot --path . --resolution 640x360 -- fabrique-images   # refait les planches des illustrations, puis relancer --import
 godot --path . --resolution 1560x720 --fixed-fps 60 -- captures-images film   # ses images (ou dessin), dans /tmp/film
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images

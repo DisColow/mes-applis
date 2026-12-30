@@ -4,11 +4,15 @@ extends Control
 ## l'encre comme les portraits. Elle a deux temps : avant, puis frappe(), et tout s'envole au ralenti derrière le texte.
 ##
 ## Pour en ajouter une : une fonction qui remplit la scène (comme _table), son nom dans NOMS, et "image": "nom" sur les
-## répliques qu'elle accompagne (repliques.gd). La scène fait 1600 × 720 ; seuls les 1280 du milieu se voient partout, et la
+## répliques qu'elle accompagne (repliques.gd). Puis lancer l'essai « fabrique-images » : il range tous les dessins dans des
+## planches (images/dialogues), et le jeu n'affiche que ces planches. Jamais de tracé en direct ici : 450 000 sommets, renvoyés
+## sept fois par seconde, ont fait redémarrer le téléphone de Po (0.78). À refaire après chaque retouche. La scène fait 1600 × 720 ; seuls les 1280 du milieu se voient partout, et la
 ## boîte de texte couvre le bas à partir de 540.
 
 const NOMS := ["table"]
 const SCENE := Vector2(1600, 720)
+const CADRE := Rect2(-40, -30, 1680, 780)  ## Ce qui dépasse ne se voit jamais, même quand l'image tremble.
+const FINESSE := 1.5  ## Points des planches pour un point de la scène.
 const BOIS := Color(0.8, 0.5, 0.29)
 const LAITON := Color(1.0, 0.76, 0.26)
 const PEAU := Color(1.0, 0.73, 0.52)
@@ -25,83 +29,78 @@ var _volants: Array[Dictionary] = []  ## Ce qui s'envole : noeud, de, vers, tour
 var _lampe: Croquis
 var _mot := Node2D.new()
 var _eclair := ColorRect.new()
-var _groupe := -1
+var _nom := ""
+var _posee := false
 var _temps := 0.0
 var _depuis := 0.0  ## Depuis le coup.
 var _zoom := 0.0
 var _secousse := 0.0
 
 
-## Un dessin à l'encre fait d'avance, en trois exemplaires un peu différents : on passe de l'un à l'autre et le trait vit.
+## Un dessin à l'encre pris dans les planches, en plusieurs exemplaires un peu différents : on passe de l'un à l'autre et le trait
+## vit. À l'écran, ce n'est qu'un rectangle.
 class Croquis:
-	extends Node2D
+	extends Sprite2D
 	var dessin: Callable
-	var encres: Array[Encre] = []
-	var taille := 1.0
+	var combien := 3
+	var _regions: Array = []
+	var _planches: Array = []  ## La planche de chaque exemplaire.
 
-	func _init(quoi: Callable, combien := 3) -> void:
+	func _init(quoi: Callable, n := 3) -> void:
 		dessin = quoi
-		for k in combien:
-			encres.append(Encre.new())
+		combien = n
+		centered = false
+		region_enabled = true
 
-	## Peut tourner dans un autre fil.
-	func trace() -> void:
-		for k in encres.size():
-			encres[k].commence(k, taille)
-			dessin.call(encres[k])
-			encres[k].fini()
+	func cle() -> String:
+		return String(dessin.get_method()) + "".join(dessin.get_bound_arguments().map(func(x: Variant) -> String: return "_%s" % x))
 
-	func montre() -> void:
-		for e in encres:
-			var n := Node2D.new()
-			n.draw.connect(func() -> void: e.rends(n.get_canvas_item()))
-			add_child(n)
+	func pose(cases: Dictionary, planches: Array) -> void:
+		var c: Dictionary = cases[cle()]
+		_planches = c.planches.map(func(k: int) -> Texture2D: return planches[k])
+		_regions = c.regions
+		offset = c.origine * FINESSE
+		scale /= FINESSE
+		anime(0)
 
 	func anime(pas: int) -> void:
-		for k in get_child_count():
-			(get_child(k) as Node2D).visible = k == pas % encres.size()
+		texture = _planches[pas % _regions.size()]
+		region_rect = _regions[pas % _regions.size()]
 
 
 func _init(nom: String) -> void:
 	name = "Illustration"
 	Encre.prepare()
 	assert(nom in NOMS)
+	_nom = nom
 	call("_" + nom)
+	ResourceLoader.load_threaded_request(chemin(nom))  # Chargées pendant qu'on lit les répliques d'avant.
+
+
+static func chemin(nom: String) -> String:
+	return "res://images/dialogues/%s.tres" % nom
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	clip_contents = true
-	texture_repeat = TEXTURE_REPEAT_ENABLED  # Pour la trame de points.
-	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	texture_filter = TEXTURE_FILTER_LINEAR
 	add_child(_scene)
 	_eclair.set_anchors_preset(PRESET_FULL_RECT)
 	_eclair.mouse_filter = MOUSE_FILTER_IGNORE
 	_eclair.color = Color(1, 0.97, 0.88, 0.0)
 	add_child(_eclair)
 	visible = false
-	var ech := get_viewport().get_screen_transform().get_scale().x * maxf(get_viewport_rect().size.x / SCENE.x, 1.0)
-	for c in _croquis:
-		c.taille = ech * c.scale.x
-	# Tracée pendant qu'on lit les répliques d'avant : rien n'attend au moment de la montrer.
-	_groupe = WorkerThreadPool.add_group_task(func(k: int) -> void: _croquis[k].trace(), _croquis.size())
 	_cadre()
 
 
-func _exit_tree() -> void:
-	if _groupe >= 0:
-		WorkerThreadPool.wait_for_group_task_completion(_groupe)
-		_groupe = -1
-
-
 func montre() -> void:
-	if _groupe >= 0:
-		WorkerThreadPool.wait_for_group_task_completion(_groupe)
-		_groupe = -1
+	if not _posee:
+		_posee = true
+		var r: Resource = ResourceLoader.load_threaded_get(chemin(_nom))
 		for c in _croquis:
-			c.montre()
-			c.anime(0)
+			c.pose(r.get_meta("cases"), r.get_meta("planches"))
 	for n in _apres:
 		n.visible = false
 	visible = true
@@ -198,17 +197,16 @@ func _acteur(qui: String, ou: Vector2, taille: float, penche := 0.0, regard := 0
 # --- La table de pépé ---------------------------------------------------------------
 
 func _table() -> void:
-	_ajoute(_atelier, 0, 1)
-	_ajoute(_douceur, -1, 1)
-	_ajoute(_rayons, 1)
+	_ajoute(_fond_avant, -1, 1)
+	_ajoute(_fond_apres, 1, 2)
 	_lampe = _ajoute(_dessine_lampe)
 	_lampe.position = Vector2(800, -30)
 	_acteur("odile", Vector2(1165, 262), 0.76, 0.03, -0.7)
-	_ajoute(_bras_odile, 1)
+	_ajoute(_bras_odile, 1, 2)
 	_mot.position = Vector2(838, 128)
 	_scene.add_child(_mot)
 	_range(_mot, 1)
-	var etoile := Croquis.new(_dessine_etoile)
+	var etoile := Croquis.new(_dessine_etoile, 2)
 	_croquis.append(etoile)
 	_mot.add_child(etoile)
 	var l := Label.new()
@@ -227,11 +225,11 @@ func _table() -> void:
 	_mot.add_child(l)
 	_acteur("ibrek", Vector2(452, 232), 0.84, 0.05, 0.6)
 	# Avant : la table est mise.
-	_ajoute(_table_entiere, -1)
+	_ajoute(_table_entiere, -1, 2)
 	for q: Array in [[_assiette, Vector2(560, 468)], [_reveil, Vector2(400, 440)], [_grille_pain, Vector2(1000, 430)], [_tasse, Vector2(1190, 462)]]:
 		var c := _ajoute(q[0], -1)
 		c.position = q[1]
-	_ajoute(_main_douce, -1)
+	_ajoute(_main_douce, -1, 2)
 	# Après : elle ne l'est plus.
 	_ajoute(_bras_fort, 1)
 	_envole(_moitie.bind(-1.0), Vector2(780, 520), Vector2(712, 548), 0.2)
@@ -257,7 +255,20 @@ func _table() -> void:
 	for q: Vector2 in [Vector2(740, 250), Vector2(836, 248), Vector2(716, 356), Vector2(884, 336), Vector2(1078, 402), Vector2(1280, 300), Vector2(1476, 240), Vector2(166, 262), Vector2(290, 388), Vector2(1330, 440), Vector2(640, 330), Vector2(1440, 160)]:
 		_envole(_eclat.bind(k), Vector2(790, 510), q, (q - Vector2(790, 510)).angle(), 1.0)
 		k += 1
-	_ajoute(_vignette, 0, 1)
+	for s: float in [1.0, -1.0]:
+		var c := _ajoute(_coin, 0, 1)
+		c.position = Vector2(-20 if s > 0 else 1620, -20)
+		c.scale.x = s
+
+
+func _fond_avant(e: Encre) -> void:
+	_atelier(e)
+	_douceur(e)
+
+
+func _fond_apres(e: Encre) -> void:
+	_atelier(e)
+	_rayons(e)
 
 
 ## Le mur de planches de l'atelier, ses horloges arrêtées et les grille-pain déjà réparés.
@@ -567,6 +578,5 @@ func _main_forte(e: Encre) -> void:
 		e.ligne([Vector2(768 + k * 30, 508), Vector2(764 + k * 32, 528)], 6)
 
 
-func _vignette(e: Encre) -> void:
-	for q: Array in [[Vector2(-20, -20), Vector2(330, 0), Vector2(0, 250)], [Vector2(1620, -20), Vector2(-330, 0), Vector2(0, 250)]]:
-		e.trame(PackedVector2Array([q[0], q[0] + q[1], q[0] + q[1] * 0.35 + q[2] * 0.35, q[0] + q[2]]), Color(0.1, 0.06, 0.15, 0.5), 15.0)
+func _coin(e: Encre) -> void:
+	e.trame(PackedVector2Array([Vector2.ZERO, Vector2(330, 0), Vector2(115.5, 87.5), Vector2(0, 250)]), Color(0.1, 0.06, 0.15, 0.5), 15.0)

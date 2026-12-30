@@ -1,0 +1,194 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://images/dialogues/table-0.webp" id="0"]
+[ext_resource type="Texture2D" path="res://images/dialogues/table-1.webp" id="1"]
+
+[resource]
+metadata/planches = [ExtResource("0"), ExtResource("1")]
+metadata/cases = {
+"_assiette": {
+"origine": Vector2(-96.666664, -67.333336),
+"planches": [1, 1, 1],
+"regions": [Rect2(1702, 3439, 294, 161), Rect2(2000, 3439, 294, 161), Rect2(0, 3641, 294, 161)]
+},
+"_bras_fort": {
+"origine": Vector2(536, 314.66666),
+"planches": [1, 1, 1],
+"regions": [Rect2(856, 2361, 489, 322), Rect2(1349, 2361, 489, 322), Rect2(1842, 2361, 489, 322)]
+},
+"_bras_odile": {
+"origine": Vector2(920.6667, 183.33333),
+"planches": [1, 1],
+"regions": [Rect2(0, 0, 734, 728), Rect2(738, 0, 734, 728)]
+},
+"_cafe": {
+"origine": Vector2(-173.33333, -88.666664),
+"planches": [1, 1, 1],
+"regions": [Rect2(963, 2746, 395, 242), Rect2(1362, 2746, 395, 242), Rect2(1761, 2746, 395, 242)]
+},
+"_chouquette": {
+"origine": Vector2(-46, -40),
+"planches": [1, 1, 1],
+"regions": [Rect2(1176, 3806, 139, 108), Rect2(1319, 3806, 139, 108), Rect2(1462, 3806, 139, 108)]
+},
+"_coin": {
+"origine": Vector2(-2, -2),
+"planches": [1],
+"regions": [Rect2(0, 2361, 501, 381)]
+},
+"_dessine_etoile": {
+"origine": Vector2(-372.66666, -167.33333),
+"planches": [1, 1],
+"regions": [Rect2(0, 1870, 1134, 487), Rect2(1138, 1870, 1134, 487)]
+},
+"_dessine_lampe": {
+"origine": Vector2(-80.666664, -22.666666),
+"planches": [1, 1, 1],
+"regions": [Rect2(181, 2998, 243, 214), Rect2(428, 2998, 243, 214), Rect2(675, 2998, 243, 214)]
+},
+"_eclat_0": {
+"origine": Vector2(-28.666666, -11.333333),
+"planches": [1, 1, 1],
+"regions": [Rect2(658, 4008, 88, 34), Rect2(750, 4008, 88, 34), Rect2(842, 4008, 88, 34)]
+},
+"_eclat_1": {
+"origine": Vector2(-63.333332, -13.333333),
+"planches": [1, 1, 1],
+"regions": [Rect2(2052, 3952, 192, 40), Rect2(2248, 3952, 192, 40), Rect2(0, 4008, 192, 40)]
+},
+"_eclat_10": {
+"origine": Vector2(-42.666668, -15.333333),
+"planches": [1, 1, 1],
+"regions": [Rect2(507, 3952, 130, 46), Rect2(641, 3952, 130, 46), Rect2(775, 3952, 130, 46)]
+},
+"_eclat_11": {
+"origine": Vector2(-35.333332, -17.333334),
+"planches": [1, 1, 1],
+"regions": [Rect2(1605, 3806, 109, 52), Rect2(1718, 3806, 109, 52), Rect2(1831, 3806, 109, 52)]
+},
+"_eclat_2": {
+"origine": Vector2(-56.666668, -15.333333),
+"planches": [1, 1, 1],
+"regions": [Rect2(1185, 3952, 172, 46), Rect2(1361, 3952, 172, 46), Rect2(1537, 3952, 172, 46)]
+},
+"_eclat_3": {
+"origine": Vector2(-49.333332, -17.333334),
+"planches": [1, 1, 1],
+"regions": [Rect2(2338, 3806, 151, 52), Rect2(0, 3952, 151, 52), Rect2(155, 3952, 151, 52)]
+},
+"_eclat_4": {
+"origine": Vector2(-42.666668, -11.333333),
+"planches": [1, 1, 1],
+"regions": [Rect2(1459, 4008, 129, 34), Rect2(1592, 4008, 129, 34), Rect2(1725, 4008, 129, 34)]
+},
+"_eclat_5": {
+"origine": Vector2(-35.333332, -13.333333),
+"planches": [1, 1, 1],
+"regions": [Rect2(1713, 3952, 109, 40), Rect2(1826, 3952, 109, 40), Rect2(1939, 3952, 109, 40)]
+},
+"_eclat_6": {
+"origine": Vector2(-28.666666, -15.333333),
+"planches": [1, 1, 1],
+"regions": [Rect2(909, 3952, 88, 46), Rect2(1001, 3952, 88, 46), Rect2(1093, 3952, 88, 46)]
+},
+"_eclat_7": {
+"origine": Vector2(-63.333332, -17.333334),
+"planches": [1, 1, 1],
+"regions": [Rect2(1944, 3806, 193, 52), Rect2(2141, 3806, 193, 52), Rect2(310, 3952, 193, 52)]
+},
+"_eclat_8": {
+"origine": Vector2(-56, -11.333333),
+"planches": [1, 1, 1],
+"regions": [Rect2(934, 4008, 171, 34), Rect2(1109, 4008, 171, 34), Rect2(1284, 4008, 171, 34)]
+},
+"_eclat_9": {
+"origine": Vector2(-49.333332, -13.333333),
+"planches": [1, 1, 1],
+"regions": [Rect2(196, 4008, 150, 40), Rect2(350, 4008, 150, 40), Rect2(504, 4008, 150, 40)]
+},
+"_engrenage_0": {
+"origine": Vector2(-47.333332, -46.666668),
+"planches": [1, 1, 1],
+"regions": [Rect2(1735, 3641, 143, 142), Rect2(1882, 3641, 143, 142), Rect2(2029, 3641, 143, 142)]
+},
+"_engrenage_1": {
+"origine": Vector2(-47.333332, -46.666668),
+"planches": [1, 1, 1],
+"regions": [Rect2(2176, 3641, 143, 142), Rect2(2323, 3641, 143, 142), Rect2(0, 3806, 143, 142)]
+},
+"_engrenage_2": {
+"origine": Vector2(-47.333332, -46.666668),
+"planches": [1, 1, 1],
+"regions": [Rect2(147, 3806, 143, 142), Rect2(294, 3806, 143, 142), Rect2(441, 3806, 143, 142)]
+},
+"_engrenage_3": {
+"origine": Vector2(-47.333332, -46.666668),
+"planches": [1, 1, 1],
+"regions": [Rect2(588, 3806, 143, 142), Rect2(735, 3806, 143, 142), Rect2(882, 3806, 143, 142)]
+},
+"_engrenage_4": {
+"origine": Vector2(-47.333332, -46.666668),
+"planches": [1, 1, 1],
+"regions": [Rect2(1441, 3641, 143, 142), Rect2(1588, 3641, 143, 142), Rect2(1029, 3806, 143, 142)]
+},
+"_fond_apres": {
+"origine": Vector2(-40, -30),
+"planches": [0, 0],
+"regions": [Rect2(0, 1174, 2520, 1170), Rect2(0, 2348, 2520, 1170)]
+},
+"_fond_avant": {
+"origine": Vector2(-40, -30),
+"planches": [0],
+"regions": [Rect2(0, 0, 2520, 1170)]
+},
+"_grille_pain": {
+"origine": Vector2(-97.333336, -55.333332),
+"planches": [1, 1, 1],
+"regions": [Rect2(805, 3439, 295, 178), Rect2(1104, 3439, 295, 178), Rect2(1403, 3439, 295, 178)]
+},
+"_main_douce": {
+"origine": Vector2(622, 129.33333),
+"planches": [1, 1],
+"regions": [Rect2(1476, 0, 576, 600), Rect2(0, 732, 576, 600)]
+},
+"_main_forte": {
+"origine": Vector2(705.3333, 434),
+"planches": [1, 1, 1],
+"regions": [Rect2(0, 2746, 317, 248), Rect2(321, 2746, 317, 248), Rect2(642, 2746, 317, 248)]
+},
+"_moitie_-1.0": {
+"origine": Vector2(-472.66666, -80.666664),
+"planches": [1, 1, 1],
+"regions": [Rect2(807, 3236, 801, 198), Rect2(1612, 3236, 801, 198), Rect2(0, 3439, 801, 198)]
+},
+"_moitie_1.0": {
+"origine": Vector2(-61.333332, -80.666664),
+"planches": [1, 1, 1],
+"regions": [Rect2(922, 2998, 803, 199), Rect2(1729, 2998, 803, 199), Rect2(0, 3236, 803, 199)]
+},
+"_pied": {
+"origine": Vector2(-36.666668, -127.333336),
+"planches": [1, 1, 1],
+"regions": [Rect2(505, 2361, 113, 374), Rect2(622, 2361, 113, 374), Rect2(739, 2361, 113, 374)]
+},
+"_reveil": {
+"origine": Vector2(-58.666668, -86.666664),
+"planches": [1, 1, 1],
+"regions": [Rect2(2160, 2746, 177, 234), Rect2(2341, 2746, 177, 234), Rect2(0, 2998, 177, 234)]
+},
+"_table_entiere": {
+"origine": Vector2(259.33334, 441.33334),
+"planches": [1, 1],
+"regions": [Rect2(580, 732, 1635, 530), Rect2(0, 1336, 1635, 530)]
+},
+"_tartine": {
+"origine": Vector2(-52, -51.333332),
+"planches": [1, 1, 1],
+"regions": [Rect2(955, 3641, 158, 157), Rect2(1117, 3641, 158, 157), Rect2(1279, 3641, 158, 157)]
+},
+"_tasse": {
+"origine": Vector2(-58, -57.333332),
+"planches": [1, 1, 1],
+"regions": [Rect2(298, 3641, 215, 161), Rect2(517, 3641, 215, 161), Rect2(736, 3641, 215, 161)]
+}
+}

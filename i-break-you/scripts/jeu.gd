@@ -9,7 +9,7 @@ const DEBRIS := [140, 400, 600]
 const PAS_SOURDS := ["cloche", "chant", "clic", "voix_ibrek", "voix_odile", "voix_philomene", "voix_diva"]
 
 var reglages := {"son": true, "musique": true, "vibrations": true, "ombres": true, "trait_": true, "herbe": true, "debris": 1, "fps": false, "figurines": true, "carton": true,
-	"scenes": 0}  ## scenes : les moments imagés des dialogues, 0 en film, 1 en dessin.
+	"moments": 0}  ## moments : les moments imagés des dialogues, 0 en film, 1 en dessin.
 var meilleur_temps := 0.0
 var records := {}  ## Meilleur temps de chaque défi.
 var factures := {}  ## La plus grosse facture de chaque mission.
