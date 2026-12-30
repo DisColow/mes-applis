@@ -115,6 +115,18 @@ Une partie commencée sur une autre carte ne reprend que le héros et sa progres
 mise à jour suivante l'apporte à tout le monde. Avant de publier, rejouer l'histoire dessus : `godot --headless --path . --fixed-fps 60 -- mission monde-officiel`
 (aussi `parcours` et `livraisons`). Une carte reçue avant sur le téléphone laisse la place au monde officiel s'il est plus récent.
 
+**Les décors en carton** : « Objets », tiroir « Limites ». Montagne, collines, sapins, immeubles ou paroi nue : un clic en pose un, tirer la souris en aligne
+autant qu'il faut. Longueur (6 à 60 m), hauteur (3 à 40 m) et peinture se règlent dans la fiche. Rien ne les casse et rien ne les traverse. Dans le code :
+`scripts/decoupe.gd`, qui dessine aussi le décor autour des cartes. Dans l'éditeur, le côté du décor qui cacherait la carte s'efface. Essais : `decoupes`, `captures-decoupes`.
+
+| La grande carte dans son carton | Les décors à poser |
+|---|---|
+| ![Carton](docs/editeur-carton-loin.png) | ![Décors](docs/editeur-decoupes.png) |
+| **Régler une montagne** | **Une zone « désert »** |
+| ![Réglages](docs/editeur-decoupe-reglee.png) | ![Désert](docs/editeur-zone-desert.png) |
+| **Le même désert, en jeu** | **Une zone « ville », en jeu** |
+| ![Désert en jeu](docs/zone-desert-carton.png) | ![Ville en jeu](docs/zone-ville-carton.png) |
+
 **Les zones** : le bouton en haut à gauche choisit la carte à modifier. La grande carte (hameau, plaine, village, ville), Chutt, la Vallée des cascades, et jusqu'à vingt-quatre
 zones créées dans l'éditeur, de 116 mètres sur 326. On passe de l'une à l'autre par un portail (« Objets », tiroir « Passages »), derrière un court chargement :
 une seule zone est en mémoire à la fois. Le héros garde son niveau, ses pièces et son équipement, et chaque zone reste comme on l'a laissée, sauvegarde comprise.
@@ -131,7 +143,8 @@ Essais : `editeur`, `mondes` (créer une zone, la relier, y voyager, y reprendre
 ## Le monde dans un carton
 
 La mapmonde tient dans un carton ouvert, posé sur une table, dans un sous-sol. Le réglage **Dans un carton** ramène les montagnes et le ciel d'avant ;
-rien d'autre ne change de place. Morneville, Chutt et le début de l'histoire gardent leur ciel.
+rien d'autre ne change de place. Les zones créées dans l'éditeur ont chacune leur carton, avec un décor assorti à leur sol. Morneville, Chutt, les défis et le
+début de l'histoire gardent leur ciel.
 
 | Au départ | Au pied d'une paroi |
 |---|---|
@@ -488,6 +501,42 @@ nouveaux par les airs quand il n'en reste plus.
 | L'obus | La rafale | Les classeurs |
 |---|---|---|
 | ![Obus](docs/combat-canon.png) | ![Rafale](docs/combat-rafale.png) | ![Classeurs](docs/combat-bombes.png) |
+
+### La recherche et les renforts
+
+![Les renforts tombent du ciel](docs/recherche-renforts.png)
+
+Sur la grande carte, NORMA n'envoie plus personne sans raison. Elle vient quand Ibrek **rase un de ses bâtiments** ou **démonte
+ses automates**. Des étoiles s'allument sous la fiche, et des parachutistes tombent.
+
+| Étoiles | Dégâts (un bâtiment = 1, un soldat = 1/3, un char = 1) | À partir du niveau |
+|---|---|---|
+| 1 | 1 | 1 |
+| 2 | 3 | 8 |
+| 3 | 6 | 20 |
+| 4 | 10 | 35 |
+
+- **Chaque gros dégât appelle une vague**, jamais plus de trois en réserve. La première met cinq secondes à partir : filer
+  avant suffit pour qu'elle ne vienne pas.
+- **Démonter les renforts n'en appelle pas d'autres** : une fois tous cassés, c'est fini.
+- **Casser chez les habitants** ne regarde pas NORMA.
+- **Dans un camp**, seule la sirène appelle du monde. Pendant une mission, une livraison, un défi de planche ou le combat contre
+  le Tamanorme, la recherche s'arrête. Chutt et Morneville ont leurs propres règles.
+
+**Avoir la paix** est facile : il suffit de ne plus être vu. Au bout de 2,5 secondes, « ON TE CHERCHE » s'affiche et une barre se
+vide, en 5 à 10 secondes selon les étoiles. Vide, tout le monde oublie, et les renforts remontent au ciel.
+
+- **Derrière un mur, un abri ou une colline**, les automates ne le voient plus. Ils vont fouiller là où ils l'ont vu en dernier.
+- **Sous un carton** : le bouton CARTON apparaît dès qu'on le cherche (touche X). Tout le monde oublie en trois secondes. On peut marcher
+  dessous, à petits pas. Il ne s'enfile pas à moins de 12 m d'un automate qui regarde, et un carton qui marche sous son nez
+  finit par l'intriguer. Taper, sauter ou rouler l'envoie valser.
+- **Sous l'eau** et **dans un camp libéré**, on est caché aussi.
+
+| Sous le carton | La paix |
+|---|---|
+| ![Le carton](docs/recherche-carton-marche.png) | ![La paix](docs/recherche-paix.png) |
+
+Tous les réglages sont en haut de `scripts/recherche.gd`.
 
 ### Les figurines
 
@@ -1368,6 +1417,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - La course-poursuite n'a été courue que par un robot : sa difficulté est à régler avec de vrais pouces, et sa fluidité à mesurer sur un vrai téléphone.
 - L'eau n'a été essayée que par des robots, et sa fluidité n'a pas encore été mesurée sur un vrai téléphone.
 - Les ennemis ne contournent pas les bâtiments.
+- La recherche n'a été essayée que par des robots : le nombre de renforts et les durées sont à régler avec de vrais doigts.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
   hésiter. Sa difficulté pour une vraie personne reste à vérifier.
 - Le héros mécanique (environ 20 000 triangles) n'a pas encore été mesuré sur un vrai téléphone.
@@ -1409,9 +1459,10 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `eau.gd`, `nage.gd` | les rivières et les lacs : lits, surface, poissons, coffres ; nager et plonger |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |
+| `recherche.gd`, `cachette.gd` | les étoiles, les renforts, qui voit le héros, l'oubli ; le carton pour se cacher |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
-| `monde.gd` | la carte, les objectifs, les renforts, les chatons |
+| `monde.gd` | la carte, les objectifs, les chatons |
 | `chaton.gd` | un chaton ou Chouquette : ses robes, ses poses et ses mouvements |
 | `chutt.gd`, `sol_chutt.gd` | Chutt : plan, étapes, bruit, cloche, couleurs mangées et rendues |
 | `oreille.gd`, `cornet.gd`, `chuchoteur.gd`, `poules.gd` | L'Oreille géante, les cornets, les habitants qui chuchotent, les poules en chaussons |
@@ -1519,6 +1570,8 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --headless --path . --fixed-fps 60 -- camps        # sirène, renforts, libération, couleur
+godot --headless --path . --fixed-fps 60 -- recherche    # étoiles, renforts, cachettes, carton
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-recherche   # ses images
 godot --headless --path . --fixed-fps 60 -- camp-partie  # un robot libère les trois camps
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-camps   # leurs images
 godot --headless --path . --fixed-fps 60 -- livraisons   # un robot fait les trois livraisons

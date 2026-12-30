@@ -69,6 +69,7 @@ const FICHES := {
 ## Les tiroirs de la palette, dans l'ordre. Les objets du jeu (Carte.OBJETS) y sont rangés aussi.
 const TIROIRS := {
 	"Passages": ["portail"],
+	"Limites": ["cime", "colline", "sapins", "immeubles", "paroi"],
 	"Nature": ["sapin", "arbre", "buisson", "buisson_fleuri", "haie", "fleurs", "rocher", "gros_rocher", "souche", "tronc", "champignon"],
 	"Jardin": ["banc", "pique_nique", "parasol", "puits", "fontaine", "statue", "linge", "nain", "niche", "boite_lettres", "barbecue", "balancoire", "toboggan"],
 	"Ferme": ["botte", "cloture", "tracteur", "charrette", "silo", "epouvantail", "ruche", "brouette", "bois", "abreuvoir"],
@@ -95,7 +96,7 @@ const AVANT := Vector3(PI / 2, 0, 0)  ## Un cylindre couché vers l'avant.
 
 ## Son genre dans la carte.
 static func genre(quoi: String) -> String:
-	return "portail" if quoi == "portail" else "objet"
+	return "decoupe" if Decoupe.GENRES.has(quoi) else ("portail" if quoi == "portail" else "objet")
 
 
 static func a(quoi: String) -> bool:

@@ -44,6 +44,7 @@ var fautif := true  ## Faux pendant qu'un coup des ennemis porte : les habitants
 var mission: Mission  ## Seulement pendant la première mission.
 var siestes := 0
 var _dormait := false
+var recherche := Recherche.new()
 var reprises := Reprises.new()
 var sauvegarde := Sauvegarde.new()
 var zone := "monde"  ## Quelle carte du jeu c'est (voir Mondes).
@@ -74,6 +75,7 @@ var prises := Prises.new()
 var montagne := Montagne.new()
 var sol := Sol.new()
 var plaine := Plaine.new()
+var boite := Rect2(Carton.COIN, Carton.FIN - Carton.COIN)  ## Les parois de ce carton-là.
 var carton := false  ## Cette mapmonde-ci est dans un carton (voir carton.gd). Jamais Morneville, Chutt ni le début de l'histoire.
 var eau := Eau.new()
 var herbes: Array[Herbes] = [Herbes.gazon(), Herbes.touffes()]
@@ -148,6 +150,8 @@ func _ready() -> void:
 	_construit()
 	quetes.monde = self
 	add_child(quetes)
+	recherche.monde = self
+	add_child(recherche)
 	reprises.monde = self
 	add_child(reprises)
 	_modele = {"batiments": [], "objets": [], "structures": [], "ennemis": [], "chats": chats_total}
@@ -279,12 +283,16 @@ func _terrain() -> void:
 	_nuages_ciel()
 	if not carton:
 		_mer(Color(0.3, 0.7, 0.95))
-	elif Carte.edition:  # Vues d'en haut, les parois gêneraient : juste la table.
-		_mer(Color(0.66, 0.46, 0.33))
 	else:
-		var c := Carton.new()
-		c.monde = self
-		add_child(c)
+		_met_en_carton()
+
+
+## Le carton, sa table et son sous-sol.
+func _met_en_carton(theme := "prairie") -> void:
+	var c := Carton.new()
+	c.monde = self
+	c.theme = theme
+	add_child(c)
 
 
 ## Les rivières et les lacs de la carte.
@@ -359,7 +367,7 @@ func borne_vol(avant: Vector3, p: Vector3) -> Vector3:
 	p.x = clampf(p.x, Montagne.X0 - 60.0, Plaine.X1 + 60.0)
 	p.z = clampf(p.z, Plaine.Z1 - 60.0, Plaine.Z0 + 60.0)
 	if carton:
-		p = Carton.dedans(p)
+		p = Carton.dedans(p, boite)
 	if p.y < Envol.LIBRE and jouable(p).distance_to(p) > 0.05:
 		p.y = Envol.LIBRE
 	return p
@@ -459,7 +467,7 @@ func ecarte_nuages(pos: Vector3, dir: Vector3) -> void:
 		var tw := n.create_tween().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.tween_interval(clampf(devant * 0.004, 0.0, 0.7))
 		var la := n.position + vers * (110.0 - cote.length()) + dir * 25.0
-		tw.tween_property(n, "position", Carton.dedans(la) if carton else la, 1.6)
+		tw.tween_property(n, "position", Carton.dedans(la, boite) if carton else la, 1.6)
 
 
 ## Arrache le sol : cuvette, plaques de terre qui volent, et tout ce qui était posé dessus tombe.
@@ -556,6 +564,10 @@ func pose_ajout(a: Dictionary) -> Node3D:
 			n.rotation.y = a.rot
 		"portail":
 			n = pose_portail(a)
+		"decoupe":
+			n = Decoupe.new(a)
+			n.transform = Transform3D(Basis(Vector3.UP, a.rot), Vector3(a.x, Decoupe.pied(self, a.x, a.z, a.rot, a.l), a.z))
+			add_child(n)
 	return n
 
 
@@ -798,7 +810,7 @@ func _construit() -> void:
 			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
 		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
 	_portail_prevu(Mondes.VALLEE, VERS_VALLEE.x, VERS_VALLEE.y, CAP_VALLEE)
-	_pose_ajouts(["objet", "ennemi", "portail"])
+	_pose_ajouts(["objet", "ennemi", "portail", "decoupe"])
 	_fixe = true
 	guichet = Guichet.new()
 	guichet.monde = self
@@ -1391,33 +1403,9 @@ func _process(dt: float) -> void:
 		_envoie_renfort()
 
 
+## Ici, les renforts ne viennent que si on les a cherchés : voir recherche.gd. Morneville a les siens.
 func _envoie_renfort() -> void:
-	if heros.position.z > -60.0 or absf(heros.position.x) > BORD_X or machine.active:
-		return
-	var proches := 0
-	for e in ennemis:
-		if not e.vole and e.position.distance_to(heros.position) < 50.0:
-			proches += 1
-	var but := 3 + int(Puissance.cran(niveau) / 2.0)
-	for k in mini(2, but - proches):
-		var a := randf() * TAU
-		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(11, 18)
-		p.x = clampf(p.x, -BORD_X + 4, barrages.est() - 4)
-		p.z = maxf(p.z, barrages.nord() + 2.0)
-		if p.z < Barrages.ROC_Z0 + 1.0 and p.z > Barrages.ROC_Z1 - 1.0:  # Pas sur les rochers.
-			p.z = Barrages.ROC_Z0 + 3.0
-		if eau.mouille(p.x, p.z):  # Un automate de NORMA ne sait pas nager.
-			continue
-		p.y = 26.0
-		var t := 0
-		if Puissance.cran(niveau) >= 5.0 and randf() < 0.35:
-			t = 1
-		if Puissance.cran(niveau) >= 7.0 and randf() < 0.2:
-			t = 2
-		if t == 0 and Puissance.cran(niveau) >= 3.5 and randf() < 0.22:
-			t = 3
-		ajoute_ennemi(p, t)
-	_livre_abri()
+	pass
 
 
 ## NORMA livre aussi des barrières, au cas où il n'en resterait plus dans le coin.

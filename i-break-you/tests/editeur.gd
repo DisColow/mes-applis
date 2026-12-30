@@ -629,6 +629,152 @@ func captures_defis() -> void:
 	await photo("editeur-zones")
 
 
+## Le carton dans l'éditeur, et ce qu'on y découpe soi-même : poser, aligner, régler, relire, puis s'y cogner en jeu.
+func decoupes() -> void:
+	var v := func(ok: bool, quoi: String) -> void: essai.verifie(ok, quoi)
+	await ouvre()
+	var cartons := func() -> Array: return ed.monde.get_children().filter(func(n: Node) -> bool: return n is Carton)
+	v.call(ed.monde.carton and cartons.call().size() == 1, "la grande carte est dans son carton, dans l'éditeur aussi")
+	var c: Carton = cartons.call()[0]
+	ed.vise = Vector2(0, -20)
+	ed.lacet = 0.0
+	ed.recul = 120.0
+	await patiente(60)
+	v.call(c._rangees.size() == 3 and not c._rangees[2][0].visible and c._rangees[0][0].visible and c._rangees[1][0].visible, "les montagnes entre la vue et la carte s'effacent, les autres restent")
+	for g: String in Decoupe.GENRES:
+		var p := pose("decoupe", g, Vector2(-30, -40 - 12 * Decoupe.GENRES.keys().find(g)))
+		v.call(p != null and p.noeud is Decoupe and ed.nom_de(p) == Decoupe.GENRES[g].nom, "se pose : " + g)
+	var m := ed.choses[-1]
+	ed.regle(m, "h", 18.0)
+	ed.regle(m, "l", 30.0)
+	v.call(m.ajout.h == 18.0 and ed.carte.ajoute[-1].l == 30.0, "sa taille se règle")
+	# Tirer une ligne.
+	var n := ed.choses.size()
+	ed.prend_modele("decoupe", "colline")
+	ed._depart = Vector3(200, 0, -100)
+	ed._depart_ecran = Vector2.ZERO
+	ed._souris = Vector2(200, 100)
+	ed._sol = Vector3(272, 0, -100)
+	ed._tire = "rangee"
+	ed._relache()
+	var ligne: Array = ed.choses.slice(n)
+	v.call(ligne.size() == 3 and ligne.all(func(x: Editeur.Chose) -> bool: return absf(x.ajout.l - 25.0) < 0.1 and absf(x.ajout.z + 100.0) < 0.1), "tirer une ligne de 72 m en aligne trois")
+	ed.annule()
+	v.call(ed.choses.size() == n, "un seul « Annuler » enlève la ligne")
+	ed.refais()
+	ed.modele = {}
+	ed._lache_fantome()
+	ed.enregistre()
+	var relue := Carte.ouvre(Editeur.chemin())
+	v.call(relue.en_texte() == ed.racine.en_texte() and relue.ajoute.size() == 8, "le fichier les garde")
+	# En jeu : on s'y cogne, et rien ne les casse.
+	ed.vise = Vector2(236, -85)
+	ed.niveau_essai = 30
+	ed.essaie()
+	await essai.images(30)
+	var jeu: Monde = essai.principal.monde
+	jeu.sans_arret = true
+	var decors := jeu.get_children().filter(func(x: Node) -> bool: return x is Decoupe)
+	v.call(decors.size() == 8, "ils sont dans le jeu")
+	jeu.heros.position = Vector3(236, jeu.hauteur(236, -92) + 0.2, -92)
+	await essai.images(5)
+	for k in 90:
+		jeu.heros.velocity = Vector3(0, jeu.heros.velocity.y, -12)
+		jeu.heros.move_and_slide()
+		await essai.images(1)
+	v.call(jeu.heros.position.z > -100.5, "on ne passe pas au travers (%.1f)" % jeu.heros.position.z)
+	jeu.frappe_zone(Vector3(236, 2, -99), 9.0, 999.0, Vector3.FORWARD * 9)
+	await essai.images(20)
+	v.call(decors.all(func(x: Node) -> bool: return is_instance_valid(x)), "ni les casser")
+	ed.revient()
+	await essai.images(8)
+	# Une zone a son propre carton.
+	var id := ed.neuve_zone("Le Bac à sable", "desert")
+	await ed.ouvre_zone(id)
+	await essai.images(5)
+	v.call(ed.monde.carton and cartons.call().size() == 1 and cartons.call()[0]._rangees.size() == 4, "une zone neuve a son propre carton, fermé des quatre côtés")
+	ed.vise = Vector2(0, 0)
+	ed.essaie()
+	await essai.images(30)
+	jeu = essai.principal.monde
+	jeu.sans_arret = true
+	var dehors := 0
+	for ou: Vector2 in [Vector2(-57.5, -100), Vector2(57.5, -100), Vector2(0, 13.5), Vector2(0, -311.5)]:
+		jeu.heros.position = Vector3(ou.x, jeu.hauteur(ou.x, ou.y) + 0.2, ou.y)
+		await essai.images(30)
+		var oeil := jeu.camera.global_position
+		if not jeu.boite.has_point(Vector2(oeil.x, oeil.z)) or not jeu.boite.has_point(Vector2(jeu.heros.position.x, jeu.heros.position.z)):
+			dehors += 1
+	v.call(dehors == 0, "ni le héros ni la caméra n'en sortent")
+	ed.revient()
+	await essai.images(8)
+	Jeu.reglages.carton = false
+	await ed.ouvre_zone("monde")
+	v.call(not ed.monde.carton and cartons.call().is_empty(), "réglage éteint, les vraies montagnes reviennent dans l'éditeur aussi")
+	Jeu.reglages.carton = true
+
+
+func captures_decoupes() -> void:
+	await ouvre()
+	var regarde := func(ou: Vector2, recul: float, lacet := 0.0, tangage := -0.8) -> void:
+		ed.vise = ou
+		ed._vise = ou
+		ed.recul = recul
+		ed._recul = recul
+		ed.lacet = lacet
+		ed._lacet = lacet
+		ed.tangage = tangage
+		ed._tangage = tangage
+	ed.vue.dis("")
+	regarde.call(Vector2(20, -60), 150.0, 0.25, -0.5)
+	await photo("editeur-carton")
+	regarde.call(Vector2(200, -150), 420.0, 0.2, -0.75)
+	await photo("editeur-carton-loin")
+	regarde.call(Vector2(470, -150), 300.0, PI / 2, -0.35)
+	await photo("/tmp/cap/dehors-est")
+	regarde.call(Vector2(0, 40), 260.0, 0.0, -0.3)
+	await photo("/tmp/cap/dehors-sud")
+	await ed.ouvre_zone(ed.neuve_zone("Le Vallon", "prairie"))
+	ed.vue.dis("")
+	var x := -38.0
+	for g: Array in [["cime", "prairie"], ["sapins", "prairie"], ["cime", "neige"]]:
+		ed.regle(pose("decoupe", g[0], Vector2(x, -62)), "theme", g[1])
+		x += 38.0
+	x = -40.0
+	for g: Array in [["colline", "prairie"], ["immeubles", "prairie"], ["paroi", "prairie"], ["colline", "desert"]]:
+		ed.regle(pose("decoupe", g[0], Vector2(x, -34)), "theme", g[1])
+		x += 27.0
+	ed.prend_outil(Editeur.Outil.OBJETS)
+	ed.vue._tiroir = "Limites"
+	ed.vue._outil_vu = -1
+	ed.vue._maj()
+	regarde.call(Vector2(0, -42), 78.0, 0.0, -0.42)
+	await photo("editeur-decoupes")
+	ed.prend_outil(Editeur.Outil.CHOISIR)
+	prends(chose("decoupe", "cime", Vector2(-38, -62)))
+	ed.choix_change.emit()
+	regarde.call(Vector2(-22, -50), 62.0, -0.35, -0.4)
+	await photo("editeur-decoupe-reglee")
+	for t: String in ["desert", "ville"]:
+		var id := ed.neuve_zone(t.capitalize(), t)
+		await ed.ouvre_zone(id)
+		ed.vue.dis("")
+		pose("batiment", Carte.MAISONS.keys()[0], Vector2(-18, -12))
+		regarde.call(Vector2(0, -60), 150.0, 0.3, -0.55)
+		await photo("editeur-zone-" + t)
+		ed.prend_outil(Editeur.Outil.CHOISIR)
+		ed.vise = Vector2(-20, 5)
+		ed.niveau_essai = 1
+		ed.essaie()
+		await essai.images(60)
+		essai.principal.monde.camera.lacet = 0.8
+		essai.principal.monde.camera.tangage = 0.1
+		await essai.images(20)
+		await essai.photo("zone-%s-carton" % t)
+		ed.revient()
+		await essai.images(8)
+
+
 func patiente(n: int) -> void:
 	RenderingServer.render_loop_enabled = false
 	ed.vue._labo_attend = true  # Sinon les vignettes seraient prises sans avoir été dessinées.

@@ -30,13 +30,19 @@ func places_reprises() -> Array:
 
 
 func _terrain() -> void:
+	carton = Carton.actif()
+	boite = Rect2(-BORD_X - 15.0, FOND_Z - 15.0, BORD_X * 2.0 + 30.0, DEBUT_Z - FOND_Z + 31.0)
 	_eaux()
 	sol.prend(plan)
-	_cretes(false)
+	if not carton:
+		_cretes(false)
 	sol.monde = self
 	add_child(sol)
 	_nuages_ciel()
-	_mer(Mondes.THEMES[plan.theme].mer)
+	if carton:
+		_met_en_carton(plan.theme)
+	else:
+		_mer(Mondes.THEMES[plan.theme].mer)
 
 
 func _construit() -> void:
@@ -58,7 +64,7 @@ func _construit() -> void:
 	voisinage.monde = self
 	add_child(voisinage)
 	livraisons.monde = self
-	_pose_ajouts(["objet", "ennemi", "portail"])
+	_pose_ajouts(["objet", "ennemi", "portail", "decoupe"])
 
 
 # --- Où est le sol --------------------------------------------------------------

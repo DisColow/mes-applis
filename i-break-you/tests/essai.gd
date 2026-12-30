@@ -77,6 +77,7 @@ extends Node
 ##   passages  essaie de contourner chaque passage fermé, puis les ouvre ; captures-passages refait leurs images ;
 ##   barrages  essaie de contourner les trois grands barrages, gagne chaque équipement, ouvre et passe ; captures-barrages refait leurs images ;
 ##   quetes    vérifie les petites quêtes, le carnet, la flèche et les récompenses ; captures-quetes refait leurs images ;
+##   recherche vérifie que casser chez NORMA attire des renforts, et qu'on a facilement la paix ; captures-recherche refait ses images ;
 ##   camps     vérifie les camps de NORMA : gardes, sirène, renforts, libération, habitants ; captures-camps refait leurs images ;
 ##   camp-partie  un robot du niveau conseillé attaque chaque camp, gardes et sirène compris ;
 ##   pilotis   casse un à un les pieds des tours géantes : rien ne tombe avant le dernier ; captures-pilotis refait leurs images ;
@@ -125,6 +126,8 @@ func _ready() -> void:
 		"carton": await carton()
 		"captures-carton": await captures_carton()
 		"editeur": await _editeur().joue()
+		"decoupes": await _editeur().decoupes()
+		"captures-decoupes": await _editeur().captures_decoupes()
 		"mondes": await _editeur().zones()
 		"defis-editeur": await _editeur().defis()
 		"captures-defis-editeur": await _editeur().captures_defis()
@@ -139,6 +142,7 @@ func _ready() -> void:
 		"captures-barrages": await captures_barrages()
 		"logique": await logique()
 		"camps": await camps()
+		"recherche", "captures-recherche": await _recherche()
 		"camp-partie": await camp_partie()
 		"captures-camps": await captures_camps()
 		"machine": await machine()
@@ -278,6 +282,13 @@ func _eau() -> void:
 	e.essai = self
 	add_child(e)
 	await e.joue()
+
+
+func _recherche() -> void:
+	var e: Node = load("res://tests/recherche.gd").new()
+	e.essai = self
+	add_child(e)
+	await e.call({"recherche": "joue", "captures-recherche": "captures"}[mode])
 
 
 func _poursuite() -> void:

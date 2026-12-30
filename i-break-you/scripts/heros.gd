@@ -37,6 +37,7 @@ var saut_tenu := false
 var acro := Acrobaties.new()
 var grimpe := Grimpe.new()
 var envol := Envol.new()
+var carton := Cachette.new()
 var nage := Nage.new()
 var fardeau := Fardeau.new()
 var aura := Aura.new()
@@ -138,6 +139,8 @@ func _ready() -> void:
 	acro.h = self
 	grimpe.h = self
 	envol.h = self
+	carton.h = self
+	add_child(carton)
 	nage.h = self
 	fardeau.h = self
 	aura.h = self
@@ -457,7 +460,7 @@ func _annonce_esquive() -> void:
 ## Face à NORMA, son niveau ne le protège pas : seuls les points de Résistance et la casserole comptent.
 ## Un seul coup ne met jamais K.-O. un héros en pleine forme.
 func blesse(d: float, de_norma := true) -> void:
-	if fige or sieste > 0.0 or repit > 0.0:
+	if fige or sieste > 0.0 or repit > 0.0 or carton.actif:  # Une balle perdue ne le trahit pas.
 		return
 	if nage.plonge and de_norma:  # Sous l'eau, plus rien de NORMA ne l'atteint.
 		return
@@ -675,6 +678,7 @@ func _physics_process(dt: float) -> void:
 	elif _sans_coup > 4.0 / sqrt(carrure.aplomb()):
 		vie = minf(VIE_MAX, vie + dt * 15.0 * carrure.aplomb())
 	var libre := not fige and sieste <= 0.0
+	carton.avance(dt)
 	_tient_turbo(dt)
 	aura.avance(dt)
 	if planche.active:
@@ -712,7 +716,7 @@ func _physics_process(dt: float) -> void:
 		var v := entree.limit_length(1.0)
 		dir = Vector3(v.x, 0, v.y).rotated(Vector3.UP, monde.camera.lacet)
 		_cap = lerp_angle(_cap, atan2(-dir.x, -dir.z), minf(1.0, dt * 12.0))
-	var vit := dir * _allure_sol() * lerpf(1.0, SPRINT * competences.vaut(Competences.S.FULGURANT), sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) * nage.patauge() + aspiration
+	var vit := dir * _allure_sol() * lerpf(1.0, SPRINT * competences.vaut(Competences.S.FULGURANT), sprint) * (0.55 if charge > 0.0 else (0.8 if porte or fardeau.tient() else 1.0)) * (0.0 if _arrachage > 0.0 or fardeau._effort >= 0.0 else 1.0) * nage.patauge() * (Cachette.LENT if carton.actif else 1.0) + aspiration
 	aspiration = Vector3.ZERO
 	if monde.visee.active and libre and _pouvoir < 0 and monde.visee.point().distance_to(position) < 11.0:
 		var face := monde.visee.point() - position  # Verrouillé : il tourne autour sans quitter la pièce des yeux.

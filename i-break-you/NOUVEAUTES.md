@@ -5,6 +5,21 @@
 - **À explorer aussi** : un sentier jusqu'à la source, deux cabanes au bord du lac, et une pompe de NORMA qui ne demande qu'à tomber.
 - **Dans l'éditeur** : la vallée s'ouvre avec le sélecteur de carte et se modifie en entier. L'outil « Eau » marche partout, et sait poser des cascades. Une eau que tu avais déjà réglée ou déplacée dans la grande carte y reste.
 
+**NORMA te recherche.** Rase un de ses bâtiments ou démonte ses automates : des étoiles s'allument et des parachutistes tombent.
+
+- **Avoir la paix est facile** : sors de leur vue, derrière un mur ou en courant. Une barre se vide, et tout le monde oublie.
+- **Le CARTON** : dès qu'on te cherche, un bouton te cache dessous, et on t'oublie en trois secondes. Tu peux marcher avec, à petits pas.
+- **Une fois la paix revenue**, les renforts rouvrent leur parachute et remontent au ciel.
+- **Sans rien casser chez NORMA, plus aucun renfort ne vient.** Avant, il en tombait sans arrêt dans le village et la ville.
+- **Une seule étoile au début**, puis deux au niveau 8, trois au niveau 20 et quatre au niveau 35.
+- **Sous l'eau** et **dans un camp libéré**, tu es caché aussi. Dans les camps, seule la sirène appelle des renforts.
+
+**L'éditeur de monde est dans le carton, lui aussi.** On y voit les vraies parois, la table et les montagnes découpées. Celles qui te cacheraient la carte s'effacent toutes seules.
+
+- **Des décors en carton à poser** : « Objets », tiroir « Limites ». Montagnes, collines, sapins, immeubles ou paroi toute nue, pour délimiter un endroit. Rien ne les casse, rien ne passe à travers.
+- **Tire une ligne** : garde le bouton appuyé, et ils s'alignent tout du long. Longueur, hauteur et peinture se règlent ensuite.
+- **Tes zones ont chacune leur carton**, avec un décor assorti au sol : montagnes, dunes rouges, sommets enneigés ou immeubles.
+
 **Une course-poursuite.** L'Hippopotanorme, un broyeur géant de NORMA, a mangé ta masse et te poursuit en broyant tout le paysage. Bouton « Course-poursuite » du menu.
 
 - **Tu fuis en planche** sur deux kilomètres et demi : campagne, village, forêt, zone grise, canyon. Deux flèches, SAUT et TURBO, elle accélère toute seule.
