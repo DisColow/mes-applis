@@ -19,6 +19,7 @@ const XP := [1, 2, 3, 4, 5]
 
 static var _formes: Array[Mesh] = []
 static var _panneaux: Array[Mesh] = []
+static var _formes_loin: Array[Mesh] = []
 static var _verre: ShaderMaterial
 static var _boites := {}  ## Côté du bloc -> forme de collision.
 
@@ -101,7 +102,33 @@ static func formes() -> Array[Mesh]:
 			.boite(Vector3(0.05, T * 0.56, 0.23), Vector3.ZERO, cadre).boite(Vector3(T * 0.54, 0.05, 0.23), Vector3.ZERO, cadre) \
 			.boite(Vector3(T * 0.74, 0.1, 0.34), Vector3(0, -T * 0.36, 0), cadre)
 		_formes.append(v.maillage())
+		var loin := formes_loin()
+		for g in 4:  # L'ombre d'un joint ou d'une tuile ne se voit pas.
+			(_formes[g] as ArrayMesh).shadow_mesh = loin[g]
 	return _formes
+
+
+## Les mêmes, vues de loin : un cube nu, un toit sans tuiles, une vitre sans croisillons.
+static func formes_loin() -> Array[Mesh]:
+	if _formes_loin.is_empty():
+		_formes_loin.append(Formes.new().boite(Vector3.ONE * T, Vector3.ZERO, Color.WHITE.darkened(0.05)).maillage())
+		for genre in [Genre.PENTE_G, Genre.PENTE_D, Genre.FAITE]:
+			_formes_loin.append(_toit(genre, true))
+		_formes_loin.append(Formes.new().boite(Vector3(T * 0.66, T * 0.68, 0.16), Vector3.ZERO, Color(0.16, 0.13, 0.24)) \
+			.boite(Vector3(T * 0.54, T * 0.56, 0.2), Vector3.ZERO, Color.WHITE.darkened(0.08)).maillage())
+	return _formes_loin
+
+
+## Ce qu'on dessine de lui : 0 de près, 1 sans les petits détails, 2 sans le trait non plus (voir Finesse).
+func finesse(n: int) -> void:
+	for m in get_children():
+		var g := _multi.find(m.multimesh) if m is MultiMeshInstance3D else -1
+		if g < 0:
+			continue
+		if is_equal_approx(cote, T):
+			_multi[g].mesh = (formes_loin() if n > 0 else formes())[g]
+		if g != Genre.VITRE or not fade:
+			m.material_override = Formes.materiau_sans_trait() if n == 2 or n == 1 and g == Genre.VITRE else Formes.materiau()
 
 
 ## Les grands panneaux gris : un cube nu, et une façade de quatre petites fenêtres. Vues de la rue, elles
@@ -133,11 +160,14 @@ static func verre() -> ShaderMaterial:
 
 
 ## Un pan de toit à 45°, en rangées de tuiles, avec le mur qui monte jusque dessous.
-static func _toit(genre: Genre) -> ArrayMesh:
+static func _toit(genre: Genre, loin := false) -> ArrayMesh:
 	var f := Formes.new()
 	var large := T if genre != Genre.FAITE else T * 0.5
 	var n := 4 if genre != Genre.FAITE else 2
 	for s: float in ([1.0] if genre == Genre.PENTE_G else ([-1.0] if genre == Genre.PENTE_D else [1.0, -1.0])):
+		if loin:
+			f.boite(Vector3(large * 1.42, 0.2, T), Vector3((-T * 0.5 + large * 0.5) * s, (large - T) * 0.5, 0), Color.WHITE.darkened(0.08), Vector3(0, 0, PI / 4 * s))
+			continue
 		for k in n:
 			var x := -T * 0.5 + (k + 0.5) * large / n
 			f.boite(Vector3(large / n * 1.77, 0.2, T + (0.06 if k % 2 else 0.03)), Vector3(x * s, x - 0.02, 0), Color.WHITE.darkened(0.0 if k % 2 else 0.13), Vector3(0, 0, (PI / 4 + 0.09) * s))
@@ -158,7 +188,7 @@ static func _toit(genre: Genre) -> ArrayMesh:
 			h.reverse()
 		f.triangle(h[2], h[1], h[0], mur)
 		f.triangle(h[0], h[3], h[2], mur)
-	if genre == Genre.FAITE:
+	if genre == Genre.FAITE and not loin:
 		f.cylindre(0.17, 0.17, T, Vector3(0, 0.04, 0), Color.WHITE.darkened(0.2), Vector3(PI / 2, 0, 0), 6)
 	return f.maillage()
 

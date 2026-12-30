@@ -80,6 +80,7 @@ var structures: Array[Structure] = []
 var prises := Prises.new()
 var montagne := Montagne.new()
 var sol := Sol.new()
+var finesse := Finesse.new()
 var plaine := Plaine.new()
 var village: Village  ## Seulement sur la grande carte.
 var boite := Rect2(Carton.COIN, Carton.FIN - Carton.COIN)  ## Les parois de ce carton-là.
@@ -161,6 +162,8 @@ func _ready() -> void:
 	add_child(recherche)
 	reprises.monde = self
 	add_child(reprises)
+	finesse.monde = self
+	add_child(finesse)
 	_modele = {"batiments": [], "objets": [], "structures": [], "ennemis": [], "chats": chats_total}
 	for l: Array in [["batiments", batiments], ["objets", objets], ["structures", structures], ["ennemis", ennemis]]:
 		_modele[l[0]].append_array(l[1])

@@ -1,6 +1,9 @@
 extends Node
 ## Le hameau en terrasses. Lancés par essai.gd :
 ##   village           vérifie les étages, les ponts, l'escalier, le lacet, et qu'on ne reste pas coincé dans le ravin ;
+##   finesse  ce qui est loin est simplifié, et redevient entier de près ou au premier coup ;
+##   calcul-village  le temps de calcul par image, script par script ;
+##   mesure-village [detail] [brut]  compte ce que l'écran dessine depuis le hameau, et ce que pèse chaque morceau du monde ;
 ##   captures-village  refait ses images ;  vue-village  les mêmes et d'autres, dans /tmp/vues.
 
 var essai: Node
@@ -13,6 +16,9 @@ const VUES := [["depart", Vector3(1.5, 4.2, 15), Vector3(-7, 7.5, -30)], ["ciel"
 func joue() -> void:
 	match essai.mode:
 		"village": await verifie_tout()
+		"mesure-village": await mesure()
+		"calcul-village": await calcul()
+		"finesse": await finesse()
 		"vue-village": await vues(VUES.map(func(v: Array) -> String: return v[0]), "/tmp/vues/village-")
 		"captures-village": await vues(["depart", "ciel", "ravin", "moulin", "passerelle"], "village-")
 
@@ -130,3 +136,133 @@ func verifie_tout() -> void:
 	var moulin: Batiment = m.batiments.filter(func(b: Batiment) -> bool: return b.metier == "moulin_boite")[0]
 	essai.verifie(moulin.decors.any(func(d: Decor) -> bool: return d.tourne != null), "les cartes du moulin tournent")
 	essai.verifie(m.objets.filter(func(o: Objet) -> bool: return o.quoi == "arbre" and o.position.z > Village.NORD and o.position.x < 60.0).size() >= 10, "un verger autour du hameau")
+
+
+## Ce que l'écran dessine depuis le hameau, et ce que pèse chaque morceau du monde : on le retire, et on recompte.
+## Il faut un écran, et --fixed-fps.
+const POINTS := [["départ", Vector2(0, 6), 0.0], ["bas du village", Vector2(2, -12), 0.0], ["place", Vector2(0, -42), 0.0], ["place, vers le sud", Vector2(0, -50), PI], ["moulin", Vector2(-20.5, -57), -0.7], ["devant la ville", Vector2(0, -72), 0.0]]
+
+
+func mesure() -> void:
+	Finesse.active = not "brut" in OS.get_cmdline_user_args()
+	RenderingServer.render_loop_enabled = false
+	get_window().size = Vector2i(768, 432)
+	essai.principal.interface._lance(1)
+	await essai.images(60)
+	var m: Monde = essai.monde()
+	essai._calme()
+	essai.principal.interface.visible = false
+	var detail := "detail" in OS.get_cmdline_user_args()
+	for p: Array in POINTS:
+		m.heros.position = essai.au_sol(p[1].x, p[1].y)
+		m.heros.velocity = Vector3.ZERO
+		m.camera.lacet = p[2]
+		m.camera._sans_toucher = -99.0
+		m.heros.tourne_vers(Vector3.FORWARD.rotated(Vector3.UP, p[2]))
+		await essai.images(70)
+		get_tree().paused = true
+		var tout := await _compte()
+		print("%-20s %4d dessins %5d k triangles + ombres %4d dessins %5d k" % ([p[0]] + tout))
+		if detail:
+			for g: Array in _morceaux(m):
+				var caches: Array = g[1].filter(func(n: Variant) -> bool: return is_instance_valid(n) and n.is_visible_in_tree())
+				for n: Node3D in caches:
+					n.visible = false
+				var sans := await _compte()
+				for n: Node3D in caches:
+					n.visible = true
+				print("    %-24s %4d dessins %5d k + ombres %4d dessins %5d k" % [g[0], tout[0] - sans[0], tout[1] - sans[1], tout[2] - sans[2], tout[3] - sans[3]])
+		get_tree().paused = false
+	RenderingServer.render_loop_enabled = true
+
+
+func _compte() -> Array:
+	RenderingServer.render_loop_enabled = true
+	for k in (12 if get_viewport().use_occlusion_culling else 2):
+		await RenderingServer.frame_post_draw
+	var r := []
+	var vue := get_viewport().get_viewport_rid()
+	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+		r.append(RenderingServer.viewport_get_render_info(vue, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+		r.append(RenderingServer.viewport_get_render_info(vue, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000)
+	RenderingServer.render_loop_enabled = false
+	return r
+
+
+func _morceaux(m: Monde) -> Array:
+	var entre := func(l: Array, de: float, a: float) -> Array: return l.filter(func(n: Variant) -> bool: return is_instance_valid(n) and n.position.z <= de and n.position.z > a and n.position.x < 60.0)
+	var decors := []
+	for b in m.batiments:
+		if is_instance_valid(b) and b.position.z > -76.0:
+			decors.append_array(b.decors.filter(func(d: Variant) -> bool: return is_instance_valid(d)))
+	return [["bâtiments, hameau", entre.call(m.batiments, 99, -76)], ["  dont décors", decors], ["bâtiments, village", entre.call(m.batiments, -76, -155)], ["bâtiments, ville et siège", entre.call(m.batiments, -155, -999)],
+		["objets, hameau", entre.call(m.objets, 99, -76)], ["objets plus loin", entre.call(m.objets, -76, -999)], ["objets de la plaine", m.objets.filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.position.x >= 60.0)],
+		["ponts, grue", m.structures], ["vie du hameau", [m.village]], ["plaine", [m.plaine]], ["sol", [m.sol]], ["herbes", m.herbes], ["mont Bobo", [m.montagne]], ["ennemis", m.ennemis], ["habitants", m.habitants], ["héros", [m.heros]],
+		["passages", [m.passages]], ["barrages", [m.barrages]], ["camps", [m.camps]], ["voisinage", [m.voisinage]], ["machine", [m.machine]], ["étals, bornes", m.magasins + [m.reprises, m.guichet, m.livraisons]], ["portails", m.portails], ["nuages", m.nuages],
+		["carton", m.get_children().filter(func(n: Node) -> bool: return n is Carton)]]
+
+
+## Le calcul par image, sans dessin : tout, puis en endormant chaque script l'un après l'autre.
+func calcul() -> void:
+	essai.principal.interface._lance(1)
+	await essai.images(90)
+	var m: Monde = essai.monde()
+	essai._calme()
+	print("tout : %.2f ms" % await _duree())
+	var par := {}
+	for n: Node in essai.principal.find_children("*", "", true, false):
+		if n.get_script() and (n.is_processing() or n.is_physics_processing()) and n != essai:
+			var q: String = n.get_script().resource_path.get_file()
+			if not par.has(q):
+				par[q] = []
+			par[q].append(n)
+	for q: String in par:
+		var avant := await _duree(40)
+		var l := []
+		for n: Node in par[q]:
+			if is_instance_valid(n):
+				l.append([n, n.is_processing(), n.is_physics_processing()])
+				n.set_process(false)
+				n.set_physics_process(false)
+		var sans := await _duree(40)
+		for x: Array in l:
+			if is_instance_valid(x[0]):
+				x[0].set_process(x[1])
+				x[0].set_physics_process(x[2])
+		if absf(avant - sans) > 0.03:
+			print("  %-22s x%-4d %.2f ms" % [q, l.size(), avant - sans])
+
+
+func _duree(n := 120) -> float:
+	var t := Time.get_ticks_usec()
+	await essai.images(n)
+	return (Time.get_ticks_usec() - t) / 1000.0 / n
+
+
+## De près on voit tout, de loin l'essentiel ; et le premier coup rend à chaque décor sa liberté.
+func finesse() -> void:
+	essai.principal.interface._lance(1)
+	await essai.images(200)
+	var m: Monde = essai.monde()
+	essai._calme()
+	var f := m.finesse
+	var maison: Batiment = null
+	for b: Batiment in f._batis:
+		if f._batis[b].grappe and b.position.z > -76.0:
+			maison = b
+	essai.verifie(maison != null, "les décors d'une maison proche ne font qu'un dessin")
+	if maison == null:
+		return
+	var e: Dictionary = f._batis[maison]
+	var l: Array = e.decors.duplicate()
+	essai.verifie(l.size() > 1 and l.all(func(d: Decor) -> bool: return d.layers == 0), "et ne sont pas dessinés deux fois")
+	maison.frappe(maison.global_position + Vector3(0, 1, maison.taille.z * 0.5 * maison.cote), 1.5, 1.0, Vector3.FORWARD)
+	await essai.images(3)
+	essai.verifie(e.grappe == null and l.all(func(d: Variant) -> bool: return not is_instance_valid(d) or d.layers == 1), "au premier coup, chacun redevient lui-même")
+	var tours: Array = m.batiments.filter(func(b: Batiment) -> bool: return b.position.z < -200.0 and b.position.x < 60.0)
+	essai.verifie(tours.size() > 0 and tours.all(func(b: Batiment) -> bool: return f._batis[b].niveau == 2), "la ville est simplifiée, vue du hameau")
+	var t: Batiment = tours[0]
+	m.heros.position = essai.au_sol(t.position.x, t.position.z + 20.0)
+	await essai.images(90)
+	essai.verifie(f._batis[t].niveau == 0 and t._multi[0].mesh == Batiment.formes()[0], "de près, elle retrouve ses briques")
+	essai.verifie(f._batis[maison].niveau == 2, "et le hameau est simplifié à son tour")

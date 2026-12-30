@@ -129,7 +129,7 @@ func _ready() -> void:
 	match mode:
 		"carton": await carton()
 		"captures-carton": await captures_carton()
-		"village", "captures-village", "vue-village": await _village()
+		"village", "captures-village", "vue-village", "mesure-village", "calcul-village", "finesse": await _village()
 		"editeur": await _editeur().joue()
 		"decoupes": await _editeur().decoupes()
 		"captures-decoupes": await _editeur().captures_decoupes()

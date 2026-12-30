@@ -24,6 +24,7 @@ static func materiau() -> ShaderMaterial:
 		_materiau.shader = load("res://ombrages/bd.gdshader")
 		_trait = ShaderMaterial.new()
 		_trait.shader = load("res://ombrages/trait.gdshader")
+		_trait.render_priority = -100
 		regle_trait()
 	return _materiau
 
@@ -62,6 +63,12 @@ static func taches() -> ImageTexture:
 ## Réglage « Trait d'encre » : le contour double le nombre de triangles à dessiner.
 static func regle_trait(actif: bool = Jeu.reglages.trait_) -> void:
 	materiau().next_pass = _trait if actif else null
+
+
+## Dans l'éditeur, le trait reste visible de loin.
+static func trait_au_loin(oui: bool) -> void:
+	materiau()
+	_trait.set_shader_parameter("efface", 0.0 if oui else 1.0)
 
 
 ## Les boules et les cylindres qui suivent seront bien ronds, sans facettes.

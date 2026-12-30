@@ -165,6 +165,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- camps
       - name: Le hameau en terrasses, ses ponts et ses montées
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- village
+      - name: Ce qui est loin est simplifié, et redevient entier de près
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- finesse
       - name: La recherche, les renforts et le carton
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- recherche
       - name: Seul le sprint casse le décor

@@ -178,6 +178,8 @@ On le voit de partout, il dit où l'on est.
   livre ouvert, godasse et moulin en boîte à biscuits. Elles se posent aussi dans l'éditeur, rubrique « Maisons ».
 - **La vie** : linge et fanions au vent, poules qui détalent, cerisiers. Le gris mauve est réservé à NORMA.
 
+Ce qui est loin est simplifié (`scripts/finesse.gd`) : au-delà de 90 m, les bâtiments perdent leurs joints, et au-delà de 110 m tout perd son trait d'encre, qui s'efface en douceur. Les petits objets lointains ne sont plus dessinés, et les petits décors d'une maison intacte ne font qu'un seul dessin jusqu'au premier coup. Au point de départ, le téléphone reçoit 1 226 ordres de dessin au lieu de 2 017, et 804 000 triangles au lieu de 1 389 000 (hors ombres). L'éditeur, lui, montre toujours tout.
+
 Le relief, les chemins et la vie sont dans `scripts/village.gd`, les ponts dans `scripts/pont.gd`.
 Essais : `village` et `captures-village`.
 
@@ -1564,6 +1566,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `oreille.gd`, `cornet.gd`, `chuchoteur.gd`, `poules.gd` | L'Oreille géante, les cornets, les habitants qui chuchotent, les poules en chaussons |
 | `ville_grise.gd`, `sol_gris.gd` | Morneville : plan, points d'intérêt, règles, chute, pouls, couleur qui revient |
 | `rouages.gd` | Ressorts, boulons et engrenages qui jaillissent des automates cassés, pour tout le jeu |
+| `finesse.gd` | Ce qui est loin est dessiné plus simplement : bâtiments, trait d'encre, petits objets |
 | `cachettes.gd` | Le masquage de ce que les tours et planchers de Morneville cachent, et leurs ombres simplifiées |
 | `organes.gd`, `foule.gd` | Les veines, pompes et soufflets de Morneville ; ses passants (`ombrages/pouls.gdshaderinc` donne le rythme à tous) |
 | `etage.gd` | un étage : dalles, rampe, ascenseur, piliers, grondement et chute |
@@ -1621,6 +1624,8 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-passages  # leur
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-abords  # les limites des zones, sans interface
 godot --headless --path . --fixed-fps 60 -- ville-partie   # une partie au niveau 35
 godot --headless --path . --fixed-fps 60 -- ville-chute    # toute la ville par terre
+godot --headless --path . --fixed-fps 60 -- finesse        # ce qui est loin est simplifié, et redevient entier de près
+godot --path . --fixed-fps 60 -- mesure-village detail      # avec écran : ce que pèse chaque morceau du monde (« brut » : sans simplifier)
 godot --headless --path . --fixed-fps 60 -- cachettes      # Morneville : le masquage suit la casse
 godot --path . --fixed-fps 60 -- mesure-cachettes          # avec écran : ce que le masquage fait gagner, image par image
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-ville     # ses images

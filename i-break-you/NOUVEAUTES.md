@@ -1,3 +1,9 @@
+**Le premier village doit être plus fluide.** Le téléphone reçoit environ un tiers d'ordres de dessin en moins, et jusqu'à deux fois moins de triangles.
+
+- **La ville d'à côté** pesait à elle seule un tiers des triangles. De loin, elle est maintenant dessinée sans ses joints ni ses contours. Elle les retrouve quand tu approches.
+- **Le trait d'encre s'efface en douceur au loin**, et il ne compte plus deux fois dans les ombres.
+- **Les petits décors des maisons** sont dessinés d'un seul coup, jusqu'à ce que tu tapes dessus.
+
 **Odile explique les bornes de remontage.** Une dernière leçon à l'entraînement : tu en allumes une, et Odile dit où tu reviens quand ton ressort est à plat, ce qui est gardé et quand ça se sauvegarde. Si tu as passé l'entraînement, un petit mot l'explique à la première borne.
 
 **L'arrivée au premier village change.** Plus de film dès l'entrée : tu te promènes dans un village déjà occupé, et la flèche te mène à **Josette, la mairesse**. C'est elle qui raconte.
