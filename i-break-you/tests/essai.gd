@@ -68,6 +68,7 @@ extends Node
 ##   captures-planche  refait les images de la planche ;
 ##   captures-modele  photographie la planche de près ;
 ##   dialogue  vérifie les textes et les grimaces, puis joue la scène avec chacun des choix ;
+##   images-dialogue  joue un moment imagé en film puis en dessin, lu et passé ; captures-images [film|dessin] [n] : une image toutes les n (0 : aucune, à filmer avec --write-movie), dans /tmp/film ;
 ##   captures-dialogue  refait les images des dialogues ;
 ##   film-dialogue  joue la scène au rythme d'un lecteur, à filmer avec --write-movie ;
 ##   captures-machine  refait les images du combat ;
@@ -156,6 +157,8 @@ func _ready() -> void:
 		"captures-mission": await captures_mission()
 		"histoire": await histoire()
 		"captures-histoire": await captures_histoire()
+		"images-dialogue": await images_dialogue()
+		"captures-images": await captures_images()
 		"captures-films": await captures_films()
 		"film-competence": await film_competence()
 		"captures-machine": await captures_machine()
@@ -990,7 +993,7 @@ func histoire() -> void:
 	verifie(_film() != null and m.heros.automate.eteint, "puis la décharge : Ibrek ne bouge plus")
 	verifie(not m.horloge.has_meta("marche"), "l'horloge de pépé est arrêtée")
 	lues = await _devore_film()
-	verifie(lues == 54, "toutes les phrases à lire (%d)" % lues)
+	verifie(lues == 46, "toutes les phrases à lire (%d)" % lues)
 	var h := m.heros
 	verifie(not h.automate.eteint and h.gisant == 0.0 and h.is_physics_processing() and h.automate._cotes[0].main.visible, "il est réparé, et debout")
 	verifie(_scene_ouverte() != null and m.camera.current and h.fige, "Odile et lui font connaissance")
@@ -1296,25 +1299,24 @@ func captures_mission() -> void:
 	ecran._lance(-3)
 	await images(40)
 	var m := monde()
+	Jeu.scenes_vues["arrivee"] = true
 	await images(110)
 	await photo("mission-arrivee")
 	await _chez_josette()
-	await _photos_lues({0: "flashback-vaches", 2: "flashback-village", 3: "flashback-place", 5: "flashback-chouquette", 6: "flashback-champ", 7: "mission-armee", 11: "flashback-baraques", 12: "mission-voiture", 15: "flashback-depart", 17: "flashback-loyer", 23: "flashback-audiences"})
-	await images(10)
-	await _lis()
+	await _photos_lues({0: "flashback-vaches", 2: "flashback-village", 3: "flashback-place", 5: "flashback-chouquette", 6: "flashback-champ", 7: "mission-armee", 8: "flashback-fuite", 11: "flashback-baraques", 12: "mission-voiture", 15: "flashback-depart", 17: "flashback-loyer", 23: "flashback-audiences"})
 	await images(150)
 	await photo("mission-josette")
 	await _lis()
 	await images(60)
 	for e in m.ennemis.duplicate():
 		m.retire_ennemi(e)
-	for b in m.mission.baraques:
-		for k in b.total:
-			b._retire(k)
 	m.heros.position = au_sol(0, -24)
 	m.mission._passe(Mission.E.BARAQUES)
 	await images(110)
 	await photo("mission-radio")
+	for b in m.mission.baraques:
+		for k in b.total:
+			b._retire(k)
 	await _lis_jusqu_a(func() -> bool: return _film() != null)
 	await _photos_film({110: "mission-dirigeable", 200: "mission-parachutes", 390: "mission-casseroles"})
 	await images(10)
@@ -1393,6 +1395,10 @@ func _photos_lues(quand: Dictionary) -> void:
 	while _film():
 		await images(1)
 		var c := _film()
+		if c and quand.get(8) == "flashback-fuite" and c._texte.text.begins_with("J'ai crié") and c._lettres > 30.0:  # En pleine course.
+			await images(62)
+			await photo(quand[8])
+			quand.erase(8)
 		if c and c._invite > 0.4:
 			if quand.has(c._lus):
 				await photo(quand[c._lus])
@@ -3579,6 +3585,8 @@ func sauvegardes() -> void:
 		var m := monde()
 		_au_calme(m)
 		m.heros.fige = false
+		if partie == -3:  # L'essai l'a téléporté à l'étal. À pied, il aurait vu le jardin de pépé, près de la borne où il reviendra.
+			m.heros.position = au_sol(1, 4)
 		# Un peu de casse, de l'argent, un niveau : de quoi avoir quelque chose à perdre.
 		m.gagne_xp(150)
 		m.pieces = 77
@@ -5586,6 +5594,111 @@ func captures_armee() -> void:
 	m.camera.look_at(h.position + Vector3(0, 0, -40))
 	await images(3)
 	await photo("/tmp/armee-haut")
+
+
+## Le moment de la table, dans l'extrait à comparer puis dans l'histoire. De chaque façon, lu puis passé : tout doit revenir en place.
+func images_dialogue() -> void:
+	var ui: Interface = principal.interface
+	verifie(ui._menu.get_children().any(func(n: Node) -> bool: return n is Button), "le bouton pour comparer est au menu")
+	var lignes := Repliques.scene("extrait_table")
+	verifie(lignes.size() == 7 and lignes[3].image == "table" and lignes[4].image == "table", "l'extrait entoure le moment de la table")
+	for r: Dictionary in Repliques.SCENES.histoire_reveil:
+		if r.has("image"):
+			verifie(r.image in Illustration.NOMS and ("film_" + String(r.image)) in (FilmsDialogue as Script).get_script_method_list().map(func(x: Dictionary) -> String: return x.name), "« %s » existe en film et en dessin" % r.image)
+	verifie("|".join(FilmsDialogue.decoupe("Toi réparer moi. Toi gentille. [b]Moi[/b] dire merci à la table aussi.")) == "Toi réparer moi. Toi gentille.|Moi dire merci à la table aussi.", "une réplique se coupe en sous-titres")
+	for facon: int in [0, 1, 0]:
+		var passe: bool = facon == 0 and ui.monde is Debut  # Le deuxième film est passé d'un coup.
+		ui._montre_extrait(facon)
+		await images(60)
+		var d := _scene_ouverte()
+		var m := monde() as Debut
+		verifie(m != null and d != null and not ui._hud.visible, "l'extrait s'ouvre")
+		if d == null:
+			return
+		verifie((d._image != null) == (facon == 1), "avec son image seulement en dessin")
+		var film := false
+		var coup := false
+		var lues := 0
+		for k in 6000:
+			if not is_instance_valid(d) or d._fin:
+				break
+			await images(1)
+			if not is_instance_valid(d):
+				break
+			if d._film:
+				if not film:
+					film = true
+					await images(20)
+					verifie(not d.visible and d._film.camera.current, "le dialogue s'efface devant le film")
+				if passe:
+					await _passe_film()
+				elif is_instance_valid(d) and d._film:
+					d._film.avance()
+				continue
+			if d._illustre:
+				coup = coup or d._image.frappee
+			if k % 25 == 0:
+				d.avance()
+				lues += 1
+		verifie(film == (facon == 0), "le film se joue" if facon == 0 else "pas de film en dessin")
+		if facon == 1:
+			verifie(coup, "le dessin a ses deux temps, et la table casse")
+		await images(60)
+		verifie(m.camera.current and m.heros.is_physics_processing() and not m.heros.automate.geste.is_valid() and m.heros.position.distance_to(m.au_sol(Debut.DEPART)) < 0.6, "Ibrek est revenu à sa place")
+		verifie(ui._popup != null and not m.sauvable(), "on peut regarder l'autre, et rien n'est sauvegardé")
+	Debut.extrait = ""
+	ui._ferme_popup()
+	ui.recommencer.emit()
+	await images(30)
+	# Et ailleurs qu'à l'atelier, le dessin prend le relais.
+	Jeu.reglages.scenes = 0
+	var x := ui.dialogue("extrait_table")
+	await images(10)
+	verifie(x._image != null, "sans son décor, le film laisse la place au dessin")
+	x.termine()
+	await images(60)
+
+
+func captures_images() -> void:
+	var args := OS.get_cmdline_user_args()
+	var pas := int(args[2]) if args.size() > 2 else 12
+	RenderingServer.render_loop_enabled = pas == 0
+	Jeu.reglages.son = pas == 0
+	var ui: Interface = principal.interface
+	if args[1] == "menu":
+		await images(80)
+		await photo("/tmp/film/menu")
+		ui.compare_images()
+		await images(40)
+		await photo("/tmp/film/popup")
+		ui._ferme_popup()
+		ui._reglages()
+		await images(40)
+		await photo("/tmp/film/reglages")
+		return
+	ui._montre_extrait(0 if args[1] == "film" else 1)
+	await images(40)
+	var d := _scene_ouverte()
+	while not d._film and not d._illustre:
+		await images(3)
+		d.avance()
+	var n := 0
+	var ecrit := 0
+	while is_instance_valid(d) and (d._film or d._illustre):
+		if pas > 0 and n % pas == 0:
+			await photo("/tmp/film/%s-%03d" % [args[1], n / pas])
+		await images(1)
+		n += 1
+		if d._film:
+			ecrit = ecrit + 1 if d._film._invite >= 0.0 else 0
+			if ecrit > 50:
+				d._film.avance()
+				ecrit = 0
+		elif d._illustre:
+			ecrit = ecrit + 1 if d._lettres >= d._brut.length() and d._coup < 0.0 else 0
+			if ecrit > 130:
+				d.avance()
+				ecrit = 0
 
 
 func _repliques(l: Array) -> Array:

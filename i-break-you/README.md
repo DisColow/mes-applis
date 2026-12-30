@@ -203,8 +203,6 @@ La partie se garde dans sa propre case, « Histoire ».
 | ![Décharge](docs/histoire-decharge.png) | ![Trouvé](docs/histoire-trouve.png) |
 | **La montre de pépé** | **Le grelot** |
 | ![Montre](docs/histoire-montre.png) | ![Grelot](docs/histoire-grelot.png) |
-| **Odile hésite à l'emmener** | **Et comment on sait, qui est gentil ?** |
-| ![Odile s'en va](docs/histoire-part.png) | ![Gentil](docs/histoire-gentil.png) |
 | **L'atelier** | **Un tour de clé** |
 | ![Atelier](docs/histoire-atelier.png) | ![Clé](docs/histoire-cle.png) |
 | **L'horloge repart, Ibrek aussi** | **Le réveil** |
@@ -221,23 +219,33 @@ deux films), `scripts/lecon_vue.gd` (la carte et le doigt), les textes `histoire
 
 ## La première mission
 
-**Première mission**, au menu : « Rendez-nous Chouquette ». NORMA a embarqué le chaton de mamie Josette, trop orange pour le
+**Première mission**, au menu : « Rendez-nous Chouquette ». On arrive dans un village occupé, et la flèche mène à **Josette, la mairesse**. Les
+automates de garde laissent passer tant qu'on ne casse rien. Josette raconte alors l'invasion, en **flashback**, puis la mission commence. NORMA a embarqué le chaton de mamie Josette, trop orange pour le
 règlement. Il faut casser les caisses de NORMA, raser ses quatre baraques grises au hameau, casser trois vagues d'automates de renfort, fouiller
 ses deux agences du village (à la masse), abattre la fourrière où Chouquette est perchée, la reprendre au Tamanorme et la ramener à
 Josette. La ligne du haut dit quoi faire, la flèche dit où. **Jeu libre** lance l'ancienne partie, sans mission.
 
 Les soldats de NORMA sont des **automates de série, vides** : on ne fait de mal à personne.
 
-Trois moments passent en **cinématique**, avec un bouton **Passer** : l'ouverture (l'armée, l'invasion du hameau, l'arrivée d'Ibrek et
-d'Odile), les renforts qui sautent du dirigeable, et la livraison du Tamanorme. L'ouverture se lit à son rythme : un appui affiche toute la phrase, un autre
-passe à la suite, et l'armée marche sur place en attendant. L'ouverture se revoit au menu, bouton **Intro**, et ne
-se rejoue pas quand on relance la mission juste après l'avoir finie.
+Trois moments passent en **cinématique**, avec un bouton **Passer** : le récit de Josette, les renforts qui sautent du dirigeable, et la livraison
+du Tamanorme. Le récit se lit à son rythme : un appui affiche toute la phrase, un autre passe à la suite, et tout le monde attend. Il se revoit au
+menu, bouton **Intro**, et ne se rejoue pas quand on relance la mission juste après l'avoir finie.
 
-| L'armée de NORMA | Qui donne les ordres ? |
+| On arrive au village | « Avant, c'était un village tranquille » |
 |---|---|
-| ![Armée](docs/mission-armee.png) | ![Ombre](docs/mission-ombre.png) |
-| **Le hameau envahi** | **Ibrek et Odile tombent dessus** |
-| ![Voiture](docs/mission-voiture.png) | ![Témoins](docs/mission-temoins.png) |
+| ![Arrivée](docs/mission-arrivee.png) | ![Vaches](docs/flashback-vaches.png) |
+| **La place, un matin** | **Chouquette surveille l'étal** |
+| ![Place](docs/flashback-place.png) | ![Chouquette](docs/flashback-chouquette.png) |
+| **Le sol se met à trembler** | **L'armée de NORMA** |
+| ![Champ](docs/flashback-champ.png) | ![Armée](docs/mission-armee.png) |
+| **Chacun rentre chez soi** | **Les baraques tombent du ciel** |
+| ![Fuite](docs/flashback-fuite.png) | ![Baraques](docs/flashback-baraques.png) |
+| **L'armée repart, presque toute** | **Rien ne change, sauf le loyer** |
+| ![Départ](docs/flashback-depart.png) | ![Loyer](docs/flashback-loyer.png) |
+
+| Norma refuse toutes les audiences | Véhicule rouge : interdit |
+|---|---|
+| ![Audiences](docs/flashback-audiences.png) | ![Voiture](docs/mission-voiture.png) |
 | **Les renforts arrivent du ciel** | **Vus d'en bas** |
 | ![Parachutes](docs/mission-parachutes.png) | ![Casseroles](docs/mission-casseroles.png) |
 | **Le Tamanorme** | **Il avale Chouquette** |
@@ -275,10 +283,10 @@ haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'am
 
 La première partie s'ouvre, après la cinématique, sur une scène façon *visual novel* : des personnages dessinés en 2D, façon dessin
 animé, posés devant le jeu en 3D. Toucher l'écran affiche toute la réplique, puis passe à la suivante.
-**Passer** saute la scène. Elle ne se joue toute seule qu'une fois ; le bouton **Intro** du menu la relance, cinématique comprise.
+**Passer** saute la scène. Elle ne se joue toute seule qu'une fois.
 
-Pour écrire une réplique : personne n'a toujours raison. Ils hésitent, se trompent, se posent des questions, et certaines restent sans réponse (grimace `doute`).
-Ce que le joueur doit faire, lui, reste toujours clair.
+Pour écrire une réplique : les personnages ne savent pas tout. De temps en temps, un doute ou une question, en passant, jamais souligné (grimace `doute`).
+Un ou deux par scène au plus.
 
 | Deux dans la conversation | Gros plan |
 |---|---|
@@ -297,6 +305,22 @@ Chacun connaît les mêmes 18 grimaces, et celui qui écoute réagit aussi :
 ![Les grimaces d'Ibrek](docs/grimaces-ibrek.png)
 ![Les grimaces d'Odile](docs/grimaces-odile.png)
 ![Les grimaces de M. Plinthe](docs/grimaces-plinthe.png)
+
+#### Les moments imagés : en film ou en dessin
+
+Quand il se passe vraiment quelque chose dans une réplique (Ibrek remercie la table de pépé, la table n'y survit pas), on le voit.
+Deux versions à comparer, avec le bouton **Nouveau : film ou dessin ?** en haut à droite du menu :
+
+| Cinématique en 3D | Illustration plein écran |
+|---|---|
+| ![Film](docs/image-table-film.png) | ![Dessin](docs/image-table-dessin.png) |
+
+![Le choix](docs/image-table-choix.png)
+
+La dernière version regardée est celle que l'histoire utilise ; **Réglages > Dialogues** en change aussi.
+Pour l'instant, un seul moment existe : la table. Pour en ajouter un, mettre `"image": "nom"` sur les répliques concernées dans
+`repliques.gd`, puis écrire son film dans `films_dialogue.gd` et son dessin dans `dialogue/illustration.gd`.
+Le film demande le décor de la décharge ; ailleurs, c'est le dessin qui s'affiche.
 
 ### La montée en puissance
 
@@ -1516,6 +1540,8 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `dialogue/portrait.gd`, `portrait_*.gd` | les visages : ressorts, yeux, bouche, larmes, puis un fichier par personnage |
 | `dialogue/encre.gd` | le trait à l'encre, les aplats et la trame de points |
 | `dialogue/scene_dialogue.gd`, `decor.gdshader` | la mise en scène : boîte de texte, cadrages, choix, fonds |
+| `dialogue/illustration.gd` | les illustrations plein écran des moments imagés, dessinées par le code |
+| `films_dialogue.gd` | les mêmes moments en cinématique 3D |
 | `visee.gd` | le verrouillage d'une pièce |
 | `machine.gd`, `piece.gd` | le Tamanorme (modèle, pièces, attaques) et les pièces qu'on porte et qu'on lance |
 | `pouvoirs.gd` | les quatre pouvoirs : niveau, recharge, noms (leur effet est dans `heros.gd`) |
@@ -1633,6 +1659,8 @@ godot --headless --path . --fixed-fps 60 -- armee          # un robot balaie l'a
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-armee   # ses images
 godot --headless --path . --fixed-fps 60 -- dialogue       # la scène de dialogue, avec chacun des choix
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses images
+godot --headless --path . --fixed-fps 60 -- images-dialogue   # la table cassée, en film puis en dessin
+godot --path . --resolution 1560x720 --fixed-fps 60 -- captures-images film   # ses images (ou dessin), dans /tmp/film
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --headless --path . --fixed-fps 60 -- camps        # sirène, renforts, libération, couleur

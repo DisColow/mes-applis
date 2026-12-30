@@ -373,6 +373,7 @@ func rend_au_jeu() -> void:
 	automate.eteint = false
 	automate.tour_cle = 0.0
 	automate.humeur = 0.0
+	automate.geste = Callable()
 	for k in 2:
 		automate.montre_bras(k, true)
 	set_physics_process(true)

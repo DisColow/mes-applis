@@ -1,10 +1,18 @@
-**Les personnages doutent.** Odile et Ibrek n'ont plus réponse à tout : ils hésitent, se trompent, et se posent des questions qui restent parfois sans réponse.
+**L'arrivée au premier village change.** Plus de film dès l'entrée : tu te promènes dans un village déjà occupé, et la flèche te mène à **Josette, la mairesse**. C'est elle qui raconte.
 
-- **À la décharge**, Odile se demande si elle cherche au bon endroit. Et elle repart d'abord sans Ibrek : on ne ramène pas un soldat chez soi. Normalement.
-- **Au réveil**, Ibrek demande s'il était méchant, avant. Et comment on sait qui est gentil. Personne n'a la réponse, sauf peut-être toi : il y a de nouveaux choix.
-- **Dans la quête**, Odile te demande ce que tu aurais fait à sa place.
-- **Au hameau et à Chutt**, mamie Josette n'est sûre qu'aux trois quarts, et même M. Plinthe ne sait plus pourquoi tout doit être gris.
-- **Une nouvelle grimace**, le doute : le regard qui fuit et un sourcil qui cherche.
+- **Son récit est un flashback** : les vaches, le village vu du ciel, la place animée, Chouquette qui dort sur le comptoir. Puis l'armée, dans un grand champ de blé fait exprès pour le film.
+- **L'invasion** : tout le monde court s'enfermer chez soi, les baraques tombent du ciel, et l'armée repart en laissant quelques automates.
+- **L'annonce** : le village est à Norma, et rien ne change. Sauf le loyer, tous les mois.
+- **Les gardes te laissent passer** tant que tu ne casses rien. Casser une caisse avant d'avoir parlé à Josette compte quand même.
+
+**Les dialogues de l'histoire respirent mieux.** Les doutes ajoutés dans la 0.76 étaient trop appuyés : il n'en reste que quelques-uns, en passant.
+
+**Film ou dessin ? À toi de comparer.** Quand Ibrek remercie la table de pépé, on le voit enfin faire. Le même moment existe de deux façons, avec les mêmes répliques.
+
+- **Au menu, en haut à droite** : « Nouveau : film ou dessin ? » joue l'une, puis l'autre, autant de fois que tu veux.
+- **En cinématique** : la scène se joue dans la cour de l'atelier. Tap. Tap. Et la table part au ralenti.
+- **En illustration** : une image plein écran dessinée à l'encre, en deux temps, derrière le texte.
+- **La dernière regardée sert dans l'histoire.** Ça se change aussi dans les réglages, à « Dialogues ».
 
 **Le hameau du départ est entièrement refait, en pente.** Le bas du village, un ravin, une place perchée à six mètres, et un moulin géant tout en haut, qu'on voit de partout.
 

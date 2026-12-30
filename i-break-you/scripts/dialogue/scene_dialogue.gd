@@ -35,6 +35,10 @@ var _secousse := 0.0
 var _verrou := 0.0  ## Évite de sauter une réplique par un double appui.
 var _fin := false
 var _elan_boite := 1.0
+var _image: Illustration  ## L'image plein écran de la scène, si elle en a une.
+var _illustre := false  ## Elle est à l'écran.
+var _coup := -1.0  ## Le temps qui reste avant qu'elle ne frappe, une fois la réplique écrite.
+var _film: Cinema  ## Le moment joué en 3D, à la place des répliques marquées.
 
 
 func _ready() -> void:
@@ -70,7 +74,45 @@ func _ready() -> void:
 
 func joue(scene: String) -> void:
 	_file = Repliques.scene(scene)
+	for r: Dictionary in _file:  # Dessinée pendant qu'on lit ce qui vient avant.
+		if r.has("image") and not _en_film():
+			_image = Illustration.new(r.image)
+			_image.interface = interface
+			add_child(_image)
+			move_child(_image, _boite.get_index())
+			break
 	_suivante()
+
+
+## Les moments marqués « image » (repliques.gd) se jouent en 3D ou en dessin, au choix du joueur. Le film a besoin de son lieu.
+func _en_film() -> bool:
+	return Jeu.reglages.scenes == 0 and interface.monde is Debut
+
+
+## Toutes les répliques marquées qui se suivent forment un seul film. La scène reprend ensuite, là où elle en était.
+func _filme(r: Dictionary) -> void:
+	var lignes: Array = [r]
+	while not _file.is_empty() and _file[0].get("image", "") == r.image:
+		lignes.append(_file.pop_front())
+	visible = false
+	_qui = ""
+	_brut = ""
+	var c := Cinema.new()
+	c.interface = interface
+	c.monde = interface.monde
+	_film = c
+	get_parent().add_child(c)
+	get_parent().move_child(c, get_index() + 1)
+	var films := FilmsDialogue.new()
+	films.monde = interface.monde
+	interface.monde.add_child(films)
+	c.finie.connect(func() -> void:
+		_film = null
+		films.queue_free()
+		visible = true
+		_verrou = 0.3
+		_suivante())
+	c.joue(films.recette(r.image, lignes))
 
 
 func _cote(qui: String) -> int:
@@ -104,12 +146,25 @@ func _suivante() -> void:
 	if r.has("choix"):
 		_montre_choix(r.choix)
 		return
+	if r.has("image") and _en_film():
+		_filme(r)
+		return
 	var avant := _qui
 	_qui = r.qui
 	if _qui != "ibrek":
 		_droite = _qui
 	elif _droite == "":
 		_droite = "odile"
+	_nom.text = _acteur(_qui).nom
+	if r.has("image"):
+		_montre_image(r)
+		_ecris(r)
+		return
+	if _illustre:
+		_illustre = false
+		_image.cache()
+		_plateau.visible = true
+		_decor.visible = true
 	var gros: bool = r.has("gros")
 	var coupe := gros != _gros or (gros and avant != _qui)
 	_gros = gros
@@ -153,7 +208,10 @@ func _suivante() -> void:
 		Jeu.son(r.son, -3.0)
 	if r.has("effet"):
 		_onomatopee(r.effet, p.position)
-	_nom.text = p.nom
+	_ecris(r)
+
+
+func _ecris(r: Dictionary) -> void:
 	_texte.text = r.t
 	_brut = _texte.get_parsed_text()
 	_texte.visible_characters = 0
@@ -162,6 +220,46 @@ func _suivante() -> void:
 	_verrou = 0.15
 	_elan_boite = 1.0
 	_boite.queue_redraw()
+
+
+## L'image occupe tout l'écran. L'onomatopée et le bruit attendent le coup.
+func _montre_image(r: Dictionary) -> void:
+	_gros = false
+	if not _illustre:
+		_illustre = true
+		_image.montre()
+		_image.acteurs[_qui].prends(r.mine)
+		_image.acteurs[_autre(_qui)].prends("content")
+		create_tween().tween_callback(func() -> void:
+			if _illustre:
+				_plateau.visible = false
+				_decor.visible = false).set_delay(0.3)
+		if r.has("effet"):
+			_coup = 0.45
+			_image.set_meta("coup", r)
+		return
+	_image.acteurs[_qui].prends(r.mine)
+	_image.acteurs[_autre(_qui)].prends(r.get("face", "repos"))
+	if r.has("son"):
+		Jeu.son(r.son, -3.0)
+
+
+func _autre(qui: String) -> String:
+	for q: String in _image.acteurs:
+		if q != qui:
+			return q
+	return qui
+
+
+func _frappe_image() -> void:
+	_coup = -1.0
+	_verrou = 0.8  # Le temps de voir.
+	var r: Dictionary = _image.get_meta("coup")
+	_image.frappe()
+	_image.acteurs[_autre(_qui)].prends(r.get("face", "surpris"), false, true)
+	Jeu.son(r.get("son", "casse"), 0.0, 0.8)
+	Jeu.son("boum", -4.0)
+	Jeu.vibre(140)
 
 
 func _met_decor(nom: String) -> void:
@@ -228,11 +326,17 @@ func _choisit(suite: Array) -> void:
 
 
 func avance() -> void:
+	if _film:  # Le film attend, pas la boîte cachée derrière lui.
+		_film.avance()
+		return
 	if _choix or _fin or _verrou > 0.0:
 		return
 	if _texte.visible_characters >= 0 and _texte.visible_characters < _brut.length():
 		_lettres = _brut.length()
 		_attente = 0.0
+		return
+	if _coup > 0.0:
+		_frappe_image()
 		return
 	Jeu.son("clic", -8.0)
 	_suivante()
@@ -248,6 +352,8 @@ func termine() -> void:
 		_choix.queue_free()
 		_choix = null
 	_met_decor("")
+	if _illustre:
+		_image.cache()
 	for q: String in _acteurs:
 		var a: Portrait = _acteurs[q]
 		a.parle = false
@@ -269,7 +375,7 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if not e.is_pressed() or e.is_echo():
+	if _film or not e.is_pressed() or e.is_echo():
 		return
 	if e.keycode == KEY_ESCAPE:
 		termine()
@@ -318,7 +424,12 @@ func _ecrit(dt: float) -> void:
 				_blip = 0.085
 				Jeu.son("voix_" + _qui, -7.0, 1.18 if _gros else 1.0)
 	_texte.visible_characters = int(_lettres)
-	_acteurs[_qui].parle = _lettres < n and _attente < 0.1
+	var p: Portrait = _image.acteurs[_qui] if _illustre else _acteurs[_qui]
+	p.parle = _lettres < n and _attente < 0.1
+	if _coup > 0.0 and _lettres >= n:
+		_coup -= dt
+		if _coup <= 0.0:
+			_frappe_image()
 
 
 func _cadre_boite() -> Rect2:
@@ -360,7 +471,7 @@ func _dessine_boite() -> void:
 	e.aplat(et, coul)
 	e.contour(et, 7.0)
 	_nom.position = Vector2(nx + 26, ny + 23 - _nom.size.y / 2)
-	if _choix == null and _lettres >= _brut.length():  # On peut continuer.
+	if _choix == null and _coup < 0.0 and _lettres >= _brut.length():  # On peut continuer.
 		var c := Vector2(b.x - 46, b.y - 34 + absf(sin(_temps * 5.0)) * -9.0)
 		var fl := e.lisse([c + Vector2(-15, -9), c + Vector2(15, -9), c + Vector2(0, 13)], true, 1)
 		e.aplat(fl, Interface.ROUGE)

@@ -176,7 +176,7 @@ func _process(dt: float) -> void:
 		d.pivot.rotation.y = 0.35 * sin(_t * 1.7 + n.position.x) + 0.5 * p * sin(_t * 26.0)
 		d.pivot.scale = Vector3.ONE * (1.0 + 0.5 * p)
 		d.teinte.albedo_color = VERT.lerp(ROUGE, p)
-		if not _prevenu and monde.en_jeu and not h.fige and n.position.distance_to(h.position) < 24.0:
+		if not _prevenu and monde.en_jeu and not h.fige and not (monde.mission and monde.mission.treve) and n.position.distance_to(h.position) < 24.0:
 			_prevenu = true
 			monde.message.emit("Drapeau vert : on y habite ! Tape sur les baraques grises.")
 	if _note > 0:

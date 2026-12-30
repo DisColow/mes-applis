@@ -37,7 +37,7 @@ var _conseil := false
 var _texte := ""
 var _attend := false  ## Un dialogue ou une petite mise en scène est en cours.
 var _miaule := 6.0
-var treve := false  ## Tant que rien n'est cassé, les automates de garde laissent passer les visiteurs.
+var treve := false  ## Tant que rien n'est cassé, les automates de garde le laissent tranquille.
 var directe := false  ## Il vient de la finir : ni arrivée, ni récit.
 var _casse_avant := 0
 var reprise := false  ## Elle continue une partie sauvegardée : ni ouverture, ni présentations.
@@ -83,7 +83,6 @@ func commence() -> void:
 
 ## Josette raconte, et le film montre. Ensuite, on revient à son étal.
 func _raconte() -> void:
-	treve = false
 	_joue("josette_raconte", func() -> void:
 		_filme(films.flashback, func() -> void:
 			if monde.histoire:
@@ -258,11 +257,12 @@ func _process(dt: float) -> void:
 		_tombees = tombees
 		monde.sauvegarde.demande()
 	var h := monde.heros
+	if treve and _degats() > _casse_avant:
+		treve = false
+		if etape == E.ARRIVEE:
+			radio.emit("odile", "nerveux", "Pas tout de suite ! On ne sait même pas ce qui se passe, ici !")
 	match etape:
 		E.ARRIVEE:
-			if treve and _degats() > _casse_avant:
-				treve = false
-				radio.emit("odile", "nerveux", "Pas tout de suite ! On ne sait même pas ce qui se passe, ici !")
 			if monde.magasins[0].proche():
 				_raconte()
 				return

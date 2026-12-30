@@ -31,11 +31,11 @@ const LECONS := {
 const MOTS := {
 	E.MARCHER: ["content", "D'abord, les jambes. Fais un petit tour de la cour."],
 	E.REGARDER: ["poli", "Maintenant, le cou. Regarde autour de toi. C'est beau, une décharge, non ?"],
-	E.SAUTER: ["malin", "Les ressorts ! Saute. Ils viennent d'un matelas. Ça devrait tenir."],
+	E.SAUTER: ["malin", "Les ressorts ! Saute. Je les ai pris dans un matelas."],
 	E.CASSER: ["nerveux", "Tiens, le maillet de mon pépé. Ces caisses sont à NORMA. Donc… tu peux."],
 	E.CHARGER: ["fier", "Plus tu attends, plus ça cogne. Compte jusqu'à deux. Tu sais compter jusqu'à deux ?"],
 	E.FAUCHER: ["malin", "NORMA a oublié une cabane. Tape à la base, de côté, et écarte-toi."],
-	E.PIQUER: ["extase", "Et maintenant, d'en haut ! Tu sautes, et tu tombes exprès. Dit comme ça, j'ai un doute."],
+	E.PIQUER: ["extase", "Et maintenant, d'en haut ! Tu sautes, et tu tombes exprès."],
 	E.ROULER: ["nerveux", "Ce qui est rouge au sol, ça va faire mal. Là, c'est des coussins. Après, non."],
 	E.SPRINTER: ["content", "Dernière chose : cours. Vite. Vers n'importe quoi."],
 }
@@ -48,6 +48,8 @@ const PORTAIL := -38.5
 const BOUT := -96.0  ## Le hameau commence derrière le virage.
 const CHUTE_COUSSIN := 1.35
 const RAYON_COUSSIN := 2.7
+
+static var extrait := ""  ## Un dialogue à montrer seul, sans l'histoire autour (Interface.compare_images).
 
 var etape := E.FILMS
 var fait := 0.0  ## Où en est la leçon : de 0 à 1, ou combien de fois.
@@ -106,6 +108,7 @@ func _terrain() -> void:
 
 func _construit() -> void:
 	sol.aplanit(ATELIER, Vector2(5.5, 6.5))
+	sol.aplanit(FilmsDialogue.TABLE, Vector2(2.4, 3.4))
 	sol.construit()
 	_ordures()
 	_pose_atelier()
@@ -394,6 +397,10 @@ func commence(_niveau_depart := 1) -> void:
 	super(1)
 	heros.position = au_sol(DEPART) + Vector3.UP * 0.1
 	heros.mains_vides = true  # Le maillet, Odile le lui donnera.
+	if extrait != "":  # Il reste « en scène » : rien n'est gardé, rien ne commence.
+		heros.tourne_vers(Vector3.FORWARD)
+		camera.debut()
+		return
 	film.emit(films.monde_heureux, func() -> void:
 		film.emit(films.trouvaille, func() -> void:
 			heros.position = au_sol(DEPART) + Vector3.UP * 0.1
