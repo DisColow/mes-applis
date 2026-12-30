@@ -78,6 +78,7 @@ func _reprend() -> void:
 
 func voyages() -> void:
 	Jeu.cles.erase(VillageChutt.CLE)
+	Jeu.cles.erase("chutt_payee")
 	Barrages.leves = true
 	essai._calme()
 	m().commence(12)
