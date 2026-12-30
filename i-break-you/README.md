@@ -472,6 +472,42 @@ nouveaux par les airs quand il n'en reste plus.
 |---|---|---|
 | ![Obus](docs/combat-canon.png) | ![Rafale](docs/combat-rafale.png) | ![Classeurs](docs/combat-bombes.png) |
 
+### La recherche et les renforts
+
+![Les renforts tombent du ciel](docs/recherche-renforts.png)
+
+Sur la grande carte, NORMA n'envoie plus personne sans raison. Elle vient quand Ibrek **rase un de ses bâtiments** ou **démonte
+ses automates**. Des étoiles s'allument sous la fiche, et des parachutistes tombent.
+
+| Étoiles | Dégâts (un bâtiment = 1, un soldat = 1/3, un char = 1) | À partir du niveau |
+|---|---|---|
+| 1 | 1 | 1 |
+| 2 | 3 | 8 |
+| 3 | 6 | 20 |
+| 4 | 10 | 35 |
+
+- **Chaque gros dégât appelle une vague**, jamais plus de trois en réserve. La première met cinq secondes à partir : filer
+  avant suffit pour qu'elle ne vienne pas.
+- **Démonter les renforts n'en appelle pas d'autres** : une fois tous cassés, c'est fini.
+- **Casser chez les habitants** ne regarde pas NORMA.
+- **Dans un camp**, seule la sirène appelle du monde. Pendant une mission, une livraison, un défi de planche ou le combat contre
+  le Tamanorme, la recherche s'arrête. Chutt et Morneville ont leurs propres règles.
+
+**Avoir la paix** est facile : il suffit de ne plus être vu. Au bout de 2,5 secondes, « ON TE CHERCHE » s'affiche et une barre se
+vide, en 5 à 10 secondes selon les étoiles. Vide, tout le monde oublie, et les renforts remontent au ciel.
+
+- **Derrière un mur, un abri ou une colline**, les automates ne le voient plus. Ils vont fouiller là où ils l'ont vu en dernier.
+- **Sous un carton** : le bouton CARTON apparaît dès qu'on le cherche (touche X). Tout le monde oublie en trois secondes. On peut marcher
+  dessous, à petits pas. Il ne s'enfile pas à moins de 12 m d'un automate qui regarde, et un carton qui marche sous son nez
+  finit par l'intriguer. Taper, sauter ou rouler l'envoie valser.
+- **Sous l'eau** et **dans un camp libéré**, on est caché aussi.
+
+| Sous le carton | La paix |
+|---|---|
+| ![Le carton](docs/recherche-carton-marche.png) | ![La paix](docs/recherche-paix.png) |
+
+Tous les réglages sont en haut de `scripts/recherche.gd`.
+
 ### Les figurines
 
 Tous les personnages, sauf le héros et le Tamanorme, sont des **figurines sur socle**. Rien ne se plie : elles sautillent pour
@@ -1281,6 +1317,7 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 - Les défis de destruction n'ont été joués que par des robots : les médailles sont à régler avec de vrais doigts, et la fluidité de « Table rase » à mesurer sur un vrai téléphone.
 - L'eau n'a été essayée que par des robots, et sa fluidité n'a pas encore été mesurée sur un vrai téléphone.
 - Les ennemis ne contournent pas les bâtiments.
+- La recherche n'a été essayée que par des robots : le nombre de renforts et les durées sont à régler avec de vrais doigts.
 - Le Tamanorme n'a été réglé qu'avec un robot joueur, qui le démonte en 30 secondes environ sans jamais
   hésiter. Sa difficulté pour une vraie personne reste à vérifier.
 - Le héros mécanique (environ 20 000 triangles) n'a pas encore été mesuré sur un vrai téléphone.
@@ -1321,9 +1358,10 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `eau.gd`, `nage.gd` | les rivières et les lacs : lits, surface, poissons, coffres ; nager et plonger |
 | `plaine.gd` | la Grande Plaine : relief, route, tremplins, tuyaux, forêt, boulons, défis |
 | `camps.gd`, `camp.gd` | les camps de NORMA : la liste, puis un camp (gardes, sirène, renforts, libération) ; `ombrages/camps.gdshaderinc` grise le sol et ramène la couleur |
+| `recherche.gd`, `carton.gd` | les étoiles, les renforts, qui voit le héros, l'oubli ; le carton pour se cacher |
 | `armee.gd`, `soldat.gdshader` | l'armée géante : régiments, déroute, soldats qui marchent sur la carte graphique |
 | `sol.gd` | le sol vallonné et creusable, avec un replat sous chaque bâtiment, découpé en dalles de 26 m refaites seulement si on les creuse |
-| `monde.gd` | la carte, les objectifs, les renforts, les chatons |
+| `monde.gd` | la carte, les objectifs, les chatons |
 | `chaton.gd` | un chaton ou Chouquette : ses robes, ses poses et ses mouvements |
 | `chutt.gd`, `sol_chutt.gd` | Chutt : plan, étapes, bruit, cloche, couleurs mangées et rendues |
 | `oreille.gd`, `cornet.gd`, `chuchoteur.gd`, `poules.gd` | L'Oreille géante, les cornets, les habitants qui chuchotent, les poules en chaussons |
@@ -1427,6 +1465,8 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-dialogue   # ses
 godot --headless --path . --fixed-fps 60 -- planche        # conduite, tremplins, défis par un robot pilote
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-planche   # ses images
 godot --headless --path . --fixed-fps 60 -- camps        # sirène, renforts, libération, couleur
+godot --headless --path . --fixed-fps 60 -- recherche    # étoiles, renforts, cachettes, carton
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-recherche   # ses images
 godot --headless --path . --fixed-fps 60 -- camp-partie  # un robot libère les trois camps
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-camps   # leurs images
 godot --headless --path . --fixed-fps 60 -- livraisons   # un robot fait les trois livraisons

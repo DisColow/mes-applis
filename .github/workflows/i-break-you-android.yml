@@ -147,6 +147,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- quetes
       - name: Les camps de NORMA
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- camps
+      - name: La recherche, les renforts et le carton
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- recherche
       - name: Seul le sprint casse le décor
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- aura
       - name: Sprint et turbo

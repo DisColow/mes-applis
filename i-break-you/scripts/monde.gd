@@ -42,6 +42,7 @@ var fautif := true  ## Faux pendant qu'un coup des ennemis porte : les habitants
 var mission: Mission  ## Seulement pendant la première mission.
 var siestes := 0
 var _dormait := false
+var recherche := Recherche.new()
 var reprises := Reprises.new()
 var sauvegarde := Sauvegarde.new()
 var zone := "monde"  ## Quelle carte du jeu c'est (voir Mondes).
@@ -145,6 +146,8 @@ func _ready() -> void:
 	_construit()
 	quetes.monde = self
 	add_child(quetes)
+	recherche.monde = self
+	add_child(recherche)
 	reprises.monde = self
 	add_child(reprises)
 	_modele = {"batiments": [], "objets": [], "structures": [], "ennemis": [], "chats": chats_total}
@@ -1347,33 +1350,9 @@ func _process(dt: float) -> void:
 		_envoie_renfort()
 
 
+## Ici, les renforts ne viennent que si on les a cherchés : voir recherche.gd. Morneville a les siens.
 func _envoie_renfort() -> void:
-	if heros.position.z > -60.0 or absf(heros.position.x) > BORD_X or machine.active:
-		return
-	var proches := 0
-	for e in ennemis:
-		if not e.vole and e.position.distance_to(heros.position) < 50.0:
-			proches += 1
-	var but := 3 + int(Puissance.cran(niveau) / 2.0)
-	for k in mini(2, but - proches):
-		var a := randf() * TAU
-		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(11, 18)
-		p.x = clampf(p.x, -BORD_X + 4, barrages.est() - 4)
-		p.z = maxf(p.z, barrages.nord() + 2.0)
-		if p.z < Barrages.ROC_Z0 + 1.0 and p.z > Barrages.ROC_Z1 - 1.0:  # Pas sur les rochers.
-			p.z = Barrages.ROC_Z0 + 3.0
-		if eau.mouille(p.x, p.z):  # Un automate de NORMA ne sait pas nager.
-			continue
-		p.y = 26.0
-		var t := 0
-		if Puissance.cran(niveau) >= 5.0 and randf() < 0.35:
-			t = 1
-		if Puissance.cran(niveau) >= 7.0 and randf() < 0.2:
-			t = 2
-		if t == 0 and Puissance.cran(niveau) >= 3.5 and randf() < 0.22:
-			t = 3
-		ajoute_ennemi(p, t)
-	_livre_abri()
+	pass
 
 
 ## NORMA livre aussi des barrières, au cas où il n'en resterait plus dans le coin.
