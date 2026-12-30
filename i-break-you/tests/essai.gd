@@ -966,7 +966,7 @@ func histoire() -> void:
 	verifie(_film() != null and m.heros.automate.eteint, "puis la décharge : Ibrek ne bouge plus")
 	verifie(not m.horloge.has_meta("marche"), "l'horloge de pépé est arrêtée")
 	lues = await _devore_film()
-	verifie(lues == 54, "toutes les phrases à lire (%d)" % lues)
+	verifie(lues == 46, "toutes les phrases à lire (%d)" % lues)
 	var h := m.heros
 	verifie(not h.automate.eteint and h.gisant == 0.0 and h.is_physics_processing() and h.automate._cotes[0].main.visible, "il est réparé, et debout")
 	verifie(_scene_ouverte() != null and m.camera.current and h.fige, "Odile et lui font connaissance")

@@ -203,8 +203,6 @@ La partie se garde dans sa propre case, « Histoire ».
 | ![Décharge](docs/histoire-decharge.png) | ![Trouvé](docs/histoire-trouve.png) |
 | **La montre de pépé** | **Le grelot** |
 | ![Montre](docs/histoire-montre.png) | ![Grelot](docs/histoire-grelot.png) |
-| **Odile hésite à l'emmener** | **Et comment on sait, qui est gentil ?** |
-| ![Odile s'en va](docs/histoire-part.png) | ![Gentil](docs/histoire-gentil.png) |
 | **L'atelier** | **Un tour de clé** |
 | ![Atelier](docs/histoire-atelier.png) | ![Clé](docs/histoire-cle.png) |
 | **L'horloge repart, Ibrek aussi** | **Le réveil** |
@@ -277,8 +275,8 @@ La première partie s'ouvre, après la cinématique, sur une scène façon *visu
 animé, posés devant le jeu en 3D. Toucher l'écran affiche toute la réplique, puis passe à la suivante.
 **Passer** saute la scène. Elle ne se joue toute seule qu'une fois ; le bouton **Intro** du menu la relance, cinématique comprise.
 
-Pour écrire une réplique : personne n'a toujours raison. Ils hésitent, se trompent, se posent des questions, et certaines restent sans réponse (grimace `doute`).
-Ce que le joueur doit faire, lui, reste toujours clair.
+Pour écrire une réplique : les personnages ne savent pas tout. De temps en temps, un doute ou une question, en passant, jamais souligné (grimace `doute`).
+Un ou deux par scène au plus.
 
 | Deux dans la conversation | Gros plan |
 |---|---|

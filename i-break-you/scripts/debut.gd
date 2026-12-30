@@ -31,11 +31,11 @@ const LECONS := {
 const MOTS := {
 	E.MARCHER: ["content", "D'abord, les jambes. Fais un petit tour de la cour."],
 	E.REGARDER: ["poli", "Maintenant, le cou. Regarde autour de toi. C'est beau, une décharge, non ?"],
-	E.SAUTER: ["malin", "Les ressorts ! Saute. Ils viennent d'un matelas. Ça devrait tenir."],
+	E.SAUTER: ["malin", "Les ressorts ! Saute. Je les ai pris dans un matelas."],
 	E.CASSER: ["nerveux", "Tiens, le maillet de mon pépé. Ces caisses sont à NORMA. Donc… tu peux."],
 	E.CHARGER: ["fier", "Plus tu attends, plus ça cogne. Compte jusqu'à deux. Tu sais compter jusqu'à deux ?"],
 	E.FAUCHER: ["malin", "NORMA a oublié une cabane. Tape à la base, de côté, et écarte-toi."],
-	E.PIQUER: ["extase", "Et maintenant, d'en haut ! Tu sautes, et tu tombes exprès. Dit comme ça, j'ai un doute."],
+	E.PIQUER: ["extase", "Et maintenant, d'en haut ! Tu sautes, et tu tombes exprès."],
 	E.ROULER: ["nerveux", "Ce qui est rouge au sol, ça va faire mal. Là, c'est des coussins. Après, non."],
 	E.SPRINTER: ["content", "Dernière chose : cours. Vite. Vers n'importe quoi."],
 }

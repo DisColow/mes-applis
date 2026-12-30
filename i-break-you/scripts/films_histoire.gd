@@ -406,18 +406,13 @@ func _fouille(c: Cinema) -> void:
 	fouille[0] = false
 	if c.passe:
 		return
-	for n in _jetables:  # Rien ne doit voler devant elle, ni devant la montre.
+	for n in _jetables:  # Rien ne doit voler devant la montre.
 		if is_instance_valid(n) and n.has_meta("jete"):
 			n.queue_free()
-	# Elle s'arrête de creuser.
+	# La montre.
 	_anime = Callable()
 	o.marche = 0.0
 	o._modele.rotation.x = 0.0
-	await _parle(c, "odile", ["Je me demande si je cherche au bon endroit."], 3.2,
-		Cinema.glisse(t + Vector3(-3.5, 1.4, 2.0), t + Vector3(-1.1, 1.25, -0.7), t + Vector3(-3.2, 1.35, 1.6), t + Vector3(-1.2, 1.3, -0.7)), 52.0, 1.0)
-	if c.passe:
-		return
-	# La montre.
 	o.rotation.y = PI * 0.8
 	var montre := _montre()
 	_jetable(montre, o)
@@ -428,8 +423,7 @@ func _fouille(c: Cinema) -> void:
 	var oeil := o.position + devant * 1.9 + Vector3.UP * 1.5 - droite * 0.45
 	await _parle(c, "odile", [
 		"Ta montre dit encore sept heures douze. L'heure où ils t'ont pris.",
-		"Je ne la remonte pas. C'est toi qui le feras, en rentrant.",
-		"Tu vas rentrer, hein ?"],
+		"Je ne la remonte pas. C'est toi qui le feras, en rentrant."],
 		3.6, Cinema.glisse(oeil, o.position + Vector3.UP * 1.45 - droite * 0.12, oeil - devant * 0.35, o.position + Vector3.UP * 1.47 - droite * 0.12), 42.0)
 	await _parle(c, "odile", ["… Voilà. Tu me réponds quand tu peux."], 3.4,
 		Cinema.glisse(oeil + devant * 1.6 + Vector3.UP * 0.4, o.position + Vector3.UP * 1.3, oeil + devant * 4.0 + Vector3.UP * 1.7, o.position + Vector3.UP * 1.3), 46.0)
@@ -507,7 +501,7 @@ func _fouille(c: Cinema) -> void:
 	var torse := Cinema.glisse(t + Vector3(2.3, 1.5, 0.0), t + Vector3(-0.6, 1.1, 1.1), t + Vector3(1.9, 1.4, 0.2), t + Vector3(-0.6, 1.1, 1.1))
 	await c.lis(3.0, func(u: float) -> Array: return torse.call(u * 0.5), 50.0)
 	toque.call()
-	c.dis("odile", "Toi, tu fais toc. Pourquoi est-ce que tu fais toc ?")
+	c.dis("odile", "Toi, tu fais toc. Il y a quelque chose, là-dedans.")
 	await c.lis(3.0, func(u: float) -> Array: return torse.call(0.5 + u * 0.5), 50.0, 0.0, 1.5)
 	if c.passe:
 		return
@@ -531,34 +525,12 @@ func _fouille(c: Cinema) -> void:
 	o.rotation.y = -PI / 2
 	await _parle(c, "odile", [
 		"On t'a cassé, on t'a jeté, et toi, tu n'as pas lâché ton grelot.",
-		"Est-ce qu'un méchant ferait ça ? … Je n'en sais rien.",
-		"Et si tu te réveilles, et que tu casses tout ?"],
+		"Un méchant aurait lâché… Non ?"],
 		3.4, Cinema.glisse(t + Vector3(1.8, 0.9, 2.5), t + Vector3(-0.6, 1.0, 1.5), t + Vector3(1.3, 1.1, 2.3), t + Vector3(-0.8, 1.25, 1.5)), 50.0)
-	if c.passe:
-		return
-	# Elle s'en va. Presque.
-	o.rotation.y = PI / 2
-	o.marche = 0.4
-	_recul = create_tween()
-	_recul.tween_property(o, "position", t + Vector3(-4.6, 0, 1.9), 2.6)
-	var part := Cinema.glisse(t + Vector3(2.7, 1.25, 2.1), t + Vector3(-1.6, 0.95, 1.5), t + Vector3(2.3, 1.15, 2.0), t + Vector3(-2.6, 1.0, 1.6))
-	await _parle(c, "odile", ["Non. On ne ramène pas un soldat chez soi. Pépé dirait non."], 2.8, func(u: float) -> Array: return part.call(u * 0.7), 50.0, 2.2)
-	o.marche = 0.0
-	if c.passe:
-		return
-	Jeu.son("ting", -9.0, 1.7)  # Le vent, dans le grelot.
-	await c.plan(1.3, func(u: float) -> Array: return part.call(0.7 + 0.3 * u), 50.0)
-	if c.passe:
-		return
-	o.rotation.y = -PI / 2
-	var retour := o.position + Vector3.UP * 1.6
-	await _parle(c, "odile", ["… Pépé dirait oui. Il ramenait même des pigeons."], 3.0,
-		Cinema.glisse(retour + Vector3(2.3, 0.1, 0.5), retour, retour + Vector3(1.9, 0.05, 0.4), retour), 42.0)
 	if not c.passe:
-		o.position = t + Vector3(-1.2, 0, 1.5)
 		o.sursaute()
 		Jeu.son("pret", -5.0, 1.2)
-	await _parle(c, "odile", ["D'accord. Je t'emmène. Mais je garde un marteau."], 2.2, func(_u: float) -> Array: return [t + Vector3(0.35, 1.7, 1.9), o.position + Vector3.UP * 1.65], 40.0)
+	await _parle(c, "odile", ["D'accord. Je t'emmène."], 2.2, func(_u: float) -> Array: return [t + Vector3(0.35, 1.7, 1.9), o.position + Vector3.UP * 1.65], 40.0)
 	for n in tas:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -757,7 +729,7 @@ func _repare(c: Cinema) -> void:
 	if not c.passe:
 		o.position = ici + Vector3(-1.2, 0.2, 0.95)
 	await _parle(c, "odile", [
-		"Ta mémoire, je crois. Elle n'est pas tombée. On te l'a arrachée.",
+		"C'était ta mémoire. Elle n'est pas tombée. On te l'a arrachée.",
 		"Qui peut faire une chose pareille ?"],
 		3.4, Cinema.glisse(tete + Vector3(1.5, 0.9, 0.9), tete + Vector3(-0.5, 0.35, -0.1), tete + Vector3(1.2, 0.75, 0.7), tete + Vector3(-0.6, 0.5, -0.1)), 46.0)
 	if c.passe:
@@ -784,7 +756,7 @@ func _repare(c: Cinema) -> void:
 	Jeu.son("casse", -5.0, 1.5)
 	c.secoue(0.35)
 	cogne.call(4)
-	await _parle(c, "odile", ["Le pouce… C'est de ce côté, le pouce ?", "Bon. Tu ne sentiras pas la différence. Les portes, si."], 3.4,
+	await _parle(c, "odile", ["Tu ne sentiras pas la différence. Les portes, si."], 3.4,
 		Cinema.glisse(fil + Vector3(2.6, 1.0, 1.9), fil + Vector3(-0.4, 0.15, 0.3), fil + Vector3(2.1, 0.8, 1.4), fil + Vector3(-0.5, 0.15, 0.3)), 48.0, 1.6)
 	# Trois jours en trois plans.
 	for q: Array in [["JOUR 213", Vector3(-1.45, 0.2, 0.9), Vector3(0.3, 2.9, 3.4), Vector3(0, 1.1, 0)], ["JOUR 214", Vector3(1.45, 0.2, -0.4), Vector3(4.6, 1.3, -1.6), Vector3(0, 1.4, 0)], ["JOUR 215", Vector3(-1.45, 0.2, 0.2), Vector3(-0.4, 1.9, -3.9), Vector3(-0.3, 1.2, 0)]]:
@@ -803,7 +775,7 @@ func _repare(c: Cinema) -> void:
 	o.rotation.y = -PI / 2
 	await _parle(c, "odile", [
 		"Jour deux cent quinze, pépé. Plus de café, plus de scotch.",
-		"Et il me reste une pièce. Toi, tu aurais su où elle va."],
+		"Et il me reste une pièce. C'est rarement bon signe."],
 		3.2, Cinema.glisse(fil + Vector3(2.4, 0.7, 2.3), fil + Vector3(-0.8, 0.25, 0.4), fil + Vector3(1.9, 0.6, 1.9), fil + Vector3(-0.9, 0.3, 0.4)), 48.0)
 	if c.passe:
 		return
@@ -835,7 +807,7 @@ func _repare(c: Cinema) -> void:
 	o.position = debout + Vector3(-1.35, 0, 0.35)
 	o.rotation.y = -PI / 2 - 0.1
 	var dos := Cinema.glisse(debout + Vector3(-2.8, 2.2, 2.9), debout + Vector3(-0.3, 1.25, 0), debout + Vector3(-1.7, 1.9, 2.7), debout + Vector3(-0.2, 1.25, 0))
-	await _parle(c, "odile", ["Bon. Un tour de clé. Soit tu te réveilles, soit on perd le toit.", "À droite, ou à gauche ? Pépé me l'a dit cent fois. Je n'écoutais pas."], 3.0, func(u: float) -> Array: return dos.call(u * 0.4), 48.0)
+	await _parle(c, "odile", ["Bon. Un tour de clé. Soit tu te réveilles, soit on perd le toit."], 3.0, func(u: float) -> Array: return dos.call(u * 0.4), 48.0)
 	if c.passe:
 		return
 	var tour := func() -> void:
@@ -855,7 +827,7 @@ func _repare(c: Cinema) -> void:
 	# Rien.
 	var face := debout + Vector3.UP * 1.5
 	await c.plan(1.9, Cinema.glisse(face + Vector3(4.4, 0.2, 0.9), face + Vector3(-0.4, -0.3, 0), face + Vector3(4.2, 0.2, 0.9), face + Vector3(-0.4, -0.3, 0)), 46.0)
-	await _parle(c, "odile", ["… Rien.", "J'ai dû me tromper quelque part. Ou partout."], 2.2, Cinema.glisse(face + Vector3(4.2, 0.2, 0.9), face + Vector3(-0.4, -0.3, 0), face + Vector3(3.9, 0.2, 0.9), face + Vector3(-0.4, -0.3, 0)), 46.0)
+	await _parle(c, "odile", ["… Rien."], 2.2, Cinema.glisse(face + Vector3(4.2, 0.2, 0.9), face + Vector3(-0.4, -0.3, 0), face + Vector3(3.9, 0.2, 0.9), face + Vector3(-0.4, -0.3, 0)), 46.0)
 	if c.passe:
 		return
 	o.rotation.y = PI / 2

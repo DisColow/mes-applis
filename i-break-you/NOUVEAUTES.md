@@ -1,10 +1,4 @@
-**Les personnages doutent.** Odile et Ibrek n'ont plus réponse à tout : ils hésitent, se trompent, et se posent des questions qui restent parfois sans réponse.
-
-- **À la décharge**, Odile se demande si elle cherche au bon endroit. Et elle repart d'abord sans Ibrek : on ne ramène pas un soldat chez soi. Normalement.
-- **Au réveil**, Ibrek demande s'il était méchant, avant. Et comment on sait qui est gentil. Personne n'a la réponse, sauf peut-être toi : il y a de nouveaux choix.
-- **Dans la quête**, Odile te demande ce que tu aurais fait à sa place.
-- **Au hameau et à Chutt**, mamie Josette n'est sûre qu'aux trois quarts, et même M. Plinthe ne sait plus pourquoi tout doit être gris.
-- **Une nouvelle grimace**, le doute : le regard qui fuit et un sourcil qui cherche.
+**Les dialogues de l'histoire respirent mieux.** Les doutes ajoutés dans la 0.76 étaient trop appuyés : il n'en reste que quelques-uns, en passant.
 
 **Le hameau du départ est entièrement refait, en pente.** Le bas du village, un ravin, une place perchée à six mètres, et un moulin géant tout en haut, qu'on voit de partout.
 
