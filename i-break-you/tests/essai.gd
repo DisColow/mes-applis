@@ -7935,6 +7935,7 @@ func camps() -> void:
 	h.position = au_sol(300, -190)
 	await images(420)
 	verifie(c.etat == Camp.Etat.CALME, "parti assez loin, le camp se rendort")
+	await _tour_de_camp(1)
 	# Le dernier, d'un seul coup énorme.
 	c = _devant_camp(2, 10.0)
 	await images(20)
@@ -7946,6 +7947,57 @@ func camps() -> void:
 	monde().commence_armee()
 	await images(5)
 	verifie(monde().camps.liste.is_empty() and monde().camps.proche() == null, "pas de camps pendant l'armée géante")
+
+
+## La tour sur pilotis d'un camp : elle ne fait rien tant qu'on n'y touche pas, elle se défend dessous, et sortir donne la paix.
+func _tour_de_camp(k: int) -> void:
+	var m := monde()
+	var h := m.heros
+	var c := m.camps.liste[k]
+	var f := c.defense
+	var place := func(p: Vector3) -> void:
+		h.position = p + Vector3.UP * 0.1
+		h.velocity = Vector3.ZERO
+	var pieds := f.pieds()
+	verifie(pieds.x == pieds.y and pieds.y >= 9 and not f.fachee(), "la tour a ses %d pieds" % pieds.y)
+	for g in c._gardes:  # Seul avec elle.
+		if is_instance_valid(g.noeud):
+			m.retire_ennemi(g.noeud)
+	c._gardes.clear()
+	var ici := Vector3(c.tour.position.x + 2.4, c.position.y, c.tour.position.z + 2.4)
+	place.call(ici)
+	for i in 200:
+		h.vie = 100.0
+		await images(1)
+	verifie(f._n == 0, "sous la tour intacte, rien ne tombe")
+	var i_pied := -1
+	for j in c.tour.cases.size():
+		if c.tour.cases[j].y == 0 and c.tour.vivants[j]:
+			i_pied = j
+			break
+	m.frappe_zone(c.tour.global_position + c.tour.centre_local(i_pied), 1.2, 999.0, Vector3.LEFT)
+	await images(5)
+	verifie(f.pieds().x == pieds.y - 1 and f.fachee(), "un pied cassé sur %d : elle se fâche et tient debout" % pieds.y)
+	h.vie = 100.0
+	h.repit = 0.0
+	var touche := false
+	var annonce := false
+	for i in 420:
+		place.call(ici)
+		annonce = annonce or m.zones.visibles().any(func(z: String) -> bool: return z.begins_with("colis"))
+		touche = touche or h.vie < 99.0
+		h.vie = 100.0
+		await images(1)
+	verifie(f._n >= 2 and annonce and touche, "%d colis en sept secondes, annoncés en rouge ; immobile dessous, il en prend un" % f._n)
+	place.call(c.entree())
+	await images(100)
+	var n := f._n
+	for i in 300:
+		h.vie = 100.0
+		await images(1)
+	verifie(f._n == n and f._colis.is_empty(), "sorti de dessous, il a la paix")
+	c.rendors()
+	verifie(c.etat == Camp.Etat.CALME, "caché, le camp l'oublie")
 
 
 ## Un robot sans finesse : la sirène, puis les murs, puis la pompe, en tapant sur les gardes qui gênent.

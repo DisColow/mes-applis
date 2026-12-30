@@ -24,6 +24,8 @@ var miradors: Array = []  ## Des Structure, libérées une fois tombées.
 var pompe: Variant  ## Une Structure, elle aussi libérée une fois tombée.
 var gens: Array[Habitant] = []
 var revenus := false
+var tour: Batiment  ## Sur pilotis, dans certains camps seulement.
+var defense: DefenseTour
 var vagues := 0  ## Renforts déjà venus.
 var _pv_pompe := 1.0
 var _gardes: Array[Dictionary] = []  ## {type, poste, noeud} : noeud est null quand le héros est loin.
@@ -97,7 +99,11 @@ func _construit() -> void:
 	var n: int = fiche.nombre
 	for k in n:
 		var a := 180.0 + (k - (n - 1) * 0.5) * (250.0 / n)
+		if fiche.has("tour"):  # Le fond est pris par la tour : les baraques se rangent sur les côtés.
+			a = [62.0, -62.0, 105.0, -105.0][k]
 		batiments.append(_batiment(ou(a, r * 0.64), fiche.blocs, fiche.mat, Color(0.62, 0.65, 0.74).darkened(0.06 * (k % 2)), ROUGE, false, rng))
+	if fiche.has("tour"):
+		_dresse_tour()
 	pompe = monde._structure(Structure.decolorateur(fiche.taille), position)
 	pompe.pv = fiche.pompe
 	pompe.gain = 60 * (num + 1)
@@ -114,7 +120,7 @@ func _construit() -> void:
 	for k in 2 + num:
 		_pose(["barriere", "sacs"][k % 2], ou((k - (1 + num) * 0.5) * 30.0, r * 0.5), deg_to_rad(fiche.cap))
 	for k in 1 + num:
-		var b := batiments[k * 2]
+		var b := batiments[mini(k * 2, n - 1)]
 		var d := (position - b.position).normalized()
 		_pose("explosif", b.position + d * (b.taille.x * Batiment.T * 0.5 + 1.6), 0.3)
 	for k in 2:
@@ -128,6 +134,21 @@ func _construit() -> void:
 		_gardes.append({"type": fiche.gardes[k], "poste": ou(k * 137.5, r * (0.35 + 0.1 * (k % 4))), "noeud": null})
 	_nuage = _un_nuage(rng)
 	_fait_gouttes()
+
+
+## La tour sur pilotis, au fond du camp. Ses propres gardes restent au vestiaire : le camp s'en charge.
+func _dresse_tour() -> void:
+	var p := ou(180.0, fiche.tour.recul)
+	tour = monde._bati_metier(fiche.tour.quoi, Vector3(p.x, _y, p.z), 0)  # Sans passer par l'éditeur : un camp ne se déplace pas.
+	tour.gardes = false
+	batiments.append(tour)
+	defense = DefenseTour.new()
+	defense.camp = self
+	defense.monde = monde
+	defense.tour = tour
+	defense.blessure = fiche.tour.blessure
+	defense.sauts = fiche.tour.sauts
+	add_child(defense)
 
 
 func _batiment(ou_: Vector3, blocs: Array, mat: Batiment.Mat, coul: Color, toit: Color, pignon: bool, rng: RandomNumberGenerator) -> Batiment:
@@ -255,10 +276,7 @@ func _alerte(dt: float, d: float) -> void:
 	if etat != Etat.CALME:
 		_repos = _repos + dt if d > fiche.rayon + 60.0 else 0.0
 		if _repos > 6.0:
-			etat = Etat.CALME
-			for g in _gardes:
-				if is_instance_valid(g.noeud):
-					g.noeud._alerte = false
+			rendors()
 			return
 	match etat:
 		Etat.CALME:
@@ -287,10 +305,28 @@ func _alerte(dt: float, d: float) -> void:
 			if _compte <= 0.0 and vagues < fiche.renforts.size():
 				_compte = ENTRE_RENFORTS
 				for k: int in fiche.renforts[vagues].size():
-					var p := ou(randf() * 360.0, fiche.rayon * randf_range(0.25, 0.8))
-					_gardes.append({"type": fiche.renforts[vagues][k], "poste": p, "noeud": null})
-					_met_garde(_gardes[-1], 26.0 + 2.0 * k)
+					renfort(fiche.renforts[vagues][k], ou(randf() * 360.0, fiche.rayon * randf_range(0.25, 0.8)), 26.0 + 2.0 * k)
 				vagues += 1
+
+
+func gardes_debout() -> int:
+	return _gardes.filter(func(g: Dictionary) -> bool: return is_instance_valid(g.noeud) and not g.noeud.vole).size()
+
+
+## Un soldat de plus, qui descend en parachute vers ce poste.
+func renfort(type: int, poste: Vector3, haut: float) -> void:
+	_gardes.append({"type": type, "poste": poste, "noeud": null})
+	_met_garde(_gardes[-1], haut)
+
+
+## Il a semé tout le monde : le camp l'oublie, où qu'il soit.
+func rendors() -> void:
+	if etat == Etat.LIBRE:
+		return
+	etat = Etat.CALME
+	for g in _gardes:
+		if is_instance_valid(g.noeud):
+			g.noeud._alerte = false
 
 
 ## Un coup, un mur qui tombe ou un garde qui l'a vu : tout le camp se réveille.
@@ -538,7 +574,7 @@ func installe_habitants(a_pied: bool) -> void:
 # --- Sauvegarde ------------------------------------------------------------------
 
 func sauve() -> Dictionary:
-	return {"libre": etat == Etat.LIBRE, "vu": _vu, "vagues": vagues, "gardes": _gardes.map(func(g: Dictionary) -> Array: return [g.type, g.poste]),
+	return {"libre": etat == Etat.LIBRE, "vu": _vu, "vagues": vagues, "tour": defense.sauve() if defense else null, "gardes": _gardes.map(func(g: Dictionary) -> Array: return [g.type, g.poste]),
 		"maisons": maisons.map(func(b: Batiment) -> Variant: return b.sauve())}
 
 
@@ -546,6 +582,8 @@ func sauve() -> Dictionary:
 func charge(d: Dictionary) -> void:
 	_vu = d.vu
 	vagues = d.vagues
+	if defense and d.get("tour"):
+		defense.charge(d.tour)
 	_gardes.clear()
 	for g: Array in d.gardes:
 		_gardes.append({"type": g[0], "poste": g[1], "noeud": null})

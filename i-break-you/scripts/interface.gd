@@ -2761,6 +2761,11 @@ func _etat_camp() -> void:
 	var l := _camp.batiments.size() + _camp.miradors.size() + 1
 	var x := m.x - (l - 1) * 23.0
 	for b in _camp.batiments:
+		if b == _camp.tour:
+			var p := _camp.defense.pieds()
+			_pastille_camp(Vector2(x, m.y + 6), "tour", b.detruit, float(p.x) / maxi(p.y, 1))
+			x += 46.0
+			continue
 		_pastille_camp(Vector2(x, m.y + 6), "maison", b.detruit, 1.0 - clampf((1.0 - float(b.restants) / b.total) / 0.55, 0.0, 1.0))
 		x += 46.0
 	_pastille_camp(Vector2(x, m.y + 6), "pompe", _camp.pompe_cassee(), _camp.vie_pompe())
@@ -2768,6 +2773,13 @@ func _etat_camp() -> void:
 	for s in _camp.miradors:
 		_pastille_camp(Vector2(x, m.y + 6), "sirene", not _camp.debout(s), 1.0)
 		x += 46.0
+	if _camp.defense and _camp.defense.fachee():  # Les pieds de la tour, un par un : on voit la fin arriver.
+		var p := _camp.defense.pieds()
+		var pas := minf(20.0, 340.0 / p.y)
+		for k in p.y:
+			var r := Rect2(m.x - pas * p.y * 0.5 + pas * k, m.y + 36, pas - 4.0, 20)
+			_hud.draw_rect(r.grow(2.5), ENCRE)
+			_hud.draw_rect(r, JAUNE if k < p.x else Color(0.35, 0.36, 0.45))
 
 
 func _pastille_camp(c: Vector2, quoi: String, casse: bool, vie: float) -> void:
@@ -2783,6 +2795,10 @@ func _pastille_camp(c: Vector2, quoi: String, casse: bool, vie: float) -> void:
 	match quoi:
 		"maison":
 			_hud.draw_colored_polygon(PackedVector2Array([c + Vector2(-10, 0), c + Vector2(0, -9), c + Vector2(10, 0), c + Vector2(7, 0), c + Vector2(7, 8), c + Vector2(-7, 8), c + Vector2(-7, 0)]), t)
+		"tour":
+			_hud.draw_rect(Rect2(c + Vector2(-9, -10), Vector2(18, 9)), t)
+			for k in 3:
+				_hud.draw_rect(Rect2(c + Vector2(-8.5 + 7 * k, -1), Vector2(3, 10)), t)
 		"pompe":
 			for k in 4:
 				_hud.draw_rect(Rect2(c + Vector2(-6, -9 + k * 4.5), Vector2(12, 4.5)), Color(Color.from_hsv(k * 0.22, 0.75, 1.0), t.a))
