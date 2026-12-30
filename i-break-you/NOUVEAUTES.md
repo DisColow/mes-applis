@@ -5,6 +5,13 @@
 - **À explorer aussi** : un sentier jusqu'à la source, deux cabanes au bord du lac, et une pompe de NORMA qui ne demande qu'à tomber.
 - **Dans l'éditeur** : la vallée s'ouvre avec le sélecteur de carte et se modifie en entier. L'outil « Eau » marche partout, et sait poser des cascades. Une eau que tu avais déjà réglée ou déplacée dans la grande carte y reste.
 
+**Des tours géantes sur pilotis.** Quatre tours de NORMA, de 43 à 74 mètres de haut, posées sur 9 à 36 pieds rayés de jaune.
+
+- **Il faut casser TOUS les pieds.** Tant qu'il en reste un seul, la tour tient. Elle penche de plus en plus, et le compte s'affiche à chaque pied.
+- **NORMA envoie des gardes** au premier pied, puis à chaque tiers des pieds cassés. Les pieds servent d'abri.
+- **Au dernier pied, elle craque**, et le sol devient rouge du côté où elle va s'abattre. Il reste une bonne seconde pour filer.
+- **Dans l'éditeur, rubrique « Tours sur pilotis »** : la tour de bric et de broc, la tour de guet, la tour des archives et le gratte-ciel de NORMA. Aucune n'est placée d'avance.
+
 **Le monde est dans un carton.** Le jeu se passe maintenant dans un grand carton ouvert, posé sur une table, dans un sous-sol.
 
 - **Les bords** : quatre parois de carton avec du scotch, des plis, « FRAGILE » et « NE PAS SECOUER ». Dans la plaine, on va jusqu'à les toucher.

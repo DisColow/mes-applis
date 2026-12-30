@@ -40,6 +40,11 @@ const FICHES := {
 	"roue": {"nom": "la grande roue", "surprise": true, "emprise": Vector2i(10, 4), "camp": Casse.Camp.NORMA, "parties": [["roue", 0, 0]]},
 	"distributeur": {"nom": "le distributeur de gommes", "surprise": true, "emprise": Vector2i(5, 5), "camp": Casse.Camp.NORMA, "parties": [["distributeur", 0, 0]]},
 	"artifices": {"nom": "le stand de feux d'artifice", "surprise": true, "emprise": Vector2i(6, 5), "camp": Casse.Camp.NORMA, "parties": [["artifices", 0, 0]]},
+	# Les tours géantes : leur construction est dans perchees.gd, et `perchee` dit qu'elles tiennent sur des pieds (voir Pilotis).
+	"tour_broc": {"nom": "la tour de bric et de broc", "perchee": true, "emprise": Vector2i(10, 7), "camp": Casse.Camp.NORMA, "parties": [["broc", 0, 0]]},
+	"tour_guet": {"nom": "la tour de guet", "perchee": true, "emprise": Vector2i(7, 8), "camp": Casse.Camp.NORMA, "parties": [["guet", 0, 0]]},
+	"tour_archives": {"nom": "la tour des archives", "perchee": true, "emprise": Vector2i(13, 12), "camp": Casse.Camp.NORMA, "parties": [["archives", 0, 0]]},
+	"tour_siege": {"nom": "le gratte-ciel de NORMA", "perchee": true, "emprise": Vector2i(16, 16), "camp": Casse.Camp.NORMA, "parties": [["siege", 0, 0]]},
 }
 
 ## Où ils sont sur la carte : [métier, x, z, quarts de tour]. 0 = façade vers +z, 1 = vers +x.
@@ -70,9 +75,13 @@ static func construit(quoi: String, quart: int, monde: Node, rng: RandomNumberGe
 			Callable(Maisons, p[0]).call(b, rng)
 		elif fiche.has("surprise"):
 			Callable(Amusements, p[0]).callv([b, rng] + p.slice(3))
+		elif fiche.has("perchee"):
+			Callable(Perchees, p[0]).call(b, rng)
 		else:
 			Callable(Metiers, "_" + p[0]).call(b, rng)
 		b.tourne(quart)
+		if b.pieds:
+			Pilotis.new(b).compte()
 		b.position = Basis(Vector3.UP, posmod(quart, 4) * PI / 2) * Vector3(p[1], 0, p[2])
 		if not tout.is_empty():
 			b.principal = tout[0]

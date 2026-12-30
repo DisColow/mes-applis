@@ -45,7 +45,7 @@ func _cherche() -> void:
 		return
 	var mieux := 3.6
 	for b in h.monde.batiments:
-		if b.restants < BLOCS_MIN or b.fada:
+		if b.restants < BLOCS_MIN or b.fada or b.pieds:
 			continue
 		var bo := b.boite_englobante()
 		var d := h.position.clamp(bo.position, bo.end).distance_to(h.position)
