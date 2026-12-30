@@ -11,6 +11,14 @@
 - **Au dernier pied, elle craque**, et le sol devient rouge du côté où elle va s'abattre. Il reste une bonne seconde pour filer.
 - **Dans l'éditeur, rubrique « Tours sur pilotis »** : la tour de bric et de broc, la tour de guet, la tour des archives et le gratte-ciel de NORMA. Aucune n'est placée d'avance.
 
+**Une course-poursuite.** L'Hippopotanorme, un broyeur géant de NORMA, a mangé ta masse et te poursuit en broyant tout le paysage. Bouton « Course-poursuite » du menu.
+
+- **Tu fuis en planche** sur deux kilomètres et demi : campagne, village, forêt, zone grise, canyon. Deux flèches, SAUT et TURBO, elle accélère toute seule.
+- **Suis les pièces** : elles montrent le bon chemin et rechargent le turbo.
+- **La caméra se retourne** au village et dans la zone grise, pour voir la bête avaler les immeubles.
+- **Croqué ?** Tu repars au début du tronçon. Or sans une seule morsure, argent jusqu'à deux.
+- **Au bout**, un grand saut, puis une petite explication à coups de poing.
+
 **Des cascades, et ce qu'elles cachent.** Trois dans la Grande Plaine : à la source de la rivière, au bord du grand lac et près des Quenottes.
 
 - **Une grotte derrière chaque rideau d'eau** : on y entre en nageant à travers la chute, ou à pied par la corniche, d'un côté ou de l'autre.
