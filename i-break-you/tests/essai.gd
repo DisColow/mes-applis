@@ -86,6 +86,8 @@ extends Node
 ##   ville-partie  y joue au niveau 35, avec les gardes et des bombes lancées à la main ;
 ##   ville-chute  fait tomber toute la ville, et affiche le pire temps de calcul ;
 ##   captures-ville  refait ses images ;
+##   carton    vérifie les parois du carton, à pied, en planche et en vol, et le retour aux montagnes ; captures-carton refait ses images ;
+##             « sans-carton » après un mode : le rejoue dans le monde aux montagnes ;
 ##   editeur   retouche la mapmonde dans l'éditeur, puis la compare au vrai jeu ; captures-editeur refait ses images ;
 ##   chutt     vérifie Chutt : bruit, oreiller, cloche, couleurs mangées, portrait qu'on rate ;
 ##   chutt-partie  un robot joue tout le village en silence, puis en vacarme ; captures-chutt refait ses images ;
@@ -112,7 +114,15 @@ func _ready() -> void:
 	if Barrages.leves:
 		monde().barrages.ouvre_tout()
 	await images(5)
+	if "sans-carton" in OS.get_cmdline_user_args():
+		Jeu.reglages.carton = false
+		await principal._recommencer()
+		if Barrages.leves:
+			monde().barrages.ouvre_tout()
+		await images(5)
 	match mode:
+		"carton": await carton()
+		"captures-carton": await captures_carton()
 		"editeur": await _editeur().joue()
 		"mondes": await _editeur().zones()
 		"defis-editeur": await _editeur().defis()
@@ -3057,6 +3067,9 @@ func turbo() -> void:
 		await images(1)
 		if i > 90 and h.position.z < Plaine.Z0 + 50.0 and h.position.z - z < 0.5:
 			bute += 1
+	if m.carton:
+		verifie(h.position.z < Carton.FIN.y, "la paroi du carton l'arrête, même en turbo (%s)" % h.position)
+		return
 	verifie(bute < 6, "il passe la crête en turbo sans buter (%d pas à l'arrêt, %s)" % [bute, h.position])
 
 
@@ -8427,3 +8440,101 @@ func metiers() -> void:
 	await images(90)
 	verifie(m.explosions.total > booms, "une pompe à essence saute")
 	verifie(m.destruction.find_children("*", "Decor", true, false).is_empty(), "aucun décor ne traîne en l'air")
+
+
+## Le monde dans un carton : on touche les parois, on ne les traverse jamais, et rien d'autre n'a bougé.
+func carton() -> void:
+	var m := monde()
+	_calme()
+	m.camera.debut()
+	verifie(m.carton, "le monde est dans un carton")
+	var arbres_ := m.plaine.arbres.map(func(a: Dictionary) -> String: return a.cle)
+	var batis := m.batiments.map(func(b: Batiment) -> Vector2: return Vector2(b.position.x, b.position.z))
+	var bas := 0.0
+	for k in 80:
+		for p: Vector2 in [Vector2(Plaine.X1 - 1.0, -375.0 + k * 5.4), Vector2(110.0 + k * 4.9, Plaine.Z0 - 1.0), Vector2(110.0 + k * 4.9, Plaine.Z1 + 1.0)]:
+			bas = maxf(bas, m.hauteur(p.x, p.y))
+	verifie(bas < 20.0, "le sol reste bas au pied des parois (%.1f m)" % bas)
+	var h := m.heros
+	for d: Array in [[Vector3(480, 0, -100), Vector3.RIGHT], [Vector3(300, 0, 40), Vector3.BACK], [Vector3(300, 0, -360), Vector3.FORWARD]]:
+		await _pose_heros(au_sol(d[0].x, d[0].z), d[1], 60)
+		m.camera.lacet = 0.0
+		h.entree = Vector2(d[1].x, d[1].z)
+		for i in 420:
+			m.camera.lacet = 0.0
+			await images(1)
+		h.entree = Vector2.ZERO
+		var reste := minf(Carton.FIN.x - h.position.x, minf(Carton.FIN.y - h.position.z, h.position.z - Carton.COIN.y))
+		verifie(reste > 3.0 and reste < 6.0, "à pied, il s'arrête au pied de la paroi (%.1f m)" % reste)
+		var cam := m.camera.global_position
+		verifie(Carton.COIN.x < cam.x and cam.x < Carton.FIN.x and Carton.COIN.y < cam.z and cam.z < Carton.FIN.y, "la caméra reste dans le carton (%s)" % cam)
+	for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		await _pose_heros(au_sol(200, -100), Vector3.FORWARD, 60)
+		await _decolle()
+		h.saut_tenu = false
+		m.camera.lacet = 0.0
+		h.position.y = 200.0
+		h.bascule_turbo()
+		var pire := 0.0
+		for i in 600:
+			m.camera.lacet = 0.0
+			h.entree = d
+			await images(1)
+			pire = maxf(pire, Carton.dedans(h.position).distance_to(h.position))
+		h.entree = Vector2.ZERO
+		h.bascule_turbo()
+		verifie(pire < 0.1 and h.envol.vole, "en vol turbo vers %s, il reste au-dessus du carton (%s)" % [d, h.position])
+		h.envol.arrete()
+	Jeu.reglages.carton = false
+	await principal._recommencer()
+	await images(10)
+	m = monde()
+	verifie(not m.carton and m.hauteur(Plaine.X1 - 1.0, -100.0) > 20.0, "sans le réglage, les montagnes reviennent")
+	verifie(m.plaine.arbres.map(func(a: Dictionary) -> String: return a.cle) == arbres_, "les arbres sont à la même place dans les deux mondes")
+	verifie(m.batiments.map(func(b: Batiment) -> Vector2: return Vector2(b.position.x, b.position.z)) == batis, "les bâtiments aussi")
+	Jeu.reglages.carton = true
+	await principal._recommencer()
+	await images(10)
+	verifie(monde().carton and monde().hauteur(Plaine.X1 - 1.0, -100.0) < 20.0, "et le carton aussi revient")
+
+
+func captures_carton() -> void:
+	RenderingServer.render_loop_enabled = false
+	# Le réglage, touché pour de vrai dans le menu : le monde change tout de suite, dans les deux sens.
+	for voulu: bool in [false, true]:
+		principal.interface._reglages()
+		await images(30)
+		var b: Button = principal.interface._popup.find_children("*", "Button", true, false).filter(func(x: Button) -> bool: return x.text.begins_with("Dans un carton"))[0]
+		b.pressed.emit()
+		await images(150)
+		verifie(monde().carton == voulu and Jeu.reglages.carton == voulu and principal.interface._menu.visible, "réglage « Dans un carton » : %s" % voulu)
+	principal.interface._reglages()
+	await images(40)
+	await photo("reglages")
+	principal.interface._ferme_popup(false)
+	await images(30)
+	await photo("carton-menu")
+	principal.interface._lance(12)
+	await images(60)
+	principal.interface._ferme_popup(false)
+	var m := monde()
+	_calme()
+	principal.interface.visible = false
+	var h := m.heros
+	h.set_physics_process(false)
+	for v: Array in [["depart", 0, 4, 0.0, -0.1], ["sud", 20, -20, PI - 0.5, 0.12], ["plaine", 240, -120, 0.35, 0.1], ["est", 330, -60, -1.9, 0.1], ["paroi", 470, -340, -0.75, 0.05], ["ouest", 2, -118, PI / 2 - 0.35, 0.05], ["ville", 0, -196, 0.0, 0.12], ["ampoule", 260, -200, 2.3, 0.5]]:
+		h.position = au_sol(v[1], v[2])
+		h.tourne_vers(Vector3(-sin(v[3]), 0, -cos(v[3])))
+		m.camera.lacet = v[3]
+		m.camera.tangage = v[4]
+		m.camera._sans_toucher = -99.0
+		m.camera._cible = h.position + Vector3.UP * 2.0
+		await images(90)
+		await photo("carton-" + v[0])
+	m.camera.set_process(false)
+	m.camera._voit_loin(320.0)
+	for v: Array in [["vol", Vector3(420, 320, 40), Vector3(120, 0, -230)], ["dessus", Vector3(170, 330, -30), Vector3(170, 0, -200)]]:
+		h.position = v[1]
+		m.camera.look_at_from_position(v[1], v[2])
+		await images(20)
+		await photo("carton-" + v[0])

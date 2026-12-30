@@ -128,6 +128,23 @@ Dans le code : `scripts/carte.gd` (les retouches, et leur fichier), `scripts/edi
 Les objets de la palette sont dans `scripts/bazar.gd` : une ligne dans `FICHES`, un dessin dans `dessine()`, une place dans `TIROIRS`.
 Essais : `editeur`, `mondes` (créer une zone, la relier, y voyager, y reprendre), `captures-editeur`, `captures-mondes`, `planche-bazar` (tous les objets du bazar côte à côte).
 
+## Le monde dans un carton
+
+La mapmonde tient dans un carton ouvert, posé sur une table, dans un sous-sol. Le réglage **Dans un carton** ramène les montagnes et le ciel d'avant ;
+rien d'autre ne change de place. Morneville, Chutt et le début de l'histoire gardent leur ciel.
+
+| Au départ | Au pied d'une paroi |
+|---|---|
+| ![Départ](docs/carton-depart.png) | ![Paroi](docs/carton-paroi.png) |
+| **La plaine** | **Vu d'en haut** |
+| ![Plaine](docs/carton-est.png) | ![Vol](docs/carton-vol.png) |
+| **L'ampoule** | **Le réglage** |
+| ![Ampoule](docs/carton-ampoule.png) | ![Réglages](docs/reglages.png) |
+
+Dans le code : `scripts/carton.gd` (parois, rabats, table, sous-sol, découpes), `ombrages/carton.gdshader` (le décor lointain, dessiné par couches juste avant la
+limite de vue, donc sans regarder plus loin), `images/carton/planche.png`, peinte par `outils/dessin_carton.py`. Dans le carton, `Plaine` n'a plus sa crête de
+bord. Essais : `carton`, `captures-carton` ; `sans-carton` ajouté après un mode le rejoue dans le monde aux montagnes.
+
 ## Le mode histoire
 
 **Histoire**, au menu. Un film montre le monde d'avant, quand chaque village avait sa couleur, jusqu'au jour où NORMA arrive. Puis Odile

@@ -8,7 +8,7 @@ const DEBRIS := [140, 400, 600]
 ## Sons que la sourdine de Chutt laisse passer.
 const PAS_SOURDS := ["cloche", "chant", "clic", "voix_ibrek", "voix_odile", "voix_philomene", "voix_diva"]
 
-var reglages := {"son": true, "musique": true, "vibrations": true, "ombres": true, "trait_": true, "herbe": true, "debris": 1, "fps": false, "figurines": true}
+var reglages := {"son": true, "musique": true, "vibrations": true, "ombres": true, "trait_": true, "herbe": true, "debris": 1, "fps": false, "figurines": true, "carton": true}
 var meilleur_temps := 0.0
 var records := {}  ## Meilleur temps de chaque défi.
 var factures := {}  ## La plus grosse facture de chaque mission.

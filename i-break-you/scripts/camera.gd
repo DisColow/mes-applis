@@ -34,9 +34,10 @@ func _ready() -> void:
 	near = 0.15
 
 
+## Dans le carton, on peut lever les yeux vers les rabats et l'ampoule.
 func tourne(d: Vector2) -> void:
 	lacet -= d.x * 0.0055
-	tangage = clampf(tangage - d.y * 0.004, -1.3 if monde.heros.envol.vole else -1.1, 0.5 if monde.heros.envol.vole else (0.85 if pietonne else 0.12))
+	tangage = clampf(tangage - d.y * 0.004, -1.3 if monde.heros.envol.vole else -1.1, 0.5 if monde.heros.envol.vole else (0.85 if pietonne else (0.5 if monde.carton else 0.12)))
 	_sans_toucher = 0.0
 
 

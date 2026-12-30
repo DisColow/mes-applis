@@ -178,7 +178,12 @@ func eaux() -> void:
 	v.call(absf(eau.surface(180, 40) - haut + 1.5) < 0.05, "son niveau se règle")
 	var r := riviere([Vector2(250, -12), Vector2(232, 12), Vector2(210, 34), Vector2(182, 40)])
 	v.call(r != null and r.ajout.pts.size() >= 12 and eau.surface(232, 12) != Eau.SEC, "une rivière se dessine à la souris")
-	v.call(haut - 1.45 >= eau.surface(210, 34) and eau.surface(210, 34) >= eau.surface(232, 12) and eau.surface(232, 12) != Eau.SEC, "elle sort du lac et descend toujours, même dessinée à l'envers")
+	# Du bout le plus haut au plus bas : dans le carton, sans la crête du bord, c'est le lac qui est en bas.
+	var niv := [eau.surface(180, 40), eau.surface(210, 34), eau.surface(232, 12), eau.surface(248, -9)]
+	print("niveaux de la rivière, du lac à l'autre bout : ", niv)
+	var descend := range(3).all(func(k: int) -> bool: return niv[k] >= niv[k + 1] - 0.05)
+	var monte := range(3).all(func(k: int) -> bool: return niv[k] <= niv[k + 1] + 0.05)
+	v.call(not Eau.SEC in niv and (descend or monte), "reliée au lac, elle descend toujours dans le même sens, même dessinée à l'envers")
 	v.call(riviere([Vector2(330, 0), Vector2(333, 0)]) == null, "un simple clic ne fait pas une rivière")
 	ed._sol = Vector3(232, 0, 12)
 	v.call(Eau.dedans(ed.eau_de(r), Vector2(232, 12)) and ed.nom_de(r) == "Rivière", "on la reprend en cliquant dans l'eau")
