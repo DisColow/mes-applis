@@ -5,6 +5,14 @@
 - **À explorer aussi** : un sentier jusqu'à la source, deux cabanes au bord du lac, et une pompe de NORMA qui ne demande qu'à tomber.
 - **Dans l'éditeur** : la vallée s'ouvre avec le sélecteur de carte et se modifie en entier. L'outil « Eau » marche partout, et sait poser des cascades. Une eau que tu avais déjà réglée ou déplacée dans la grande carte y reste.
 
+**Une course-poursuite.** L'Hippopotanorme, un broyeur géant de NORMA, a mangé ta masse et te poursuit en broyant tout le paysage. Bouton « Course-poursuite » du menu.
+
+- **Tu fuis en planche** sur deux kilomètres et demi : campagne, village, forêt, zone grise, canyon. Deux flèches, SAUT et TURBO, elle accélère toute seule.
+- **Suis les pièces** : elles montrent le bon chemin et rechargent le turbo.
+- **La caméra se retourne** au village et dans la zone grise, pour voir la bête avaler les immeubles.
+- **Croqué ?** Tu repars au début du tronçon. Or sans une seule morsure, argent jusqu'à deux.
+- **Au bout**, un grand saut, puis une petite explication à coups de poing.
+
 **Des tours géantes sur pilotis.** Quatre tours de NORMA, de 43 à 74 mètres de haut, posées sur 9 à 36 pieds rayés de jaune.
 
 - **Il faut casser TOUS les pieds.** Tant qu'il en reste un seul, la tour tient. Elle penche de plus en plus, et le compte s'affiche à chaque pied.
