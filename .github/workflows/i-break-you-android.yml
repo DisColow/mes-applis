@@ -111,6 +111,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- metiers
       - name: Structures à casser, chacune avec sa réaction
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- attractions
+      - name: Tours sur pilotis, debout jusqu'au dernier pied
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- pilotis
       - name: L'éditeur de monde, sa carte et son envoi au téléphone
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- editeur
       - name: Les rivières et les lacs, la planche, la nage et la plongée

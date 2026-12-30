@@ -8303,7 +8303,7 @@ func captures_pilotis() -> void:
 		m.camera.position = c + Vector3(b.taille.x * 0.8 + 5.0, 2.6, b.taille.z * 0.8 + 7.0)
 		m.camera.look_at(c + Vector3(0, 5.0, 0))
 		await images(4)
-		await photo("/tmp/vues/%s-pieds" % quoi)
+		await photo("%s-pieds" % quoi)
 		m.en_jeu = true
 		m.sans_arret = true
 		for k: Vector2i in b.pilotis._colonnes.keys():
@@ -8317,7 +8317,7 @@ func captures_pilotis() -> void:
 		await attend.call(60)
 		await photo("/tmp/vues/%s-0" % quoi)
 		await attend.call(130)
-		await photo("/tmp/vues/%s-1" % quoi)
+		await photo("%s-chute" % quoi)
 		await attend.call(60)
 		await photo("/tmp/vues/%s-2" % quoi)
 		await attend.call(900)

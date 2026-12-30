@@ -693,6 +693,10 @@ func captures() -> void:
 	ed.prend_modele("metier", "roue")
 	regarde.call(Vector2(170, -120), 70.0, -0.3)
 	await photo("editeur-casse")
+	ed.vue._defile.scroll_vertical = 850
+	ed.prend_modele("metier", "tour_siege")
+	regarde.call(Vector2(170, -120), 120.0, -0.3)
+	await photo("editeur-tours")
 	ed.prend_outil(Editeur.Outil.OBJETS)
 	await photo("editeur-objets")
 	ed.vue._tiroir = "À casser"

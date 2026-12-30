@@ -1,3 +1,10 @@
+**Des tours géantes sur pilotis.** Quatre tours de NORMA, de 43 à 74 mètres de haut, posées sur 9 à 36 pieds rayés de jaune.
+
+- **Il faut casser TOUS les pieds.** Tant qu'il en reste un seul, la tour tient. Elle penche de plus en plus, et le compte s'affiche à chaque pied.
+- **NORMA envoie des gardes** au premier pied, puis à chaque tiers des pieds cassés. Les pieds servent d'abri.
+- **Au dernier pied, elle craque**, et le sol devient rouge du côté où elle va s'abattre. Il reste une bonne seconde pour filer.
+- **Dans l'éditeur, rubrique « Tours sur pilotis »** : la tour de bric et de broc, la tour de guet, la tour des archives et le gratte-ciel de NORMA. Aucune n'est placée d'avance.
+
 **Des cascades, et ce qu'elles cachent.** Trois dans la Grande Plaine : à la source de la rivière, au bord du grand lac et près des Quenottes.
 
 - **Une grotte derrière chaque rideau d'eau** : on y entre en nageant à travers la chute, ou à pied par la corniche, d'un côté ou de l'autre.
