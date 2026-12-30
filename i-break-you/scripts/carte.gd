@@ -62,6 +62,56 @@ var _dernier_id := 0
 var peinture := {"sol": {}, "plaine": {}}  ## point de grille -> rang dans PEINTURES
 
 
+const ADOUCI := [1, 4, 6, 4, 1]
+
+
+## Ce qui est peint par-dessus l'herbe en un point de grille : la couleur, et son poids en alpha. Plus d'un demi là où c'est peint,
+## moins ailleurs. Entre les deux, les voisins l'arrondissent : le bord ne fait plus de marches.
+## Les peintures d'herbe (alpha 1) n'en sont pas : elles teintent la prairie.
+static func couvert(peint: Dictionary, k: int, nx: int) -> Color:
+	var s := Vector3.ZERO
+	var poids := 0.0
+	var i := k % nx
+	for dj in range(-2, 3):
+		for di in range(-2, 3):
+			if i + di < 0 or i + di >= nx:
+				continue
+			var n: int = peint.get(k + dj * nx + di, -1)
+			if n < 0 or PEINTURES[n].c.a > 0.5:
+				continue
+			var w := float(ADOUCI[di + 2] * ADOUCI[dj + 2]) / 256.0
+			s += Vector3(PEINTURES[n].c.r, PEINTURES[n].c.g, PEINTURES[n].c.b) * w
+			poids += w
+	if poids == 0.0:
+		return Color(0, 0, 0, 0)
+	s /= poids
+	var ici: int = peint.get(k, -1)
+	if ici >= 0 and PEINTURES[ici].c.a < 0.5:
+		return Color(PEINTURES[ici].c, maxf(poids, 0.53) if poids > 0.42 else 0.6)  # Un point peint tout seul se voit quand même.
+	return Color(s.x, s.y, s.z, minf(poids, 0.46))
+
+
+## La même chose entre les points : (i, j) en cases.
+static func recouvre(peint: Dictionary, i: float, j: float, nx: int) -> bool:
+	if peint.is_empty():
+		return false
+	var k := int(j) * nx + int(i)
+	var peints := 0
+	for n: int in [k, k + 1, k + nx, k + nx + 1]:
+		var p: int = peint.get(n, -1)
+		peints += int(p >= 0 and PEINTURES[p].c.a < 0.5)
+	if peints == 0 or peints == 4:  # Le plus souvent, on n'est pas sur le bord.
+		return peints == 4
+	var u := i - floorf(i)
+	return lerpf(lerpf(couvert(peint, k, nx).a, couvert(peint, k + 1, nx).a, u), lerpf(couvert(peint, k + nx, nx).a, couvert(peint, k + nx + 1, nx).a, u), j - floorf(j)) > 0.47
+
+
+## La teinte de l'herbe en un point de grille, si une peinture d'herbe la change.
+static func herbe_peinte(peint: Dictionary, k: int, c: Color) -> Color:
+	var n: int = peint.get(k, -1)
+	return PEINTURES[n].c if n >= 0 and PEINTURES[n].c.a > 0.5 else c
+
+
 # --- Celle du jeu ------------------------------------------------------------------
 
 static func courante() -> Carte:

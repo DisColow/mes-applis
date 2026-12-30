@@ -12,6 +12,9 @@ static var _taches: ImageTexture
 var _sommets := PackedVector3Array()
 var _normales := PackedVector3Array()
 var _couleurs := PackedColorArray()
+var _nappes := PackedVector2Array()  ## Le sable et ce qui est peint sur le sol, voir nappe3 et ombrages/sol.gdshader.
+var _fonds := PackedVector2Array()
+var _peintes := PackedVector3Array()
 var _lisse := false
 
 
@@ -139,6 +142,19 @@ func lisse3(p: Array[Vector3], n: Array[Vector3], c: Array[Color]) -> void:
 		_couleurs.append(c[k])
 
 
+## Pareil, avec ce qui recouvre l'herbe. `sable` et `peint` viennent de Eau.sable et Carte.couvert : le bord passe là où
+## leur poids vaut un demi, au pixel près, sans suivre les cases de la grille.
+func nappe3(p: Array[Vector3], n: Array[Vector3], c: Array[Color], sable: Array[Vector2], peint: Array[Color]) -> void:
+	_nappes.resize(_sommets.size())  # Ce qui a été posé avant n'est pas recouvert.
+	_fonds.resize(_sommets.size())
+	_peintes.resize(_sommets.size())
+	lisse3(p, n, c)
+	for k in 3:
+		_nappes.append(Vector2(sable[k].x, peint[k].a))
+		_fonds.append(Vector2(sable[k].y, 0.0))
+		_peintes.append(Vector3(peint[k].r, peint[k].g, peint[k].b))
+
+
 func boite(taille: Vector3, pos: Vector3, coul: Color, rot := Vector3.ZERO) -> Formes:
 	var m := BoxMesh.new()
 	m.size = taille
@@ -177,7 +193,7 @@ func nombre() -> int:
 
 func maillage(contour := true) -> ArrayMesh:
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux(contour))
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux(contour), [], {}, 0 if _nappes.is_empty() else Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	m.surface_set_material(0, materiau() if contour else materiau_sans_trait())
 	return m
 
@@ -190,6 +206,13 @@ func tableaux(contour := true) -> Array:
 	a[Mesh.ARRAY_COLOR] = _couleurs
 	if contour:
 		_range_contour(a)
+	elif not _nappes.is_empty():
+		_nappes.resize(_sommets.size())
+		_fonds.resize(_sommets.size())
+		_peintes.resize(_sommets.size())
+		a[Mesh.ARRAY_TEX_UV] = _nappes
+		a[Mesh.ARRAY_TEX_UV2] = _fonds
+		a[Mesh.ARRAY_CUSTOM0] = _peintes.to_byte_array().to_float32_array()
 	return a
 
 
