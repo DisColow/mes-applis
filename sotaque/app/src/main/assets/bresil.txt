@@ -1,0 +1,19 @@
+; « Portugal | Brésil | français »
+o autocarro | o ônibus | le bus
+o comboio | o trem | le train
+o telemóvel | o celular | le portable
+o pequeno-almoço | o café da manhã | le petit déjeuner
+a casa de banho | o banheiro | les toilettes
+o frigorífico | a geladeira | le réfrigérateur
+o gelado | o sorvete | la glace
+o sumo | o suco | le jus
+a paragem | o ponto | l'arrêt de bus
+o talho | o açougue | la boucherie
+o fato | o terno | le costume
+a rapariga | a moça | la jeune fille
+fixe | legal | cool
+estou a falar | estou falando | je suis en train de parler
+chamo-me Rita | me chamo Rita | je m'appelle Rita
+o ecrã | a tela | l'écran
+a equipa | o time | l'équipe
+a renda | o aluguel | le loyer

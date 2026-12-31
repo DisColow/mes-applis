@@ -1,0 +1,82 @@
+; « # id | titre | explication », puis « mot = sens / mot = sens ». Les deux mots ne diffèrent que par le son travaillé.
+# nez | Les sons par le nez | Un « ~ », ou un « m » ou « n » qui ferme la syllabe, fait passer la voyelle par le nez. Le « m » et le « n » ne s'entendent alors presque pas.
+pão = pain / pau = bâton
+mão = main / mau = mauvais
+lã = laine / lá = là-bas
+sim = oui / si = soi
+vim = je suis venu / vi = j'ai vu
+mundo = monde / mudo = muet
+manta = couverture / mata = bois, forêt
+senda = sentier / seda = soie
+tanto = tant / tato = toucher
+linda = jolie / lida = lue
+ponte = pont / pote = pot
+conta = addition / cota = part
+canto = coin / cato = cactus
+# nez2 | Quel son par le nez ? | « ão », « om », « em » et « im » se ressemblent au début. « em » en fin de mot se dit presque « ãï ».
+tom = ton / tão = tellement
+som = son / são = sont
+bem = bien / bom = bon
+cem = cent / sim = oui
+sem = sans / som = son
+contar = compter / cantar = chanter
+pente = peigne / pinte = qu'il peigne
+# ouvert | Ouvert ou fermé ? | « é » et « ó » sont ouverts (père, port). « ê » et « ô » sont fermés (été, beau). Le sens change avec l'ouverture.
+avó = grand-mère / avô = grand-père
+pode = il peut / pôde = il a pu
+céu = ciel / seu = son, votre
+pós = poudres / pôs = il a mis
+só = seulement / sou = je suis
+avós = grands-parents / avôs = grands-pères
+falámos = nous avons parlé / falamos = nous parlons
+# avale | Les voyelles avalées | Hors de l'accent, « e » disparaît presque, « a » devient sourd et « o » devient « ou ». C'est la grande différence avec le Brésil.
+levar = emporter / lavar = laver
+pegar = saisir / pagar = payer
+secar = sécher / sacar = retirer, tirer
+fechar = fermer / fichar = ficher
+regar = arroser / rogar = supplier
+pesar = peser / pisar = marcher sur
+calar = faire taire / colar = coller
+nós = nous / nos = dans les
+# accent | Où tombe l'accent ? | Une syllabe forte écrase les autres. La déplacer change le mot, et parfois le temps du verbe.
+falaram = ils ont parlé / falarão = ils parleront
+país = pays / pais = parents
+está = il est / esta = celle-ci
+sabia = je savais / sábia = savante
+secretaria = secrétariat / secretária = secrétaire, bureau
+caí = je suis tombé / cai = il tombe
+saí = je suis sorti / sai = il sort
+publico = je publie / público = public
+duvida = il doute / dúvida = doute
+amanhã = demain / amanha = il se débrouille
+# chuinte | S, z, ch, j | « s » entre deux voyelles se dit « z ». « ch » et souvent « x » se disent « ch ». « j » se dit comme en français.
+caça = chasse / casa = maison
+assa = il rôtit / asa = aile
+doce = doux, sucré / doze = douze
+selo = timbre / zelo = zèle
+roça = il frôle / rosa = rose
+chá = thé / já = déjà
+queixo = menton / queijo = fromage
+aço = acier / acho = je pense
+roça = il frôle / rocha = roche
+taça = coupe / tacha = petit clou
+cá = ici / chá = thé
+# r | Un r ou deux ? | Seul entre deux voyelles, « r » est un petit coup de langue léger. « rr », ou « r » au début d'un mot, est fort, dans la gorge à Lisbonne.
+caro = cher / carro = voiture
+era = il était / erra = il se trompe
+coro = chœur / corro = je cours
+fera = fauve / ferra = il ferre
+muro = mur / murro = coup de poing
+careta = grimace / carreta = charrette
+# mouille | lh et nh | « lh » se dit comme « li » dans « million ». « nh » se dit comme « gn » dans « montagne ».
+mala = valise / malha = maille
+fila = file d'attente / filha = fille
+vela = bougie / velha = vieille
+galo = coq / galho = branche
+fala = il parle / falha = panne, faille
+cala = il tait / calha = gouttière
+sono = sommeil / sonho = rêve
+mina = mine / minha = ma
+tina = cuve / tinha = j'avais
+cana = canne / canha = main gauche
+una = qu'il unisse / unha = ongle

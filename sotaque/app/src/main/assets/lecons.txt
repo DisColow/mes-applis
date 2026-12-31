@@ -1,0 +1,540 @@
+; Format : « # titre | ce qu'on saura faire », puis une ligne par phrase « portugais | français | astuce | autres réponses acceptées ; … »
+; « > titre » ouvre le dialogue, « - Nom: réplique | traduction » ses lignes, « ? question | bonne réponse | fausse | fausse » ses questions.
+
+# Premiers mots | Saluer, remercier, prendre congé
+Olá! | Salut ! | L'accent se met sur le « a » : o-LA.
+Bom dia. | Bonjour. (le matin) | Se dit jusqu'à midi, ou jusqu'au déjeuner.
+Boa tarde. | Bonjour. (l'après-midi) | Le « e » final ne s'entend presque pas : « bôa tard ».
+Boa noite. | Bonsoir. | Sert dès qu'il fait nuit, et aussi pour dire « bonne nuit ».
+Obrigado. | Merci. | Un homme dit « obrigado », une femme dit « obrigada ». Le « o » final se dit « ou ». | Obrigada.
+De nada. | De rien. |
+Se faz favor. | S'il vous plaît. | Très portugais. « Por favor » marche aussi. | Por favor.
+Desculpe. | Excusez-moi. | À un ami, on dit « desculpa ». | Desculpa.
+Sim. | Oui. | Le « m » ne se prononce pas : il fait passer le « i » par le nez.
+Não. | Non. | « ão » : un « a » qui glisse vers « ou », le tout par le nez.
+Tudo bem? | Ça va ? | Mot à mot « tout bien ? ». On répond souvent « Tudo bem » ou « Tudo ».
+Até logo! | À tout à l'heure ! | « até » veut dire « jusqu'à ».
+Até amanhã! | À demain ! | « nh » se dit comme « gn » dans « montagne ».
+Adeus! | Au revoir ! | Le « s » final se dit « ch » : « adéouch ».
+> No café
+- Rita: Bom dia! | Bonjour !
+- Tiago: Bom dia! Tudo bem? | Bonjour ! Ça va ?
+- Rita: Tudo bem, obrigada. | Ça va, merci.
+- Tiago: Um café? | Un café ?
+- Rita: Sim, se faz favor. | Oui, s'il te plaît.
+- Tiago: Até amanhã! | À demain !
+- Rita: Até amanhã, adeus! | À demain, au revoir !
+? À quel moment de la journée se passe la scène ? | Le matin | L'après-midi | La nuit
+? Rita veut-elle un café ? | Oui | Non | Elle n'a pas répondu
+
+# Se présenter | Dire son nom, d'où on vient, quelles langues on parle
+Como se chama? | Comment vous appelez-vous ? | Forme polie. À un ami : « Como te chamas? »
+Como te chamas? | Comment tu t'appelles ? | Au Portugal, on tutoie avec « tu » ses amis, sa famille, les jeunes.
+Chamo-me Paulo. | Je m'appelle Paulo. | Au Portugal, le « me » vient après le verbe. Au Brésil, il vient souvent avant.
+Muito prazer. | Enchanté. | Le « ui » de « muito » passe par le nez : « mouïn-tou ». | Prazer.
+Sou francês. | Je suis français. | Une femme dit « sou francesa ». Pas besoin de « eu » (je).
+Sou de Lyon. | Je suis de Lyon. |
+De onde és? | D'où es-tu ? | « és » se dit « èch ». Au vouvoiement : « De onde é? »
+Moro em Paris. | J'habite à Paris. | Au Portugal, on dit aussi « vivo em Paris ». | Vivo em Paris.
+Falo um pouco de português. | Je parle un peu portugais. |
+Estou a aprender português. | Je suis en train d'apprendre le portugais. | « Estar a + verbe » : la forme du Portugal. Au Brésil, on dit « estou aprendendo ».
+Fala francês? | Parlez-vous français ? | L'intonation fait la question, l'ordre des mots ne change pas.
+E tu? | Et toi ? |
+Este é o meu amigo. | Voici mon ami. | Mot à mot « celui-ci est le mon ami » : on garde l'article.
+Esta é a minha mulher. | Voici ma femme. | « lh » se dit comme « li » dans « million ».
+> Uma festa
+- Inês: Olá! Como te chamas? | Salut ! Comment tu t'appelles ?
+- Marc: Chamo-me Marc. E tu? | Je m'appelle Marc. Et toi ?
+- Inês: Sou a Inês. Muito prazer! | Je suis Inês. Enchantée !
+- Marc: Muito prazer. | Enchanté.
+- Inês: De onde és? | D'où es-tu ?
+- Marc: Sou francês, sou de Lyon. | Je suis français, je suis de Lyon.
+- Inês: Mas falas bem português! | Mais tu parles bien portugais !
+- Marc: Obrigado! Falo um pouco. Estou a aprender. | Merci ! Je parle un peu. J'apprends.
+? D'où vient Marc ? | De Lyon | De Paris | De Lisbonne
+? Que lui dit Inês sur son portugais ? | Qu'il parle bien | Qu'il parle trop vite | Qu'elle ne comprend pas
+
+# Au secours | Se débrouiller quand on ne comprend pas
+Não percebo. | Je ne comprends pas. | Au Portugal, on dit « perceber ». Au Brésil, on dit « entender ». | Não compreendo. ; Não entendo.
+Não sei. | Je ne sais pas. |
+Pode repetir? | Pouvez-vous répéter ? |
+Mais devagar, se faz favor. | Plus lentement, s'il vous plaît. | La phrase la plus utile du pays. | Mais devagar, por favor.
+Como se diz isto em português? | Comment dit-on ça en portugais ? |
+O que quer dizer isto? | Qu'est-ce que ça veut dire ? | | O que é que isto quer dizer? ; O que significa isto?
+Pode escrever? | Pouvez-vous écrire ? |
+Pode ajudar-me? | Pouvez-vous m'aider ? | Encore un « me » placé après le verbe.
+Não faz mal. | Ce n'est pas grave. | À répondre quand quelqu'un s'excuse.
+Um momento. | Un instant. |
+Com licença. | Pardon, je voudrais passer. | Pour passer ou demander la permission. « Desculpe » sert à s'excuser.
+Está bem. | D'accord. | En parlant vite : « 'tá bem ». | Tá bem.
+Claro! | Bien sûr ! |
+Ainda não falo bem. | Je ne parle pas encore bien. | « ainda não » : pas encore.
+> Não percebo!
+- Senhora: Bom dia! Precisa de ajuda? | Bonjour ! Vous avez besoin d'aide ?
+- Marc: Desculpe, não percebo. Pode repetir? | Excusez-moi, je ne comprends pas. Pouvez-vous répéter ?
+- Senhora: Claro! Precisa de ajuda? | Bien sûr ! Vous avez besoin d'aide ?
+- Marc: Mais devagar, se faz favor. | Plus lentement, s'il vous plaît.
+- Senhora: Ajuda. Posso ajudar? | De l'aide. Je peux aider ?
+- Marc: Ah, sim! Obrigado. Ainda não falo bem. | Ah, oui ! Merci. Je ne parle pas encore bien.
+- Senhora: Não faz mal! Fala muito bem. | Ce n'est pas grave ! Vous parlez très bien.
+? Que propose la dame ? | De l'aide | Un café | Un ticket
+? Que lui demande Marc ? | De parler plus lentement | De parler français | D'écrire
+
+# Au café | Commander, payer
+Queria um café, se faz favor. | Je voudrais un café, s'il vous plaît. | « Queria » est la façon polie de commander. « Um café » est toujours un expresso. | Queria um café, por favor.
+Uma bica e um pastel de nata. | Un expresso et un pastel de nata. | À Lisbonne, l'expresso se dit « bica ». À Porto, on dit « cimbalino ».
+Um galão, se faz favor. | Un grand café au lait dans un verre, s'il vous plaît. | | Um galão, por favor.
+Um copo de água. | Un verre d'eau. | « copo » est le verre, pas la coupe.
+Uma cerveja fresca. | Une bière fraîche. | À la pression, demande « uma imperial » (Lisbonne) ou « um fino » (Porto).
+O pequeno-almoço | Le petit déjeuner | Mot à mot « petit déjeuner ». Au Brésil : « café da manhã ».
+Com leite ou sem leite? | Avec ou sans lait ? | « com » et « sem » : deux sons par le nez.
+Sem açúcar. | Sans sucre. |
+Mais alguma coisa? | Autre chose ? | La question que tout serveur te posera.
+É tudo, obrigado. | C'est tout, merci. | | É tudo, obrigada.
+A conta, se faz favor. | L'addition, s'il vous plaît. | | A conta, por favor.
+Quanto é? | C'est combien ? | | Quanto custa?
+Posso pagar com cartão? | Je peux payer par carte ? |
+Tenho fome. | J'ai faim. | « Tenho sede » : j'ai soif.
+> Uma bica, se faz favor
+- Empregado: Boa tarde! O que deseja? | Bonjour ! Vous désirez ?
+- Rita: Queria uma bica e um pastel de nata. | Je voudrais un expresso et un pastel de nata.
+- Empregado: Com açúcar? | Avec du sucre ?
+- Rita: Não, sem açúcar. E um copo de água. | Non, sans sucre. Et un verre d'eau.
+- Empregado: Mais alguma coisa? | Autre chose ?
+- Rita: É tudo, obrigada. Quanto é? | C'est tout, merci. C'est combien ?
+- Empregado: São dois euros e meio. | Ça fait deux euros cinquante.
+- Rita: Posso pagar com cartão? | Je peux payer par carte ?
+- Empregado: Desculpe, só em dinheiro. | Désolé, en espèces seulement.
+? Comment Rita prend-elle son café ? | Sans sucre | Avec du lait | Avec du sucre
+? Combien paie-t-elle ? | 2,50 € | 2 € | 12 €
+? Comment doit-elle payer ? | En espèces | Par carte | Elle ne paie pas
+
+# Les nombres | Compter, dire un prix, un âge
+Um, dois, três | Un, deux, trois | Au féminin : « uma, duas ».
+Quatro, cinco, seis | Quatre, cinq, six |
+Sete, oito, nove, dez | Sept, huit, neuf, dix | Les « e » finaux disparaissent : « sèt », « nov ».
+Onze, doze, treze | Onze, douze, treize |
+Dezasseis | Seize | Avec un « a » au Portugal : dezasseis, dezassete, dezanove. Au Brésil, un « e ».
+Vinte e um | Vingt et un | On relie toujours par « e » : vinte e um, trinta e cinco.
+Cinquenta | Cinquante |
+Cem euros | Cent euros | Au-delà de cent, on dit « cento » : cento e dez.
+Duas pessoas | Deux personnes | « pessoa » est féminin, donc « duas ».
+Quantos anos tens? | Quel âge as-tu ? | Comme en français, on « a » des années.
+Tenho trinta anos. | J'ai trente ans. | Attention à « anos », avec un seul « n ».
+Qual é o seu número de telefone? | Quel est votre numéro de téléphone ? | Le portable se dit « telemóvel ».
+Primeiro, segundo, terceiro | Premier, deuxième, troisième |
+Metade | La moitié |
+> Quantos são?
+- Empregada: Boa noite! Quantas pessoas são? | Bonsoir ! Vous êtes combien ?
+- Tiago: Somos cinco. Não, desculpe, somos seis! | Nous sommes cinq. Non, pardon, nous sommes six !
+- Empregada: Tem reserva? | Vous avez une réservation ?
+- Tiago: Sim, para as nove. | Oui, pour neuf heures.
+- Empregada: Qual é o seu número de telefone? | Quel est votre numéro de téléphone ?
+- Tiago: É o nove, um, dois, três, quatro, cinco, seis, sete, oito. | C'est le 9 1 2 3 4 5 6 7 8.
+- Empregada: Muito bem. É a mesa dezasseis. | Très bien. C'est la table seize.
+? Combien sont-ils ? | Six | Cinq | Neuf
+? Quelle est leur table ? | La 16 | La 6 | La 9
+
+# Où est… ? | Demander son chemin
+Onde fica a estação? | Où se trouve la gare ? | « Fica » sert pour ce qui ne bouge pas : une rue, un bâtiment. | Onde é a estação?
+Onde é a casa de banho? | Où sont les toilettes ? | Au Brésil : « banheiro ». Au Portugal, « banheiro » est plutôt un maître-nageur. | Onde fica a casa de banho?
+À direita | À droite |
+À esquerda | À gauche |
+Sempre em frente | Toujours tout droit | | Em frente
+É longe? | C'est loin ? |
+É aqui perto. | C'est tout près d'ici. |
+Fica a cinco minutos a pé. | C'est à cinq minutes à pied. | | É a cinco minutos a pé.
+A segunda rua à esquerda | La deuxième rue à gauche |
+Ao lado da farmácia | À côté de la pharmacie |
+Estou perdido. | Je suis perdu. | Une femme dit « estou perdida ». | Estou perdida.
+Pode mostrar-me no mapa? | Pouvez-vous me montrer sur le plan ? |
+Em frente ao banco | En face de la banque |
+No fim da rua | Au bout de la rue |
+> Estou perdida
+- Rita: Desculpe, onde fica a estação? | Excusez-moi, où se trouve la gare ?
+- Senhor: É aqui perto. Vai sempre em frente. | C'est tout près. Vous allez toujours tout droit.
+- Rita: Sempre em frente... | Toujours tout droit…
+- Senhor: Depois, a segunda rua à esquerda. | Ensuite, la deuxième rue à gauche.
+- Rita: É longe? | C'est loin ?
+- Senhor: Não, fica a cinco minutos a pé. | Non, c'est à cinq minutes à pied.
+- Rita: E há uma farmácia? | Et il y a une pharmacie ?
+- Senhor: Há, ao lado da estação. | Oui, à côté de la gare.
+? Où faut-il tourner ? | Deuxième rue à gauche | Deuxième rue à droite | Première rue à gauche
+? Où est la pharmacie ? | À côté de la gare | En face de la banque | Au bout de la rue
+
+# Se déplacer | Train, métro, bus
+Queria um bilhete para o Porto. | Je voudrais un billet pour Porto. | On dit « o Porto », avec l'article.
+Ida e volta | Aller-retour |
+A que horas parte o comboio? | À quelle heure part le train ? | « Comboio » au Portugal, « trem » au Brésil.
+O autocarro está atrasado. | Le bus est en retard. | « Autocarro » au Portugal, « ônibus » au Brésil.
+De que linha parte? | De quelle voie part-il ? |
+Onde é a paragem? | Où est l'arrêt ? | | Onde fica a paragem?
+Vou apanhar o metro. | Je vais prendre le métro. | Au Portugal, on « apanha » (attrape) un transport.
+Este lugar está livre? | Cette place est libre ? | | Este lugar está ocupado?
+Tenho de sair aqui. | Je dois descendre ici. | « Ter de » : devoir. | Tenho que sair aqui.
+Quanto tempo demora? | Combien de temps ça prend ? |
+Para o aeroporto, se faz favor. | À l'aéroport, s'il vous plaît. | | Para o aeroporto, por favor.
+Pode parar aqui. | Vous pouvez vous arrêter ici. |
+O próximo comboio | Le prochain train | « x » a ici le son « s » : « prossimou ».
+A carta de condução | Le permis de conduire |
+> Para o Porto
+- Marc: Boa tarde. Queria um bilhete para o Porto. | Bonjour. Je voudrais un billet pour Porto.
+- Funcionária: Só ida ou ida e volta? | Aller simple ou aller-retour ?
+- Marc: Ida e volta. A que horas parte o próximo comboio? | Aller-retour. À quelle heure part le prochain train ?
+- Funcionária: Às três e meia, da linha quatro. | À trois heures et demie, de la voie quatre.
+- Marc: E quanto tempo demora? | Et ça prend combien de temps ?
+- Funcionária: Três horas. | Trois heures.
+- Marc: Obrigado! | Merci !
+- Funcionária: Atenção, o comboio está atrasado dez minutos. | Attention, le train a dix minutes de retard.
+? Quel billet prend Marc ? | Un aller-retour | Un aller simple | Aucun
+? Combien de temps dure le trajet ? | Trois heures | Quatre heures | Dix minutes
+? Quel est le problème ? | Le train a du retard | Le train est complet | Il a changé de voie
+
+# Le temps qui passe | Heures, jours, rendez-vous
+Que horas são? | Quelle heure est-il ? |
+São três e meia. | Il est trois heures et demie. | On dit « é uma hora », mais « são duas horas ».
+Hoje é segunda-feira. | Aujourd'hui, c'est lundi. | Les jours se comptent : segunda (lundi), terça, quarta, quinta, sexta.
+Até sexta-feira! | À vendredi ! | À l'oral : « até sexta ! » | Até sexta!
+No fim de semana | Le week-end |
+Ontem à noite | Hier soir |
+Amanhã de manhã | Demain matin | « Amanhã » est demain, « manhã » est le matin.
+Agora não posso. | Je ne peux pas maintenant. |
+Estou atrasado. | Je suis en retard. | Une femme dit « estou atrasada ». | Estou atrasada.
+Daqui a dez minutos | Dans dix minutes | « Daqui a » : d'ici à.
+Há dois anos | Il y a deux ans | « Há » sert aussi à dire « il y a » pour les choses.
+Todos os dias | Tous les jours |
+A que horas abre? | À quelle heure ça ouvre ? |
+Mais cedo ou mais tarde | Tôt ou tard | « Cedo » : tôt. « Tarde » : tard.
+> Estou atrasado!
+- Inês: Tiago, onde estás? São três e meia! | Tiago, où es-tu ? Il est trois heures et demie !
+- Tiago: Desculpa, estou atrasado. | Excuse-moi, je suis en retard.
+- Inês: Outra vez! Todos os dias... | Encore ! Tous les jours…
+- Tiago: Chego daqui a dez minutos. | J'arrive dans dix minutes.
+- Inês: O museu fecha às cinco. | Le musée ferme à cinq heures.
+- Tiago: E amanhã? A que horas abre? | Et demain ? À quelle heure il ouvre ?
+- Inês: Amanhã é segunda-feira. Está fechado! | Demain, c'est lundi. C'est fermé !
+? Quand Tiago arrive-t-il ? | Dans dix minutes | À cinq heures | Demain
+? Pourquoi ne pas y aller demain ? | Le musée est fermé le lundi | Inês travaille | Il ouvre trop tard
+
+# À table | Restaurant, goûts, régimes
+Uma mesa para dois, se faz favor. | Une table pour deux, s'il vous plaît. | | Uma mesa para dois, por favor. ; Uma mesa para duas pessoas, se faz favor.
+Tem uma reserva? | Avez-vous une réservation ? | | Tem reserva?
+O que recomenda? | Que recommandez-vous ? | | O que é que recomenda?
+Qual é o prato do dia? | Quel est le plat du jour ? |
+Sou vegetariano. | Je suis végétarien. | Une femme dit « vegetariana ». | Sou vegetariana.
+Não como carne. | Je ne mange pas de viande. |
+Sou alérgico a marisco. | Je suis allergique aux fruits de mer. | Une femme dit « alérgica ». | Sou alérgica a marisco.
+Bacalhau com batatas | De la morue avec des pommes de terre |
+Peixe grelhado | Du poisson grillé | « x » a ici le son « ch » : « pèïch ».
+Uma garrafa de vinho tinto | Une bouteille de vin rouge | Le vin rouge est « tinto », jamais « vermelho ».
+Está delicioso! | C'est délicieux ! |
+Estou cheio. | Je n'ai plus faim. | Mot à mot « je suis plein ». Rien d'impoli. | Estou cheia. ; Estou satisfeito. ; Estou satisfeita.
+Bom apetite! | Bon appétit ! |
+Saúde! | Santé ! | Se dit aussi quand quelqu'un éternue.
+> O prato do dia
+- Empregado: Boa noite. Têm reserva? | Bonsoir. Vous avez une réservation ?
+- Rita: Não. Uma mesa para dois, se faz favor. | Non. Une table pour deux, s'il vous plaît.
+- Empregado: Muito bem. O prato do dia é bacalhau com batatas. | Très bien. Le plat du jour est de la morue aux pommes de terre.
+- Marc: Que bom! Para mim, o bacalhau. | Super ! Pour moi, la morue.
+- Rita: Eu não como peixe nem carne. O que recomenda? | Je ne mange ni poisson ni viande. Que recommandez-vous ?
+- Empregado: Temos uma sopa de legumes muito boa. | Nous avons une très bonne soupe de légumes.
+- Rita: Perfeito. E uma garrafa de vinho tinto. | Parfait. Et une bouteille de vin rouge.
+- Marc: Saúde! | Santé !
+? Que prend Marc ? | La morue | La soupe | La viande
+? Pourquoi Rita prend-elle une soupe ? | Elle ne mange ni viande ni poisson | Elle n'a pas faim | C'est le plat du jour
+
+# Acheter | Magasins, marchés, vêtements
+Quanto custa isto? | Combien ça coûte ? | | Quanto é isto? ; Quanto custa?
+É muito caro. | C'est très cher. | « caro », avec un seul « r » léger. « Carro » est la voiture.
+Estou só a ver. | Je regarde seulement. | La réponse parfaite à un vendeur. | Só estou a ver.
+Posso experimentar? | Je peux essayer ? |
+Tem um tamanho maior? | Vous avez une taille au-dessus ? |
+Fico com este. | Je prends celui-ci. | « Ficar com » : garder, prendre. | Levo este.
+Onde há um supermercado? | Où y a-t-il un supermarché ? |
+Um quilo de laranjas | Un kilo d'oranges |
+Meio quilo de queijo | Un demi-kilo de fromage |
+Está em promoção. | C'est en promotion. |
+Quer um saco? | Vous voulez un sac ? | « saco » au Portugal, « sacola » au Brésil.
+Queria trocar isto. | Je voudrais échanger ceci. |
+A loja está fechada. | Le magasin est fermé. |
+O talão, se faz favor. | Le ticket de caisse, s'il vous plaît. | | O recibo, se faz favor. ; O talão, por favor.
+> Na loja
+- Vendedora: Boa tarde! Posso ajudar? | Bonjour ! Je peux vous aider ?
+- Marc: Estou só a ver, obrigado. | Je regarde seulement, merci.
+- Vendedora: As camisas estão em promoção. | Les chemises sont en promotion.
+- Marc: Ah! Posso experimentar esta? | Ah ! Je peux essayer celle-ci ?
+- Vendedora: Claro. E então, está bem? | Bien sûr. Alors, ça va ?
+- Marc: É pequena. Tem um tamanho maior? | Elle est petite. Vous avez une taille au-dessus ?
+- Vendedora: Tenho, mas só em azul. | Oui, mais seulement en bleu.
+- Marc: Gosto do azul! Fico com esta. Quanto custa? | J'aime bien le bleu ! Je la prends. Combien ça coûte ?
+- Vendedora: Vinte euros. | Vingt euros.
+? Pourquoi Marc change-t-il de taille ? | La chemise est trop petite | Elle est trop grande | Elle est trop chère
+? Quelle couleur achète-t-il ? | Bleu | Rouge | Blanc
+
+# La famille | Parler des siens
+Tens irmãos? | Tu as des frères et sœurs ? | « irmãos » compte aussi les sœurs.
+Tenho uma irmã mais nova. | J'ai une petite sœur. | Mot à mot « une sœur plus jeune ».
+O meu pai e a minha mãe | Mon père et ma mère | Au Portugal, on garde l'article devant « meu » et « minha ».
+Os meus pais | Mes parents | « pais » : parents. « país » : pays. Écoute bien l'accent.
+O meu avô é português. | Mon grand-père est portugais. | « avô » (fermé, grand-père), « avó » (ouvert, grand-mère).
+A minha avó mora no campo. | Ma grand-mère habite à la campagne. | | A minha avó vive no campo.
+És casado? | Tu es marié ? | À une femme : « casada ». | És casada?
+Tenho dois filhos. | J'ai deux enfants. | « filhos » : fils, ou enfants en général.
+A minha filha tem três anos. | Ma fille a trois ans. |
+O namorado da Rita | Le petit ami de Rita | On met l'article devant les prénoms : « a Rita », « o Tiago ».
+Os meus sogros | Mes beaux-parents |
+Somos quatro em casa. | Nous sommes quatre à la maison. |
+Tenho saudades tuas. | Tu me manques. | « Saudade », le mot portugais le plus célèbre : le manque tendre.
+Um beijinho! | Bisous ! | On finit ainsi un appel ou un message à un proche. | Beijinhos!
+> A fotografia
+- Inês: Quem é esta na fotografia? | C'est qui, sur la photo ?
+- Tiago: É a minha avó. Mora no campo. | C'est ma grand-mère. Elle habite à la campagne.
+- Inês: E este senhor é o teu avô? | Et ce monsieur, c'est ton grand-père ?
+- Tiago: Não! É o meu pai! | Non ! C'est mon père !
+- Inês: Ai, desculpa! E tens irmãos? | Oh, pardon ! Et tu as des frères et sœurs ?
+- Tiago: Tenho uma irmã mais nova. Tem dois filhos. | J'ai une petite sœur. Elle a deux enfants.
+- Inês: E moram em Lisboa? | Et ils habitent à Lisbonne ?
+- Tiago: Não, moram em França. Tenho saudades deles. | Non, ils habitent en France. Ils me manquent.
+? Quelle erreur fait Inês ? | Elle prend le père pour le grand-père | Elle confond la sœur et la mère | Elle se trompe de ville
+? Où habite la sœur de Tiago ? | En France | À Lisbonne | À la campagne
+
+# Aimer, vouloir | Goûts, envies, opinions
+Gosto de música. | J'aime la musique. | « Gostar » demande toujours « de ».
+Não gosto de esperar. | Je n'aime pas attendre. |
+Gosto muito de Lisboa. | J'aime beaucoup Lisbonne. |
+Adoro o mar. | J'adore la mer. |
+Prefiro ficar em casa. | Je préfère rester à la maison. |
+Apetece-me um gelado. | J'ai envie d'une glace. | « Apetece-me » : ça me dit bien. Très portugais.
+O que queres fazer? | Que veux-tu faire ? | | O que é que queres fazer?
+Vamos à praia! | Allons à la plage ! | « Vamos » : allons, on y va.
+Boa ideia! | Bonne idée ! |
+Tanto faz. | Peu importe. | | Tanto me faz.
+Acho que sim. | Je crois que oui. | « Acho que não » : je crois que non.
+Que pena! | Quel dommage ! |
+Fixe! | Cool ! | Le « x » se dit « ch » : « fich ». Typique du Portugal.
+Tens razão. | Tu as raison. |
+> Vamos à praia?
+- Rita: O que queres fazer hoje? | Tu veux faire quoi aujourd'hui ?
+- Marc: Não sei. Tanto faz. | Je ne sais pas. Peu importe.
+- Rita: Vamos à praia? Adoro o mar. | On va à la plage ? J'adore la mer.
+- Marc: Hoje está frio. Prefiro ficar em casa. | Il fait froid aujourd'hui. Je préfère rester à la maison.
+- Rita: Que pena! Apetece-me um gelado. | Dommage ! J'ai envie d'une glace.
+- Marc: Um gelado? Com este frio? | Une glace ? Avec ce froid ?
+- Rita: Tens razão. Um chocolate quente? | Tu as raison. Un chocolat chaud ?
+- Marc: Fixe! Boa ideia. | Cool ! Bonne idée.
+? Pourquoi Marc ne veut-il pas aller à la plage ? | Il fait froid | Il n'aime pas la mer | Il est fatigué
+? Que vont-ils prendre ? | Un chocolat chaud | Une glace | Un café
+
+# Chez soi | Logement, pannes, voisins
+Procuro um apartamento. | Je cherche un appartement. | | Estou à procura de um apartamento.
+Quantos quartos tem? | Combien y a-t-il de chambres ? | « quarto » : chambre. Un « T2 » a deux chambres et un salon.
+A renda é cara. | Le loyer est cher. | « renda » au Portugal, « aluguel » au Brésil.
+A cozinha é pequena. | La cuisine est petite. |
+A sala tem muita luz. | Le salon est très lumineux. |
+A chave não funciona. | La clé ne marche pas. |
+O frigorífico está avariado. | Le réfrigérateur est en panne. | « avariado » : en panne. Au Brésil : « geladeira quebrada ».
+Não há água quente. | Il n'y a pas d'eau chaude. |
+Pode baixar o som? | Pouvez-vous baisser le son ? |
+O rés do chão | Le rez-de-chaussée | Presque comme en français.
+O terceiro andar | Le troisième étage |
+Fecha a janela. | Ferme la fenêtre. |
+Entra, estás em tua casa! | Entre, fais comme chez toi ! |
+A minha vizinha é simpática. | Ma voisine est sympathique. |
+> O apartamento
+- Marc: Bom dia. Procuro um apartamento. | Bonjour. Je cherche un appartement.
+- Dona Amélia: Este tem dois quartos e uma sala. | Celui-ci a deux chambres et un salon.
+- Marc: Tem muita luz! E a cozinha? | C'est très lumineux ! Et la cuisine ?
+- Dona Amélia: É pequena, mas o frigorífico é novo. | Elle est petite, mais le réfrigérateur est neuf.
+- Marc: Em que andar é? | C'est à quel étage ?
+- Dona Amélia: No quarto andar. Sem elevador! | Au quatrième étage. Sans ascenseur !
+- Marc: Ai... E quanto é a renda? | Aïe… Et le loyer est de combien ?
+- Dona Amélia: Novecentos euros por mês. | Neuf cents euros par mois.
+? Quel est le défaut de l'immeuble ? | Il n'a pas d'ascenseur | Il est sombre | Il est bruyant
+? Combien de chambres y a-t-il ? | Deux | Quatre | Une
+
+# La santé | Chez le médecin, à la pharmacie
+Não me sinto bem. | Je ne me sens pas bien. | Après « não », le « me » repasse devant le verbe.
+Dói-me a cabeça. | J'ai mal à la tête. | Mot à mot « me fait mal la tête ». | Tenho dores de cabeça.
+Dói-me a barriga. | J'ai mal au ventre. |
+Estou constipado. | Je suis enrhumé. | Faux ami célèbre : rien à voir avec la constipation ! | Estou constipada.
+Tenho febre. | J'ai de la fièvre. |
+Preciso de um médico. | J'ai besoin d'un médecin. | « Precisar de » : avoir besoin de.
+Chame uma ambulância! | Appelez une ambulance ! | Numéro d'urgence : 112.
+Onde é o hospital? | Où est l'hôpital ? | | Onde fica o hospital?
+Há uma farmácia aqui perto? | Y a-t-il une pharmacie près d'ici ? |
+Três vezes por dia | Trois fois par jour |
+Antes das refeições | Avant les repas |
+As melhoras! | Bon rétablissement ! |
+Já estou melhor. | Je vais déjà mieux. |
+Tem cuidado! | Fais attention ! |
+> Na farmácia
+- Farmacêutica: Boa tarde. Diga, se faz favor. | Bonjour. Je vous écoute.
+- Tiago: Não me sinto bem. Dói-me a cabeça. | Je ne me sens pas bien. J'ai mal à la tête.
+- Farmacêutica: Tem febre? | Vous avez de la fièvre ?
+- Tiago: Não, mas estou constipado. | Non, mais je suis enrhumé.
+- Farmacêutica: Tome isto três vezes por dia, antes das refeições. | Prenez ceci trois fois par jour, avant les repas.
+- Tiago: Preciso de um médico? | J'ai besoin d'un médecin ?
+- Farmacêutica: Só se tiver febre. As melhoras! | Seulement si vous avez de la fièvre. Bon rétablissement !
+? De quoi souffre Tiago ? | D'un rhume et de maux de tête | De constipation | De fièvre
+? Quand doit-il prendre le médicament ? | Avant les repas | Après les repas | Avant de dormir
+
+# Le travail | Métier, bureau, téléphone
+O que fazes na vida? | Que fais-tu dans la vie ? | | O que é que fazes na vida?
+Trabalho num hospital. | Je travaille dans un hôpital. | « num » : em + um.
+Sou professora. | Je suis professeure. | Sans article, comme en français. | Sou professor.
+Estou à procura de emprego. | Je cherche un emploi. | « Estar à procura de » : être à la recherche de. | Procuro emprego.
+Tenho uma reunião às dez. | J'ai une réunion à dix heures. |
+O meu chefe está de férias. | Mon chef est en vacances. |
+Pode enviar-me um email? | Pouvez-vous m'envoyer un e-mail ? | | Pode mandar-me um email?
+Estou! Quem fala? | Allô ! Qui est à l'appareil ? | Au téléphone, on décroche en disant « Estou! » ou « Está lá? ». | Está lá? Quem fala?
+Queria falar com a Ana. | Je voudrais parler à Ana. |
+Já lhe ligo. | Je vous rappelle tout de suite. | Après « já », le pronom passe devant le verbe.
+O computador está lento. | L'ordinateur est lent. |
+Trabalho a partir de casa. | Je travaille depuis chez moi. |
+Bom trabalho! | Bon travail ! | Se dit à quelqu'un qui part travailler, ou pour féliciter.
+Estou cansado. | Je suis fatigué. | Une femme dit « cansada ». | Estou cansada.
+> Ao telefone
+- Rececionista: Estou, boa tarde! | Allô, bonjour !
+- Marc: Boa tarde. Queria falar com a Ana Lopes. | Bonjour. Je voudrais parler à Ana Lopes.
+- Rececionista: A Ana está numa reunião. Quem fala? | Ana est en réunion. Qui est à l'appareil ?
+- Marc: É o Marc. Estou à procura de emprego. | C'est Marc. Je cherche un emploi.
+- Rececionista: E o que faz na vida? | Et que faites-vous dans la vie ?
+- Marc: Sou professor de francês. | Je suis professeur de français.
+- Rececionista: Muito bem. Pode enviar-nos um email? | Très bien. Pouvez-vous nous envoyer un e-mail ?
+- Marc: Claro. Obrigado! | Bien sûr. Merci !
+? Pourquoi Ana ne répond-elle pas ? | Elle est en réunion | Elle est en vacances | Elle est malade
+? Que doit faire Marc ? | Envoyer un e-mail | Rappeler demain | Venir au bureau
+
+# La météo | Temps qu'il fait, petites conversations
+Que calor! | Quelle chaleur ! |
+Está frio hoje. | Il fait froid aujourd'hui. | Le temps qu'il fait se dit avec « estar ».
+Está a chover. | Il pleut. | Encore « estar a + verbe » : c'est en train de se passer.
+Está sol. | Il y a du soleil. |
+Está muito vento. | Il y a beaucoup de vent. |
+Amanhã vai chover. | Demain, il va pleuvoir. | « Ir + verbe » : le futur le plus simple.
+Leva um casaco. | Prends une veste. |
+Que lindo dia! | Quelle belle journée ! |
+O que fizeste ontem? | Qu'as-tu fait hier ? | | O que é que fizeste ontem?
+Fui ao cinema. | Je suis allé au cinéma. | Un seul temps du passé suffit : « fui », je suis allé.
+Gostei muito. | J'ai beaucoup aimé. |
+A sério? | Vraiment ? | Se dit aussi pour « sans blague ? ».
+Pois é. | Eh oui, c'est vrai. | « Pois » est partout. Il dit : je te suis, je suis d'accord.
+Que giro! | Que c'est mignon ! | « Giro » : mignon, chouette. Au Brésil, « giro » est un tour.
+> Que tempo!
+- Dona Amélia: Bom dia! Que frio! | Bonjour ! Quel froid !
+- Tiago: Pois é. E amanhã vai chover. | Eh oui. Et demain, il va pleuvoir.
+- Dona Amélia: A sério? Ontem estava sol! | Vraiment ? Hier, il y avait du soleil !
+- Tiago: Pois estava. Fui à praia. | C'est vrai. Je suis allé à la plage.
+- Dona Amélia: Sem casaco? | Sans veste ?
+- Tiago: Sem casaco. E agora estou constipado! | Sans veste. Et maintenant, je suis enrhumé !
+- Dona Amélia: Ai, rapaz! As melhoras! | Ah, mon garçon ! Bon rétablissement !
+? Quel temps fera-t-il demain ? | Il pleuvra | Il fera soleil | Il y aura du vent
+? Qu'a fait Tiago hier ? | Il est allé à la plage | Il est allé au cinéma | Il est resté chez lui
+
+# Raconter | Parler du passé
+Ontem trabalhei muito. | Hier, j'ai beaucoup travaillé. |
+Comi demais. | J'ai trop mangé. |
+Já viste este filme? | Tu as déjà vu ce film ? | « Já » : déjà.
+Nunca fui aos Açores. | Je ne suis jamais allé aux Açores. | « Nunca » suffit, sans « não » devant.
+Perdi as chaves. | J'ai perdu les clés. |
+Cheguei às nove. | Je suis arrivé à neuf heures. |
+Quando era pequeno | Quand j'étais petit | Une femme dit « pequena ». | Quando era pequena
+Aconteceu uma coisa estranha. | Il s'est passé quelque chose d'étrange. |
+E depois? | Et ensuite ? |
+Esqueci-me do teu nome. | J'ai oublié ton nom. | « Esquecer-se de » : oublier.
+Lembras-te de mim? | Tu te souviens de moi ? |
+No ano passado | L'année dernière | | O ano passado
+Foi muito divertido. | C'était très amusant. |
+Nasci em Marselha. | Je suis né à Marseille. |
+> As chaves
+- Rita: Aconteceu uma coisa estranha ontem. | Il s'est passé quelque chose d'étrange hier.
+- Inês: Conta! | Raconte !
+- Rita: Cheguei a casa às nove e não tinha as chaves. | Je suis arrivée chez moi à neuf heures et je n'avais pas les clés.
+- Inês: Perdeste as chaves? E depois? | Tu as perdu les clés ? Et ensuite ?
+- Rita: Liguei ao Tiago, mas ele não atendeu. | J'ai appelé Tiago, mais il n'a pas répondu.
+- Inês: Que chatice! | Quelle galère !
+- Rita: Então fui à vizinha. E as chaves estavam lá! | Alors je suis allée chez la voisine. Et les clés étaient là !
+- Inês: A sério? No fim foi divertido! | Vraiment ? Finalement, c'était drôle !
+? Qu'avait perdu Rita ? | Ses clés | Son téléphone | Son sac
+? Où les a-t-elle retrouvées ? | Chez la voisine | Chez Tiago | Au travail
+
+# Projets | Parler de l'avenir, proposer, inviter
+Amanhã vou ao Porto. | Demain, je vais à Porto. |
+O que vais fazer no sábado? | Que vas-tu faire samedi ? | | O que é que vais fazer no sábado?
+Vou ficar três dias. | Je vais rester trois jours. |
+Queres vir comigo? | Tu veux venir avec moi ? | « comigo » : avec moi. « contigo » : avec toi.
+Gostava de viver em Portugal. | J'aimerais vivre au Portugal. | Au Portugal, « gostava » remplace souvent « gostaria ». | Gostaria de viver em Portugal.
+Temos de reservar. | Il faut que nous réservions. | | Temos que reservar.
+Encontramo-nos às oito. | On se retrouve à huit heures. |
+Se estiver sol, vamos à praia. | S'il y a du soleil, on ira à la plage. | « estiver » : un futur après « se », propre au portugais.
+Está combinado! | C'est entendu ! | | Combinado!
+Não posso, tenho de trabalhar. | Je ne peux pas, je dois travailler. | | Não posso, tenho que trabalhar.
+Fica para a próxima. | Ce sera pour la prochaine fois. |
+Espero que sim. | J'espère que oui. |
+Boa viagem! | Bon voyage ! |
+Boa sorte! | Bonne chance ! |
+> No sábado
+- Inês: O que vais fazer no sábado? | Tu vas faire quoi samedi ?
+- Marc: Vou ao Porto. Queres vir comigo? | Je vais à Porto. Tu veux venir avec moi ?
+- Inês: Não posso, tenho de trabalhar. | Je ne peux pas, je dois travailler.
+- Marc: Que pena! E no domingo? | Dommage ! Et dimanche ?
+- Inês: No domingo posso. Vou de comboio. | Dimanche, je peux. J'irai en train.
+- Marc: Fixe! Encontramo-nos na estação às onze. | Cool ! On se retrouve à la gare à onze heures.
+- Inês: Está combinado. E se chover? | C'est entendu. Et s'il pleut ?
+- Marc: Se chover, vamos a um museu! | S'il pleut, on ira dans un musée !
+? Quel jour Inês rejoint-elle Marc ? | Dimanche | Samedi | Lundi
+? Que feront-ils s'il pleut ? | Aller au musée | Rester à la gare | Annuler
+
+# Sentiments | Dire ce qu'on ressent, soutenir quelqu'un
+Estou muito contente. | Je suis très content. |
+Estou triste. | Je suis triste. |
+Tenho medo de falar. | J'ai peur de parler. |
+Não te preocupes. | Ne t'inquiète pas. |
+Vai correr bem. | Ça va bien se passer. | « correr bem » : bien se passer, au Portugal. | Vai correr tudo bem.
+Parabéns! | Félicitations ! | Sert aussi pour « joyeux anniversaire ».
+Estou farto disto. | J'en ai marre. | Une femme dit « farta ». | Estou farta disto.
+Tenho vergonha. | J'ai honte. |
+Que susto! | Quelle frayeur ! |
+Estou com pressa. | Je suis pressé. | | Tenho pressa.
+Lamento muito. | Je suis vraiment désolé. | Pour une mauvaise nouvelle. « Desculpe » sert à s'excuser d'une faute.
+Conta comigo. | Compte sur moi. |
+Gosto muito de ti. | Je t'aime beaucoup. | « Amo-te » : je t'aime, plus fort et plus rare.
+Força! | Courage ! | L'encouragement portugais par excellence.
+> Força!
+- Tiago: O que tens? Estás triste? | Qu'est-ce que tu as ? Tu es triste ?
+- Marc: Tenho medo de falar português. | J'ai peur de parler portugais.
+- Tiago: Medo? Porquê? | Peur ? Pourquoi ?
+- Marc: Falo mal. Tenho vergonha. | Je parle mal. J'ai honte.
+- Tiago: Não te preocupes! Toda a gente percebe. | Ne t'inquiète pas ! Tout le monde comprend.
+- Marc: Amanhã tenho uma reunião em português. | Demain, j'ai une réunion en portugais.
+- Tiago: Vai correr bem. Força! | Ça va bien se passer. Courage !
+- Marc: Obrigado, Tiago. Gosto muito de ti. | Merci, Tiago. Je t'aime beaucoup.
+? De quoi Marc a-t-il peur ? | De parler portugais | De perdre son travail | De Tiago
+? Qu'a-t-il demain ? | Une réunion en portugais | Un examen | Un voyage
+
+# Discuter | Donner son avis, nuancer, relancer
+Na minha opinião | À mon avis | | A meu ver
+Não concordo. | Je ne suis pas d'accord. | | Não estou de acordo.
+Depende. | Ça dépend. |
+Por exemplo | Par exemple |
+Por outro lado | D'un autre côté |
+Ou seja | Autrement dit | | Isto é ; Quer dizer
+Afinal, tinhas razão. | Finalement, tu avais raison. | « afinal » : en fin de compte, contre toute attente.
+Se calhar | Peut-être | Très courant au Portugal. « Talvez » veut dire la même chose. | Talvez
+Não me digas! | Ne me dis pas ! |
+De qualquer maneira | De toute façon | | De qualquer forma ; De qualquer modo
+O que achas? | Qu'en penses-tu ? | | O que é que achas?
+Vale a pena. | Ça vaut la peine. | Pessoa : « Tudo vale a pena se a alma não é pequena. »
+É mais fácil do que parece. | C'est plus facile qu'il n'y paraît. |
+Ainda bem! | Tant mieux ! |
+> Lisboa ou Porto?
+- Rita: O que achas, Lisboa ou Porto? | Tu en penses quoi, Lisbonne ou Porto ?
+- Marc: Depende. Na minha opinião, o Porto é mais bonito. | Ça dépend. À mon avis, Porto est plus beau.
+- Rita: Não concordo! Lisboa tem mais luz. | Pas d'accord ! Lisbonne est plus lumineuse.
+- Marc: Mas Lisboa é mais cara. | Mais Lisbonne est plus chère.
+- Rita: Isso é verdade. Por outro lado, há mais trabalho. | C'est vrai. D'un autre côté, il y a plus de travail.
+- Marc: Se calhar tens razão. | Tu as peut-être raison.
+- Rita: De qualquer maneira, vale a pena visitar as duas. | De toute façon, ça vaut la peine de visiter les deux.
+- Marc: Ainda bem! Já tenho os bilhetes. | Tant mieux ! J'ai déjà les billets.
+? Quel reproche Marc fait-il à Lisbonne ? | Elle est plus chère | Elle est plus sombre | Elle est trop loin
+? Sur quoi tombent-ils d'accord ? | Il faut visiter les deux | Porto est mieux | Lisbonne est mieux
