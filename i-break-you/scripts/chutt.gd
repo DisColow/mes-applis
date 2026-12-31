@@ -91,7 +91,7 @@ func _terrain() -> void:
 	_eaux()
 	if not plan.vide() or Carte.edition:
 		sol.prend(plan)
-	_cretes(false)
+	_cretes()
 	sol.route(-3.2, 3.2, 20.0, -62.0, 0.04, Color(0.93, 0.8, 0.6))
 	sol.route(-20.0, 20.0, -27.8, -32.2, 0.045, Color(0.93, 0.8, 0.6))
 	sol.route(-2.2, 2.2, -62.0, -92.0, 0.04, Color(0.8, 0.72, 0.62))

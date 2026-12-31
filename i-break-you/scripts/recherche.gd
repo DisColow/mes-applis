@@ -47,7 +47,7 @@ func _ready() -> void:
 
 ## Ailleurs, ou pendant une mission, une livraison, un défi ou un duel, NORMA a d'autres règles. Les essais mettent `_renfort` très haut.
 func possible() -> bool:
-	return monde.en_jeu and not monde.fini and monde.passages.is_inside_tree() and monde.mission == null and monde.armee == null \
+	return monde.en_jeu and not monde.fini and monde.complete() and monde.mission == null and monde.armee == null \
 		and monde._renfort < 90.0 and monde.livraisons.active < 0 and monde.plaine.defi == null and not monde.machine.active
 
 

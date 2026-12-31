@@ -16,13 +16,13 @@ const CLES := {
 const LIEUX := [
 	{"nom": "Le jardin de pépé", "ou": "juste derrière le départ", "bord": Vector2(0, 14), "cap": PI, "mat": Matiere.BRIQUE, "mur": "Mur de brique",
 		"force": 60, "cle": Cle.AUCUNE, "xp": 120, "don": "Haltères de pépé : 2 points de muscle", "muscle": 2, "savoir": 0, "pieces": 25, "teinte": Color(0.55, 1.0, 0.45)},
-	{"nom": "La réserve de jouets", "ou": "à gauche du village", "bord": Vector2(-58, -104), "cap": PI / 2, "mat": Matiere.PNEUS, "mur": "Mur de pneus",
+	{"nom": "La réserve de jouets", "ou": "à gauche du vallon", "bord": Vector2(-58, -104), "cap": PI / 2, "mat": Matiere.PNEUS, "mur": "Mur de pneus",
 		"force": 0, "cle": Cle.GRIFFE, "xp": 200, "don": "Livre à colorier : 2 points de compétence", "muscle": 0, "savoir": 2, "pieces": 30, "teinte": Color(1.0, 0.55, 0.8)},
-	{"nom": "La source aux canards", "ou": "à gauche de la ville", "bord": Vector2(-58, -178), "cap": PI / 2, "mat": Matiere.BETON, "mur": "Mur de béton",
+	{"nom": "La source aux canards", "ou": "à gauche, au milieu du vallon", "bord": Vector2(-58, -178), "cap": PI / 2, "mat": Matiere.BETON, "mur": "Mur de béton",
 		"force": 200, "cle": Cle.AUCUNE, "xp": 350, "don": "Bain tonique : 3 points de muscle", "muscle": 3, "savoir": 0, "pieces": 50, "teinte": Color(0.4, 0.9, 1.0)},
-	{"nom": "Le dernier arc-en-ciel", "ou": "à gauche, au fond de la ville", "bord": Vector2(-58, -224), "cap": PI / 2, "mat": Matiere.FADA, "mur": "Fadamantium",
+	{"nom": "Le dernier arc-en-ciel", "ou": "à gauche, au fond du vallon", "bord": Vector2(-58, -224), "cap": PI / 2, "mat": Matiere.FADA, "mur": "Fadamantium",
 		"force": 0, "cle": Cle.COULEUR, "xp": 500, "don": "Bocal d'arc-en-ciel : 4 points de muscle", "muscle": 4, "savoir": 0, "pieces": 80, "teinte": Color(1.0, 0.85, 0.3)},
-	{"nom": "Le hangar secret", "ou": "à gauche du siège de NORMA", "bord": Vector2(-58, -284), "cap": PI / 2, "mat": Matiere.ACIER, "mur": "Porte en acier",
+	{"nom": "Le hangar secret", "ou": "tout au bout du vallon", "bord": Vector2(-58, -284), "cap": PI / 2, "mat": Matiere.ACIER, "mur": "Porte en acier",
 		"force": 500, "cle": Cle.AUCUNE, "xp": 500, "don": "Plans de NORMA : 5 points de compétence", "muscle": 0, "savoir": 5, "pieces": 80, "teinte": Color(1.0, 0.45, 0.3)},
 ]
 # Dans le repère d'un passage : x en largeur, et -z vers le fond.

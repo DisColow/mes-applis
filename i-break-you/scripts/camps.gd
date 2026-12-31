@@ -1,6 +1,6 @@
 class_name Camps
 extends Node3D
-## Les camps de NORMA, dans la Grande Plaine. Chacun a volé la couleur autour de lui et fait partir les habitants.
+## Les camps de NORMA, un par contrée de la Grande Plaine. Chacun a volé la couleur autour de lui et fait partir les habitants.
 ## Quand tout y est cassé, la couleur revient, puis les gens. Un camp libéré est un point de reprise.
 
 signal libere(camp: Camp)
@@ -16,12 +16,17 @@ const LIEUX := [
 		"mat": Batiment.Mat.BOIS, "blocs": [4, 4, 2], "nombre": 3, "pompe": 18.0, "taille": 0.75, "miradors": 1,
 		"gardes": [0, 0, 0, 0], "renforts": [[0, 0], [0, 1]], "pieces": 25, "muscle": 1, "habitants": 3,
 		"panneaux": ["Village à louer\nHabitants : 0. Enfin tranquille.", "Loyer de l'herbe\n3 pièces le brin"]},
-	{"nom": "LA SALLE D'ATTENTE", "niveau": 12, "sous": "Temps d'attente estimé : 11 ans", "centre": Vector2(393, -41), "rayon": 24.0, "cap": 0.0,
+	{"nom": "LA SALLE D'ATTENTE", "niveau": 12, "sous": "Temps d'attente estimé : 11 ans", "centre": Vector2(398, -586), "rayon": 24.0, "cap": 0.0,
 		"mat": Batiment.Mat.BRIQUE, "blocs": [5, 5, 3], "nombre": 3, "tour": {"quoi": "tour_guet", "recul": 14.0, "durete": 2.0, "blessure": 13.0, "sauts": [[0, 0], [0, 1]]},
 		"pompe": 45.0, "taille": 0.95, "miradors": 1,
 		"gardes": [0, 0, 0, 1, 1, 3], "renforts": [[0, 0, 1], [0, 0, 3]], "pieces": 60, "muscle": 2, "habitants": 4,
 		"panneaux": ["Prenez un ticket\nLe distributeur est fermé", "Habitants partis\nRetour non prévu"]},
-	{"nom": "L'USINE À GRIS", "niveau": 20, "sous": "Dépôt des couleurs obligatoire", "centre": Vector2(333, -263), "rayon": 32.0, "cap": 180.0,
+	{"nom": "LA SCIERIE", "niveau": 16, "sous": "Un arbre droit est un arbre coupé", "centre": Vector2(672, 26), "rayon": 27.0, "cap": 150.0,
+		"mat": Batiment.Mat.BOIS, "blocs": [6, 5, 4], "nombre": 4, "tour": {"quoi": "tour_guet", "recul": 15.0, "durete": 2.0, "blessure": 14.0, "sauts": [[0, 0], [0, 1], [0, 3]]},
+		"pompe": 110.0, "taille": 1.05, "miradors": 2,
+		"gardes": [0, 0, 0, 1, 1, 3, 0], "renforts": [[0, 0, 1], [0, 1, 3, 0]], "pieces": 90, "muscle": 2, "habitants": 4,
+		"panneaux": ["Forêt à ranger\nPar ordre de taille", "Copeaux : propriété de NORMA\nNe pas respirer trop fort"]},
+	{"nom": "L'USINE À GRIS", "niveau": 20, "sous": "Dépôt des couleurs obligatoire", "centre": Vector2(656, -505), "rayon": 32.0, "cap": 180.0,
 		"mat": Batiment.Mat.BETON, "blocs": [5, 5, 6], "nombre": 4, "tour": {"quoi": "tour_archives", "recul": 17.0, "durete": 2.0, "blessure": 16.0, "sauts": [[0, 0, 1], [0, 3], [1, 0, 0]]},
 		"pompe": 220.0, "taille": 1.2, "miradors": 2,
 		"gardes": [0, 0, 0, 1, 1, 3, 3, 2], "renforts": [[0, 0, 1, 3], [0, 1, 3, 3]], "pieces": 120, "muscle": 3, "habitants": 5,
@@ -31,7 +36,7 @@ const LIEUX := [
 var monde: Monde
 var liste: Array[Camp] = []
 var _dit := false
-var _zones := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+var _zones := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 
 
 ## Vrai si ce point est dans un camp, ou à moins de `marge` de sa clôture.

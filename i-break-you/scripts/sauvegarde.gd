@@ -36,7 +36,7 @@ static func case_de(partie: int) -> String:
 
 
 func _ready() -> void:
-	if not monde.passages.is_inside_tree():
+	if not monde.complete():
 		return
 	monde.quetes.finie.connect(func(_q: Quete) -> void: demande())
 	monde.quetes.etape_finie.connect(func(_q: Quete) -> void: demande())

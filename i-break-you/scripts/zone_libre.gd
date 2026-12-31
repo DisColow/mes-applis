@@ -35,7 +35,7 @@ func _terrain() -> void:
 	_eaux()
 	sol.prend(plan)
 	if not carton:
-		_cretes(false)
+		_cretes()
 	sol.monde = self
 	add_child(sol)
 	_nuages_ciel()

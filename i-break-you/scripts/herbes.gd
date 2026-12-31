@@ -15,7 +15,7 @@ var serree := false  ## Le gazon : le réglage « Herbe épaisse » l'enlève.
 var _forme: ArrayMesh
 var _posees: Array[Vector2i] = []  ## Case du monde affichée à chaque place de la grille.
 var _interdites := {}  ## Cases où passe une route ou un mur.
-var _zones := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+var _zones := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 var _centre := Vector2i(99999, 0)
 
 
@@ -79,10 +79,6 @@ func _ready() -> void:
 	custom_aabb = AABB(Vector3(-600, -60, -600), Vector3(1200, 160, 1200))  # Toujours autour du héros, donc toujours à dessiner.
 	_posees.resize(cote * cote)
 	_posees.fill(Vector2i(99999, 0))
-	for p: PackedVector2Array in [monde.plaine.route_boucle, monde.plaine._acces()]:
-		for q in p:
-			var r := Rect2(q, Vector2.ZERO).grow(6.6 if p.size() > 40 else 4.6)
-			_interdit(r, q, r.size.x * 0.5)
 	for b in monde.batiments:
 		if b.restants == 0:
 			continue
@@ -162,9 +158,9 @@ func _couleur_sol(x: float, z: float) -> Color:
 	if peint >= 0 and Carte.PEINTURES[peint].c.a > 0.5 and absf(monde.plaine.trou(x, z) if x > Plaine.X0 else monde.sol.trou(x, z)) < 0.1:
 		return Carte.PEINTURES[peint].c
 	if x > Plaine.X0:
-		if x > Plaine.X1 or z < Plaine.Z1 or z > Plaine.Z0 or absf(monde.plaine.trou(x, z)) > 0.2:
+		if x > Plaine.X1 or z < Plaine.Z1 or z > Plaine.Z0 or absf(monde.plaine.trou(x, z)) > 0.2 or Plaine.loin_des_routes(x, z) < 1.0:
 			return Color.TRANSPARENT
 		return monde.plaine.couleur(x, monde.hauteur(x, z), z)
-	if x < Sol.X0 or z > Sol.Z0 or z < Monde.VILLE_Z or Barrages.reserve(x, z) or absf(monde.sol.trou(x, z)) > 0.05 or monde.sol.sur_route(x, z):
+	if x < Sol.X0 or z > Sol.Z0 or monde.reserve_ici(x, z) or absf(monde.sol.trou(x, z)) > 0.05 or monde.sol.sur_route(x, z):
 		return Color.TRANSPARENT
 	return monde.sol._herbe(x, z)

@@ -100,6 +100,15 @@ extends Node
 
 signal fin_image  ## Tout est en place, juste avant le dessin.
 
+## Les essais qui se passent dans la ville : ils commencent dans Normopole.
+const EN_VILLE := []
+
+
+## Où commence cet essai. ZONE=... pour en imposer une autre.
+static func depart(mode_: String) -> String:
+	var z := OS.get_environment("ZONE")
+	return z if z else ("normopole" if mode_ in EN_VILLE else "monde")
+
 var principal: Node
 var mode := ""
 var minutes := 14
@@ -130,6 +139,7 @@ func _ready() -> void:
 		"carton": await carton()
 		"captures-carton": await captures_carton()
 		"village", "captures-village", "vue-village", "mesure-village", "calcul-village", "finesse": await _village()
+		"region", "vue-region", "captures-region": await _region()
 		"editeur": await _editeur().joue()
 		"decoupes": await _editeur().decoupes()
 		"captures-decoupes": await _editeur().captures_decoupes()
@@ -295,6 +305,13 @@ func _eau() -> void:
 
 func _village() -> void:
 	var e: Node = load("res://tests/village.gd").new()
+	e.essai = self
+	add_child(e)
+	await e.joue()
+
+
+func _region() -> void:
+	var e: Node = load("res://tests/region.gd").new()
 	e.essai = self
 	add_child(e)
 	await e.joue()

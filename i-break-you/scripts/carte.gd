@@ -229,7 +229,7 @@ func en_dictionnaire() -> Dictionary:
 		aj.append(c)
 	var l := enleve.keys()
 	l.sort()
-	var d := {"version": VERSION, "nom": nom, "date": date, "bouge": bouge.duplicate(true), "enleve": l, "ajoute": aj,
+	var d := {"version": VERSION, "nom": nom, "date": date, "cases": Plaine.N, "bouge": bouge.duplicate(true), "enleve": l, "ajoute": aj,
 		"relief": {"sol": _range(relief.sol), "plaine": _range(relief.plaine)}, "peinture": {"sol": _range(peinture.sol), "plaine": _range(peinture.plaine)}}
 	if contre > 0.0:
 		d.contre = contre
@@ -263,6 +263,15 @@ static func _etale(l: Variant, taille: int, mini_: float, maxi_: float, entier: 
 				var v := clampf(l[k + 1], mini_, maxi_)
 				d[int(l[k])] = int(v) if entier else v
 	return d
+
+
+## Les points d'une grille de 89 par 89 dans celle d'aujourd'hui, qui commence 50 m plus au sud.
+static func _agrandit(l: Array) -> Array:
+	var r := l.duplicate()
+	for k in range(0, r.size(), 2):
+		if _nombre(r[k]):
+			r[k] = (int(r[k]) / 89 + 10) * (Plaine.N + 1) + int(r[k]) % 89
+	return r
 
 
 static func _nombre(v: Variant) -> bool:
@@ -326,6 +335,11 @@ static func depuis(d: Dictionary) -> Carte:
 				c.ajoute.append(_ajout(e0.merged({"id": c.neuf_id(), "genre": "eau", "x": ici[0], "z": ici[1], "rot": ici[2]}, true)))
 			c.bouge.erase(k)
 			c.enleve.erase(k)
+	if c.zone == "monde" and int(d.get("cases", 88)) == 88:  # La plaine a grandi : ce qu'il avait modelé et peint garde sa place.
+		for g: String in ["relief", "peinture"]:
+			if d.get(g) is Dictionary and d[g].get("plaine") is Array:
+				d[g] = d[g].duplicate()
+				d[g].plaine = _agrandit(d[g].plaine)
 	for quoi: String in ["sol", "plaine"]:
 		var taille := Sol.NX * Sol.NZ if quoi == "sol" else (Plaine.N + 1) * (Plaine.N + 1)
 		var r: Variant = d.get("relief")

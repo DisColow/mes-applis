@@ -5,9 +5,9 @@ extends Node3D
 ## le Bois aux Mille Bosses et les Quenottes.
 
 const X0 := 65.0
-const Z0 := 60.0  ## Bord sud ; la grille avance vers le nord.
+const Z0 := 110.0  ## Bord sud ; la grille avance vers le nord.
 const PAS := 5.0
-const N := 88  ## Cases par côté, soit 440 m.
+const N := 176  ## Cases par côté, soit 880 m.
 const X1 := X0 + PAS * N
 const Z1 := Z0 - PAS * N
 const PASSAGE := -40.0  ## Le col qui relie la plaine au hameau.
@@ -16,6 +16,20 @@ const GOUDRON := Color(0.52, 0.54, 0.64)
 const BOUCLE := [Vector2(125, -45), Vector2(165, 5), Vector2(240, 22), Vector2(330, 2), Vector2(415, 12), Vector2(458, -50),
 	Vector2(448, -140), Vector2(460, -230), Vector2(425, -318), Vector2(340, -334), Vector2(270, -300), Vector2(190, -334),
 	Vector2(126, -285), Vector2(140, -205), Vector2(118, -120)]
+## Les autres chemins : [points, demi-largeur, hauteur du bout pour une rampe régulière]. Ceux de plus de 3 m sont goudronnés.
+const CHEMINS := [
+	[[Vector2(270, -300), Vector2(262, -340), Vector2(261, -372), Vector2(246, -410), Vector2(236, -450), Vector2(248, -500), Vector2(232, -556), Vector2(214, -600), Vector2(236, -646), Vector2(300, -664),
+		Vector2(392, -648), Vector2(470, -606), Vector2(560, -622), Vector2(655, -606), Vector2(740, -648), Vector2(835, -690)], 4.2],  # La route d'automne.
+	[[Vector2(425, -318), Vector2(416, -345), Vector2(415, -376), Vector2(404, -430), Vector2(432, -500), Vector2(470, -560), Vector2(470, -606)], 3.4],  # Le deuxième col.
+	[[Vector2(835, -690), Vector2(848, -640), Vector2(846, -560), Vector2(800, -470), Vector2(715, -424), Vector2(662, -372), Vector2(652, -318)], 4.2],  # La route des lavandes.
+	[[Vector2(458, -50), Vector2(540, -68), Vector2(620, -34), Vector2(700, -72), Vector2(768, -150), Vector2(850, -128)], 4.2],  # La route de la forêt.
+	[[Vector2(768, -150), Vector2(752, -240), Vector2(706, -292), Vector2(652, -318)], 4.2],
+	[[Vector2(700, -72), Vector2(748, -30), Vector2(778, 10)], 2.2],  # Vers la lampe.
+	[[Vector2(236, -646), Vector2(196, -650), Vector2(168, -664)], 2.2],  # Vers les livres.
+	[[Vector2(65, -262), Vector2(88, -263), Vector2(108, -270), Vector2(126, -285)], 2.4],  # Le col du vallon.
+	[[Vector2(652, -318), Vector2(618, -286), Vector2(566, -262), Vector2(506, -264), Vector2(458, -300), Vector2(452, -356), Vector2(480, -400), Vector2(532, -410), Vector2(572, -380),
+		Vector2(564, -340), Vector2(528, -326), Vector2(504, -346)], 2.6, 57.0],  # Le chemin du mont : un seul tour, de plus en plus haut.
+]
 const SENTIER := [Vector2(288, -120), Vector2(318, -108), Vector2(340, -132), Vector2(328, -160), Vector2(350, -182), Vector2(376, -166),
 	Vector2(368, -134), Vector2(392, -112), Vector2(414, -134), Vector2(402, -166), Vector2(424, -196)]
 const BOIS := Vector2(365, -148)
@@ -23,6 +37,8 @@ const BOIS_R := 64.0
 const QUENOTTES := Vector2(215, -262)
 ## x, z, cap en degrés (0 = nord, 90 = ouest), hauteur.
 const TREMPLINS := [[205, -95, 0, 2.8], [250, -150, -90, 3.4], [180, -170, 40, 2.8], [285, -215, 90, 3.6], [240, -40, 60, 3.0], [160, -240, -80, 3.0]]
+## Les autres courses : [nom, rang dans CHEMINS, à l'envers, portes, or, argent, demi-largeur des portes].
+const COURSES := [["LA GRANDE DESCENTE", 8, true, 14, 30.0, 42.0, 3.4], ["LA ROUTE DES LAVANDES", 2, false, 12, 26.0, 36.0, 5.0], ["LE RALLYE DES SAPINS", 3, false, 11, 26.0, 36.0, 5.0]]
 const COUCHE_TUYAUX := 1024  ## À part : la planche s'y cogne, mais n'y voit pas un sol où monter, et passe quand elle glisse dessus.
 const PAR_POINT := 5  ## Boulons dorés pour un point d'amélioration.
 
@@ -39,6 +55,7 @@ var route_boucle: PackedVector2Array
 var sentier: PackedVector2Array
 var _cases := {}  ## Arbres rangés par cases de 6 m.
 var _lots: Array[MultiMeshInstance3D] = []
+var _lots_loin: Array[MultiMeshInstance3D] = []  ## Les mêmes arbres, vus de loin.
 var _mm_boulons := MultiMesh.new()
 var _rng := RandomNumberGenerator.new()
 var _t := 0.0
@@ -48,9 +65,8 @@ static var _h0 := PackedFloat32Array()
 static var _mailles: Array[ArrayMesh] = []
 static var _collisions: Array[ConcavePolygonShape3D] = []
 static var _rubans: Array[ArrayMesh] = []
-static var _plate := false  ## Relief fait pour le carton : il reste bas jusqu'aux parois, sans crêtes autour.
 
-const LOTS := 4  ## Le terrain est découpé en 4 x 4 morceaux, refaits un par un quand on creuse.
+const LOTS := 8  ## Le terrain est découpé en 8 x 8 morceaux, refaits un par un quand on creuse.
 const BANDE := 26  ## Longueur d'un morceau de route, en pas de 4 m.
 static var _refaites := {}  ## Les morceaux que la carte de l'éditeur a changés : rang -> [maillage, collision].
 static var _refaites_de := 0
@@ -75,6 +91,7 @@ class Defi:
 	var temps := 0.0
 	var depuis := 0.0  ## Temps écoulé depuis la dernière porte.
 	var chocs := 0
+	var large := 2.5  ## Demi-largeur des portes.
 	var fini := false  ## Récompense déjà touchée.
 	var medaille := 0
 	var noeuds: Array[Node3D] = []
@@ -98,15 +115,8 @@ static func spline(pts: Array, ferme: bool, ecart: float) -> PackedVector2Array:
 
 func _init() -> void:
 	_rng.seed = 512
-	route_boucle = spline(BOUCLE, true, 4.0)
+	route_boucle = toutes_les_routes()[1].pts
 	sentier = spline(SENTIER, false, 2.5)
-	if _plate != Carton.actif():
-		_plate = Carton.actif()
-		_h0 = PackedFloat32Array()
-		_mailles = []
-		_collisions = []
-		_rubans = []
-		_refaites = {}
 	var neuf := _h0.is_empty()
 	if neuf:
 		_releve()
@@ -213,80 +223,32 @@ func dedans(x: float) -> bool:
 	return x >= X0
 
 
-## Relief : collines douces, crêtes tout autour, et une route posée en travers sans dévers.
+## Le relief vient de relief.gd, qui le partage avec les montagnes du décor.
 func _releve() -> void:
-	var bruit := FastNoiseLite.new()
-	bruit.seed = 9
-	bruit.frequency = 0.0085
-	var fin := FastNoiseLite.new()
-	fin.seed = 3
-	fin.frequency = 0.05
-	var brut := func(x: float, z: float) -> float:
-		var h := 6.5 + 7.5 * bruit.get_noise_2d(x, z) * 1.5
-		# Le col, plat, et la crête qui sépare la plaine du reste.
-		var col := smoothstep(9.0, 26.0, absf(z - PASSAGE))
-		var entree := clampf((x - X0) / 42.0, 0.0, 1.0)
-		h = lerpf(0.0, h, smoothstep(0.35, 1.0, entree))
-		h += 24.0 * sin(PI * entree) * (0.75 + 0.5 * fin.get_noise_2d(x, z)) * col
-		var bord := minf(X1 - x, minf(Z0 - z, z - Z1))
-		if not _plate:
-			h += pow(clampf((42.0 - bord) / 42.0, 0.0, 1.0), 1.6) * 44.0 * (0.85 + 0.5 * fin.get_noise_2d(x, z))
-		return maxf(h, 0.0)
+	var g := Relief.grille()
 	_h0.resize((N + 1) * (N + 1))
 	for j in N + 1:
 		for i in N + 1:
-			_h0[j * (N + 1) + i] = brut.call(X0 + i * PAS, Z0 - j * PAS)
-	var proche := PackedFloat32Array()
-	proche.resize(_h0.size())
-	proche.fill(99.0)
-	var niveau := _h0.duplicate()
-	for ferme: bool in [true, false]:
-		var pts := route_boucle if ferme else _acces()
-		var hs := PackedFloat32Array()
-		for p in pts:
-			hs.append(brut.call(p.x, p.y))
-		var n := pts.size()
-		for k in n:
-			var s := 0.0
-			for d in range(-7, 8):
-				s += hs[posmod(k + d, n) if ferme else clampi(k + d, 0, n - 1)]
-			s /= 15.0
-			var ci := roundi((pts[k].x - X0) / PAS)
-			var cj := roundi((Z0 - pts[k].y) / PAS)
-			for j in range(maxi(0, cj - 5), mini(N, cj + 5) + 1):
-				for i in range(maxi(0, ci - 5), mini(N, ci + 5) + 1):
-					var d := pts[k].distance_to(Vector2(X0 + i * PAS, Z0 - j * PAS))
-					var q := j * (N + 1) + i
-					if d < proche[q]:
-						proche[q] = d
-						niveau[q] = s
-	for q in _h0.size():
-		_h0[q] = lerpf(niveau[q], _h0[q], smoothstep(9.0, 23.0, proche[q]))
-	for d: Array in TREMPLINS:  # Un replat sous chaque tremplin, sinon la colline le mange.
-		var pied := Vector2(d[0], d[1])
-		var cap := Vector2(-sin(deg_to_rad(d[2])), -cos(deg_to_rad(d[2])))
-		var niv: float = brut.call(pied.x, pied.y)
-		var ci := roundi((pied.x - X0) / PAS)
-		var cj := roundi((Z0 - pied.y) / PAS)
-		for j in range(maxi(0, cj - 9), mini(N, cj + 9) + 1):
-			for i in range(maxi(0, ci - 9), mini(N, ci + 9) + 1):
-				var q := Vector2(X0 + i * PAS, Z0 - j * PAS)
-				var e := q.distance_to(Geometry2D.get_closest_point_to_segment(q, pied - cap * 6.0, pied + cap * 16.0))
-				var k := j * (N + 1) + i
-				_h0[k] = lerpf(niv, _h0[k], smoothstep(8.0, 24.0, e))
-	for c in Camps.LIEUX:  # Les camps de NORMA sont posés à plat.
-		var niv: float = brut.call(c.centre.x, c.centre.y)
-		var plat: float = c.rayon + Camps.PLAT
-		for j in N + 1:
-			for i in N + 1:
-				var e: float = c.centre.distance_to(Vector2(X0 + i * PAS, Z0 - j * PAS))
-				if e < plat + 16.0:
-					_h0[j * (N + 1) + i] = lerpf(niv, _h0[j * (N + 1) + i], smoothstep(plat + 3.0, plat + 16.0, e))
-	for j in N + 1:  # Raccord exact avec le sol du hameau.
-		_h0[j * (N + 1)] = 0.0
+			_h0[j * (N + 1) + i] = g[j * Relief.NX + Relief.DEBUT + i]
 
 
-func _acces() -> PackedVector2Array:
+## Tous les chemins, pour le relief et pour les dessiner : {pts, ferme, demi, monte}. Le premier : l'accès depuis le hameau ; le deuxième : la boucle.
+static func toutes_les_routes() -> Array[Dictionary]:
+	if _toutes.is_empty():
+		_toutes.append({"pts": _acces(), "ferme": false, "demi": 3.6})
+		_toutes.append({"pts": spline(BOUCLE, true, 4.0), "ferme": true, "demi": 5.5})
+		for c: Array in CHEMINS:
+			var r := {"pts": spline(c[0], false, 4.0), "ferme": false, "demi": c[1]}
+			if c.size() > 2:
+				r.monte = c[2]
+			_toutes.append(r)
+	return _toutes
+
+
+static var _toutes: Array[Dictionary] = []
+
+
+static func _acces() -> PackedVector2Array:
 	return spline([Vector2(X0, PASSAGE), Vector2(90, PASSAGE), Vector2(118, -44), Vector2(128, -52)], false, 4.0)
 
 
@@ -344,11 +306,9 @@ func creuse(x: float, z: float, rayon: float, profondeur: float) -> void:
 		return
 	if eau:
 		eau.refait_vers("plaine", x, z, large + PAS)
-	for k in route_boucle.size():
-		if route_boucle[k].distance_squared_to(Vector2(x, z)) < (large + 12.0) * (large + 12.0) and not k / BANDE + 1 in _routes_a_refaire:
-			_routes_a_refaire.append(k / BANDE + 1)
-	if x < 150.0 and not 0 in _routes_a_refaire:
-		_routes_a_refaire.append(0)
+	for m in _bandes().size():
+		if not m in _routes_a_refaire and (_bandes()[m].cadre as Rect2).grow(large + 12.0).has_point(Vector2(x, z)):
+			_routes_a_refaire.append(m)
 
 
 ## Un seul morceau par pas : le sol s'ouvre sans figer le jeu.
@@ -371,18 +331,35 @@ func normale(x: float, z: float) -> Vector3:
 	return Vector3(hauteur(x - 1, z) - hauteur(x + 1, z), 2.0, hauteur(x, z - 1) - hauteur(x, z + 1)).normalized()
 
 
-func couleur(x: float, y: float, z: float) -> Color:
+## Dans quelle contrée on est : x = les collines d'automne, y = les lavandes, z = la grande forêt, de 0 à 1. Rien des trois : les prés.
+static func contree(x: float, z: float) -> Vector3:
+	var nord := smoothstep(-350.0, -388.0, z)
+	return Vector3(nord * smoothstep(545.0, 495.0, x), smoothstep(-318.0, -362.0, z) * smoothstep(495.0, 545.0, x), smoothstep(490.0, 545.0, x) * smoothstep(-362.0, -318.0, z))
+
+
+## Une couleur par contrée ; la roche mauve là où ça tombe à pic, et de la neige au sommet du mont. pente : la part verticale de la normale.
+func couleur(x: float, y: float, z: float, pente := -1.0) -> Color:
 	if not _peint.is_empty():
 		var n := peinture(x, z)
 		if n >= 0 and Carte.PEINTURES[n].c.a > 0.5:
 			return Carte.PEINTURES[n].c
+	if pente < 0.0:
+		pente = normale(x, z).y
 	var c := PALE
-	var d := Vector2(x, z).distance_to(BOIS)
-	if d < BOIS_R + 6.0:
-		c = c.lerp(Color(0.34, 0.66, 0.36), smoothstep(BOIS_R + 6.0, BOIS_R - 4.0, d))
-	var s := smoothstep(47.0, 37.0, Vector2(x, z).distance_to(QUENOTTES))
-	c = c.lerp(Color(0.97, 0.8, 0.5, 0.0), s)
-	return Monde.teinte_relief(c, y - 11.0, 8.0, 21.0)
+	var w := contree(x, z)
+	if w.x + w.y + w.z > 0.0:
+		var tache := 0.5 + 0.5 * sin(x * 0.031 + 2.0 * sin(z * 0.019)) * cos(z * 0.027)
+		c = c.lerp(Color(0.96, 0.78, 0.34).lerp(Color(0.92, 0.58, 0.3), tache), w.x)
+		c = c.lerp(Color(0.72, 0.58, 0.93).lerp(Color(0.6, 0.5, 0.88), tache), w.y)
+		c = c.lerp(Color(0.36, 0.68, 0.38).lerp(Color(0.27, 0.56, 0.4), tache), w.z)
+	else:
+		var d := Vector2(x, z).distance_to(BOIS)
+		if d < BOIS_R + 6.0:
+			c = c.lerp(Color(0.34, 0.66, 0.36), smoothstep(BOIS_R + 6.0, BOIS_R - 4.0, d))
+		c = c.lerp(Color(0.97, 0.8, 0.5, 0.0), smoothstep(47.0, 37.0, Vector2(x, z).distance_to(QUENOTTES)))
+		c = c.lerp(Color(0.3, 0.68, 0.45), smoothstep(12.0, 22.0, y))
+	c = c.lerp(Color(0.66, 0.56, 0.8, 0.0), smoothstep(0.86, 0.74, pente))
+	return c.lerp(Color(1, 1, 1, 0.0), smoothstep(50.0, 55.0, y) * smoothstep(0.6, 0.8, pente))
 
 
 func _normale(i: int, j: int) -> Vector3:
@@ -395,6 +372,9 @@ func _maille_lot(b: int, mailles: Array[ArrayMesh], collisions: Array[ConcavePol
 	var lot := N / LOTS
 	var bi := b % LOTS
 	var bj := b / LOTS
+	if _peint.is_empty() and (eau == null or eau.sec("plaine")) and _intact(bi * lot, bj * lot, lot):
+		_maille_intacte(bi * lot, bj * lot, lot, mailles, collisions)
+		return
 	var f := Formes.new()
 	for j in range(bj * lot, (bj + 1) * lot):
 		for i in range(bi * lot, (bi + 1) * lot):
@@ -417,7 +397,7 @@ func _maille_lot(b: int, mailles: Array[ArrayMesh], collisions: Array[ConcavePol
 				var nc := _normale(i + 1, j + 1)
 				var ca := couleur(a.x, a.y, a.z)
 				var cc := couleur(c.x, c.y, c.z)
-				if _peint.is_empty() and (eau == null or eau.vide()):
+				if _peint.is_empty() and (eau == null or eau.sec("plaine")):
 					f.lisse3([a, e, c], [na, _normale(i, j + 1), nc], [ca, couleur(e.x, e.y, e.z), cc])
 					f.lisse3([a, c, q], [na, nc, _normale(i + 1, j)], [ca, cc, couleur(q.x, q.y, q.z)])
 				else:
@@ -436,18 +416,105 @@ func _maille_lot(b: int, mailles: Array[ArrayMesh], collisions: Array[ConcavePol
 	collisions.append(s)
 
 
-## Morceau 0 : la route du hameau ; les suivants : la boucle.
+func _intact(i0: int, j0: int, lot: int) -> bool:
+	for j in range(j0, j0 + lot + 1):
+		var k := j * (N + 1) + i0
+		if _sol.slice(k, k + lot + 1) != _h.slice(k, k + lot + 1):
+			return false
+	return true
+
+
+## Un morceau que personne n'a creusé : chaque point une seule fois, partagé par ses triangles. Quatre fois plus vite.
+func _maille_intacte(i0: int, j0: int, lot: int, mailles: Array[ArrayMesh], collisions: Array[ConcavePolygonShape3D]) -> void:
+	var n := lot + 1
+	var s := PackedVector3Array()
+	var no := PackedVector3Array()
+	var co := PackedColorArray()
+	var g := N + 1
+	for j in range(j0, j0 + n):
+		var bas := maxi(j - 1, 0) * g
+		var haut := mini(j + 1, N) * g
+		var z := Z0 - j * PAS
+		for i in range(i0, i0 + n):
+			var k := j * g + i
+			var x := X0 + i * PAS
+			var nn := Vector3(_sol[j * g + maxi(i - 1, 0)] - _sol[j * g + mini(i + 1, N)], PAS * 2.0, _sol[haut + i] - _sol[bas + i]).normalized()
+			s.append(Vector3(x, _sol[k], z))
+			no.append(nn)
+			co.append(couleur(x, _sol[k], z, nn.y))
+	var rangs := PackedInt32Array()
+	var points := PackedVector3Array()
+	for j in lot:
+		for i in lot:
+			var a := j * n + i
+			rangs.append_array([a, a + n, a + n + 1, a, a + n + 1, a + 1])
+	points.resize(rangs.size())
+	for k in rangs.size():
+		points[k] = s[rangs[k]]
+	var t := []
+	t.resize(Mesh.ARRAY_MAX)
+	t[Mesh.ARRAY_VERTEX] = s
+	t[Mesh.ARRAY_NORMAL] = no
+	t[Mesh.ARRAY_COLOR] = co
+	t[Mesh.ARRAY_INDEX] = rangs
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
+	m.surface_set_material(0, Formes.materiau_sol())
+	mailles.append(m)
+	var f := ConcavePolygonShape3D.new()
+	f.backface_collision = true
+	f.set_faces(points)
+	collisions.append(f)
+
+
+## Les routes sont dessinées par morceaux : {route, de, a, cadre}. Morceau 0 : l'accès depuis le hameau ; puis la boucle, puis les autres.
+static func _bandes() -> Array[Dictionary]:
+	if _morceaux.is_empty():
+		var toutes := toutes_les_routes()
+		for t in toutes.size():
+			var pts: PackedVector2Array = toutes[t].pts
+			var fin: int = pts.size() if toutes[t].ferme else pts.size() - 1
+			for de in range(0, fin, 999 if t == 0 else BANDE):
+				var a: int = mini(de + (999 if t == 0 else BANDE), fin)
+				var c := Rect2(pts[de], Vector2.ZERO)
+				for k in range(de, a + 1):
+					c = c.expand(pts[k % pts.size()])
+				_morceaux.append({"route": t, "de": de, "a": a, "cadre": c})
+	return _morceaux
+
+
+static var _morceaux: Array[Dictionary] = []
+static var _voies := {}  ## Les points des routes, rangés par cases de 12 m : (x, z, demi-largeur).
+
+
+## De combien ce point est loin du bord de la route la plus proche. Négatif : dessus. Pas plus loin que 12 m.
+static func loin_des_routes(x: float, z: float) -> float:
+	if _voies.is_empty():
+		for r in toutes_les_routes():
+			var pts: PackedVector2Array = r.pts
+			for p in pts:
+				var c := Vector2i((p / 12.0).floor())
+				if not _voies.has(c):
+					_voies[c] = PackedVector3Array()
+				_voies[c].append(Vector3(p.x, p.y, r.demi))
+	var c := Vector2i(floori(x / 12.0), floori(z / 12.0))
+	var d := 12.0
+	for i in range(c.x - 1, c.x + 2):
+		for j in range(c.y - 1, c.y + 2):
+			for p: Vector3 in _voies.get(Vector2i(i, j), PackedVector3Array()):
+				d = minf(d, Vector2(p.x - x, p.y - z).length() - p.z)
+	return d
+
+
 func _nb_rubans() -> int:
-	return 1 + ceili(float(route_boucle.size()) / BANDE)
+	return _bandes().size()
 
 
 func _maille_ruban(k: int) -> ArrayMesh:
 	var r := Formes.new()
-	if k == 0:
-		var a := _acces()
-		_pose_ruban(r, a, false, 3.6, 0, a.size() - 1)
-	else:
-		_pose_ruban(r, route_boucle, true, 5.5, (k - 1) * BANDE, mini(k * BANDE, route_boucle.size()))
+	var m := _bandes()[k]
+	var route := toutes_les_routes()[m.route]
+	_pose_ruban(r, route.pts, route.ferme, route.demi, m.de, m.a)
 	r.triangle(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Color.BLACK)  # Jamais vide, même toute arrachée.
 	return r.maillage(false)
 
@@ -476,10 +543,10 @@ func _pose_ruban(f: Formes, pts: PackedVector2Array, ferme: bool, demi: float, d
 			continue  # Cette partie de la route est partie avec le sol.
 		if not _peint.is_empty() and peinture(pts[k].x, pts[k].y) >= 0:
 			continue  # Repeinte dans l'éditeur.
-		var c := GOUDRON.lightened(0.03 * (k % 3))
-		for s in 4:
-			bande.call(k, -demi + demi * 0.5 * s, -demi + demi * 0.5 * (s + 1), 0.1, c)
-		if k % 3 == 0:
+		var c := (GOUDRON if demi > 3.0 else Vallon.TERRE).lightened(0.03 * (k % 3))
+		for s in 4 if demi > 3.0 else 2:
+			bande.call(k, -demi + demi * (0.5 if demi > 3.0 else 1.0) * s, -demi + demi * (0.5 if demi > 3.0 else 1.0) * (s + 1), 0.1, c)
+		if k % 3 == 0 and demi > 3.0:
 			bande.call(k, -0.18, 0.18, 0.15, Color(0.96, 0.9, 0.7))
 		if ferme:
 			for s: float in [-1.0, 1.0]:
@@ -516,6 +583,7 @@ func _ready() -> void:
 			_rubans.append(_maille_ruban(k))
 	for m: ArrayMesh in _refaites.get("rubans", _rubans):
 		_noeuds_route.append(_pose(m))
+		_noeuds_route[-1].visibility_range_end = 480.0
 	_tremplins()
 	_rails()
 	_quenottes()
@@ -684,57 +752,60 @@ func _hors_livraisons(p: Vector2, marge: float) -> bool:
 	return p.distance_to(Livraisons.COMPTOIR) > 7.0
 
 
+## Le Bois aux Mille Bosses, quelques arbres dans les prés, puis chaque contrée avec le sien : ronds et roux en automne,
+## cyprès fins dans les lavandes, grands sapins sombres dans la forêt.
 func _foret() -> void:
-	var places: Array[Vector2] = []
+	var places: Array[Array] = []  ## [place, espèce, échelle, teinte ou rien]
 	var pas := 5.6
 	var n := int(BOIS_R / pas)
 	for i in range(-n, n + 1):
 		for j in range(-n, n + 1):
 			var p := BOIS + Vector2(i, j) * pas + Vector2(_rng.randf_range(-1.6, 1.6), _rng.randf_range(-1.6, 1.6))
-			if p.distance_to(BOIS) < BOIS_R and _loin(p, sentier, 2.7) and _loin(p, route_boucle, 9.0) and _hors_livraisons(p, 3.4):
-				places.append(p)
-	for k in 90:  # Quelques arbres isolés, loin des lignes de conduite.
-		var p := Vector2(_rng.randf_range(X0 + 48, X1 - 30), _rng.randf_range(Z1 + 30, Z0 - 28))
-		if p.distance_to(BOIS) > BOIS_R + 8 and p.distance_to(QUENOTTES) > 46 and _loin(p, route_boucle, 12.0) and _loin(p, _acces(), 10.0) and _libre(p) and _hors_livraisons(p, 4.0) and not Camps.dedans(p, 14.0):
-			places.append(p)
-	var par_lot: Array = []
-	for k in 10:
-		par_lot.append([])
+			if p.distance_to(BOIS) < BOIS_R and _loin(p, sentier, 2.7) and loin_des_routes(p.x, p.y) > 3.5 and _hors_livraisons(p, 3.4):
+				places.append([p, "arbre" if _rng.randf() < 0.28 else "sapin", Vector3.ONE * _rng.randf_range(1.15, 1.75), Color.TRANSPARENT])
+	for k in 110:  # Quelques arbres isolés, loin des lignes de conduite.
+		var p := Vector2(_rng.randf_range(X0 + 48, 500), _rng.randf_range(-345, 50))
+		if p.distance_to(BOIS) > BOIS_R + 8 and p.distance_to(QUENOTTES) > 46 and libre(p, 7.0) and _libre(p) and _hors_livraisons(p, 4.0):
+			places.append([p, "arbre" if _rng.randf() < 0.6 else "sapin", Vector3.ONE * _rng.randf_range(1.15, 1.75), Color.TRANSPARENT])
+	var bosquets := FastNoiseLite.new()
+	bosquets.seed = 91
+	bosquets.frequency = 0.016
+	for c: Array in [[Rect2(75, -745, 460, 380), 13.0, 0.04], [Rect2(520, -745, 400, 400), 17.0, 0.0], [Rect2(510, -335, 410, 420), 9.0, -0.12]]:
+		var cadre: Rect2 = c[0]
+		var e: float = c[1]
+		for i in int(cadre.size.x / e):
+			for j in int(cadre.size.y / e):
+				var p := cadre.position + Vector2(i + _rng.randf_range(0.1, 0.9), j + _rng.randf_range(0.1, 0.9)) * e
+				var gros := _rng.randf()
+				if bosquets.get_noise_2d(p.x, p.y) < c[2] or not libre(p, 3.0) or normale(p.x, p.y).y < 0.78:  # Des bosquets, et de l'espace entre eux.
+					continue
+				var w := contree(p.x, p.y)
+				if w.x > 0.5:
+					places.append([p, "arbre", Vector3.ONE * lerpf(1.3, 2.1, gros), Contrees.ROUX[int(gros * 97.0) % 3]])
+				elif w.y > 0.5:
+					places.append([p, "sapin", Vector3(0.62, 1.9, 0.62) * lerpf(0.9, 1.35, gros), Contrees.CYPRES])
+				elif w.z > 0.5:
+					places.append([p, "sapin", Vector3(1.0, 1.15, 1.0) * lerpf(1.5, 2.7, gros * gros), Contrees.SOMBRE[int(gros * 97.0) % 3]])
+	var secteurs := {}
+	for t in places:
+		var cle := [int((t[0].x - X0) / 110.0), int((Z0 - t[0].y) / 110.0), t[1]]
+		if not secteurs.has(cle):
+			secteurs[cle] = []
+		secteurs[cle].append(t)
 	var batis := _plan.replats_plaine() if _plan else []
-	for p in places:
-		var secteur := 4
-		if p.distance_to(BOIS) < BOIS_R:
-			secteur = (1 if p.x > BOIS.x else 0) + (2 if p.y > BOIS.y else 0)
-		var espece := 1 if _rng.randf() < 0.28 else 0
-		par_lot[secteur * 2 + espece].append(p)
-	for l in 10:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true  # Sans couleur d'instance, le rendu Compatibility les peint en noir.
-		mm.mesh = Modeles.de_foret("arbre" if l % 2 else "sapin")
-		mm.instance_count = par_lot[l].size()
-		var noeud := MultiMeshInstance3D.new()
-		noeud.multimesh = mm
-		add_child(noeud)
-		_lots.append(noeud)
-		for i in par_lot[l].size():
-			var p: Vector2 = par_lot[l][i]
-			var cle := Carte.cle("foret", p.x, p.y)
+	for cle: Array in secteurs:
+		_pose_lot(cle[2], secteurs[cle].size())
+		for i: int in secteurs[cle].size():
+			var t: Array = secteurs[cle][i]
+			var p: Vector2 = t[0]
+			var nom := Carte.cle("foret", p.x, p.y)
 			var origine := p
-			if _plan and _plan.bouge.has(cle):
-				p = Vector2(_plan.bouge[cle][0], _plan.bouge[cle][1])
-			var pos := Vector3(p.x, hauteur(p.x, p.y) - 0.1, p.y)
-			var e := _rng.randf_range(1.15, 1.75)
-			var nuances: Array = Modeles.NUANCES["arbre" if l % 2 else "sapin"]
-			var nuance: Color = nuances[(arbres.size() * 7 + i) % 5 % nuances.size()]
-			mm.set_instance_color(i, nuance)
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * e), pos))
-			var c := Vector2i((p / 6.0).floor())
-			if not _cases.has(c):
-				_cases[c] = PackedInt32Array()
-			_cases[c].append(arbres.size())
-			arbres.append({"p": pos, "vivant": true, "frole": 0.0, "lot": l, "i": i, "e": e, "nuance": nuance, "cle": cle, "origine": origine})
-			if not Carte.edition and (eau and eau.mouille(p.x, p.y) or _plan and _plan.enleve.has(cle) or batis.any(func(r: Array) -> bool: return ((p - r[0]).abs() - r[1] - Vector2.ONE * 1.5).max(Vector2.ZERO) == Vector2.ZERO)):
+			if _plan and _plan.bouge.has(nom):
+				p = Vector2(_plan.bouge[nom][0], _plan.bouge[nom][1])
+			var nuances: Array = Modeles.NUANCES[cle[2]]
+			var nuance: Color = t[3] if t[3].a > 0.0 else nuances[(arbres.size() * 7 + i) % 5 % nuances.size()]
+			_plante(i, p, Basis(Vector3.UP, _rng.randf() * TAU).scaled(t[2]), t[2].y, nuance, nom, origine)
+			if not Carte.edition and (eau and eau.mouille(p.x, p.y) or _plan and _plan.enleve.has(nom) or batis.any(func(r: Array) -> bool: return ((p - r[0]).abs() - r[1] - Vector2.ONE * 1.5).max(Vector2.ZERO) == Vector2.ZERO)):
 				coupe(arbres.size() - 1)
 	if _plan and not Carte.edition:
 		_plante_ajouts()
@@ -743,38 +814,93 @@ func _foret() -> void:
 		boulons.append(Vector3(p.x, hauteur(p.x, p.y) + 1.3, p.y))
 
 
+const PRES_ARBRES := 150.0  ## Plus loin, trois cônes suffisent.
+
+
+## Un lot d'arbres d'une même espèce : de près avec toutes leurs feuilles, de loin en trois fois rien.
+func _pose_lot(espece: String, combien: int) -> void:
+	for loin in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true  # Sans couleur d'instance, le rendu Compatibility les peint en noir.
+		mm.mesh = Modeles.de_foret(espece) if loin == 0 else _au_loin(espece)
+		mm.instance_count = combien
+		var noeud := MultiMeshInstance3D.new()
+		noeud.multimesh = mm
+		noeud.set_meta("quoi", espece)
+		if not Carte.edition:
+			if loin == 0:
+				noeud.visibility_range_end = PRES_ARBRES
+			else:
+				noeud.visibility_range_begin = PRES_ARBRES
+				noeud.visibility_range_end = 470.0
+		if loin == 1:
+			noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if loin == 0 or not Carte.edition:
+			add_child(noeud)
+		(_lots if loin == 0 else _lots_loin).append(noeud)
+
+
+static var _simples := {}
+
+
+static func _au_loin(espece: String) -> ArrayMesh:
+	if not _simples.has(espece):
+		var f := Formes.new()
+		var r := Modeles.resume(espece)
+		var c: Color = r[0]
+		var b: AABB = r[1]
+		var large := (b.size.x + b.size.z) * 0.24
+		var haut := b.end.y
+		if espece == "sapin":
+			f.cylindre(large, 0.0, haut * 0.86, Vector3(0, haut * 0.57, 0), c, Vector3.ZERO, 6)
+		else:
+			f.boule(Vector3(large, haut * 0.36, large), Vector3(0, haut * 0.64, 0), c, 6, 3).cylindre(0.2, 0.15, haut * 0.4, Vector3(0, haut * 0.2, 0), Color(0.45, 0.32, 0.3), Vector3.ZERO, 4)
+		_simples[espece] = f.maillage(false)
+	return _simples[espece]
+
+
+func _plante(i: int, p: Vector2, base: Basis, e: float, nuance: Color, cle: String, origine: Vector2) -> void:
+	var pos := Vector3(p.x, hauteur(p.x, p.y) - 0.1, p.y)
+	for l: MultiMeshInstance3D in [_lots[-1], _lots_loin[-1]]:
+		l.multimesh.set_instance_color(i, nuance)
+		l.multimesh.set_instance_transform(i, Transform3D(base, pos))
+	var c := Vector2i((p / 6.0).floor())
+	if not _cases.has(c):
+		_cases[c] = PackedInt32Array()
+	_cases[c].append(arbres.size())
+	arbres.append({"p": pos, "vivant": true, "frole": 0.0, "lot": _lots.size() - 1, "i": i, "e": e, "nuance": nuance, "cle": cle, "origine": origine})
+
+
+## Rien de posé là par le jeu : ni route, ni camp, ni lieu, ni bord du monde. marge : au-delà du bas-côté.
+func libre(p: Vector2, marge: float) -> bool:
+	if p.x > X1 - 22.0 or p.y > Z0 - 22.0 or p.y < Z1 + 22.0 or loin_des_routes(p.x, p.y) < marge or Camps.dedans(p, 13.0):
+		return false
+	for r: Array in Relief.PLATS:
+		if p.distance_to(r[0]) < r[1] + 2.0:
+			return false
+	return true
+
+
 ## Retiré avant même le début : ni vu, ni cogné.
 func coupe(k: int) -> void:
-	arbres[k].vivant = false
-	_lots[arbres[k].lot].multimesh.set_instance_transform(arbres[k].i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), arbres[k].p))
+	var a := arbres[k]
+	a.vivant = false
+	for l: MultiMeshInstance3D in [_lots[a.lot], _lots_loin[a.lot]]:
+		l.multimesh.set_instance_transform(a.i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), a.p))
 
 
 ## Les arbres plantés dans l'éditeur rejoignent la forêt : il peut y en avoir des centaines.
 func _plante_ajouts() -> void:
 	for espece: String in ["sapin", "arbre"]:
 		var l := _plan.ajoute.filter(func(a: Dictionary) -> bool: return a.genre == "objet" and a.quoi == espece and Carte.dans_plaine(a.x))
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = Modeles.de_foret(espece)
-		mm.instance_count = l.size()
-		var lot := _lots.size()
+		if l.is_empty():
+			continue
+		_pose_lot(espece, l.size())
 		for i in l.size():
 			var a: Dictionary = l[i]
-			var pos := Vector3(a.x, hauteur(a.x, a.z) - 0.1, a.z)
 			var e: float = a.get("e", 1.4)
-			var nuance: Color = Modeles.NUANCES[espece][a.id % Modeles.NUANCES[espece].size()]
-			mm.set_instance_color(i, nuance)
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, a.rot).scaled(Vector3.ONE * e), pos))
-			var c := Vector2i((Vector2(a.x, a.z) / 6.0).floor())
-			if not _cases.has(c):
-				_cases[c] = PackedInt32Array()
-			_cases[c].append(arbres.size())
-			arbres.append({"p": pos, "vivant": true, "frole": 0.0, "lot": lot, "i": i, "e": e, "nuance": nuance, "cle": ""})
-		var noeud := MultiMeshInstance3D.new()
-		noeud.multimesh = mm
-		add_child(noeud)
-		_lots.append(noeud)
+			_plante(i, Vector2(a.x, a.z), Basis(Vector3.UP, a.rot).scaled(Vector3.ONE * e), e, Modeles.NUANCES[espece][a.id % Modeles.NUANCES[espece].size()], "", Vector2(a.x, a.z))
 
 
 ## Ni tremplin, ni tuyau, ni piste d'élan à cet endroit.
@@ -805,9 +931,8 @@ func arbres_pres(p: Vector3, r: float) -> PackedInt32Array:
 ## L'arbre quitte la forêt en entier, avec ses racines et sa dignité.
 func deracine(k: int, impulsion: Vector3) -> void:
 	var a := arbres[k]
-	a.vivant = false
-	_lots[a.lot].multimesh.set_instance_transform(a.i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), a.p))
-	var o := Objet.cree("arbre" if a.lot % 2 else "sapin", a.nuance)
+	coupe(k)
+	var o := Objet.cree(_lots[a.lot].get_meta("quoi"), a.nuance)
 	o.position = a.p + Vector3.UP * 0.2
 	monde.add_child(o)
 	o.pv = 0.0
@@ -839,7 +964,7 @@ func _boulons() -> void:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = _mm_boulons
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.custom_aabb = AABB(Vector3(X0, 0, Z1), Vector3(X1 - X0, 60, Z0 - Z1))
+	n.custom_aabb = AABB(Vector3(X0, 0, Z1), Vector3(X1 - X0, 80, Z0 - Z1))
 	add_child(n)
 
 
@@ -852,7 +977,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	var b := Basis.from_euler(Vector3(0.35, _t * 2.6, 0))
 	for k in boulons.size():
-		if boulons[k].y < -50.0:
+		if boulons[k].y < -50.0 or _t > 0.1 and absf(boulons[k].x - h.position.x) + absf(boulons[k].z - h.position.z) > 260.0:
 			continue
 		if h.planche.active and boulons[k].distance_to(h.position + Vector3.UP * 0.9) < 2.6:
 			monde.destruction.texte(boulons[k], "+1", Color(1, 0.85, 0.2), 0.8)
@@ -871,6 +996,7 @@ func _defis() -> void:
 	var tour := Defi.new()
 	tour.nom = "TOUR DE LA PLAINE"
 	tour.or_ = 55.0
+	tour.large = 6.2
 	tour.argent = 72.0
 	var n := route_boucle.size()
 	for k in 13:
@@ -884,9 +1010,22 @@ func _defis() -> void:
 		var i := k * (sentier.size() - 2) / 10
 		bois.portes.append(_porte(sentier[i], sentier[i + 1]))
 	defis = [tour, bois]
+	for c: Array in COURSES:
+		var d := Defi.new()
+		d.nom = c[0]
+		d.or_ = c[4]
+		d.argent = c[5]
+		d.large = c[6]
+		var pts: PackedVector2Array = toutes_les_routes()[2 + int(c[1])].pts.duplicate()
+		if c[2]:
+			pts.reverse()
+		for k: int in c[3]:
+			var i: int = 4 + k * (pts.size() - 9) / (int(c[3]) - 1)
+			d.portes.append(_porte(pts[i], pts[i + 1]))
+		defis.append(d)
 	for d in defis:
 		for k in d.portes.size():
-			var larg := 6.2 if d == tour else 2.5
+			var larg := d.large
 			var f := Formes.new()
 			var coul := Color(1.0, 0.78, 0.18) if k == 0 else (Color(0.95, 0.35, 0.3) if k == d.portes.size() - 1 else Color(0.35, 0.75, 0.95))
 			for s: float in [-1.0, 1.0]:
@@ -903,7 +1042,7 @@ func _defis() -> void:
 					l.text = "DÉFI : " + d.nom
 					l.font = load("res://polices/Bangers.ttf")
 					l.font_size = 72
-					l.pixel_size = 0.0098 if d == tour else 0.0056
+					l.pixel_size = 0.0056 if d == bois else 0.0074
 					l.outline_size = 0
 					l.modulate = Color(0.12, 0.08, 0.2)
 					l.position = Vector3(0, 4.7, 0.08 * s)
@@ -927,7 +1066,7 @@ func _franchit(d: Defi, k: int, avant: Vector3, apres: Vector3) -> bool:
 	var b := t * apres
 	if a.z < 0.0 or b.z >= 0.0:
 		return false
-	return absf(b.x) < (7.4 if d == defis[0] else 3.6) and b.y > -3.0 and b.y < 12.0
+	return absf(b.x) < d.large + 1.15 and b.y > -3.0 and b.y < 12.0
 
 
 ## Appelé par la planche à chaque pas, avec le trajet qu'elle vient de faire.
@@ -1012,13 +1151,17 @@ func sauve() -> Dictionary:
 	for k in boulons.size():
 		if boulons[k].y < -50.0:
 			pris.append(k)
-	return {"sol": _sol if _sol != _h else null, "arbres": morts, "boulons": pris, "defis": defis.map(func(d: Defi) -> Array: return [d.fini, d.medaille])}
+	var creuses := []  # Rien que les points abîmés.
+	if _sol != _h:
+		for k in _h.size():
+			if _sol[k] != _h[k]:
+				creuses.append_array([k, _sol[k]])
+	return {"sol": PackedFloat32Array(creuses) if creuses else null, "arbres": morts, "boulons": pris, "defis": defis.map(func(d: Defi) -> Array: return [d.fini, d.medaille])}
 
 
 func charge(d: Dictionary) -> void:
 	for k: int in d.arbres:
-		arbres[k].vivant = false
-		_lots[arbres[k].lot].multimesh.set_instance_transform(arbres[k].i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), arbres[k].p))
+		coupe(k)
 	for k: int in d.boulons:
 		boulons[k].y = -99.0
 		_mm_boulons.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
@@ -1026,9 +1169,11 @@ func charge(d: Dictionary) -> void:
 	for k in defis.size():
 		defis[k].fini = d.defis[k][0]
 		defis[k].medaille = d.defis[k][1]
-	if d.sol == null or d.sol.size() != _h.size():
+	if d.sol == null:
 		return
-	_sol = d.sol
+	_sol = _h.duplicate()
+	for k in range(0, d.sol.size(), 2):
+		_sol[int(d.sol[k])] = d.sol[k + 1]
 	var lots := {}
 	for k in _h.size():
 		if _sol[k] != _h[k]:

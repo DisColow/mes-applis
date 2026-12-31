@@ -77,7 +77,7 @@ func _ambiance() -> void:
 
 
 func _terrain() -> void:
-	_cretes(false)
+	_cretes()
 	var bitume := Color(0.42, 0.44, 0.48)
 	var trottoir := Color(0.78, 0.8, 0.83)
 	sol.route(-6.0, 6.0, 20.0, NORD, 0.04, trottoir)

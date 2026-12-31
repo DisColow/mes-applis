@@ -9,7 +9,7 @@ enum E { BURGER, BOMBE, JUS, THERMOS, GALETTES }
 const RAYONS := ["Équipement", "Planche", "Épicerie"]
 const COULEURS := [Color(0.95, 0.5, 0.4), Color(0.4, 0.82, 0.95), Color(0.6, 0.85, 0.5)]
 ## Où sont les étals, et vers où ils regardent. L'enseigne porte le nom de la marchande.
-const PLACES := [[Vector3(-10.4, 0, -20.6), -PI / 2, "CHEZ JOSETTE"], [Vector3(-10.2, 0, -153.0), -PI / 2, "CHEZ GINETTE"]]
+const PLACES := [[Vector3(-10.4, 0, -20.6), -PI / 2, "CHEZ JOSETTE"]]
 const PORTEE := 5.0
 const PRIX_PLANCHE := [40, 80, 140]
 const TONUS := 60.0

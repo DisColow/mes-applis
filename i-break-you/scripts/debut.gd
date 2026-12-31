@@ -101,7 +101,7 @@ func places_reprises() -> Array:
 
 
 func _terrain() -> void:
-	_cretes(false)
+	_cretes()
 	sol.route(-3.0, 3.0, PORTAIL + 6.0, -140.0, 0.05, Color(0.95, 0.82, 0.58))
 	sol.monde = self
 	add_child(sol)

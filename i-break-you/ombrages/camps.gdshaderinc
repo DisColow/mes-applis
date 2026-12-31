@@ -1,9 +1,9 @@
 // Les camps de NORMA aspirent la couleur autour d'eux. Libérés, une vague arc-en-ciel la rend, du centre vers le bord.
-uniform vec4 camps[3];  // x, z, rayon gris, rayon déjà repeint (négatif : rien).
+uniform vec4 camps[4];  // x, z, rayon gris, rayon déjà repeint (négatif : rien).
 
 float volee(vec2 p) {
 	float f = 0.0;
-	for (int k = 0; k < 3; k++) {
+	for (int k = 0; k < 4; k++) {
 		float d = distance(p, camps[k].xy);
 		f = max(f, (1.0 - smoothstep(camps[k].z - 5.0, camps[k].z + 0.01, d)) * smoothstep(camps[k].w - 1.0, camps[k].w + 1.0, d));
 	}
@@ -16,7 +16,7 @@ vec3 delavee(vec3 c) {
 
 // Le front de la vague, tant qu'elle avance.
 vec3 vague(vec3 c, vec2 p) {
-	for (int k = 0; k < 3; k++) {
+	for (int k = 0; k < 4; k++) {
 		if (camps[k].w > 0.0 && camps[k].w < camps[k].z) {
 			float e = (camps[k].w - distance(p, camps[k].xy)) / 6.0;
 			if (e > 0.0 && e < 1.0) {

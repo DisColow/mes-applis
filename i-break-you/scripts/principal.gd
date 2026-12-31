@@ -6,6 +6,7 @@ var interface: Interface
 var banc: Banc
 var _partie_laissee := {}  ## La partie qu'il a quittée au stand pour aller faire un défi, ou sous l'arche de la course-poursuite.
 var _par_l_arche := false
+var depart := "monde"  ## La région où commence la prochaine partie. Les essais de la ville partent de Normopole.
 var _echappe := false  ## Il est allé au bout de la course-poursuite.
 
 
@@ -20,6 +21,13 @@ func _ready() -> void:
 	if OS.has_feature("editeur") or "ouvre-editeur" in args:
 		add_child(Editeur.new())
 		return
+	if essai and args[0] == "relief":  # Recalcule le relief de la première région (voir relief.gd).
+		Relief.enregistre()
+		Relief.image().save_png("/tmp/relief.png")
+		get_tree().quit()
+		return
+	if essai:
+		depart = load("res://tests/essai.gd").depart(args[0])
 	_nouveau_monde()
 	_branche_interface()
 	interface.montre_menu()
@@ -106,7 +114,7 @@ func arrete_essai() -> void:
 
 
 func _nouveau_monde() -> void:
-	monde = Monde.new()
+	monde = Mondes.cree(depart)
 	add_child(monde)
 	move_child(monde, 0)
 
@@ -222,7 +230,11 @@ func _visite(niveau: int) -> void:
 	monde.commence(niveau)
 
 
+## Les costauds commencent dans la dernière région : ici, il n'y a plus rien à leur mesure.
 func _jouer(niveau: int) -> void:
+	var ou := Mondes.NORMOPOLE if niveau >= Monde.DEPART_VILLE else "monde"
+	if monde.zone != ou:
+		_change_monde(Mondes.cree(ou))
 	monde.commence(niveau)
 
 

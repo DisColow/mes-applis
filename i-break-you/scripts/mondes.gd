@@ -1,10 +1,10 @@
 class_name Mondes
 ## Toutes les cartes du jeu qu'on peut ouvrir dans l'éditeur, et celles où l'on va par un portail, avec un chargement.
-##   "monde"   la grande carte : hameau, plaine, village, ville
+##   "monde"   la première région : hameau, vallon, Grande Plaine
 ##   "chutt"   le village qui chuchote : arche au bout de la Grande Plaine, ou menu
 ##   "vallee"  la Vallée des cascades : rivière, lac et trésors, livrée toute faite (cartes/zones/vallee.json)
 ##   "defi/…"  un défi de destruction (voir Defis) : on y va par le stand ou le menu
-##   "morneville", "poursuite"  des cartes faites par le code, avec leur arche dans la grande carte. Pas dans l'éditeur : voir A_PART
+##   "normopole", "morneville", "poursuite"  des cartes faites par le code, avec leur arche dans la grande carte. Pas dans l'éditeur : voir A_PART
 ##   autre     une zone créée dans l'éditeur (voir zone_libre.gd), rangée dans Carte.zones
 ## Pour ajouter une carte faite dans le code : une ligne dans FIXES (les défis s'y ajoutent tout seuls), son monde dans cree(), et dans ce monde lire Carte.pour(id).
 
@@ -12,14 +12,16 @@ const VALLEE := "vallee"
 const CHUTT := "chutt"
 const MORNEVILLE := "morneville"
 const POURSUITE := "poursuite"
+const NORMOPOLE := "normopole"
 ## On y va par une arche, mais l'éditeur ne les ouvre pas. niveau : conseillé, dit en approchant s'il ne l'a pas.
 const A_PART := {
 	MORNEVILLE: {"nom": "Morneville", "teinte": Color(0.72, 0.75, 0.82), "niveau": 35},
+	NORMOPOLE: {"nom": "Normopole", "teinte": Color(0.78, 0.72, 0.95), "niveau": 23},
 	POURSUITE: {"nom": "Course-poursuite", "teinte": Color(0.62, 0.62, 0.95)},
 }
 
 static var FIXES := _fixes({
-	"monde": {"nom": "La grande carte", "quoi": "Hameau, plaine, village et ville", "teinte": Color(0.5, 0.88, 0.45)},
+	"monde": {"nom": "La première région", "quoi": "Hameau, vallon et Grande Plaine", "teinte": Color(0.5, 0.88, 0.45)},
 	"chutt": {"nom": "Chutt", "quoi": "Le village qui chuchote", "teinte": Color(0.6, 0.72, 0.95)},
 	VALLEE: {"nom": "Vallée des cascades", "quoi": "Rivière, lac et trésors", "teinte": Color(0.42, 0.8, 1.0)},
 })
@@ -53,6 +55,7 @@ static func cree(id: String) -> Monde:
 		"monde": return Monde.new()
 		CHUTT: return VillageChutt.new()
 		MORNEVILLE: return VilleGrise.new()
+		NORMOPOLE: return Normopole.new()
 	if id.begins_with(Defis.ZONE):
 		var t := TerrainDefi.new(id.trim_prefix(Defis.ZONE))
 		t.d_un_coup = true

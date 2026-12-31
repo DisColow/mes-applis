@@ -4,8 +4,8 @@ extends Node3D
 ## du tour, la mer, le ciel et le soleil de la mapmonde ; le réglage « Dans un carton » les fait revenir.
 ## À l'échelle : un mètre du jeu vaut un millimètre de sous-sol.
 
-const COIN := Vector2(-156, -380)  ## x et z du fond à gauche.
-const FIN := Vector2(505, 60)
+const COIN := Vector2(-155, Plaine.Z1)  ## x et z du fond à gauche.
+const FIN := Vector2(Plaine.X1, Plaine.Z0)
 const HAUT := 82.0  ## Des parois.
 const MARGE := 3.5  ## On s'arrête à cette distance de la paroi.
 const KRAFT := Color(0.93, 0.77, 0.57)
@@ -175,7 +175,7 @@ func _table() -> void:
 		var z := c.z + (float(k / 2) - 1.0) * l.y
 		_quad([Vector3(x, TABLE, z + l.y), Vector3(x + l.x, TABLE, z + l.y), Vector3(x + l.x, TABLE, z), Vector3(x, TABLE, z)], c + Vector3.UP * 900.0, [Color(1.0, 0.95, 0.9)], K.TABLE, _image(513, 1025, 1022, 510))
 	_couche += 1
-	var pot := Vector3(660, TABLE, -545)  # Un pot à crayons, qui dépasse du carton.
+	var pot := Vector3(_fin.x + 155.0, TABLE, _coin.y - 165.0)  # Un pot à crayons, qui dépasse du carton.
 	for k in 4:
 		var h: float = [330.0, 290.0, 350.0, 270.0][k]
 		var rot: Vector3 = [Vector3(0.1, 0, 0.16), Vector3(-0.12, 0, -0.2), Vector3(-0.1, 0, 0.08), Vector3(0.14, 0, -0.1)][k]
@@ -184,18 +184,18 @@ func _table() -> void:
 		_solide(_cylindre(9, 9, h), pot + axe * h * 0.5, rot, coul)
 		_solide(_cylindre(9, 2, 26), pot + axe * (h + 13.0), rot, Color(0.95, 0.82, 0.62))
 	_solide(_cylindre(62, 66, 150), pot + Vector3.UP * 75.0, Vector3.ZERO, Color(0.36, 0.62, 0.66))
-	var tasse := Vector3(-330, TABLE, 150)
+	var tasse := Vector3(_coin.x - 174.0, TABLE, _fin.y + 90.0)
 	var anse := BoxMesh.new()
 	anse.size = Vector3(16, 62, 44)
 	_solide(anse, tasse + Vector3(0, 60, -74), Vector3.ZERO, Color(0.86, 0.34, 0.3))
 	_solide(_cylindre(56, 64, 120), tasse + Vector3.UP * 60.0, Vector3.ZERO, Color(0.92, 0.4, 0.34))
 	_solide(_cylindre(56, 56, 2), tasse + Vector3.UP * 120.5, Vector3.ZERO, Color(0.36, 0.22, 0.18))
-	var rouleau := Vector3(-380, TABLE, -430)  # Le rouleau de scotch qui a servi.
+	var rouleau := Vector3(_coin.x - 224.0, TABLE, _coin.y - 50.0)  # Le rouleau de scotch qui a servi.
 	_solide(_cylindre(88, 88, 44), rouleau + Vector3.UP * 22.0, Vector3.ZERO, Color(0.86, 0.68, 0.42))
 	_solide(_cylindre(60, 60, 2), rouleau + Vector3.UP * 44.5, Vector3.ZERO, Color(0.96, 0.88, 0.72))
 	_solide(_cylindre(50, 50, 2), rouleau + Vector3.UP * 45.5, Vector3.ZERO, Color(0.42, 0.29, 0.28))
-	_solide(_cylindre(17, 17, 130), Vector3(720, TABLE + 17, -20), Vector3(PI / 2, 0.5, 0), Color(0.9, 0.42, 0.2))  # Un tournevis.
-	_solide(_cylindre(5, 5, 170), Vector3(720, TABLE + 17, -20) + Vector3(sin(0.5), 0, cos(0.5)) * -148.0, Vector3(PI / 2, 0.5, 0), Color(0.75, 0.78, 0.84))
+	_solide(_cylindre(17, 17, 130), Vector3(_fin.x + 215.0, TABLE + 17, _fin.y - 80.0), Vector3(PI / 2, 0.5, 0), Color(0.9, 0.42, 0.2))  # Un tournevis.
+	_solide(_cylindre(5, 5, 170), Vector3(_fin.x + 215.0, TABLE + 17, _fin.y - 80.0) + Vector3(sin(0.5), 0, cos(0.5)) * -148.0, Vector3(PI / 2, 0.5, 0), Color(0.75, 0.78, 0.84))
 
 
 ## Quatre parois et leurs rabats. Chaque côté : pied à gauche, pied à droite, vus de dedans, puis la pente du rabat et sa teinte.

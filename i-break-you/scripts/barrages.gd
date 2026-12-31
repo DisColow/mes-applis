@@ -11,8 +11,8 @@ enum B { PONT, TUNNEL, ESCALIER }
 ## `depart` : le jeu libre commencé à ce niveau ou plus haut donne déjà l'équipement.
 const LIEUX := [
 	{"nom": "Le pont de la plaine", "ou": "à l'est du hameau", "mur": "Mur de paperasse", "bord": Vector2(53.6, -40), "cap": -PI / 2, "demi": 5.2, "haut": 6.2, "depart": 12, "xp": 60,
-		"outil": "le tampon géant", "court": "TAMPON GÉANT", "source": "Fouille les agences de NORMA, au village", "gagne": "NORMA ne refuse rien à un tampon.", "mene": "La Grande Plaine est ouverte"},
-	{"nom": "Le tunnel de la ville", "ou": "au nord du village", "mur": "Rideau de fer", "bord": Vector2(0, -153.4), "cap": 0.0, "demi": 4.7, "haut": 6.6, "depart": 23, "xp": 150,
+		"outil": "le tampon géant", "court": "TAMPON GÉANT", "source": "Fouille les agences de NORMA, dans le vallon", "gagne": "NORMA ne refuse rien à un tampon.", "mene": "La Grande Plaine est ouverte"},
+	{"nom": "Le tunnel de la ville", "ou": "à l'entrée de Normopole", "mur": "Rideau de fer", "bord": Vector2(0, -153.4), "cap": 0.0, "demi": 4.7, "haut": 6.6, "depart": 23, "xp": 150,
 		"outil": "la griffe du Tamanorme", "court": "GRIFFE", "source": "Démonte le Tamanorme", "gagne": "Elle ouvre les rideaux de fer comme des paquets de chips.", "mene": "La ville est ouverte"},
 	{"nom": "Le grand escalier", "ou": "devant le siège de NORMA", "mur": "Verre blindé", "bord": Vector2(0, -249.2), "cap": 0.0, "demi": 7.8, "haut": 7.0, "depart": 34, "xp": 400,
 		"outil": "la voix de Philomène", "court": "VOIX DE DIVA", "source": "Sauve le village de Chutt", "gagne": "Le contre-ut de Philomène, en conserve. Loin des verres.", "mene": "Le siège de NORMA est ouvert"},
@@ -30,6 +30,7 @@ const ROC_HAUT := 9.5
 static var leves := false  ## Les essais des autres parties du jeu commencent avec tout ouvert.
 
 var monde: Monde
+var sur: Array = [B.PONT, B.TUNNEL, B.ESCALIER]  ## Ceux qui sont dans cette région. Les autres ne comptent que pour l'équipement.
 var lieux: Array[Dictionary] = []
 var _repos := 0.0
 var _dit := 0.0
@@ -39,13 +40,18 @@ var _rng := RandomNumberGenerator.new()
 
 # --- Où l'on peut aller -----------------------------------------------------------
 
-## Rien d'autre ne pousse ici : le ravin, le massif et l'escalier ont besoin de la place.
+## Pareil dans Normopole : le massif et l'escalier ont besoin de la place.
+static func reserve_ville(x: float, z: float) -> bool:
+	return (z < -150.5 and z > -161.5) or (z < -246.5 and z > -261.5 and absf(x) < 13.0)
+
+
+## Rien d'autre ne pousse ici : le ravin a besoin de la place.
 static func reserve(x: float, z: float) -> bool:
-	return (z < -150.5 and z > -161.5) or (z < -246.5 and z > -261.5 and absf(x) < 13.0) or (x > 48.0 and x < 65.0 and absf(z - Plaine.PASSAGE) < 28.0)
+	return (x > 48.0 and x < 65.0 and absf(z - Plaine.PASSAGE) < 28.0)
 
 
 func _ferme(k: int) -> bool:
-	return not lieux.is_empty() and not lieux[k].ouvert
+	return k in sur and not lieux.is_empty() and not lieux[k].ouvert
 
 
 ## Jusqu'où va la carte, vers le nord.
@@ -72,7 +78,7 @@ func abrite(p: Vector3) -> bool:
 
 ## Pour les flèches : le barrage qui coupe la route vers ce point, ou -1.
 func devant(p: Vector3) -> int:
-	if p.x > Monde.BORD_X:
+	if B.PONT in sur and p.x > Monde.BORD_X:
 		return B.PONT if _ferme(B.PONT) else -1
 	for k: int in [B.TUNNEL, B.ESCALIER]:
 		if _ferme(k) and p.z < LIEUX[k].bord.y:
@@ -91,7 +97,16 @@ func peut(k: int) -> bool:
 
 
 func ouverts() -> int:
-	return lieux.filter(func(l: Dictionary) -> bool: return l.ouvert).size()
+	return sur.filter(func(k: int) -> bool: return lieux[k].ouvert).size()
+
+
+## Il vient d'une autre région : ce qu'il porte à la ceinture le suit.
+func herite(d: Array) -> void:
+	for k in mini(d.size(), lieux.size()):
+		if d[k][0] and not lieux[k].outil:
+			lieux[k].outil = true
+			_ecrit(k)
+	_a_la_ceinture()
 
 
 ## L'équipement qui ouvre ce barrage. Il apparaît là où il l'a gagné, tourne au-dessus de sa tête, puis va à sa ceinture.
@@ -190,7 +205,7 @@ static func outil(k: int, uni := Color.TRANSPARENT) -> MeshInstance3D:
 func frappe(centre: Vector3, rayon: float) -> int:
 	for k in lieux.size():
 		var l := lieux[k]
-		if l.ouvert or l.part:
+		if l.ouvert or l.part or not k in sur:
 			continue
 		var c: Vector3 = l.noeud.to_local(centre)
 		var d: float = LIEUX[k].demi
@@ -322,6 +337,8 @@ func _enleve(k: int, anime := false) -> void:
 	if l.ouvert:
 		return
 	l.ouvert = true
+	if not k in sur:
+		return
 	l.corps.queue_free()
 	l.mur.queue_free()
 	if is_instance_valid(l.tampon):
@@ -354,7 +371,7 @@ func _physics_process(dt: float) -> void:
 		gagne(B.ESCALIER)
 	for k in lieux.size():
 		var l := lieux[k]
-		if l.ouvert or l.annonce or monde.temps < 4.0 or monde.heros.position.distance_to(l.noeud.position) > PRES:
+		if l.ouvert or l.annonce or not k in sur or monde.temps < 4.0 or monde.heros.position.distance_to(l.noeud.position) > PRES:
 			continue
 		l.annonce = true
 		monde.message.emit("%s : tape dessus, %s s'en charge !" % [LIEUX[k].mur, LIEUX[k].outil] if peut(k) else manque(k))
@@ -400,18 +417,23 @@ func _ready() -> void:
 	for k in LIEUX.size():
 		var b: Vector2 = LIEUX[k].bord
 		var n := Node3D.new()
-		n.transform = Transform3D(Basis(Vector3.UP, LIEUX[k].cap), Vector3(b.x, monde.hauteur(b.x, b.y), b.y))
 		add_child(n)
 		var l := {"noeud": n, "ouvert": false, "part": false, "outil": false, "annonce": false, "anime": null, "tampon": null, "breloque": null}
 		lieux.append(l)
+		if not k in sur:
+			continue
+		n.transform = Transform3D(Basis(Vector3.UP, LIEUX[k].cap), Vector3(b.x, monde.hauteur(b.x, b.y), b.y))
 		_pose_mur(l, k)
 		_pose_panneau(l, k)
-	lieux[B.PONT].cloture = _cloture(LIEUX[B.PONT].bord.x, 13.0, -150.0, true)
-	lieux[B.TUNNEL].cloture = _cloture(57.4, -161.0, -248.0)
-	lieux[B.ESCALIER].cloture = _cloture(57.4, -250.0, -310.0)
-	_ravin()
-	_massif()
-	_escalier()
+		l.cloture = _cloture(LIEUX[B.PONT].bord.x, 13.0, -311.0, true) if k == B.PONT else Node3D.new()
+		if k != B.PONT:
+			add_child(l.cloture)
+	if B.PONT in sur:
+		_ravin()
+	if B.TUNNEL in sur:
+		_massif()
+	if B.ESCALIER in sur:
+		_escalier()
 
 
 static func _lumiere(c: Color) -> StandardMaterial3D:
@@ -530,7 +552,7 @@ func _pose_panneau(l: Dictionary, k: int) -> void:
 
 func _ecrit(k: int) -> void:
 	var l := lieux[k]
-	if l.ouvert:
+	if l.ouvert or not k in sur:
 		return
 	if l.has("image"):
 		l.image.queue_free()

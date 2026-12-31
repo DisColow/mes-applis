@@ -71,6 +71,11 @@ func vide() -> bool:
 	return _grilles.is_empty()
 
 
+## Rien de mouillé sur ce sol-là ("sol" ou "plaine").
+func sec(quoi: String) -> bool:
+	return not _grilles.has(quoi)
+
+
 # --- Le tracé ----------------------------------------------------------------------
 
 ## Le tracé d'une rivière, un point tous les 2,50 m.

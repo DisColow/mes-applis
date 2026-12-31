@@ -1,7 +1,7 @@
 class_name Monde
 extends Node3D
-## Le monde du prototype : un hameau, un village, une ville et le siège de NORMA, en ligne
-## droite vers le nord. Plus on avance, plus c'est dur à casser, et plus on est fort.
+## La première région, en monde ouvert : le hameau et son vallon à l'ouest, puis la Grande Plaine (plaine.gd), ses quatre
+## contrées, ses villages, ses camps et ses repères géants. La ville et le siège de NORMA sont dans la dernière région : normopole.gd.
 
 signal niveau_monte(niveau: int, nouvelle_arme: bool)
 signal objectif_change(texte: String)
@@ -23,8 +23,9 @@ const DEBUT_Z := 14.0
 const FOND_Z := -312.0
 const VERS_VALLEE := Vector2(-43, 5)  ## Le portail du hameau vers la Vallée des cascades.
 const CAP_VALLEE := PI / 2
-const VERS_CHUTT := Vector2(484, -76)  ## Tout au bout de la Grande Plaine : on y va en planche.
-const VERS_MORNEVILLE := Vector2(40, -286)  ## Dans la ville de NORMA, à droite du siège.
+const VERS_CHUTT := Vector2(872, -118)  ## Tout au bout de la grande forêt : on y va en planche.
+const VERS_NORMOPOLE := Vector2(872, -700)  ## Derrière le réveil, tout au fond : la porte de la dernière région.
+const GRANDE_ANTENNE := Vector2(800, -655)  ## Elle empêche le réveil géant de sonner.
 const VERS_POURSUITE := Vector2(137, -61)  ## À l'entrée de la plaine, près de la première porte du tour.
 const VILLE_Z := -155.0  ## Au-delà, le sol est pavé.
 const SOLEIL := Vector3(-0.5, 0.72, 0.45)  ## D'où vient la lumière.
@@ -82,6 +83,7 @@ var montagne := Montagne.new()
 var sol := Sol.new()
 var finesse := Finesse.new()
 var plaine := Plaine.new()
+var contrees := Contrees.new()  ## Les contrées de la plaine : villages, repères géants, lieux à découvrir.
 var village: Village  ## Seulement sur la grande carte.
 var boite := Rect2(Carton.COIN, Carton.FIN - Carton.COIN)  ## Les parois de ce carton-là.
 var carton := false  ## Cette mapmonde-ci est dans un carton (voir carton.gd). Jamais Morneville, Chutt ni le début de l'histoire.
@@ -97,6 +99,7 @@ var billes: Array[Billes] = []
 var objets_partis: Array[Objet] = []
 const NIVEAU_MACHINE := 12  ## Avec la masse de chantier.
 const NIVEAU_SIEGE := 25
+const DEPART_VILLE := 23  ## En jeu libre, à partir de ce niveau, on part de Normopole.
 var niveau := 1
 var xp := 0
 var blocs_casses := 0
@@ -177,7 +180,7 @@ func _montagnes() -> void:
 
 
 func _ambiance() -> void:
-	Formes.materiau_sol().set_shader_parameter("camps", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
+	Formes.materiau_sol().set_shader_parameter("camps", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
 	Formes.materiau_sol().set_shader_parameter("fadeur", 0.0)  # Partagé : la ville grise a pu le changer.
 	var env := ambiance
 	var ciel := Sky.new()
@@ -216,8 +219,8 @@ func regle_ombres(actives: bool = Jeu.reglages.ombres) -> void:
 	_soleil.shadow_enabled = actives
 
 
-## Les montagnes tout autour, qu'on ne fait que regarder. `ouvertes` : il manque le côté de la plaine et le vallon du mont Bobo.
-func _cretes(ouvertes := true) -> void:
+## Les montagnes tout autour d'une petite carte, qu'on ne fait que regarder.
+func _cretes() -> void:
 	var bruit := FastNoiseLite.new()
 	bruit.seed = 4
 	bruit.frequency = 0.012
@@ -226,11 +229,7 @@ func _cretes(ouvertes := true) -> void:
 		var dehors := maxf(absf(x) - BORD_X - 8.0, maxf(z - DEBUT_Z - 14.0, FOND_Z - 10.0 - z))
 		if dehors <= 0.0:
 			return 0.0
-		# Le vallon du mont Bobo, plat, avec ses propres rochers.
-		var vallon := Vector2(maxf(Montagne.X0 - x, x - Montagne.X1), maxf(z - Montagne.Z0, Montagne.Z1 - z)).max(Vector2.ZERO).length()
-		if carton:  # À peine vallonné : les découpes de carton font le décor.
-			return maxf(0.0, 1.6 + 3.0 * bruit.get_noise_2d(x * 1.5, z * 1.5)) * smoothstep(0.0, 30.0, dehors) * smoothstep(0.0, 20.0, vallon) * Passages.creux(x, z)
-		return (smoothstep(0.0, 20.0, vallon) * Passages.creux(x, z) if ouvertes else 1.0) * (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
+		return (0.5 + 0.5 * bruit.get_noise_2d(x * 1.5, z * 1.5) + 0.3 * sin(x * 0.3 + z * 0.21)) * minf(dehors * 0.75, 46.0)
 	const NI := 25
 	const NJ := 41
 	var hs := PackedFloat32Array()
@@ -244,17 +243,11 @@ func _cretes(ouvertes := true) -> void:
 		for j in NJ - 1:
 			if i >= 7 and i < 17 and j >= 6 and j < 32:
 				continue  # La zone de jeu, gérée par Sol.
-			if carton and (j < 3 or j >= 37):
-				continue  # Derrière la paroi.
-			if ouvertes and i >= 17 and j >= 3:
-				continue  # La Grande Plaine, avec ses propres collines.
 			var p: Array[Vector3] = []
 			var n4: Array[Vector3] = []
 			var c4: Array[Color] = []
 			for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 				var q := Vector3(-156.0 + (i + d.x) * pas, hs[(j + d.y) * NI + i + d.x], 100.0 - (j + d.y) * pas)
-				if carton:
-					q.z = clampf(q.z, Carton.COIN.y, Carton.FIN.y)
 				p.append(q)
 				n4.append(normale.call(i + d.x, j + d.y))
 				c4.append(teinte_relief(sol._herbe(q.x, q.z), q.y))
@@ -266,6 +259,53 @@ func _cretes(ouvertes := true) -> void:
 	add_child(n)
 
 
+static var _maille_decor: Array[ArrayMesh] = []
+
+
+## La couleur du relief qu'on ne fait que regarder, à l'ouest et au nord du vallon.
+static func teinte_decor(x: float, y: float, z: float, pente: float) -> Color:
+	var c := Color(0.48, 0.78, 0.38).lerp(Color(0.93, 0.76, 0.36), smoothstep(-205.0, -290.0, z))
+	c = c.lerp(Color(0.92, 0.6, 0.32), smoothstep(10.0, 30.0, y) * (0.5 + 0.5 * sin(x * 0.05 + z * 0.03)))
+	c = c.lerp(Color(0.66, 0.56, 0.8, 0.0), smoothstep(0.86, 0.72, pente))
+	return c.lerp(Color(1, 1, 1, 0.0), smoothstep(42.0, 50.0, y))
+
+
+## Les montagnes tout autour du hameau et du vallon : la suite du relief de la plaine (voir relief.gd). On ne fait que les regarder.
+func _decor() -> void:
+	if _maille_decor.is_empty():
+		for bout in 3:  # Trois morceaux, pour ne dessiner que ce qu'on regarde.
+			var g := Formes.new()
+			for j in range([0, 38, 84][bout], [38, 84, Relief.NZ - 1][bout]):
+				for i in Relief.DEBUT:
+					var zs := Plaine.Z0 - j * Relief.PAS
+					if i >= 18 and zs - Relief.PAS < Sol.Z0 and zs > FOND_Z - 4.0 and (zs <= Sol.Z0 and zs - Relief.PAS >= FOND_Z - 4.0):
+						continue  # Le hameau et son vallon, gérés par Sol.
+					var p: Array[Vector3] = []
+					var n4: Array[Vector3] = []
+					var c4: Array[Color] = []
+					for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+						var a := i + d.x
+						var b := j + d.y
+						var q := Vector3(Relief.X0 + a * Relief.PAS, Relief.a(a, b), Plaine.Z0 - b * Relief.PAS)
+						if i >= 18 and zs > Sol.Z0:
+							q.z = maxf(q.z, Sol.Z0)
+						elif i >= 18 and zs > FOND_Z - 4.0:
+							q.z = minf(q.z, FOND_Z - 4.0)
+						var n := Vector3(Relief.a(a - 1, b) - Relief.a(a + 1, b), Relief.PAS * 2.0, Relief.a(a, b + 1) - Relief.a(a, b - 1)).normalized()
+						p.append(q)
+						n4.append(n)
+						c4.append(teinte_decor(q.x, q.y, q.z, n.y))
+					for t: Array in [[0, 3, 2], [0, 2, 1]]:
+						g.lisse3([p[t[0]], p[t[1]], p[t[2]]], [n4[t[0]], n4[t[1]], n4[t[2]]], [c4[t[0]], c4[t[1]], c4[t[2]]])
+			_maille_decor.append(g.maillage(false))
+			_maille_decor[-1].surface_set_material(0, Formes.materiau_sol())
+	for m in _maille_decor:
+		var n := MeshInstance3D.new()
+		n.mesh = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+
+
 func _terrain() -> void:
 	carton = Carton.actif()
 	plan = Carte.courante()
@@ -273,21 +313,13 @@ func _terrain() -> void:
 	sol.prend(plan)
 	plaine.eau = eau
 	plaine.prend(plan)
-	_cretes()
+	_decor()
 	sol.village = true
 	Village.trace(sol)
-	sol.route(-4.0, 4.0, -66.0, -270.0, 0.04, Color(0.5, 0.52, 0.62))
+	Vallon.trace(sol)
 	sol.route(-65.0, -3.5, Montagne.PASSAGE + 2.4, Montagne.PASSAGE - 2.4, 0.045, Color(0.95, 0.79, 0.52))
-	for z: float in [-104.0, -178.0, -201.0, -224.0]:
-		sol.route(-54.0, 54.0, z + 3.0, z - 3.0, 0.05, Color(0.53, 0.55, 0.65))
-	for k in range(1, Passages.LIEUX.size()):  # La rue continue jusqu'aux passages fermés.
-		var p: Vector2 = Passages.LIEUX[k].bord
-		sol.route(-64.0, -53.0, p.y + 3.0, p.y - 3.0, 0.05, Color(0.53, 0.55, 0.65))
 	sol.route(3.5, 45.0, Plaine.PASSAGE + 3.0, Plaine.PASSAGE - 3.0, 0.05, Village.SABLE)
 	sol.route(45.0, 65.0, Plaine.PASSAGE + 3.6, Plaine.PASSAGE - 3.6, 0.05, Plaine.GOUDRON)
-	sol.route(-24.0, 24.0, -262.0, -308.0, 0.05, Color(0.72, 0.7, 0.84))
-	for k in 34:
-		sol.route(-0.2, 0.2, -68.0 - k * 6.0, -71.0 - k * 6.0, 0.07, Color(1, 0.95, 0.7))
 	sol.monde = self
 	add_child(sol)
 	plaine.monde = self
@@ -297,6 +329,10 @@ func _terrain() -> void:
 		_mer(Color(0.3, 0.7, 0.95))
 	else:
 		_met_en_carton()
+	if not Carte.edition:  # L'éditeur voit déjà tout, d'en haut.
+		var p := Panorama.new()
+		p.monde = self
+		add_child(p)
 
 
 ## Le carton, sa table et son sous-sol.
@@ -326,6 +362,10 @@ func _mer(coul: Color) -> void:
 	mer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mer.position = Vector3(180, -13, -150)
 	add_child(mer)
+
+
+## La carte s'arrête là, au nord, du côté du vallon ; au-delà, les montagnes viennent jusqu'à la plaine.
+const PIED := 68.0
 
 
 func hauteur(x: float, z: float) -> float:
@@ -440,10 +480,12 @@ func borne(avant: Vector3, p: Vector3) -> Vector3:
 	p.x = clampf(p.x, -BORD_X, Plaine.X1 - _marge() if barrages.plaine_ouverte() else barrages.est())
 	var fond := barrages.nord()
 	if p.x > BORD_X:
+		if p.z < fond or p.z > DEBUT_Z:
+			p.x = maxf(p.x, PIED)
 		p.z = clampf(p.z, Plaine.Z1 + _marge(), Plaine.Z0 - _marge())
 	elif p.z != clampf(p.z, fond, DEBUT_Z):
 		if avant.x > BORD_X:  # Il revient de la plaine par la crête : la crête s'arrête là.
-			p.x = BORD_X + 0.01
+			p.x = PIED
 		else:
 			p.z = clampf(p.z, fond, DEBUT_Z)
 	return p
@@ -465,7 +507,7 @@ func _nuages_ciel() -> void:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.position = Vector3(_rng.randf_range(-150, 150), _rng.randf_range(62, 88), 40.0 - k * 26.0)
 		if k >= 16:
-			n.position = Vector3(110.0 + (k - 16) * 38.0, n.position.y, _rng.randf_range(-360, 40))
+			n.position = Vector3(110.0 + (k - 16) * 82.0, n.position.y + 16.0, _rng.randf_range(-720, 90))
 		add_child(n)
 		nuages.append(n)
 
@@ -614,6 +656,8 @@ func pose_portail(a: Dictionary) -> Portail:
 	p.monde = self
 	if a.vers == Mondes.POURSUITE:
 		p.verrou = verrou_poursuite
+	elif a.vers == Mondes.NORMOPOLE:
+		p.verrou = verrou_normopole
 	p.transform = Transform3D(Basis(Vector3.UP, a.rot), Vector3(a.x, hauteur(a.x, a.z), a.z))
 	add_child(p)
 	portails.append(p)
@@ -706,9 +750,14 @@ func _bati_metier(quoi: String, place: Vector3, quart: int) -> Batiment:
 	return tout[0]
 
 
+## Quels bâtiments à métier sont ici.
+func places_metiers() -> Array:
+	return Metiers.PLACES
+
+
 ## Ceux du monde d'origine, sauf si l'éditeur les a déplacés ou retirés. Dans l'éditeur, c'est lui qui les construit.
 func _pose_metiers() -> void:
-	for p: Array in Metiers.PLACES:
+	for p: Array in places_metiers():
 		_fixe = false
 		var cle := _cle("metier-" + p[0], p[1], p[2])
 		_fixe = true
@@ -739,6 +788,21 @@ func _recouche() -> void:
 	_couches.clear()
 
 
+## Ici, même les réverbères sont à NORMA.
+func chez_norma(x: float, z: float) -> bool:
+	return Camps.dedans(Vector2(x, z), 0.0)
+
+
+## Rien ne pousse ni ne se pose là : un grand barrage a besoin de la place.
+func reserve_ici(x: float, z: float) -> bool:
+	return Barrages.reserve(x, z)
+
+
+## Une région entière, avec ses barrages, ses quêtes et ses renforts. Une petite carte à part, non.
+func complete() -> bool:
+	return passages.is_inside_tree()
+
+
 ## repere : une clé pour l'éditeur, quand sa place dépend d'autre chose.
 func _objet(quoi: String, x: float, z: float, rot := 0.0, repere := "", nuance := Color.TRANSPARENT) -> Objet:
 	var cle := _cle(repere if repere else quoi, x if repere == "" else 0.0, z if repere == "" else 0.0)
@@ -757,7 +821,7 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0, repere := "", nuance :
 		return o
 	couche(o, x, z, rot)
 	_couches.append([o, x, z, rot, o.transform])
-	if quoi in Casse.DU_VILLAGE and z > VILLE_Z:
+	if quoi in Casse.DU_VILLAGE and not chez_norma(x, z):
 		o.camp = Casse.Camp.VILLAGE
 	add_child(o)
 	objets.append(o)
@@ -767,11 +831,49 @@ func _objet(quoi: String, x: float, z: float, rot := 0.0, repere := "", nuance :
 
 
 func _construit() -> void:
-	var murs := [Color(1.0, 0.87, 0.55), Color(1.0, 0.68, 0.45), Color(0.7, 0.9, 0.84)]
-	var toits := [Color(0.93, 0.27, 0.25), Color(0.7, 0.36, 0.6), Color(0.2, 0.55, 0.78)]
 	_pose_magasins()  # D'abord : les bâtiments voisins refont ensuite leur replat par-dessus.
 	_fixe = false
-	# Hameau en bois.
+	_batit()
+	_pose_caisses_rouges()
+	_peuple_plaine()
+	_fixe = true
+	_pose_chantier()
+	_pose_metiers()
+	_pose_ajouts(["batiment", "metier"])
+	_fixe = true
+	_apres_batiments()
+	_recouche()
+	_pose_camps()
+	sol.construit()
+	add_child(eau)
+	eau.construit()
+	for h in herbes:
+		h.monde = self
+		add_child(h)
+	_pose_machine()
+	for k: int in rangs_chats():
+		_chat(_debout(k))
+		voisinage.pardonne(_debout(k))
+	voisinage.monde = self
+	add_child(voisinage)
+	_installe_lieux()
+	_installe_habitants()
+	_fixe = false
+	for p: Array in gardes_du_debut():
+		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
+	_pose_portails()
+	_pose_ajouts(["objet", "ennemi", "portail", "decoupe"])
+	_fixe = true
+	_pose_guichet()
+	for n in _jetes:
+		n.free()
+	_jetes.clear()
+
+
+## Le hameau en objets de la cave, les agences de NORMA dans le vallon, et le bois derrière.
+func _batit() -> void:
+	var murs := [Color(1.0, 0.87, 0.55), Color(1.0, 0.68, 0.45), Color(0.7, 0.9, 0.84)]
+	var toits := [Color(0.93, 0.27, 0.25), Color(0.7, 0.36, 0.6), Color(0.2, 0.55, 0.78)]
 	for k in 6:
 		var m: Array = Village.MAISONS[k]
 		_batiment(m[1], m[2], 5, 5, 2, Batiment.Mat.BOIS, murs[k % 3], toits[k % 3], true, 0, "", m[0])
@@ -781,83 +883,40 @@ func _construit() -> void:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		if k < 6 or k > 7:  # Pas en travers du ravin.
 			_objet("cloture", s * 6.4, -6.0 - (k / 2) * 9.0, PI / 2)
-	# Village en brique.
-	var briques := [Color(0.95, 0.47, 0.38), Color(1.0, 0.68, 0.4), Color(1.0, 0.86, 0.6)]
-	for k in 8:
-		var s := -1.0 if k % 2 == 0 else 1.0
-		var loin := (k / 2) % 2 == 1
-		_batiment(s * (32.0 if loin else 14.0), -80.0 - (k / 4) * 38.0 - (6.0 if loin else 0.0), 5, 6, 3 + k % 2, Batiment.Mat.BRIQUE, briques[k % 3], toits[(k + 1) % 3], true)
 	for b in batiments:
 		b.camp = Casse.Camp.VILLAGE  # Tout ce qui suit est à NORMA.
-	_batiment(0, -136, 3, 3, 9, Batiment.Mat.BRIQUE, Color(0.85, 0.5, 0.42), Color.WHITE, false, 4, "l'antenne du village")
-	# Ville en béton.
-	for k in 12:
-		var s := -1.0 if k % 2 == 0 else 1.0
-		var loin := (k / 2) % 2 == 1
-		_batiment(s * (37.0 if loin else 16.0), -167.0 - (k / 4) * 23.0, 5 + k % 2, 5, 6 + (k * 5) % 7, Batiment.Mat.BETON, GRIS[k % 4], Color(0.9, 0.3, 0.3), false)
-	_batiment(0, -234.5, 5, 5, 12, Batiment.Mat.BETON, Color(0.86, 0.66, 0.8), Color.WHITE, false, 4, "l'antenne de la ville")
-	# Siège de NORMA en acier.
-	_batiment(0, -286, 7, 7, 16, Batiment.Mat.ACIER, Color(0.5, 0.54, 0.82), Color(0.88, 0.2, 0.2), false, 6, "le siège de NORMA")
-	for k in 4:
-		_batiment(-30.0 + 60.0 * (k % 2), -272.0 - 24.0 * (k / 2), 4, 4, 5, Batiment.Mat.ACIER, Color(0.58, 0.62, 0.86), Color(0.88, 0.2, 0.2), false)
+	_batiment(0, -140, 3, 3, 9, Batiment.Mat.BRIQUE, Color(0.85, 0.5, 0.42), Color.WHITE, false, 4, "l'antenne du vallon")
+	_batiment(GRANDE_ANTENNE.x, GRANDE_ANTENNE.y, 5, 5, 11, Batiment.Mat.BRIQUE, Color(0.58, 0.6, 0.8), Color.WHITE, false, 6, "la grande antenne")
 	_pose_baraques()
-	for k in 46:
+	for k in 24:
 		var s := -1.0 if k % 2 == 0 else 1.0
 		var z := 8.0 - k * 3.3
 		var x := s * _rng.randf_range(42 if z < -66 else 22, 55)
 		var rot := _rng.randf() * TAU
 		if absf(z - Plaine.PASSAGE) > 7.0 and not Passages.devant(x, z) and not Barrages.reserve(x, z) and not Village.pris(x, z):  # Rien sur la route de la plaine, ni sur le chemin du mont Bobo.
-			if z > Village.NORD:  # Des vergers en fleurs, autour du hameau.
-				_objet("arbre", x, z, rot, "", Village.FLEURS[k % 3])
-			else:
-				_objet("sapin" if k % 3 else "arbre", x, z, rot)
+			_objet("arbre", x, z, rot, "", Village.FLEURS[k % 3])  # Des vergers en fleurs, autour du hameau.
 	for k in Village.VERGER.size():
 		_objet("arbre", Village.VERGER[k][0], Village.VERGER[k][1], k * 2.4, "", Village.FLEURS[k % 3])
-	for k in 16:
-		var s := -1.0 if k % 2 == 0 else 1.0
-		if not Barrages.reserve(s * 5.2, -72.0 - k * 12.0):
-			_objet("lampadaire", s * 5.2, -72.0 - k * 12.0, PI / 2 * s)
-	for k in 16:
-		var s := -1.0 if k % 2 == 0 else 1.0
-		var x := s * _rng.randf_range(2.2, 7.5)
-		var rot := _rng.randf_range(-0.3, 0.3)
-		if not Barrages.reserve(x, -84.0 - k * 11.5):
-			_objet(["citadine", "tacot", "citadine"][k % 3] if k < 6 else ["fourgon", "citadine", "citadine"][k % 3], x, -84.0 - k * 11.5, rot)
-	# De quoi se cacher, en travers de la rue : chaque combat a au moins deux abris à portée.
-	for k in 19:
-		var s := -1.0 if k % 2 == 0 else 1.0
-		var x := s * _rng.randf_range(2.5, 7.0)
-		var z := -99.0 - k * 9.6
-		if absf(z + 136.0) > 6.0 and absf(z + 234.5) > 7.0 and z > -276.0:  # Pas dans l'antenne du village.
-			var rot := _rng.randf_range(-0.3, 0.3)
-			if not Barrages.reserve(x, z):
-				_objet(["barriere", "sacs", "benne"][k % 3], x, z, rot)
+	Vallon.meuble(self)
 	_objet("interdit", 5.0, -1.0, -0.3).ecris("NORMA\nIci, on ne casse rien. Merci.")
-	_objet("agglo", -6.2, -68.0, 0.3).ecris("0 dégât depuis 412 jours", "VILLAGE")
-	_objet("agglo", 8.4, -148.0, -0.3).ecris("Masses interdites", "VILLE")
-	_objet("danger", -11.5, -245.0, 0.3).ecris("SIÈGE DE NORMA\nBâtiment incassable*")
 	_objet("agglo", 8.2, 1.6, -0.5).ecris("Bientôt partout", "NORMA")
 	_objet("direction", -15.0, 8.5, 0.7).ecris("Vallée des cascades\nBaignade autorisée")
 	_objet("agglo", -8.4, -95.0, 0.4).ecris("Ici, on range les gens", "NORMA")
-	_pose_explosifs()
-	_peuple_plaine()
-	_fixe = true
-	_pose_chantier()
-	_pose_metiers()
-	_pose_ajouts(["batiment", "metier"])
-	_fixe = true
+
+
+## Ce qui s'appuie sur des bâtiments déjà debout.
+func _apres_batiments() -> void:
 	village = Village.new()
 	village.monde = self
 	village.ponts()
-	_recouche()
+
+
+func _pose_camps() -> void:
 	camps.monde = self
 	add_child(camps)
-	sol.construit()
-	add_child(eau)
-	eau.construit()
-	for h in herbes:
-		h.monde = self
-		add_child(h)
+
+
+func _pose_machine() -> void:
 	montagne.meuble()
 	add_child(village)
 	machine = Machine.new()
@@ -866,37 +925,42 @@ func _construit() -> void:
 	machine.reveillee.connect(func() -> void: machine_reveillee.emit())
 	machine.vaincue_par_heros.connect(_sur_machine_vaincue)
 	add_child(machine)
-	for k in [1, 4, 9, 12, 19, 24]:
-		_chat(_debout(k))
-		voisinage.pardonne(_debout(k))
-	voisinage.monde = self
-	add_child(voisinage)
+
+
+## Les bâtiments qui ont un chaton sur le toit, par leur rang.
+func rangs_chats() -> Array:
+	return [1, 4] + Contrees.rangs_chats(self)
+
+
+func _installe_lieux() -> void:
 	livraisons.monde = self
 	add_child(livraisons)
 	passages.monde = self
 	add_child(passages)
 	barrages.monde = self
+	barrages.sur = [Barrages.B.PONT]
 	add_child(barrages)
-	_installe_habitants()
-	_fixe = false
-	for p: Array in [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -118, 0], [-9, -130, 3],
-			[8, -165, 0], [-7, -178, 0], [9, -186, 1], [-8, -200, 3], [7, -212, 1], [0, -224, 2],
-			[-9, -262, 3], [9, -264, 1], [-14, -268, 2], [14, -268, 2], [0, -262, 1]]:
-		_ennemi_prevu(Vector3(p[0], 0.1, p[1]), p[2])
+	contrees.monde = self
+	add_child(contrees)
+
+
+func gardes_du_debut() -> Array:
+	return [[-6, -58, 0], [7, -88, 0], [-7, -100, 0], [6, -122, 0], [-6, -133, 3], [-22, -186, 0], [18, -214, 1], [-20, -262, 0]]
+
+
+func _pose_portails() -> void:
 	_portail_prevu(Mondes.VALLEE, VERS_VALLEE.x, VERS_VALLEE.y, CAP_VALLEE)
 	_portail_prevu(Mondes.CHUTT, VERS_CHUTT.x, VERS_CHUTT.y, -PI / 2)
-	_portail_prevu(Mondes.MORNEVILLE, VERS_MORNEVILLE.x, VERS_MORNEVILLE.y, -PI / 2)
+	_portail_prevu(Mondes.NORMOPOLE, VERS_NORMOPOLE.x, VERS_NORMOPOLE.y, -PI / 2)
 	_portail_prevu(Mondes.POURSUITE, VERS_POURSUITE.x, VERS_POURSUITE.y, -PI / 2)
-	_pose_ajouts(["objet", "ennemi", "portail", "decoupe"])
-	_fixe = true
+
+
+func _pose_guichet() -> void:
 	guichet = Guichet.new()
 	guichet.monde = self
 	guichet.position = sol_pose(Vector2(Guichet.PLACE.x, Guichet.PLACE.z))
 	guichet.rotation.y = Guichet.CAP
 	add_child(guichet)
-	for n in _jetes:
-		n.free()
-	_jetes.clear()
 
 
 ## Un ennemi du monde d'origine, sauf si l'éditeur l'a déplacé ou retiré.
@@ -938,7 +1002,7 @@ func _structure(s: Structure, pos: Vector3, cap := 0.0) -> Structure:
 	return s
 
 
-## NORMA s'installe chez les gens : quatre baraques grises au hameau et deux agences au village.
+## NORMA s'installe chez les gens : quatre baraques grises au hameau et deux agences dans le vallon.
 ## C'est là-dessus qu'on tape au début, plutôt que sur les maisons des habitants.
 func _pose_baraques() -> void:
 	var tirage := _rng.state  # Le reste du décor garde sa place.
@@ -950,30 +1014,22 @@ func _pose_baraques() -> void:
 	_rng.state = tirage
 
 
-## Entre le village et la ville : un immeuble avec son échafaudage, une grue, et des bombes tout en haut.
+## Le chantier est en ville (voir Normopole).
 func _pose_chantier() -> void:
-	var y := sol.aplanit(Vector2(-31, -142), Vector2(14, 12))  # Tout le chantier est sur un même replat.
-	var b := _batiment(-24, -143, 5, 5, 5, Batiment.Mat.BETON, Color(0.95, 0.72, 0.5), Color(0.9, 0.3, 0.3), false)
-	var e := _structure(Structure.echafaudage(5), Vector3(-18.9, y, -143))
-	e.appui = b
-	var g := _structure(Structure.grue(), Vector3(-37, y, -143))
-	var vers := Vector3(-16, y, -167) - g.position  # La flèche vise la ville : en tombant, elle fait mal.
-	g.rotation.y = atan2(-vers.x, -vers.z)
-	g.pose_monte_charge()
-	bombes.pose(g.bout())
-	bombes.pose(b.position + Vector3.UP * 5 * Batiment.T)
-	for k in [17, 20, 22, 25]:  # Des toits de la ville, à atteindre en grimpant ou en planant.
-		bombes.pose(_debout(k).position + Vector3.UP * (_debout(k).taille.y - 1) * Batiment.T)
-	_objet("direction", -8.5, -132.0, 0.2).ecris("BOMBES\nTout en haut", "Chantier")
+	pass
 
 
-## Deux étals : au hameau et à l'entrée de la ville.
+## Où sont les étals d'ici.
+func places_magasins() -> Array:
+	return Magasin.PLACES
+
+
 func _pose_magasins() -> void:
-	for p: Array in Magasin.PLACES:
+	for p: Array in places_magasins():
 		var x := Magasin.new()
 		x.monde = self
 		x.enseigne = p[2]
-		x.position = p[0] + Vector3.UP * sol.aplanit(Vector2(p[0].x, p[0].z), Vector2(3.5, 3.5))
+		x.position = p[0] + Vector3.UP * (sol.aplanit(Vector2(p[0].x, p[0].z), Vector2(3.5, 3.5)) if p[0].x < Plaine.X0 else plaine.hauteur(p[0].x, p[0].z))
 		x.rotation.y = p[1]
 		add_child(x)
 		magasins.append(x)
@@ -986,20 +1042,22 @@ func magasin_proche() -> Magasin:
 	return null
 
 
-## Des caisses explosives au pied des murs. Un bâtiment tombe du côté de sa caisse : elles sont donc placées
-## face au voisin, à la caisse suivante ou à la rue.
-func _pose_explosifs() -> void:
-	const AVANT := Vector3(0, 0, -1)
-	const ARRIERE := Vector3(0, 0, 1)
-	var rue := func(b: Batiment) -> Vector3: return Vector3(-signf(b.position.x), 0, 0)
-	for p: Array in [[3, "rue"], [6, AVANT], [7, "rue"], [10, ARRIERE], [11, AVANT], [15, AVANT], [16, "dehors"],
-			[19, "dehors"], [20, AVANT], [23, "rue"], [24, "dehors"], [29, "rue"], [30, "rue"], [31, AVANT], [32, "rue"]]:
-		var b := batiments[p[0]]
-		var d: Vector3 = p[1] if p[1] is Vector3 else (rue.call(b) if p[1] == "rue" else -rue.call(b))
-		var loin: float = (b.taille.x if d.x else b.taille.z) * Batiment.T * 0.5 + 0.9
-		_objet("explosif", b.position.x + d.x * loin, b.position.z + d.z * loin, 0.2, "explosif-%d-%d%d" % [p[0], d.x, d.z])
-	for p: Vector2 in [Vector2(-4, -106), Vector2(4.5, -133), Vector2(4, -183), Vector2(-4.5, -208),
-			Vector2(-3.6, -279.4), Vector2(0, -279.4), Vector2(3.6, -279.4)]:
+## Une caisse rouge collée à un mur, du côté `d` : le bâtiment tombera par là.
+func _colle_explosif(rang: int, d: Vector3) -> void:
+	var b := batiments[rang]
+	var loin: float = (b.taille.x if d.x else b.taille.z) * Batiment.T * 0.5 + 0.9
+	_objet("explosif", b.position.x + d.x * loin, b.position.z + d.z * loin, 0.2, "explosif-%d-%d%d" % [rang, d.x, d.z])
+
+
+## Des caisses explosives au pied des murs, tournées vers le voisin, la caisse suivante ou la rue.
+func _pose_caisses_rouges() -> void:
+	_colle_explosif(3, Vector3.LEFT)
+	_colle_explosif(6, Vector3(0, 0, 1))
+	_colle_explosif(7, Vector3(0, 0, 1))
+	for b in range(8, batiments.size()):
+		if batiments[b].nom == "l'agence de NORMA":
+			_colle_explosif(b, Vector3(-signf(batiments[b].position.x), 0, 0))
+	for p: Vector2 in [Vector2(-4, -106), Vector2(4.5, -131)]:
 		_objet("explosif", p.x, p.y, 0.2)
 	_objet("danger", 6.2, -20.5, -0.4).ecris("CAISSES ROUGES\nNe pas taper. Vraiment.")
 
@@ -1360,6 +1418,8 @@ func batiment_detruit(b: Batiment) -> void:
 		secousse(heros.position, 1.0)
 	if b.nom == "l'agence de NORMA":
 		barrages.agence_tombee(b)
+	if contrees.is_inside_tree():
+		contrees.batiment_tombe(b)
 	_maj_objectif()
 
 
@@ -1390,34 +1450,46 @@ func _maj_objectif() -> void:
 	if armee:
 		objectif_change.emit("Renvoie-les tous chez eux")
 		return
-	var t := "Casse ce qui est à NORMA pour devenir costaud (niveau %d)" % NIVEAU_MACHINE
-	if niveau >= NIVEAU_MACHINE or _antennes[0].detruit:
-		for a in _antennes:
-			if not a.detruit:
-				cible = a
-				break
-		if cible == null:
-			fini = true
-			_victoire()
-			return
-		if not machine.vaincue and not _antennes[0].detruit:
-			cible = machine
-			t = "Démonte le Tamanorme, pièce par pièce"
-		else:
-			t = "Démolis %s" % cible.nom
-		if cible == _antennes[2] and niveau < NIVEAU_SIEGE:
-			t += " (reviens plus costaud : niveau %d)" % NIVEAU_SIEGE
-		var k := barrages.devant(cible.global_position)
-		if k >= 0:  # D'abord, il faut passer.
-			cible = barrages.lieux[k].noeud
-			t = "Ouvre la route : %s" % String(Barrages.LIEUX[k].mur).to_lower()
-			if not barrages.peut(k):
-				t = String(Barrages.LIEUX[k].source) + (", depuis le menu" if k == Barrages.B.ESCALIER else "")
-				if k == Barrages.B.TUNNEL and not machine.vaincue:
-					cible = machine
+	var t := prochain_but()
+	if fini:
+		_victoire()
+		return
 	if t != _objectif:
 		_objectif = t
 		objectif_change.emit(t)
+
+
+## La suite de l'histoire dans cette région : pose `cible` et dit quoi faire.
+func prochain_but() -> String:
+	if niveau < NIVEAU_MACHINE and not _antennes[0].detruit and camps.liberes() == 0:
+		return "Casse ce qui est à NORMA pour devenir costaud (niveau %d)" % NIVEAU_MACHINE
+	var t := ""
+	if not machine.vaincue and not _antennes[0].detruit:
+		cible = machine
+		t = "Démonte le Tamanorme, pièce par pièce"
+	elif not _antennes[0].detruit:
+		cible = _antennes[0]
+		t = "Démolis l'antenne du vallon"
+	elif camps.prochain():
+		cible = camps.prochain()
+		t = "Libère les camps de la plaine (%d sur %d)" % [camps.liberes(), Camps.LIEUX.size()]
+	elif not _antennes[1].detruit:
+		cible = _antennes[1]
+		t = "Démolis la grande antenne, au pied du réveil"
+	else:
+		cible = portail_vers(Mondes.NORMOPOLE)
+		return "Passe la porte de Normopole, derrière le réveil"
+	if barrages.devant(cible.global_position) >= 0:  # D'abord, il faut passer.
+		cible = barrages.lieux[Barrages.B.PONT].noeud
+		t = "Ouvre la route : %s" % String(Barrages.LIEUX[Barrages.B.PONT].mur).to_lower() if barrages.peut(Barrages.B.PONT) else String(Barrages.LIEUX[Barrages.B.PONT].source)
+	return t
+
+
+## La dernière région ne s'ouvre qu'une fois celle-ci réveillée. Ceux qui partent déjà costauds y vont quand ils veulent.
+func verrou_normopole() -> String:
+	if _antennes[1].detruit or partie >= DEPART_VILLE or Barrages.leves:
+		return ""
+	return "Fais d'abord sonner le réveil géant : la grande antenne l'en empêche."
 
 
 ## Ce que le carnet montre en grand : nom, résumé et étapes ([texte, faite]). À redéfinir dans un monde à part.
@@ -1496,7 +1568,7 @@ func _livre_abri() -> void:
 	for essai in 8:
 		var a := randf() * TAU
 		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(6.0, 11.0)
-		var libre := absf(p.x) < BORD_X - 5.0 and p.z > barrages.nord() + 3.0 and not Barrages.reserve(p.x, p.z) and sol.hauteur(p.x, p.z) > -0.2 and not eau.mouille(p.x, p.z)
+		var libre := absf(p.x) < BORD_X - 5.0 and p.z > barrages.nord() + 3.0 and not reserve_ici(p.x, p.z) and sol.hauteur(p.x, p.z) > -0.2 and not eau.mouille(p.x, p.z)
 		for b in batiments:
 			libre = libre and (b.restants == 0 or not b.boite_englobante().grow(2.5).has_point(Vector3(p.x, 1, p.z)))
 		if not libre:
@@ -1571,14 +1643,16 @@ func sauve() -> Dictionary:
 		d.ailleurs = ailleurs
 	if mission:
 		d.mission = mission.sauve()
+	if complete():
+		d.barrages = barrages.sauve()
+		d.quetes = quetes.sauve()
 	if passages.is_inside_tree():
 		d.machine = machine.vaincue
 		d.plaine = plaine.sauve()
 		d.montagne = montagne.sommet_atteint
 		d.passages = passages.sauve()
-		d.barrages = barrages.sauve()
 		d.camps = camps.sauve()
-		d.quetes = quetes.sauve()
+		d.contrees = contrees.sauve()
 		d.defis = defis_payes
 	return d
 
@@ -1634,6 +1708,8 @@ func debarque(d: Dictionary, de: String) -> void:
 	var garde := d.duplicate()
 	garde.erase("ailleurs")
 	ailleurs[de] = garde
+	if complete():  # Le tampon, la griffe et la voix restent à sa ceinture.
+		barrages.herite(d.get("barrages", []))
 	var vers := Vector3.FORWARD
 	heros.position = Vector3(0, hauteur(0, 6) + 0.2, 6)
 	for p in portails:
@@ -1657,7 +1733,7 @@ func accueille() -> void:
 	defi_annonce.emit(Mondes.nom(zone).to_upper(), "")
 
 
-const RELIEF := 74  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
+const RELIEF := 82  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
 const JOUEUR := ["partie", "rencontre", "histoire", "niveau", "xp", "pieces", "temps", "siestes", "magasin", "heros"]
 
 
@@ -1689,7 +1765,7 @@ func charge(d: Dictionary) -> void:
 	heros.charge_partie(d.heros)
 	if d.has("quetes"):
 		quetes.charge(d.quetes)
-	if passages.is_inside_tree():
+	if complete():
 		barrages.charge(d.get("barrages", []), niveau)
 	if d.carte != _signature():  # On garde ses muscles et ses quêtes ; la carte, elle, est neuve.
 		message.emit("Le jeu a changé depuis : la carte est comme neuve.")
@@ -1735,6 +1811,7 @@ func charge(d: Dictionary) -> void:
 		montagne.charge(d.montagne)
 		passages.charge(d.passages)
 		camps.charge(d.camps)
+		contrees.charge(d.get("contrees", {}))
 	for h in herbes:
 		if h.is_inside_tree():
 			h.refait(Vector3.ZERO, 10000.0)

@@ -48,7 +48,7 @@ func _init() -> void:
 		for i in NX:
 			var x := X0 + i * PAS
 			var z := Z0 - j * PAS
-			_base[j * NX + i] = Village.hauteur(x, z, _relief(x, z, bruit))
+			_base[j * NX + i] = _relief_ici(x, z, bruit)
 	_brut = _base.duplicate()
 	_hauteurs = _base.duplicate()
 
@@ -117,14 +117,19 @@ func couvert(x: float, z: float) -> bool:
 	return Carte.recouvre(_peint, clampf((x - X0) / PAS, 0, NX - 1.001), clampf((Z0 - z) / PAS, 0, NZ - 1.001), NX)
 
 
+## Le relief d'origine de ce sol-ci, en chaque point.
+func _relief_ici(x: float, z: float, bruit: FastNoiseLite) -> float:
+	return Village.hauteur(x, z, Vallon.hauteur(x, z, relief(x, z, bruit))) - ravin(x, z)
+
+
 ## La rue monte et descend en pente douce ; les côtés font de petites collines. Tout finit à zéro au bord,
 ## pour se raccorder à la plaine, au mont Bobo et aux montagnes.
-static func _relief(x: float, z: float, bruit: FastNoiseLite) -> float:
+static func relief(x: float, z: float, bruit: FastNoiseLite) -> float:
 	var bout := smoothstep(2.0, -24.0, z) * smoothstep(-316.0, -296.0, z)
 	var rue := 1.7 + 1.3 * sin(z * 0.061 + 1.1) + 0.45 * sin(z * 0.127)
 	rue *= lerpf(1.0, 0.25, smoothstep(-228.0, -262.0, z))  # Presque plat devant le siège de NORMA.
 	var colline := maxf(0.0, 2.6 + 6.5 * bruit.get_noise_2d(x, z)) * smoothstep(9.0, 34.0, absf(x))
-	return maxf(0.0, rue * bout + colline * smoothstep(20.0, -10.0, z) * smoothstep(-316.0, -290.0, z)) * smoothstep(64.0, 46.0, absf(x)) + plateau(x, z) - ravin(x, z)
+	return maxf(0.0, rue * bout + colline * smoothstep(20.0, -10.0, z) * smoothstep(-316.0, -290.0, z)) * smoothstep(64.0, 46.0, absf(x))
 
 
 ## Le siège de NORMA est perché : un escalier au milieu, un mur à pic de chaque côté (décor dans barrages.gd).
@@ -226,12 +231,17 @@ func construit() -> void:
 	if _neuves_de != de or Carte.edition:
 		_neuves = []
 		_neuves_de = de
-	if _neuves.is_empty():
+	_pose_dalles(_neuves)
+
+
+## Les dalles gardées d'une partie à l'autre, faites la première fois.
+func _pose_dalles(neuves: Array[Array]) -> void:
+	if neuves.is_empty():
 		for d in COLONNES * RANGEES:
-			_neuves.append(_maille(d))
+			neuves.append(_maille(d))
 	for d in COLONNES * RANGEES:
-		_dalles[d].mesh = _neuves[d][0]
-		_formes[d].shape = _neuves[d][1]
+		_dalles[d].mesh = neuves[d][0]
+		_formes[d].shape = neuves[d][1]
 
 
 func _boite(corps: StaticBody3D, taille: Vector3, pos: Vector3) -> CollisionShape3D:
@@ -282,9 +292,7 @@ func _lit(h: PackedFloat32Array, x: float, z: float) -> float:
 func _herbe(x: float, z: float) -> Color:
 	if village and z > Village.NORD and absf(x) < Monde.BORD_X:
 		return Village.couleur(self, x, z)
-	if z < Monde.VILLE_Z:
-		return Color(0.78, 0.77, 0.84, 0.0)  # Transparent = pas de l'herbe (voir ombrages/sol.gdshader).
-	return Color(0.48, 0.8, 0.35).lerp(Color(0.66, 0.83, 0.36), smoothstep(-50.0, -85.0, z))
+	return Vallon.couleur(x, z)
 
 
 func sur_route(x: float, z: float) -> bool:

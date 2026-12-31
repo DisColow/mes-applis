@@ -22,11 +22,14 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	if monde.passages.is_inside_tree():  # Seulement sur la grande carte : ailleurs, une seule quête à la fois.
+	if monde.complete():  # Seulement dans les régions : ailleurs, une seule quête à la fois.
 		monde.livraisons.finie.connect(func(b: Dictionary) -> void:
 			if b.fin == Livraisons.Fin.LIVREE:
 				livrees[b.livraison] = true)
-		_catalogue()
+		if monde is Normopole:
+			_ville()
+		else:
+			_catalogue()
 
 
 # --- Pour les autres fichiers --------------------------------------------------------
@@ -190,18 +193,18 @@ func grande() -> Dictionary:
 		var e := monde.mission.etape
 		var l := []
 		for x: Array in [["Parle à Josette, la mairesse", Mission.E.ARRIVEE], ["Casse les caisses de NORMA", Mission.E.CAISSES], ["Rase les baraques grises", Mission.E.BARAQUES], ["Renvoie les renforts", Mission.E.RENFORTS],
-				["Fouille les agences du village", Mission.E.AGENCES], ["Démolis la fourrière", Mission.E.FOURRIERE], ["Démonte le Tamanorme", Mission.E.BOSS], ["Ramène Chouquette à Josette", Mission.E.RETOUR]]:
+				["Fouille les agences du vallon", Mission.E.AGENCES], ["Démolis la fourrière", Mission.E.FOURRIERE], ["Démonte le Tamanorme", Mission.E.BOSS], ["Ramène Chouquette à Josette", Mission.E.RETOUR]]:
 			l.append([x[0], e > x[1]])
 		return {"nom": "Rendez-nous Chouquette", "resume": "NORMA a confisqué le chaton de mamie Josette. Trop mignon, paraît-il.", "etapes": l}
 	var a := monde._antennes
-	return {"nom": "Faire tomber NORMA", "resume": "La société NORMA range, mesure et repeint le monde en gris. Ibrek sait casser. Ça tombe bien.", "etapes": [
+	return {"nom": "Réveiller la plaine", "resume": "La société NORMA range, mesure et repeint le monde en gris. Ibrek sait casser. Ça tombe bien.", "etapes": [
 		["Deviens costaud (niveau %d)" % Monde.NIVEAU_MACHINE, monde.niveau >= Monde.NIVEAU_MACHINE or a[0].detruit],
 		["Démonte le Tamanorme", monde.machine.vaincue or a[0].detruit],
-		["Démolis l'antenne du village", a[0].detruit],
-		["Ouvre le tunnel de la ville", not monde.barrages._ferme(Barrages.B.TUNNEL)],
-		["Démolis l'antenne de la ville", a[1].detruit],
-		["Sauve Chutt, puis ouvre le grand escalier", not monde.barrages._ferme(Barrages.B.ESCALIER)],
-		["Démolis le siège de NORMA", a[2].detruit]]}
+		["Démolis l'antenne du vallon", a[0].detruit],
+		["Ouvre le pont de la Grande Plaine", monde.barrages.plaine_ouverte()],
+		["Libère les %d camps de NORMA" % Camps.LIEUX.size(), monde.camps.prochain() == null],
+		["Démolis la grande antenne, au pied du réveil", a[1].detruit],
+		["Passe la porte de Normopole", monde.ailleurs.has(Mondes.NORMOPOLE)]]}
 
 
 # --- Les petites quêtes de la carte -----------------------------------------------------
@@ -213,6 +216,28 @@ func _place(k: int) -> Callable:
 
 func _debout(l: Array) -> Array:
 	return l.filter(func(b: Batiment) -> bool: return not b.detruit)
+
+
+## Ce qui se fait dans n'importe quelle région : chatons, caisses rouges.
+func _partout() -> void:
+	var casse := monde.casse
+	ajoute(Quete.new("artifice", "Ne pas taper. Vraiment.", "Les caisses rouges font un très joli bruit. Il doit bien en rester quelques-unes.")
+		.apparait(func() -> bool: return casse.combien_de("explosif", Casse.Camp.NORMA) > 0)
+		.etape("Fais sauter des caisses rouges", func() -> int: return casse.combien_de("explosif", Casse.Camp.NORMA), 6,
+			func() -> Variant: return plus_proche(monde.objets.filter(func(o: Objet) -> bool: return o.explosif and not o._parti)))
+		.donne({"pieces": 50}))
+
+
+## Normopole : la dernière région, et ce qui s'y cache.
+func _ville() -> void:
+	ajoute(Quete.new("chatons_ville", "Minous du vingtième étage", "Quatre chatons sont montés sur les toits de la ville. La vue leur plaît moins que prévu.")
+		.etape("Sauve les chatons de la ville", func() -> int: return monde.chats_sauves, func() -> int: return monde.chats_total, _chat_proche)
+		.donne({"pieces": 120, "savoir": 1}))
+	_partout()
+	ajoute(Quete.new("morneville", "Effacer Morneville", "Une ville entière sans une couleur, cachée derrière une arche, à côté du siège de NORMA. Niveau 35 conseillé.")
+		.apparait(func() -> bool: return monde.barrages.lieux[Barrages.B.ESCALIER].ouvert and monde.temps > 45.0)
+		.etape("Passe sous l'arche, à droite du siège, et fais tomber Morneville", func() -> bool: return monde.ailleurs.get(Mondes.MORNEVILLE, {}).get("tombee", false), 1, _arche.bind(Mondes.MORNEVILLE))
+		.donne({"pieces": 150, "muscle": 2, "savoir": 2}))
 
 
 func _catalogue() -> void:
@@ -228,7 +253,7 @@ func _catalogue() -> void:
 
 	ajoute(Quete.new("chatons", "Minous en l'air", "Des chatons sont montés sur les toits. Ils ne savent pas redescendre. Le toit, lui, peut.")
 		.donnee_par("Simone", "Les petits sont encore perchés sur les toits. Casse un peu dessous, ils descendent en ombrelle. Ne me demande pas où ils les trouvent.", _place(1), Monde.PLACES_HABITANTS[1][2])
-		.etape("Sauve des chatons", func() -> int: return monde.chats_sauves, 3, _chat_proche)
+		.etape("Sauve des chatons", func() -> int: return monde.chats_sauves, 2, _chat_proche)
 		.etape("Sauve tous les autres", func() -> int: return monde.chats_sauves, func() -> int: return monde.chats_total, _chat_proche)
 		.donne({"pieces": 80, "savoir": 1}))
 
@@ -241,7 +266,7 @@ func _catalogue() -> void:
 	var b := monde.barrages
 	ajoute(Quete.new("pont", "Un pont trop paperassier", "NORMA a muré le pont de la Grande Plaine avec ses propres formulaires. Tous refusés.")
 		.apparait(func() -> bool: return b._ferme(Barrages.B.PONT) and (b.lieux[Barrages.B.PONT].annonce or b.lieux[Barrages.B.PONT].outil))
-		.etape("Fouille les agences de NORMA, au village", func() -> int: return 2 if b.lieux[Barrages.B.PONT].outil else 2 - b.agences_debout().size(), 2,
+		.etape("Fouille les agences de NORMA, dans le vallon", func() -> int: return 2 if b.lieux[Barrages.B.PONT].outil else 2 - b.agences_debout().size(), 2,
 			func() -> Variant: return plus_proche(b.agences_debout()))
 		.etape("Tamponne le mur du pont", func() -> bool: return b.lieux[Barrages.B.PONT].ouvert, 1, func() -> Vector3: return b.entree(Barrages.B.PONT))
 		.donne({"pieces": 40}))
@@ -254,11 +279,7 @@ func _catalogue() -> void:
 		livreur.etape("Livre : %s" % String(Livraisons.CATALOGUE[k].nom), func() -> bool: return livrees.has(k), 1, comptoir)
 	ajoute(livreur.donne({"pieces": 60, "savoir": 1}))
 
-	ajoute(Quete.new("artifice", "Ne pas taper. Vraiment.", "Les caisses rouges font un très joli bruit. Il doit bien en rester quelques-unes.")
-		.apparait(func() -> bool: return casse.combien_de("explosif", Casse.Camp.NORMA) > 0)
-		.etape("Fais sauter des caisses rouges", func() -> int: return casse.combien_de("explosif", Casse.Camp.NORMA), 6,
-			func() -> Variant: return plus_proche(monde.objets.filter(func(o: Objet) -> bool: return o.explosif and not o._parti)))
-		.donne({"pieces": 50}))
+	_partout()
 
 	# Les courses d'abord, la bête ensuite : l'arche ne s'ouvre qu'à ceux qui tiennent debout sur la planche.
 	var courses := Quete.new("courses", "Le permis planche", "Deux courses pour apprendre à tenir debout. Et une troisième, pour courir vraiment.")
@@ -280,12 +301,8 @@ func _catalogue() -> void:
 	# Chutt est un monde à part : la récompense attend le retour en jeu libre, et ne tombe qu'une fois.
 	ajoute(Quete.new("chutt", "Chutt, le village qui chuchote", "Là-bas, tout le monde murmure. NORMA a posé des oreilles partout.")
 		.apparait(func() -> bool: return monde.temps > 45.0 and not Jeu.cles.has("chutt_payee"))
-		.etape("Traverse la Grande Plaine jusqu'à l'arche, et libère Chutt", func() -> bool: return Jeu.cles.has(VillageChutt.CLE), 1, _arche.bind(Mondes.CHUTT))
+		.etape("Traverse la Grande Plaine et la grande forêt jusqu'à l'arche, et libère Chutt", func() -> bool: return Jeu.cles.has(VillageChutt.CLE), 1, _arche.bind(Mondes.CHUTT))
 		.donne({"pieces": 60, "muscle": 1}))
-	ajoute(Quete.new("morneville", "Effacer Morneville", "Une ville entière sans une couleur, cachée derrière une arche, à côté du siège de NORMA. Niveau 35 conseillé.")
-		.apparait(func() -> bool: return monde.barrages.lieux[Barrages.B.ESCALIER].ouvert and monde.temps > 45.0)
-		.etape("Passe sous l'arche, à droite du siège, et fais tomber Morneville", func() -> bool: return monde.ailleurs.get(Mondes.MORNEVILLE, {}).get("tombee", false), 1, _arche.bind(Mondes.MORNEVILLE))
-		.donne({"pieces": 150, "muscle": 2, "savoir": 2}))
 	finie.connect(func(q: Quete) -> void:
 		if q.id == "chutt":
 			Jeu.cles["chutt_payee"] = true
@@ -305,7 +322,7 @@ func _chat_proche() -> Variant:
 	var l := monde._chats.filter(func(c: Dictionary) -> bool: return not c.sauve).map(func(c: Dictionary) -> Node3D: return c.noeud)
 	if not l.is_empty():
 		return plus_proche(l)
-	for k in Passages.LIEUX.size():  # Le dernier attend derrière un mur.
+	for k in monde.passages.lieux.size():  # Le dernier attend derrière un mur.
 		if monde.passages.lieux[k].has("chat") and not monde.passages.lieux[k].ouvert:
 			return _entree(k)
 	return null

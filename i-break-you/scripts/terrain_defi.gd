@@ -59,7 +59,7 @@ func _terrain() -> void:
 	plan = Carte.pour(zone)
 	_eaux()
 	sol.prend(plan)
-	_cretes(false)
+	_cretes()
 	sol.monde = self
 	add_child(sol)
 	_nuages_ciel()

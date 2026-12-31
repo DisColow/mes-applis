@@ -110,7 +110,7 @@ func _construit() -> void:
 	_pv_pompe = fiche.pompe
 	for k: int in fiche.miradors:
 		var s := monde._structure(Structure.mirador(), ou(33.0 if k == 0 else -33.0, r * 0.82), deg_to_rad(fiche.cap))
-		s.pv = 7.0 * [1.0, 2.2, 5.0][num]
+		s.pv = 7.0 * [1.0, 2.2, 3.5, 5.0][num]
 		miradors.append(s)
 	# La clôture, avec des trous : NORMA a rogné sur le budget.
 	var pans := roundi(TAU * r / 6.6)

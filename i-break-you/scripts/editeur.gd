@@ -296,7 +296,7 @@ func _ouvre_monde() -> void:
 		var c := Chose.new()
 		c.cle = a.cle
 		c.genre = "foret"
-		c.quoi = "arbre" if a.lot % 2 else "sapin"
+		c.quoi = monde.plaine._lots[a.lot].get_meta("quoi")
 		c.k = k
 		c.base = [a.origine.x, a.origine.y, 0.0]
 		c.socle = mm.get_instance_transform(a.i).basis
@@ -1309,8 +1309,9 @@ func _prepare_semis() -> void:
 	for r: Rect2 in _batis_fixes:
 		_murs.append(r.grow(1.6))
 	if a_plaine():
-		for r in monde.plaine.route_boucle:
-			_murs.append(Rect2(r - Vector2.ONE * 6.5, Vector2.ONE * 13.0))
+		for r in Plaine.toutes_les_routes():
+			for q: Vector2 in r.pts:
+				_murs.append(Rect2(q - Vector2.ONE * (r.demi + 1.0), Vector2.ONE * (r.demi + 1.0) * 2.0))
 
 
 func _note_tronc(p: Vector2) -> void:

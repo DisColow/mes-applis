@@ -50,6 +50,18 @@ static func de_foret(quoi: String) -> ArrayMesh:
 	return _maillage(quoi, Color.WHITE, ["tronc", "houppier", "cime"], true)
 
 
+## La couleur moyenne de son feuillage, et sa taille : de quoi le résumer en trois cônes.
+static func resume(quoi: String) -> Array:
+	var a := de_foret(quoi).surface_get_arrays(0)
+	var c := Color(0, 0, 0)
+	var n := 0
+	for k in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+		if a[Mesh.ARRAY_VERTEX][k].y > 1.4:
+			c += a[Mesh.ARRAY_COLOR][k]
+			n += 1
+	return [Color(c / maxi(n, 1), 1.0), de_foret(quoi).get_aabb()]
+
+
 static func piece(quoi: String, nom: String, coul: Color) -> ArrayMesh:
 	return _maillage(quoi, coul, [nom], true)
 

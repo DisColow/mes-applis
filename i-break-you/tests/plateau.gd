@@ -32,7 +32,7 @@ func _montagnes() -> void:
 
 
 func _terrain() -> void:
-	_cretes(false)
+	_cretes()
 	sol.route(-3.5, 3.5, 20.0, -290.0, 0.04, Color(0.95, 0.79, 0.52))
 	sol.monde = self
 	add_child(sol)

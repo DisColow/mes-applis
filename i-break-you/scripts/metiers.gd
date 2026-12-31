@@ -55,9 +55,8 @@ const FICHES := {
 	"tour_siege": {"nom": "le gratte-ciel de NORMA", "perchee": true, "emprise": Vector2i(16, 16), "camp": Casse.Camp.NORMA, "parties": [["siege", 0, 0]]},
 }
 
-## Où ils sont sur la carte : [métier, x, z, quarts de tour]. 0 = façade vers +z, 1 = vers +x.
-const PLACES := [["eglise", -37.0, -19.0, 0], ["station", 37.0, -55.0, 0], ["caserne", 34.5, -113.0, 0], ["garage", 42.0, -14.0, 0],
-	["commissariat", 35.0, -139.0, 3], ["hopital", -36.0, -239.0, 0], ["centrale", 37.0, -238.0, 0], ["moulin_boite", -27.0, -57.0, 0]]
+## Où ils sont dans la première région (ceux de la ville sont dans Normopole) : [métier, x, z, quarts de tour]. 0 = façade vers +z, 1 = vers +x.
+const PLACES := [["eglise", -37.0, -19.0, 0], ["station", 37.0, -55.0, 0], ["garage", 42.0, -14.0, 0], ["moulin_boite", -27.0, -57.0, 0]]
 
 const ENCRE := Color(0.16, 0.13, 0.24)
 const BLANC := Color(0.98, 0.97, 0.94)

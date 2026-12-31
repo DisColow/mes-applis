@@ -909,9 +909,10 @@ func _refait_plan() -> void:
 			if m.eau.surface(p.x, p.y) != Eau.SEC:
 				c = Color(0.2, 0.55, 0.95)
 			i.set_pixel(x, y, c)
-	for q in m.plaine.route_boucle if editeur.a_plaine() else PackedVector2Array():
-		var p := ((q - PLAN.position) / PLAN_PAS).floor()
-		i.set_pixel(int(p.x), int(p.y), Plaine.GOUDRON)
+	for r: Dictionary in Plaine.toutes_les_routes() if editeur.a_plaine() else []:
+		for q: Vector2 in r.pts:
+			var p := ((q - PLAN.position) / PLAN_PAS).floor()
+			i.set_pixel(int(p.x), int(p.y), Plaine.GOUDRON if r.demi > 3.0 else Vallon.TERRE)
 	for c in editeur.choses:
 		if editeur.enlevee(c) or c.genre == "ennemi":
 			continue
