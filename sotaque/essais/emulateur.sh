@@ -16,6 +16,7 @@ toucher() {
 }
 
 adb root; adb wait-for-device
+adb shell settings put global hide_error_dialogs 1   # celles des autres applis de l'émulateur
 adb install -r -g "$APK"
 adb logcat -c
 adb shell am start -W -n $P/.ui.MainActivity

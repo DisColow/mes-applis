@@ -15,6 +15,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
 
+fun moteurCroyable(voix: List<Locale>, langue: Int) =
+    voix.none { it.language in listOf("pt", "por") } && langue >= TextToSpeech.LANG_COUNTRY_AVAILABLE
+
 enum class EtatVoix { CHARGE, PRETE, ABSENTE }
 
 /** Ce que l'interface sait des voix. [noms] : voix du Portugal utilisables, dans un ordre stable. */
@@ -64,12 +67,16 @@ class Voix(private val contexte: Context) {
     private fun brancher(m: TextToSpeech): Boolean = try {
         // Demander la langue déclenche, chez Google, le téléchargement de la voix si elle manque.
         val langue = m.setLanguage(PORTUGAL)
-        val trouvees = (m.voices ?: emptySet()).filter { v ->
+        val toutes = m.voices ?: emptySet()
+        val trouvees = toutes.filter { v ->
             estDuPortugal(v.locale) && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in (v.features ?: emptySet())
         }
         // Hors ligne d'abord ; les voix en ligne seulement s'il n'y a rien d'autre.
         val choix = trouvees.filter { !it.isNetworkConnectionRequired }.ifEmpty { trouvees }.sortedBy { it.name }
-        val seule = choix.isEmpty() && langue >= TextToSpeech.LANG_COUNTRY_AVAILABLE
+        // Un moteur qui ne détaille pas ses voix portugaises est cru sur parole. S'il en montre une pas encore installée
+        // ou seulement une brésilienne, non : il pourrait la remplacer sans le dire.
+        val seule = choix.isEmpty() && moteurCroyable(toutes.map { it.locale }, langue)
+        Log.i("Sotaque", "Voix : ${choix.map { it.name }}, langue $langue, vues ${toutes.filter { it.locale.language in listOf("pt", "por") }.map { "${it.name} ${it.features}" }}")
         if (choix.isEmpty() && !seule) false else {
             voix = choix
             moteur = m
@@ -82,7 +89,6 @@ class Voix(private val contexte: Context) {
                 override fun onStop(id: String, interrupted: Boolean) = finir(id, false)
             })
             info.value = InfoVoix(EtatVoix.PRETE, choix.map { it.name })
-            Log.i("Sotaque", "Voix du Portugal : ${choix.map { it.name }}")
             true
         }
     } catch (_: Exception) { false } // certains moteurs lèvent une erreur au lieu de répondre

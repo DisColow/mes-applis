@@ -43,7 +43,7 @@ Touche **Commencer** et suis les étapes. Avant chacune, Zé dit quoi faire et p
 |---|---|---|---|
 | ![Leçons](docs/lecons.png) | ![Brésil](docs/bresil.png) | ![Souci](docs/popup.png) | ![Sombre](docs/accueil_sombre.png) |
 
-<!-- notification -->
+![Le rappel du jour](docs/notification.png)
 
 ## La méthode et ses sources
 

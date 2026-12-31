@@ -14,6 +14,7 @@ import com.discolow.sotaque.ui.*
 import com.discolow.sotaque.voix.EtatVoix
 import com.discolow.sotaque.voix.InfoVoix
 import com.discolow.sotaque.voix.estDuPortugal
+import com.discolow.sotaque.voix.moteurCroyable
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -94,6 +95,11 @@ class ParcoursTest {
         assertFalse(estDuPortugal(Locale.forLanguageTag("pt-BR")))
         assertFalse(estDuPortugal(Locale("pt")))
         assertFalse(estDuPortugal(null))
+        // Le moteur dit « disponible » alors que la voix n'est pas installée, ou qu'il n'a que la brésilienne.
+        assertFalse(moteurCroyable(listOf(Locale.forLanguageTag("pt-PT")), 1))
+        assertFalse(moteurCroyable(listOf(Locale.forLanguageTag("pt-BR"), Locale.FRANCE), 1))
+        assertFalse(moteurCroyable(emptyList(), 0))
+        assertTrue(moteurCroyable(emptyList(), 1))
     }
 
     @Test fun `le rappel sonne une fois et se tait si la seance est faite`() {
