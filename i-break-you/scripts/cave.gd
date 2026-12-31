@@ -299,3 +299,30 @@ static func _carte(f: Formes, q: Basis, tour: Vector3, k: int) -> void:
 			f.lisse(false)
 			if k in [1, 3]:
 				f.boite(Vector3(0.3, 1.1, 0.08) * g, q * (m + Vector3(0, -0.75 * v, 0) * g), coul, tour)
+
+
+## Le silo de Velours : une boîte de conserve, étiquette comprise, le couvercle à moitié ouvert.
+static func silo_boite(b: Batiment, rng: RandomNumberGenerator) -> void:
+	var fer := Color(0.76, 0.8, 0.88)
+	var vert := Color(0.3, 0.6, 0.38)
+	b.taille = Vector3i(7, 8, 7)
+	b.portee = 6
+	b.mur = fer
+	for y in 8:
+		Metiers._anneau(b, 3, 3, y, 2.7 if y in [0, 7] else 2.6, 0.0, 0.5, Batiment.Mat.BRIQUE, fer if y in [0, 1, 6, 7] else vert, rng)
+	var haut := _cases(b, func(c: Vector3i) -> bool: return c.y == 7)
+	var f := Formes.new().lisse().cylindre(3.1 * T, 3.1 * T, 0.3, Vector3(0, 0.2, 0), fer.darkened(0.12), Vector3.ZERO, 22)
+	for k in 26:  # Il déborde un peu.
+		var a := k * 2.4
+		var r := 0.95 * sqrt(k)
+		f.boule(Vector3(0.75, 0.6, 0.75), Vector3(cos(a) * r, 0.55 + 0.25 * (k % 3) - 0.02 * k, sin(a) * r), Color(1.0, 0.82, 0.24) if k % 4 else Color(1.0, 0.9, 0.5), 7, 5)
+	f.cylindre(3.0 * T, 3.0 * T, 0.2, Vector3(0, 3.6, -4.4), fer.lightened(0.12), Vector3(1.05, 0, 0), 22).cylindre(2.3 * T, 2.3 * T, 0.26, Vector3(0, 3.6, -4.4), fer, Vector3(1.05, 0, 0), 22)
+	Metiers._accroche(b, f, Vector3(3, 8.0, 3), haut, fer, 2.8)
+	var devant := _cases(b, func(c: Vector3i) -> bool: return c.z >= 5 and c.y in [2, 3, 4, 5])
+	var mot := Formes.new().lisse().boule(Vector3(2.9, 2.0, 0.3), Vector3.ZERO, SUCRE, 20, 8).boule(Vector3(0.55, 1.25, 0.3), Vector3(0, 0.45, 0.3), Color(1.0, 0.82, 0.24), 12, 8)
+	for s: float in [-1.0, 1.0]:
+		mot.boule(Vector3(0.3, 1.05, 0.2), Vector3(0.6 * s, 0.1, 0.35), vert.lightened(0.15), 9, 7)
+	var d := Metiers._accroche(b, mot, Vector3(3, 4.2, 5.95), devant, SUCRE, 1.8)
+	Metiers._mot(d, "MAÏS DOUX", 0.75, Vector3(0, -1.2, 0.36), Color(0.75, 0.25, 0.24), 3.6, "LilitaOne")
+	Maisons._porte(b, Vector3(3, 0, 5.95), _cases(b, func(c: Vector3i) -> bool: return c.z >= 5 and absi(c.x - 3) < 2 and c.y < 2), Color(0.75, 0.25, 0.24), true, 1.6, 2.4)
+	b.drapeau = Metiers._p(b, 6.3, 0, 6.3)

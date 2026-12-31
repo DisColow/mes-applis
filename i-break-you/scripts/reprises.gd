@@ -10,6 +10,7 @@ const REPIT := 2.5  ## Rien ne peut le blesser juste après le réveil.
 const LOIN_MACHINE := 30.0  ## On ne le réveille pas sous les pattes du Tamanorme.
 const PLACES := [
 	[Vector2(6.8, -70.5), "l'entrée du vallon"], [Vector2(7.5, -254.0), "le col d'automne"], [Vector2(97.0, -47.5), "la Grande Plaine"], [Vector2(-71.0, -46.0), "le pied du mont Bobo"],
+	[Vector2(259.0, -486.0), "Velours-sur-Sillon"], [Vector2(858.0, -596.0), "les lavandes"], [Vector2(660.0, -38.0), "la forêt des Chuchotis"],
 ]
 const DOS := 1.55  ## Du socle au poteau.
 const COTE := -1.1  ## Au réveil, le poteau est derrière lui mais sur le côté : juste derrière, il boucherait la vue.

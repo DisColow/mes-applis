@@ -327,7 +327,8 @@ func _fait_palette() -> void:
 			_grille([["eau", "lac", "Lac"], ["eau", "riviere", "Rivière"], ["eau", "cascade", "Cascade"]])
 			_palette.add_child(ligne("L'eau creuse son lit toute seule, et le sol s'y accorde. Une rivière qui touche un lac s'y jette.\n\nPour la reprendre, clique dessus : taille, profondeur et niveau se règlent à droite.\n\nChaque lac assez profond cache un coffre au fond. Derrière une cascade, une grotte cache le sien.", 14))
 		Editeur.Outil.RELIEF:
-			_choix_uni([["Monter", 0], ["Baisser", 1], ["Lisser", 2], ["Aplanir", 3], ["Comme avant", 4]], editeur.pinceau, func(v: int) -> void: editeur.pinceau = v as Editeur.Pinceau)
+			_choix_uni([["Monter", 0], ["Baisser", 1], ["Lisser", 2], ["Aplanir", 3], ["Comme avant", 4], ["Collines !", 5]], editeur.pinceau, func(v: int) -> void: editeur.prend_pinceau(v as Editeur.Pinceau))
+			_palette.add_child(ligne("« Collines ! » en fabrique d'un seul clic, creusées par la pluie. Chaque clic donne une autre forme : Ctrl+Z si elle ne plaît pas, puis retouche avec les autres pinceaux.", 14))
 			_glissieres()
 		Editeur.Outil.PEINDRE:
 			var l := []
@@ -473,7 +474,7 @@ func _choix_uni(l: Array, actuel: int, action: Callable, ou: Control = _palette)
 
 func _glissieres(force := "Force") -> void:
 	_palette.add_child(ligne("Taille du pinceau", 15))
-	_taille = _glissiere(2.0, 45.0, editeur.rayon, func(v: float) -> void: editeur.regle_rayon(v))
+	_taille = _glissiere(2.0, 90.0, editeur.rayon, func(v: float) -> void: editeur.regle_rayon(v))
 	if force != "":
 		_palette.add_child(ligne(force, 15))
 		_glissiere(0.0, 1.0, editeur.force, func(v: float) -> void: editeur.force = v)

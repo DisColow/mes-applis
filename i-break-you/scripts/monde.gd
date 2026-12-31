@@ -674,7 +674,7 @@ func portail_vers(id: String) -> Portail:
 
 ## Fuir une bête en planche, ça s'apprend : d'abord les deux courses de la plaine.
 func verrou_poursuite() -> String:
-	var restent := plaine.defis.filter(func(d: Plaine.Defi) -> bool: return not d.fini)
+	var restent := plaine.defis.slice(0, 2).filter(func(d: Plaine.Defi) -> bool: return not d.fini)
 	if restent.is_empty():
 		return ""
 	return "Termine d'abord les deux courses de la plaine." if restent.size() > 1 else "Encore une course à terminer : %s." % String(restent[0].nom).to_lower()
@@ -752,7 +752,7 @@ func _bati_metier(quoi: String, place: Vector3, quart: int) -> Batiment:
 
 ## Quels bâtiments à métier sont ici.
 func places_metiers() -> Array:
-	return Metiers.PLACES
+	return Metiers.PLACES + Contrees.METIERS
 
 
 ## Ceux du monde d'origine, sauf si l'éditeur les a déplacés ou retirés. Dans l'éditeur, c'est lui qui les construit.
@@ -893,7 +893,7 @@ func _batit() -> void:
 		var z := 8.0 - k * 3.3
 		var x := s * _rng.randf_range(42 if z < -66 else 22, 55)
 		var rot := _rng.randf() * TAU
-		if absf(z - Plaine.PASSAGE) > 7.0 and not Passages.devant(x, z) and not Barrages.reserve(x, z) and not Village.pris(x, z):  # Rien sur la route de la plaine, ni sur le chemin du mont Bobo.
+		if absf(z - Plaine.PASSAGE) > 7.0 and Vector2(x, z).distance_to(VERS_VALLEE) > 7.0 and not Passages.devant(x, z) and not Barrages.reserve(x, z) and not Village.pris(x, z):  # Rien sur la route de la plaine, ni sur le chemin du mont Bobo.
 			_objet("arbre", x, z, rot, "", Village.FLEURS[k % 3])  # Des vergers en fleurs, autour du hameau.
 	for k in Village.VERGER.size():
 		_objet("arbre", Village.VERGER[k][0], Village.VERGER[k][1], k * 2.4, "", Village.FLEURS[k % 3])
@@ -1021,7 +1021,7 @@ func _pose_chantier() -> void:
 
 ## Où sont les étals d'ici.
 func places_magasins() -> Array:
-	return Magasin.PLACES
+	return Magasin.PLACES + [Contrees.ETAL]
 
 
 func _pose_magasins() -> void:
@@ -1089,6 +1089,7 @@ func _peuple_plaine() -> void:
 		var p := Vector2(225, -120) + Vector2(cos(a), sin(a) * 0.9) * 13.0 * sqrt(k + 1.0)
 		if plaine._loin(p, r, 9.0) and plaine._hors_livraisons(p, 3.4):
 			_objet("botte", p.x, p.y, _rng.randf() * TAU)
+	Contrees.meuble(self)
 
 
 func _chat(b: Batiment) -> void:
@@ -1124,6 +1125,13 @@ func _installe_habitants() -> void:
 		n.monde = self
 		n.teintes = x[1]
 		n.position = Vector3(x[0].x, 0, x[0].y)
+		add_child(n)
+		habitants.append(n)
+	for x: Array in Contrees.HABITANTS if contrees.is_inside_tree() else []:
+		var n := Habitant.new()
+		n.monde = self
+		n.teintes = x[1]
+		n.position = sol_pose(x[0])
 		add_child(n)
 		habitants.append(n)
 	camps.rappelle_habitants()

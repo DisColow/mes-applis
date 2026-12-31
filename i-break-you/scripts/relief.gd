@@ -12,13 +12,14 @@ const NZ := Plaine.N + 1
 const PAS := Plaine.PAS
 const DEBUT := 44  ## La colonne où commence la plaine.
 const MONT := Vector2(520, -345)  ## Le mont au milieu de la région, avec sa table d'orientation.
-const SOMMET := 58.0
+const SOMMET := 72.0
 const COLS_OUEST := [Plaine.PASSAGE, Vallon.COL]  ## Les deux entrées, dans la crête de l'ouest.
 const COLS_NORD := [262.0, 415.0]  ## Et les deux cols vers les collines d'automne.
 const CRETE := -372.0
 const GOUTTES := 150000
 ## Un replat : [centre, rayon plat, largeur du raccord, hauteur ou rien].
 const PLATS := [
+	[MONT, 9.0, 12.0],
 	[Vector2(290, -502), 40.0, 34.0], [Vector2(205, -512), 34.0, 26.0],  # Velours et ses champs.
 	[Vector2(150, -682), 26.0, 22.0], [Vector2(800, -655), 15.0, 16.0], [Vector2(893, -628), 24.0, 14.0], [Vector2(800, 28), 24.0, 22.0],  # Les livres, la grande antenne, le réveil, la lampe.
 	[Vector2(872, -118), 11.0, 14.0], [Vector2(872, -700), 11.0, 14.0],  # Les arches.
@@ -44,7 +45,7 @@ static func a(i: int, j: int) -> float:
 
 ## Ce dont le relief dépend : si ça change, le fichier n'est plus le bon.
 static func signature() -> int:
-	return hash([PLATS, Plaine.BOUCLE, Plaine.CHEMINS, Plaine.TREMPLINS, Camps.LIEUX.map(func(c: Dictionary) -> Array: return [c.centre, c.rayon]), MONT, SOMMET, COLS_OUEST, COLS_NORD, CRETE, GOUTTES, Plaine.N, Plaine.Z0, 4])
+	return hash([PLATS, Plaine.BOUCLE, Plaine.CHEMINS, Plaine.TREMPLINS, Camps.LIEUX.map(func(c: Dictionary) -> Array: return [c.centre, c.rayon]), MONT, SOMMET, COLS_OUEST, COLS_NORD, CRETE, GOUTTES, Plaine.N, Plaine.Z0, 8])
 
 
 static func _lis() -> PackedFloat32Array:
@@ -117,11 +118,13 @@ static func brut(x: float, z: float, b: Array[FastNoiseLite]) -> float:
 	h += (25.0 + 12.0 * moyen) * exp(-dc * dc / 330.0) * portes * smoothstep(80.0, 130.0, x) * smoothstep(480.0, 430.0, x)
 	# Le mont du milieu, qu'on voit de partout.
 	var m := clampf(1.0 - Vector2(x, z).distance_to(MONT) / (150.0 + 60.0 * moyen), 0.0, 1.0)
-	h = lerpf(h, SOMMET + 4.0 * moyen, pow(m, 1.2) if m < 0.999 else 1.0)
+	h = lerpf(h, SOMMET + 4.0 * moyen, pow(m, 0.8))
 	# Les montagnes du bord.
-	h += pow(clampf((-694.0 - z) / 76.0, 0.0, 1.0), 1.3) * (38.0 + 40.0 * large + 16.0 * moyen)
-	h += pow(clampf((x - 880.0) / 65.0, 0.0, 1.0), 1.3) * (38.0 + 40.0 * large + 14.0 * moyen)
+	h += pow(clampf((-694.0 - z) / 76.0, 0.0, 1.0), 1.3) * (56.0 + 44.0 * large + 18.0 * moyen)
+	h += pow(clampf((x - 880.0) / 65.0, 0.0, 1.0), 1.3) * (56.0 + 44.0 * large + 16.0 * moyen)
 	h += pow(clampf((z - 62.0) / 48.0, 0.0, 1.0), 1.6) * (15.0 + 14.0 * large)
+	if h > 60.0 and (x > 860.0 or z < -680.0 or z > 55.0):  # Jamais plus haut que le carton.
+		h = 60.0 + (h - 60.0) * 0.35
 	return maxf(h, 0.0)
 
 
@@ -129,7 +132,7 @@ static func brut(x: float, z: float, b: Array[FastNoiseLite]) -> float:
 static func _force(x: float, z: float) -> float:
 	if x < Plaine.X0 and z > Monde.FOND_Z:
 		return 0.0
-	var f := 0.12
+	var f := 0.0  # Les prés du début gardent leur relief doux.
 	f = maxf(f, 0.5 * smoothstep(-352.0, -410.0, z) * smoothstep(560.0, 490.0, x))
 	f = maxf(f, 0.35 * smoothstep(500.0, 560.0, x) * smoothstep(-355.0, -285.0, z))
 	f = maxf(f, 0.16 * smoothstep(500.0, 590.0, x))
@@ -183,20 +186,20 @@ static func _routes(h: PackedFloat32Array) -> void:
 	var bord := PackedFloat32Array()
 	bord.resize(h.size())
 	bord.fill(14.0)
-	var plat := bord.duplicate()
+	var faites: Array[Array] = []
 	for r: Dictionary in Plaine.toutes_les_routes():
 		var pts: PackedVector2Array = r.pts
 		var n := pts.size()
 		var hs := PackedFloat32Array()
-		if r.has("monte"):  # Une rampe régulière, du bas jusqu'en haut.
+		if r.has("monte"):  # Une rampe du bas jusqu'en haut, de plus en plus raide comme le mont.
 			var bas := lis(h, pts[0])
 			var monte := 0.0
 			for k in n:
-				hs.append(lerpf(bas, r.monte, float(k) / (n - 1)))
+				hs.append(lerpf(bas, r.monte, pow(float(k) / (n - 1), 1.5)))
 		else:
 			for p in pts:
 				hs.append(lis(h, p))
-			for tour in 2:
+			for tour in 4:
 				var lisse := hs.duplicate()
 				for k in n:
 					var s := 0.0
@@ -204,6 +207,19 @@ static func _routes(h: PackedFloat32Array) -> void:
 						s += hs[posmod(k + d, n) if r.ferme else clampi(k + d, 0, n - 1)]
 					lisse[k] = s / 15.0
 				hs = lisse
+			for bout in 2:  # Une route qui part d'une autre commence à sa hauteur ; celle du col, à celle du vallon.
+				var p := pts[-1 if bout else 0]
+				var cible := 0.0 if p.x <= Plaine.X0 else INF
+				for f: Array in faites:
+					for k in f[0].size():
+						if p.distance_to(f[0][k]) < 4.5:
+							cible = f[1][k]
+				if cible == INF or r.ferme:
+					continue
+				var ecart := cible - hs[-1 if bout else 0]
+				for k in mini(n, 16):
+					hs[n - 1 - k if bout else k] += ecart * smoothstep(16.0, 0.0, k)
+		faites.append([pts, hs])
 		var pres: float = 5.0 if r.demi < 3.0 else 9.0
 		for k in n:
 			var ci := roundi((pts[k].x - X0) / PAS)

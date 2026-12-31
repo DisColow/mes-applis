@@ -98,7 +98,8 @@ func chemin(p: Vector3) -> Vector3:
 		var plaine := p.x > Plaine.X0
 		var montagne := p.x < Montagne.X1
 		if plaine != (x > Plaine.X0 - (6.0 if plaine else 0.0)):  # À six mètres du col, on montre déjà la suite.
-			return sol(Vector3(Plaine.X0, 0, Plaine.PASSAGE))
+			var col: float = Vallon.COL if (monde.heros.position.z if plaine else p.z) < -190.0 else Plaine.PASSAGE  # Deux cols : le plus près de celui des deux qui est à l'ouest.
+			return sol(Vector3(Plaine.X0, 0, col))
 		if montagne != (x < Montagne.X1 + (6.0 if montagne else 0.0)):
 			return sol(Vector3(Montagne.X1, 0, Montagne.PASSAGE))
 	return p
@@ -284,7 +285,7 @@ func _catalogue() -> void:
 	# Les courses d'abord, la bête ensuite : l'arche ne s'ouvre qu'à ceux qui tiennent debout sur la planche.
 	var courses := Quete.new("courses", "Le permis planche", "Deux courses pour apprendre à tenir debout. Et une troisième, pour courir vraiment.")
 	courses.apparait(func() -> bool: return monde.barrages.plaine_ouverte() and not monde.heros.planche.verrouillee)
-	for k in monde.plaine.defis.size():
+	for k in 2:
 		var d := monde.plaine.defis[k]
 		courses.etape("Termine la course : %s" % d.nom.to_lower(), func() -> bool: return d.fini, 1, func() -> Vector3: return chemin(d.portes[0].origin))
 	ajoute(courses.etape("Passe sous l'arche de la course-poursuite, et reviens entier", func() -> bool: return monde.poursuite_faite, 1, _arche.bind(Mondes.POURSUITE))
@@ -298,6 +299,28 @@ func _catalogue() -> void:
 				return chemin(c.position) if c else null)
 		.donne({"pieces": 60, "savoir": 2}))
 
+	var c := monde.contrees
+	var loin := func() -> bool: return monde.heros.position.x > Plaine.X0 + 40.0
+	ajoute(Quete.new("lieux", "Voir du pays", "La plaine est bien plus grande qu'elle n'en a l'air. Quand le vent emporte des pétales, il va toujours quelque part.")
+		.apparait(func() -> bool: return c.vus.size() > 0)
+		.etape("Découvre des lieux", func() -> int: return c.vus.size(), 6, _lieu_proche)
+		.etape("Découvre tous les lieux de la région", func() -> int: return c.vus.size(), Contrees.LIEUX.size(), _lieu_proche)
+		.donne({"pieces": 100, "savoir": 2}))
+	ajoute(Quete.new("reperes", "Trop grand pour nous", "Des livres, une lampe, un réveil. Quelqu'un de très grand les a posés là, et n'est pas revenu les chercher.")
+		.apparait(func() -> bool: return c.vus.has("livres") or c.vus.has("lampe") or c.vus.has("reveil"))
+		.etape("Grimpe tout en haut des trois objets géants", func() -> int: return c.reperes.pris.count(true), 3,
+			func() -> Variant:
+				var l := [0, 1, 2].filter(func(k: int) -> bool: return not c.reperes.pris[k]).map(func(k: int) -> Vector3: return Reperes.pied(k))
+				l.sort_custom(func(a: Vector3, z: Vector3) -> bool: return a.distance_squared_to(monde.heros.position) < z.distance_squared_to(monde.heros.position))
+				return chemin(l[0]) if l else null)
+		.donne({"pieces": 80, "muscle": 1}))
+	ajoute(Quete.new("labour", "Le pli des champs", "À Velours, on laboure à rebrousse-poil. Sinon, rien ne pousse.")
+		.apparait(func() -> bool: return loin.call() and not monde.heros.planche.verrouillee)
+		.donnee_par("Marthe", "Mes champs sont repassés, regarde-moi ça. Plus un pli ! C'est NORMA, avec leur rouleau... Je crois que c'était eux. Tu aurais quelque chose qui vole au ras du sol ?", func() -> Vector3: return Vector3(Contrees.MARTHE.x, 0, Contrees.MARTHE.y), Contrees.HABITANTS[0][1])
+		.etape("Laboure les champs de velours avec la planche, sur cent", func() -> int: return int(c.part_labouree() * 100.0), 80, c.a_labourer)
+		.etape("Retourne voir Marthe", func() -> bool: return monde.heros.position.distance_to(monde.sol_pose(Contrees.MARTHE)) < PORTEE, 1, func() -> Vector3: return monde.sol_pose(Contrees.MARTHE))
+		.donne({"pieces": 70, "muscle": 1}))
+
 	# Chutt est un monde à part : la récompense attend le retour en jeu libre, et ne tombe qu'une fois.
 	ajoute(Quete.new("chutt", "Chutt, le village qui chuchote", "Là-bas, tout le monde murmure. NORMA a posé des oreilles partout.")
 		.apparait(func() -> bool: return monde.temps > 45.0 and not Jeu.cles.has("chutt_payee"))
@@ -310,6 +333,11 @@ func _catalogue() -> void:
 
 	for k in Passages.LIEUX.size():
 		_passage(k)
+
+
+func _lieu_proche() -> Variant:
+	var l := monde.contrees.prochain()
+	return chemin(sol(Vector3(l[3].x, 0, l[3].y))) if l else null
 
 
 ## L'arche qui mène là, ou rien si l'éditeur l'a retirée.

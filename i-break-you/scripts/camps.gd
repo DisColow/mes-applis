@@ -122,7 +122,7 @@ func _sur_casse(_quoi: String, camp: int, _combien: int, pos: Vector3, par_heros
 func _process(_dt: float) -> void:
 	if not _dit and monde.en_jeu and monde.mission == null and not liste.is_empty() and monde.heros.position.x > Plaine.X0 + 30.0:
 		_dit = true
-		monde.message.emit("Trois camps de NORMA ont volé la couleur de la plaine. Casse-les !")
+		monde.message.emit("Quatre camps de NORMA ont volé la couleur de la plaine. Casse-les !")
 
 
 func sauve() -> Dictionary:

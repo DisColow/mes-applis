@@ -28,7 +28,7 @@ const CHEMINS := [
 	[[Vector2(236, -646), Vector2(196, -650), Vector2(168, -664)], 2.2],  # Vers les livres.
 	[[Vector2(65, -262), Vector2(88, -263), Vector2(108, -270), Vector2(126, -285)], 2.4],  # Le col du vallon.
 	[[Vector2(652, -318), Vector2(618, -286), Vector2(566, -262), Vector2(506, -264), Vector2(458, -300), Vector2(452, -356), Vector2(480, -400), Vector2(532, -410), Vector2(572, -380),
-		Vector2(564, -340), Vector2(528, -326), Vector2(504, -346)], 2.6, 57.0],  # Le chemin du mont : un seul tour, de plus en plus haut.
+		Vector2(564, -340), Vector2(530, -324), Vector2(516, -340)], 2.6, 71.0],  # Le chemin du mont : un seul tour, de plus en plus haut.
 ]
 const SENTIER := [Vector2(288, -120), Vector2(318, -108), Vector2(340, -132), Vector2(328, -160), Vector2(350, -182), Vector2(376, -166),
 	Vector2(368, -134), Vector2(392, -112), Vector2(414, -134), Vector2(402, -166), Vector2(424, -196)]
@@ -358,6 +358,7 @@ func couleur(x: float, y: float, z: float, pente := -1.0) -> Color:
 			c = c.lerp(Color(0.34, 0.66, 0.36), smoothstep(BOIS_R + 6.0, BOIS_R - 4.0, d))
 		c = c.lerp(Color(0.97, 0.8, 0.5, 0.0), smoothstep(47.0, 37.0, Vector2(x, z).distance_to(QUENOTTES)))
 		c = c.lerp(Color(0.3, 0.68, 0.45), smoothstep(12.0, 22.0, y))
+	c = Contrees.teinte(x, z, c)
 	c = c.lerp(Color(0.66, 0.56, 0.8, 0.0), smoothstep(0.86, 0.74, pente))
 	return c.lerp(Color(1, 1, 1, 0.0), smoothstep(50.0, 55.0, y) * smoothstep(0.6, 0.8, pente))
 
@@ -756,17 +757,19 @@ func _hors_livraisons(p: Vector2, marge: float) -> bool:
 ## cyprès fins dans les lavandes, grands sapins sombres dans la forêt.
 func _foret() -> void:
 	var places: Array[Array] = []  ## [place, espèce, échelle, teinte ou rien]
+	var tailles := RandomNumberGenerator.new()  # À part : les arbres du bois gardent leurs places, et les livraisons leurs passages.
+	tailles.seed = 1789
 	var pas := 5.6
 	var n := int(BOIS_R / pas)
 	for i in range(-n, n + 1):
 		for j in range(-n, n + 1):
 			var p := BOIS + Vector2(i, j) * pas + Vector2(_rng.randf_range(-1.6, 1.6), _rng.randf_range(-1.6, 1.6))
 			if p.distance_to(BOIS) < BOIS_R and _loin(p, sentier, 2.7) and loin_des_routes(p.x, p.y) > 3.5 and _hors_livraisons(p, 3.4):
-				places.append([p, "arbre" if _rng.randf() < 0.28 else "sapin", Vector3.ONE * _rng.randf_range(1.15, 1.75), Color.TRANSPARENT])
+				places.append([p, "arbre" if tailles.randf() < 0.28 else "sapin", Vector3.ONE * tailles.randf_range(1.15, 1.75), Color.TRANSPARENT])
 	for k in 110:  # Quelques arbres isolés, loin des lignes de conduite.
 		var p := Vector2(_rng.randf_range(X0 + 48, 500), _rng.randf_range(-345, 50))
 		if p.distance_to(BOIS) > BOIS_R + 8 and p.distance_to(QUENOTTES) > 46 and libre(p, 7.0) and _libre(p) and _hors_livraisons(p, 4.0):
-			places.append([p, "arbre" if _rng.randf() < 0.6 else "sapin", Vector3.ONE * _rng.randf_range(1.15, 1.75), Color.TRANSPARENT])
+			places.append([p, "arbre" if tailles.randf() < 0.6 else "sapin", Vector3.ONE * tailles.randf_range(1.15, 1.75), Color.TRANSPARENT])
 	var bosquets := FastNoiseLite.new()
 	bosquets.seed = 91
 	bosquets.frequency = 0.016
@@ -812,6 +815,11 @@ func _foret() -> void:
 	for k in 12:
 		var p := sentier[(k + 1) * (sentier.size() - 1) / 13]
 		boulons.append(Vector3(p.x, hauteur(p.x, p.y) + 1.3, p.y))
+	for c: Array in CHEMINS:  # Et le long des autres routes, là où ça file.
+		var pts := spline(c[0], false, 4.0)
+		for k in pts.size() / 14:
+			var p := pts[k * 14 + 7]
+			boulons.append(Vector3(p.x, hauteur(p.x, p.y) + 1.3, p.y))
 
 
 const PRES_ARBRES := 150.0  ## Plus loin, trois cônes suffisent.

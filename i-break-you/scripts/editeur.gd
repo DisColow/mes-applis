@@ -11,7 +11,7 @@ signal choix_change
 signal dit(texte: String, grave: bool)
 
 enum Outil { CHOISIR, BATIMENTS, OBJETS, ENNEMIS, EAU, RELIEF, PEINDRE, FORET }
-enum Pinceau { MONTER, BAISSER, LISSER, APLANIR, ORIGINE }
+enum Pinceau { MONTER, BAISSER, LISSER, APLANIR, ORIGINE, COLLINES }
 
 const JAUNE := Color(1.0, 0.82, 0.2)
 const ROUGE := Color(0.95, 0.3, 0.25)
@@ -1015,6 +1015,8 @@ func rappelle_enleves() -> void:
 func prend_outil(o: Outil) -> void:
 	if o == Outil.FORET and outil != o:  # Une forêt se plante à grands coups.
 		rayon = maxf(rayon, 20.0)
+	if o == Outil.RELIEF and pinceau == Pinceau.COLLINES:
+		rayon = maxf(rayon, 35.0)
 	outil = o
 	modele = {}
 	_lache_fantome()
@@ -1022,6 +1024,12 @@ func prend_outil(o: Outil) -> void:
 		choix.clear()
 		choix_change.emit()
 	change.emit()
+
+
+func prend_pinceau(p: Pinceau) -> void:
+	pinceau = p
+	if p == Pinceau.COLLINES and rayon < 35.0:  # Une colline ne tient pas dans un mouchoir.
+		regle_rayon(40.0)
 
 
 func prend_modele(genre: String, quoi: String) -> void:
@@ -1209,7 +1217,36 @@ static func _point(plaine: bool, k: int) -> Vector2:
 	return Vector2(Plaine.X0 + (k % ni) * Plaine.PAS, Plaine.Z0 - (k / ni) * Plaine.PAS) if plaine else Vector2(Sol.X0 + (k % ni) * Sol.PAS, Sol.Z0 - (k / ni) * Sol.PAS)
 
 
+## Des collines toutes faites, creusées par la pluie, dans le rond du pinceau : un clic, un relief, jamais deux fois le même.
+## Elles s'ajoutent à ce qui est là, et se retouchent ensuite avec les autres pinceaux.
+func genere_collines(graine := randi() % 100000) -> void:
+	var n := 41
+	var pas := rayon * 2.0 / (n - 1)
+	var h := Erosion.collines(n, pas, minf(Carte.HAUT, rayon * (0.15 + 0.5 * force)), graine)
+	var coin := Vector2(_sol.x, _sol.z) - Vector2.ONE * rayon
+	var touche := [0]
+	_sous_pinceau(func(plaine: bool, k: int, _doux: float) -> void:
+		var p := _point(plaine, k)
+		if monde.fige_ici(p.x, p.y):
+			return
+		var u := ((p - coin) / pas).clamp(Vector2.ZERO, Vector2.ONE * (n - 1.01))
+		var q := int(u.y) * n + int(u.x)
+		var e := lerpf(lerpf(h[q], h[q + 1], fposmod(u.x, 1.0)), lerpf(h[q + n], h[q + n + 1], fposmod(u.x, 1.0)), fposmod(u.y, 1.0))
+		if e < 0.05:
+			return
+		var d: Dictionary = carte.relief.plaine if plaine else carte.relief.sol
+		d[k] = clampf(float(d.get(k, 0.0)) + e, -Carte.HAUT, Carte.HAUT)
+		touche[0] += 1)
+	if touche[0] > 0:
+		_trait_change = true
+		_refait_sol()
+	else:
+		dit.emit("Le sol est fixe ici : un lieu de l'histoire en dépend.", true)
+
+
 func _sculpte(dt: float) -> void:
+	if pinceau == Pinceau.COLLINES:
+		return
 	var touche := [false, false]
 	var bloque := [0]
 	_sous_pinceau(func(plaine: bool, k: int, doux: float) -> void:
@@ -1236,7 +1273,7 @@ func _sculpte(dt: float) -> void:
 				h = lerpf(h, s * 0.25, part)
 			Pinceau.ORIGINE:
 				h = lerpf(h, brut, part)
-		var e := clampf(clampf(h, -6.0, 60.0) - brut, -Carte.HAUT, Carte.HAUT)
+		var e := clampf(clampf(h, -6.0, 90.0) - brut, -Carte.HAUT, Carte.HAUT)
 		if absf(e) < 0.02:
 			d.erase(k)
 		else:
@@ -1496,6 +1533,8 @@ func _appuie(e: InputEventMouseButton) -> void:
 		if outil == Outil.FORET:
 			_prepare_semis()
 		_tire = "pinceau"
+		if outil == Outil.RELIEF and pinceau == Pinceau.COLLINES:
+			genere_collines()
 		return
 	if modele.get("quoi", "") == "riviere":
 		_cours = PackedVector2Array()
@@ -1590,7 +1629,7 @@ func _relache() -> void:
 
 
 func regle_rayon(r: float) -> void:
-	rayon = clampf(r, 2.0, 45.0)
+	rayon = clampf(r, 2.0, 90.0)
 	change.emit()
 
 

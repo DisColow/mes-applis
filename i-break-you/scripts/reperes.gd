@@ -6,7 +6,7 @@ extends Node3D
 enum R { LIVRES, LAMPE, REVEIL }
 const PLACES: Array[Vector2] = [Vector2(150, -682), Vector2(800, 28), Vector2(893, -628)]
 const NOMS := ["LA PILE DE LIVRES", "LA LAMPE DE BUREAU", "LE RÉVEIL ENTERRÉ"]
-const TOITS := [Vector3(0, 34.0, 0), Vector3(-23.0, 41.2, 0), Vector3(0, 34.0, 0)]  ## Le bout de la grimpette, depuis le pied.
+const TOITS := [Vector3(0, 34.0, 0), Vector3(-23.0, 41.2, 0), Vector3(0, 34.0, 0)]  ## Où attend la récompense, depuis le pied.
 const ENCRE := Color(0.17, 0.14, 0.26)
 const PAPIER := Color(1.0, 0.95, 0.83)
 const LAITON := Color(0.98, 0.76, 0.32)
@@ -49,19 +49,18 @@ static func dessin(k: int) -> Formes:
 					f.ajoute(m, Transform3D(b, b * pos + Vector3.UP * y), c, 0.02)
 				pose.call(Vector3(l[0], 0.7, l[2]), Vector3(0, 0.35, 0), l[4])
 				pose.call(Vector3(l[0], 0.7, l[2]), Vector3(0, l[1] - 0.35, 0), l[4])
-				pose.call(Vector3(l[0] - 1.6, l[1] - 1.4, l[2] - 1.6), Vector3(0.8, l[1] * 0.5, 0), PAPIER)
+				pose.call(Vector3(l[0] - 1.6, l[1] - 1.4, l[2] - 1.6), Vector3(-0.8, l[1] * 0.5, 0), PAPIER)
 				for j in int(l[1]) - 2:  # Les pages.
-					pose.call(Vector3(l[0] - 1.5, 0.09, l[2] - 1.5), Vector3(0.8, 1.4 + j, 0), PAPIER.darkened(0.2))
-				pose.call(Vector3(0.9, l[1], l[2]), Vector3(-l[0] * 0.5, l[1] * 0.5, 0), l[4].darkened(0.12))
+					pose.call(Vector3(l[0] - 1.5, 0.09, l[2] - 1.5), Vector3(-0.8, 1.4 + j, 0), PAPIER.darkened(0.2))
+				pose.call(Vector3(0.9, l[1], l[2]), Vector3(l[0] * 0.5, l[1] * 0.5, 0), l[4].darkened(0.12))
 				for z: float in [-0.38, 0.38]:
-					pose.call(Vector3(0.3, l[1] * 0.86, 0.8), Vector3(-l[0] * 0.5 - 0.42, l[1] * 0.5, l[2] * z), LAITON)
+					pose.call(Vector3(0.3, l[1] * 0.86, 0.8), Vector3(l[0] * 0.5 + 0.42, l[1] * 0.5, l[2] * z), LAITON)
 				y += l[1]
 		R.LAMPE:
 			var vert := Color(0.24, 0.66, 0.56)
 			f.lisse().cylindre(10.0, 9.0, 2.6, Vector3(0, 1.3, 0), vert, Vector3.ZERO, 22).cylindre(3.0, 2.2, 1.6, Vector3(0, 3.2, 0), LAITON, Vector3.ZERO, 14).lisse(false)
 			f.boite(Vector3(2.6, 26.0, 2.6), Vector3(0, 15.0, 0), vert.lightened(0.1))
-			for y: float in [15.0, 28.0]:
-				f.boite(Vector3(6.4, 0.7, 6.4), Vector3(0, y, 0), LAITON)
+			f.boite(Vector3(9.2, 0.7, 9.2), Vector3(0, 15.0, 0), LAITON).boite(Vector3(6.4, 0.7, 6.4), Vector3(0, 28.0, 0), LAITON)
 			f.lisse().cylindre(2.6, 2.6, 4.2, Vector3(0, 29.4, 0), LAITON, Vector3(PI / 2, 0, 0), 14).lisse(false)
 			var a := Vector3(0, 29.0, 0)
 			var b := Vector3(-22.0, 39.6, 0)
@@ -76,6 +75,7 @@ static func dessin(k: int) -> Formes:
 			for h in 12:
 				var u := Vector3(0, cos(h * TAU / 12.0), sin(h * TAU / 12.0))
 				f.boite(Vector3(0.4, 3.2 if h % 3 == 0 else 1.8, 0.9 if h % 3 == 0 else 0.5), o + Vector3(-5.0, 0, 0) + u * (RAYON - 4.2), ENCRE, Vector3(h * TAU / 12.0, 0, 0))
+			f.boite(Vector3(4.6, 1.8, 4.4), o + Vector3(-6.8, 0, 0), LAITON)
 			for s: float in [-1.0, 1.0]:  # Un pied dépasse, l'autre s'est enfoncé.
 				f.lisse().cylindre(1.6, 1.0, 9.0, Vector3(0, 1.5, 15.0 * s), LAITON, Vector3(0.5 * s, 0, 0), 10).lisse(false)
 	return f
@@ -137,8 +137,8 @@ func _solides() -> void:
 	var p := pied(R.LAMPE)
 	_forme(corps, _rond(9.6, 2.6), Transform3D(Basis(), p + Vector3.UP * 1.3))
 	_forme(corps, _bloc(Vector3(2.6, 26.0, 2.6)), Transform3D(Basis(), p + Vector3.UP * 15.0))
-	_forme(corps, _bloc(Vector3(4.6, 0.7, 6.4)), Transform3D(Basis(), p + Vector3(-0.9, 15.0, 0)))  # Entaillé : l'échelle passe.
-	_forme(corps, _bloc(Vector3(4.6, 0.7, 6.4)), Transform3D(Basis(), p + Vector3(-0.9, 28.0, 0)))
+	_forme(corps, _bloc(Vector3(9.2, 0.7, 9.2)), Transform3D(Basis(), p + Vector3.UP * 15.0))
+	_forme(corps, _bloc(Vector3(6.4, 0.7, 6.4)), Transform3D(Basis(), p + Vector3.UP * 28.0))
 	_forme(corps, _bloc(Vector3(24.6, 1.4, 2.6)), Transform3D(Basis(Vector3.BACK, -atan2(10.6, 22.0)), p + Vector3(-11.0, 34.3, 0)))
 	_forme(corps, _rond(3.8, 1.2), Transform3D(Basis(), p + Vector3(-23.0, 40.3, 0)))
 	_forme(corps, _rond(6.5, 8.4), Transform3D(Basis(), p + Vector3(-23.0, 35.4, 0)))
@@ -172,8 +172,9 @@ func _livres() -> void:
 		var l: Array = LIVRES[k]
 		var b := Basis(Vector3.UP, l[3])
 		var n: Vector3 = b * [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT][l[6]]
-		var loin: float = (l[0] if l[6] % 2 else l[2]) * 0.5 + (0.3 if l[6] % 2 else 0.05)
-		monde.prises.ajoute(Prises.Type.LIANE if k in [2, 4] else Prises.Type.ECHELLE, y + n * loin, n, 3.0 if k in [2, 4] else 1.6, l[1])
+		var loin: float = (l[0] if l[6] % 2 else l[2]) * 0.5 + (0.5 if l[6] % 2 else 0.05)
+		var cote: Vector3 = Vector3.UP.cross(n) * (l[2] * 0.4 if l[6] % 2 else 0.0)
+		monde.prises.ajoute(Prises.Type.LIANE if k in [2, 4] else Prises.Type.ECHELLE, y + n * loin + cote, n, 3.0 if k in [2, 4] else 1.6, l[1])
 		var t := Label3D.new()
 		t.text = l[5]
 		t.font = load("res://polices/LilitaOne.ttf")
@@ -181,8 +182,8 @@ func _livres() -> void:
 		t.outline_size = 0
 		t.modulate = PAPIER
 		t.pixel_size = minf(l[1] * 0.0058, l[2] * 0.62 / (String(l[5]).length() * 48.0))
-		t.basis = b * Basis(Vector3.UP, -PI / 2)
-		t.position = y + b * Vector3(-l[0] * 0.5 - 0.5, l[1] * 0.5, 0)
+		t.basis = b * Basis(Vector3.UP, PI / 2)
+		t.position = y + b * Vector3(l[0] * 0.5 + 0.5, l[1] * 0.5, 0)
 		t.visibility_range_end = 200.0
 		add_child(t)
 		y.y += l[1]
@@ -190,8 +191,8 @@ func _livres() -> void:
 
 func _lampe() -> void:
 	var p := pied(R.LAMPE)
-	monde.prises.ajoute(Prises.Type.ECHELLE, p + Vector3(1.3, 2.6, 0), Vector3.RIGHT, 1.6, 12.8)
-	monde.prises.ajoute(Prises.Type.ECHELLE, p + Vector3(1.3, 15.4, 0), Vector3.RIGHT, 1.6, 13.0)
+	monde.prises.ajoute(Prises.Type.ECHELLE, p + Vector3(4.6, 2.6, 0), Vector3.RIGHT, 1.6, 12.75)
+	monde.prises.ajoute(Prises.Type.ECHELLE, p + Vector3(0, 15.35, 3.2), Vector3.BACK, 1.6, 13.0)
 	_faisceau = MeshInstance3D.new()
 	var m := CylinderMesh.new()
 	m.top_radius = 8.8
@@ -228,8 +229,9 @@ func _reveil() -> void:
 	add_child(corps)
 	var a := MIDI.y * TAU / 60.0
 	_forme(corps, _bloc(Vector3(2.6, 16.0, 1.5)), Transform3D(Basis(Vector3.RIGHT, a), p + Vector3(-5.8, 0, 0) + Vector3(0, cos(a), sin(a)) * 6.5))
-	monde.prises.ajoute(Prises.Type.ECHELLE, p + Vector3(-4.8, -AXE, 1.0), Vector3.LEFT, 1.8, AXE + 1.0)
-	monde.prises.ajoute(Prises.Type.ECHELLE, p + Vector3(-4.8, 4.6, 10.5), Vector3.LEFT, 1.8, 12.2)
+	_forme(corps, _bloc(Vector3(4.6, 1.8, 4.4)), Transform3D(Basis(), p + Vector3(-6.8, 0, 0)))  # Le moyeu, où arrive l'échelle du réparateur.
+	monde.prises.ajoute(Prises.Type.ECHELLE, p + Vector3(-9.1, -AXE, 0), Vector3.LEFT, 1.8, AXE + 0.9)
+	monde.prises.ajoute(Prises.Type.ECHELLE, p + Vector3(-4.6, 2.1, 4.0), Vector3.LEFT, 1.8, 17.5)
 	_cloches = Node3D.new()
 	_cloches.position = p
 	_cloches.add_child(_dessin_cloches().noeud())

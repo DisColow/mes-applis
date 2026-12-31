@@ -36,6 +36,7 @@ const FICHES := {
 	"theiere": {"nom": "la théière", "maison": true, "cave": true, "emprise": Vector2i(7, 7), "camp": Casse.Camp.VILLAGE, "parties": [["theiere", 0, 0]]},
 	"allumettes": {"nom": "la boîte d'allumettes", "maison": true, "cave": true, "emprise": Vector2i(5, 5), "camp": Casse.Camp.VILLAGE, "parties": [["allumettes", 0, 0]]},
 	"oeufs": {"nom": "la boîte à œufs", "maison": true, "cave": true, "emprise": Vector2i(7, 5), "camp": Casse.Camp.VILLAGE, "parties": [["oeufs", 0, 0]]},
+	"silo_boite": {"nom": "le silo de maïs", "maison": true, "cave": true, "emprise": Vector2i(7, 7), "camp": Casse.Camp.VILLAGE, "parties": [["silo_boite", 0, 0]]},
 	"lait": {"nom": "la brique de lait", "maison": true, "cave": true, "emprise": Vector2i(5, 5), "camp": Casse.Camp.VILLAGE, "parties": [["lait", 0, 0]]},
 	"livre": {"nom": "la maison au livre", "maison": true, "cave": true, "emprise": Vector2i(5, 5), "camp": Casse.Camp.VILLAGE, "parties": [["livre", 0, 0]]},
 	"chaussure": {"nom": "la godasse", "maison": true, "cave": true, "emprise": Vector2i(7, 3), "camp": Casse.Camp.VILLAGE, "parties": [["chaussure", 0, 0]]},

@@ -97,7 +97,7 @@ func joue() -> void:
 	r.degat(20.0)
 	verifie(r.etoiles == 2 and r.vagues <= Recherche.EN_ATTENTE, "mais jamais trois avant le niveau 20, et %d vagues en réserve au plus" % Recherche.EN_ATTENTE)
 	r.vagues = 0
-	var mur: Batiment = m.batiments[17]
+	var mur: Batiment = _de_norma(m, "l'agence de NORMA")[0]
 	var loin: float = mur.taille.z * mur.cote * 0.5
 	m.ajoute_ennemi(mur.position + Vector3(0, 0.1, -loin - 10.0), 0)
 	var e: Ennemi = m.ennemis[-1]
