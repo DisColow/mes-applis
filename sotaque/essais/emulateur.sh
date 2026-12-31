@@ -22,14 +22,14 @@ adb shell am start -W -n $P/.ui.MainActivity
 sleep 3; photo bienvenue
 for _ in 1 2 3; do toucher "Continuer"; done
 toucher "@interrupteur"; photo rappel_active
-toucher "Continuer"; photo voix
+toucher "Continuer"; photo voix; toucher "Écouter" || true; sleep 5; adb logcat -d -s Sotaque
 toucher "Vamos!"; photo accueil
 
 echo "== Le rappel du jour"
 adb shell input keyevent KEYCODE_HOME
 adb shell am broadcast -n $P/.rappel.Rappel -a $P.RAPPEL
 sleep 2
-adb shell cmd statusbar expand-notifications; photo notification
+adb shell cmd statusbar expand-notifications; sleep 2; photo notification
 adb shell dumpsys notification --noredact | grep -q "pkg=$P"
 adb shell cmd statusbar collapse
 adb shell am start -W -n $P/.ui.MainActivity

@@ -4,10 +4,13 @@ import re
 import sys
 
 texte = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+vu = False
 for balise in re.findall(r"<node[^>]*>", texte):
     champs = {k: html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', balise)}
     if sys.argv[2] == "@interrupteur":
-        bon = champs.get("checkable") == "true"
+        # Les choix aussi se cochent : l'interrupteur est le premier après le texte « Un rappel par jour ».
+        vu = vu or champs.get("text") == "Un rappel par jour"
+        bon = vu and champs.get("checkable") == "true"
     else:
         bon = any(champs.get(k, "").startswith(sys.argv[2]) for k in ("text", "content-desc"))
     if bon:

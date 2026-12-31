@@ -1,5 +1,6 @@
 package com.discolow.sotaque.ui
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -19,7 +20,9 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.discolow.sotaque.voix.Voix
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +45,10 @@ private fun ouvrirPremier(c: Context, ecrans: List<Intent>) {
 
 @Composable fun Appli(m: Modele) {
     val e by m.etat.collectAsState()
+    // Heure et batterie en blanc sur le bandeau bleu, sinon selon le thème.
+    val clair = !(LocalTeintes.current.sombre || !e.reglages.accueilli || m.pile.last() == Ecran.Onglet.JOUR)
+    val vue = LocalView.current
+    LaunchedEffect(clair) { (vue.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, vue).isAppearanceLightStatusBars = clair } }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         AnimatedContent(e.reglages.accueilli, transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(250)) }, label = "accueil") { pret ->
             if (!pret) Bienvenue(m) else Navigation(m)
