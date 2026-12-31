@@ -23,7 +23,7 @@ adb shell am start -W -n $P/.ui.MainActivity
 sleep 3; photo bienvenue
 for _ in 1 2 3; do toucher "Continuer"; done
 toucher "@interrupteur"; photo rappel_active
-toucher "Continuer"; photo voix; toucher "Écouter" || true; sleep 5; adb logcat -d -s Sotaque
+toucher "Continuer"; photo voix
 toucher "Vamos!"; photo accueil
 
 echo "== Le rappel du jour"
@@ -42,6 +42,7 @@ toucher "Progrès"; photo progres
 toucher "Séance"
 toucher "Commencer"; photo consigne
 toucher "C'est parti"; photo etape
+toucher "Écouter"; sleep 6
 adb logcat -d -s Sotaque
 if adb logcat -d | grep -A15 "FATAL EXCEPTION"; then exit 1; fi
 adb shell pidof $P

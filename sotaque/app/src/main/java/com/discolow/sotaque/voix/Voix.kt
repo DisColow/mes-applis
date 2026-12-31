@@ -43,12 +43,16 @@ class Voix(private val contexte: Context) {
     private var numero = 0
     private var essai = 0
 
-    fun ouvrir() {
+    /** Google télécharge souvent la voix de lui-même dès qu'on la demande : on revérifie quelque temps, sans rien afficher. */
+    fun ouvrir(reste: Int = 12) {
         fermer()
-        info.value = InfoVoix()
+        if (reste == 12) info.value = InfoVoix()
         val moi = ++essai
         // Le moteur de Google a de bonnes voix du Portugal ; sinon, celui du téléphone.
-        demarrer(GOOGLE, moi) { if (!it) demarrer(null, moi) { ok -> if (!ok) info.value = InfoVoix(EtatVoix.ABSENTE) } }
+        demarrer(GOOGLE, moi) { if (!it) demarrer(null, moi) { ok -> if (!ok) {
+            info.value = InfoVoix(EtatVoix.ABSENTE)
+            if (reste > 0) fil.postDelayed({ if (moi == essai) ouvrir(reste - 1) }, 10_000)
+        } } }
     }
 
     private fun demarrer(paquet: String?, moi: Int, fin: (Boolean) -> Unit) {
@@ -72,11 +76,13 @@ class Voix(private val contexte: Context) {
             estDuPortugal(v.locale) && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in (v.features ?: emptySet())
         }
         // Hors ligne d'abord ; les voix en ligne seulement s'il n'y a rien d'autre.
-        val choix = trouvees.filter { !it.isNetworkConnectionRequired }.ifEmpty { trouvees }.sortedBy { it.name }
+        // « pt-PT-language » est, chez Google, le double d'une des autres.
+        val choix = trouvees.filter { !it.isNetworkConnectionRequired }.ifEmpty { trouvees }
+            .let { l -> l.filter { !it.name.endsWith("-language") }.ifEmpty { l } }.sortedBy { it.name }
         // Un moteur qui ne détaille pas ses voix portugaises est cru sur parole. S'il en montre une pas encore installée
         // ou seulement une brésilienne, non : il pourrait la remplacer sans le dire.
         val seule = choix.isEmpty() && moteurCroyable(toutes.map { it.locale }, langue)
-        Log.i("Sotaque", "Voix : ${choix.map { it.name }}, langue $langue, vues ${toutes.filter { it.locale.language in listOf("pt", "por") }.map { "${it.name} ${it.features}" }}")
+        Log.i("Sotaque", "Voix : ${choix.map { it.name }}, langue $langue, ${toutes.size} en tout")
         if (choix.isEmpty() && !seule) false else {
             voix = choix
             moteur = m

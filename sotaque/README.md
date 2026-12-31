@@ -11,7 +11,7 @@ Appli Android pour apprendre le **portugais du Portugal**, avec un coach, Zé le
 1. Ouvre les [releases](https://github.com/DisColow/mes-applis/releases?q=sotaque&expanded=true) sur ton téléphone (Android 8 ou plus) et télécharge `Sotaque.apk`.
 2. Ouvre le fichier et accepte l'installation depuis cette source.
 3. Réponds aux questions de Zé : pourquoi le portugais, combien de temps par jour, à quel moment.
-4. S'il manque la voix du Portugal, l'appli te guide pour l'ajouter. Choisis « Portugais (Portugal) », pas « (Brésil) ».
+4. S'il manque la voix du Portugal, le téléphone la télécharge souvent seul en une ou deux minutes, avec une connexion. Sinon, l'appli te guide pour l'ajouter. Choisis « Portugais (Portugal) », pas « (Brésil) ».
 
 | Premier lancement | S'il manque la voix |
 |---|---|
