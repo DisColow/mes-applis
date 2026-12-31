@@ -204,7 +204,19 @@ class PreviewTest {
             s.scrollTo(0, s.getChildAt(0).height)
         }
         RitualTest.now = day.minusDays(1).atTime(18, 10)
+        RitualTest.events = { dd ->
+            when (dd) {
+                day -> d.events
+                day.plusDays(1) -> listOf(CalendarRepo.DayEvent("Réunion projet", at(10, d = dd), at(11, d = dd), false))
+                day.plusDays(3) -> listOf(CalendarRepo.DayEvent("Dîner chez Paul", at(20, d = dd), at(22, d = dd), false))
+                else -> emptyList()
+            }
+        }
         shoot("revue", WeekActivity::class.java)
+        shoot("revue-bas", WeekActivity::class.java) { a ->
+            val s = scrollOf(a.window.decorView)!!
+            s.scrollTo(0, s.getChildAt(0).height)
+        }
         RitualTest.now = day.atTime(9, 5)
         shoot("escalade", EscalationActivity::class.java)
     }

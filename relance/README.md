@@ -104,7 +104,7 @@ chaque tâche.
 <p>
 <img src="docs/soir.png" width="260" alt="Bilan du soir : ta journée, bilans en attente">
 <img src="docs/soir-bas.png" width="260" alt="Bilan du soir : encore ouvert et 3 priorités pour demain">
-<img src="docs/revue.png" width="260" alt="Revue du dimanche : une tâche sans date à la fois">
+<img src="docs/revue.png" width="260" alt="Revue du dimanche : le récap de la semaine à venir">
 </p>
 
 ### Le bilan du soir 🌙
@@ -141,10 +141,20 @@ Tu peux aussi marquer une priorité du jour à tout moment dans le menu d'une t�
 
 ### La revue du dimanche ☀️
 
-Le **dimanche à 18h** (jour et heure réglables), une notification t'invite à trier tes **tâches sans date**,
-une par une : **Lui donner une date** (calendrier), **Garder sans date**, **C'est fait** ou **Abandonner**
-(avec *← Précédente* pour revenir en arrière). Les tâches gardées sans date **continuent de tourner** dans
-les relances, comme avant.
+Le **dimanche à 18h** (jour et heure réglables), une notification t'invite à faire ta revue :
+
+1. **Ta semaine à venir**, jour par jour du lundi au dimanche : tes rendez-vous (avec l'heure) et tes tâches
+   prévues, avec en tête ce qui est **à rattraper** (en retard ou pour aujourd'hui). Les jours vides sont
+   marqués *Libre 🌿*, les jours avec 6 choses ou plus *journée chargée*. Touche une tâche pour la marquer
+   **faite**, la **changer de jour** (pour équilibrer ta semaine) ou l'**abandonner**.
+2. **Tes tâches sans date**, une par une : **Lui donner une date** (calendrier), **Garder sans date**,
+   **C'est fait** ou **Abandonner** (avec *← Précédente* pour revenir en arrière). Une tâche datée ici
+   apparaît aussitôt dans la semaine. Les tâches gardées sans date **continuent de tourner** dans les
+   relances, comme avant.
+
+<p>
+<img src="docs/revue-bas.png" width="260" alt="Revue du dimanche : la fin de la semaine et le tri des tâches sans date">
+</p>
 
 ### L'escalade 🚨
 

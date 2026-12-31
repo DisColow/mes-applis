@@ -112,10 +112,13 @@ object Rituals {
             val start = millis(local.toLocalDate().atTime(weeklyAt(prefs)))
             val last = prefs.weeklyLastNotif
             if ((last < start || now - last >= WEEKLY_EVERY) && now - start <= WEEKLY_WINDOW) {
-                val n = Checks.inChosenLists(prefs, prefs.cachedTasks()).count { it.due == null }
-                notify(ctx, ID_WEEKLY, "🗂️ Ta revue du dimanche",
-                    if (n > 0) "$n tâche${if (n > 1) "s" else ""} sans date à trier : une date, on garde, ou on abandonne."
-                    else "Un petit tour de tes tâches sans date.",
+                val tasks = Checks.inChosenLists(prefs, prefs.cachedTasks())
+                val n = tasks.count { it.due == null }
+                val today = local.toLocalDate()
+                val week = tasks.count { it.due != null && it.due.isAfter(today) && !it.due.isAfter(today.plusDays(7)) }
+                notify(ctx, ID_WEEKLY, "🗓️ Ta revue du dimanche",
+                    "Ta semaine à venir ($week tâche${if (week > 1) "s" else ""}) d'un coup d'œil" +
+                        (if (n > 0) ", puis $n tâche${if (n > 1) "s" else ""} sans date à trier." else "."),
                     Intent(ctx, WeekActivity::class.java))
                 prefs.weeklyLastNotif = now
             }

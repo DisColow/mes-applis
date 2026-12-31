@@ -33,8 +33,9 @@ object RitualTest {
     var pending: List<Question>? = null
     var now: LocalDateTime? = null
     var forced = false
+    var events: ((LocalDate) -> List<CalendarRepo.DayEvent>)? = null
 
-    fun reset() { tasks = null; doneToday = null; pending = null; now = null; forced = false }
+    fun reset() { tasks = null; doneToday = null; pending = null; now = null; forced = false; events = null }
 }
 
 /**
@@ -509,20 +510,135 @@ class EveningActivity : RitualActivity() {
 // ================================================================== Revue du dimanche
 
 /**
- * La revue du dimanche : les tâches sans date, une par une. Pour chacune : lui donner une date,
+ * La revue du dimanche : d'abord le récap de la semaine à venir (jour par jour : rendez-vous et tâches,
+ * avec ce qui est à rattraper), puis les tâches sans date, une par une : lui donner une date,
  * la garder sans date, la cocher ou l'abandonner. (Elles continuent de tourner dans les relances.)
  */
 class WeekActivity : RitualActivity() {
     override val colors = intArrayOf(Pal.NIGHT, Pal.DAWN, Pal.SUNRISE)
     override val footerLabel = "Revue terminée ✓"
     private var items: List<GTask> = emptyList()
+    private var all: List<GTask> = emptyList()
     private var index = 0
     private val outcomes = mutableMapOf<String, String>()
+    private val eventsByDay = mutableMapOf<LocalDate, List<CalendarRepo.DayEvent>>()
+    private var sortCard: View? = null
 
     override fun build() {
         getSystemService(NotificationManager::class.java).cancel(Rituals.ID_WEEKLY)
-        items = loadTasks { fresh -> items = merge(fresh); render() }.filter { it.due == null }
+        all = loadTasks { fresh -> all = fresh; items = merge(fresh); render(keepScroll = true) }
+        items = all.filter { it.due == null }
         render()
+    }
+
+    private fun events(d: LocalDate): List<CalendarRepo.DayEvent> = eventsByDay.getOrPut(d) {
+        RitualTest.events?.invoke(d) ?: runCatching { CalendarRepo.todayEvents(this, prefs, d) }.getOrDefault(emptyList())
+    }
+
+    // ------------------------------------------------------------ Semaine à venir
+
+    private fun weekCard() {
+        val today = today()
+        val days = (1..7L).map { today.plusDays(it) }
+        val late = all.filter { it.due != null && !it.due.isAfter(today) }.sortedBy { it.due }
+        val week = all.filter { it.due != null && it.due.isAfter(today) && !it.due.isAfter(days.last()) }
+        val nEvents = days.sumOf { events(it).size }
+        val c = card("Ta semaine à venir",
+            "${plural(week.size, "tâche")} · ${plural(nEvents, "rendez-vous", "rendez-vous")}", Pal.BLUE, IconView.Kind.CALENDAR)
+        c.addView(ui.text("Touche une tâche pour la faire, la changer de jour ou l'abandonner.", 13f, Pal.MUTED)
+            .apply { setPadding(0, ui.dp(8), 0, ui.dp(2)) })
+        if (late.isNotEmpty()) {
+            dayHeader(c, "À rattraper", "${plural(late.size, "tâche")} en retard ou pour aujourd'hui", Pal.RED)
+            late.forEach { c.addView(weekTask(it, Pal.RED, dueLabel(it))) }
+        }
+        val prio = prefs.prioritiesFor(today.plusDays(1))
+        days.forEach { d ->
+            val ts = week.filter { it.due == d }
+            val ev = events(d)
+            val load = ts.size + ev.size
+            val name = d.format(DateTimeFormatter.ofPattern("EEEE d", Locale.FRENCH)).replaceFirstChar { it.uppercase() }
+            val sub = when {
+                load == 0 -> "Libre 🌿"
+                else -> listOfNotNull(
+                    if (ev.isNotEmpty()) plural(ev.size, "rdv", "rdv") else null,
+                    if (ts.isNotEmpty()) plural(ts.size, "tâche") else null,
+                    if (load >= 6) "journée chargée" else null,
+                ).joinToString(" · ")
+            }
+            dayHeader(c, name, sub, if (load >= 6) Pal.AMBER else Pal.MUTED)
+            ev.take(4).forEach { e ->
+                val row = ui.hbox().apply { setPadding(ui.dp(4), ui.dp(3), 0, ui.dp(3)) }
+                row.addView(ui.text(if (e.allDay) "Journée" else hm(e.begin), 12.5f, Pal.BLUE, ui.medium),
+                    LinearLayout.LayoutParams(ui.dp(58), -2))
+                row.addView(ui.text(e.title, 13.5f, Pal.MUTED, lines = 1), ui.lp(0, -2, 1f))
+                c.addView(row)
+            }
+            if (ev.size > 4) c.addView(ui.text("+ ${ev.size - 4} autres", 12.5f, Pal.MUTED).apply {
+                setPadding(ui.dp(62), ui.dp(2), 0, ui.dp(2))
+            })
+            ts.forEach { c.addView(weekTask(it, if (it.id in prio) 0xFFE8A33D.toInt() else Pal.ACCENT,
+                if (it.id in prio) "★ ${it.listTitle}" else it.listTitle)) }
+        }
+    }
+
+    private fun plural(n: Int, one: String, many: String = one + "s") = "$n ${if (n > 1) many else one}"
+
+    private fun hm(t: Long) = Logic.formatTime(Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalTime())
+
+    private fun dayHeader(c: LinearLayout, title: String, sub: String, subColor: Int) {
+        c.addView(ui.divider().apply { (layoutParams as LinearLayout.LayoutParams).setMargins(0, ui.dp(12), 0, ui.dp(10)) })
+        val row = ui.hbox().apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(ui.text(title, 15.5f, Pal.INK, ui.bold), ui.lp(0, -2, 1f))
+        row.addView(ui.text(sub, 12.5f, subColor, ui.medium))
+        c.addView(row, ui.lp().apply { bottomMargin = ui.dp(4) })
+    }
+
+    private fun weekTask(t: GTask, color: Int, sub: String): View {
+        val row = ui.hbox().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(ui.dp(4), ui.dp(7), ui.dp(4), ui.dp(7))
+            background = ui.ripple(null, 12f, Pal.alpha(color, 0x22))
+        }
+        row.addView(ui.dot(color, 9), LinearLayout.LayoutParams(ui.dp(9), ui.dp(9)).apply { marginEnd = ui.dp(12) })
+        val col = ui.vbox()
+        col.addView(ui.text(t.title, 15f, Pal.INK, ui.medium, lines = 2))
+        col.addView(ui.text(sub, 12f, Pal.MUTED, lines = 1).apply { setPadding(0, ui.dp(2), 0, 0) })
+        row.addView(col, ui.lp(0, -2, 1f))
+        row.addView(IconView(this, IconView.Kind.MORE, Pal.MUTED), LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)))
+        row.setOnClickListener {
+            android.widget.PopupMenu(this, row).apply {
+                menu.add(0, 1, 0, "C'est fait")
+                menu.add(0, 2, 1, "Changer de jour")
+                menu.add(0, 3, 2, "Abandonner")
+                setOnMenuItemClickListener {
+                    when (it.itemId) {
+                        1 -> { taskAction(t, ActionReceiver.TASK_DONE); drop(t, "✓ Faite") }
+                        2 -> moveTask(t)
+                        3 -> { taskAction(t, ActionReceiver.TASK_ABANDON); drop(t, "Abandonnée") }
+                    }
+                    true
+                }
+            }.show()
+        }
+        return row
+    }
+
+    private fun drop(t: GTask, msg: String) {
+        all = all.filter { it.id != t.id }
+        toast("$msg : ${t.title}")
+        render(keepScroll = true)
+    }
+
+    private fun moveTask(t: GTask) {
+        val d = t.due?.takeIf { it.isAfter(today()) } ?: today().plusDays(1)
+        DatePickerDialog(this, { _, y, m, day ->
+            val due = LocalDate.of(y, m + 1, day)
+            if (!testing) ActionReceiver.work(applicationContext, ActionReceiver.TASK_SET_DUE, mapOf(
+                "listId" to t.listId, "taskId" to t.id, "title" to t.title, "due" to due.toString()))
+            all = all.map { if (it.id == t.id) it.copy(due = due) else it }
+            toast("${t.title} → ${Logic.day(due)}")
+            render(keepScroll = true)
+        }, d.year, d.monthValue - 1, d.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() }.show()
     }
 
     /** Nouvelle liste en ligne : on garde l'ordre et ce qui a déjà été trié. */
@@ -533,16 +649,26 @@ class WeekActivity : RitualActivity() {
             undated.filter { it.id !in known }
     }
 
-    private fun render() {
+    private fun render(keepScroll: Boolean = false) {
+        val y = scroll.scrollY
         content.removeAllViews()
         val date = today().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)).replaceFirstChar { it.uppercase() }
         header("Ta revue", date, SunView(this))
-        note("Tes tâches sans date, une par une. Elles continuent aussi de revenir dans les relances.")
+        note("Ta semaine à venir d'un coup d'œil, puis tes tâches sans date, une par une.")
+        weekCard()
+        if (keepScroll) scroll.post { scroll.scrollTo(0, y) }
 
+        content.addView(ui.text("Tes tâches sans date", 20f, Color.WHITE, ui.medium).apply {
+            setPadding(ui.dp(6), ui.dp(28), 0, 0)
+        })
+        content.addView(ui.text("Elles continuent aussi de revenir dans les relances.", 14f, 0xD9FFFFFF.toInt()).apply {
+            setPadding(ui.dp(6), ui.dp(4), 0, 0)
+        })
         val total = items.size
         if (total == 0) {
             val c = card("Aucune tâche sans date", "Tout a une date. Rien à trier cette semaine.", Pal.GREEN, IconView.Kind.CHECK)
             c.setPadding(c.paddingLeft, c.paddingTop, c.paddingRight, ui.dp(18))
+            sortCard = c
             return
         }
         if (index >= total) {
@@ -555,8 +681,9 @@ class WeekActivity : RitualActivity() {
                 row.addView(ui.text(outcomes[t.id] ?: "", 12.5f, Pal.MUTED).apply { setPadding(ui.dp(10), 0, 0, 0) })
                 c.addView(row)
             }
-            c.addView(small("Revoir depuis le début", Pal.ACCENT, Ui.Style.TEXT) { index = 0; render() },
+            c.addView(small("Revoir depuis le début", Pal.ACCENT, Ui.Style.TEXT) { index = 0; render(); toSort() },
                 ui.lp(-2, -2).apply { topMargin = ui.dp(8) })
+            sortCard = c
             return
         }
 
@@ -589,16 +716,25 @@ class WeekActivity : RitualActivity() {
             }, ui.lp(0, -2, 1f))
         })
         c.addView(actions)
-        if (index > 0) c.addView(small("← Précédente", Pal.MUTED, Ui.Style.TEXT) { index--; render() }, ui.lp(-2, -2))
+        if (index > 0) c.addView(small("← Précédente", Pal.MUTED, Ui.Style.TEXT) { index--; render(); toSort() }, ui.lp(-2, -2))
+        sortCard = c
         ui.fadeIn(c, 12)
     }
 
+    /** Après un tri, on reste sur la carte de tri (sous le récap de la semaine). */
+    private fun toSort() = scroll.post { sortCard?.let { scroll.smoothScrollTo(0, (it.top - ui.dp(70)).coerceAtLeast(0)) } }
+
     private fun next(t: GTask, outcome: String) {
         outcomes[t.id] = outcome
+        // Une tâche datée ici apparaît aussi dans la semaine à venir.
+        all = all.map { a -> if (a.id == t.id && outcome.startsWith("📅")) a.copy(due = pickedDue ?: a.due) else a }
+            .filter { a -> !(a.id == t.id && (outcome.startsWith("✓") || outcome == "abandonnée")) }
         index++
         render()
-        scroll.post { scroll.smoothScrollTo(0, 0) }
+        toSort()
     }
+
+    private var pickedDue: LocalDate? = null
 
     private fun pickDate(t: GTask) {
         val d = today().plusDays(1)
@@ -606,6 +742,7 @@ class WeekActivity : RitualActivity() {
             val due = LocalDate.of(y, m + 1, day)
             if (!testing) ActionReceiver.work(applicationContext, ActionReceiver.TASK_SET_DUE, mapOf(
                 "listId" to t.listId, "taskId" to t.id, "title" to t.title, "due" to due.toString()))
+            pickedDue = due
             next(t, "📅 ${Logic.day(due)}")
         }, d.year, d.monthValue - 1, d.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() }.show()
     }

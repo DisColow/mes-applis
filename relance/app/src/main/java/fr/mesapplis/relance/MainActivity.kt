@@ -803,7 +803,7 @@ class MainActivity : Activity() {
                 }, ui.lp(-2, -2).apply { setMargins(ui.dp(4), ui.dp(2), 0, ui.dp(6)) })
             }
             c.addView(ui.divider())
-            c.addView(ui.switchRow("Revue du dimanche", "Les tâches sans date, une par une : une date, on garde, ou on abandonne.",
+            c.addView(ui.switchRow("Revue du dimanche", "Le récap de ta semaine à venir, puis les tâches sans date, une par une.",
                 prefs.weeklyEnabled) { prefs.weeklyEnabled = it; Scheduler.schedule(this); render() })
             if (prefs.weeklyEnabled) {
                 val days = java.time.DayOfWeek.values()
