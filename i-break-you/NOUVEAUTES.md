@@ -7,7 +7,9 @@
 - **Velours-sur-Sillon**, un village fermier. Ses champs sont en velours côtelé, et se labourent en planche.
 - **Seize lieux à découvrir.** Quand le vent emporte des pétales, il va toujours quelque part.
 - **Un quatrième camp, trois courses de planche**, des patrouilles, des chatons et trois nouvelles quêtes.
-- **Dans l'éditeur, un bouton « Collines ! »** fabrique des collines d'un clic. Le relief de toute la région est @
+- **Dans l'éditeur, un bouton « Collines ! »** fabrique des collines d'un clic. Le relief de toute la région est fait de la même façon : la pluie creuse, puis on retouche.
+- **En forêt, les arbres s'écartent de la caméra** au lieu de boucher l'écran.
+
 Les parties sauvegardées restent, mais le décor cassé et ta place dans la région repartent de zéro. En jeu libre, partir du niveau 23 ou plus fait commencer à Normopole.
 
 **Le premier village doit être plus fluide.** Le téléphone reçoit environ un tiers d'ordres de dessin en moins, et jusqu'à deux fois moins de triangles.
