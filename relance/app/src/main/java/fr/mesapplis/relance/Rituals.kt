@@ -42,6 +42,41 @@ object Rituals {
         return prefs.eveningForced && eveningDue(prefs, now)
     }
 
+    /** Revue obligatoire et pas encore faite (le jour de la revue, jusqu'à minuit). */
+    fun weeklyPending(ctx: Context, now: LocalDateTime = LocalDateTime.now()): Boolean {
+        val prefs = Prefs(ctx)
+        return prefs.weeklyForced && weeklyDue(prefs, now)
+    }
+
+    fun weeklyIntent(ctx: Context) = Intent(ctx, WeekActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION or
+            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+
+    /** Comme [showEvening], pour la revue du dimanche. */
+    fun showWeekly(ctx: Context, now: Long = System.currentTimeMillis()) {
+        val prefs = Prefs(ctx)
+        if (!weeklyPending(ctx) || Morning.inCall(ctx)) return
+        if (CalendarRepo.busyWith(ctx, now, CalendarRepo.watchedIds(ctx, prefs)) != null) return
+        prefs.weeklyLastNotif = now
+        if (Morning.canOverlay(ctx) && runCatching { ctx.startActivity(weeklyIntent(ctx)) }.isSuccess) return
+        val pi = PendingIntent.getActivity(ctx, ID_WEEKLY, weeklyIntent(ctx),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        ctx.getSystemService(NotificationManager::class.java).notify(ID_WEEKLY, Notification.Builder(ctx, CH_RITUAL)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("🗓️ Ta revue du dimanche")
+            .setContentText("Touche pour voir ta semaine à venir et trier tes tâches sans date.")
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setFullScreenIntent(pi, true)
+            .setContentIntent(pi)
+            .setOngoing(true)
+            .build())
+    }
+
+    /** Le prochain rituel obligatoire à afficher (la revue passe avant le bilan du soir). */
+    fun showPending(ctx: Context) {
+        if (weeklyPending(ctx)) showWeekly(ctx) else showEvening(ctx)
+    }
+
     fun eveningIntent(ctx: Context) = Intent(ctx, EveningActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION or
             Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
@@ -93,7 +128,13 @@ object Rituals {
         if (Morning.inCall(ctx)) return
         if (CalendarRepo.busyWith(ctx, now, CalendarRepo.watchedIds(ctx, prefs)) != null) return
 
-        if (eveningPending(ctx, local)) {
+        if (weeklyPending(ctx, local)) {
+            // Obligatoire : elle s'ouvre à l'heure, puis revient toutes les 45 min (et à chaque déverrouillage).
+            // Le bilan du soir attend qu'elle soit faite.
+            val last = prefs.weeklyLastNotif
+            val start = millis(local.toLocalDate().atTime(weeklyAt(prefs)))
+            if (last < start || now - last >= EVENING_EVERY) showWeekly(ctx, now)
+        } else if (eveningPending(ctx, local)) {
             // Obligatoire : il s'ouvre à l'heure, puis revient toutes les 45 min (et à chaque déverrouillage).
             val last = prefs.eveningLastNotif
             val start = millis(local.toLocalDate().atTime(eveningAt(prefs)))
@@ -108,7 +149,7 @@ object Rituals {
                 prefs.eveningLastNotif = now
             }
         }
-        if (weeklyDue(prefs, local)) {
+        if (weeklyDue(prefs, local) && !weeklyPending(ctx, local)) {
             val start = millis(local.toLocalDate().atTime(weeklyAt(prefs)))
             val last = prefs.weeklyLastNotif
             if ((last < start || now - last >= WEEKLY_EVERY) && now - start <= WEEKLY_WINDOW) {
@@ -140,7 +181,7 @@ object Rituals {
             var d = today
             while (d.dayOfWeek.value != prefs.weeklyDay || millis(d.atTime(weeklyAt(prefs))) <= now) {
                 if (d == today && d.dayOfWeek.value == prefs.weeklyDay &&
-                    prefs.weeklyLastNotif >= millis(d.atTime(weeklyAt(prefs)))) out += prefs.weeklyLastNotif + WEEKLY_EVERY
+                    prefs.weeklyLastNotif >= millis(d.atTime(weeklyAt(prefs)))) out += prefs.weeklyLastNotif + (if (prefs.weeklyForced) EVENING_EVERY else WEEKLY_EVERY)
                 d = d.plusDays(1)
             }
             out += millis(d.atTime(weeklyAt(prefs)))

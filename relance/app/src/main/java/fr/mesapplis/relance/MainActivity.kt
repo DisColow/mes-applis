@@ -818,6 +818,10 @@ class MainActivity : Activity() {
                 c.addView(ui.valueRow("Heure", Logic.formatTime(at)) {
                     pickTime(at) { prefs.weeklyAt = Logic.formatTime(it); Scheduler.schedule(this); render() }
                 })
+                c.addView(ui.switchRow("Obligatoire",
+                    "En plein écran à l'heure de la revue puis à chaque déverrouillage, jusqu'à ce que tu " +
+                        "touches Revue terminée (avant minuit). Le bilan du soir attend qu'elle soit faite.",
+                    prefs.weeklyForced) { prefs.weeklyForced = it; Scheduler.schedule(this); Morning.ensure(this); render() })
                 c.addView(ui.pill("Faire ma revue maintenant", 0xFF4A2A6E.toInt(), Ui.Style.TONAL) {
                     startActivity(Intent(this, WeekActivity::class.java))
                 }, ui.lp(-2, -2).apply { setMargins(ui.dp(4), ui.dp(2), 0, ui.dp(6)) })

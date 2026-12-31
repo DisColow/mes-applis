@@ -366,6 +366,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("weeklyEnabled", true)
         set(v) = sp.edit().putBoolean("weeklyEnabled", v).apply()
 
+    /** Revue du dimanche obligatoire : plein écran, ne se ferme qu'avec « Revue terminée ». */
+    var weeklyForced: Boolean
+        get() = sp.getBoolean("weeklyForced", true)
+        set(v) = sp.edit().putBoolean("weeklyForced", v).apply()
+
     /** Jour de la revue : 1 = lundi … 7 = dimanche. */
     var weeklyDay: Int
         get() = sp.getInt("weeklyDay", 7)

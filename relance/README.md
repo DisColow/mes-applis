@@ -141,7 +141,15 @@ Tu peux aussi marquer une priorité du jour à tout moment dans le menu d'une t�
 
 ### La revue du dimanche ☀️
 
-Le **dimanche à 18h** (jour et heure réglables), une notification t'invite à faire ta revue :
+Le **dimanche à 18h** (jour et heure réglables), la revue s'ouvre **en plein écran** et elle est
+**obligatoire** (par défaut), exactement comme le bilan du soir : elle revient à chaque déverrouillage et
+toutes les 45 min jusqu'à ce qu'elle soit faite (au plus tard minuit), et ne se ferme qu'avec
+**Revue terminée ✓**, une fois parcourue jusqu'en bas (le bouton affiche « Va jusqu'en bas ↓ » avant).
+Jamais pendant un appel ni un événement, et même cohabitation avec Impulsions. Le dimanche soir, le
+**bilan du soir attend que la revue soit faite**, puis prend la suite. En désactivant
+*Réglages → Rituels → Revue du dimanche → Obligatoire*, elle redevient une simple notification.
+
+La revue contient :
 
 1. **Ta semaine à venir**, jour par jour du lundi au dimanche : tes rendez-vous (avec l'heure) et tes tâches
    prévues, avec en tête ce qui est **à rattraper** (en retard ou pour aujourd'hui). Les jours vides sont

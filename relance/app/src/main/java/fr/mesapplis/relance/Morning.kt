@@ -61,7 +61,7 @@ object Morning {
     }
 
     /** Le service attend un déverrouillage : point du matin à lire ou bilan du soir à faire. */
-    fun waiting(ctx: Context) = pending(ctx) || Rituals.eveningPending(ctx)
+    fun waiting(ctx: Context) = pending(ctx) || Rituals.eveningPending(ctx) || Rituals.weeklyPending(ctx)
 
     fun canOverlay(ctx: Context) = Settings.canDrawOverlays(ctx)
 
@@ -72,9 +72,9 @@ object Morning {
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH_WAIT, "Point du matin et bilan du soir (en attente)",
+        nm.createNotificationChannel(NotificationChannel(CH_WAIT, "Point du matin, bilan et revue (en attente)",
             NotificationManager.IMPORTANCE_MIN).apply {
-            description = "Discrète : visible jusqu'à ce que tu aies lu ton point du matin ou fait ton bilan du soir"
+            description = "Discrète : visible jusqu'à ce que tu aies lu ton point du matin, ou fait ton bilan du soir ou ta revue"
             setShowBadge(false)
         })
         nm.createNotificationChannel(NotificationChannel(CH_BRIEF, "Point du matin",
@@ -137,7 +137,7 @@ class MorningService : Service() {
             handler.removeCallbacksAndMessages(null)
             handler.postDelayed({
                 val app = applicationContext
-                if (Morning.pending(app)) Morning.show(app) else Rituals.showEvening(app)
+                if (Morning.pending(app)) Morning.show(app) else Rituals.showPending(app)
             }, 1200)
             scheduleStop()
         }
@@ -153,7 +153,11 @@ class MorningService : Service() {
         val morning = Morning.pending(this)
         val n = Notification.Builder(this, Morning.CH_WAIT)
             .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle(if (morning) "Point du matin prêt" else "Bilan du soir à faire")
+            .setContentTitle(when {
+                morning -> "Point du matin prêt"
+                Rituals.weeklyPending(this) -> "Revue du dimanche à faire"
+                else -> "Bilan du soir à faire"
+            })
             .setContentText("Il s'affichera quand tu déverrouilleras ton téléphone")
             .setContentIntent(open)
             .setOngoing(true)

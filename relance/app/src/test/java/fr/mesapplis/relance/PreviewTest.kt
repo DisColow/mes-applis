@@ -212,11 +212,13 @@ class PreviewTest {
                 else -> emptyList()
             }
         }
+        RitualTest.forced = true
         shoot("revue", WeekActivity::class.java)
         shoot("revue-bas", WeekActivity::class.java) { a ->
             val s = scrollOf(a.window.decorView)!!
             s.scrollTo(0, s.getChildAt(0).height)
         }
+        RitualTest.forced = false
         RitualTest.now = day.atTime(9, 5)
         shoot("escalade", EscalationActivity::class.java)
     }
