@@ -3801,7 +3801,7 @@ func voisins() -> void:
 	v.recoit(20)
 	verifie(v.ardoise == 0 and m.pieces > 8, "puis elles sont de nouveau à lui (%d)" % m.pieces)
 	# Tout le village : furieux, prix doublés, et ça ne dépasse pas.
-	for b: Batiment in m.batiments.filter(func(x: Batiment) -> bool: return x.camp == Casse.Camp.VILLAGE and x.principal == null and x.restants == x.total and x.position.x < Plaine.X0):
+	for b: Batiment in m.batiments.filter(func(x: Batiment) -> bool: return x.camp == Casse.Camp.VILLAGE and x.principal == null and x.restants == x.total and not m._chats.any(func(q: Dictionary) -> bool: return q.batiment == x)).slice(0, 14):
 		m.frappe_zone(b.position + Vector3.UP * 3, 12.0, 999.0, Vector3.LEFT * 4)
 		await images(30)
 	await images(100)
@@ -4559,10 +4559,13 @@ func captures_pouvoirs() -> void:
 
 
 ## Le robot va au bâtiment intact le plus proche, tape, recommence.
+## Dans la première région, du niveau 1 à la porte de Normopole ; avec ZONE=normopole, du niveau 23 à la chute du siège.
 func parcours() -> void:
-	principal.interface._lance(1)
+	var ville: bool = principal.depart == Mondes.NORMOPOLE
+	principal.interface._lance(Monde.DEPART_VILLE if ville else 1)
 	await images(60)
 	var m := monde()
+	var gagne := func() -> bool: return m.fini if ville else m.camps.prochain() == null and m._antennes[1].detruit
 	var h := m.heros
 	var dernier := 0
 	var bloque := 0
@@ -4573,7 +4576,7 @@ func parcours() -> void:
 	var lents := 0
 	var lances := 0
 	var horloge := Time.get_ticks_usec()
-	while not m.fini and i < 60 * 60 * minutes:
+	while not gagne.call() and i < 60 * 60 * minutes:
 		i += 1
 		var cible := Vector3.INF
 		var mieux := 1e9
@@ -4589,10 +4592,15 @@ func parcours() -> void:
 			if d < mieux:
 				mieux = d
 				cible = _bloc_bas(b, h.position)
+		for c: Camp in (m.camps.liste if m.camps else []):  # Plus un bâtiment debout : restent les miradors et la machine à gris.
+			for t: Variant in c.miradors + [c.pompe]:
+				if c.etat != Camp.Etat.LIBRE and c.debout(t) and t.position.distance_to(h.position) + 60.0 < mieux:
+					mieux = t.position.distance_to(h.position) + 60.0
+					cible = t.position
 		var bat := m.machine.active
 		if not bat and m.cible == m.machine:
 			cible = m.machine.position
-		for bord: Vector2 in [Vector2(-150, -163), Vector2(-247, -262)]:  # Par le tunnel, puis par l'escalier.
+		for bord: Vector2 in [Vector2(-150, -163), Vector2(-247, -262)] if ville else []:  # Par le tunnel, puis par l'escalier.
 			var nord := cible.z < h.position.z
 			var de := bord.x if nord else bord.y
 			var a := bord.y if nord else bord.x
@@ -4644,7 +4652,8 @@ func parcours() -> void:
 	print("pannes : %d" % _tombes)
 	print("voisinage : colère %.0f, %d pièces de réparations" % [m.voisinage.colere, m.voisinage.payees + m.voisinage.ardoise])
 	print("fin à %.0f s, niveau %d, %d blocs, %d envolés, chatons %d/%d" % [m.temps, m.niveau, m.blocs_casses, m.ennemis_envoles, m.chats_sauves, m.chats_total])
-	verifie(m.fini, "le robot finit la partie")
+	verifie(gagne.call(), "le robot fait tomber NORMA" if ville else "le robot libère les quatre camps et fait tomber la grande antenne")
+	verifie(ville or m.verrou_normopole() == "", "et la porte de Normopole est ouverte")
 
 
 ## Vérifie que chaque palier contient le bon nombre de débris et que la mesure va au bout.
@@ -7320,7 +7329,7 @@ func captures_barrages() -> void:
 	m.temps = 10.0
 	principal.interface._menu.visible = false
 	principal.interface._hud.visible = true
-	for k: int in [0, 1, 2]:
+	for k: int in g.sur:  # Le pont dans la première région ; avec ZONE=normopole, le tunnel et l'escalier.
 		for sur_soi in 2:
 			if sur_soi:
 				g.gagne(k)

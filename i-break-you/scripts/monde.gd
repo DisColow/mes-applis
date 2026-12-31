@@ -656,7 +656,7 @@ func pose_portail(a: Dictionary) -> Portail:
 	p.monde = self
 	if a.vers == Mondes.POURSUITE:
 		p.verrou = verrou_poursuite
-	elif a.vers == Mondes.NORMOPOLE:
+	elif a.vers == Mondes.NORMOPOLE and zone == "monde":  # De Morneville, on y revient sans permission.
 		p.verrou = verrou_normopole
 	p.transform = Transform3D(Basis(Vector3.UP, a.rot), Vector3(a.x, hauteur(a.x, a.z), a.z))
 	add_child(p)
@@ -1775,6 +1775,8 @@ func charge(d: Dictionary) -> void:
 		quetes.charge(d.quetes)
 	if complete():
 		barrages.charge(d.get("barrages", []), niveau)
+	if contrees.is_inside_tree():
+		contrees.charge(d.get("contrees", {}))
 	if d.carte != _signature():  # On garde ses muscles et ses quêtes ; la carte, elle, est neuve.
 		message.emit("Le jeu a changé depuis : la carte est comme neuve.")
 		if d.has("mission"):
@@ -1819,7 +1821,6 @@ func charge(d: Dictionary) -> void:
 		montagne.charge(d.montagne)
 		passages.charge(d.passages)
 		camps.charge(d.camps)
-		contrees.charge(d.get("contrees", {}))
 	for h in herbes:
 		if h.is_inside_tree():
 			h.refait(Vector3.ZERO, 10000.0)

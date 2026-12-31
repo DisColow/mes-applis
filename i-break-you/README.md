@@ -99,6 +99,7 @@ Il ouvre le vrai monde du jeu, vu d'en haut.
 - **Eau** : « Lac », puis cliquer pour le poser ; « Rivière », puis dessiner son chemin bouton appuyé ; « Cascade », puis cliquer, et R pour la tourner. Cliquer dans l'eau la reprend : taille, profondeur et niveau se
   règlent à droite, dans la Vallée des cascades aussi. Le lit se creuse tout seul : le pinceau de relief n'y change rien.
 - **Relief, Peindre, Forêt** : des pinceaux. Ctrl + molette change leur taille.
+- **Collines !**, dans Relief : un clic fabrique des collines dans le rond du pinceau, creusées par la pluie. Chaque clic donne une autre forme ; Ctrl+Z si elle ne plaît pas, puis on retouche avec les autres pinceaux.
 - **Essayer ici (F5)** : une vraie partie sur cette carte, là où l'on regarde. F5 encore pour revenir.
 - **Vue** : molette pour approcher, clic droit tenu pour tourner, ZQSD ou molette tenue pour avancer, ou un clic sur la petite carte.
 
@@ -182,6 +183,33 @@ Ce qui est loin est simplifié (`scripts/finesse.gd`) : au-delà de 90 m, les b�
 
 Le relief, les chemins et la vie sont dans `scripts/village.gd`, les ponts dans `scripts/pont.gd`.
 Essais : `village` et `captures-village`.
+
+## La première région
+
+Tout autour du hameau, une région de 880 m de côté, avec du relief. NORMA et sa ville n'y sont plus : **Normopole** est devenue la dernière région, derrière une arche au fond des lavandes.
+
+| Depuis le mont Genou | Les collines roussies |
+|---|---|
+| ![Depuis le mont Genou](docs/region-mont.png) | ![Les collines roussies](docs/region-col-automne.png) |
+| **Velours-sur-Sillon** | **Ses champs en velours côtelé** |
+| ![Velours-sur-Sillon](docs/region-velours.png) | ![Les champs](docs/region-champs.png) |
+| **La pile de livres** | **Le réveil enterré** |
+| ![La pile de livres](docs/region-livres.png) | ![Le réveil](docs/region-reveil.png) |
+| **La lampe de bureau** | **Les terrasses de lavande** |
+| ![La lampe](docs/region-lampe.png) | ![Les lavandes](docs/region-lavande.png) |
+
+- **Quatre contrées, une couleur et un arbre chacune** : les prés clairs, les collines d'automne, les lavandes et leurs cyprès, la grande forêt sombre. Au milieu, le **mont Genou** et son chemin qui tourne jusqu'en haut.
+- **Trois objets géants** se voient de partout : une pile de livres, une lampe de bureau, un réveil à moitié enterré. Ils se grimpent, avec une récompense au sommet. Le réveil est arrêté à 7 h 12 ; il sonne quand la grande antenne tombe.
+- **Velours-sur-Sillon**, village fermier : une étable, un moulin, un silo en boîte de conserve, un épouvantail géant, et des champs en velours côtelé que l'on **laboure en planche**. Ça pousse derrière.
+- **Seize lieux à découvrir**, chacun avec son nom à l'écran, et quelques pièces. De temps en temps, une rafale de pétales part vers le prochain.
+- **Quatre camps**, trois nouvelles courses, des attractions à casser, des patrouilles et des boulons le long des routes, trois chatons.
+- **Deux entrées** depuis le hameau : le pont de la plaine, et le col au bout du vallon.
+
+**Le relief est calculé**, comme dans les outils de terrain : on dessine les grandes formes, puis 150 000 gouttes de pluie les creusent (`scripts/erosion.gd`), et les routes, les villages et les camps y font leur place (`scripts/relief.gd`). Le résultat est rangé dans `cartes/relief.bin`. Après un changement de route, de camp ou de forme, le refaire : `godot --headless --path . -- relief`.
+
+Tout ce qui est au-delà de 300 m est redessiné en un seul maillage simple aux couleurs de plus en plus pâles (`scripts/panorama.gd`) : la vue porte jusqu'au bout, pour presque rien.
+
+Contenu et textes : `scripts/contrees.gd` et `scripts/reperes.gd` ; le vallon : `scripts/vallon.gd` ; la ville : `scripts/normopole.gd`. Essais : `region`, `vue-region`, `captures-region`.
 
 ## Le mode histoire
 
@@ -1162,16 +1190,21 @@ Essais : `defis`, `defis-editeur`, `defis-mesure ID` (un robot joue de plein de 
 
 Une arche mène d'une carte à l'autre, avec un court chargement. On garde son niveau, ses pièces, ses muscles et ses quêtes, et chaque carte reste telle qu'on l'a laissée.
 
-| Chutt, au bout de la plaine | Morneville, près du siège | La course-poursuite, encore barrée |
-|---|---|---|
-| ![Chutt](docs/arche-chutt.png) | ![Morneville](docs/arche-morneville.png) | ![Course-poursuite](docs/arche-poursuite.png) |
+| Chutt, au bout de la forêt | La porte de Normopole, au fond des lavandes |
+|---|---|
+| ![Chutt](docs/arche-chutt.png) | ![Normopole](docs/arche-normopole.png) |
+
+| Morneville, dans Normopole, près du siège | La course-poursuite, encore barrée |
+|---|---|
+| ![Morneville](docs/arche-morneville.png) | ![Course-poursuite](docs/arche-poursuite.png) |
 
 | Arche | Où | Pour passer |
 |---|---|---|
 | Vallée des cascades | à l'ouest du hameau | rien |
 | Course-poursuite | à l'entrée de la Grande Plaine | terminer les deux courses de planche |
-| Chutt | à l'autre bout de la Grande Plaine | ouvrir le pont |
-| Morneville | à droite du siège de NORMA | ouvrir le grand escalier ; niveau 35 conseillé |
+| Chutt | au bout de la forêt des Chuchotis | ouvrir le pont |
+| Normopole, la dernière région | derrière le réveil enterré, au fond des lavandes | démolir la grande antenne ; ouverte d'emblée en partant du niveau 23 ou plus |
+| Morneville | à Normopole, à droite du siège de NORMA | ouvrir le grand escalier ; niveau 35 conseillé |
 
 Les arches se déplacent dans l'éditeur. Dans le code : `Mondes` (où elles mènent), `Portail.verrou` (ce qui les barre), `Monde.accueille` (ce qui se passe en arrivant). Essais : `voyages`, `rampes`, `captures-voyages`.
 
@@ -1230,13 +1263,14 @@ cassées ne sont pas encore reconstruites, même réparations payées.
 
 ![Un camp de NORMA](docs/camp-2.png)
 
-Trois camps occupent la Grande Plaine. Une machine à dépression y **avale les couleurs du pays** : herbe, terre et maisons sont
+Quatre camps occupent la Grande Plaine. Une machine à dépression y **avale les couleurs du pays** : herbe, terre et maisons sont
 grises tout autour, et les habitants sont partis.
 
 | Camp | Niveau conseillé | Ce qu'il y a dedans |
 |---|---|---|
 | Le guichet des loyers | 5 | 3 baraques en bois, 1 mirador |
 | La salle d'attente | 12 | 3 bâtiments en brique, 1 mirador, une **tour de guet** sur 9 pieds |
+| La scierie | 16 | 4 bâtiments en bois, 2 miradors, une tour de guet, au bord de la grande forêt |
 | L'usine à gris | 20 | 4 bâtiments en béton, 2 miradors, la **tour des archives** sur 20 pieds |
 
 - **Pour libérer un camp**, il faut raser ses bâtiments et sa machine. Les pastilles du haut de l'écran montrent ce qu'il reste.
@@ -1268,12 +1302,12 @@ Pour ajouter un camp, une ligne suffit dans la table `LIEUX` de `scripts/camps.g
 
 ### Les grands barrages
 
-Trois barrages de NORMA coupent la carte et ferment la suite de l'histoire. Aucune Force ne les casse : il faut un
+Trois barrages de NORMA ferment la suite de l'histoire : le premier devant la Grande Plaine, les deux autres à Normopole. Aucune Force ne les casse : il faut un
 équipement gagné en avançant. Un panneau montre l'objet, en gris tant qu'il manque, en couleur une fois gagné.
 
 | Barrage | Mur | Équipement | Où le gagner | Derrière |
 |---|---|---|---|---|
-| Le pont de la plaine | paperasse refusée | le tampon géant | raser les deux agences de NORMA, au village (étape de la première mission) | la Grande Plaine |
+| Le pont de la plaine | paperasse refusée | le tampon géant | raser les deux agences de NORMA, dans le vallon (étape de la première mission) | la Grande Plaine |
 | Le tunnel de la ville | rideau de fer | la griffe du Tamanorme | démonter le Tamanorme | la ville |
 | Le grand escalier | verre blindé | la voix de Philomène | sauver Chutt | le siège de NORMA |
 
@@ -1409,7 +1443,7 @@ ville par terre, M. Plinthe envoie la facture.
 
 ### Le but
 
-Devenir niveau 12, démonter le Tamanorme, puis abattre l'antenne du village, celle de la ville, et le siège de NORMA. Une
+Devenir niveau 12, démonter le Tamanorme, abattre l'antenne du vallon, libérer les quatre camps, faire tomber la grande antenne, puis passer l'arche de Normopole : l'antenne du faubourg, celle de la ville, et le siège de NORMA. Une
 flèche jaune montre la prochaine cible. Des chatons attendent sur certains toits : quand le bâtiment
 tombe, ils descendent en ombrelle, et c'est compté. De loin, ils te suivent du regard et te font signe de la patte.
 
@@ -1495,7 +1529,8 @@ D'où les réglages du jeu : 400 débris en « normal », 600 en « énormément
 ## Limites connues
 
 - Les dialogues n'ont pas encore été mesurés sur un vrai téléphone. Les voix sont du charabia fabriqué par le code.
-- C'est un prototype : une seule carte et une plaine, une partie courte.
+- C'est un prototype : une première région entière, puis la dernière. Les régions du milieu n'existent pas encore, l'arche de Normopole les remplace.
+- La première région n'a été parcourue que par des robots : sa durée est à mesurer avec de vrais joueurs, et sa fluidité sur un vrai téléphone.
 - La fluidité n'a été mesurée que sur un téléphone, un Poco F7 (voir le banc d'essai).
 - Le banc d'essai ne compte ni les combats ni les pans de mur qui tombent : une partie coûte un peu plus.
 - La planche n'a été pilotée que par un robot, qui fait l'or sur les deux défis : les temps à battre restent à régler

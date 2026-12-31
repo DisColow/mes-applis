@@ -936,6 +936,36 @@ func arbres_pres(p: Vector3, r: float) -> PackedInt32Array:
 	return fin
 
 
+var _tasses := {}  ## Arbre : sa taille, de 0 à 1.
+
+
+## Un arbre qui avale la caméra se fait tout petit, le temps qu'elle passe : sinon l'écran est noir. L'arbre lointain, jamais touché, garde la bonne taille.
+func _tasse(dt: float) -> void:
+	if Carte.edition:
+		return
+	var o := monde.camera.global_position
+	for k in arbres_pres(o - Vector3.UP * 6.0, 9.0):
+		if not _tasses.has(k) and _avale(k, o):
+			_tasses[k] = 1.0
+	for k: int in _tasses.keys():
+		var a := arbres[k]
+		var t := move_toward(_tasses[k], 0.0 if _avale(k, o) else 1.0, dt * 6.0)
+		if not a.vivant or t == 1.0:
+			_tasses.erase(k)
+		if a.vivant and (t != _tasses.get(k, -1.0)):
+			var tr: Transform3D = _lots_loin[a.lot].multimesh.get_instance_transform(a.i)
+			_lots[a.lot].multimesh.set_instance_transform(a.i, Transform3D(tr.basis.scaled(Vector3.ONE * maxf(t, 0.02)), tr.origin))
+			if t < 1.0:
+				_tasses[k] = t
+
+
+func _avale(k: int, o: Vector3) -> bool:
+	var a := arbres[k]
+	var b := _lots[a.lot].multimesh.mesh.get_aabb()
+	var p: Vector3 = a.p
+	return Vector2(o.x - p.x, o.z - p.z).length() < (b.size.x + b.size.z) * 0.25 * a.e + 0.5 and o.y < p.y + b.end.y * a.e + 0.5
+
+
 ## L'arbre quitte la forêt en entier, avec ses racines et sa dignité.
 func deracine(k: int, impulsion: Vector3) -> void:
 	var a := arbres[k]
@@ -983,6 +1013,7 @@ func _process(dt: float) -> void:
 		return
 	visible = true
 	_t += dt
+	_tasse(dt)
 	var b := Basis.from_euler(Vector3(0.35, _t * 2.6, 0))
 	for k in boulons.size():
 		if boulons[k].y < -50.0 or _t > 0.1 and absf(boulons[k].x - h.position.x) + absf(boulons[k].z - h.position.z) > 260.0:

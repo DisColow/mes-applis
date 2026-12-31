@@ -48,6 +48,7 @@ func passe(vers: String, max_images := 260) -> bool:
 			await images(40)
 			return true
 	h().entree = Vector2.ZERO
+	print("  pas passé : héros %s, arche %s, figé %s, en jeu %s, sieste %s" % [h().global_position, p.global_position, h().fige, m().en_jeu, h().sieste])
 	return false
 
 
@@ -86,18 +87,30 @@ func voyages() -> void:
 	m().pieces = 41
 	m().temps = 60.0
 	await images(10)
-	for vers: String in [Mondes.CHUTT, Mondes.MORNEVILLE, Mondes.POURSUITE]:
+	_arches([Mondes.CHUTT, Mondes.NORMOPOLE, Mondes.POURSUITE])
+	ok(m().portail_vers(Mondes.MORNEVILLE) == null, "Morneville n'est pas dans la première région")
+	ok(Mondes.toutes().all(func(id: String) -> bool: return not Mondes.A_PART.has(id)), "l'éditeur ne propose pas les cartes qu'il ne sait pas ouvrir")
+	await _la_poursuite()
+	await _chutt()
+	await _normopole()
+	await _morneville()
+	ok(await passe(Mondes.NORMOPOLE), "de Morneville, on revient dans Normopole")
+	essai._calme()
+	ok(await passe("monde"), "de Normopole, on rentre dans la première région")
+	ok(m().zone == "monde" and h().position.distance_to(m().portail_vers(Mondes.NORMOPOLE).position) < 9.0 and m().poursuite_faite, "au pied du réveil, comme on l'avait laissée")
+
+
+## Chaque arche est là, bien nommée, et rien ne gêne le passage.
+func _arches(ou: Array) -> void:
+	for vers: String in ou:
 		var p := m().portail_vers(vers)
 		ok(p != null and p.nom == Mondes.nom(vers), "une arche mène à : %s" % Mondes.nom(vers))
 		for o in m().objets + m().batiments + m().structures:
 			if Vector2(o.position.x - p.position.x, o.position.z - p.position.z).length() < 5.0:
 				ok(false, "gêne l'arche %s : %s" % [vers, o])
-		ok(m().plaine.arbres_pres(p.position, 5.0).is_empty(), "pas d'arbre dans le passage")
+		if m().plaine:
+			ok(m().plaine.arbres_pres(p.position, 5.0).is_empty(), "pas d'arbre dans le passage")
 		ok(not Barrages.reserve(p.position.x, p.position.z), "ni de barrage")
-	ok(Mondes.toutes().all(func(id: String) -> bool: return not Mondes.A_PART.has(id)), "l'éditeur ne propose pas les cartes qu'il ne sait pas ouvrir")
-	await _la_poursuite()
-	await _chutt()
-	await _morneville()
 
 
 func _la_poursuite() -> void:
@@ -167,6 +180,20 @@ func _chutt() -> void:
 	ok(m().quetes.trouve("chutt").etat == Quete.Etat.FINIE, "la quête de Chutt est finie")
 
 
+func _normopole() -> void:
+	var pieces := m().pieces
+	ok(await passe(Mondes.NORMOPOLE), "on passe la porte de Normopole")
+	essai._calme()
+	ok(m() is Normopole and m().partie == 12 and m().niveau == 12 and m().pieces >= pieces, "avec son niveau et ses pièces (%d, %d, %d)" % [m().niveau, pieces, m().pieces])
+	await _reprend()
+	ok(m() is Normopole and m().partie == 12, "après une panne, il reprend dans Normopole")
+	essai._calme()
+	_arches([Mondes.MORNEVILLE, "monde"])
+	m().barrages.ouvre_tout()
+	m().temps = 60.0
+	await images(60)
+
+
 func _morneville() -> void:
 	ok(m().quetes.trouve("morneville").etat == Quete.Etat.EN_COURS, "le carnet parle de Morneville")
 	var dit := [""]
@@ -176,8 +203,8 @@ func _morneville() -> void:
 	var v := m() as VilleGrise
 	ok(v != null and v.camera.pietonne and v.partie == 12 and v.portails.size() == 1, "la ville grise, vue de la rue, avec l'arche du retour")
 	v._vus[1] = true
-	ok(await passe("monde"), "on en ressort")
-	ok(m().zone == "monde" and not m().camera.pietonne and h().position.distance_to(m().portail_vers(Mondes.MORNEVILLE).position) < 9.0, "à côté du siège de NORMA")
+	ok(await passe(Mondes.NORMOPOLE), "on en ressort")
+	ok(m().zone == Mondes.NORMOPOLE and not m().camera.pietonne and h().position.distance_to(m().portail_vers(Mondes.MORNEVILLE).position) < 9.0, "à côté du siège de NORMA")
 	essai._calme()
 	ok(await passe(Mondes.MORNEVILLE), "on y retourne")
 	v = m() as VilleGrise
@@ -186,7 +213,7 @@ func _morneville() -> void:
 	v._victoire()
 	ok(await _attends(func() -> bool: return ui()._popup != null, 900), "la ville est tombée")
 	ok(_bouton("Rentrer"), "on peut rentrer tout de suite")
-	ok(await _attends(func() -> bool: return m().zone == "monde" and m().en_jeu and not h().fige, 600), "retour dans la ville de NORMA")
+	ok(await _attends(func() -> bool: return m().zone == Mondes.NORMOPOLE and m().en_jeu and not h().fige, 600), "retour dans la ville de NORMA")
 	essai._calme()
 	await images(90)
 	ok(m().ailleurs[Mondes.MORNEVILLE].get("tombee", false) and m().quetes.trouve("morneville").etat == Quete.Etat.FINIE, "la quête de Morneville est finie")
@@ -314,9 +341,13 @@ func captures() -> void:
 	h().carrure.points = 0
 	h().competences.points = 0
 	m()._renfort = 9999.0
+	if m() is Normopole:  # ZONE=normopole : l'arche de là-bas seulement.
+		await _vue(m().portail_vers(Mondes.MORNEVILLE), Vector3(2, 0, 19), "arche-morneville")
+		RenderingServer.render_loop_enabled = true
+		return
 	await _vue(m().portail_vers(Mondes.POURSUITE), Vector3(-4, 0, 20), "arche-poursuite")
-	await _vue(m().portail_vers(Mondes.CHUTT), Vector3(4, 0, 21), "arche-chutt")
-	await _vue(m().portail_vers(Mondes.MORNEVILLE), Vector3(2, 0, 19), "arche-morneville")
+	await _vue(m().portail_vers(Mondes.CHUTT), Vector3(-1, 0, 13), "arche-chutt")
+	await _vue(m().portail_vers(Mondes.NORMOPOLE), Vector3(-3, 0, 19), "arche-normopole")
 	var l := m().plaine.rails[0]
 	var t := (l[5] - l[4]).cross(Vector3.UP).normalized()
 	h().position = l[4] - t * 12.0

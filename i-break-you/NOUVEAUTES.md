@@ -1,3 +1,15 @@
+**La première région est entière.** Quatre fois plus de terrain, du vrai relief, et la ville n'est plus à côté du premier village.
+
+- **La ville est partie.** Elle s'appelle Normopole et c'est la dernière région. On y entre par une arche, tout au fond, après avoir réveillé la plaine.
+- **Derrière le hameau, un vallon** où le vert tourne peu à peu à l'orange, jusqu'à un deuxième col.
+- **Quatre contrées** : les prés, les collines d'automne, les lavandes, la grande forêt. Et le mont Genou au milieu, d'où l'on voit tout.
+- **Trois objets géants à grimper** : une pile de livres, une lampe de bureau, un réveil à moitié enterré.
+- **Velours-sur-Sillon**, un village fermier. Ses champs sont en velours côtelé, et se labourent en planche.
+- **Seize lieux à découvrir.** Quand le vent emporte des pétales, il va toujours quelque part.
+- **Un quatrième camp, trois courses de planche**, des patrouilles, des chatons et trois nouvelles quêtes.
+- **Dans l'éditeur, un bouton « Collines ! »** fabrique des collines d'un clic. Le relief de toute la région est @
+Les parties sauvegardées restent, mais le décor cassé et ta place dans la région repartent de zéro. En jeu libre, partir du niveau 23 ou plus fait commencer à Normopole.
+
 **Le premier village doit être plus fluide.** Le téléphone reçoit environ un tiers d'ordres de dessin en moins, et jusqu'à deux fois moins de triangles.
 
 - **La ville d'à côté** pesait à elle seule un tiers des triangles. De loin, elle est maintenant dessinée sans ses joints ni ses contours. Elle les retrouve quand tu approches.

@@ -6,7 +6,7 @@ extends Node
 var essai: Node
 
 ## nom, œil (x, hauteur au-dessus du sol, z), ce qu'on regarde (pareil).
-const VUES := [["col", Vector3(100, 4, -41), Vector3(300, 14, -250)], ["mont", Vector3(526, 5, -339), Vector3(300, -20, -560)], ["mont-est", Vector3(514, 6, -350), Vector3(850, 0, -600)], ["mont-sud", Vector3(520, 6, -345), Vector3(760, 0, 0)],
+const VUES := [["col", Vector3(100, 4, -41), Vector3(300, 14, -250)], ["mont", Vector3(502, 14, -365), Vector3(300, -20, -560)], ["mont-est", Vector3(514, 6, -350), Vector3(850, 0, -600)], ["mont-sud", Vector3(520, 6, -345), Vector3(760, 0, 0)],
 	["vallon", Vector3(2, 5, -76), Vector3(-6, 4, -130)], ["vallon-nord", Vector3(12, 8, -214), Vector3(0, 8, -290)], ["hameau", Vector3(1.5, 4, 15), Vector3(-7, 1, -30)],
 	["col-automne", Vector3(262, 5, -352), Vector3(250, 6, -500)], ["velours", Vector3(252, 5, -487), Vector3(300, 4, -510)], ["velours-place", Vector3(285, 3, -486), Vector3(292, 4, -520)], ["velours-ciel", Vector3(170, 42, -455), Vector3(262, 0, -508)], ["champs", Vector3(246, 4, -478), Vector3(200, 4, -530)],
 	["livres", Vector3(215, 8, -625), Vector3(150, 20, -682)], ["automne", Vector3(330, 9, -650), Vector3(560, 10, -620)],
@@ -22,7 +22,7 @@ func ok(vrai: bool, quoi: String) -> void:
 func joue() -> void:
 	match essai.mode:
 		"region": await verifie_tout()
-		"captures-region": await vues(["mont", "col-automne", "velours", "livres", "reveil", "lampe", "lavande", "foret"], "region-")
+		"captures-region": await vues(["mont", "col-automne", "velours", "champs", "livres", "reveil", "lampe", "lavande", "foret"], "region-")
 		"vue-region":
 			var noms := Array(OS.get_cmdline_user_args()).slice(1)
 			await vues(noms if noms else VUES.map(func(v: Array) -> String: return v[0]), "/tmp/vues/r-")

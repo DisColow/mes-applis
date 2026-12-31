@@ -239,6 +239,8 @@ func _jouer(niveau: int) -> void:
 
 
 func _mesurer() -> void:
+	if monde.zone != Mondes.NORMOPOLE:  # Le carrefour de la ville : le pire à dessiner, et de quoi comparer avec les mesures d'avant.
+		_change_monde(Mondes.cree(Mondes.NORMOPOLE))
 	banc = Banc.new()
 	banc.monde = monde
 	banc.interface = interface

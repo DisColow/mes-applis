@@ -374,7 +374,7 @@ func _choisit_depart() -> void:
 	_ouvre_popup("JEU LIBRE", [
 		_ligne("D'où veux-tu partir ?"),
 		grille,
-		_ligne("Plus haut, tu as déjà tes compétences, et tes points de muscle à placer.", 20),
+		_ligne("Plus haut, tu as déjà tes compétences, et tes points de muscle à placer.\nÀ partir du niveau 23, tu pars de Normopole, la dernière région.", 20),
 		_bouton("Retour", Color(0.45, 0.75, 0.9), _ferme_popup, 330.0),
 	])
 
@@ -850,8 +850,8 @@ func _popup_pause() -> void:
 	]
 	contenu.insert(2, _bouton("Carnet de quêtes", Color(1.0, 0.68, 0.4), quetes.carnet.bind(true)))
 	var p := monde.passages
-	if not p.lieux.is_empty():
-		contenu.insert(3, _bouton("Passages : %d sur %d" % [p.ouverts() + monde.barrages.ouverts(), p.lieux.size() + monde.barrages.lieux.size()], Color(0.55, 0.85, 0.5), _popup_passages))
+	if not p.lieux.is_empty() or not monde.barrages.lieux.is_empty():
+		contenu.insert(3, _bouton("Passages : %d sur %d" % [p.ouverts() + monde.barrages.ouverts(), p.lieux.size() + monde.barrages.sur.size()], Color(0.55, 0.85, 0.5), _popup_passages))
 	_ouvre_popup("PAUSE", contenu)
 
 
@@ -860,12 +860,13 @@ func _popup_passages() -> void:
 	var p := monde.passages
 	var g := monde.barrages
 	var contenu: Array = [_ligne("Les grands barrages : la suite de l'histoire est derrière.", 22)]
-	for k in g.lieux.size():
+	for k: int in g.sur:
 		var l := g.lieux[k]
 		var fiche: Dictionary = Barrages.LIEUX[k]
 		var etat := "Ouvert" if l.ouvert else ("Tu as %s !" % fiche.outil if l.outil else String(fiche.source))
 		contenu.append(_rang_passage(fiche.nom, etat, l.ouvert, l.outil))
-	contenu.append(_ligne("Les petits endroits barrés : on y revient plus costaud.", 22))
+	if not p.lieux.is_empty():
+		contenu.append(_ligne("Les petits endroits barrés : on y revient plus costaud.", 22))
 	var grille := GridContainer.new()
 	grille.columns = 2
 	grille.add_theme_constant_override("h_separation", 10)
