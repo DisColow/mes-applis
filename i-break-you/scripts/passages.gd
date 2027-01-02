@@ -27,7 +27,8 @@ const LIEUX := [
 ]
 # Dans le repère d'un passage : x en largeur, et -z vers le fond.
 const GORGE := 4.2  ## Demi-largeur de ce que le mur bouche.
-const COLLINE := 12.5  ## Hauteur de la colline.
+const COLLINE := [11.0, 12.5, 15.5, 13.5, 10.0]  ## Hauteur de chaque colline.
+const LARGE := [1.12, 0.94, 1.0, 0.9, 1.2]  ## Plus ou moins étalée de chaque côté.
 const DEMI := 23.0  ## Son rayon ; son sommet est à cette distance derrière l'entrée.
 const MUR_Z := -1.8
 const MUR_HAUT := 6.0
@@ -61,15 +62,15 @@ static func _loin(p: Vector2, de: Vector2, a: Vector2) -> float:
 static func colline(x: float, z: float, h: float) -> float:
 	for k in LIEUX.size():
 		var b: Vector2 = LIEUX[k].bord
-		if absf(x - b.x) > 52.0 or absf(z - b.y) > 52.0:
+		if absf(x - b.x) > 56.0 or absf(z - b.y) > 56.0:
 			continue
 		var l3 := _repere(k).affine_inverse() * Vector3(x, 0, z)
 		var l := Vector2(l3.x, l3.z)
 		h = lerpf(0.0, h, smoothstep(0.0, 13.0, _loin(l, Vector2(-7.5, -11.0), Vector2(7.5, 7.0))))
-		var r := l.distance_to(Vector2(0, -DEMI - 0.5)) / DEMI
+		var r := Vector2(l.x / LARGE[k], l.y + DEMI + 0.5).length() / DEMI
 		if r < 1.25:
-			var dome := COLLINE * smoothstep(1.22, 0.35, r) + 0.7 * sin(l.x * 0.31 + k) * sin(l.y * 0.27) * smoothstep(1.0, 0.7, r)
-			h = maxf(h, dome * smoothstep(0.0, 4.0, _loin(l, Vector2(-6.6, -11.5), Vector2(6.6, 20.0))))
+			var dome: float = COLLINE[k] * smoothstep(1.22, 0.35, r) + 0.7 * sin(l.x * 0.31 + k) * sin(l.y * 0.27) * smoothstep(1.0, 0.7, r)
+			h = maxf(h, dome * smoothstep(0.0, 3.0, _loin(l, Vector2(-6.2, -9.5), Vector2(6.2, 20.0))))
 	return h
 
 
@@ -298,7 +299,7 @@ func _ready() -> void:
 		add_child(n)
 		var l := {"noeud": n, "ouvert": false, "pris": false, "annonce": false, "libre": false, "pret": false, "anime": null}
 		lieux.append(l)
-		Abords.bouche(n, k, _rng)
+		Abords.bouche(n, k, _rng, monde)
 		_pose_mur(l, k)
 		_pose_panneau(l)
 		_pose_phare(l, k)
@@ -385,7 +386,7 @@ func _pose_mur(l: Dictionary, k: int) -> void:
 	var corps := StaticBody3D.new()
 	corps.collision_layer = 2
 	corps.collision_mask = 0
-	_boite(corps, Vector3(2.0 * GORGE + 2.0, 30.0, 1.8), Vector3(0, 15.0, MUR_Z))
+	_boite(corps, Vector3(2.0 * GORGE + 2.0, 6.9, 1.8), Vector3(0, 3.45, MUR_Z))  # Jusqu'à la voûte de pierre : au-dessus, on marche.
 	l.noeud.add_child(corps)
 	l.corps = corps
 
@@ -462,7 +463,7 @@ func _pose_phare(l: Dictionary, k: int) -> void:
 	phare.material_override = Epreuve.lueur(LIEUX[k].teinte, 0.3)
 	(phare.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	phare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	phare.position = Vector3(0, COLLINE + 12.0, -DEMI)
+	phare.position = Vector3(0, COLLINE[k] + 12.0, -DEMI)
 	l.noeud.add_child(phare)
 	l.phare = phare
 

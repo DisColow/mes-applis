@@ -6,6 +6,7 @@ extends Node
 
 const NIVEAUX := [6, 13, 18, 20, 32]
 var essai: Node
+var en_photo := false  ## Le robot de la course s'arrête en route, le temps d'une image.
 
 
 func m() -> Monde:
@@ -137,23 +138,33 @@ func grottes() -> void:
 	h().entree = Vector2.ZERO
 
 
-## On ne passe nulle part à travers la roche.
+## On ne passe nulle part à travers la roche : ni dans le vestibule, ni dans l'épreuve, ni dans la salle du trésor.
 func fermee(w: Grotte) -> void:
 	var pire := -99.0
-	for k in 10:
-		h().position = w._salle.to_global(Vector3(0, 0.4, -18))
-		h().velocity = Vector3.ZERO
-		var d := Vector2.from_angle(k * TAU / 10 + 0.1)
-		for i in 110:
-			h().entree = d
-			h().turbo = true
-			h().veut_sauter = i % 25 == 0
-			await images(1)
-			if h().fige or m() != w or h().position.distance_to(w.portails[1].global_position) < 5.5:
-				break  # Devant l'arche de sortie : il partirait.
-			pire = maxf(pire, w.caverne.ecart(h().position.x, h().position.z))
-		if m() != w:
-			break
+	var departs: Array[Vector3] = [Vector3(0, 0.3, 4), w._salle.to_global(Vector3(0, 0.4, -18))]
+	match int(w.fiche.epreuve):
+		Grotte.E.VAGUES: departs.append_array([Vector3(4, 0.3, -47), Vector3(-15, 0.3, -42)])
+		Grotte.E.ESCALADE: departs.append_array([w.epreuve._plats[3].p + Vector3.UP * 0.2, w.epreuve._plats[9].p + Vector3.UP * 0.2])
+		Grotte.E.COURSE:
+			for s: float in [150.0, 480.0, 800.0]:
+				departs.append(w.epreuve.point(s).origin + Vector3.UP * 0.4)
+	for ou in departs:
+		for k in 6:
+			if h().fige:
+				await attends(func() -> bool: return not h().fige, 200)
+			h().position = ou
+			h().velocity = Vector3.ZERO
+			var d := Vector2.from_angle(k * TAU / 6 + 0.1)
+			for i in 90:
+				h().entree = d
+				h().turbo = true
+				h().veut_sauter = i % 25 == 0
+				await images(1)
+				if h().fige or m() != w or w.portails.any(func(p: Portail) -> bool: return h().position.distance_to(p.global_position) < 5.5):
+					break  # Devant une arche : il partirait.
+				pire = maxf(pire, w.caverne.ecart(h().position.x, h().position.z))
+			if m() != w:
+				break
 	h().entree = Vector2.ZERO
 	ok(pire < 1.5, "la roche l'arrête partout (%.2f)" % pire)
 
@@ -287,8 +298,11 @@ func vagues(w: Grotte) -> void:
 	var pire := 100.0
 	var pannes := 0
 	var depuis := 0
+	var contourne := 0
+	var cote := 1.0
+	var avant := Vector3.ZERO
 	var dite := -1
-	for i in 60 * 240:
+	for i in 60 * 150:
 		if w.fait:
 			break
 		if e.vague != dite:
@@ -302,8 +316,17 @@ func vagues(w: Grotte) -> void:
 		for x in w.ennemis:
 			if not x.vole and x._parachute == null and (proche == null or x.position.distance_to(h().position) < proche.position.distance_to(h().position)):
 				proche = x
+		if i % 30 == 0:  # Arrêté par un abri : il saute et le contourne un moment.
+			if h().position.distance_to(avant) < 0.6 and (proche == null or proche.position.distance_to(h().position) > 3.5):
+				contourne = 50
+				cote = -cote
+			avant = h().position
+		contourne -= 1
 		if proche:
 			vers(proche.position)
+			if contourne > 0:
+				h().entree = h().entree.rotated(1.25 * cote)
+				h().veut_sauter = contourne == 49
 			depuis += 1
 			if depuis % 40 < 4 and proche.position.distance_to(h().position) < 4.0:
 				h().bouton_frappe = true
@@ -315,7 +338,10 @@ func vagues(w: Grotte) -> void:
 		await images(1)
 	h().bouton_frappe = false
 	h().entree = Vector2.ZERO
+	if not w.fait and not w.ennemis.is_empty():
+		print("        reste ", w.ennemis.map(func(x: Ennemi) -> Array: return [x.position, x.vole]), " héros ", h().position)
 	print("        robot : %d barres de vie perdues, pire %.0f" % [pannes, pire])
+	ok(pannes <= 5, "un robot qui n'esquive rien ne perd pas plus de cinq barres")
 	await images(100)
 	ok(e._sortie.position.y < -8.0, "la grille du trésor s'ouvre")
 
@@ -350,6 +376,15 @@ func course(w: Grotte) -> void:
 			await images(1)
 			if w.fait or not h().planche.active:
 				break
+			if en_photo and s > 330.0:
+				e._c = s + 10.0  # Le canard juste devant, pour l'image.
+				await images(2)
+				RenderingServer.render_loop_enabled = true
+				await essai.photo("grotte-2")
+				RenderingServer.render_loop_enabled = false
+				h().planche.veut_gaz = false
+				h().entree = Vector2.ZERO
+				return
 			if i % 600 == 599:
 				print("        %.0f m, porte %d, %.1f s, canard à %.0f m, %d km/h" % [s, e.course.defi.prochaine if e.course.defi else -1, chrono, e._c, int(v * 3.6)])
 		if w.fait:
@@ -400,3 +435,53 @@ func plans() -> void:
 			await essai.photo("/tmp/grotte-%d-%d" % [k, i])
 			print("        %d triangles, %d appels" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	RenderingServer.render_loop_enabled = true
+
+
+# --- Les images ------------------------------------------------------------------------
+
+## Dans docs : pour chaque grotte, le héros en pleine épreuve, puis devant le trésor.
+func captures() -> void:
+	RenderingServer.render_loop_enabled = false  # Rapide, mais il faut garder --fixed-fps 60.
+	for k: int in lesquelles():
+		await entre(k)
+		var w := g()
+		w.camera.tangage = -0.2
+		match int(w.fiche.epreuve):
+			Grotte.E.ESCALADE:
+				var e: Escalade = w.epreuve
+				await cliche(e._plats[3].p + Vector3.UP * 0.2, 0.0, 260, "grotte-%d" % k)
+			Grotte.E.VAGUES:
+				h().position = Vector3(0, 0.2, -31)
+				w.camera.lacet = 0.0
+				for i in 900:
+					h().vie = 100.0
+					if w.ennemis.filter(func(x: Ennemi) -> bool: return x._parachute == null).size() >= 3:
+						break
+					await images(1)
+				await cliche(h().position, 0.0, 10, "grotte-%d" % k)
+			Grotte.E.COURSE:
+				en_photo = true
+				await course(w)
+				h().planche.descend()
+		for x in w.ennemis:
+			x.queue_free()
+		w.ennemis.clear()
+		w._sur_reussite()
+		w.epreuve.deja_faite()
+		await images(5)
+		w.camera.tangage = -0.2
+		h().vie = 100.0
+		await cliche(w._salle.to_global(Vector3(2.0, 0.3, -8.5)), w._salle.global_rotation.y, 420, "grotte-tresor-%d" % k)
+	RenderingServer.render_loop_enabled = true
+
+
+func cliche(ou: Vector3, cap: float, attend: int, nom: String) -> void:
+	if h().position.distance_to(ou) > 0.1:
+		h().position = ou
+		h().velocity = Vector3.ZERO
+	h().entree = Vector2.ZERO
+	g().camera.lacet = cap
+	await images(30 + attend)
+	RenderingServer.render_loop_enabled = true
+	await essai.photo(nom)
+	RenderingServer.render_loop_enabled = false

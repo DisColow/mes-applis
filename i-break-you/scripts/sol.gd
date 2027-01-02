@@ -120,6 +120,15 @@ func couvert(x: float, z: float) -> bool:
 
 ## Le relief d'origine de ce sol-ci, en chaque point.
 func _relief_ici(x: float, z: float, bruit: FastNoiseLite) -> float:
+	if x <= X0 + 0.01:  # Le bord touche une maille plus large (pourtour.gd) : on suit sa ligne, sinon le sol s'ouvre en fentes.
+		var j := (Plaine.Z0 - z) / Relief.PAS
+		var z0 := maxf(Plaine.Z0 - ceilf(j) * Relief.PAS, Monde.FOND_Z - 4.0)
+		var z1 := minf(Plaine.Z0 - floorf(j) * Relief.PAS, Z0)
+		return lerpf(_forme(x, z0, bruit), _forme(x, z1, bruit), inverse_lerp(z0, z1, z) if z1 > z0 else 0.0)
+	return _forme(x, z, bruit)
+
+
+func _forme(x: float, z: float, bruit: FastNoiseLite) -> float:
 	return Passages.colline(x, z, Village.hauteur(x, z, Vallon.hauteur(x, z, relief(x, z, bruit))) - ravin(x, z))
 
 

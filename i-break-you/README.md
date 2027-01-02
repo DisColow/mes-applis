@@ -484,7 +484,7 @@ Contre les automates, il balaie tout ce qui est devant sur environ 140°, en fai
 | Rendez-nous les couleurs | la Grande Plaine, ou le niveau 4 | Libérer les trois camps de NORMA | 60 pièces, 2 compétences |
 | Chutt, le village qui chuchote | commence seule | Traverser la Grande Plaine jusqu'à l'arche et libérer Chutt | 60 pièces, 1 muscle, une seule fois |
 | Effacer Morneville | le grand escalier, une fois ouvert | Passer sous l'arche à droite du siège et faire tomber la ville | 150 pièces, 2 muscles, 2 compétences |
-| Les cinq passages barrés | le mur, quand on le voit | Trouver de quoi passer, casser, se servir | le cadeau du passage |
+| Les cinq grottes barrées | le mur, quand on le voit | Trouver de quoi passer, casser, aller au bout de la grotte | le cadeau de la grotte |
 
 Ce qui est déjà fait compte : les caisses cassées avant de parler à Paulette ne sont pas perdues. Les quêtes repartent de zéro à chaque partie.
 
@@ -1349,44 +1349,54 @@ Règles et textes : table `LIEUX` de `scripts/barrages.gd`.
 | ![Le rideau de fer](docs/barrage-2.png) | ![Les coups de griffe](docs/barrage-ouvre-2-1.png) |
 | ![L'escalier derrière la vitre](docs/barrage-3.png) | ![Le verre éclate](docs/barrage-ouvre-3-4.png) |
 
-### Les passages barrés
+### Les grottes barrées
 
-Cinq endroits se voient bien avant de pouvoir y entrer. Chacun est fermé par une matière, avec une fenêtre pour apercevoir
-le cadeau, une colonne de lumière au-dessus et un panneau à cadenas : rouge avec ce qu'il manque, vert quand on peut y aller.
+Cinq collines de l'ouest ont une bouche de pierre, fermée par une matière. On les voit bien avant de pouvoir y entrer : une
+colonne de lumière monte derrière, et un panneau à cadenas dit en rouge ce qu'il manque, en vert qu'on peut y aller. Une fois
+le mur cassé, on entre à pied. Derrière un court chargement, c'est une vraie grotte, avec une épreuve, puis une salle du
+trésor et une arche qui ramène devant l'entrée.
 
-| Passage | Où | Matière | Ce qu'il faut | Cadeau |
-|---|---|---|---|---|
-| Le jardin de pépé | derrière le départ | brique | Force 60 | 2 points de muscle |
-| La réserve de jouets | à gauche du village | pneus | la griffe : démonter le Tamanorme | 2 points de compétence, un chaton |
-| La source aux canards | à gauche de la ville | béton | Force 200 | 3 points de muscle |
-| Le dernier arc-en-ciel | au fond de la ville | fadamantium | la couleur : faire tomber un étage de Morneville, ou le grand rouleau | 4 points de muscle |
-| Le hangar secret | à gauche du siège | acier | Force 500 | 5 points de compétence |
+| Grotte | Où | Matière | Ce qu'il faut | Dedans | Cadeau |
+|---|---|---|---|---|---|
+| Le jardin de pépé | derrière la ferme, à l'ouest | brique | Force 60 | **plateforme** : pots de fleurs, champignons qui font rebondir | 2 points de muscle |
+| La réserve de jouets | à gauche du vallon | pneus | la griffe : démonter le Tamanorme | **trois vagues** de soldats jouets | 2 points de compétence, un chaton |
+| La source aux canards | à gauche, au milieu du vallon | béton | Force 200 | **course en planche** sur une rivière souterraine, contre un canard mécanique | 3 points de muscle |
+| Le dernier arc-en-ciel | à gauche, au fond du vallon | fadamantium | la couleur : faire tomber un étage de Morneville, ou le grand rouleau | **plateforme** : dalles qui s'allument une couleur sur deux, manège | 4 points de muscle |
+| Le hangar secret | au bout du vallon | acier | Force 500 | **quatre vagues**, avec les gros modèles | 5 points de compétence |
+
+- **Plateforme** : tomber à l'eau ne coûte pas de vie, on repart du dernier replat, celui dont la lanterne est allumée.
+- **Vagues** : les grilles se ferment derrière lui et s'ouvrent à la dernière tête sautée. Un burger tombe entre deux vagues.
+- **Course** : le canard met 62 secondes. Devant lui, le trésor ; sous 54 ou 46 secondes, des pièces en plus. On la recommence
+  autant qu'on veut, et la planche est prêtée à qui ne l'a pas encore.
+- On ne vole pas dans une grotte, et la planche reste rangée au-dessus des gouffres.
 
 Les seuils de Force sont ceux du coup horizontal. La griffe et la couleur restent acquises d'une partie à l'autre ; les
-passages, eux, se referment à chaque nouvelle partie. Tant qu'un passage est fermé, il n'est pas sur la carte : ni les
-explosions, ni la grimpe, ni la planche, ni le vol ne le contournent. La pause donne la liste de ceux déjà trouvés.
+grottes, elles, se referment à chaque nouvelle partie. Ni les explosions, ni la grimpe, ni la planche n'en passent le mur, et
+on peut monter sur la colline et en faire le tour. La pause donne la liste de celles déjà trouvées.
 
-Le décor autour annonce ce qu'il y a derrière, et une colline le relie aux montagnes : une haie de roses, des cubes géants, une
-falaise à cascades, des cristaux dans l'ordre de l'arc-en-ciel, une enceinte d'usine. Tout est dans `scripts/abords.gd`, avec la
-falaise du tunnel et les clôtures. Ce n'est que du décor : les murs qui arrêtent le joueur restent dans `passages.gd` et `barrages.gd`.
-
-| La haie du jardin | Les cubes de la réserve |
+| Le jardin de pépé | Son trésor |
 |---|---|
-| ![Une haie de roses](docs/abords-1.png) | ![Des cubes géants](docs/abords-2.png) |
-| **Les cascades de la source** | **Les cristaux de l'arc-en-ciel** |
+| ![De pot en champignon](docs/grotte-0.png) | ![Les haltères de pépé](docs/grotte-tresor-0.png) |
+| **La réserve de jouets** | **Son trésor** |
+| ![Les vagues de soldats](docs/grotte-1.png) | ![Le livre et le chaton](docs/grotte-tresor-1.png) |
+| **La source aux canards** | **Son trésor** |
+| ![La course contre le canard](docs/grotte-2.png) | ![Les bains](docs/grotte-tresor-2.png) |
+| **Le dernier arc-en-ciel** | **Son trésor** |
+| ![Les dalles de couleur](docs/grotte-3.png) | ![Le bocal](docs/grotte-tresor-3.png) |
+| **Le hangar secret** | **Son trésor** |
+| ![L'arène de NORMA](docs/grotte-4.png) | ![Le prototype](docs/grotte-tresor-4.png) |
+
+| Les bouches de pierre, dehors | |
+|---|---|
+| ![Des légumes géants](docs/abords-1.png) | ![Des cubes géants](docs/abords-2.png) |
 | ![Deux cascades](docs/abords-3.png) | ![Des cristaux](docs/abords-4.png) |
-| **L'enceinte du hangar** | **La falaise du tunnel** |
-| ![Une enceinte d'usine](docs/abords-5.png) | ![Une falaise d'un bord à l'autre](docs/abords-tunnel.png) |
+| ![Un portique de NORMA](docs/abords-5.png) | ![Le mur cassé, on entre](docs/passage-entree.png) |
+| ![Les pneus renvoient le coup](docs/passage-rebond.png) | ![La liste, dans la pause](docs/passages-liste.png) |
 
-| Brique | Pneus |
-|---|---|
-| ![Le jardin de pépé, fermé](docs/passage-1.png) | ![Les pneus renvoient le coup](docs/passage-rebond.png) |
-| **Béton** | **Fadamantium** |
-| ![La source, fermée](docs/passage-3.png) | ![L'arc-en-ciel, fermé](docs/passage-4.png) |
-| **Le jardin de pépé** | **Le dernier arc-en-ciel** |
-| ![Le jardin](docs/passage-dedans-1.png) | ![L'arc-en-ciel](docs/passage-dedans-4.png) |
-| **Le hangar secret** | **La liste, dans la pause** |
-| ![Le hangar](docs/passage-dedans-5.png) | ![La liste](docs/passages-liste.png) |
+Pour s'y retrouver dans le code : `passages.gd` (les murs, les clés, la forme des collines dans `colline`), `abords.gd` (les
+bouches de pierre), `grotte.gd` (la carte d'une grotte, table `FICHES`), `caverne.gd` (sol, parois et voûte d'après un plan),
+`escalade.gd`, `vagues.gd` et `glisse.gd` (les épreuves, chacune avec sa table en tête) et `tresors.gd`. Après avoir déplacé
+une entrée, relancer `godot --headless --path . -- relief`.
 
 ### Chutt, le village qui chuchote
 
@@ -1685,6 +1695,8 @@ godot --headless --path . --fixed-fps 60 -- barrages       # grands barrages : c
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-barrages  # leurs images
 godot --headless --path . --fixed-fps 60 -- passages       # passages barrés : rien ne les contourne, puis on les ouvre
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-passages  # leurs images
+godot --headless --path . --fixed-fps 60 -- grottes        # un robot joue les cinq épreuves (GROTTE=2 pour une seule)
+godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-grottes  # leurs images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-abords  # les limites des zones, sans interface
 godot --headless --path . --fixed-fps 60 -- ville-partie   # une partie au niveau 35
 godot --headless --path . --fixed-fps 60 -- ville-chute    # toute la ville par terre

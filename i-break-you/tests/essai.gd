@@ -7459,8 +7459,8 @@ func passages() -> void:
 	verifie(p.frappe(p.lieux[1].noeud.to_global(Vector3(0, 1, 0)), 3.0) == 1 and not p.lieux[1].ouvert, "les pneus rebondissent même au niveau 59")
 	m._sur_machine_vaincue()
 	verifie(Jeu.cles.has("griffe") and p.peut(1) and not p.peut(3), "le Tamanorme donne la griffe, pas la couleur")
-	verifie(Jeu.cles.has("griffe"), "la griffe reste à la ceinture")
 	await _entre(1)
+	verifie(Jeu.cles.has("griffe"), "la griffe reste à la ceinture après la grotte")
 	m = monde()
 	h = m.heros
 	p = m.passages
@@ -7513,7 +7513,17 @@ func _sur_la_colline(k: int) -> void:
 		if Vector2(h.position.x - haut.x, h.position.z - haut.z).length() < 15.0 or h.position.y < m.hauteur(h.position.x, h.position.z) - 1.0:
 			coince += 1
 			print("        coincé vers %s : %s" % [d, h.position])
-	verifie(coince == 0, "%s : on en redescend de tous les côtés" % nom)
+	verifie(coince == 0, "%s : on en redescend par l'arrière et les côtés" % nom)
+	# Et sur la bouche de pierre, mur fermé : de gauche à droite, puis tout droit dans le vide par la façade.
+	for devant: bool in [false, true]:
+		var a := n.to_global(Vector3(0, 22, -12) if devant else Vector3(-4, 22, -2.2))
+		var d := n.basis * (Vector3.BACK if devant else Vector3.RIGHT)
+		h.position = a
+		h.velocity = Vector3.ZERO
+		await images(70)
+		var depart := _dedans(k)
+		await _pousse_jusque(d, func() -> bool: return _dedans(k).z > 3.0 if devant else _dedans(k).x > 5.0, 300)
+		verifie(depart.y > 6.5 and not m.passages.lieux[k].ouvert and (_dedans(k).z > 3.0 if devant else _dedans(k).x > 5.0), "%s : rien d'invisible au-dessus de la bouche, %s (%s → %s)" % [nom, "par la façade" if devant else "de gauche à droite", depart, _dedans(k)])
 
 
 ## Casse le mur d'un vrai coup, entre à pied dans la grotte, la finit d'office (les robots de grottes.gd la jouent) et ressort.
@@ -7535,10 +7545,11 @@ func _entre(k: int) -> void:
 	for i in 400:
 		if monde() != m and monde().en_jeu:
 			break
+		if monde() == m:
+			h.entree = Vector2(0, -1)  # À chaque image : l'écran de commande le remet à zéro.
 		await images(1)
-	h.entree = Vector2.ZERO
 	var g := monde() as Grotte
-	verifie(g != null and g.rang == k, "%s : il entre à pied dans la grotte" % nom)
+	verifie(g != null and g.rang == k, "%s : il entre à pied dans la grotte (%s)" % [nom, "" if g else str(_dedans(k))])
 	if g == null:
 		return
 	await images(20)
@@ -7584,14 +7595,6 @@ func captures_abords() -> void:
 		await vue.call("abords-%d" % (k + 1), n.to_global(Vector3(5.0 if k == 2 else 9.0, 5.5, 13.0 if k == 2 else 21.0)), n.to_global(Vector3(0, 3.6, 0)))
 		await vue.call("abords-haut-%d" % (k + 1), n.to_global(Vector3(6, 24, 24)), n.to_global(Vector3(0, 0, -14)))
 		await vue.call("abords-cote-%d" % (k + 1), n.to_global(Vector3(-34, 9, 4)), n.to_global(Vector3(0, 5.0, -16)))
-	await vue.call("abords-tunnel", Vector3(9, 8, -128), Vector3(-2, 6, -153))
-	await vue.call("abords-tunnel-cote", Vector3(20, 12, -126), Vector3(46, 6, -154))
-	await vue.call("abords-tunnel-ville", Vector3(-9, 8, -186), Vector3(2, 6, -160))
-	await vue.call("abords-tunnel-haut", Vector3(0, 42, -110), Vector3(0, 0, -160))
-	await vue.call("abords-pont", Vector3(32, 9, -28), Vector3(56, 3, -42))
-	await vue.call("abords-pont-cote", Vector3(38, 6, -36), Vector3(53, 2, -56))
-	await vue.call("abords-escalier", Vector3(14, 9, -222), Vector3(-2, 5, -250))
-	await vue.call("abords-escalier-cote", Vector3(10, 6, -238), Vector3(34, 4, -251))
 	cam.queue_free()
 	RenderingServer.render_loop_enabled = true
 

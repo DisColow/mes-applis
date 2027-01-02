@@ -247,7 +247,24 @@ func _sur_reussite() -> void:
 	sauvegarde.demande()
 	if chat:
 		chat.pose = Chaton.Pose.JOIE
-		message.emit("Le chaton est libre ! Il t'attend dehors.")
+		message.emit("Le chaton est libre ! Il file vers la sortie.")
+		_sort_le_chat()
+
+
+## En quelques bonds jusqu'à l'arche du fond.
+func _sort_le_chat() -> void:
+	var tw := chat.create_tween()
+	tw.tween_interval(1.2)
+	var a := chat.position
+	var b := _salle.to_local(portails[1].global_position)
+	tw.tween_callback(func() -> void:
+		chat.regarde = null
+		chat.rotation.y = atan2(a.x - b.x, a.z - b.z))
+	for k in 6:
+		var de := a.lerp(b, k / 6.0)
+		var vers := a.lerp(b, (k + 1) / 6.0)
+		tw.tween_method(func(t: float) -> void: chat.position = de.lerp(vers, t) + Vector3.UP * (0.05 + 1.1 * sin(t * PI)), 0.0, 1.0, 0.32)
+	tw.tween_callback(func() -> void: chat.visible = false)
 
 
 func _prend() -> void:

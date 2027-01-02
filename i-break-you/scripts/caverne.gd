@@ -286,7 +286,8 @@ func _mur(f: Formes, a: int, b: int, cote: Vector2, ou: PackedVector2Array, deho
 		return l
 	var p: Array[Vector3] = colonne.call(a)
 	var q: Array[Vector3] = colonne.call(b)
-	var vers := Vector3(-cote.x, 0, -cote.y)
+	var biais := dehors[a] + dehors[b]  # La vraie direction de la paroi, et pas celle de la case : sinon des facettes tournent le dos.
+	var vers := Vector3(-biais.x, 0, -biais.y) if biais.length() > 0.1 else Vector3(-cote.x, 0, -cote.y)
 	for j in RANGS:
 		var c: Color = (teintes.mur as Color).lerp(teintes.voute, float(j) / RANGS * 0.75).darkened(0.1 * (j % 2))
 		_face(f, p[j], q[j], q[j + 1], vers, c.darkened(0.1 * _hasard(a, j)))

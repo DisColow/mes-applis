@@ -125,7 +125,7 @@ func _plat(l: Array) -> Dictionary:
 			_pilier(f, r, p.y - FOND, Color(0.66, 0.58, 0.9))
 		"repos":
 			_pilier(f, r, p.y - FOND, Color(0.74, 0.62, 0.58) if chez_pepe else Color(0.56, 0.5, 0.82))
-			f.cylindre(r + 0.12, r, 0.5, Vector3(0, -0.24, 0), Color(0.5, 0.82, 0.36) if chez_pepe else Color(0.94, 0.9, 1.0), Vector3.ZERO, 12)
+			f.cylindre(r, r + 0.12, 0.5, Vector3(0, -0.24, 0), Color(0.5, 0.82, 0.36) if chez_pepe else Color(0.94, 0.9, 1.0), Vector3.ZERO, 12)
 			f.cylindre(0.09, 0.12, 2.4, Vector3(-r + 0.5, 1.2, -r * 0.45), Color(0.3, 0.24, 0.36), Vector3.ZERO, 6)
 			d.lampe = MeshInstance3D.new()
 			(d.lampe as MeshInstance3D).mesh = Formes.new().cylindre(0.34, 0.26, 0.6, Vector3.ZERO, Color.WHITE, Vector3.ZERO, 8).maillage(false)
@@ -184,15 +184,15 @@ func _plat(l: Array) -> Dictionary:
 ## Des pots empilés depuis le fond, le dernier plein de terre.
 static func _pot(f: Formes, r: float, haut: float) -> void:
 	var c := Color(0.93, 0.5, 0.34)
-	f.cylindre(r, r * 0.95, 0.6, Vector3(0, -0.34, 0), c.lightened(0.1), Vector3.ZERO, 14)
+	f.cylindre(r * 0.95, r, 0.6, Vector3(0, -0.34, 0), c.lightened(0.1), Vector3.ZERO, 14)
 	f.cylindre(r - 0.25, r - 0.25, 0.08, Vector3(0, -0.03, 0), Color(0.52, 0.34, 0.28), Vector3.ZERO, 14)
-	f.cylindre(r * 0.86, r * 0.62, 1.9, Vector3(0, -1.55, 0), c, Vector3.ZERO, 14)
+	f.cylindre(r * 0.62, r * 0.86, 1.9, Vector3(0, -1.55, 0), c, Vector3.ZERO, 14)
 	var y := -2.5
 	var k := 0
 	while y > -haut:
 		var rr := r * (0.66 if k % 2 else 0.72)
-		f.cylindre(rr, rr * 0.96, 0.5, Vector3(0, y - 0.25, 0), c.darkened(0.08 + 0.05 * (k % 2)), Vector3.ZERO, 12)
-		f.cylindre(rr * 0.85, rr * 0.66, 1.6, Vector3(0, y - 1.3, 0), c.darkened(0.14), Vector3.ZERO, 12)
+		f.cylindre(rr * 0.96, rr, 0.5, Vector3(0, y - 0.25, 0), c.darkened(0.08 + 0.05 * (k % 2)), Vector3.ZERO, 12)
+		f.cylindre(rr * 0.66, rr * 0.85, 1.6, Vector3(0, y - 1.3, 0), c.darkened(0.14), Vector3.ZERO, 12)
 		y -= 2.1
 		k += 1
 
@@ -208,9 +208,9 @@ static func _pilier(f: Formes, r: float, haut: float, c: Color) -> void:
 
 
 static func _champignon(f: Formes, r: float, haut: float, c: Color) -> void:
-	f.cylindre(0.5, 0.95, haut - 0.6, Vector3(0, -0.6 - (haut - 0.6) * 0.5, 0), Color(1.0, 0.94, 0.84), Vector3.ZERO, 9)
-	f.cylindre(r * 0.92, r * 0.55, 0.5, Vector3(0, -0.85, 0), Color(1.0, 0.86, 0.74), Vector3.ZERO, 14)
-	f.lisse().cylindre(r * 0.72, r * 1.06, 0.62, Vector3(0, -0.31, 0), c, Vector3.ZERO, 16).lisse(false)
+	f.cylindre(0.95, 0.5, haut - 0.6, Vector3(0, -0.6 - (haut - 0.6) * 0.5, 0), Color(1.0, 0.94, 0.84), Vector3.ZERO, 9)
+	f.cylindre(r * 0.55, r * 0.92, 0.5, Vector3(0, -0.85, 0), Color(1.0, 0.86, 0.74), Vector3.ZERO, 14)
+	f.lisse().cylindre(r * 1.06, r * 0.84, 0.62, Vector3(0, -0.31, 0), c, Vector3.ZERO, 16).lisse(false)
 	for k in 6:
 		var a := k * TAU / 6
 		f.cylindre(0.26, 0.26, 0.08, Vector3(cos(a) * r * 0.45, 0.0, sin(a) * r * 0.45), Color(1.0, 0.97, 0.9), Vector3.ZERO, 8)
@@ -218,15 +218,15 @@ static func _champignon(f: Formes, r: float, haut: float, c: Color) -> void:
 
 ## Une soucoupe de pot de fleurs, portée par une hélice.
 static func _soucoupe(f: Formes, r: float) -> void:
-	f.cylindre(r, r * 0.8, 0.5, Vector3(0, -0.25, 0), Color(1.0, 0.78, 0.3), Vector3.ZERO, 14)
+	f.cylindre(r * 0.8, r, 0.5, Vector3(0, -0.25, 0), Color(1.0, 0.78, 0.3), Vector3.ZERO, 14)
 	f.cylindre(0.18, 0.18, 1.0, Vector3(0, -0.9, 0), Color(0.3, 0.26, 0.4), Vector3.ZERO, 6)
 	for k in 2:
 		f.boite(Vector3(r * 1.5, 0.08, 0.42), Vector3(0, -1.35, 0), Color(0.95, 0.35, 0.33), Vector3(0.12, k * PI / 2, 0))
 
 
 static func _dalle(f: Formes, r: float, c: Color) -> void:
-	f.cylindre(r, r * 0.9, 0.34, Vector3(0, -0.17, 0), c, Vector3.ZERO, 8)
-	f.cylindre(r * 0.86, 0.1, 1.3, Vector3(0, -0.99, 0), c.darkened(0.18), Vector3.ZERO, 8)
+	f.cylindre(r * 0.9, r, 0.34, Vector3(0, -0.17, 0), c, Vector3.ZERO, 8)
+	f.cylindre(0.1, r * 0.86, 1.3, Vector3(0, -0.99, 0), c.darkened(0.18), Vector3.ZERO, 8)
 	f.cylindre(r * 0.55, r * 0.55, 0.06, Vector3(0, 0.0, 0), c.lightened(0.4), Vector3.ZERO, 8)
 
 
@@ -243,27 +243,26 @@ func _decor() -> void:
 			var t := rng.randf_range(0.8, 1.35)
 			match k % 3:
 				0:  # Carotte.
-					f.cylindre(0.95 * t, 0.06, 4.6 * t, Vector3(p.x, y - 1.6 * t, p.y), Color(1.0, 0.55, 0.2), Vector3.ZERO, 10)
+					f.cylindre(0.06, 0.95 * t, 4.6 * t, Vector3(p.x, y - 1.6 * t, p.y), Color(1.0, 0.55, 0.2), Vector3.ZERO, 10)
 				1:  # Radis.
 					f.boule(Vector3(1.25, 1.35, 1.25) * t, Vector3(p.x, y - 1.0 * t, p.y), Color(0.95, 0.3, 0.5), 12, 8)
-					f.cylindre(0.3 * t, 0.03, 1.8 * t, Vector3(p.x, y - 2.9 * t, p.y), Color(1.0, 0.9, 0.92), Vector3.ZERO, 6)
+					f.cylindre(0.03, 0.3 * t, 1.8 * t, Vector3(p.x, y - 2.9 * t, p.y), Color(1.0, 0.9, 0.92), Vector3.ZERO, 6)
 				2:  # Navet.
 					f.boule(Vector3(1.3, 1.1, 1.3) * t, Vector3(p.x, y - 0.8 * t, p.y), Color(0.96, 0.93, 1.0), 12, 8)
-					f.cylindre(0.4 * t, 0.03, 2.2 * t, Vector3(p.x, y - 2.5 * t, p.y), Color(0.82, 0.6, 0.9), Vector3.ZERO, 6)
+					f.cylindre(0.03, 0.4 * t, 2.2 * t, Vector3(p.x, y - 2.5 * t, p.y), Color(0.82, 0.6, 0.9), Vector3.ZERO, 6)
 		else:
 			Abords.cristal(f.lisse(false), Vector3(p.x, y + 0.5, p.y), 0.7, rng.randf_range(2.5, 5.0), Color.from_hsv(k / 16.0, 0.6, 1.0), Vector3(PI + rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.2, 0.2)))
-	for k in 18:  # Et le long des parois, à toutes les hauteurs.
+	for k in 18:  # Et le long des parois : plantés loin dans la roche, petits et ternes, pour qu'on n'y voie pas une marche.
 		var z := lerpf(-24.0, b + 4.0, (k + 0.5) / 18.0)
 		var s := 1.0 if k % 2 else -1.0
-		var x := 13.6 * s
 		var y := rng.randf_range(FOND + 5.0, 9.0)
 		if g.rang == 0:
 			f.lisse()
-			var t := rng.randf_range(0.7, 1.3)
-			f.boule(Vector3(1.3, 0.5, 1.3) * t, Vector3(x, y, z), [Color(1.0, 0.72, 0.35), Color(0.55, 0.85, 0.75), Color(0.96, 0.5, 0.55)][k % 3], 12, 7)
-			f.cylindre(0.3 * t, 0.4 * t, 1.5 * t, Vector3(x + 0.3 * s, y - 0.9 * t, z), Color(1.0, 0.92, 0.82), Vector3(0, 0, 0.5 * s), 8)
+			for j in 3:
+				var t := rng.randf_range(0.75, 1.2)  # Des polypores : la moitié du chapeau est dans la roche, où qu'elle commence.
+				f.boule(Vector3(2.1, 0.3 * t, 1.0 * t), Vector3((15.5 + 0.2 * j) * s, y - 0.9 * j, z + (j - 1) * 0.7), Color(0.7, 0.48, 0.44).lightened(0.14 * j), 12, 6)
 		else:
-			Abords.cristal(f.lisse(false), Vector3(x + s, y, z), 0.6, rng.randf_range(2.0, 3.6), Color.from_hsv(fposmod(k / 18.0 + 0.4, 1.0), 0.6, 1.0), Vector3(0, 0, 1.1 * s))
+			Abords.cristal(f.lisse(false), Vector3(16.6 * s, y - 1.2, z), 0.5, rng.randf_range(3.2, 4.0), Color.from_hsv(0.66 + 0.1 * rng.randf(), 0.42, 0.62), Vector3(0, 0, 1.1 * s))
 	add_child(f.noeud())
 
 

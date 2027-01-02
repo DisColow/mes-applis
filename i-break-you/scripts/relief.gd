@@ -45,7 +45,7 @@ static func a(i: int, j: int) -> float:
 
 ## Ce dont le relief dépend : si ça change, le fichier n'est plus le bon.
 static func signature() -> int:
-	return hash([PLATS, Plaine.BOUCLE, Plaine.CHEMINS, Plaine.TREMPLINS, Camps.LIEUX.map(func(c: Dictionary) -> Array: return [c.centre, c.rayon]), MONT, SOMMET, COLS_OUEST, COLS_NORD, CRETE, GOUTTES, Plaine.N, Plaine.Z0, Ferme.PLAT, Passages.LIEUX.map(func(l: Dictionary) -> Array: return [l.bord, l.cap]), Passages.COLLINE, Passages.DEMI, 10])
+	return hash([PLATS, Plaine.BOUCLE, Plaine.CHEMINS, Plaine.TREMPLINS, Camps.LIEUX.map(func(c: Dictionary) -> Array: return [c.centre, c.rayon]), MONT, SOMMET, COLS_OUEST, COLS_NORD, CRETE, GOUTTES, Plaine.N, Plaine.Z0, Ferme.PLAT, Passages.LIEUX.map(func(l: Dictionary) -> Array: return [l.bord, l.cap]), Passages.COLLINE, Passages.LARGE, Passages.DEMI, 12])
 
 
 static func _lis() -> PackedFloat32Array:

@@ -5,7 +5,7 @@ extends RefCounted
 ## cascades pour la source, des cristaux pour l'arc-en-ciel, un portique d'acier pour le hangar.
 ## Derrière, la colline est du vrai relief : voir Passages.colline.
 
-const HERBES := [Color(0.5, 0.82, 0.36), Color(0.62, 0.83, 0.38), Color(0.5, 0.84, 0.5), Color(0.6, 0.82, 0.62), Color(0.66, 0.74, 0.68)]
+const HERBES := [Color(0.5, 0.82, 0.36), Color(0.62, 0.83, 0.38), Color(0.46, 0.8, 0.36), Color(0.56, 0.8, 0.34), Color(0.94, 0.72, 0.3)]
 const SABLE := Color(1.0, 0.87, 0.72)
 const FEUILLE := Color(0.4, 0.76, 0.34)
 const VIFS := [Color(1.0, 0.42, 0.4), Color(1.0, 0.8, 0.28), Color(0.36, 0.76, 0.98), Color(0.5, 0.86, 0.42), Color(1.0, 0.6, 0.82), Color(0.72, 0.55, 1.0)]
@@ -134,13 +134,14 @@ static func _profil() -> PackedVector2Array:
 
 ## Une vraie bouche de pierre, solide, qui sort de la colline (voir Passages.colline) : on peut tourner autour et monter dessus.
 ## Chaque grotte a la sienne : elle annonce ce qu'il y a dedans.
-static func bouche(n: Node3D, k: int, rng: RandomNumberGenerator) -> void:
+static func bouche(n: Node3D, k: int, rng: RandomNumberGenerator, m: Monde) -> void:
 	var f := Formes.new()
+	var toit := Formes.new()  ## Le dessus : même matière et même couleur que la colline, pour qu'on ne voie pas la couture.
 	var g := Formes.new()
 	var roc: Color = [Color(0.86, 0.66, 0.52), Color(0.84, 0.7, 0.86), Color(0.7, 0.76, 0.88), Color(0.66, 0.6, 0.86), Color(0.62, 0.66, 0.8)][k]
 	var profil := _profil()
 	# [de combien on s'écarte de l'ouverture, z, désordre]
-	var couches := [[0.0, -PROFOND - 0.6, 0.0], [0.0, -4.0, 0.15], [0.1, -0.7, 0.1], [1.9, 0.9, 0.5], [3.7, -0.7, 0.9], [5.2, -4.4, 1.0], [5.6, -10.0, 0.9], [4.6, -16.5, 0.6]]
+	var couches := [[0.0, -PROFOND - 0.6, 0.0], [0.0, -4.0, 0.15], [0.1, -0.7, 0.1], [1.9, 0.9, 0.5], [3.7, -0.7, 0.9], [5.2, -4.4, 1.0], [6.2, -10.0, 0.8], [6.3, -16.0, 0.5], [4.4, -21.5, 0.2], [0.4, -27.0, 0.0]]
 	var grille: Array[PackedVector3Array] = []
 	for c: Array in couches:
 		var l := PackedVector3Array()
@@ -148,20 +149,38 @@ static func bouche(n: Node3D, k: int, rng: RandomNumberGenerator) -> void:
 			var p := profil[i]
 			var vers := Vector2(signf(p.x), 0.12) if p.y < 2.5 else (p - Vector2(0, 2.4)).normalized()
 			var q := p + vers.normalized() * float(c[0])
+			q.x *= 1.0 + 0.36 * smoothstep(-0.7, -10.0, float(c[1])) * float(c[0] > 1.0)  # Il s'évase, pour remplir toute l'entaille de la colline.
 			if p.y <= -2.0:
 				q.y = -2.0
+			if p.y > 2.5 and float(c[0]) > 1.0:
+				q.y = p.y + (q.y - p.y) * Passages.COLLINE[k] / 12.5
 			var j: float = c[2]
 			l.append(Vector3(q.x + rng.randf_range(-j, j) * 0.7, q.y + (rng.randf_range(-j, j) * 0.6 if p.y > -1.0 else 0.0), float(c[1]) + rng.randf_range(-j, j) * 0.6))
 		grille.append(l)
 	var faces := PackedVector3Array()
-	var herbe: Color = HERBES[k]
+	var normales: Array[PackedVector3Array] = []
+	for c in couches.size():
+		var l := PackedVector3Array()
+		for i in profil.size():
+			var u := grille[mini(c + 1, couches.size() - 1)][i] - grille[maxi(c - 1, 0)][i]
+			var v := grille[c][mini(i + 1, profil.size() - 1)] - grille[c][maxi(i - 1, 0)]
+			l.append(v.cross(u).normalized())
+		normales.append(l)
+	var teinte := func(p: Vector3) -> Color:
+		var q := n.to_global(p)
+		return m.pourtour.couleur(q.x, minf(q.y, 9.0), q.z, 1.0) if m.pourtour and q.x <= Sol.X0 else m.sol._herbe(q.x, q.z)
 	for c in couches.size() - 1:
 		for i in profil.size() - 1:
-			for t: Array in [[grille[c][i], grille[c][i + 1], grille[c + 1][i]], [grille[c][i + 1], grille[c + 1][i + 1], grille[c + 1][i]]]:
+			for u: Array in [[c, i, c + 1, i, c, i + 1], [c, i + 1, c + 1, i, c + 1, i + 1]]:
+				var t: Array[Vector3] = [grille[u[0]][u[1]], grille[u[2]][u[3]], grille[u[4]][u[5]]]
 				var normale: Vector3 = (t[2] - t[0]).cross(t[1] - t[0]).normalized()
 				var coul := roc.darkened(0.14 * rng.randf() + (0.5 if c == 0 else (0.28 if c == 1 else 0.0)))
-				if c >= 3 and normale.y > 0.45:
-					coul = herbe.darkened(0.1 * rng.randf())
+				if c >= 3 and i >= 3 and i < profil.size() - 4:  # Les flancs en roche, le dessus en herbe : une ligne nette, sans dents de scie.
+					var dessus: Array[Vector3] = [normales[u[0]][u[1]], normales[u[2]][u[3]], normales[u[4]][u[5]]]
+					var teintes: Array[Color] = [teinte.call(t[0]), teinte.call(t[1]), teinte.call(t[2])]
+					toit.lisse3(t, dessus, teintes)
+					faces.append_array([t[0], t[1], t[2]])
+					continue
 				elif c >= 2:
 					coul = coul.darkened(0.1 * float(i % 2))
 				f.triangle(t[0], t[1], t[2], coul)
@@ -187,20 +206,31 @@ static func bouche(n: Node3D, k: int, rng: RandomNumberGenerator) -> void:
 			var p := Vector3(cote * rng.randf_range(6.4, 11.5), 0.1, rng.randf_range(0.2, 2.6))
 			var r := rng.randf_range(0.35, 1.0)
 			g.boule(Vector3(r, r * 0.75, r * 0.9), p, roc.darkened(0.12 * rng.randf()), 6, 4)
+	# Et des buissons là où la roche entre dans la colline.
+	for cote: float in [-1.0, 1.0]:
+		for c: int in [4, 5, 6]:
+			var q := grille[c][2 if cote < 0.0 else profil.size() - 3] + Vector3(cote * 0.5, 0, rng.randf_range(-1.5, 1.5))
+			q.y = m.hauteur(n.to_global(q).x, n.to_global(q).z)
+			buisson(g, q, rng.randf_range(0.8, 1.4), HERBES[k].darkened(0.12 * rng.randf()), rng)
 	match k:
-		0: _bouche_jardin(g, rng)
+		0: _bouche_jardin(n, g, corps, rng, m)
 		1: _bouche_jouets(g, corps, rng)
-		2: _bouche_source(n, g, rng)
-		3: _bouche_cristaux(g, rng)
+		2: _bouche_source(n, g, corps, roc, rng)
+		3: _bouche_cristaux(g, corps, rng)
 		4: _bouche_hangar(n, g, corps)
 	n.add_child(f.noeud(false))
+	var dessus := toit.noeud(false)
+	dessus.material_override = Formes.materiau_sol()
+	n.add_child(dessus)
 	n.add_child(g.noeud())
 
 
 ## Des légumes géants qui dépassent, des roses et une barrière blanche.
-static func _bouche_jardin(g: Formes, rng: RandomNumberGenerator) -> void:
+static func _bouche_jardin(n: Node3D, g: Formes, corps: StaticBody3D, rng: RandomNumberGenerator, m: Monde) -> void:
 	g.lisse()
-	g.cylindre(1.5, 0.35, 4.6, Vector3(-8.6, 2.2, 1.6), Color(1.0, 0.55, 0.2), Vector3(0.1, 0, 0.35), 12)
+	Tresors._boite(corps, Vector3(2.6, 4.4, 2.6), Vector3(-8.8, 2.2, 1.6))
+	Tresors._boite(corps, Vector3(3.4, 2.8, 3.4), Vector3(9.0, 1.4, 1.5))
+	g.cylindre(0.35, 1.5, 4.6, Vector3(-8.6, 2.2, 1.6), Color(1.0, 0.55, 0.2), Vector3(0.1, 0, 0.35), 12)
 	for j in 5:
 		g.cylindre(0.05, 0.3, 2.4, Vector3(-9.6 + (j - 2) * 0.35, 5.4, 1.9), FEUILLE.lightened(0.1 * (j % 2)), Vector3(0.15 * (j - 2), 0, 0.35 - 0.2 * (j - 2)), 6)
 	g.boule(Vector3(1.9, 1.7, 1.9), Vector3(9.0, 1.2, 1.5), Color(0.95, 0.3, 0.5), 14, 9)
@@ -211,9 +241,14 @@ static func _bouche_jardin(g: Formes, rng: RandomNumberGenerator) -> void:
 		liane(g, Vector3(p[0], p[1], 1.25), 0.0, p[2], rng, Color(1.0, 0.5, 0.6))
 	for cote: float in [-1.0, 1.0]:
 		for i in 9:
-			g.boite(Vector3(0.46, 1.4 + 0.16 * (i % 2), 0.14), Vector3(cote * (11.4 + i * 0.72), 0.6, 2.2 + 0.1 * i), Color(1.0, 0.98, 0.94))
-		for y: float in [0.4, 0.95]:
-			g.boite(Vector3(6.6, 0.18, 0.12), Vector3(cote * 14.3, y, 2.5), Color(0.95, 0.92, 0.9), Vector3(0, cote * -0.138, 0))
+			var p := Vector3(cote * (11.4 + i * 0.72), 0, 2.2 + 0.1 * i)
+			p.y = m.hauteur(n.to_global(p).x, n.to_global(p).z)  # Chaque planche suit la pente.
+			var q := p + Vector3(cote * 0.72, 0, 0.1)
+			q.y = m.hauteur(n.to_global(q).x, n.to_global(q).z)
+			g.boite(Vector3(0.46, 1.4 + 0.16 * (i % 2), 0.14), p + Vector3.UP * 0.6, Color(1.0, 0.98, 0.94))
+			for y: float in [0.4, 0.95]:
+				if i < 8:
+					g.boite(Vector3(p.distance_to(q) + 0.05, 0.18, 0.12), (p + q) * 0.5 + Vector3(0, y, -0.1), Color(0.95, 0.92, 0.9), Vector3(0, cote * -0.138, cote * atan2(q.y - p.y, 0.72)))
 
 
 ## Des cubes de jeu empilés de travers, par un enfant très grand.
@@ -233,9 +268,14 @@ static func _bouche_jouets(g: Formes, corps: StaticBody3D, rng: RandomNumberGene
 
 
 ## Deux vraies cascades tombent de la colline dans des vasques, avec leurs canards.
-static func _bouche_source(n: Node3D, g: Formes, rng: RandomNumberGenerator) -> void:
+static func _bouche_source(n: Node3D, g: Formes, corps: StaticBody3D, roc: Color, rng: RandomNumberGenerator) -> void:
 	for s: float in [-1.0, 1.0]:
 		var x := 8.4 * s
+		# L'avancée de roche d'où elle tombe, prise dans la bouche.
+		for j in 4:
+			g.cylindre(2.5 - 0.14 * j, 2.3 - 0.14 * j, 2.2, Vector3(x + 0.18 * s * (j % 2), 0.7 + 2.0 * j, -0.75 - 0.1 * j), roc.darkened(0.07 * (j % 3)), Vector3(0, 0.5 * j, 0), 7)
+		Tresors._boite(corps, Vector3(4.2, 7.8, 4.0), Vector3(x, 3.9, -0.7))
+		Tresors._boite(corps, Vector3(4.6, 0.7, 4.6), Vector3(x, 0.3, 2.9))
 		var eau := MeshInstance3D.new()
 		var nappe := QuadMesh.new()
 		nappe.size = Vector2(2.6, 7.6)
@@ -264,13 +304,14 @@ static func _bouche_source(n: Node3D, g: Formes, rng: RandomNumberGenerator) -> 
 
 
 ## Des cristaux de toutes les couleurs, rangés en arc-en-ciel autour de l'ouverture.
-static func _bouche_cristaux(g: Formes, rng: RandomNumberGenerator) -> void:
+static func _bouche_cristaux(g: Formes, corps: StaticBody3D, rng: RandomNumberGenerator) -> void:
 	for j in 15:
 		var a := PI * (j + 0.5) / 15.0
 		var d := Vector2(-cos(a), sin(a))
 		var p := Vector3(d.x * 7.4, 2.0 + d.y * 6.0, 0.7)
 		cristal(g, p, rng.randf_range(0.4, 0.62), rng.randf_range(2.2, 3.8), Color.from_hsv(0.86 * j / 15.0, 0.62, 1.0), Vector3(0.5, 0, a - PI / 2))
 	for s: float in [-1.0, 1.0]:
+		Tresors._boite(corps, Vector3(5.4, 2.2, 1.4), Vector3(s * 10.6, 1.0, 1.3))
 		for j in 4:
 			cristal(g, Vector3(s * (8.6 + 1.3 * j), -0.2, 1.8 - 0.3 * j), 0.5 + 0.1 * (j % 2), rng.randf_range(1.6, 3.4), Color.from_hsv(rng.randf(), 0.55, 1.0), Vector3(0.1, 0, -s * rng.randf_range(0.1, 0.5)))
 
@@ -297,6 +338,8 @@ static func _bouche_hangar(n: Node3D, g: Formes, corps: StaticBody3D) -> void:
 		t.text = p[0]
 		t.rotation.z = p[2]
 	g.boite(Vector3(5.4, 1.3, 0.2), Vector3(-9.9, 5.2, 1.75), Color(0.88, 0.25, 0.25), Vector3(0, 0, 0.06))
+	for x: float in [-11.8, -8.2]:
+		g.cylindre(0.13, 0.11, 6.4, Vector3(x, 2.4, 1.55), nuit, Vector3.ZERO, 6)
 
 
 ## Buissons en haut, pierres et touffes au pied, lianes entre les deux.

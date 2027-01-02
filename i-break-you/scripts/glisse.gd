@@ -25,6 +25,7 @@ var _devant := true
 var _courait := false
 var _anneaux: Array[Dictionary] = []
 var _rebours := 0.0
+var _gene: Array[Array] = []  ## Rochers et tremplins : [où, de quel côté passe le canard].
 
 
 func prepare() -> void:
@@ -158,15 +159,18 @@ func _obstacles() -> void:
 		match k % 4:
 			0, 2:
 				var t := point(s, 3.6 if k % 8 < 4 else -3.6)
-				f.cylindre(0.35, 1.7, 4.2, t.origin + Vector3.UP * 1.1, pierre, Vector3(0, k, 0), 7)
-				f.cylindre(0.2, 0.9, 2.4, t.origin + t.basis.x * 1.5 + Vector3.UP * 0.3, pierre.darkened(0.1), Vector3(0, k, 0.15), 6)
-				var b := corps(1, rond(1.35, 7.0))
-				b.position = t.origin + Vector3.UP * 1.0
-				add_child(b)
+				f.cylindre(1.7, 0.35, 4.2, t.origin + Vector3.UP * 1.1, pierre, Vector3(0, k, 0), 7)
+				f.cylindre(0.9, 0.2, 2.4, t.origin + t.basis.x * 1.5 + Vector3.UP * 0.3, pierre.darkened(0.1), Vector3(0, k, 0.15), 6)
+				for r: Array in [[1.3, 3.4, 0.0, 0.7], [0.65, 1.8, 1.5, 0.1]]:  # Un peu moins que la pierre : on la frôle sans s'y cogner.
+					var b := corps(1, rond(r[0], r[1]))
+					b.position = t.origin + t.basis.x * float(r[2]) + Vector3.UP * float(r[3])
+					add_child(b)
+				_gene.append([s, 0.4 if k % 8 < 4 else 3.6])
 			1:
 				_anneau(s, 2.2 if k % 8 == 1 else -2.2)
 			3:
 				_tremplin(f, s)
+				_gene.append([s, 4.5])
 				_anneau(s + 17.0, 0.0, 4.2)
 		k += 1
 		s += 33.0
@@ -234,7 +238,10 @@ func _dessine_canard() -> void:
 
 
 func _pose_canard(s: float) -> Transform3D:
-	var t := point(s, 3.0 + 1.2 * sin(s * 0.05))
+	var cote := 3.0 + 1.2 * sin(s * 0.05)
+	for e in _gene:  # Lui aussi contourne.
+		cote = lerpf(cote, e[1], smoothstep(18.0, 7.0, absf(s - float(e[0]))))
+	var t := point(s, cote)
 	t.origin.y += 0.35 + 0.15 * sin(s * 0.4)
 	t.basis = t.basis * Basis(Vector3.BACK, 0.12 * sin(s * 0.16))
 	return t
@@ -270,7 +277,7 @@ func _physics_process(dt: float) -> void:
 		if _c >= longueur() - 14.0 and not faite:
 			_rate("Le canard a gagné. Il en parlera longtemps.")
 	elif _courait:  # Descendu de la planche, ou une porte ratée depuis trop longtemps.
-		_rate("On recommence depuis la source.")
+		_rate("Course arrêtée. Elle est déjà gagnée, de toute façon." if faite else "On recommence depuis la source.")
 	elif not faite and _s[_rang] > TROP_LOIN and g._noir.modulate.a == 0.0:
 		_rate("C'est une course de planche : sors la tienne au départ.")
 

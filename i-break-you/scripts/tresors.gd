@@ -61,20 +61,27 @@ static func pose(n_: Node3D, k: int, haut := 34.0) -> Dictionary:
 ## La salle du trésor : un endroit différent à chaque fois, dans le repère où z = ICI.z est le cadeau.
 static func decore(n: Node3D, k: int, rng: RandomNumberGenerator) -> void:
 	var f := Formes.new()
+	var corps := StaticBody3D.new()
+	corps.collision_layer = 1
+	corps.collision_mask = 0
+	n.add_child(corps)
 	match k:
 		0:  # Le potager, les nains en slip et le parasol.
 			for s: float in [-1.0, 1.0]:
 				for r in 2:
 					f.boite(Vector3(1.4, 0.24, 7.0), Vector3(s * (4.0 + r * 2.3), 0.12, -16.0), Color(0.6, 0.38, 0.28))
+					_boite(corps, Vector3(1.3, 0.7, 7.0), Vector3(s * (4.0 + r * 2.3), 0.35, -16.0))
 					for j in 6:
 						var p := Vector3(s * (4.0 + r * 2.3), 0.45, -13.2 - j * 1.15)
 						f.boule(Vector3(0.36, 0.32, 0.36), p, [Color(0.42, 0.8, 0.34), Color(0.98, 0.5, 0.2)][r], 6, 4)
 			for p: Vector3 in [Vector3(-3.2, 0, -10.6), Vector3(3.2, 0, -10.6), Vector3(-3.8, 0, -24.0), Vector3(3.8, 0, -24.0)]:
+				_boite(corps, Vector3(0.8, 2.0, 0.8), p + Vector3.UP)
 				f.cylindre(0.42, 0.34, 0.8, p + Vector3(0, 0.5, 0), Color(1.0, 0.8, 0.66), Vector3.ZERO, 8)
 				f.cylindre(0.45, 0.45, 0.26, p + Vector3(0, 0.3, 0), Color(0.95, 0.96, 1.0), Vector3.ZERO, 8)
 				f.boule(Vector3(0.36, 0.34, 0.36), p + Vector3(0, 1.1, 0), Color(1.0, 0.8, 0.66), 8, 5)
 				f.boule(Vector3(0.32, 0.3, 0.2), p + Vector3(0, 0.98, 0.22), Color.WHITE, 7, 4)
 				f.cylindre(0.42, 0.02, 0.9, p + Vector3(0, 1.7, 0), Color(0.95, 0.27, 0.27), Vector3.ZERO, 8)
+			_boite(corps, Vector3(2.2, 0.8, 1.6), Vector3(6.0, 0.4, -25.0))
 			f.cylindre(0.08, 0.08, 4.0, Vector3(6.2, 2.0, -25.2), Color(0.6, 0.4, 0.25), Vector3.ZERO, 6)
 			f.cylindre(2.3, 0.1, 1.0, Vector3(6.2, 4.1, -25.2), Color(1.0, 0.75, 0.2), Vector3.ZERO, 9)
 			f.boite(Vector3(2.2, 0.16, 0.9), Vector3(6.0, 0.7, -25.0), Color(0.75, 0.5, 0.3), Vector3(0, -0.5, 0))
@@ -82,14 +89,25 @@ static func decore(n: Node3D, k: int, rng: RandomNumberGenerator) -> void:
 				f.boite(Vector3(0.14, 0.7, 0.7), Vector3(6.0 + s * 0.9, 0.35, -25.0 + s * 0.45), Color(0.6, 0.38, 0.24), Vector3(0, -0.5, 0))
 		1:  # Des cubes, des ballons, et un chaton (posé par grotte.gd).
 			for p: Array in [[-6, -13, 1.7], [-6.2, -15.2, 1.4], [6.2, -14, 1.9], [5.9, -24.6, 1.6], [-6.3, -24, 2.0], [-4.4, -25.4, 1.2]]:
+				_boite(corps, Vector3(p[2] * 1.1, p[2], p[2] * 1.1), Vector3(p[0], p[2] * 0.5, p[1]))
 				f.boite(Vector3.ONE * float(p[2]), Vector3(p[0], p[2] * 0.5, p[1]), Color.from_hsv(rng.randf(), 0.6, 1.0), Vector3(0, rng.randf(), 0))
+			_boite(corps, Vector3.ONE * 1.4, Vector3(6.2, 2.55, -14))
 			f.boite(Vector3.ONE * 1.3, Vector3(6.2, 2.55, -14), Color(0.45, 0.85, 0.95), Vector3(0, 0.6, 0))
 			f.lisse()
 			for p: Array in [[4.6, -17.6, 1.1], [-4.9, -19.5, 0.9], [6.8, -20.4, 0.8]]:
+				var b := CollisionShape3D.new()
+				b.shape = SphereShape3D.new()
+				b.shape.radius = float(p[2])
+				b.position = Vector3(p[0], p[2], p[1])
+				corps.add_child(b)
 				f.boule(Vector3.ONE * float(p[2]), Vector3(p[0], p[2], p[1]), Color.from_hsv(rng.randf(), 0.65, 1.0), 10, 7)
 		2:  # Deux bassins d'eau chaude, des canards et une serviette.
 			f.lisse()
 			for p: Vector3 in [Vector3(-5.2, 0, -17), Vector3(5.2, 0, -17)]:
+				var b := CollisionShape3D.new()
+				b.shape = Epreuve.rond(3.0, 0.5)
+				b.position = p + Vector3.UP * 0.25
+				corps.add_child(b)
 				f.cylindre(3.1, 2.9, 0.5, p + Vector3.UP * 0.25, Color(0.92, 0.86, 0.95), Vector3.ZERO, 12)
 				f.cylindre(2.5, 2.5, 0.1, p + Vector3.UP * 0.52, Color(0.35, 0.86, 0.95), Vector3.ZERO, 12)
 				for j in 3:
@@ -106,9 +124,11 @@ static func decore(n: Node3D, k: int, rng: RandomNumberGenerator) -> void:
 			t.rings = 30
 			t.ring_segments = 6
 			for j in 6:
-				t.outer_radius = 7.4 - j * 0.55
+				t.outer_radius = 10.0 - j * 0.55
 				t.inner_radius = t.outer_radius - 0.56
-				f.ajoute(t, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, -25.5)), Color.from_hsv(j * 0.15, 0.7, 1.0), 0.0)
+				f.ajoute(t, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, -25.0)), Color.from_hsv(j * 0.15, 0.7, 1.0), 0.0)
+			for s: float in [-1.0, 1.0]:
+				_boite(corps, Vector3(3.2, 3.0, 0.6), Vector3(s * 8.2, 1.5, -25.0))
 			for j in 26:
 				var p := Vector3(rng.randf_range(3.0, 8.0) * (1.0 if j % 2 else -1.0), 0, rng.randf_range(-24.0, -10.5))
 				f.cylindre(0.05, 0.05, 0.7, p + Vector3.UP * 0.35, Color(0.3, 0.7, 0.35), Vector3.ZERO, 4)
@@ -118,6 +138,7 @@ static func decore(n: Node3D, k: int, rng: RandomNumberGenerator) -> void:
 			for j in 8:
 				f.boite(Vector3(0.7, 0.06, 1.7), Vector3(-7.4 + 14.8 * (j % 2), 0.12, -11.0 - (j / 2) * 4.4), Color(1.0, 0.8, 0.16), Vector3(0, 0.6, 0))
 			for p: Array in [[-6.4, -24.5, 2.2], [6.6, -24.0, 1.8], [6.2, -21.6, 1.4]]:
+				_boite(corps, Vector3(p[2] * 1.1, p[2], p[2] * 1.1), Vector3(p[0], p[2] * 0.5, p[1]))
 				f.boite(Vector3.ONE * float(p[2]), Vector3(p[0], p[2] * 0.5, p[1]), Color(0.75, 0.55, 0.36), Vector3(0, 0.2, 0))
 				f.boite(Vector3(p[2] + 0.04, 0.24, p[2] + 0.04), Vector3(p[0], p[2] * 0.5, p[1]), Color(0.88, 0.2, 0.2), Vector3(0, 0.2, 0))
 			_prototype(n)
