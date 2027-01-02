@@ -1,3 +1,9 @@
+**Ce que la caméra ne voit pas n'est plus dessiné.** Le jeu écartait déjà chaque objet hors du champ. Mais quelques très gros morceaux partaient en entier dès qu'un bout dépassait.
+
+- **Les champs de Velours** comptaient leurs récoltes avant même d'être labourés. Autour du village, le téléphone reçoit environ moitié moins de triangles.
+- **L'herbe** est découpée en carrés : ceux qui sont dans ton dos ne sont plus dessinés. Pareil pour les boulons dorés.
+- **Corrigé :** à l'est de la région, les débris et les tirs pouvaient être invisibles.
+
 **La première région est entière.** Quatre fois plus de terrain, du vrai relief, et la ville n'est plus à côté du premier village.
 
 - **La ville est partie.** Elle s'appelle Normopole et c'est la dernière région. On y entre par une arche, tout au fond, après avoir réveillé la plaine.

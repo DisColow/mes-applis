@@ -999,6 +999,7 @@ func _boulons() -> void:
 	_mm_boulons.instance_count = boulons.size()
 	for k in boulons.size():
 		_mm_boulons.set_instance_color(k, Color.WHITE)
+	_mm_boulons.visible_instance_count = 0
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = _mm_boulons
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1015,8 +1016,11 @@ func _process(dt: float) -> void:
 	_t += dt
 	_tasse(dt)
 	var b := Basis.from_euler(Vector3(0.35, _t * 2.6, 0))
+	var oeil := monde.camera.global_position
+	var regard := -monde.camera.global_basis.z
+	var vus := 0  # Seulement ceux d'ici, et pas ceux qu'on a dans le dos.
 	for k in boulons.size():
-		if boulons[k].y < -50.0 or _t > 0.1 and absf(boulons[k].x - h.position.x) + absf(boulons[k].z - h.position.z) > 260.0:
+		if boulons[k].y < -50.0 or not Carte.edition and absf(boulons[k].x - h.position.x) + absf(boulons[k].z - h.position.z) > 260.0:
 			continue
 		if h.planche.active and boulons[k].distance_to(h.position + Vector3.UP * 0.9) < 2.6:
 			monde.destruction.texte(boulons[k], "+1", Color(1, 0.85, 0.2), 0.8)
@@ -1026,7 +1030,11 @@ func _process(dt: float) -> void:
 			h.planche.turbo = minf(1.0, h.planche.turbo + 0.1)
 			if boulons_pris % PAR_POINT == 0:
 				h.planche.gagne_points(1)
-		_mm_boulons.set_instance_transform(k, Transform3D(b, boulons[k] + Vector3.UP * 0.15 * sin(_t * 3.0 + k)))
+			continue
+		if Carte.edition or (boulons[k] - oeil).dot(regard) > -2.0:
+			_mm_boulons.set_instance_transform(vus, Transform3D(b, boulons[k] + Vector3.UP * 0.15 * sin(_t * 3.0 + k)))
+			vus += 1
+	_mm_boulons.visible_instance_count = vus
 
 
 # --- Défis ---------------------------------------------------------------------

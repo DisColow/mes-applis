@@ -181,6 +181,8 @@ On le voit de partout, il dit où l'on est.
 
 Ce qui est loin est simplifié (`scripts/finesse.gd`) : au-delà de 90 m, les bâtiments perdent leurs joints, et au-delà de 110 m tout perd son trait d'encre, qui s'efface en douceur. Les petits objets lointains ne sont plus dessinés, et les petits décors d'une maison intacte ne font qu'un seul dessin jusqu'au premier coup. Au point de départ, le téléphone reçoit 1 226 ordres de dessin au lieu de 2 017, et 804 000 triangles au lieu de 1 389 000 (hors ombres). L'éditeur, lui, montre toujours tout.
 
+Godot écarte tout seul ce qui est hors du champ de la caméra, mais objet par objet : un morceau qui couvre toute la carte part en entier dès qu'un bout dépasse. Les choses posées par centaines sont donc découpées (un lot par champ, l'herbe en carrés). `mesure-champ` compte ce qui est envoyé au dessin et ce qui est vraiment devant la caméra.
+
 Le relief, les chemins et la vie sont dans `scripts/village.gd`, les ponts dans `scripts/pont.gd`.
 Essais : `village` et `captures-village`.
 
@@ -1568,7 +1570,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `morceau.gd`, `destruction.gd` | pans qui tombent, débris, poussière, ondes de choc |
 | `formes.gd` | les modèles, faits de formes simples, avec leur contour lissé pour le trait d'encre |
 | `ombrages/` | le style bande dessinée : aplats et trame de points, trait d'encre, ciel, prairie et ombres de nuages, pas des soldats |
-| `herbes.gd` | le gazon, les touffes et les fleurs : deux petites grilles qui suivent le héros |
+| `herbes.gd` | le gazon, les touffes et les fleurs : deux couches découpées en carrés qui suivent le héros |
 | `automate.gd` | le héros mécanique : toutes ses poses, coudes et genoux, vérins, cape. `heros.gd` décide, lui dessine |
 | `zones.gd` | zones d'effet : dessin au sol et volume touché |
 | `montagne.gd` | le mont Bobo : plateaux, parcours, Caillou |
@@ -1660,6 +1662,7 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-abords  # les li
 godot --headless --path . --fixed-fps 60 -- ville-partie   # une partie au niveau 35
 godot --headless --path . --fixed-fps 60 -- ville-chute    # toute la ville par terre
 godot --headless --path . --fixed-fps 60 -- finesse        # ce qui est loin est simplifié, et redevient entier de près
+godot --path . --fixed-fps 60 -- mesure-champ              # avec écran : ce qui est dessiné hors du champ de la caméra
 godot --path . --fixed-fps 60 -- mesure-village detail      # avec écran : ce que pèse chaque morceau du monde (« brut » : sans simplifier)
 godot --headless --path . --fixed-fps 60 -- cachettes      # Morneville : le masquage suit la casse
 godot --path . --fixed-fps 60 -- mesure-cachettes          # avec écran : ce que le masquage fait gagner, image par image

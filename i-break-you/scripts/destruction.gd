@@ -18,6 +18,8 @@ var _tailles: Array[Vector3] = []
 var _couleurs := PackedColorArray()
 var _suivant := 0
 var _multi: MultiMesh
+var _noeud: MultiMeshInstance3D  ## Pas dessiné tant que rien ne vole.
+var _noeud_gravats: MultiMeshInstance3D
 var _quota := 0
 var _nuages: Array[CPUParticles3D] = []
 var _nuage := 0
@@ -43,8 +45,9 @@ func _ready() -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = _multi
 	mi.material_override = Formes.materiau()
-	mi.custom_aabb = AABB(Vector3(-400, -20, -500), Vector3(800, 460, 1000))
+	mi.custom_aabb = AABB(Vector3(-600, -100, -1100), Vector3(1700, 700, 1700))  # Toute la région : sinon, rien ne volait à l'est.
 	add_child(mi)
+	_noeud = mi
 	_multi_plaques.transform_format = MultiMesh.TRANSFORM_3D
 	_multi_plaques.use_colors = true
 	_multi_plaques.mesh = Formes.new().boule(Vector3(0.62, 0.34, 0.55), Vector3.ZERO, Color.WHITE, 6, 2).maillage()
@@ -67,6 +70,8 @@ func _ready() -> void:
 	mg.material_override = Formes.materiau()
 	mg.custom_aabb = mi.custom_aabb
 	add_child(mg)
+	_noeud_gravats = mg
+	mg.visible = false
 	dimensionne(Jeu.DEBRIS[Jeu.reglages.debris])
 	var nuage := Formes.new().lisse().boule(Vector3.ONE * 0.5, Vector3.ZERO, Color.WHITE, 6, 3).maillage()
 	for i in 10:
@@ -149,6 +154,7 @@ func _process(dt: float) -> void:
 		var t := _debris[i].transform
 		t.basis = t.basis.scaled_local(_tailles[i] * clampf((7.0 - _ages[i]) * 1.5, 0.01, 1.0))
 		_multi.set_instance_transform(i, t)
+	_noeud.visible = actifs > 0
 
 
 ## Grosses plaques de sol qui volent. Purement visuelles (pas de collision), donc presque gratuites.
@@ -321,6 +327,7 @@ func gravat(pos: Vector3, coul: Color) -> void:
 	var t := randf_range(0.5, 1.5) * grosseur
 	var p := Vector3(pos.x + randf_range(-1, 1), y + t * 0.12, pos.z + randf_range(-1, 1))
 	_multi_gravats.set_instance_transform(_gravat, Transform3D(Basis.from_euler(Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))).scaled_local(Vector3(t, t * 0.7, t * 0.9)), p))
+	_noeud_gravats.visible = true
 	_multi_gravats.set_instance_color(_gravat, coul.darkened(randf() * 0.2))
 	_places_gravats[_gravat] = p
 	_gravat = (_gravat + 1) % GRAVATS

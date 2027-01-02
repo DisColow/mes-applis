@@ -51,8 +51,10 @@ var reperes := Reperes.new()
 var vus := {}  ## Clé -> vrai.
 var sillons: Array[Array] = []  ## Par morceau : [place, rang du champ, labouré].
 var laboures := 0
-var _cotes := MultiMesh.new()
-var _plantes: Array[MultiMesh] = []
+var _cotes: Array[MultiMesh] = []  ## Par champ, pour n'envoyer que ceux qu'on a devant soi.
+var _plantes: Array[MultiMeshInstance3D] = []  ## Par champ aussi : rien tant que rien ne pousse.
+var _premiers := PackedInt32Array()  ## Le premier morceau de sillon de chaque champ.
+var _rangs := {}  ## Morceau labouré : sa place parmi les plantes de son champ.
 var _pousse := {}  ## Morceau -> où en sont ses plantes, de 0 à 1.
 var _cases := {}
 var _epouvantail := Node3D.new()
@@ -178,6 +180,7 @@ func batiment_tombe(b: Batiment) -> void:
 func _seme() -> void:
 	for c in CHAMPS.size():
 		var fiche: Array = CHAMPS[c]
+		_premiers.append(sillons.size())
 		var bouts := int(fiche[1].x * 2.0 / BOUT)
 		var rangs := int(fiche[1].y * 2.0 / SILLON)
 		for i in rangs:
@@ -195,34 +198,40 @@ func _seme() -> void:
 	cote.height = 1.0
 	cote.radial_segments = 8
 	cote.rings = 0
-	_cotes.transform_format = MultiMesh.TRANSFORM_3D
-	_cotes.use_colors = true
-	_cotes.mesh = Formes.new().lisse().ajoute(cote, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), Color.WHITE, 0.0).maillage(false)
-	_cotes.instance_count = sillons.size()
-	_montre(_cotes, 260.0)
-	for c in 3:
+	var forme := Formes.new().lisse().ajoute(cote, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), Color.WHITE, 0.0).maillage(false)
+	_premiers.append(sillons.size())
+	for c in CHAMPS.size():
+		var n := _premiers[c + 1] - _premiers[c]
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
-		m.mesh = _plante(c).maillage(false)
-		m.instance_count = sillons.size() * 3
-		m.visible_instance_count = m.instance_count
-		_plantes.append(m)
-		_montre(m, 150.0)
+		m.use_colors = true
+		m.mesh = forme
+		m.instance_count = n
+		_cotes.append(m)
+		_montre(m, c, 260.0)
+		var q := MultiMesh.new()
+		q.transform_format = MultiMesh.TRANSFORM_3D
+		q.mesh = _plante(CHAMPS[c][5]).maillage(false)
+		q.instance_count = n * 3
+		q.visible_instance_count = 0
+		_plantes.append(_montre(q, c, 150.0))
+		_plantes[c].visible = false
 	for k in sillons.size():
 		_peint_sillon(k)
-		for m in _plantes:
-			for q in 3:
-				m.set_instance_transform(k * 3 + q, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), sillons[k][0]))
 
 
-func _montre(m: MultiMesh, loin: float) -> void:
+func _montre(m: MultiMesh, c: int, loin: float) -> MultiMeshInstance3D:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = m
 	n.material_override = Formes.materiau_sans_trait()
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.visibility_range_end = loin
-	n.custom_aabb = AABB(Vector3(170, -10, -550), Vector3(70, 60, 70))
+	var boite := AABB(sillons[_premiers[c]][0], Vector3.ZERO)
+	for k in range(_premiers[c], _premiers[c + 1]):
+		boite = boite.expand(sillons[k][0])
+	n.custom_aabb = boite.grow(BOUT * 0.6)
 	add_child(n)
+	return n
 
 
 func _plante(c: int) -> Formes:
@@ -244,8 +253,9 @@ func _peint_sillon(k: int) -> void:
 	var s: Array = sillons[k]
 	var fiche: Array = CHAMPS[s[1]]
 	var sens := Basis(Vector3.UP, 0.0 if fiche[2] else PI / 2)
-	_cotes.set_instance_transform(k, Transform3D(sens * Basis.from_scale(Vector3(SILLON, 0.95 if s[2] else 0.55, BOUT * 1.01)), s[0] + Vector3.UP * 0.02))
-	_cotes.set_instance_color(k, fiche[4] if s[2] else (fiche[3] as Color).lightened(0.05 * (k % 2)))
+	var i: int = k - _premiers[s[1]]
+	_cotes[s[1]].set_instance_transform(i, Transform3D(sens * Basis.from_scale(Vector3(SILLON, 0.95 if s[2] else 0.55, BOUT * 1.01)), s[0] + Vector3.UP * 0.02))
+	_cotes[s[1]].set_instance_color(i, fiche[4] if s[2] else (fiche[3] as Color).lightened(0.05 * (k % 2)))
 
 
 ## La planche passe : le velours se retourne, et ça pousse derrière. Renvoie combien de morceaux viennent d'être labourés.
@@ -273,9 +283,14 @@ func _leve(k: int, t: float) -> void:
 	var s: Array = sillons[k]
 	var long: bool = CHAMPS[s[1]][2]
 	var e := maxf(0.001, ease(t, 0.3) * (1.0 + 0.35 * sin(t * PI)))
+	var n := _plantes[s[1]]
+	if not _rangs.has(k):
+		_rangs[k] = n.multimesh.visible_instance_count
+		n.multimesh.visible_instance_count += 3
+		n.visible = true
 	for q in 3:
 		var u := (q - 1) * BOUT / 3.0
-		_plantes[CHAMPS[s[1]][5]].set_instance_transform(k * 3 + q, Transform3D(Basis(Vector3.UP, k * 1.7 + q) * Basis.from_scale(Vector3.ONE * e), s[0] + (Vector3(0, 0.42, u) if long else Vector3(u, 0.42, 0))))
+		n.multimesh.set_instance_transform(_rangs[k] + q, Transform3D(Basis(Vector3.UP, k * 1.7 + q) * Basis.from_scale(Vector3.ONE * e), s[0] + (Vector3(0, 0.42, u) if long else Vector3(u, 0.42, 0))))
 
 
 func part_labouree() -> float:

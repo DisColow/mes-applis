@@ -35,7 +35,7 @@ func _prepare(mm: MultiMesh, m: Mesh) -> void:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.custom_aabb = AABB(Vector3(-400, -20, -500), Vector3(800, 300, 1000))
+	n.custom_aabb = AABB(Vector3(-600, -100, -1100), Vector3(1700, 600, 1700))
 	if m is BoxMesh:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

@@ -139,7 +139,7 @@ func _ready() -> void:
 		"carton": await carton()
 		"captures-carton": await captures_carton()
 		"village", "captures-village", "vue-village", "mesure-village", "calcul-village", "finesse": await _village()
-		"region", "vue-region", "captures-region": await _region()
+		"region", "vue-region", "mesure-champ", "captures-region": await _region()
 		"editeur": await _editeur().joue()
 		"decoupes": await _editeur().decoupes()
 		"captures-decoupes": await _editeur().captures_decoupes()

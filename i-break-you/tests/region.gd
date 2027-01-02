@@ -23,6 +23,7 @@ func joue() -> void:
 	match essai.mode:
 		"region": await verifie_tout()
 		"captures-region": await vues(["mont", "col-automne", "velours", "champs", "livres", "reveil", "lampe", "lavande", "foret"], "region-")
+		"mesure-champ": await mesure_champ()
 		"vue-region":
 			var noms := Array(OS.get_cmdline_user_args()).slice(1)
 			await vues(noms if noms else VUES.map(func(v: Array) -> String: return v[0]), "/tmp/vues/r-")
@@ -69,6 +70,7 @@ func verifie_tout() -> void:
 	_vent(m)
 	await _antenne(m)
 	_garde(m)
+	await _au_champ(m)
 
 
 func _routes() -> void:
@@ -207,3 +209,132 @@ func _garde(m: Monde) -> void:
 	c.charge(d)
 	ok(c.vus.size() == Contrees.LIEUX.size() and c.laboures == c.sillons.size() and c.reperes.pris == [true, true, true] and c.reperes.sonne, "tout est retenu dans la sauvegarde")
 	c.queue_free()
+
+
+## Rien n'est dessiné pour rien, et rien ne manque : ce qui vole se voit partout, l'herbe suit, les champs vides ne coûtent rien.
+func _au_champ(m: Monde) -> void:
+	var coin := Vector3(Plaine.X1 - 10.0, 40.0, Plaine.Z1 + 10.0)
+	for n: Node in [m.destruction, m.projectiles]:
+		for g: Node in n.find_children("*", "MultiMeshInstance3D", true, false):
+			ok(g.custom_aabb.has_point(coin), "%s : ce qui vole se voit jusqu'au bout de la région" % n.get_script().resource_path.get_file())
+	for p: Vector2 in [Vector2(250, -60), Vector2(262, -72), Vector2(700, -72)]:
+		m.heros.position = essai.au_sol(p.x, p.y)
+		await essai.images(3)
+		for h: Herbes in m.herbes:
+			var faux := 0
+			var n := 0
+			for k in h._carres.size():
+				var mm := h._carres[k].multimesh
+				if not h._carres[k].visible:
+					continue
+				var l := h.bord * h.case
+				var d := p.distance_to(p.clamp(Vector2(h._ou[k]) * l, Vector2(h._ou[k] + Vector2i.ONE) * l))
+				n += mm.visible_instance_count if d < h._portee else 0
+				var b := h._carres[k].custom_aabb
+				for i in 5:
+					var x := b.position.x + b.size.x * (0.1 + 0.2 * i)
+					var y := m.hauteur(x, b.get_center().z)
+					faux += int(y < b.position.y or y > b.end.y - 1.0)
+			ok(n > 150 and faux == 0, "herbe en %s : %d touffes, chacune dans sa boîte" % [p, n])
+
+
+## Ce que Godot envoie au dessin parce qu'un bout dépasse dans le champ, et ce qui est vraiment devant la caméra, en milliers de
+## triangles. Le compte est fait ici, pas par la carte graphique.
+const MARCHES := [["hameau", Vector2(0, 6), 0.0], ["place", Vector2(0, -42), 0.0], ["prés", Vector2(165, 5), -0.8], ["prés, vers le nord", Vector2(250, -60), 0.0], ["bois", Vector2(365, -90), 0.0],
+	["automne", Vector2(246, -410), 0.0], ["velours", Vector2(252, -487), -1.0], ["lavandes", Vector2(700, -424), -0.6], ["forêt", Vector2(700, -72), -1.2], ["forêt, vers l'ouest", Vector2(700, -72), 1.57], ["mont", Vector2(516, -340), 0.8]]
+
+
+func mesure_champ() -> void:
+	RenderingServer.render_loop_enabled = false  # Il faut un écran (les MultiMesh ne répondent pas sans), et --fixed-fps.
+	essai.principal.interface._lance(8)
+	await essai.images(60)
+	var m: Monde = essai.monde()
+	essai._calme()
+	var total := {}
+	for v: Array in MARCHES:
+		m.heros.position = essai.au_sol(v[1].x, v[1].y)
+		m.heros.velocity = Vector3.ZERO
+		m.camera.lacet = v[2]
+		m.heros.tourne_vers(Vector3.FORWARD.rotated(Vector3.UP, v[2]))
+		await essai.images(70)
+		var cam := get_viewport().get_camera_3d()
+		var plans := cam.get_frustum()
+		var par := {}
+		var envoye := 0.0
+		var utile := 0.0
+		for g: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false):
+			if not g.is_visible_in_tree() or g.layers & cam.cull_mask == 0 or g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or not (g is MeshInstance3D or g is MultiMeshInstance3D):
+				continue
+			var boite: AABB = g.custom_aabb if g.custom_aabb.has_surface() else g.get_aabb()
+			if not _dedans(plans, g.global_transform, boite):
+				continue
+			var d := cam.global_position.distance_to(g.global_transform * boite.get_center())
+			if g.visibility_range_end > 0.0 and d > g.visibility_range_end or d < g.visibility_range_begin:
+				continue
+			var r := _compte(g, plans)
+			if r.is_empty():
+				continue
+			envoye += r[0]
+			utile += r[1]
+			var n: Node3D = g
+			while n.get_parent() != m and n.get_parent() is Node3D:
+				n = n.get_parent()
+			var q: String = (n.get_script().resource_path.get_file() if n.get_script() else n.get_class()) + ("" if g is MeshInstance3D else " (multi)")
+			if n == m.plaine and g is MeshInstance3D:
+				q += " sol" if g in m.plaine._noeuds else " autre"
+			for x: Dictionary in [par, total]:
+				if not x.has(q):
+					x[q] = [0.0, 0.0, 0]
+				x[q][0] += r[0]
+				x[q][1] += r[1]
+				x[q][2] += 1
+		print("%-20s envoyés %4d k, dans le champ %4d k (%d %% pour rien)" % [v[0], envoye / 1000, utile / 1000, 100.0 * (1.0 - utile / envoye)])
+	var cles := total.keys()
+	cles.sort_custom(func(a: String, b: String) -> bool: return total[a][0] - total[a][1] > total[b][0] - total[b][1])
+	for q: String in cles.slice(0, 16):
+		print("    %-28s envoyés %5d k, pour rien %5d k, %d dessins" % [q, total[q][0] / 1000, (total[q][0] - total[q][1]) / 1000, total[q][2]])
+
+
+func _dedans(plans: Array[Plane], t: Transform3D, b: AABB) -> bool:
+	for p in plans:
+		var dehors := true
+		for k in 8:
+			if not p.is_point_over(t * b.get_endpoint(k)):
+				dehors = false
+				break
+		if dehors:
+			return false
+	return true
+
+
+var _sommets := {}
+
+
+func _compte(g: GeometryInstance3D, plans: Array[Plane]) -> Array:
+	var mesh: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh
+	if mesh == null:
+		return []
+	var tri := 0
+	for s in mesh.get_surface_count():
+		tri += (mesh.surface_get_array_index_len(s) if mesh.surface_get_array_index_len(s) else mesh.surface_get_array_len(s)) / 3 if mesh is ArrayMesh else 12
+	if g is MultiMeshInstance3D:
+		var mm: MultiMesh = g.multimesh
+		var n := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+		var vus := 0
+		for i in n:
+			vus += int(_dedans(plans, g.global_transform * mm.get_instance_transform(i), mesh.get_aabb()))
+		return [float(n * tri), float(vus * tri)]
+	if g.get_aabb().size.length() < 12.0:
+		return [float(tri), float(tri)]
+	if not _sommets.has(mesh):
+		_sommets[mesh] = mesh.get_faces()
+	var f: PackedVector3Array = _sommets[mesh]
+	var dans := 0
+	var vu := 0
+	for i in range(0, f.size() - 2, 9):  # Un triangle sur trois suffit.
+		vu += 1
+		var a := g.global_transform * f[i]
+		var b := g.global_transform * f[i + 1]
+		var c := g.global_transform * f[i + 2]
+		dans += int(plans.all(func(p: Plane) -> bool: return not (p.is_point_over(a) and p.is_point_over(b) and p.is_point_over(c))))
+	return [float(tri), float(tri) * dans / maxi(vu, 1)]
