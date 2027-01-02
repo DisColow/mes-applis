@@ -639,7 +639,7 @@ func decoupes() -> void:
 	ed.lacet = 0.0
 	ed.recul = 120.0
 	await patiente(60)
-	v.call(c._rangees.size() == 3 and not c._rangees[2][0].visible and c._rangees[0][0].visible and c._rangees[1][0].visible, "les montagnes entre la vue et la carte s'effacent, les autres restent")
+	v.call(c._rangees.size() == Carton.PANNEAUX.size() and c._rangees.all(func(r: Array) -> bool: return r[0].visible == (r[0].position.z < 90.0 or not (r[1] as Plane).distance_to(ed.monde.get_viewport().get_camera_3d().global_position) <= 1.0)) and c._rangees.any(func(r: Array) -> bool: return not r[0].visible), "les montagnes entre la vue et la carte s'effacent, les autres restent")
 	for g: String in Decoupe.GENRES:
 		var p := pose("decoupe", g, Vector2(-30, -40 - 12 * Decoupe.GENRES.keys().find(g)))
 		v.call(p != null and p.noeud is Decoupe and ed.nom_de(p) == Decoupe.GENRES[g].nom, "se pose : " + g)
