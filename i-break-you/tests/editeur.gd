@@ -943,10 +943,11 @@ func zones_en_images(regarde: Callable) -> void:
 	await essai.images(260)
 	var pr: Node = essai.principal
 	pr.monde.camera.lacet = 0.35
-	pr.monde.heros.position = pr.monde.portails[-1].to_global(Vector3(0.6, 0.2, 5.0))
+	var porte: Portail = pr.monde.portails.filter(func(x: Portail) -> bool: return Grotte.rang_de(x.vers) < 0)[-1]
+	pr.monde.heros.position = porte.to_global(Vector3(0.6, 0.2, 5.0))
 	await essai.images(40)
 	await essai.photo("portail")
-	pr.monde.heros.position = pr.monde.portails[-1].to_global(Vector3(0, 0.3, 0))
+	pr.monde.heros.position = porte.to_global(Vector3(0, 0.3, 0))
 	await essai.images(18)
 	await essai.photo("portail-chargement")
 	await essai.images(75)

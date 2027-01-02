@@ -3240,12 +3240,12 @@ func turbo() -> void:
 	for i in 240:
 		var z := h.position.z
 		await images(1)
-		if i > 90 and h.position.z < Plaine.Z0 + 50.0 and h.position.z - z < 0.5:
+		if i > 90 and h.position.z < m.boite.end.y - 2.0 and h.position.z - z < 0.5:
 			bute += 1
 	if m.carton:
 		verifie(h.position.z < Carton.FIN.y, "la paroi du carton l'arrête, même en turbo (%s)" % h.position)
 		return
-	verifie(bute < 6, "il passe la crête en turbo sans buter (%d pas à l'arrêt, %s)" % [bute, h.position])
+	verifie(bute < 6, "il file en turbo jusqu'au bord de la carte sans buter (%d pas à l'arrêt, %s)" % [bute, h.position])
 
 
 ## La planche se sort et se range partout, dans une partie normale, dès le niveau 1.
@@ -4343,7 +4343,7 @@ func captures_montagne() -> void:
 	var h := m.heros
 	principal.interface._touches = true
 	_calme()
-	await place(-52, -40, Vector3.LEFT, 5)
+	await place(-62, -41, Vector3.LEFT, 5)
 	m.camera.lacet = PI / 2
 	m.camera.tangage = 0.02
 	await images(150)

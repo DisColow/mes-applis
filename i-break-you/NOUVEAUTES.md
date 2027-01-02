@@ -4,6 +4,8 @@
 - **Les maisons se sont écartées** les unes des autres, et la partie commence sur le chemin de la ferme.
 - **Plus de mur invisible autour du village** : on marche partout, jusqu'à la paroi du carton, et on la touche.
 - **Moins d'à-coups en planche dans la première zone** : l'herbe qui pousse devant toi bloquait parfois le jeu un instant, et les ombres des maisons sont plus légères.
+- **Le mont Bobo** a maintenant un vrai dos : on en fait le tour.
+- **Dans l'éditeur**, tu peux poser des objets, et des maisons là où c'est plat, sur tout ce nouveau terrain.
 
 **Une carte de la région**, avec le bouton vert à côté de la pause. Elle se colorie là où tu passes. Touche un endroit, puis « Y aller » : une flèche rose t'y mène.
 

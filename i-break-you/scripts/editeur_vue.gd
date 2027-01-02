@@ -907,6 +907,8 @@ func _refait_plan() -> void:
 			elif p.x > Sol.X0 and p.x < -Sol.X0 and p.y < Sol.Z0 and p.y > Monde.FOND_Z - 4.0:
 				var n: int = m.sol.peinture(p.x, p.y)
 				c = Carte.PEINTURES[n].c if n >= 0 else (Color(0.62, 0.62, 0.7) if m.sol.sur_route(p.x, p.y) else m.sol._herbe(p.x, p.y))
+			elif m.pourtour and Pourtour.la(p.x, p.y):
+				c = m.pourtour.couleur(p.x, m.hauteur(p.x, p.y), p.y, m.pourtour.pente(p.x, p.y)) if Pourtour.hors_chemin(p.x, p.y, 1.0) else Village.SABLE
 			if m.eau.surface(p.x, p.y) != Eau.SEC:
 				c = Color(0.2, 0.55, 0.95)
 			i.set_pixel(x, y, c)
