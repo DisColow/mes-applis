@@ -70,6 +70,38 @@ def output_size(project: dict, resolution) -> tuple[int, int]:
     return max(2, int(round(w / 2)) * 2), max(2, int(round(h / 2)) * 2)
 
 
+def crop_box(c: dict, m: dict) -> tuple[int, int, int, int] | None:
+    """Recadrage d'un élément en pixels de la source (x, y, largeur, hauteur), pairs ; None sans recadrage.
+
+    c["crop"] = {"x", "y", "w", "h"} en fractions de l'image d'origine (0 à 1)."""
+    cr = c.get("crop")
+    W, H = float(m.get("width") or 0), float(m.get("height") or 0)
+    if not isinstance(cr, dict) or W <= 0 or H <= 0:
+        return None
+    try:
+        x, y = max(0.0, float(cr.get("x", 0))), max(0.0, float(cr.get("y", 0)))
+        w, h = min(1.0 - x, float(cr.get("w", 1))), min(1.0 - y, float(cr.get("h", 1)))
+    except (TypeError, ValueError):
+        return None
+    if w >= 0.999 and h >= 0.999:
+        return None
+    pw, ph = max(2, int(W * w) // 2 * 2), max(2, int(H * h) // 2 * 2)
+    px, py = int(round(W * x)), int(round(H * y))
+    return min(px, int(W) - pw), min(py, int(H) - ph), pw, ph
+
+
+def crop_dims(c: dict, m: dict) -> tuple[float, float]:
+    """Taille de l'élément une fois recadré (celle de la source sans recadrage)."""
+    b = crop_box(c, m)
+    return (float(b[2]), float(b[3])) if b else (float(m.get("width") or 0), float(m.get("height") or 0))
+
+
+def crop_filter(c: dict, m: dict) -> str:
+    """Filtre FFmpeg du recadrage (avec une virgule), vide sans recadrage."""
+    b = crop_box(c, m)
+    return f"crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else ""
+
+
 def canvas_size(project: dict) -> tuple[float, float]:
     cv = project.get("canvas") or {}
     try:
@@ -81,7 +113,7 @@ def canvas_size(project: dict) -> tuple[float, float]:
     for c in project.get("clips", []):
         m = media.get(c["media"])
         if m and m.get("width") and m.get("height"):
-            return float(m["width"]), float(m["height"])
+            return crop_dims(c, m)
     return 1920.0, 1080.0
 
 
@@ -233,10 +265,10 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
             if freeze:
                 src = f"{src}trim=end_frame=1,tpad=stop_mode=clone:stop_duration={_f(length + 1)},"
             fit = fit_filter(c.get("fit"), W, H)
-            if c.get("fit") == "suivre" and c.get("follow"):
+            if c.get("fit") == "suivre" and c.get("follow") and not crop_box(c, m):
                 fit = follow_filter(i, c, m, W, H, length, speed, wd)
             v = (f"{src}setpts=(PTS-STARTPTS)/{speed:.4f},"
-                 f"{fit},fps={fps:g},"
+                 f"{crop_filter(c, m)}{fit},fps={fps:g},"
                  f"{fx_filter(c.get('fx'), W, H, fps, length)}"
                  f"format=yuv420p,trim=duration={_f(length)}")
             if fin > 0:
@@ -331,12 +363,13 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
                 args += ["-ss", _f(src_in), "-t", _f(length), "-i", m["path"]]
             idx = n_in
             n_in += 1
-            sw, sh = float(m.get("width") or W), float(m.get("height") or H)
+            sw, sh = crop_dims(o, m)
+            sw, sh = sw or float(W), sh or float(H)
             ow = max(2, int(round(float(o.get("scale", 0.4)) * W / 2)) * 2)
             oh = max(2, int(round(ow * sh / sw / 2)) * 2)
             ox = int(round(float(o.get("x", 0.5)) * W - ow / 2))
             oy = int(round(float(o.get("y", 0.5)) * H - oh / 2))
-            chain = (f"[{idx}:v:0]setpts=PTS-STARTPTS,fps={fps:g},scale={ow}:{oh},setsar=1,format=rgba,"
+            chain = (f"[{idx}:v:0]setpts=PTS-STARTPTS,fps={fps:g},{crop_filter(o, m)}scale={ow}:{oh},setsar=1,format=rgba,"
                      f"trim=duration={_f(length)}")
             bg = o.get("bg") or {}
             if bg.get("mode") == "couleur":
@@ -355,7 +388,8 @@ def build_command(project: dict, out_path: str, kind: str = "video", fmt: str = 
                     args += ["-ss", _f(src_in), "-t", _f(length), "-i", str(mk)]
                 midx = n_in
                 n_in += 1
-                graph.append(f"[{midx}:v:0]setpts=PTS-STARTPTS,fps={fps:g},scale={ow}:{oh},format=gray,"
+                graph.append(f"[{midx}:v:0]setpts=PTS-STARTPTS,fps={fps:g},scale={int(m.get('width') or W)}:{int(m.get('height') or H)},"
+                             f"{crop_filter(o, m)}scale={ow}:{oh},format=gray,"
                              f"trim=duration={_f(length)}[om{j}]")
                 graph.append(f"{cur}[om{j}]alphamerge[oa{j}]")
                 cur = f"[oa{j}]"

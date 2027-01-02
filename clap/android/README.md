@@ -69,6 +69,10 @@ tes projets et réglages sont gardés.
 |---|---|---|
 | **Sous-titres automatiques** : cinq styles, dont **TikTok** | **On peut quitter Clap** pendant le travail | **La progression dans les notifications** (ici deux travaux en même temps, capture de l'émulateur de la CI) |
 
+| ![Recadrer](docs/recadrer.png) | ![Photo recadrée](docs/recadre.png) |
+|---|---|
+| **⛶ Recadrer** une vidéo, une photo ou une superposition : on tire les coins au doigt, formes 16:9, 9:16, 1:1… | **La photo recadrée** en 9:16, le montage à sa taille |
+
 | ![Mode fun](docs/fun.png) | ![Effet caméscope](docs/camescope.png) | ![Sur l'émulateur](docs/emulateur.png) |
 |---|---|---|
 | **Mode fun** : 6 genres, voix au choix | **📼 Effet caméscope** : REC, date et heure, image de cassette | **Premier lancement**, capture de l'APK sur l'émulateur Android 14 de la CI |
@@ -84,6 +88,9 @@ tes projets et réglages sont gardés.
   en jaune. Le modèle est téléchargé
   une seule fois (« Rapide » 82 Mo, choisi par défaut sur téléphone ; « Précis » 264 Mo, environ 3 fois plus lent).
   Compter environ le temps de la vidéo sur un téléphone récent avec le modèle rapide.
+- **⛶ Recadrer** (panneau Réglages d'une vidéo, d'une photo ou d'une superposition) : on garde
+  seulement une partie de l'image en tirant les coins ou les bords du cadre au doigt, ou avec une
+  forme toute faite (Original, Montage, 16:9, 9:16, 1:1, 4:5, 4:3). Même rendu dans l'aperçu et à l'export.
 - **📼 Effet caméscope** (bouton dans la barre au-dessus de la frise, la faire glisser) : tout le
   montage prend l'allure d'une vieille cassette vidéo, avec « ● REC », batterie, date et heure
   au choix, usure réglable et son étouffé. Les textes et sous-titres restent nets.

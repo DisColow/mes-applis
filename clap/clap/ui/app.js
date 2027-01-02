@@ -358,15 +358,43 @@ function syncVoices(playing) {
   }
   for (const [k, a] of audios) if (k.startsWith("v:") && !want.has(k)) { a.pause(); audios.delete(k); }
 }
-/* Position de l'image de la vidéo dans le cadre de l'aperçu (selon Entière / Remplir / Étirer). */
+/* Recadrage d'un élément (fractions de l'image d'origine), null s'il n'y en a pas (= export.crop_box). */
+function cropOf(c) {
+  const r = c && c.crop;
+  if (!r || (r.w >= 0.999 && r.h >= 0.999)) return null;
+  return r;
+}
+/* Taille d'un élément une fois recadré (en pixels de la source). */
+function dims(c, m) {
+  const r = cropOf(c);
+  if (!r) return [m.width, m.height];
+  return [Math.max(2, Math.floor(m.width * r.w / 2) * 2), Math.max(2, Math.floor(m.height * r.h / 2) * 2)];
+}
+/* Position de l'image de la vidéo dans le cadre de l'aperçu (selon Entière / Remplir / Étirer).
+   Avec un recadrage, c'est la partie gardée qui est placée dans le cadre (x, y : coin de l'image entière). */
 function videoRect(c, m, ts) {
   const st = $("#stage"), SW = st.clientWidth, SH = st.clientHeight;
-  const kx0 = SW / m.width, ky0 = SH / m.height;
+  const cr = cropOf(c), [cw, ch] = dims(c, m);
+  const kx0 = SW / cw, ky0 = SH / ch;
   let kx, ky;
   if (c.fit === "etirer") { kx = kx0; ky = ky0; } else { kx = ky = (c.fit === "remplir" || c.fit === "suivre" ? Math.max : Math.min)(kx0, ky0); }
   let [px, py] = [0.5, 0.5];
-  if (c.fit === "suivre" && c.follow) [px, py] = followOffset(c, m, ts ?? c.in ?? 0);
-  return { x: (SW - m.width * kx) * px, y: (SH - m.height * ky) * py, kx, ky };
+  if (c.fit === "suivre" && c.follow && !cr) [px, py] = followOffset(c, m, ts ?? c.in ?? 0);
+  const ox = cr ? cr.x * m.width : 0, oy = cr ? cr.y * m.height : 0;
+  return { x: (SW - cw * kx) * px - ox * kx, y: (SH - ch * ky) * py - oy * ky, kx, ky, cr };
+}
+/* Aperçu d'un élément recadré : l'image entière est placée en pixels et seule la partie gardée est visible. */
+function placeCropped(node, c, m) {
+  const cr = cropOf(c);
+  if (!cr || !m.width) {
+    if (node.dataset.crop) { Object.assign(node.style, { left: "", top: "", width: "", height: "", clipPath: "" }); delete node.dataset.crop; }
+    return false;
+  }
+  const r = videoRect(c, m), w = m.width * r.kx, h = m.height * r.ky;
+  node.dataset.crop = "1";
+  Object.assign(node.style, { objectFit: "fill", objectPosition: "", left: r.x + "px", top: r.y + "px", width: w + "px", height: h + "px",
+    clipPath: `inset(${cr.y * h}px ${(1 - cr.x - cr.w) * w}px ${(1 - cr.y - cr.h) * h}px ${cr.x * w}px)` });
+  return true;
 }
 function boxAt(samples, t) {
   const PAD = 0.3, GAP = 1.0;
@@ -793,7 +821,8 @@ function ovSrc(o, m) {
 }
 function ovRect(o, m) {
   const st = $("#stage"), SW = st.clientWidth, SH = st.clientHeight;
-  const w = (o.scale ?? 0.4) * SW, h = w * (m.height || 9) / (m.width || 16);
+  const [dw, dh] = m.width ? dims(o, m) : [16, 9];
+  const w = (o.scale ?? 0.4) * SW, h = w * dh / dw;
   return { x: (o.x ?? 0.5) * SW - w / 2, y: (o.y ?? 0.5) * SH - h / 2, w, h };
 }
 function renderOverlays() {
@@ -823,6 +852,11 @@ function renderOverlays() {
     layer.appendChild(box);
     const r = ovRect(o, m);
     Object.assign(box.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+    const cr = cropOf(o), med = box.firstChild;  // recadrage : image agrandie, seule la partie gardée est visible
+    Object.assign(med.style, cr ? { position: "absolute", width: 100 / cr.w + "%", height: 100 / cr.h + "%",
+      left: -cr.x / cr.w * 100 + "%", top: -cr.y / cr.h * 100 + "%",
+      clipPath: `inset(${cr.y * 100}% ${(1 - cr.x - cr.w) * 100}% ${(1 - cr.y - cr.h) * 100}% ${cr.x * 100}%)` }
+      : { position: "", width: "", height: "", left: "", top: "", clipPath: "" });
     box.classList.toggle("sel", S.sel?.id === o.id);
     let a = clamp(o.opacity ?? 1, 0, 1);
     const fi = Math.min(o.fade_in || 0, len / 2), fo = Math.min(o.fade_out || 0, len / 2);
@@ -884,6 +918,7 @@ function renderOverlayInspector(box, o) {
   }
   box.appendChild(field("Position", pos));
   box.appendChild(slider("Taille", 0.05, 1.5, 0.01, () => o.scale ?? 0.4, (v) => { o.scale = v; }, (v) => Math.round(v * 100) + " % de la largeur"));
+  if (m.width) cropField(box, o, m);
   box.appendChild(slider("Opacité", 0, 1, 0.05, () => o.opacity ?? 1, (v) => { o.opacity = v; }, (v) => Math.round(v * 100) + " %"));
   // Fond : garder, retirer une couleur unie, ou retirer par IA.
   const bg = o.bg || (o.bg = { mode: "aucun" });
@@ -958,7 +993,7 @@ function stageSize() {
   if (S.P.canvas && S.P.canvas.w > 0 && S.P.canvas.h > 0) return [S.P.canvas.w, S.P.canvas.h];
   const segs = segments();
   const first = segs.find((s) => s.m && s.m.width && s.m.height);
-  return first ? [first.m.width, first.m.height] : [16, 9];
+  return first ? dims(first.c, first.m) : [16, 9];
 }
 function layoutStage() {
   const area = $("#previewArea");
@@ -969,7 +1004,7 @@ function layoutStage() {
   st.style.width = Math.max(80, Math.floor(w * k)) + "px";
   st.style.height = Math.max(45, Math.floor(h * k)) + "px";
   st.style.flex = "none";
-  renderTexts();
+  if (S.P && !S.playing) showFrame(S.t, false); else renderTexts();  // recadrage : positions en pixels
 }
 function segAt(t) {
   const segs = segments();
@@ -1050,7 +1085,9 @@ function applyFade(node, seg, off) {
   if (fo > 0 && off > seg.len - fo) k = Math.min(k, (seg.len - off) / fo);
   node.style.opacity = clamp(k, 0, 1);
   // « Suivre le visage » : la partie visible de l'image suit le visage principal.
-  if (seg.c.fit === "suivre" && seg.c.follow && seg.m.width) {
+  if (placeCropped(node, seg.c, seg.m)) {
+    /* recadré : position calculée par placeCropped */
+  } else if (seg.c.fit === "suivre" && seg.c.follow && seg.m.width) {
     const ts = isStill(seg) ? (seg.c.in || 0) : (seg.c.in || 0) + off * (seg.c.speed || 1);
     const [px, py] = followOffset(seg.c, seg.m, ts);
     node.style.objectPosition = `${(px * 100).toFixed(2)}% ${(py * 100).toFixed(2)}%`;
@@ -2010,6 +2047,7 @@ function renderInspector() {
     box.appendChild(field("Son", r));
   }
   if (!isClip && item.from_video) box.appendChild(el("p", "help", "Son séparé de la vidéo « " + esc(m.name) + " »."));
+  if (isClip && m.width) cropField(box, item, m);
   if (isClip) {
     const chips = el("div", "chips");
     for (const [v, n, t] of [[undefined, "Entière", "Toute l'image, avec des bandes noires si la forme est différente"], ["remplir", "Remplir", "Remplit tout le cadre en recadrant les bords"], ["etirer", "Étirer", "Déforme l'image pour remplir le cadre"], ["suivre", "🎯 Suivre le visage", "Remplit le cadre, et le recadrage suit automatiquement le visage principal (idéal pour passer en portrait 9:16)"]]) {
@@ -2022,11 +2060,11 @@ function renderInspector() {
     }
     box.appendChild(field("Dans le cadre", chips));
     if (m.width && m.height) {
-      const [cw, ch] = stageSize();
-      const same = cw === m.width && ch === m.height;
+      const [cw, ch] = stageSize(), [iw, ih] = dims(item, m);
+      const same = cw === iw && ch === ih;
       const r2 = el("div", "row");
-      const b = btn(same ? `📐 Déjà à sa taille (${m.width} × ${m.height})` : `📐 Prendre sa taille (${m.width} × ${m.height})`,
-        () => setCanvas(m.width, m.height, m.name), "La vidéo exportée aura les dimensions de cet élément");
+      const b = btn(same ? `📐 Déjà à sa taille (${iw} × ${ih})` : `📐 Prendre sa taille (${iw} × ${ih})`,
+        () => setCanvas(iw, ih, m.name), "La vidéo exportée aura les dimensions de cet élément");
       b.disabled = same;
       r2.appendChild(b);
       box.appendChild(field("Format du montage", r2));
@@ -2051,6 +2089,150 @@ function renderInspector() {
   acts.appendChild(btn("🗑 Supprimer", deleteSel));
   box.appendChild(acts);
 }
+function cropField(box, item, m) {
+  const r = el("div", "row");
+  const cr = cropOf(item);
+  r.appendChild(btn(cr ? "⛶ Modifier…" : "⛶ Recadrer…", () => openCrop(item, m), "Garder seulement une partie de l'image"));
+  if (cr) r.appendChild(btn("↺ Image entière", () => { checkpoint(); delete item.crop; changed(); }, "Annuler le recadrage"));
+  const f = field("Recadrage", r);
+  if (cr) {
+    const [w, h] = dims(item, m);
+    f.querySelector("label, span, .lab")?.insertAdjacentHTML("beforeend", ` <span class="crop-badge">${w} × ${h}</span>`);
+    if (item.fit === "suivre") box.appendChild(el("p", "help", "Le suivi du visage ne s'applique pas à un élément recadré : il remplit le cadre."));
+  }
+  box.appendChild(f);
+}
+
+/* ---------- Fenêtre « Recadrer » ---------- */
+const CROP_RATIOS = [["Libre", 0], ["Original", -1], ["Montage", -2], ["16:9", 16 / 9], ["9:16", 9 / 16], ["1:1", 1], ["4:5", 4 / 5], ["4:3", 4 / 3]];
+let cropState = null;
+function openCrop(item, m) {
+  pause();
+  const cr = cropOf(item) || { x: 0, y: 0, w: 1, h: 1 };
+  cropState = { item, m, r: { ...cr }, ratio: 0 };
+  const img = $("#cropImg"), vid = $("#cropVid");
+  // Image affichée : la photo, ou la vidéo à l'instant de la tête de lecture (sinon son début).
+  if (m.kind === "image") {
+    img.src = mediaUrl(m, "i"); img.hidden = false; vid.hidden = true; vid.removeAttribute("src");
+  } else {
+    img.hidden = true; vid.hidden = false;
+    const src = playableSrc(m);
+    if (src && vid.dataset.src !== src) { vid.src = src; vid.dataset.src = src; }
+    const seg = segAt(S.t);
+    const t = seg && seg.c === item ? (item.in || 0) + (S.t - seg.start) * (item.speed || 1)
+      : (item.in || 0) + Math.max(0, S.t - (item.start ?? S.t));
+    const go = () => { try { vid.currentTime = Math.min(t, (m.duration || t + 1) - 0.05); } catch (_) { /* */ } };
+    if (vid.readyState >= 1) go(); else vid.onloadedmetadata = go;
+  }
+  const box = $("#cropRatios");
+  box.innerHTML = "";
+  for (const [n, v] of CROP_RATIOS) {
+    const b = btn(n, () => setCropRatio(v), v === -1 ? "Forme de l'image d'origine" : v === -2 ? "Même forme que la vidéo exportée" : "");
+    b.dataset.ratio = v;
+    box.appendChild(b);
+  }
+  $("#cropDlg").hidden = false;
+  requestAnimationFrame(() => { layoutCrop(); drawCrop(); });
+}
+function cropRatioValue(v) {
+  const { m } = cropState;
+  if (v === -1) return m.width / m.height;
+  if (v === -2) { const [w, h] = stageSize(); return w / h; }
+  return v;
+}
+function layoutCrop() {
+  const { m } = cropState;
+  const wrap = $("#cropWrap"), fr = $("#cropFrame");
+  const aw = wrap.clientWidth - 32, ah = Math.min(window.innerHeight * 0.5, 420);
+  const k = Math.min(aw / m.width, ah / m.height);
+  fr.style.width = Math.round(m.width * k) + "px";
+  fr.style.height = Math.round(m.height * k) + "px";
+}
+function drawCrop(anim) {
+  const { r, m, ratio } = cropState;
+  const b = $("#cropBox");
+  b.classList.toggle("anim", !!anim);
+  Object.assign(b.style, { left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%" });
+  const w = Math.max(2, Math.floor(m.width * r.w / 2) * 2), h = Math.max(2, Math.floor(m.height * r.h / 2) * 2);
+  const full = r.w >= 0.999 && r.h >= 0.999;
+  $("#cropInfo").textContent = full ? `Image entière : ${m.width} × ${m.height} px` : `Partie gardée : ${w} × ${h} px (sur ${m.width} × ${m.height})`;
+  document.querySelectorAll("#cropRatios button").forEach((x) => x.classList.toggle("on", +x.dataset.ratio === ratio));
+}
+/* Plus grand cadre de la forme choisie, centré sur le cadre actuel. */
+function setCropRatio(v) {
+  cropState.ratio = v;
+  if (v) {
+    const { m, r } = cropState;
+    const a = cropRatioValue(v) * m.height / m.width;  // rapport en fractions de l'image
+    let w = 1, h = w / a;
+    if (h > 1) { h = 1; w = a; }
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    cropState.r = { w, h, x: clamp(cx - w / 2, 0, 1 - w), y: clamp(cy - h / 2, 0, 1 - h) };
+  }
+  drawCrop(true);
+}
+$("#cropFrame").addEventListener("pointerdown", (e) => {
+  if (!cropState) return;
+  const fr = $("#cropFrame"), rect = fr.getBoundingClientRect();
+  const h = e.target.dataset.h || (e.target.closest("#cropBox") ? "move" : null);
+  if (!h) return;
+  e.preventDefault();
+  fr.setPointerCapture(e.pointerId);
+  fr.classList.add("drag");
+  if (e.target.tagName === "B") e.target.classList.add("on");
+  const r0 = { ...cropState.r }, x0 = e.clientX, y0 = e.clientY, { m } = cropState;
+  const ratio = cropState.ratio ? cropRatioValue(cropState.ratio) * m.height / m.width : 0;
+  const MIN = 0.05;
+  const mv = (ev) => {
+    const dx = (ev.clientX - x0) / rect.width, dy = (ev.clientY - y0) / rect.height;
+    let { x, y, w, h: hh } = r0;
+    if (h === "move") {
+      x = clamp(x + dx, 0, 1 - w); y = clamp(y + dy, 0, 1 - hh);
+    } else {
+      let x1 = x + w, y1 = y + hh;
+      if (h.includes("w")) x = clamp(x + dx, 0, x1 - MIN);
+      if (h.includes("e")) x1 = clamp(x1 + dx, x + MIN, 1);
+      if (h.includes("n")) y = clamp(y + dy, 0, y1 - MIN);
+      if (h.includes("s")) y1 = clamp(y1 + dy, y + MIN, 1);
+      w = x1 - x; hh = y1 - y;
+      if (ratio) {  // forme imposée : la hauteur suit la largeur (ou l'inverse pour n / s)
+        if (h === "n" || h === "s") { w = hh * ratio; } else { hh = w / ratio; }
+        if (w > 1) { w = 1; hh = w / ratio; }
+        if (hh > 1) { hh = 1; w = hh * ratio; }
+        if (h.includes("w")) x = x1 - w; else if (h === "n" || h === "s") x = clamp(r0.x + r0.w / 2 - w / 2, 0, 1 - w);
+        if (h.includes("n")) y = y1 - hh;
+        x = clamp(x, 0, 1 - w); y = clamp(y, 0, 1 - hh);
+      }
+    }
+    cropState.r = { x, y, w, h: hh };
+    drawCrop();
+  };
+  const up = () => {
+    fr.removeEventListener("pointermove", mv); fr.removeEventListener("pointerup", up); fr.removeEventListener("pointercancel", up);
+    fr.classList.remove("drag");
+    document.querySelectorAll("#cropBox b.on").forEach((x) => x.classList.remove("on"));
+  };
+  fr.addEventListener("pointermove", mv); fr.addEventListener("pointerup", up); fr.addEventListener("pointercancel", up);
+});
+function closeCrop() {
+  $("#cropDlg").hidden = true;
+  const v = $("#cropVid"); if (!v.paused) v.pause();
+  cropState = null;
+}
+$("#cropCancel").onclick = closeCrop;
+$("#cropReset").onclick = () => { cropState.ratio = 0; cropState.r = { x: 0, y: 0, w: 1, h: 1 }; drawCrop(true); };
+$("#cropOk").onclick = () => {
+  const { item, r } = cropState;
+  checkpoint();
+  if (r.w >= 0.999 && r.h >= 0.999) delete item.crop;
+  else item.crop = { x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4) };
+  closeCrop();
+  changed();
+  layoutStage();
+  toast(item.crop ? "Recadrage appliqué" : "Image entière rétablie");
+};
+window.addEventListener("resize", () => { if (cropState) { layoutCrop(); drawCrop(); } });
+
 function renderFreezeInspector(box, item, m) {
   box.appendChild(el("h3", "", "Image figée" + (item.fun ? ' <span class="sub-badge">mode fun</span>' : "")));
   box.appendChild(el("div", "sub", `Image de « ${esc(m.name)} » à ${fmt(item.in || 0)}`));
@@ -2631,8 +2813,8 @@ function closeSheets() {
 window.clapBack = () => {
   const modal = [...document.querySelectorAll(".modal")].find((m) => !m.hidden);
   if (modal) {
-    const close = modal.querySelector("#exCancel, #exClose, #subsClose, #facesCancel, #cvCancel, #funClose, #camClose");
-    const visible = [...modal.querySelectorAll("#exCancel, #exClose, #subsClose, #facesCancel, #cvCancel, #funClose, #camClose")].find((b) => b.offsetParent);
+    const close = modal.querySelector("#exCancel, #exClose, #subsClose, #facesCancel, #cvCancel, #funClose, #camClose, #cropCancel");
+    const visible = [...modal.querySelectorAll("#exCancel, #exClose, #subsClose, #facesCancel, #cvCancel, #funClose, #camClose, #cropCancel")].find((b) => b.offsetParent);
     if (visible || close) { (visible || close).click(); return true; }
     return true;  // export ou analyse en cours : on reste
   }

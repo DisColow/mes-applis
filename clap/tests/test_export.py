@@ -269,3 +269,45 @@ def test_message_processus_tue():
     from clap import tools
     assert tools.killed_message("FFmpeg", 0) is None and tools.killed_message("FFmpeg", 1) is None
     assert "signal 9" in tools.killed_message("FFmpeg", -9)
+
+
+def test_recadrage_calcul():
+    m = {"width": 1920, "height": 1080}
+    assert export.crop_box({}, m) is None
+    assert export.crop_box({"crop": {"x": 0, "y": 0, "w": 1, "h": 1}}, m) is None
+    assert export.crop_box({"crop": {"x": 0.5, "y": 0.25, "w": 0.5, "h": 0.5}}, m) == (960, 270, 960, 540)
+    x, y, w, h = export.crop_box({"crop": {"x": 0.9, "y": 0.9, "w": 0.5, "h": 0.5}}, m)
+    assert x + w <= 1920 and y + h <= 1080 and w % 2 == 0 and h % 2 == 0
+    p = {"media": [dict(m, id="a")], "clips": [{"id": "1", "media": "a", "crop": {"x": 0, "y": 0, "w": 0.3, "h": 1}}]}
+    assert export.canvas_size(p) == (576.0, 1080.0)
+
+
+@needs_ffmpeg
+def test_recadrage_export(tmp_path):
+    """Image moitié rouge, moitié bleue : recadrée sur la moitié droite, la vidéo est toute bleue."""
+    import subprocess
+    img = tmp_path / "deux.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-filter_complex",
+                    "color=c=red:s=320x360[a];color=c=blue:s=320x360[b];[a][b]hstack,trim=end_frame=1",
+                    "-frames:v", "1", str(img)], check=True)
+    p = project.empty()
+    p["media"] = [media.probe(str(img))]
+    p["clips"] = [{"id": "1", "media": p["media"][0]["id"], "in": 0, "out": 1,
+                   "crop": {"x": 0.5, "y": 0, "w": 0.5, "h": 1}}]
+    p["overlays"] = [{"id": "o", "media": p["media"][0]["id"], "in": 0, "out": 1, "start": 0, "scale": 0.5,
+                      "x": 0.5, "y": 0.5, "crop": {"x": 0, "y": 0, "w": 0.5, "h": 1}}]
+    out = tmp_path / "recadre.mp4"
+    args, _ = export.build_command(p, str(out), quality="rapide", workdir=str(tmp_path / "w"))
+    r = subprocess.run(args, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert [s for s in streams_of(out) if s[0] == "video"][0][1:] == ["320", "360"]
+
+    def pixel(x, y):
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "0.5", "-i", str(out), "-frames:v", "1",
+                              "-vf", f"crop=2:2:{x}:{y}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        return raw[0], raw[2]
+    r1, b1 = pixel(10, 10)    # coin : le fond recadré (bleu)
+    r2, b2 = pixel(159, 179)  # centre : la superposition recadrée (rouge)
+    assert b1 > 180 and r1 < 60, (r1, b1)
+    assert r2 > 180 and b2 < 60, (r2, b2)

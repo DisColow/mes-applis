@@ -198,6 +198,31 @@
   </div>
 </div>
 
+<div class="modal" id="cropDlg" hidden>
+  <div class="card wide crop-card">
+    <h2>⛶ Recadrer</h2>
+    <p class="muted intro" id="cropIntro">Tire les coins ou les bords du cadre, ou déplace-le. Seule la partie claire sera gardée.</p>
+    <div class="crop-wrap" id="cropWrap">
+      <div class="crop-frame" id="cropFrame">
+        <img id="cropImg" alt=""><video id="cropVid" muted playsinline preload="auto"></video>
+        <div class="crop-box" id="cropBox">
+          <i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i>
+          <b data-h="nw"></b><b data-h="n"></b><b data-h="ne"></b><b data-h="e"></b>
+          <b data-h="se"></b><b data-h="s"></b><b data-h="sw"></b><b data-h="w"></b>
+        </div>
+      </div>
+    </div>
+    <div class="chips crop-ratios" id="cropRatios"></div>
+    <p class="muted crop-info" id="cropInfo"></p>
+    <div class="actions">
+      <button id="cropReset" title="Revenir à l'image entière">↺ Image entière</button>
+      <span class="sep"></span>
+      <button id="cropCancel">Annuler</button>
+      <button class="primary" id="cropOk">Recadrer</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="camDlg" hidden>
   <div class="card wide">
     <h2>📼 Effet caméscope</h2>
