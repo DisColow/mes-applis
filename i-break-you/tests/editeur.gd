@@ -279,6 +279,8 @@ func joue() -> void:
 	v.call(ed.carte.vide(), "l'antenne du village ne s'enlève pas")
 	prends(chose("batiment", "", Vector2(24, -11)))
 	v.call(not tire(Vector2(-22, -22)) and not tire(Vector2(990, -500)) and not tire(Vector2(55, -40)) and ed.carte.vide(), "pas de bâtiment sur un autre, hors de la carte ou sur un barrage")
+	var ici := func(x: float, z: float, demi: float) -> bool: return ed.monde.refus_ici(x, z, demi) == ""
+	v.call(ici.call(-30, 75, 4.0) and ici.call(-120, -200, 0.0) and not ici.call(-160, 20, 0.0) and not ici.call(-100, -40, 0.0), "on pose aussi autour du hameau, jusqu'aux parois")
 	trait_(Editeur.Outil.RELIEF, Vector2(189, -29))
 	v.call(ed.carte.vide(), "le sol d'un camp ne se creuse pas")
 	# Une caisse explosive suit son bâtiment.

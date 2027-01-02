@@ -1391,7 +1391,7 @@ func _touche_sol() -> Vector3:
 	var d: Vector3 = r[1]
 	if d.y > -0.01:
 		return _sol
-	var h := func(p: Vector3) -> float: return monde.eau.dessus(clampf(p.x, Sol.X0, Plaine.X1), p.z)
+	var h := func(p: Vector3) -> float: return monde.eau.dessus(clampf(p.x, monde.boite.position.x if monde.pourtour else Sol.X0, Plaine.X1), p.z)
 	var t := maxf(0.0, (o.y - 75.0) / -d.y)
 	var fin := (o.y + 12.0) / -d.y
 	while t < fin:
@@ -1716,7 +1716,7 @@ func _process(dt: float) -> void:
 	_redessine()
 	if _eau_sale and _tire != "pinceau":
 		_refait_eau()
-	monde.heros.position = Vector3(vise.x, monde.hauteur(clampf(vise.x, Sol.X0, Plaine.X1), vise.y), vise.y)
+	monde.heros.position = Vector3(vise.x, monde.hauteur(clampf(vise.x, monde.boite.position.x if monde.pourtour else Sol.X0, Plaine.X1), vise.y), vise.y)
 	for h in monde.herbes:
 		h._process(dt)
 	_dessine_traits()
@@ -1743,7 +1743,7 @@ func _place_camera(dt: float) -> void:
 	_recul = lerpf(_recul, recul, k)
 	_lacet = lerpf(_lacet, lacet, k)
 	_tangage = lerpf(_tangage, tangage, k)
-	var bas := monde.hauteur(clampf(_vise.x, Sol.X0, Plaine.X1), _vise.y)
+	var bas := monde.hauteur(clampf(_vise.x, monde.boite.position.x if monde.pourtour else Sol.X0, Plaine.X1), _vise.y)
 	var b := Basis.from_euler(Vector3(_tangage, _lacet, 0))
 	cam.global_transform = Transform3D(b, Vector3(_vise.x, bas, _vise.y) + b.z * _recul)
 	cam.near = clampf(_recul * 0.02, 0.2, 4.0)
@@ -1798,7 +1798,7 @@ func _contour(e: Dictionary, coul: Color) -> void:
 
 
 func _sol_a(p: Vector2) -> Vector3:
-	return Vector3(p.x, monde.eau.dessus(clampf(p.x, Sol.X0, Plaine.X1), p.y) + 0.15, p.y)
+	return Vector3(p.x, monde.eau.dessus(clampf(p.x, monde.boite.position.x if monde.pourtour else Sol.X0, Plaine.X1), p.y) + 0.15, p.y)
 
 
 ## Un trait plat, toujours de la même épaisseur à l'écran.

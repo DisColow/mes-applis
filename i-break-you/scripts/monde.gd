@@ -622,7 +622,17 @@ func _pose_retour(vers: String) -> void:
 
 ## Les règles de l'éditeur pour cette carte-ci : pourquoi on ne pose rien là, et où le sol ne se retouche pas.
 func refus_ici(x: float, z: float, demi := 0.0) -> String:
-	return Carte.refus(x, z, demi)
+	var non := Carte.refus(x, z, demi)
+	if non != "Hors de la carte" or not pourtour or x + demi > BORD_X or not boite.grow(-2.0 - demi).has_point(Vector2(x, z)):
+		return non
+	# Autour du hameau, jusqu'aux parois. Le sol n'y est pas aplani sous les maisons : il doit déjà être plat.
+	if Montagne.dedans(Vector3(x, 0, z)):
+		return "Réservé au mont Bobo"
+	if demi > 1.5:
+		var h := [Vector2.ZERO, Vector2(demi, demi), Vector2(-demi, demi), Vector2(demi, -demi), Vector2(-demi, -demi)].map(func(d: Vector2) -> float: return hauteur(x + d.x, z + d.y))
+		if h.max() - h.min() > 1.0:
+			return "Le sol est trop en pente pour un bâtiment"
+	return ""
 
 
 func fige_ici(x: float, z: float) -> bool:
