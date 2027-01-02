@@ -71,7 +71,8 @@ func _ready() -> void:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	_murs()
-	_decoupes()
+	if monde.zone != Mondes.VALLEE:  # Là, le relief monte jusqu'aux parois.
+		_decoupes()
 
 
 func _process(_dt: float) -> void:

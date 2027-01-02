@@ -24,7 +24,7 @@ func vue_eau() -> void:
 	for n in m.nuages:
 		n.visible = false
 	for p: Array in [["depart", Vector3(0, 6, 14), Vector3(0, 1, -30)], ["mare", Vector3(-16, 12, 2), Vector3(-38, 0, -16)], ["lac", Vector3(-34, 24, -24), Vector3(12, 2, -68)],
-			["riviere", Vector3(-30, 30, -100), Vector3(8, 4, -190)], ["source", Vector3(-22, 22, -218), Vector3(0, 9, -260)], ["pompe", Vector3(8, 20, -96), Vector3(36, 2, -122)], ["cabanes", Vector3(14, 12, -42), Vector3(34, 1, -16)]]:
+			["riviere", Vector3(-30, 30, -100), Vector3(8, 4, -190)], ["source", Vector3(-22, 22, -218), Vector3(0, 9, -260)], ["pompe", Vector3(8, 20, -96), Vector3(36, 2, -122)], ["cabanes", Vector3(14, 12, -42), Vector3(34, 1, -16)], ["ouest", Vector3(10, 30, -130), Vector3(-50, 8, -172)], ["sud", Vector3(-4, 26, -52), Vector3(-10, 2, 20)], ["haut", Vector3(-30, 62, -215), Vector3(4, 22, -275)]]:
 		m.heros.position = essai.au_sol(p[2].x + 9, p[2].z)
 		m.camera.position = p[1]
 		m.camera.look_at(p[2])
@@ -388,6 +388,18 @@ func cascades() -> void:
 				if p.z < -2.5:
 					break
 			ok(c.to_local(h().position).z < -2.0, "la corniche mène à la grotte, côté %d (%s)" % [s, c.to_local(h().position)])
+	# Chacune sort de la montagne : derrière elle et sur ses flancs, le sol arrive à son sommet.
+	for c in e.cascades:
+		for q: Vector3 in [Vector3(0, 0, -Cascade.PROF - 3.0), Vector3(Cascade.demi_falaise(c.large) + 2.5, 0, -8), Vector3(-Cascade.demi_falaise(c.large) - 2.5, 0, -8)]:
+			var g := c.to_global(q)
+			ok(m().hauteur(g.x, g.z) > c.position.y + c.haut * 0.6, "la cascade est adossée à la montagne (%s : %.1f sur %.1f)" % [q, m().hauteur(g.x, g.z) - c.position.y, c.haut])
+	# Pas de mur invisible : on marche jusqu'à la paroi du carton.
+	_pose(Vector3(0, m().hauteur(0, 14) + 0.5, 14))
+	for i in 240:
+		_vers(Vector3(0, 0, 40))
+		await images(1)
+	h().entree = Vector2.ZERO
+	ok(m().boite.end.y - h().position.z < 1.2, "on touche le carton (à %.2f m)" % (m().boite.end.y - h().position.z))
 	var garde: Array = e.sauve()
 	ok(garde.size() == 3, "les coffres ouverts sont gardés")
 	# Posée par l'éditeur.

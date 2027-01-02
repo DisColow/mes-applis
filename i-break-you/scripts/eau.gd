@@ -25,7 +25,7 @@ const ANCIENNES := [
 
 var monde: Monde
 var corps: Array[Dictionary] = []  ## Les étendues d'eau : {quoi, x, z, rot, prof, cle, …}
-var _grilles := {}  ## "sol" et "plaine" -> {x0, z0, pas, nx, nz, bloc, niv, flux, sable}
+var _grilles := {}  ## "sol" et "plaine" -> {x0, z0, pas, nx, nz, bloc, niv, flux, sable, rive}
 var _noeuds := {}  ## [grille, morceau] -> MeshInstance3D
 var _a_refaire: Array[Array] = []
 var _decor: Array[Node3D] = []
@@ -179,7 +179,7 @@ static func maquette(c: Dictionary) -> Node3D:
 
 ## Creuse les lits dans une grille de relief, et note le niveau de l'eau à chacun de ses points. Renvoie le relief creusé.
 func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: float, nx: int, nz: int, bloc: int) -> PackedFloat32Array:
-	var g := {"x0": x0, "z0": z0, "pas": pas, "nx": nx, "nz": nz, "bloc": bloc, "niv": PackedFloat32Array(), "flux": {}, "sable": {}}
+	var g := {"quoi": quoi, "x0": x0, "z0": z0, "pas": pas, "nx": nx, "nz": nz, "bloc": bloc, "niv": PackedFloat32Array(), "flux": {}, "sable": {}, "rive": {}}
 	g.niv.resize(h.size())
 	g.niv.fill(SEC)
 	_grilles.erase(quoi)
@@ -208,7 +208,7 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 			var r := maxf(c.rx, c.rz) * 1.15 + berge
 			_autour(g, Vector2(c.x, c.z), r, func(k: int, p: Vector2) -> void:
 				var s := du_bord(c, p)
-				_ensable(g, k, s)
+				_ensable(g, k, s, c.niveau)
 				if s < berge and (not bord.has(k) or s < bord[k][0]):
 					bord[k] = [s, c.niveau, c.prof, minf(c.rx, c.rz) * 0.55, Vector2.ZERO])
 			continue
@@ -234,7 +234,7 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 			_autour(g, (a + b) * 0.5, demi + berge + PAS, func(k: int, p: Vector2) -> void:
 				var q := Geometry2D.get_closest_point_to_segment(p, a, b)
 				var s := p.distance_to(q) - demi
-				_ensable(g, k, s)
+				_ensable(g, k, s, niv[i])
 				if s < berge and (not bord.has(k) or s < bord[k][0] and (bord[k][0] > 0.0 or bord[k][4] != Vector2.ZERO)):
 					bord[k] = [s, lerpf(niv[i], niv[i + 1], a.distance_to(q) / maxf(a.distance_to(b), 0.1)), c.prof, minf(4.5, demi * 0.75), vers * (1.0 + 7.0 * pente)]
 				elif bord.has(k) and s < -demi * 0.3 and bord[k][4] == Vector2.ZERO:  # L'embouchure : pas de marche dans le lit.
@@ -257,27 +257,72 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 				g.flux[k] = b[4]
 	for c in corps:
 		if c.quoi == "cascade" and c.bassin.has("niveau"):
+			c.niveau = c.bassin.niveau
+			_adosse(c, g, h, bord)
+	for c in corps:  # Après toutes les collines : celle d'à côté ne bouche pas la grotte.
+		if c.quoi == "cascade" and c.bassin.has("niveau"):
 			_assoit(c, g, h)
 	if quoi == "sol" and monde.barrages and monde.zone == "monde":
 		_autour(g, Vector2(58, Plaine.PASSAGE), 40.0, func(k: int, p: Vector2) -> void:
 			if absf(p.x - 58.0) < 8.0 and absf(p.y - Plaine.PASSAGE) < 30.0:
 				g.niv[k] = RAVIN
-				_ensable(g, k, (h[k] - RAVIN - 0.7) * 2.0 + PLAGE)
+				_ensable(g, k, (h[k] - RAVIN - 0.7) * 2.0 + PLAGE, RAVIN)
 				g.flux[k] = Vector2(0, 1))
 	_grilles[quoi] = g
 	return h
 
 
 ## Le poids du sable, d'après la distance à la rive : un demi pile au bord de la plage. `sable` ne garde que les points proches.
-static func _ensable(g: Dictionary, k: int, s: float) -> void:
+static func _ensable(g: Dictionary, k: int, s: float, niveau: float) -> void:
 	var w := clampf(0.5 + (PLAGE - s) / (6.0 * float(g.pas)), 0.0, 1.0)
 	if w > g.sable.get(k, 0.0):
 		g.sable[k] = w
+		g.rive[k] = niveau
+
+
+## La montagne d'où sort une cascade : elle la prend dans ses bras, descend en pente douce derrière et sur les côtés,
+## et s'écarte devant, autour du bassin. `bord` : ce que `creuse` sait de la rive la plus proche.
+func _adosse(c: Dictionary, g: Dictionary, h: PackedFloat32Array, bord: Dictionary) -> void:
+	var w := Cascade.demi_falaise(c.l)
+	var haut := float(c.h)
+	var loin := haut * 1.15 + 9.0
+	var b := FastNoiseLite.new()
+	b.seed = 5
+	b.frequency = 0.035
+	b.fractal_octaves = 3
+	var peint: Dictionary = monde.plan.peinture[g.quoi]
+	var reste := func(k: int, p: Vector2) -> float:  # La montagne s'arrête au bord des chemins.
+		var d := Plaine.loin_des_routes(p.x, p.y) if g.quoi == "plaine" else 99.0
+		for dj in range(-4, 5):
+			for di in range(-4, 5):
+				var n: int = peint.get(k + dj * int(g.nx) + di, -1)
+				if n >= 0 and Carte.PEINTURES[n].c.a < 0.5:
+					d = minf(d, Vector2(di, dj).length() * float(g.pas))
+		return smoothstep(2.0, 8.5, d)
+	_autour(g, Vector2(c.x, c.z), loin + Cascade.PROF + w, func(k: int, p: Vector2) -> void:
+		if monde.fige_ici(p.x, p.y):
+			return
+		var q := Cascade.ici(c, p)
+		var n := b.get_noise_2d(p.x, p.y)
+		var rive: float = bord[k][0] if bord.has(k) else 99.0
+		var dedans := absf(q.x) < w and q.y > -Cascade.PROF + 2.2
+		if dedans and q.y < 0.0:  # Sous la roche de la cascade : juste assez bas pour qu'on ne le voie pas.
+			if q.y < -2.9:
+				h[k] = c.niveau + haut - 1.2
+			return
+		if rive < 1.0 or (dedans and q.y < 14.0):
+			return
+		var e := Vector2(maxf(absf(q.x) - w, 0.0), maxf(-Cascade.PROF - q.y, maxf(q.y, 0.0) * 1.5)).length()
+		var t := clampf(1.0 - e / (loin * (1.0 + 0.6 * n)), 0.0, 1.0)
+		var y := (haut + 2.0 + 9.0 * n * smoothstep(0.0, 8.0, e) + 5.0 * smoothstep(0.0, 9.0, -Cascade.PROF - q.y)) * (1.0 - pow(1.0 - t, 1.5))
+		y *= smoothstep(0.8, 4.5 + 2.0 * n, rive) * float(reste.call(k, p))
+		var marche := haut / 3.0  # En gradins, comme une vraie falaise.
+		y = lerpf(y, marche * (floorf(y / marche) + smoothstep(0.45, 1.0, fposmod(y / marche, 1.0))), 0.6)
+		h[k] = maxf(h[k], minf(float(c.niveau) + y, maxf(h[k], float(c.niveau)) + y)))
 
 
 ## Le sol sous une cascade : jamais plus haut que le plancher de sa grotte, jamais sous l'eau.
 func _assoit(c: Dictionary, g: Dictionary, h: PackedFloat32Array) -> void:
-	c.niveau = c.bassin.niveau
 	var a := Cascade.demi_grotte(c.l) + float(g.pas) * 1.45
 	_autour(g, Vector2(c.x, c.z), 30.0, func(k: int, p: Vector2) -> void:
 		var q := Cascade.ici(c, p)
@@ -391,12 +436,12 @@ func dessus(x: float, z: float) -> float:
 	return maxf(monde.hauteur(x, z), surface(x, z))
 
 
-## Le sable en un point de grille : son poids (un demi au bord de la plage), et combien d'eau il a au-dessus de lui.
+## Le sable en un point de grille : son poids (un demi au bord de la plage), et combien d'eau il a au-dessus de lui (négatif au sec).
 func sable(quoi: String, k: int, y: float) -> Vector2:
 	var g: Dictionary = _grilles.get(quoi, {})
 	if g.is_empty() or not g.sable.has(k):
 		return Vector2.ZERO
-	return Vector2(g.sable[k], maxf(0.0, g.niv[k] - y) if g.niv[k] != SEC else 0.0)
+	return Vector2(g.sable[k], float(g.rive[k]) - y)
 
 
 # --- La surface --------------------------------------------------------------------

@@ -4,6 +4,8 @@ extends Monde
 ## Créée dans l'éditeur, ou livrée avec le jeu (cartes/zones/, voir Carte.livree).
 ## On y vient et on en repart par un portail (voir portail.gd), sans quitter la partie en cours.
 
+const CONTRE := 0.6  ## Le nez contre le carton.
+
 
 func _init(id := "") -> void:
 	zone = id
@@ -32,7 +34,10 @@ func places_reprises() -> Array:
 func _terrain() -> void:
 	carton = Carton.actif()
 	boite = Rect2(-BORD_X - 15.0, FOND_Z - 15.0, BORD_X * 2.0 + 30.0, DEBUT_Z - FOND_Z + 31.0)
+	if zone == Mondes.VALLEE:  # Son relief va jusqu'aux parois : on peut les toucher.
+		boite = Rect2(-64, -315, 128, 336)
 	_eaux()
+	Formes.materiau_sol().set_shader_parameter("falaise", 1.0)
 	sol.prend(plan)
 	if not carton:
 		_cretes()
@@ -82,6 +87,8 @@ func sol_sous(p: Vector3) -> float:
 
 
 func jouable(p: Vector3) -> Vector3:
+	if zone == Mondes.VALLEE and carton:
+		return Vector3(clampf(p.x, boite.position.x + CONTRE, boite.end.x - CONTRE), p.y, clampf(p.z, boite.position.y + CONTRE, boite.end.y - CONTRE))
 	return Vector3(clampf(p.x, -BORD_X, BORD_X), p.y, clampf(p.z, FOND_Z, DEBUT_Z))
 
 
@@ -112,7 +119,7 @@ func refus_ici(x: float, z: float, demi := 0.0) -> String:
 
 
 func fige_ici(x: float, z: float) -> bool:
-	return Carte.au_bord(x, z)
+	return zone != Mondes.VALLEE and Carte.au_bord(x, z)
 
 
 # --- Partie ---------------------------------------------------------------------

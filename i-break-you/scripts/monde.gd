@@ -181,6 +181,7 @@ func _montagnes() -> void:
 
 func _ambiance() -> void:
 	Formes.materiau_sol().set_shader_parameter("camps", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
+	Formes.materiau_sol().set_shader_parameter("falaise", 0.0)
 	Formes.materiau_sol().set_shader_parameter("fadeur", 0.0)  # Partagé : la ville grise a pu le changer.
 	var env := ambiance
 	var ciel := Sky.new()
@@ -1741,7 +1742,7 @@ func accueille() -> void:
 	defi_annonce.emit(Mondes.nom(zone).to_upper(), "")
 
 
-const RELIEF := 82  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
+const RELIEF := 84  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
 const JOUEUR := ["partie", "rencontre", "histoire", "niveau", "xp", "pieces", "temps", "siestes", "magasin", "heros"]
 
 
