@@ -137,7 +137,7 @@ func _point(x: float, z: float) -> Color:
 	else:
 		y = _relief(x, z)
 		var n := Vector3(_relief(x - 2, z) - _relief(x + 2, z), 4.0, _relief(x, z - 2) - _relief(x, z + 2)).normalized()
-		c = Monde.teinte_decor(x, y, z, n.y)
+		c = monde.pourtour.couleur(x, y, z, n.y)
 		for p: Array in Montagne.PLATEAUX.values():  # Le mont Bobo est posé par-dessus.
 			if x >= p[0] and x <= p[1] and z >= p[2] and z <= p[3] and p[4] > y:
 				y = p[4]
