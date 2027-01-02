@@ -37,6 +37,8 @@ static var _neuves_de := 0  ## La carte pour laquelle elles ont été faites.
 var _brut := PackedFloat32Array()  ## Le relief avant les replats et les retouches de l'éditeur.
 var _replats: Array[Array] = []  ## [centre, demi-emprise, hauteur], dans l'ordre où ils ont été faits.
 var _plan: Carte
+var falaise := false  ## Là où ça monte raide, la roche affleure (zones à part).
+var _roche := PackedFloat32Array()  ## Son poids, point par point : un demi au bord.
 var _peint := {}  ## Point de grille -> rang dans Carte.PEINTURES.
 
 
@@ -80,9 +82,47 @@ func refait(replats: Array[Array]) -> void:
 	_replats = []
 	for r in replats:
 		aplanit(r[0], r[1])
+	_cherche_roche()
 	for k in _base.size():
 		if absf(_base[k] - avant[k]) > 0.0005:
 			salit(k)
+
+
+## Où la roche affleure : la pente, adoucie sur quelques cases pour que le bord soit d'un seul trait, sans éclats.
+func _cherche_roche() -> void:
+	if not falaise:
+		return
+	_roche.resize(NX * NZ)
+	_roche.fill(0.0)
+	for j in range(1, NZ - 1):
+		for i in range(1, NX - 1):
+			var k := j * NX + i
+			var p := Vector2(_base[k + 1] - _base[k - 1], _base[k + NX] - _base[k - NX]).length() / (PAS * 2.0)
+			if p < 0.75 or eau and eau.berge("sol", k, X0 + i * PAS, Z0 - j * PAS):
+				continue
+			# Une vraie falaise a de la hauteur : ni éclats isolés, ni dents le long des berges.
+			var bas := _base[k]
+			var haut := bas
+			for dj in range(maxi(-3, -j), mini(3, NZ - 1 - j) + 1):
+				for di in range(maxi(-3, -i), mini(3, NX - 1 - i) + 1):
+					var y := _base[k + dj * NX + di]
+					bas = minf(bas, y)
+					haut = maxf(haut, y)
+			_roche[k] = smoothstep(0.75, 1.45, p) * smoothstep(6.5, 9.0, haut - bas)
+	for j in NZ:  # Les bords de la grille continuent leurs voisins.
+		_roche[j * NX] = _roche[j * NX + 1]
+		_roche[j * NX + NX - 1] = _roche[j * NX + NX - 2]
+	for fois in 2:
+		var avant := _roche.duplicate()
+		for j in range(1, NZ - 1):
+			for i in range(1, NX - 1):
+				var k := j * NX + i
+				_roche[k] = avant[k] * 0.25 + (avant[k - 1] + avant[k + 1] + avant[k - NX] + avant[k + NX]) * 0.125 + (avant[k - NX - 1] + avant[k - NX + 1] + avant[k + NX - 1] + avant[k + NX + 1]) * 0.0625
+
+
+## Ici, de la roche ?
+func rocheux(x: float, z: float) -> bool:
+	return not _roche.is_empty() and _lit(_roche, x, z) > 0.42
 
 
 ## Les dalles autour d'un point de grille sont à redessiner.
@@ -416,12 +456,16 @@ func _maille(d: int) -> Array:
 						var n: int = [k, k + NX, k + NX + 1, k + 1][q]
 						sable[q] = eau.sable("sol", n, _hauteurs[n])
 						nu = nu and sable[q].x == 0.0
+				var roche: Array[float] = [0.0, 0.0, 0.0, 0.0]
+				if falaise:
+					roche = [_roche[k], _roche[k + NX], _roche[k + NX + 1], _roche[k + 1]]
+					nu = nu and roche[0] + roche[1] + roche[2] + roche[3] == 0.0
 				if nu:
 					f.lisse3([a, e, c], [ns[0], ns[1], ns[2]], [teintes[0], teintes[1], teintes[2]])
 					f.lisse3([a, c, b], [ns[0], ns[2], ns[3]], [teintes[0], teintes[2], teintes[3]])
 				else:
-					f.nappe3([a, e, c], [ns[0], ns[1], ns[2]], [teintes[0], teintes[1], teintes[2]], [sable[0], sable[1], sable[2]], [peint[0], peint[1], peint[2]])
-					f.nappe3([a, c, b], [ns[0], ns[2], ns[3]], [teintes[0], teintes[2], teintes[3]], [sable[0], sable[2], sable[3]], [peint[0], peint[2], peint[3]])
+					f.nappe3([a, e, c], [ns[0], ns[1], ns[2]], [teintes[0], teintes[1], teintes[2]], [sable[0], sable[1], sable[2]], [peint[0], peint[1], peint[2]], [roche[0], roche[1], roche[2]])
+					f.nappe3([a, c, b], [ns[0], ns[2], ns[3]], [teintes[0], teintes[2], teintes[3]], [sable[0], sable[2], sable[3]], [peint[0], peint[2], peint[3]], [roche[0], roche[2], roche[3]])
 				if peints < 4:  # Peint partout : la route qui passait là est recouverte.
 					entieres[Vector2i(i, j)] = [a, b, c, e, ns]
 				continue

@@ -255,6 +255,13 @@ func creuse(quoi: String, h: PackedFloat32Array, x0: float, z0: float, pas: floa
 			g.niv[k] = b[1]
 			if b[4] != Vector2.ZERO:
 				g.flux[k] = b[4]
+	for fois in 3:  # Le talus d'une seule coulée, sans marches d'une case à l'autre.
+		var avant := h.duplicate()
+		for k: int in bord:
+			var d: float = bord[k][0]
+			if d > pas * 0.6 and k >= nx and k < h.size() - nx and k % nx > 0 and k % nx < nx - 1 and not monde.fige_ici(x0 + (k % nx) * pas, z0 - (k / nx) * pas):
+				var y := avant[k] * 0.4 + (avant[k - 1] + avant[k + 1] + avant[k - nx] + avant[k + nx]) * 0.15
+				h[k] = maxf(y, bord[k][1] + minf(0.3, d * pente)) if d < pas * 1.6 else y
 	for c in corps:
 		if c.quoi == "cascade" and c.bassin.has("niveau"):
 			c.niveau = c.bassin.niveau
@@ -307,8 +314,8 @@ func _adosse(c: Dictionary, g: Dictionary, h: PackedFloat32Array, bord: Dictiona
 		var rive: float = bord[k][0] if bord.has(k) else 99.0
 		var dedans := absf(q.x) < w and q.y > -Cascade.PROF + 2.2
 		if dedans and q.y < 0.0:  # Sous la roche de la cascade : juste assez bas pour qu'on ne le voie pas.
-			if q.y < -2.9:
-				h[k] = c.niveau + haut - 1.2
+			if q.y < -2.9:  # Et juste assez haut, de part et d'autre du ruisseau, pour que l'herbe recouvre tout.
+				h[k] = c.niveau + haut + (0.45 + 1.2 * absf(n) if absf(q.x) > float(c.l) * 0.5 + 1.2 else -1.2)
 			return
 		if rive < 1.0 or (dedans and q.y < 14.0):
 			return
@@ -442,6 +449,16 @@ func sable(quoi: String, k: int, y: float) -> Vector2:
 	if g.is_empty() or not g.sable.has(k):
 		return Vector2.ZERO
 	return Vector2(g.sable[k], float(g.rive[k]) - y)
+
+
+## Au bord de l'eau, loin de toute cascade : là, pas de falaise.
+func berge(quoi: String, k: int, x: float, z: float) -> bool:
+	if not _grilles.has(quoi) or not _grilles[quoi].sable.has(k):
+		return false
+	for c in corps:
+		if c.quoi == "cascade" and Vector2(x - c.x, z - c.z).length() < float(c.h) * 1.15 + 14.0:
+			return false
+	return true
 
 
 # --- La surface --------------------------------------------------------------------

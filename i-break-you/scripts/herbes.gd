@@ -225,9 +225,8 @@ func _couleur_sol(x: float, z: float) -> Color:
 	var a_part: Variant = monde.herbe_ici(x, z)
 	if a_part != null:
 		return a_part
-	if monde is ZoneLibre and x > Sol.X0 + 2.0:  # Là, ce qui est raide est de la roche (ombrages/sol.gdshader).
-		if Vector2(monde.hauteur(x + 1.0, z) - monde.hauteur(x - 1.0, z), monde.hauteur(x, z + 1.0) - monde.hauteur(x, z - 1.0)).length() > 1.5:
-			return Color.TRANSPARENT
+	if x < Plaine.X0 and monde.sol.rocheux(x, z):
+		return Color.TRANSPARENT
 	if monde.eau.plage(x, z):
 		return Color.TRANSPARENT
 	if monde.pourtour and Pourtour.la(x, z):

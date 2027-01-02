@@ -1,6 +1,7 @@
 **La Vallée des cascades a un vrai relief.** Les trois cascades ne sont plus des blocs posés sur l'herbe : elles sortent de la montagne.
 
-- **Des falaises de roche en gradins** entourent la vallée, avec des pentes où grimper et des sommets herbeux.
+- **Des falaises de roche à facettes** entourent la vallée, avec des replats d'herbe où grimper.
+- **Le sentier** mène maintenant jusqu'à la plage de la grande cascade.
 - **Plus de mur invisible dans la vallée** : on marche jusqu'à la paroi du carton, et on la touche.
 - **Dans l'éditeur**, une cascade posée n'importe où fait pousser sa montagne toute seule, sans couvrir les chemins.
 
