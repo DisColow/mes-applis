@@ -1,3 +1,12 @@
+**Le premier village respire, et on touche les bords du carton.**
+
+- **Une ferme au sud du village** : une grange, un silo à grain, un autre en boîte de conserve, un grand pré avec ses vaches, et un champ de maïs. Le maïs se couche quand tu passes, et saute en pop-corn quand tu tapes.
+- **Les maisons se sont écartées** les unes des autres, et la partie commence sur le chemin de la ferme.
+- **Plus de mur invisible autour du village** : on marche partout, jusqu'à la paroi du carton, et on la touche.
+- **Moins d'à-coups en planche dans la première zone** : l'herbe qui pousse devant toi bloquait parfois le jeu un instant, et les ombres des maisons sont plus légères.
+
+**Une carte de la région**, avec le bouton vert à côté de la pause. Elle se colorie là où tu passes. Touche un endroit, puis « Y aller » : une flèche rose t'y mène.
+
 **La Vallée des cascades a un vrai relief.** Les trois cascades ne sont plus des blocs posés sur l'herbe : elles sortent de la montagne.
 
 - **Des falaises de roche à facettes** entourent la vallée, avec des replats d'herbe où grimper.

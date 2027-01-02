@@ -229,7 +229,7 @@ func telephone() -> void:
 	var p: Node = essai.principal
 	var ui: Interface = p.interface
 	var c := Carte.new()
-	c.bouge[Carte.cle("batiment", -17, -9.5)] = [-20.0, 0.0, 0.0, 5.0, 5.0]
+	c.bouge[Carte.cle("batiment", -25, -10)] = [-20.0, 0.0, 0.0, 5.0, 5.0]
 	c.date = 1767000000.0
 	Carte.oublie_recue()
 	Carte.permise = true
@@ -635,11 +635,11 @@ func decoupes() -> void:
 	var cartons := func() -> Array: return ed.monde.get_children().filter(func(n: Node) -> bool: return n is Carton)
 	v.call(ed.monde.carton and cartons.call().size() == 1, "la grande carte est dans son carton, dans l'éditeur aussi")
 	var c: Carton = cartons.call()[0]
-	ed.vise = Vector2(0, -20)
+	ed.vise = Vector2(0, 30)
 	ed.lacet = 0.0
-	ed.recul = 120.0
+	ed.recul = 190.0
 	await patiente(60)
-	v.call(c._rangees.size() == 3 and not c._rangees[2][0].visible and c._rangees[0][0].visible and c._rangees[1][0].visible, "les montagnes entre la vue et la carte s'effacent, les autres restent")
+	v.call(c._rangees.size() == Carton.PANNEAUX.size() and c._rangees.all(func(r: Array) -> bool: return r[0].visible == (r[0].position.z < 90.0 or not (r[1] as Plane).distance_to(ed.monde.get_viewport().get_camera_3d().global_position) <= 1.0)) and c._rangees.any(func(r: Array) -> bool: return not r[0].visible), "les montagnes entre la vue et la carte s'effacent, les autres restent")
 	for g: String in Decoupe.GENRES:
 		var p := pose("decoupe", g, Vector2(-30, -40 - 12 * Decoupe.GENRES.keys().find(g)))
 		v.call(p != null and p.noeud is Decoupe and ed.nom_de(p) == Decoupe.GENRES[g].nom, "se pose : " + g)
