@@ -23,7 +23,7 @@ func ok(vrai: bool, quoi: String) -> void:
 func joue() -> void:
 	match essai.mode:
 		"region": await verifie_tout()
-		"captures-region": await vues(["mont", "col-automne", "velours", "champs", "livres", "reveil", "lampe", "lavande", "foret"], "region-")
+		"captures-region": await vues(["ferme", "pre", "mais", "mont", "col-automne", "velours", "champs", "livres", "reveil", "lampe", "lavande", "foret"], "region-")
 		"mesure-champ": await mesure_champ()
 		"vue-region":
 			var noms := Array(OS.get_cmdline_user_args()).slice(1)
