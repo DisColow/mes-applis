@@ -193,7 +193,7 @@ Ce qui est loin est simplifié (`scripts/finesse.gd`) : au-delà de 90 m, les b�
 
 Godot écarte tout seul ce qui est hors du champ de la caméra, mais objet par objet : un morceau qui couvre toute la carte part en entier dès qu'un bout dépasse. Les choses posées par centaines sont donc découpées (un lot par champ, l'herbe en carrés). `mesure-champ` compte ce qui est envoyé au dessin et ce qui est vraiment devant la caméra.
 
-**En mouvement**, l'herbe se sème devant la planche par petits morceaux, un demi-millième de seconde par image au plus. Mesurer : `calcul-planche` (temps de calcul de chaque image sur un trajet en planche), `mesure-planche` (ce qui est dessiné), `calcul-herbe`, `poids-ombres`. Sur le même trajet de 28 secondes, sans affichage et sur PC, la pire image demandait 19 ms de calcul dans la 0.83 et 11 dans la 0.84. Le gain n'a pas été mesuré sur un téléphone.
+**En mouvement**, l'herbe se sème devant la planche par petits morceaux, un demi-millième de seconde par image au plus. Mesurer : `calcul-planche` (temps de calcul de chaque image sur un trajet en planche), `mesure-planche` (ce qui est dessiné), `calcul-herbe`, `poids-ombres`. Sur le même trajet de 28 secondes, sans affichage et sur PC, la pire image demandait 19 ms de calcul dans la 0.83 et 6 dans la 0.84. Le gain n'a pas été mesuré sur un téléphone.
 
 Le relief, les chemins et la vie sont dans `scripts/village.gd`, les ponts dans `scripts/pont.gd`.
 Essais : `village` et `captures-village`.

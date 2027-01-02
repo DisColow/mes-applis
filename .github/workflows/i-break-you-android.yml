@@ -19,7 +19,7 @@ env:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: i-break-you
@@ -59,16 +59,10 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- voisins
       - name: Compteur de casse
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- casse
-      - name: Un robot joue la première mission
-        run: timeout 480 godot --headless --path . --fixed-fps 60 -- mission
       - name: Le début de l'histoire
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- histoire
       - name: Un robot démonte la machine
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- machine
-      - name: Un robot joue la partie entière
-        run: timeout 600 godot --headless --path . --fixed-fps 60 -- parcours
-      - name: Le robot finit aussi la dernière région
-        run: ZONE=normopole timeout 600 godot --headless --path . --fixed-fps 60 -- parcours
       - name: Arbre de compétences
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- arbre
       - name: Endurance et butin
@@ -220,6 +214,33 @@ jobs:
             i-break-you/*.apk
             i-break-you/EditeurIBreakYou.exe
 
+  # Les trois plus longs essais, à part : ils tournent pendant que le reste se teste et se compile.
+  robots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: i-break-you
+    steps:
+      - uses: actions/checkout@v5
+      - name: Godot
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT-stable
+          curl -sfLO "$base/Godot_v$GODOT-stable_linux.x86_64.zip"
+          curl -sfLO "$base/SHA512-SUMS.txt"
+          sha512sum --check --ignore-missing SHA512-SUMS.txt
+          unzip -q "Godot_v$GODOT-stable_linux.x86_64.zip"
+          sudo install "Godot_v$GODOT-stable_linux.x86_64" /usr/local/bin/godot
+      - name: Import
+        run: godot --headless --path . --import
+      - name: Un robot joue la première mission
+        run: timeout 480 godot --headless --path . --fixed-fps 60 -- mission
+      - name: Un robot joue la partie entière
+        run: timeout 600 godot --headless --path . --fixed-fps 60 -- parcours
+      - name: Le robot finit aussi la dernière région
+        run: ZONE=normopole timeout 600 godot --headless --path . --fixed-fps 60 -- parcours
+
   emulateur:
     needs: apk
     runs-on: ubuntu-latest
@@ -248,7 +269,7 @@ jobs:
         with: { name: emulateur, path: emulateur }
 
   release:
-    needs: [apk, emulateur]
+    needs: [apk, emulateur, robots]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
