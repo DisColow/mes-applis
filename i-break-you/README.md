@@ -947,7 +947,7 @@ Une rivière y descend de sa source au grand lac, avec une mare, deux cabanes, e
 - Le coffre d'un lac s'ouvre en plongeant jusqu'à lui : 30 pièces, une seule fois.
 - Les automates de NORMA contournent l'eau. S'ils y tombent, ils grillent.
 
-**Les cascades** : trois falaises dans la vallée, à la source de la rivière, au bord du grand lac et à l'ouest, le long du sentier. Derrière chaque rideau d'eau, une grotte.
+**Les cascades** : trois chutes qui sortent de la montagne, à la source de la rivière, au bord du grand lac et à l'ouest, le long du sentier. Derrière chaque rideau d'eau, une grotte.
 
 | La cascade du grand lac | Derrière le rideau |
 |---|---|
@@ -958,6 +958,9 @@ Une rivière y descend de sa source au grand lac, avec une mare, deux cabanes, e
 - On y entre à la nage, à travers la chute, ou à pied par la corniche qui longe la falaise. De l'intérieur, le rideau devient transparent.
 - Le coffre donne 60 pièces, plus un point de muscle pour les trois du jeu. Tant qu'il est plein, une lueur dorée se voit à travers l'eau.
 - Dans l'éditeur, une cascade posée dans un lac y tombe directement ; ailleurs, elle creuse son propre bassin, d'où une rivière peut partir.
+  La montagne pousse toute seule autour d'elle (`Eau._adosse`), sauf sur les rives et les chemins.
+- **Dans la vallée, rien n'arrête Ibrek avant la paroi du carton** : le relief y va jusqu'au bord, avec des passages à plat pour la toucher.
+  Il est dessiné et érodé par `outils/vallee.py`. Là où ça monte fort, l'ombrage du sol montre la roche (réglage `falaise` de `sol.gdshader`, allumé dans toutes les zones à part).
 
 Dans le code : `scripts/cascade.gd` et `ombrages/rideau.gdshader`. Essais : `cascades`, `captures-cascades`.
 

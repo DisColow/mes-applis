@@ -134,6 +134,30 @@ func _bloc(f: Formes, g: Formes, x0: float, x1: float, z0: float, z1: float, y: 
 		g.boite(Vector3(_rng.randf_range(0.4, 0.9), t, 0.24), Vector3(_rng.randf_range(x0 + 0.5, x1 - 0.5), y - 0.2 - t * 0.5, z1 + 0.03), vif.darkened(0.08))
 
 
+## Un rebord qui dépasse de la façade, plus mince vers le bas.
+func _vire(f: Formes, g: Formes, x0: float, x1: float, y: float) -> void:
+	var n := maxi(2, roundi((x1 - x0) / 1.7))
+	var haut_ := PackedVector3Array()
+	var bas := PackedVector3Array()
+	for k in n + 1:
+		var x := lerpf(x0, x1, float(k) / n)
+		var sort := 1.5 + 0.5 * sin(k * 2.3 + y) if k > 0 and k < n else 0.9
+		haut_.append(Vector3(x, y, sort))
+		bas.append(Vector3(x, y - 2.6 - 0.9 * sin(k * 1.9), -0.5))
+	for k in n:
+		var t := PIERRE.darkened(0.05 + 0.1 * _rng.randf())
+		f.triangle(haut_[k], haut_[k + 1], bas[k + 1], t)
+		f.triangle(haut_[k], bas[k + 1], bas[k], t.darkened(0.04))
+		var a := Vector3(haut_[k].x, y, -0.6)
+		var b := Vector3(haut_[k + 1].x, y, -0.6)
+		f.triangle(a, b, haut_[k + 1], HERBE)
+		f.triangle(a, haut_[k + 1], haut_[k], HERBE)
+		var m := (haut_[k] + haut_[k + 1]) * 0.5
+		var d := haut_[k + 1] - haut_[k]
+		g.boite(Vector3(d.length() + 0.15, 0.34, 0.36), m - Vector3.UP * 0.1, HERBE.lightened(0.42), Vector3(0, -atan2(d.z, d.x), 0))
+	_solide(Vector3(x1 - x0, 1.2, 1.9), Vector3((x0 + x1) * 0.5, y - 0.6, 0.45))
+
+
 func _falaise() -> void:
 	_corps = StaticBody3D.new()
 	_corps.collision_layer = 1
@@ -142,15 +166,11 @@ func _falaise() -> void:
 	var f := Formes.new()
 	var g := Formes.new()
 	var a := demi_grotte(large)
-	var l := large * 0.5 + 0.9  # Le cœur de la falaise ; plus bas, une épaule de chaque côté.
-	var w := demi_falaise(large)
-	for s: float in [-1.0, 1.0]:
-		var bas := haut * (0.62 if s > 0.0 else 0.45)
-		var x := s * (l + w) * 0.5
-		_bloc(f, g, minf(s * l, s * w), maxf(s * l, s * w), -PROF + 2.0, -0.4 - 0.5 * float(s > 0.0), bas)
-		_solide(Vector3(w - l, bas + PIED, PROF - 2.4 - 0.5 * float(s > 0.0)), Vector3(x, (bas - PIED) * 0.5, (-PROF + 1.6 - 0.5 * float(s > 0.0)) * 0.5))
-		_solide(Vector3(l - a, haut + PIED, PROF), Vector3(s * (l + a) * 0.5, (haut - PIED) * 0.5, -PROF * 0.5))
+	var l := demi_falaise(large)
+	var ruisseau := large * 0.5 + 0.9
 	_bloc(f, g, -l, l, -PROF, 0.0, haut, false)
+	for s: float in [-1.0, 1.0]:
+		_solide(Vector3(l - a, haut + PIED, PROF), Vector3(s * (l + a) * 0.5, (haut - PIED) * 0.5, -PROF * 0.5))
 	_solide(Vector3(a * 2.0, haut - VOUTE, PROF), Vector3(0, (haut + VOUTE) * 0.5, -PROF * 0.5))
 	_solide(Vector3(a * 2.0, VOUTE + PIED, PROF - GROTTE), Vector3(0, (VOUTE - PIED) * 0.5, -(PROF + GROTTE) * 0.5))
 	# La façade, percée par l'entrée.
@@ -167,17 +187,20 @@ func _falaise() -> void:
 	for k in 3:
 		g.boule(Vector3(1.7, 1.5, 1.4) * _rng.randf_range(0.8, 1.2), Vector3((k - 1) * large * 0.3, haut + 0.3, -PROF + 1.6), PIERRE.darkened(0.1 * _rng.randf()), 7, 4)
 	# La corniche : elle rejoint la rive des deux côtés.
-	f.boite(Vector3(w * 2.0 + 2.4, 1.2, RIDEAU - 0.3), Vector3(0, CORNICHE - 0.6, (RIDEAU - 0.3) * 0.5 - 0.3), PIERRE.darkened(0.14))
-	_solide(Vector3(w * 2.0 + 2.4, 1.2 + PIED, RIDEAU), Vector3(0, CORNICHE - 0.6 - PIED * 0.5, RIDEAU * 0.5 - 0.5))
+	f.boite(Vector3(l * 2.0 + 2.4, 1.2, RIDEAU - 0.3), Vector3(0, CORNICHE - 0.6, (RIDEAU - 0.3) * 0.5 - 0.3), PIERRE.darkened(0.14))
+	_solide(Vector3(l * 2.0 + 2.4, 1.2 + PIED, RIDEAU), Vector3(0, CORNICHE - 0.6 - PIED * 0.5, RIDEAU * 0.5 - 0.5))
 	# Des éboulis au pied, et des buissons sur les épaules.
 	for s: float in [-1.0, 1.0]:
 		for k in 5:
 			var r := _rng.randf_range(0.5, 1.2)
 			g.boule(Vector3(r, r * 0.7, r), Vector3(s * (large * 0.5 + 0.8 + 1.1 * k), 0.0, RIDEAU + _rng.randf_range(-0.1, 0.8)), PIERRE.darkened(0.15 * _rng.randf()), 7, 4)
+		# Une vire à mi-hauteur, avec son herbe et ses buissons : la paroi n'est pas toute plate.
 		var y := haut * (0.62 if s > 0.0 else 0.45)
-		for k in 4:
-			var r := _rng.randf_range(0.6, 1.1)
-			g.boule(Vector3(r, r * 0.85, r), Vector3(s * (l + _rng.randf_range(0.7, w - l - 0.6)), y + r * 0.45, _rng.randf_range(-PROF + 3.5, -2.0)), Color(0.34, 0.7, 0.34).lightened(0.12 * _rng.randf()), 7, 4)
+		var x0 := ruisseau + 0.5
+		_vire(f, g, minf(s * x0, s * (l + 0.5)), maxf(s * x0, s * (l + 0.5)), y)
+		for k in 3:
+			var r := _rng.randf_range(0.5, 0.9)
+			g.boule(Vector3(r, r * 0.85, r * 0.8), Vector3(s * (x0 + 0.7 + (l - x0 - 0.9) * k * 0.5), y + r * 0.45, 0.75), Color(0.34, 0.7, 0.34).lightened(0.12 * _rng.randf()), 7, 4)
 		for k in 3:  # Des lianes, de part et d'autre de la chute.
 			var t := _rng.randf_range(1.8, haut * 0.6)
 			var x := s * (large * 0.5 + 0.75 + 0.2 * k)

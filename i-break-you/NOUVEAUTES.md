@@ -1,3 +1,9 @@
+**La Vallée des cascades a un vrai relief.** Les trois cascades ne sont plus des blocs posés sur l'herbe : elles sortent de la montagne.
+
+- **Des falaises de roche en gradins** entourent la vallée, avec des pentes où grimper et des sommets herbeux.
+- **Plus de mur invisible dans la vallée** : on marche jusqu'à la paroi du carton, et on la touche.
+- **Dans l'éditeur**, une cascade posée n'importe où fait pousser sa montagne toute seule, sans couvrir les chemins.
+
 **Ce que la caméra ne voit pas n'est plus dessiné.** Le jeu écartait déjà chaque objet hors du champ. Mais quelques très gros morceaux partaient en entier dès qu'un bout dépassait.
 
 - **Les champs de Velours** comptaient leurs récoltes avant même d'être labourés. Autour du village, le téléphone reçoit environ moitié moins de triangles.
