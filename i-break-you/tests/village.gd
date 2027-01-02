@@ -20,6 +20,7 @@ func joue() -> void:
 		"mesure-village": await mesure()
 		"calcul-village": await calcul()
 		"calcul-planche": await calcul_planche()
+		"traversee": await traversee()
 		"calcul-herbe": await calcul_herbe()
 		"poids-ombres": await ombres()
 		"mesure-planche": await mesure_planche()
@@ -307,6 +308,48 @@ func _balade(chaque: Callable) -> void:
 		await get_tree().process_frame
 		await chaque.call(rang)
 		rang += 1
+
+
+## Combien de temps pour traverser la région tout droit, du pont de la plaine à l'arche de Chutt : en marchant, en sprint, en planche.
+func traversee() -> void:
+	essai.principal.interface._lance(1)
+	await essai.images(60)
+	var m: Monde = essai.monde()
+	essai._calme()
+	var h := m.heros
+	var but := Vector2(860, -118)
+	for facon: String in ["planche", "sprint", "marche"]:
+		h.position = essai.au_sol(70, -41)
+		h.velocity = Vector3.ZERO
+		if facon == "planche":
+			h.planche.monte()
+		elif h.planche.active:
+			h.planche.descend()
+		await essai.images(60)
+		var n := 0
+		var cale := 0
+		var avant := Vector2(h.position.x, h.position.z)
+		var d0 := avant.distance_to(but)
+		while avant.distance_to(but) > 15.0 and n < 60 * 240:
+			var p := Vector2(h.position.x, h.position.z)
+			cale = cale + 1 if p.distance_to(avant) < 0.05 else maxi(cale - 2, 0)
+			avant = p
+			h.vie = Heros.VIE_MAX
+			var d := (but - p).normalized().rotated(1.2 * signf(sin(n * 0.01)) if cale > 20 else 0.0)
+			m.camera.lacet = atan2(-d.x, -d.y)
+			h.entree = Vector2(0, -1)
+			h.turbo = facon == "sprint"
+			if facon == "planche":
+				h.planche.veut_gaz = true
+				h.entree = Vector2(clampf(-wrapf(atan2(-d.x, -d.y) - h._cap, -PI, PI) * 2.5, -1.0, 1.0), 0)
+			if cale > 20 and n % 30 == 0:
+				h.veut_sauter = true
+			await get_tree().physics_frame
+			n += 1
+		h.entree = Vector2.ZERO
+		h.turbo = false
+		h.planche.veut_gaz = false
+		print("TRAVERSEE %s : %.0f m en %.0f s, arrivé à %.0f m du but" % [facon, d0, n / 60.0, avant.distance_to(but)])
 
 
 func calcul_planche() -> void:
