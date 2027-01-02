@@ -399,8 +399,8 @@ func _pose_panneau(l: Dictionary) -> void:
 	l.panneau = p
 	var encre := Color(0.17, 0.14, 0.26)
 	p.add_child(Formes.new().boite(Vector3(8.0, 2.5, 0.24), Vector3.ZERO, encre) \
-		.cylindre(0.11, 0.11, 1.9, Vector3(-3.3, -1.9, -0.1), encre, Vector3.ZERO, 6) \
-		.cylindre(0.11, 0.11, 1.9, Vector3(3.3, -1.9, -0.1), encre, Vector3.ZERO, 6).noeud())
+		.cylindre(0.2, 0.17, 8.6, Vector3(-4.2, -2.9, -0.1), encre, Vector3.ZERO, 6) \
+		.cylindre(0.2, 0.17, 8.6, Vector3(4.2, -2.9, -0.1), encre, Vector3.ZERO, 6).noeud())
 	var fond := MeshInstance3D.new()  # Toujours en pleine lumière : il doit se lire à l'ombre du mur.
 	fond.mesh = Formes.new().boite(Vector3(7.6, 2.1, 0.3), Vector3.ZERO, Color.WHITE).maillage(false)
 	var papier := StandardMaterial3D.new()

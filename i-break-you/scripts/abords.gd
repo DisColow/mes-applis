@@ -154,6 +154,7 @@ static func bouche(n: Node3D, k: int, rng: RandomNumberGenerator, m: Monde) -> v
 				q.y = -2.0
 			if p.y > 2.5 and float(c[0]) > 1.0:
 				q.y = p.y + (q.y - p.y) * Passages.COLLINE[k] / 12.5
+			q.y -= 3.0 * smoothstep(-5.0, -14.0, float(c[1])) * smoothstep(5.5, 2.5, p.y)  # Les flancs s'enfoncent dans la colline.
 			var j: float = c[2]
 			l.append(Vector3(q.x + rng.randf_range(-j, j) * 0.7, q.y + (rng.randf_range(-j, j) * 0.6 if p.y > -1.0 else 0.0), float(c[1]) + rng.randf_range(-j, j) * 0.6))
 		grille.append(l)

@@ -236,7 +236,7 @@ func _releve() -> void:
 		elif panorama or explore.connu(f.centre):
 			_note(f.centre, G.CAMP, f.nom, "%s. Niveau conseillé : %d." % [f.sous, f.niveau], 2, Interface.ROUGE)
 	for p in monde.portails:
-		if p.vers != "" and explore.connu(_plat(p.global_position)):
+		if p.vers != "" and Grotte.rang_de(p.vers) < 0 and explore.connu(_plat(p.global_position)):
 			var ferme: String = p.verrou.call() if p.verrou.is_valid() else ""
 			_note(_plat(p.global_position), G.PORTAIL, p.nom.to_upper(), ferme if ferme else "Une arche. De l'autre côté, c'est ailleurs.", 2, Mondes.teinte(p.vers))
 	var g := monde.barrages

@@ -101,6 +101,13 @@ func verifie_tout() -> void:
 	ui.plan.ouvre()
 	await essai.images(5)
 	ok(ui.plan.plan.reperes.filter(func(r: Dictionary) -> bool: return r.genre == PlanRegion.G.MYSTERE).size() == Contrees.LIEUX.size() - m.contrees.vus.size(), "du haut du mont Genou, tous les lieux restants deviennent des points d'interrogation")
+	# Une grotte : un cadenas, et pas d'arche par-dessus.
+	ui.plan.ferme()
+	var g: Vector2 = Passages.LIEUX[0].bord
+	await _pose(g + Vector2(9, 3), 60)
+	ui.plan.ouvre()
+	await essai.images(5)
+	ok(ui.plan.plan.reperes.filter(func(r: Dictionary) -> bool: return r.p.distance_to(g) < 12.0).map(func(r: Dictionary) -> int: return r.genre) == [PlanRegion.G.PASSAGE], "la grotte vue n'est notée qu'une fois, par son cadenas")
 	# Le repère.
 	p = ui.plan.plan
 	p.agrandit(3.0, p.size / 2, true)

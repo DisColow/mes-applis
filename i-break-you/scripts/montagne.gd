@@ -76,7 +76,7 @@ func _roche(x0: float, x1: float, z0: float, z1: float, haut: float) -> void:
 	var f := Formes.new()
 	var coins := [Vector3(x1, 0, z1), Vector3(x1, 0, z0), Vector3(x0, 0, z0), Vector3(x0, 0, z1)]
 	var bas := maxf(0.0, haut - 17.0)  # Le pied des hauts blocs est caché dans les autres.
-	if x1 == -96.0:
+	if x1 == -96.0 or x0 == -130.0:  # Ceux-là se voient d'en bas : on fait le tour de la montagne.
 		bas = 0.0
 	for k in 4:
 		var a: Vector3 = coins[k]

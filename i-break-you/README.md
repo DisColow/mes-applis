@@ -1384,7 +1384,7 @@ trésor et une arche qui ramène devant l'entrée.
 
 Les seuils de Force sont ceux du coup horizontal. La griffe et la couleur restent acquises d'une partie à l'autre ; les
 grottes, elles, se referment à chaque nouvelle partie. Ni les explosions, ni la grimpe, ni la planche n'en passent le mur, et
-on peut monter sur la colline et en faire le tour. La pause donne la liste de celles déjà trouvées.
+on peut monter sur la colline et en faire le tour. La pause donne la liste : celles déjà trouvées par leur nom, les autres par l'endroit où chercher.
 
 | Le jardin de pépé | Son trésor |
 |---|---|
