@@ -355,10 +355,10 @@ func _bords(m: Monde) -> void:
 			if x > 64.0 or Montagne.dedans(Vector3(x, 0, z)) or not Pourtour.la(x, z):
 				continue
 			var r := espace.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 120, z), Vector3(x, -10, z), 1))
-			if r.is_empty() or r.position.y > m.hauteur(x, z) + 0.05:  # Un panneau, un rocher.
+			if not r.is_empty() and r.position.y > m.hauteur(x, z) + 0.05:  # Un panneau, un rocher.
 				continue
 			n += 1
-			faux += int(absf(r.position.y - m.hauteur(x, z)) > 0.05)
+			faux += int(r.is_empty() or absf(r.position.y - m.hauteur(x, z)) > 0.05)
 	ok(n > 300 and faux == 0, "autour du hameau, le sol calculé est celui qu'on touche (%d faux sur %d)" % [faux, n])
 	var b := m.boite
 	var h := m.heros

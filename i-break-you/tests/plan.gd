@@ -66,7 +66,7 @@ func verifie_tout() -> void:
 	var p: PlanRegion = ui.plan.plan
 	var tout := Rect2(p.vers_ecran(m.boite.position), m.boite.size * p.zoom)
 	ok(p.zoom > 0.5 and Rect2(Vector2.ZERO, p.size).encloses(tout), "toute la région tient à l'écran")
-	ok(not _a(PlanRegion.G.LIEU) and not _a(PlanRegion.G.CAMP), "rien n'est dévoilé d'avance")
+	ok(p.reperes.all(func(x: Dictionary) -> bool: return x.genre != PlanRegion.G.LIEU or x.nom == "LA FERME DE GASTON") and not _a(PlanRegion.G.CAMP), "rien n'est dévoilé d'avance")
 	ok(_a(PlanRegion.G.BUT) or m.cible == null, "l'objectif y est")
 	# Glisser, agrandir.
 	_doigt(0, Vector2(700, 300), true)

@@ -206,7 +206,7 @@ func _ruban(k: int) -> ArrayMesh:
 	var n := pts.size()
 	var cote := func(i: int) -> Vector2: return (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized().orthogonal()
 	for i in n - 1:
-		if not la(pts[i].x, pts[i].y) or not la(pts[i + 1].x, pts[i + 1].y) or trou(pts[i].x, pts[i].y) > 0.4:
+		if not la((pts[i].x + pts[i + 1].x) * 0.5, (pts[i].y + pts[i + 1].y) * 0.5) or trou(pts[i].x, pts[i].y) > 0.4:
 			continue
 		for s in 4:
 			var p: Array[Vector3] = []

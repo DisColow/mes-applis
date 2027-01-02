@@ -10,14 +10,14 @@ const HAUT_PLACE := 6.0
 const MOULIN := Vector2(-27, -57)
 const HAUT_MOULIN := 14.0
 const SABLE := Color(0.97, 0.78, 0.5)
-const RUE_BASSE: Array[Vector2] = [Vector2(0, 20), Vector2(0, 7), Vector2(2.6, -2), Vector2(2.4, -11), Vector2(-1.6, -18), Vector2(0, -24.7)]
+const RUE_BASSE: Array[Vector2] = [Vector2(0, 22), Vector2(0, 7), Vector2(2.6, -2), Vector2(2.4, -11), Vector2(-1.6, -18), Vector2(0, -24.7)]
 const RUE_HAUTE: Array[Vector2] = [Vector2(0, -54), Vector2(2.4, -60), Vector2(0, -67)]
 const ESCALIER: Array[Vector3] = [Vector3(-8, 6, -56.5), Vector3(-18.5, 14, -57)]  ## Des livres empilés, depuis la place.
 const LACET: Array[Vector3] = [Vector3(-5, 6, -57.5), Vector3(-13, 8.2, -64.5), Vector3(-21, 10.8, -69), Vector3(-28, 14, -65)]  ## Le chemin en pente douce, pour la planche.
 ## Les maisons : [modèle, x, z]. Le rang compte : chats, caisses rouges et drapeaux s'en servent.
-const MAISONS := [["theiere", -25.0, -10.0], ["allumettes", 17.0, -50.0], ["oeufs", -28.0, -22.5], ["lait", 27.0, -10.0], ["livre", -13.0, -46.0], ["chaussure", 16.0, -28.8]]
-const BARAQUES: Array[Vector2] = [Vector2(13, -3.2), Vector2(12.5, -22), Vector2(34, -24), Vector2(12, -58.5)]
-const VERGER := [[-50, -4], [-51, -13], [-49.5, -31], [-52, -22], [-36, 3], [-14, 9], [-12, -20], [25, 3], [33, -26.5], [40, -27], [47, -24.5], [52, -29], [37, -31], [44, -32.5], [27, -31.5], [52, -5], [48, 4], [-46, -46.5], [-50, -52], [-45, -60], [-51, -64], [24.5, -63], [51, -48], [51, -60]]  ## Des arbres en fleurs, en plus.
+const MAISONS := [["theiere", -25.0, -7.0], ["allumettes", 17.0, -50.0], ["oeufs", -28.0, -22.5], ["lait", 25.5, -11.0], ["livre", -13.0, -46.0], ["chaussure", 16.0, -28.8]]
+const BARAQUES: Array[Vector2] = [Vector2(13, -3.2), Vector2(19, 13), Vector2(34, -24), Vector2(36, 13)]
+const VERGER := [[-50, -4], [-51, -13], [-49.5, -31], [-52, -22], [-36, 3], [-14, 9], [-12, -20], [25, 3], [12, -61], [40, -27], [47, -24.5], [52, -29], [37, -31], [44, -32.5], [27, -31.5], [52, -5], [48, 4], [-46, -46.5], [-50, -52], [-45, -60], [-51, -64], [24.5, -63], [51, -48], [51, -60]]  ## Des arbres en fleurs, en plus.
 const FLEURS: Array[Color] = [Color(1.0, 0.83, 3.6), Color(1.0, 1.28, 4.4), Color(1.0, 0.72, 2.6)]  ## Trois roses.
 const LINGE := [[Vector2(-9.5, -5.5), Vector2(-7.0, -12.5)], [Vector2(-18.0, -37.4), Vector2(-9.0, -37.4)], [Vector2(7.5, -13.0), Vector2(17.5, -14.5)]]
 

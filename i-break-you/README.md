@@ -187,13 +187,13 @@ On le voit de partout, il dit où l'on est.
 
 Au sud du village, là où la partie commence : une grange, deux silos, un pré clôturé avec sept vaches et une baignoire pour abreuvoir, et 45 m sur 50 de maïs. Il se couche sur le passage d'Ibrek, et saute en pop-corn sous les coups. De loin, chaque carré du champ devient de simples rangs dentelés. Tout est dans `scripts/ferme.gd`.
 
-**On touche les bords.** Autour du village, tout le fond du carton est du vrai sol (`scripts/pourtour.gd`), jusqu'aux parois. Quelques montagnes en carton y tiennent debout, et l'on passe derrière. Plus de limite invisible : seuls arrêtent le carton, la clôture de NORMA et le pont tant qu'il est fermé.
+**On touche les bords.** Autour du village, tout le fond du carton est du vrai sol (`scripts/pourtour.gd`), jusqu'aux parois. Quelques montagnes en carton y tiennent debout, et l'on passe derrière. Plus de limite invisible : seuls arrêtent le carton, et la clôture de NORMA tant que le pont est fermé.
 
-Ce qui est loin est simplifié (`scripts/finesse.gd`) : au-delà de 90 m, les bâtiments perdent leurs joints, et au-delà de 110 m tout perd son trait d'encre, qui s'efface en douceur. Les petits objets lointains ne sont plus dessinés, et les petits décors d'une maison intacte ne font qu'un seul dessin jusqu'au premier coup. Au point de départ, le téléphone reçoit 1 226 ordres de dessin au lieu de 2 017, et 804 000 triangles au lieu de 1 389 000 (hors ombres). L'éditeur, lui, montre toujours tout.
+Ce qui est loin est simplifié (`scripts/finesse.gd`) : au-delà de 90 m, les bâtiments perdent leurs joints, et au-delà de 110 m tout perd son trait d'encre, qui s'efface en douceur. Les petits objets lointains ne sont plus dessinés, et les petits décors d'une maison intacte ne font qu'un seul dessin jusqu'au premier coup. Mesuré pour la 0.81, au point de départ d'alors, le téléphone recevait 1 226 ordres de dessin au lieu de 2 017, et 804 000 triangles au lieu de 1 389 000 (hors ombres). L'éditeur, lui, montre toujours tout.
 
 Godot écarte tout seul ce qui est hors du champ de la caméra, mais objet par objet : un morceau qui couvre toute la carte part en entier dès qu'un bout dépasse. Les choses posées par centaines sont donc découpées (un lot par champ, l'herbe en carrés). `mesure-champ` compte ce qui est envoyé au dessin et ce qui est vraiment devant la caméra.
 
-**En mouvement**, l'herbe se sème devant la planche par petits morceaux, un demi-millième de seconde par image au plus. Mesurer : `calcul-planche` (temps de calcul de chaque image sur un trajet en planche), `mesure-planche` (ce qui est dessiné), `calcul-herbe`, `poids-ombres`.
+**En mouvement**, l'herbe se sème devant la planche par petits morceaux, un demi-millième de seconde par image au plus. Mesurer : `calcul-planche` (temps de calcul de chaque image sur un trajet en planche), `mesure-planche` (ce qui est dessiné), `calcul-herbe`, `poids-ombres`. Sur le même trajet de 28 secondes, sans affichage et sur PC, la pire image demandait 19 ms de calcul dans la 0.83 et 11 dans la 0.84. Le gain n'a pas été mesuré sur un téléphone.
 
 Le relief, les chemins et la vie sont dans `scripts/village.gd`, les ponts dans `scripts/pont.gd`.
 Essais : `village` et `captures-village`.

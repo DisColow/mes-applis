@@ -112,7 +112,7 @@ func retouche() -> void:
 	tire(Vector2(300, -60))
 	prends(chose("foret", "", Vector2(365, -148)))
 	ed.supprime()
-	var m := pose("batiment", "brique", Vector2(-22, 2), PI / 2)
+	var m := pose("batiment", "brique", Vector2(-22, 14), PI / 2)
 	essai.verifie(m != null and m.noeud.taille.x == 6, "une maison neuve se pose, tournée")
 	ed.regle(m, "h", 6)
 	ed.regle(m, "mur", Color("338cc7"))
@@ -229,7 +229,7 @@ func telephone() -> void:
 	var p: Node = essai.principal
 	var ui: Interface = p.interface
 	var c := Carte.new()
-	c.bouge[Carte.cle("batiment", -25, -10)] = [-20.0, 0.0, 0.0, 5.0, 5.0]
+	c.bouge[Carte.cle("batiment", -25, -7)] = [-20.0, 0.0, 0.0, 5.0, 5.0]
 	c.date = 1767000000.0
 	Carte.oublie_recue()
 	Carte.permise = true

@@ -227,6 +227,8 @@ func _releve() -> void:
 			_note(l[3], G.LIEU, l[1], l[2], 3, JAUNE)
 		elif panorama or explore.connu(l[3]):
 			_note(l[3], G.MYSTERE, "?", "Il y a quelque chose, par là. Va voir.", 4, Color(0.8, 0.77, 0.86))
+	if monde.ferme and explore.connu(Ferme.COUR):
+		_note(Ferme.COUR, G.LIEU, "LA FERME DE GASTON", "Une grange, un pré, du maïs. Gaston n'est jamais là.", 3, JAUNE)
 	for c in monde.camps.liste:
 		var f: Dictionary = c.fiche
 		if c.etat == Camp.Etat.LIBRE:
@@ -322,9 +324,34 @@ func _dessine_monde(c: Control) -> void:
 			if r.ferme:
 				pts.append(pts[0])
 			_trace(c, pts, maxf(r.demi * 1.7, 5.0), Color(0.99, 0.93, 0.78) if r.demi > 3.0 else Color(0.9, 0.7, 0.47), passe)
+	if monde.ferme:
+		_ferme(c)
 	for b in monde.batiments:
 		if is_instance_valid(b):
 			_maison(c, b)
+
+
+## La ferme de Gaston : ses chemins, le maïs en rangs, la clôture du pré.
+func _ferme(c: Control) -> void:
+	for l: Array in Ferme.CHEMINS:  # Comme les rues du hameau, sans bord.
+		_trace(c, Plaine.spline(l[0], false, 1.25), l[1] * 2.0, Village.SABLE, 1)
+	var vu := func(r: Rect2) -> bool: return explore.connu(r.get_center()) or explore.connu(r.position) or explore.connu(r.end)
+	var r := Ferme.MAIS
+	if vu.call(r):
+		c.draw_rect(r.grow(1.0), ENCRE)
+		c.draw_rect(r, Color(0.45, 0.72, 0.3))
+		var x := r.position.x + 1.2
+		while x < r.end.x:
+			c.draw_line(Vector2(x, r.position.y + 0.8), Vector2(x, r.end.y - 0.8), Color(0.98, 0.82, 0.36), 1.3, true)
+			x += 2.6
+	if vu.call(Ferme.PRE):
+		var p := Ferme.PRE
+		var bord := PackedVector2Array([Vector2(-19, p.position.y), Vector2(p.end.x, p.position.y), p.end, Vector2(p.position.x, p.end.y), p.position, Vector2(-27, p.position.y)])
+		c.draw_polyline(bord, ENCRE, 2.0, true)
+		c.draw_polyline(bord, Color(0.72, 0.42, 0.28), 1.0, true)
+		for v: Array in Ferme.VACHES:
+			c.draw_circle(Vector2(v[0], v[1]), 1.5, ENCRE)
+			c.draw_circle(Vector2(v[0], v[1]), 1.1, Color.WHITE)
 
 
 static func _milieu_de(pts: PackedVector2Array) -> Vector2:

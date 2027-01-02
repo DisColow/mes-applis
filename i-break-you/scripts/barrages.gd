@@ -64,7 +64,7 @@ func nord() -> float:
 
 ## Et vers l'est. Au-delà, la Grande Plaine n'existe pas encore.
 func est() -> float:
-	return LIEUX[B.PONT].bord.x - AVANT if _ferme(B.PONT) else Monde.BORD_X
+	return LIEUX[B.PONT].bord.x - 0.55 if _ferme(B.PONT) else Monde.BORD_X
 
 
 func plaine_ouverte() -> bool:

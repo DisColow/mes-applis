@@ -146,11 +146,19 @@ static func _bout(u: float) -> float:
 
 
 static func _cimes(haut: float, r: RandomNumberGenerator) -> PackedFloat32Array:
-	var phase := r.randf() * TAU
+	# Deux à quatre pics, jamais à la même place ni de la même taille, et des pentes qui finissent près du sol.
+	var n := r.randi_range(2, 4)
+	var grand := r.randi() % n
+	var pics := []
+	for k in n:
+		pics.append([(k + 0.5 + r.randf_range(-0.25, 0.25)) / n, 1.0 if k == grand else r.randf_range(0.5, 0.86), r.randf_range(0.75, 1.25)])
 	var hs := PackedFloat32Array()
-	for i in 19:  # Des pics, un sur deux plus petit.
-		var u := i / 18.0
-		hs.append(haut * _bout(u) * (0.55 + 0.45 * absf(fmod(u * 3.0 + phase, 1.0) * 2.0 - 1.0)))
+	for i in 29:
+		var u := i / 28.0
+		var h := 0.3 + 0.05 * float(i % 3)
+		for p: Array in pics:
+			h = maxf(h, p[1] * (1.0 - absf(u - p[0]) * 2.6 * p[2]) - 0.03 * float(i % 2))
+		hs.append(haut * h * minf(1.0, 0.1 + 5.5 * minf(u, 1.0 - u)))
 	return hs
 
 
@@ -159,7 +167,7 @@ static func _collines(haut: float, r: RandomNumberGenerator) -> PackedFloat32Arr
 	var hs := PackedFloat32Array()
 	for i in 27:
 		var u := i / 26.0
-		hs.append(haut * _bout(u) * (0.72 + 0.2 * sin(u * 9.0 + phase) + 0.08 * sin(u * 23.0 + phase * 2.0)))
+		hs.append(haut * minf(1.0, 0.12 + sin(u * PI) * 1.3) * (0.72 + 0.2 * sin(u * (6.0 + phase * 0.8) + phase) + 0.08 * sin(u * 23.0 + phase * 2.0)))
 	return hs
 
 

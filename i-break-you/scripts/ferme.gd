@@ -9,18 +9,19 @@ const MAIS := Rect2(9, 25, 45, 50)
 const PLAT := Rect2(-70, 24, 126, 76)  ## Presque plat : on ne laboure pas une montagne.
 ## Les chemins : [points, demi-largeur].
 const CHEMINS := [
-	[[Vector2(0, 17), Vector2(0, 32), Vector2(-1.5, 48), Vector2(1, 72), Vector2(0, 92), Vector2(0, 106)], 3.0],
+	[[Vector2(0, 22), Vector2(0, 32), Vector2(-1.5, 48), Vector2(1, 72), Vector2(0, 92), Vector2(0, 106)], 3.2],
 	[[Vector2(-1, 46), Vector2(-24, 45), Vector2(-52, 46), Vector2(-74, 42), Vector2(-89, 38)], 1.8]]
 const BATIMENTS := [["ferme", -23.0, 32.0, 0], ["silo_boite", -44.0, 31.0, 0]]
 const VACHES := [[-22, 62, 0.6], [-35, 70, 2.2], [-47, 60, 4.0], [-28, 84, 5.2], [-56, 82, 1.1], [-16, 76, 3.1], [-43, 90, 0.2]]
-const PAS := Vector2(1.5, 1.15)  ## Entre deux rangs, entre deux plants.
+const COUR := Vector2(-31, 42)
+const PAS := Vector2(1.25, 1.1)  ## Entre deux rangs, entre deux plants.
 const CARRE := 12.0
 const LOIN := 55.0  ## Au-delà, le maïs n'est plus que des rangs dentelés.
 const RANG := 1.8
 
 var monde: Monde
 var _lots: Array[MultiMesh] = []
-var _plants := {}  ## Case d'un mètre et demi -> [lot, rang, place], tant qu'il est debout.
+var _plants := {}  ## Case de PAS -> [lot, rang, place], tant qu'il est debout.
 var _vaches: Array[Vache] = []
 var _repos := 0.0
 static var _forme: ArrayMesh
@@ -37,7 +38,7 @@ static func relief(x: float, z: float, h: float) -> float:
 static func teinte(x: float, z: float, c: Color) -> Color:
 	var p := Vector2(x, z)
 	c = c.lerp(Color(0.44, 0.8, 0.32, c.a), smoothstep(5.0, 0.0, p.distance_to(p.clamp(PRE.position, PRE.end))) * 0.7)
-	c = c.lerp(Color(0.6, 0.42, 0.26, 0.0), smoothstep(3.0, 0.0, p.distance_to(p.clamp(MAIS.position, MAIS.end))))
+	c = c.lerp(Color(0.5, 0.45, 0.24, 0.0), smoothstep(3.0, 0.0, p.distance_to(p.clamp(MAIS.position, MAIS.end))))
 	return c.lerp(Color(0.9, 0.72, 0.46, 0.0), smoothstep(13.0, 7.0, p.distance_to(Vector2(-25, 41))))
 
 
@@ -68,7 +69,7 @@ static func meuble(m: Monde) -> void:
 	for a: Array in [[-62, 92, 0], [-40, 76, 1], [-62, 58, 2], [-58, 26, 0], [-62, 34, 1], [6.5, 88, 2], [16, 90, 0], [30, 92, 1], [44, 88, 2], [58, 78, 0], [-6, 103, 1]]:
 		m._objet("arbre", a[0], a[1], a[0] * 1.7, "", Village.FLEURS[2] if a[2] == 2 else Color.TRANSPARENT)
 	m._objet("direction", 5.0, 27.0, -0.25).ecris("Le hameau, tout droit\nEssuyez vos pieds", "La ferme de Gaston")
-	m._objet("agglo", 6.2, 61.0, PI - 0.2).ecris("Ici finit le monde.\nAprès, c'est du carton.", "")
+	m._objet("agglo", 6.2, 61.0, PI - 0.2).ecris("Après, c'est du carton.", "Fin du monde")
 
 
 func _ready() -> void:
@@ -93,12 +94,12 @@ static func _mais() -> ArrayMesh:
 		for k in 5:  # Des feuilles qui retombent, une de chaque côté.
 			var a := k * 2.5
 			var d := Vector3(cos(a), 0, sin(a))
-			var l := d.cross(Vector3.UP) * 0.11
+			var l := d.cross(Vector3.UP) * 0.17
 			var y := 0.45 + 0.36 * k
 			var c := Color(0.36, 0.68, 0.26) if k % 2 else Color(0.46, 0.76, 0.3)
 			f.triangle(Vector3(0, y, 0) - l, d * 0.45 + Vector3.UP * (y + 0.42), Vector3(0, y, 0) + l, c)
-			f.triangle(d * 0.45 + Vector3.UP * (y + 0.42) - l, d * 0.85 + Vector3.UP * (y + 0.12), d * 0.45 + Vector3.UP * (y + 0.42) + l, c)
-		f.cylindre(0.1, 0.07, 0.42, Vector3(0.13, 1.35, 0.05), Color(1.0, 0.8, 0.24), Vector3(0, 0, -0.3), 5)
+			f.triangle(d * 0.45 + Vector3.UP * (y + 0.42) - l, d * 0.95 + Vector3.UP * (y + 0.05), d * 0.45 + Vector3.UP * (y + 0.42) + l, c)
+		f.cylindre(0.1, 0.07, 0.42, Vector3(0.1, 1.35, 0.04), Color(1.0, 0.8, 0.24), Vector3(0, 0, -0.3), 5)
 		f.cylindre(0.02, 0.1, 0.4, Vector3(0, 2.45, 0), Color(0.9, 0.76, 0.42), Vector3.ZERO, 4)
 		_forme = f.maillage(false)
 		var mat := Formes.materiau_sans_trait().duplicate()

@@ -349,7 +349,7 @@ func ecris(dessous: String, dessus := "") -> void:
 		l.line_spacing = -10.0
 		var large := police.get_multiline_string_size(c[0], HORIZONTAL_ALIGNMENT_CENTER, -1, 64).x
 		l.pixel_size = minf(c[3] / 64.0 * 0.0085, c[2] / large)
-		l.modulate = Color(0.12, 0.11, 0.17) if c[0] != "La Grande Plaine" else Color.WHITE
+		l.modulate = Color.WHITE if quoi == "direction" and c[0] == dessus else Color(0.12, 0.11, 0.17)
 		l.position = Vector3(0, c[1], 0.12)
 		add_child(l)
 
