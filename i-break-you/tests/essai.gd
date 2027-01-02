@@ -3040,11 +3040,16 @@ func demesure() -> void:
 	h.entree = Vector2(0, 1)
 	await images(900)
 	verifie(h.position.z < Plaine.Z0 + 61.0, "le ciel a un bord (%s)" % h.position)
-	v.descend = true
-	await images(600)
-	verifie(h.position.y > 47.0 and v.vole, "au-dessus du décor, il ne descend pas (%s)" % h.position)
 	h.entree = Vector2.ZERO
+	v.descend = true
+	verifie(await _attend(func() -> bool: return h.is_on_floor(), 900) and h.position.z > 100.0, "il se pose jusque contre la paroi (%s)" % h.position)
+	v.descend = false
+	await _pose_heros(Vector3(0, au_sol(0, 0).y, 0), Vector3.FORWARD, 57)
+	await _decolle()
+	h.saut_tenu = false
 	h.position = Vector3(0, 60, 0)
+	v.descend = true
+	await images(5)
 	verifie(await _attend(func() -> bool: return h.is_on_floor(), 600), "DESCENDRE le ramène au sol")
 	await images(5)
 	verifie(not v.vole and h.position.y < 1.0, "et il se remet à marcher (%s)" % h.position)
@@ -9110,7 +9115,7 @@ func carton() -> void:
 			await images(1)
 		h.entree = Vector2.ZERO
 		var reste := minf(Carton.FIN.x - h.position.x, minf(Carton.FIN.y - h.position.z, h.position.z - Carton.COIN.y))
-		verifie(reste > 3.0 and reste < 6.0, "à pied, il s'arrête au pied de la paroi (%.1f m)" % reste)
+		verifie(reste > 0.3 and reste < 1.5, "à pied, il touche la paroi (%.1f m)" % reste)
 		var cam := m.camera.global_position
 		verifie(Carton.COIN.x < cam.x and cam.x < Carton.FIN.x and Carton.COIN.y < cam.z and cam.z < Carton.FIN.y, "la caméra reste dans le carton (%s)" % cam)
 	for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:

@@ -264,7 +264,7 @@ func finesse() -> void:
 	maison.frappe(maison.global_position + Vector3(0, 1, maison.taille.z * 0.5 * maison.cote), 1.5, 1.0, Vector3.FORWARD)
 	await essai.images(3)
 	essai.verifie(e.grappe == null and l.all(func(d: Variant) -> bool: return not is_instance_valid(d) or d.layers == 1), "au premier coup, chacun redevient lui-même")
-	var tours: Array = m.batiments.filter(func(b: Batiment) -> bool: return b.nom == "la ferme" or b.nom == "le silo de maïs")
+	var tours: Array = m.batiments.filter(func(b: Batiment) -> bool: return (b.nom == "la ferme" or b.nom == "le silo de maïs") and b.position.x > 200.0)
 	essai.verifie(tours.size() > 0 and tours.all(func(b: Batiment) -> bool: return f._batis[b].niveau == 2), "Velours est simplifié, vu du hameau")
 	var t: Batiment = tours[0]
 	m.heros.position = essai.au_sol(t.position.x, t.position.z + 20.0)

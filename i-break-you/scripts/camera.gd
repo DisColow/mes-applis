@@ -180,6 +180,9 @@ func _process(dt: float) -> void:
 		voulu = maxf(1.8, _cible.distance_to(r.position) - 0.4)
 	_recul = lerpf(_recul, voulu, minf(1.0, dt * (14.0 if voulu < _recul else 3.0)))
 	position = _cible + arriere * _recul
+	if monde.carton:  # Le dos contre la paroi, elle monte au lieu de la traverser.
+		var q2 := Vector2(position.x, position.z).clamp(monde.boite.position + Vector2(0.4, 0.4), monde.boite.end - Vector2(0.4, 0.4))
+		position = Vector3(q2.x, position.y + Vector2(position.x, position.z).distance_to(q2) * 0.7, q2.y)
 	_au_ras(dt)
 	_roulis = lerpf(_roulis, h.envol._vire * 0.1 if h.envol.vole else 0.0, 1.0 - exp(-5.0 * dt))
 	basis = Basis.from_euler(Vector3(tangage, lacet, _roulis))

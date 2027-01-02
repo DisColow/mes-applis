@@ -15,7 +15,8 @@ const BATIMENTS := [["ferme", -23.0, 32.0, 0], ["silo_boite", -44.0, 31.0, 0]]
 const VACHES := [[-22, 62, 0.6], [-35, 70, 2.2], [-47, 60, 4.0], [-28, 84, 5.2], [-56, 82, 1.1], [-16, 76, 3.1], [-43, 90, 0.2]]
 const PAS := Vector2(1.5, 1.15)  ## Entre deux rangs, entre deux plants.
 const CARRE := 12.0
-const LOIN := 55.0  ## Au-delà, le maïs n'est plus qu'une masse.
+const LOIN := 55.0  ## Au-delà, le maïs n'est plus que des rangs dentelés.
+const RANG := 1.8
 
 var monde: Monde
 var _lots: Array[MultiMesh] = []
@@ -105,11 +106,10 @@ static func _mais() -> ArrayMesh:
 	return _forme
 
 
-## Un carré de douze mètres par dessin : on n'envoie que ceux qu'on a devant soi, et de loin une simple masse.
+## Un carré de douze mètres par dessin : on n'envoie que ceux qu'on a devant soi, et de loin de simples rangs.
 func _seme() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 77
-	var loin := Formes.new()
 	var nx := ceili(MAIS.size.x / CARRE)
 	var nz := ceili(MAIS.size.y / CARRE)
 	for b in nx * nz:
@@ -132,13 +132,35 @@ func _seme() -> void:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.visibility_range_end = LOIN
 		add_child(n)
-		var milieu := c.get_center()
-		var y := monde.hauteur(milieu.x, milieu.y)
-		loin.boite(Vector3(c.size.x, 2.2, c.size.y), Vector3(milieu.x, y + 1.0, milieu.y), Color(0.42, 0.7, 0.28)).boite(Vector3(c.size.x - 0.6, 0.3, c.size.y - 0.6), Vector3(milieu.x, y + 2.2, milieu.y), Color(0.86, 0.74, 0.38))
-	var masse := loin.noeud(false)
-	masse.visibility_range_begin = LOIN - 2.0
-	masse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(masse)
+		# De loin : des rangs dentelés, verts en bas, dorés en haut, avec la terre entre eux.
+		var loin := Formes.new()
+		for i in range(ceili(c.position.x / RANG), ceili(c.end.x / RANG)):
+			var x := i * RANG
+			var avant := Vector3(x, monde.hauteur(x, c.position.y) + 2.2, c.position.y)
+			var z := c.position.y
+			while z < c.end.y - 0.1:
+				z = minf(z + 3.0, c.end.y)
+				var apres := Vector3(x, monde.hauteur(x, z) + r.randf_range(1.9, 2.8), z)
+				for cote: float in [-1.0, 1.0]:
+					var large := Vector3(0.62 * cote, 0, 0)
+					var bas := [avant + large - Vector3.UP * 2.3, apres + large - Vector3.UP * 2.3]
+					var mi := [avant + large * 0.55 - Vector3.UP * 0.7, apres + large * 0.55 - Vector3.UP * 0.7]
+					_pan(loin, bas[0], bas[1], mi[1], mi[0], cote, Color(0.4, 0.68, 0.27))
+					_pan(loin, mi[0], mi[1], apres, avant, cote, Color(0.84, 0.74, 0.36))
+				avant = apres
+		var masse := loin.noeud(false)
+		masse.visibility_range_begin = LOIN
+		masse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(masse)
+
+
+func _pan(f: Formes, a: Vector3, b: Vector3, c: Vector3, d: Vector3, cote: float, teinte_: Color) -> void:
+	if cote < 0.0:
+		f.triangle(a, c, b, teinte_)
+		f.triangle(a, d, c, teinte_)
+	else:
+		f.triangle(a, b, c, teinte_)
+		f.triangle(a, c, d, teinte_)
 
 
 ## Une baignoire, évidemment.

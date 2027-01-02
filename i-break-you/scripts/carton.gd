@@ -364,6 +364,7 @@ func _debout() -> void:
 		var d := Decoupe.new({"id": k + 3, "quoi": p[0], "l": p[4], "h": p[5], "theme": theme})
 		d.transform = Transform3D(Basis(Vector3.UP, p[3]), Vector3(p[1], Decoupe.pied(monde, p[1], p[2], p[3], p[4]), p[2]))
 		add_child(d)
+		_rangees.append([d, Plane(d.basis.z, d.position)])
 
 
 func _panneau(f: Formes, t: Transform3D, large: float, sommet: bool, r: RandomNumberGenerator) -> void:

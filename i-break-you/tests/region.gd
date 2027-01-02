@@ -23,7 +23,7 @@ func ok(vrai: bool, quoi: String) -> void:
 func joue() -> void:
 	match essai.mode:
 		"region": await verifie_tout()
-		"captures-region": await vues(["mont", "col-automne", "velours", "champs", "livres", "reveil", "lampe", "lavande", "foret"], "region-")
+		"captures-region": await vues(["ferme", "pre", "mais", "mont", "col-automne", "velours", "champs", "livres", "reveil", "lampe", "lavande", "foret"], "region-")
 		"mesure-champ": await mesure_champ()
 		"vue-region":
 			var noms := Array(OS.get_cmdline_user_args()).slice(1)
@@ -362,8 +362,7 @@ func _bords(m: Monde) -> void:
 	ok(n > 300 and faux == 0, "autour du hameau, le sol calculé est celui qu'on touche (%d faux sur %d)" % [faux, n])
 	var b := m.boite
 	var h := m.heros
-	m.ennemis.map(func(e: Variant) -> void: e.set_physics_process(false) if is_instance_valid(e) else null)
-	for v: Array in [[Vector2(-120, 20), Vector2(-1, 0)], [Vector2(-8, 90), Vector2(0, 1)], [Vector2(-100, -170), Vector2(-1, 0)], [Vector2(20, -740), Vector2(0, -1)], [Vector2(700, 85), Vector2(0, 1)], [Vector2(920, -300), Vector2(1, 0)]]:
+	for v: Array in [[Vector2(-138, 26), Vector2(-1, 0)], [Vector2(4, 90), Vector2(0, 1)], [Vector2(-100, -170), Vector2(-1, 0)], [Vector2(20, -740), Vector2(0, -1)], [Vector2(700, 85), Vector2(0, 1)], [Vector2(920, -300), Vector2(1, 0)]]:
 		for planche: bool in [false, true]:
 			h.position = m.sol_pose(v[0]) + Vector3.UP * 0.6
 			h.velocity = Vector3.ZERO
