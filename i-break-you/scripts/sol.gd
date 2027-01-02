@@ -24,9 +24,10 @@ var _dalles: Array[MeshInstance3D] = []
 var _formes: Array[CollisionShape3D] = []
 var _a_refaire: Array[int] = []
 var _touche := false
+var profond := false  ## Entouré de vrai sol (voir Pourtour) : les planchers de sécurité descendent.
 var village := false  ## Le hameau en terrasses est sur ce sol-là (voir village.gd).
 var _routes: Array[Dictionary] = []
-var _larges: Array[Rect2] = []
+var _pres := {}  ## Carré de 8 m -> les routes qui y passent.
 
 
 ## Dalles intactes, gardées d'une partie à l'autre : elles ne changent jamais.
@@ -119,7 +120,7 @@ func couvert(x: float, z: float) -> bool:
 
 ## Le relief d'origine de ce sol-ci, en chaque point.
 func _relief_ici(x: float, z: float, bruit: FastNoiseLite) -> float:
-	return Village.hauteur(x, z, Vallon.hauteur(x, z, relief(x, z, bruit))) - ravin(x, z)
+	return Passages.colline(x, z, Village.hauteur(x, z, Vallon.hauteur(x, z, relief(x, z, bruit))) - ravin(x, z))
 
 
 ## La rue monte et descend en pente douce ; les côtés font de petites collines. Tout finit à zéro au bord,
@@ -161,8 +162,6 @@ func aplanit(centre: Vector2, demi: Vector2) -> float:
 
 func route(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
 	_routes.append({"r": Rect2(x0, z1, x1 - x0, z0 - z1), "y": y, "c": c})
-	if x1 - x0 > 1.0:  # Pas les pointillés : ils sont déjà sur la route.
-		_larges.append(_routes[-1].r.grow(0.3))
 
 
 ## Un morceau de chemin de n'importe quelle forme sans creux : ses coins, dans l'ordre.
@@ -220,8 +219,8 @@ func _ready() -> void:
 	# Autour de la zone de jeu, et tout au fond par sécurité.
 	var zc := Z0 - RANGEES * COTE * 0.5
 	for s: float in [-1.0, 1.0]:
-		_boite(corps, Vector3(300, 6, 900), Vector3(s * (150 - X0), -3 if s < 0.0 else -24, zc))  # Bien plus bas sous la plaine, qui se creuse.
-		_boite(corps, Vector3(-X0 * 2, 6, 300), Vector3(0, -3, zc + s * (150 + RANGEES * COTE * 0.5)))
+		_boite(corps, Vector3(300, 6, 900), Vector3(s * (150 - X0), -3 if s < 0.0 and not profond else -24, zc))  # Bien plus bas sous la plaine, qui se creuse.
+		_boite(corps, Vector3(-X0 * 2, 6, 300), Vector3(0, -24 if profond else -3, zc + s * (150 + RANGEES * COTE * 0.5)))
 	_boite(corps, Vector3(900, 4, 900), Vector3(0, -12, zc))
 
 
@@ -296,11 +295,16 @@ func _herbe(x: float, z: float) -> Color:
 
 
 func sur_route(x: float, z: float) -> bool:
-	for r in _larges:
-		if r.has_point(Vector2(x, z)):
-			return true
-	for r in _routes:
-		if r.has("plans") and _dans(r.plans, Vector2(x, z), 0.3):
+	if _pres.is_empty():  # Rangées par carrés de 8 m : l'herbe pose la question mille fois par seconde.
+		_pres[Vector2i.MAX] = []
+		for r in _routes:
+			var c: Rect2 = r.r.grow(0.3)
+			for i in range(floori(c.position.x / 8.0), floori(c.end.x / 8.0) + 1):
+				for j in range(floori(c.position.y / 8.0), floori(c.end.y / 8.0) + 1):
+					_pres.get_or_add(Vector2i(i, j), []).append(r)
+	var p := Vector2(x, z)
+	for r: Dictionary in _pres.get(Vector2i(floori(x / 8.0), floori(z / 8.0)), []):
+		if r.r.grow(0.3).has_point(p) and (_dans(r.plans, p, 0.3) if r.has("plans") else r.r.size.x > 1.0):  # Pas les pointillés : ils sont déjà sur la route.
 			return true
 	return false
 

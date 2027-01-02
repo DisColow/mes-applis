@@ -82,9 +82,12 @@ var prises := Prises.new()
 var montagne := Montagne.new()
 var sol := Sol.new()
 var finesse := Finesse.new()
+var pourtour: Pourtour  ## Le reste du carton, autour du hameau et du vallon.
+var ferme: Ferme
 var plaine := Plaine.new()
 var contrees := Contrees.new()  ## Les contrées de la plaine : villages, repères géants, lieux à découvrir.
 var village: Village  ## Seulement sur la grande carte.
+var depart := Vector2(0, 6)  ## Là où commence une partie.
 var boite := Rect2(Carton.COIN, Carton.FIN - Carton.COIN)  ## Les parois de ce carton-là.
 var carton := false  ## Cette mapmonde-ci est dans un carton (voir carton.gd). Jamais Morneville, Chutt ni le début de l'histoire.
 var eau := Eau.new()
@@ -151,7 +154,7 @@ func _ready() -> void:
 	_montagnes()
 	heros.monde = self
 	heros.fige = true
-	heros.position = Vector3(0, 0.1, 6)
+	heros.position = Vector3(depart.x, hauteur(depart.x, depart.y) + 0.1, depart.y)
 	add_child(heros)
 	heros.tourne_vers(Vector3(-0.35, 0, 1))
 	heros.change_niveau(1)
@@ -181,6 +184,7 @@ func _montagnes() -> void:
 
 func _ambiance() -> void:
 	Formes.materiau_sol().set_shader_parameter("camps", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
+	Formes.materiau_sol().set_shader_parameter("falaise", 0.0)
 	Formes.materiau_sol().set_shader_parameter("fadeur", 0.0)  # Partagé : la ville grise a pu le changer.
 	var env := ambiance
 	var ciel := Sky.new()
@@ -259,51 +263,12 @@ func _cretes() -> void:
 	add_child(n)
 
 
-static var _maille_decor: Array[ArrayMesh] = []
-
-
-## La couleur du relief qu'on ne fait que regarder, à l'ouest et au nord du vallon.
+## La couleur des collines et des montagnes, à l'ouest et au nord du vallon (voir Pourtour).
 static func teinte_decor(x: float, y: float, z: float, pente: float) -> Color:
 	var c := Color(0.48, 0.78, 0.38).lerp(Color(0.93, 0.76, 0.36), smoothstep(-205.0, -290.0, z))
 	c = c.lerp(Color(0.92, 0.6, 0.32), smoothstep(10.0, 30.0, y) * (0.5 + 0.5 * sin(x * 0.05 + z * 0.03)))
 	c = c.lerp(Color(0.66, 0.56, 0.8, 0.0), smoothstep(0.86, 0.72, pente))
 	return c.lerp(Color(1, 1, 1, 0.0), smoothstep(42.0, 50.0, y))
-
-
-## Les montagnes tout autour du hameau et du vallon : la suite du relief de la plaine (voir relief.gd). On ne fait que les regarder.
-func _decor() -> void:
-	if _maille_decor.is_empty():
-		for bout in 3:  # Trois morceaux, pour ne dessiner que ce qu'on regarde.
-			var g := Formes.new()
-			for j in range([0, 38, 84][bout], [38, 84, Relief.NZ - 1][bout]):
-				for i in Relief.DEBUT:
-					var zs := Plaine.Z0 - j * Relief.PAS
-					if i >= 18 and zs - Relief.PAS < Sol.Z0 and zs > FOND_Z - 4.0 and (zs <= Sol.Z0 and zs - Relief.PAS >= FOND_Z - 4.0):
-						continue  # Le hameau et son vallon, gérés par Sol.
-					var p: Array[Vector3] = []
-					var n4: Array[Vector3] = []
-					var c4: Array[Color] = []
-					for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-						var a := i + d.x
-						var b := j + d.y
-						var q := Vector3(Relief.X0 + a * Relief.PAS, Relief.a(a, b), Plaine.Z0 - b * Relief.PAS)
-						if i >= 18 and zs > Sol.Z0:
-							q.z = maxf(q.z, Sol.Z0)
-						elif i >= 18 and zs > FOND_Z - 4.0:
-							q.z = minf(q.z, FOND_Z - 4.0)
-						var n := Vector3(Relief.a(a - 1, b) - Relief.a(a + 1, b), Relief.PAS * 2.0, Relief.a(a, b + 1) - Relief.a(a, b - 1)).normalized()
-						p.append(q)
-						n4.append(n)
-						c4.append(teinte_decor(q.x, q.y, q.z, n.y))
-					for t: Array in [[0, 3, 2], [0, 2, 1]]:
-						g.lisse3([p[t[0]], p[t[1]], p[t[2]]], [n4[t[0]], n4[t[1]], n4[t[2]]], [c4[t[0]], c4[t[1]], c4[t[2]]])
-			_maille_decor.append(g.maillage(false))
-			_maille_decor[-1].surface_set_material(0, Formes.materiau_sol())
-	for m in _maille_decor:
-		var n := MeshInstance3D.new()
-		n.mesh = m
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(n)
 
 
 func _terrain() -> void:
@@ -313,8 +278,9 @@ func _terrain() -> void:
 	sol.prend(plan)
 	plaine.eau = eau
 	plaine.prend(plan)
-	_decor()
+	depart = Ferme.DEPART
 	sol.village = true
+	sol.profond = true
 	Village.trace(sol)
 	Vallon.trace(sol)
 	sol.route(-65.0, -3.5, Montagne.PASSAGE + 2.4, Montagne.PASSAGE - 2.4, 0.045, Color(0.95, 0.79, 0.52))
@@ -322,6 +288,9 @@ func _terrain() -> void:
 	sol.route(45.0, 65.0, Plaine.PASSAGE + 3.6, Plaine.PASSAGE - 3.6, 0.05, Plaine.GOUDRON)
 	sol.monde = self
 	add_child(sol)
+	pourtour = Pourtour.new()
+	pourtour.monde = self
+	add_child(pourtour)
 	plaine.monde = self
 	add_child(plaine)
 	_nuages_ciel()
@@ -364,12 +333,17 @@ func _mer(coul: Color) -> void:
 	add_child(mer)
 
 
-## La carte s'arrête là, au nord, du côté du vallon ; au-delà, les montagnes viennent jusqu'à la plaine.
-const PIED := 68.0
-
-
 func hauteur(x: float, z: float) -> float:
-	return plaine.hauteur(x, z) if x > Plaine.X0 else (sol.hauteur(x, z) if x > Montagne.X1 else 0.0)
+	if x > Plaine.X0:
+		return plaine.hauteur(x, z)
+	return pourtour.hauteur(x, z) if Pourtour.la(x, z) else sol.hauteur(x, z)
+
+
+## De combien le sol a été creusé là.
+func trou(x: float, z: float) -> float:
+	if x > Plaine.X0:
+		return plaine.trou(x, z)
+	return pourtour.trou(x, z) if pourtour and Pourtour.la(x, z) else sol.trou(x, z)
 
 
 ## Un monde dont le sol n'est ni Sol ni Plaine dit ici la couleur de son herbe ; transparent, il n'en pousse pas.
@@ -379,7 +353,7 @@ func herbe_ici(_x: float, _z: float) -> Variant:
 
 ## La même, avant que le sol soit creusé.
 func hauteur_neuve(x: float, z: float) -> float:
-	return plaine.hauteur(x, z) + plaine.trou(x, z) if x > Plaine.X0 else (sol.hauteur_neuve(x, z) if x > Montagne.X1 else 0.0)
+	return hauteur(x, z) + trou(x, z)
 
 
 ## De l'herbe en bas, de la roche mauve plus haut, puis la neige : les couleurs se fondent.
@@ -389,45 +363,21 @@ static func teinte_relief(bas: Color, y: float, roche := 14.0, neige := 27.0) ->
 	return c.lerp(Color(1, 1, 1, 0.0), smoothstep(neige - 2.0, neige + 2.0, y))
 
 
-## L'endroit de la carte le plus proche, à la même hauteur : ailleurs, ce n'est que du décor.
+## L'endroit de la carte le plus proche, à la même hauteur : tout le carton, et rien derrière un barrage fermé.
 func jouable(p: Vector3) -> Vector3:
-	var mieux := p
-	var loin := INF
-	var ouvertes: Array[Rect2] = []
-	ouvertes.append_array([Rect2(-BORD_X, barrages.nord(), BORD_X + barrages.est(), DEBUT_Z - barrages.nord()),
-			Rect2(Montagne.X0 + 0.7, Montagne.Z1 + 1.6, -BORD_X - Montagne.X0 - 0.7, Montagne.Z0 - Montagne.Z1 - 3.2)])
-	if barrages.plaine_ouverte():
-		ouvertes.append(Rect2(BORD_X, Plaine.Z1 + _marge(), Plaine.X1 - _marge() - BORD_X, Plaine.Z0 - Plaine.Z1 - 2.0 * _marge()))
-	for r in ouvertes:
-		var q := Vector3(clampf(p.x, r.position.x, r.end.x), p.y, clampf(p.z, r.position.y, r.end.y))
-		if q.distance_to(p) < loin:
-			loin = q.distance_to(p)
-			mieux = q
-	return mieux
+	var q := Carton.dedans(p, boite)
+	if not barrages.plaine_ouverte():
+		q.x = minf(q.x, barrages.est())
+	return q
 
 
-## Jusqu'où l'on s'approche du bord de la plaine : au pied des crêtes, ou contre la paroi du carton.
-func _marge() -> float:
-	return Carton.MARGE if carton else 12.0
-
-
-## En vol : libre au-dessus des crêtes, mais on ne redescend que sur la carte.
 func borne_vol(avant: Vector3, p: Vector3) -> Vector3:
-	if avant.y < Envol.LIBRE - 1.0 and p.y < Envol.LIBRE:
-		var q := jouable(p)
-		return Vector3(q.x, p.y, q.z)
-	p.x = clampf(p.x, Montagne.X0 - 60.0, Plaine.X1 + 60.0)
-	p.z = clampf(p.z, Plaine.Z1 - 60.0, Plaine.Z0 + 60.0)
-	if carton:
-		p = Carton.dedans(p, boite)
-	if p.y < Envol.LIBRE and jouable(p).distance_to(p) > 0.05:
-		p.y = Envol.LIBRE
-	return p
+	return borne(avant, p)
 
 
 ## Hauteur du sol sous un point. Au mont Bobo, il y a plusieurs étages les uns au-dessus des autres.
 func sol_sous(p: Vector3) -> float:
-	if p.x > Montagne.X1:
+	if not Montagne.dedans(p):
 		var y := hauteur(p.x, p.z)
 		for s in structures:
 			if s is Pont:
@@ -466,26 +416,9 @@ func hauteur_cible() -> float:
 	return machine.hauteur() + 0.6 if cible == machine else 7.0
 
 
-## Ramène une position dans le monde : la carte du départ, plus la plaine à l'est.
-func borne(avant: Vector3, p: Vector3) -> Vector3:
-	if p.x < -BORD_X and p.z < Montagne.Z0 - 1.5 and p.z > Montagne.Z1 + 1.5:
-		p.x = maxf(p.x, Montagne.X0 + 0.6)
-		return p
-	if avant.x < -BORD_X - 1.0:  # Il longe le bord du vallon.
-		p.z = clampf(p.z, Montagne.Z1 + 1.51, Montagne.Z0 - 1.51)
-		return p
-	p.x = clampf(p.x, -BORD_X, Plaine.X1 - _marge() if barrages.plaine_ouverte() else barrages.est())
-	var fond := barrages.nord()
-	if p.x > BORD_X:
-		if p.z < fond or p.z > DEBUT_Z:
-			p.x = maxf(p.x, PIED)
-		p.z = clampf(p.z, Plaine.Z1 + _marge(), Plaine.Z0 - _marge())
-	elif p.z != clampf(p.z, fond, DEBUT_Z):
-		if avant.x > BORD_X:  # Il revient de la plaine par la crête : la crête s'arrête là.
-			p.x = PIED
-		else:
-			p.z = clampf(p.z, fond, DEBUT_Z)
-	return p
+## Ramène une position dans le monde. Partout ailleurs, c'est de la vraie matière qui arrête : une paroi, un rocher, une clôture.
+func borne(_avant: Vector3, p: Vector3) -> Vector3:
+	return jouable(p)
 
 
 func _nuages_ciel() -> void:
@@ -531,15 +464,16 @@ func ecarte_nuages(pos: Vector3, dir: Vector3) -> void:
 func arrache_sol(pos: Vector3, rayon: float, profondeur: float, dir: Vector3) -> void:
 	sol.creuse(pos.x, pos.z, rayon, profondeur)
 	plaine.creuse(pos.x, pos.z, rayon, profondeur)
+	pourtour.creuse(pos.x, pos.z, rayon, profondeur)
 	for h in herbes:
 		h.refait(pos, rayon * 1.4)
 	destruction.plaques(pos, rayon, dir)
 	destruction.retire_gravats(pos, rayon)
 	for b in batiments:
 		if b.restants > 0 and not barrages.abrite(b.position) and b.boite_englobante().grow(rayon).has_point(Vector3(pos.x, b.position.y + 1.0, pos.z)):
-			b.mine(func(x: float, z: float) -> bool: return (sol.trou(x, z) if x < Plaine.X0 else plaine.trou(x, z)) > 0.8)
+			b.mine(func(x: float, z: float) -> bool: return trou(x, z) > 0.8)
 	for o: Objet in objets.duplicate():
-		if not o._parti and (sol.trou(o.position.x, o.position.z) > 0.6 if o.position.x < Plaine.X0 else plaine.trou(o.position.x, o.position.z) > 0.6):
+		if not o._parti and trou(o.position.x, o.position.z) > 0.6:
 			o.encaisse(999.0, dir * 8.0 + Vector3.UP * 6.0, self)
 
 
@@ -609,6 +543,8 @@ func _note(e: Dictionary) -> void:
 func _replat(x: float, z: float, blocs: Vector2i) -> Vector3:
 	if x > Plaine.X0:
 		return Vector3(x, plaine.hauteur(x, z), z)
+	if Pourtour.la(x, z) and pourtour:
+		return Vector3(x, pourtour.hauteur(x, z), z)
 	return Vector3(x, sol.aplanit(Vector2(x, z), Vector2(blocs) * Batiment.T * 0.5), z)
 
 
@@ -749,7 +685,7 @@ func _bati_metier(quoi: String, place: Vector3, quart: int) -> Batiment:
 
 ## Quels bâtiments à métier sont ici.
 func places_metiers() -> Array:
-	return Metiers.PLACES + Contrees.METIERS
+	return Metiers.PLACES + Contrees.METIERS + Ferme.BATIMENTS
 
 
 ## Ceux du monde d'origine, sauf si l'éditeur les a déplacés ou retirés. Dans l'éditeur, c'est lui qui les construit.
@@ -895,6 +831,7 @@ func _batit() -> void:
 	for k in Village.VERGER.size():
 		_objet("arbre", Village.VERGER[k][0], Village.VERGER[k][1], k * 2.4, "", Village.FLEURS[k % 3])
 	Vallon.meuble(self)
+	Ferme.meuble(self)
 	_objet("interdit", 5.0, -1.0, -0.3).ecris("NORMA\nIci, on ne casse rien. Merci.")
 	_objet("agglo", 8.2, 1.6, -0.5).ecris("Bientôt partout", "NORMA")
 	_objet("direction", -15.0, 8.5, 0.7).ecris("Vallée des cascades\nBaignade autorisée")
@@ -939,6 +876,9 @@ func _installe_lieux() -> void:
 	add_child(barrages)
 	contrees.monde = self
 	add_child(contrees)
+	ferme = Ferme.new()
+	ferme.monde = self
+	add_child(ferme)
 
 
 func gardes_du_debut() -> Array:
@@ -1320,7 +1260,7 @@ func frappe_zone(centre: Vector3, rayon: float, degats: float, impulsion: Vector
 			n += m.frappe(centre, rayon)
 		n += machine.encaisse(centre, rayon, degats, impulsion)
 		n += plaine.frappe(centre, rayon, impulsion)
-		n += passages.frappe(centre, rayon) + barrages.frappe(centre, rayon)
+		n += passages.frappe(centre, rayon) + (ferme.frappe(centre, rayon) if ferme else 0) + barrages.frappe(centre, rayon)
 		if armee:
 			n += armee.frappe(centre, rayon, impulsion)
 	for s: Structure in structures.duplicate():
@@ -1362,7 +1302,7 @@ func fauche_zone(centre: Vector3, a: Vector3, portee: float, demi_angle: float, 
 		n += m.frappe(c, r)
 	n += machine.encaisse(c, r, degats * 0.8, impulsion)
 	n += plaine.frappe(c, r, impulsion)
-	n += passages.frappe(c, r) + barrages.frappe(c, r)
+	n += passages.frappe(c, r) + (ferme.frappe(c, r) if ferme else 0) + barrages.frappe(c, r)
 	if armee:
 		n += armee.frappe(c, r, impulsion)
 	for s: Structure in structures.duplicate():
@@ -1573,7 +1513,7 @@ func _livre_abri() -> void:
 	for essai in 8:
 		var a := randf() * TAU
 		var p := heros.position + Vector3(cos(a), 0, sin(a)) * randf_range(6.0, 11.0)
-		var libre := absf(p.x) < BORD_X - 5.0 and p.z > barrages.nord() + 3.0 and not reserve_ici(p.x, p.z) and sol.hauteur(p.x, p.z) > -0.2 and not eau.mouille(p.x, p.z)
+		var libre := jouable(p) == p and absf(p.x) < BORD_X - 5.0 and p.z > barrages.nord() + 3.0 and not reserve_ici(p.x, p.z) and sol.hauteur(p.x, p.z) > -0.2 and not eau.mouille(p.x, p.z)
 		for b in batiments:
 			libre = libre and (b.restants == 0 or not b.boite_englobante().grow(2.5).has_point(Vector3(p.x, 1, p.z)))
 		if not libre:
@@ -1716,7 +1656,7 @@ func debarque(d: Dictionary, de: String) -> void:
 	if complete():  # Le tampon, la griffe et la voix restent à sa ceinture.
 		barrages.herite(d.get("barrages", []))
 	var vers := Vector3.FORWARD
-	heros.position = Vector3(0, hauteur(0, 6) + 0.2, 6)
+	heros.position = Vector3(depart.x, hauteur(depart.x, depart.y) + 0.2, depart.y)
 	for p in portails:
 		if p.vers == de:
 			heros.position = p.sortie()
@@ -1738,7 +1678,7 @@ func accueille() -> void:
 	defi_annonce.emit(Mondes.nom(zone).to_upper(), "")
 
 
-const RELIEF := 82  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
+const RELIEF := 85  ## À changer quand une version refait le relief : une vieille partie ne doit pas remettre l'ancien.
 const JOUEUR := ["partie", "rencontre", "histoire", "niveau", "xp", "pieces", "temps", "siestes", "magasin", "heros"]
 
 

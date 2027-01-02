@@ -44,7 +44,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 static func dedans(p: Vector3) -> bool:
-	return p.x < X1
+	return p.x < X1 and p.x > X0 - 1.5 and p.z < Z0 + 1.5 and p.z > Z1 - 1.5
 
 
 func _ready() -> void:

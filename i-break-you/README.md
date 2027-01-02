@@ -311,7 +311,7 @@ Dans le code : `scripts/mission.gd` (le déroulé), `scripts/cinema.gd` (le lect
 ## Sur ordinateur
 
 Flèches ou ZQSD, J pour casser, G et H pour faucher à gauche et à droite, B pour la bombe, Espace pour sauter, K pour rouler, 1 à 4 pour les pouvoirs, E pour la planche,
-haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'améliorer, C pour la fiche du héros, I pour l'équipement, Échap pour la pause.
+haut et bas pour le gaz et le frein, Maj pour le sprint et le turbo, U pour l'améliorer, C pour la fiche du héros, I pour l'équipement, P pour la carte, Échap pour la pause.
 
 ### Les dialogues
 
@@ -499,6 +499,28 @@ monde.quetes.ajoute(Quete.new("poules", "Le poulailler", "Trois poules se sont e
 ```
 
 Un monde à part, comme Morneville, donne sa propre grande quête en redéfinissant `Monde.grande_quete()`.
+
+### La carte
+
+| Au début, presque tout est au crayon | Elle se colorie là où l'on passe |
+|---|---|
+| ![Début](docs/carte-debut.png) | ![Région](docs/carte-region.png) |
+| **Toucher un endroit** | **De près, le hameau** |
+| ![Velours](docs/carte-velours.png) | ![Hameau](docs/carte-hameau.png) |
+| **Le bouton, à côté de la pause** | **La flèche rose du repère** |
+| ![Bouton](docs/carte-bouton.png) | ![Flèche](docs/carte-fleche.png) |
+
+Le bouton vert à côté de la pause (ou le menu pause, ou P au clavier) ouvre la carte de la première région. Un doigt la fait glisser,
+deux doigts l'agrandissent, le bouton jaune revient sur Ibrek.
+
+- **Le coloriage** : le relief est dessiné partout au crayon ; les couleurs arrivent à une soixantaine de mètres autour d'Ibrek, et c'est gardé dans la partie.
+- **Les icônes** : lieux découverts, camps (en rouge, puis en vert une fois libérés), arches, barrages, et de près les étals, courses, bornes allumées, passages vus et gens à qui parler.
+- **Du haut du mont Genou**, les lieux et les camps qui restent à trouver apparaissent sur la carte.
+- **Le repère** : toucher un endroit, puis « Y aller ». Une flèche rose y mène, avant celle des quêtes, et s'en va à l'arrivée.
+
+Rien n'est recopié : relief, rues, routes, bâtiments, arbres et lieux sont lus dans le monde en cours. Un nouveau lieu dans `Contrees.LIEUX`, un camp
+ou un portail y arrivent donc tout seuls. Un autre genre d'endroit s'ajoute dans `PlanRegion._releve()`.
+Dans le code : `scripts/explore.gd`, `scripts/plan_region.gd`, `scripts/plan_vue.gd`, `ombrages/plan.gdshader`. Essais : `plan`, `captures-plan`.
 
 ### Les voitures et le mobilier
 
@@ -947,7 +969,7 @@ Une rivière y descend de sa source au grand lac, avec une mare, deux cabanes, e
 - Le coffre d'un lac s'ouvre en plongeant jusqu'à lui : 30 pièces, une seule fois.
 - Les automates de NORMA contournent l'eau. S'ils y tombent, ils grillent.
 
-**Les cascades** : trois falaises dans la vallée, à la source de la rivière, au bord du grand lac et à l'ouest, le long du sentier. Derrière chaque rideau d'eau, une grotte.
+**Les cascades** : trois chutes qui sortent de la montagne, à la source de la rivière, au bord du grand lac et à l'ouest, le long du sentier. Derrière chaque rideau d'eau, une grotte.
 
 | La cascade du grand lac | Derrière le rideau |
 |---|---|
@@ -958,6 +980,9 @@ Une rivière y descend de sa source au grand lac, avec une mare, deux cabanes, e
 - On y entre à la nage, à travers la chute, ou à pied par la corniche qui longe la falaise. De l'intérieur, le rideau devient transparent.
 - Le coffre donne 60 pièces, plus un point de muscle pour les trois du jeu. Tant qu'il est plein, une lueur dorée se voit à travers l'eau.
 - Dans l'éditeur, une cascade posée dans un lac y tombe directement ; ailleurs, elle creuse son propre bassin, d'où une rivière peut partir.
+  La montagne pousse toute seule autour d'elle (`Eau._adosse`), sauf sur les rives et les chemins.
+- **Dans la vallée, rien n'arrête Ibrek avant la paroi du carton** : le relief y va jusqu'au bord, avec des passages à plat pour la toucher.
+  Il est dessiné et érodé par `outils/vallee.py`. Là où ça monte fort, l'ombrage du sol montre la roche (réglage `falaise` de `sol.gdshader`, allumé dans toutes les zones à part).
 
 Dans le code : `scripts/cascade.gd` et `ombrages/rideau.gdshader`. Essais : `cascades`, `captures-cascades`.
 
@@ -1623,6 +1648,7 @@ code, sauf la planche volante, les voitures, le mobilier de rue, les figurines, 
 | `defis.gd`, `terrain_defi.gd`, `sol_defi.gd`, `defis_vue.gd`, `guichet.gd` | les défis de destruction : liste et médailles, déroulement, terrain, écran, stand |
 | `poursuite.gd`, `terrain_poursuite.gd`, `hippopotanorme.gd`, `camera_poursuite.gd`, `poursuite_vue.gd` | la course-poursuite : parcours et médailles, déroulement, la bête, caméra, écran |
 | `chargement.gd` | l'écran entre deux cartes |
+| `explore.gd`, `plan_region.gd`, `plan_vue.gd` | la carte de la région : ce qui est découvert, le dessin et les icônes, l'écran et le repère |
 | `interface.gd`, `camera.gd` | commandes tactiles, menus, caméra |
 
 ```bash
@@ -1643,6 +1669,7 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-eau       # leur
 godot --headless --path . --fixed-fps 60 -- casse          # le compteur de casse
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-machine   # ses images
 godot --path . --resolution 1280x720 --fixed-fps 60 -- captures-tamanorme # la machine de près, dans /tmp/vues
+godot --headless --path . --fixed-fps 60 -- plan           # la carte de la région
 godot --headless --path . --fixed-fps 60 -- zones          # zones dessinées = zones touchées
 godot --headless --path . --fixed-fps 60 -- combat         # abris et grosses attaques
 godot --headless --path . --fixed-fps 60 -- acrobaties     # compétences passives

@@ -7,7 +7,7 @@ extends Node3D
 const COIN := Vector2(-155, Plaine.Z1)  ## x et z du fond à gauche.
 const FIN := Vector2(Plaine.X1, Plaine.Z0)
 const HAUT := 82.0  ## Des parois.
-const MARGE := 3.5  ## On s'arrête à cette distance de la paroi.
+const MARGE := 0.5  ## Le milieu d'Ibrek s'arrête à cette distance de la paroi : il la touche.
 const KRAFT := Color(0.93, 0.77, 0.57)
 const RUBAN := Color(0.99, 0.89, 0.68)
 const ENCRE := Color(0.3, 0.19, 0.19)
@@ -71,7 +71,8 @@ func _ready() -> void:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	_murs()
-	_decoupes()
+	if monde.zone != Mondes.VALLEE:  # Là, le relief monte jusqu'aux parois.
+		_decoupes()
 
 
 func _process(_dt: float) -> void:
@@ -311,19 +312,7 @@ func _decoupes() -> void:
 	# Chaque côté : ses trous et ses deux bouts, dans le sens de la marche, comment y poser un panneau, et de quel côté est la carte.
 	var cotes := []
 	if monde.zone == "monde":
-		# À gauche, entre le mont Bobo et les passages. Chaque trou : du sud au nord.
-		var trous := [Vector2(Montagne.Z0 + 3.0, Montagne.Z1 - 3.0)]
-		var trous_sud := []
-		for k in Passages.LIEUX.size():
-			var p: Vector2 = Passages.LIEUX[k].bord
-			if p.x < -50.0:
-				trous.append(Vector2(p.y + 14.5, p.y - 14.5))
-			else:
-				trous_sud.append(Vector2(p.x + 14.5, p.x - 14.5))
-		cotes = [
-			[trous, 20.0, -318.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-70.0 - loin, 0, v)), Plane(Vector3.RIGHT, -70.0)],
-			[[], 62.0, -62.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(), Vector3(v, 0, -321.0 - loin)), Plane(Vector3.BACK, -321.0)],
-			[trous_sud, 62.0, -62.0, func(v: float, loin: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, PI), Vector3(v, 0, 25.0 + loin)), Plane(Vector3.FORWARD, -25.0)]]
+		_debout()
 	else:  # Une zone de l'éditeur, fermée des quatre côtés.
 		var x := Monde.BORD_X + 2.5
 		cotes = [
@@ -359,6 +348,22 @@ func _decoupes() -> void:
 		var noeud := f.noeud()
 		add_child(noeud)
 		_rangees.append([noeud, cote[4]])
+
+
+## Dans la première région, elles n'enferment plus rien : quelques panneaux debout contre les parois, entre lesquels on passe pour
+## aller toucher le carton. Ils sont solides, à leur vraie forme.
+const PANNEAUX := [  ## [genre, x, z, vers où il regarde, largeur, hauteur]
+	["cime", -148.0, 74.0, PI / 2, 40.0, 30.0], ["colline", -142.0, 50.0, PI / 2, 26.0, 11.0], ["cime", -149.0, -2.0, PI / 2, 44.0, 33.0], ["colline", -144.0, -96.0, PI / 2, 34.0, 12.0], ["cime", -149.0, -132.0, PI / 2, 46.0, 31.0],
+	["cime", -149.0, -204.0, PI / 2, 42.0, 34.0], ["colline", -143.0, -252.0, PI / 2, 36.0, 13.0], ["cime", -149.0, -300.0, PI / 2, 44.0, 30.0],
+	["colline", -104.0, 103.0, PI, 32.0, 11.0], ["cime", -52.0, 106.0, PI, 40.0, 28.0], ["colline", -18.0, 102.0, PI, 22.0, 9.0], ["cime", 36.0, 106.0, PI, 38.0, 27.0]]
+
+
+func _debout() -> void:
+	for k in PANNEAUX.size():
+		var p: Array = PANNEAUX[k]
+		var d := Decoupe.new({"id": k + 3, "quoi": p[0], "l": p[4], "h": p[5], "theme": theme})
+		d.transform = Transform3D(Basis(Vector3.UP, p[3]), Vector3(p[1], Decoupe.pied(monde, p[1], p[2], p[3], p[4]), p[2]))
+		add_child(d)
 
 
 func _panneau(f: Formes, t: Transform3D, large: float, sommet: bool, r: RandomNumberGenerator) -> void:

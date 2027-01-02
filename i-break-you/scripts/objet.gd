@@ -109,6 +109,14 @@ static func cree(quoi: String, nuance := Color.TRANSPARENT) -> Objet:
 				f.boite(Vector3(2.4, 0.13, 0.07), Vector3(0, y, 0.05), Color(0.85, 0.8, 0.7))
 			o.couleur = Color(0.93, 0.9, 0.82)
 			o.rayon = 1.1
+		"pature":  # La clôture d'un pré, en gros rondins.
+			t = Vector3(5.0, 1.3, 0.25)
+			o.couleur = Color(0.78, 0.55, 0.34)
+			for x: float in [-2.3, 0.0]:
+				f.boite(Vector3(0.24, 1.5, 0.24), Vector3(x, 0.7, 0), Color(0.62, 0.42, 0.27))
+			for y: float in [0.5, 1.05]:
+				f.boite(Vector3(5.0, 0.17, 0.12), Vector3(0, y, 0.08), o.couleur, Vector3(0, 0, 0.02 if y > 1.0 else -0.02))
+			o.rayon = 2.3
 		"grillage":  # La clôture des camps de NORMA.
 			t = Vector3(5.0, 2.4, 0.2)
 			o.couleur = Color(0.6, 0.64, 0.73)

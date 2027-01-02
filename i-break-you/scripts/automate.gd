@@ -120,6 +120,8 @@ func _ready() -> void:
 			var n := Node3D.new()
 			var m := MeshInstance3D.new()
 			m.mesh = _maille(piece.mesh, k == 1)
+			if m.mesh.get_aabb().size.length() < 0.3:  # Un rivet, un œil : son ombre se perd dans celle du reste.
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(m)
 			add_child(n)
 			if double:

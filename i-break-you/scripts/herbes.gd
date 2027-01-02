@@ -5,7 +5,8 @@ extends Node3D
 ## serré tout près, des touffes hautes et des fleurs plus loin. Chacune est découpée en carrés fixes dans le monde :
 ## la caméra écarte ceux qui sont hors du champ, soit les trois quarts de l'herbe.
 
-const PAR_IMAGE := 110  ## Cases regardées par image au plus : l'herbe qui arrive est encore toute petite, rien ne presse.
+const TEMPS := 500  ## Microsecondes par image, pas plus : l'herbe qui arrive est encore toute petite, rien ne presse.
+const PAR_COUP := 8  ## Cases regardées entre deux coups d'œil à la montre.
 const FLEURS := [Color(1.0, 0.98, 0.9), Color(1.0, 0.86, 0.3), Color(1.0, 0.62, 0.72), Color(0.72, 0.68, 1.0)]
 
 var monde: Monde
@@ -128,9 +129,9 @@ func _process(_dt: float) -> void:
 			for n in _a_finir:
 				_seme(n, bord * bord)
 			_a_finir.clear()
-	var reste := PAR_IMAGE
-	while reste > 0 and not _a_finir.is_empty():
-		reste -= _seme(_a_finir[0], reste)
+	var fin := Time.get_ticks_usec() + TEMPS
+	while Time.get_ticks_usec() < fin and not _a_finir.is_empty():
+		_seme(_a_finir[0], PAR_COUP)
 		if _vu[_a_finir[0]] == bord * bord:
 			_a_finir.pop_front()
 
@@ -224,8 +225,15 @@ func _couleur_sol(x: float, z: float) -> Color:
 	var a_part: Variant = monde.herbe_ici(x, z)
 	if a_part != null:
 		return a_part
+	if monde is ZoneLibre and x > Sol.X0 + 2.0:  # Là, ce qui est raide est de la roche (ombrages/sol.gdshader).
+		if Vector2(monde.hauteur(x + 1.0, z) - monde.hauteur(x - 1.0, z), monde.hauteur(x, z + 1.0) - monde.hauteur(x, z - 1.0)).length() > 1.5:
+			return Color.TRANSPARENT
 	if monde.eau.plage(x, z):
 		return Color.TRANSPARENT
+	if monde.pourtour and Pourtour.la(x, z):
+		if Montagne.dedans(Vector3(x, 0, z)) or not Ferme.herbe(x, z) or absf(monde.pourtour.trou(x, z)) > 0.2:
+			return Color.TRANSPARENT
+		return monde.pourtour.couleur(x, monde.pourtour.hauteur(x, z), z, monde.pourtour.pente(x, z))
 	var peint := monde.plaine.peinture(x, z) if x > Plaine.X0 else (monde.sol.peinture(x, z) if x > Sol.X0 else -1)
 	if monde.plaine.couvert(x, z) if x > Plaine.X0 else (x > Sol.X0 and monde.sol.couvert(x, z)):
 		return Color.TRANSPARENT

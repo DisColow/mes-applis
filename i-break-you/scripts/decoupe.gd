@@ -57,7 +57,7 @@ static func pied(m: Monde, x: float, z: float, rot: float, l: float) -> float:
 	var y := INF
 	for k in 7:
 		var u := (k / 6.0 - 0.5) * l
-		y = minf(y, m.hauteur(clampf(x + cos(rot) * u, Sol.X0, Plaine.X1), z - sin(rot) * u))
+		y = minf(y, m.hauteur(clampf(x + cos(rot) * u, Sol.X0 if m.pourtour == null else Relief.X0, Plaine.X1), z - sin(rot) * u))
 	return y
 
 

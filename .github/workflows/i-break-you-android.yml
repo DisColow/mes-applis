@@ -171,6 +171,8 @@ jobs:
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- finesse
       - name: La première région, son relief, ses repères et ses lieux
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- region
+      - name: Carte de la région
+        run: timeout 300 godot --headless --path . --fixed-fps 60 -- plan
       - name: La recherche, les renforts et le carton
         run: timeout 300 godot --headless --path . --fixed-fps 60 -- recherche
       - name: Seul le sprint casse le décor

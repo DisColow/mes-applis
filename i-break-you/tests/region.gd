@@ -6,7 +6,8 @@ extends Node
 var essai: Node
 
 ## nom, œil (x, hauteur au-dessus du sol, z), ce qu'on regarde (pareil).
-const VUES := [["col", Vector3(100, 4, -41), Vector3(300, 14, -250)], ["mont", Vector3(502, 14, -365), Vector3(300, -20, -560)], ["mont-est", Vector3(514, 6, -350), Vector3(850, 0, -600)], ["mont-sud", Vector3(520, 6, -345), Vector3(760, 0, 0)],
+const VUES := [["depart", Vector3(1.5, 4.5, 51), Vector3(-3, 3, 0)], ["ferme", Vector3(3, 6, 62), Vector3(-26, 3, 32)], ["pre", Vector3(-10, 7, 48), Vector3(-45, 1, 75)], ["mais", Vector3(4, 6, 74), Vector3(34, 1, 44)], ["ciel-sud", Vector3(0, 70, 118), Vector3(-5, 0, 10)],
+	["bord-ouest", Vector3(-136, 5, 20), Vector3(-154, 4, 60)], ["ouest", Vector3(-72, 9, -100), Vector3(-140, 6, -150)], ["nord-vallon", Vector3(0, 8, -300), Vector3(-30, 24, -400)], ["ciel-ouest", Vector3(-40, 90, -250), Vector3(-130, 0, -60)], ["cloture", Vector3(44, 6, 20), Vector3(54, 3, 70)], ["col", Vector3(100, 4, -41), Vector3(300, 14, -250)], ["mont", Vector3(502, 14, -365), Vector3(300, -20, -560)], ["mont-est", Vector3(514, 6, -350), Vector3(850, 0, -600)], ["mont-sud", Vector3(520, 6, -345), Vector3(760, 0, 0)],
 	["vallon", Vector3(2, 5, -76), Vector3(-6, 4, -130)], ["vallon-nord", Vector3(12, 8, -214), Vector3(0, 8, -290)], ["hameau", Vector3(1.5, 4, 15), Vector3(-7, 1, -30)],
 	["col-automne", Vector3(262, 5, -352), Vector3(250, 6, -500)], ["velours", Vector3(252, 5, -487), Vector3(300, 4, -510)], ["velours-place", Vector3(285, 3, -486), Vector3(292, 4, -520)], ["velours-ciel", Vector3(170, 42, -455), Vector3(262, 0, -508)], ["champs", Vector3(246, 4, -478), Vector3(200, 4, -530)],
 	["livres", Vector3(215, 8, -625), Vector3(150, 20, -682)], ["automne", Vector3(330, 9, -650), Vector3(560, 10, -620)],
@@ -71,6 +72,8 @@ func verifie_tout() -> void:
 	await _antenne(m)
 	_garde(m)
 	await _au_champ(m)
+	await _bords(m)
+	await _ferme(m)
 
 
 func _routes() -> void:
@@ -338,3 +341,68 @@ func _compte(g: GeometryInstance3D, plans: Array[Plane]) -> Array:
 		var c := g.global_transform * f[i + 2]
 		dans += int(plans.all(func(p: Plane) -> bool: return not (p.is_point_over(a) and p.is_point_over(b) and p.is_point_over(c))))
 	return [float(tri), float(tri) * dans / maxi(vu, 1)]
+
+
+## Tout le carton se parcourt : le sol qu'on calcule est celui qu'on touche, et seule la paroi arrête.
+func _bords(m: Monde) -> void:
+	var espace := m.get_world_3d().direct_space_state
+	var faux := 0
+	var n := 0
+	for i in 40:
+		for j in 60:
+			var x := -153.0 + i * 5.57
+			var z := 108.0 - j * 14.7
+			if x > 64.0 or Montagne.dedans(Vector3(x, 0, z)) or not Pourtour.la(x, z):
+				continue
+			var r := espace.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 120, z), Vector3(x, -10, z), 1))
+			if r.is_empty() or r.position.y > m.hauteur(x, z) + 0.05:  # Un panneau, un rocher.
+				continue
+			n += 1
+			faux += int(absf(r.position.y - m.hauteur(x, z)) > 0.05)
+	ok(n > 300 and faux == 0, "autour du hameau, le sol calculé est celui qu'on touche (%d faux sur %d)" % [faux, n])
+	var b := m.boite
+	var h := m.heros
+	m.ennemis.map(func(e: Variant) -> void: e.set_physics_process(false) if is_instance_valid(e) else null)
+	for v: Array in [[Vector2(-120, 20), Vector2(-1, 0)], [Vector2(-8, 90), Vector2(0, 1)], [Vector2(-100, -170), Vector2(-1, 0)], [Vector2(20, -740), Vector2(0, -1)], [Vector2(700, 85), Vector2(0, 1)], [Vector2(920, -300), Vector2(1, 0)]]:
+		for planche: bool in [false, true]:
+			h.position = m.sol_pose(v[0]) + Vector3.UP * 0.6
+			h.velocity = Vector3.ZERO
+			if planche != h.planche.active:
+				if planche:
+					h.planche.monte()
+				else:
+					h.planche.descend()
+			var mur := func() -> float: return minf(minf(h.position.x - b.position.x, b.end.x - h.position.x), minf(h.position.z - b.position.y, b.end.y - h.position.z))
+			var pres := INF
+			for k in 420:
+				h.velocity.x = v[1].x * 14.0
+				h.velocity.z = v[1].y * 14.0
+				await get_tree().physics_frame
+				pres = minf(pres, mur.call())
+				if pres < 1.2:
+					break
+			ok(pres < 1.2, "de %s, il touche le carton%s (à %.1f m)" % [v[0], " en planche" if planche else "", pres])
+			ok(mur.call() > 0.0, "sans passer au travers")
+	if h.planche.active:
+		h.planche.descend()
+	h.position = m.sol_pose(Ferme.DEPART) + Vector3.UP
+	await essai.images(20)
+
+
+func _ferme(m: Monde) -> void:
+	for p: Array in Ferme.BATIMENTS:
+		ok(m.batiments.any(func(x: Batiment) -> bool: return Vector2(x.position.x, x.position.z).distance_to(Vector2(p[1], p[2])) < 11.0), "%s est à la ferme" % p[0])
+	var h := m.heros
+	var avant := m.ferme._plants.size()
+	h.position = m.sol_pose(Vector2(8, 50)) + Vector3.UP * 0.2
+	for k in 150:
+		h.velocity.x = 9.0
+		h.velocity.z = 0.0
+		await get_tree().physics_frame
+	ok(avant - m.ferme._plants.size() > 10, "le maïs se couche sur son passage (%d plants)" % (avant - m.ferme._plants.size()))
+	avant = m.ferme._plants.size()
+	m.frappe_zone(m.sol_pose(Vector2(40, 60)) + Vector3.UP, 4.0, 5.0, Vector3.UP)
+	ok(avant - m.ferme._plants.size() > 15, "et il saute en pop-corn sous un coup")
+	m.arrache_sol(m.sol_pose(Vector2(-90, 70)), 9.0, 4.0, Vector3.ZERO)
+	await essai.images(20)
+	ok(m.pourtour.trou(-90, 70) > 2.0 and m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-90, 60, 70), Vector3(-90, -10, 70), 1)).position.y < m.hauteur_neuve(-90, 70) - 2.0, "le sol s'y creuse aussi")

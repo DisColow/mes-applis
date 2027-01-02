@@ -58,18 +58,110 @@ def a_l_eau(x, z):
     return d
 
 
-# --- Le relief : la vallée monte vers la source, et ses flancs se relèvent --------------
-relief, peinture = [], []
+# --- Le relief : une vallée creusée dans la montagne, jusqu'aux parois du carton ---------
+def bruit(graine):
+    """Un bruit doux, entre -1 et 1."""
+    g = random.Random(graine)
+    v = [[g.uniform(-1, 1) for _ in range(64)] for _ in range(64)]
+
+    def lis(x, z):
+        i, j = math.floor(x), math.floor(z)
+        u, w = doux(0, 1, x - i), doux(0, 1, z - j)
+        a, b = v[j % 64], v[(j + 1) % 64]
+        return (a[i % 64] * (1 - u) + a[(i + 1) % 64] * u) * (1 - w) + (b[i % 64] * (1 - u) + b[(i + 1) % 64] * u) * w
+    return lambda x, z, pas: lis(x / pas, z / pas) * 0.62 + lis(x / pas * 2.1 + 7, z / pas * 2.1) * 0.28 + lis(x / pas * 4.3, z / pas * 4.3 + 3) * 0.1
+
+
+B1, B2 = bruit(4), bruit(9)
+PLATS = [(0, 9, 11), (30, -19, 19), (36, -122, 17), (-38, -218, 9)]  # Le portail, les cabanes, la pompe, la tente : (x, z, rayon).
+
+
+def libre(x, z):
+    """À combien de mètres de ce qui doit rester plat."""
+    d = min(a_l_eau(x, z) - 3.0, au_trait(SENTIER, x, z) - 4.0)
+    for a, b, r in PLATS:
+        d = min(d, math.hypot(x - a, z - b) - r)
+    return d
+
+
+def pluie(h, gouttes):
+    """Des gouttes qui arrachent et déposent : la même recette que scripts/erosion.gd."""
+    g = random.Random(3)
+    for _ in range(gouttes):
+        x, z = g.uniform(1, NX - 2.01), g.uniform(1, NZ - 2.01)
+        dx = dz = porte = 0.0
+        vite = eau = 1.0
+        for _ in range(40):
+            i, j = int(x), int(z)
+            u, w, k = x - i, z - j, j * NX + i
+            a, b, c, d = h[k], h[k + 1], h[k + NX], h[k + NX + 1]
+            dx = dx * 0.08 - ((b - a) * (1 - w) + (d - c) * w) / PAS * 0.92
+            dz = dz * 0.08 - ((c - a) * (1 - u) + (d - b) * u) / PAS * 0.92
+            n = math.hypot(dx, dz)
+            if n < 1e-4:
+                break
+            dx, dz = dx / n, dz / n
+            avant = (a * (1 - u) + b * u) * (1 - w) + (c * (1 - u) + d * u) * w
+            x, z = x + dx, z + dz
+            if not (1 <= x < NX - 2 and 1 <= z < NZ - 2):
+                break
+            i2, j2 = int(x), int(z)
+            u2, w2, k2 = x - i2, z - j2, j2 * NX + i2
+            bas = (h[k2] * (1 - u2) + h[k2 + 1] * u2) * (1 - w2) + (h[k2 + NX] * (1 - u2) + h[k2 + NX + 1] * u2) * w2 - avant
+            peut = max(-bas / PAS, 0.02) * vite * eau * 4
+            if porte > peut or bas > 0:
+                met = min(bas, porte) if bas > 0 else (porte - peut) * 0.28
+            else:
+                met = -min((peut - porte) * 0.3, -bas)
+            porte -= met
+            for q, p in ((k, (1 - u) * (1 - w)), (k + 1, u * (1 - w)), (k + NX, (1 - u) * w), (k + NX + 1, u * w)):
+                h[q] += met * p
+            vite = math.sqrt(max(0.04, vite * vite - bas * 0.35))
+            eau *= 0.98
+    return h
+
+
+def colline(x, z):
+    """À peu près ce que le jeu ajoute autour d'une cascade (Eau._adosse) : pour n'y planter que là où ça tient."""
+    y = 0.0
+    for cx, cz, rot, l, h in CASCADES:
+        dx, dz = x - cx, z - cz
+        qx, qz = dx * math.cos(rot) - dz * math.sin(rot), dx * math.sin(rot) + dz * math.cos(rot)
+        e = math.hypot(max(abs(qx) - l / 2 - 5.2, 0), max(-15 - qz, max(qz, 0) * 1.5))
+        t = max(0.0, 1 - e / (h * 1.15 + 9))
+        y = max(y, (h + 2) * (1 - (1 - t) ** 1.5) * doux(0.8, 4.5, a_l_eau(x, z)))
+    return y
+
+
+relief, peinture, sol = [], [], []
 for j in range(NZ):
     for i in range(NX):
         x, z = X0 + i * PAS, Z0 - j * PAS
-        bord = doux(64, 52, abs(x)) * doux(20, 6, z) * doux(-316, -288, z)
-        h = 8.0 * doux(-90, -235, z) + 4.5 * doux(24, 46, abs(x)) * doux(0, -30, z)
-        h += 1.1 * math.sin(x * 0.13 + z * 0.05) * math.sin(z * 0.09) * doux(4, 18, a_l_eau(x, z))
-        if abs(h * bord) > 0.05:
-            relief += [j * NX + i, round(h * bord, 2)]
-        if au_trait(SENTIER, x, z) < 2.3 and a_l_eau(x, z) > 1.0:
-            peinture += [j * NX + i, 4]
+        fond = 9.0 * doux(-90, -245, z) + 1.0 * math.sin(x * 0.13 + z * 0.05) * math.sin(z * 0.09) * doux(4, 18, a_l_eau(x, z))
+        d = libre(x, z)
+        mur = max(abs(x) - 64, z - 21, -315 - z)  # Négatif dedans.
+        creux = 0.5 + 0.5 * B2(x, z, 46)  # Par endroits, la montagne s'ouvre et l'herbe va jusqu'au carton.
+        haut = 13 + 20 * doux(0.25, 0.75, creux) + 9 * (1 - abs(B1(x, z, 24))) * doux(0.3, 0.6, creux)
+        h = haut * doux(0, 25, d + 5 * B1(x, z, 15)) ** 1.25 * doux(-40, -6, mur + 6 * B1(x, z, 30))
+        h *= 0.16 + 0.84 * doux(0.30, 0.52, creux)
+        sol.append(max(0.0, fond + h))
+sol = pluie(sol, 26000)
+for _ in range(2):  # Un coup de chiffon.
+    sol = [sol[k] if k % NX in (0, NX - 1) or k < NX or k >= NX * (NZ - 1) else 0.6 * sol[k] + 0.1 * (sol[k - 1] + sol[k + 1] + sol[k - NX] + sol[k + NX]) for k in range(NX * NZ)]
+
+
+def pente(x, z):
+    k = min(NZ - 2, max(1, round((Z0 - z) / PAS))) * NX + min(NX - 2, max(1, round((x - X0) / PAS)))
+    f = [sol[q] + colline(X0 + q % NX * PAS, Z0 - q // NX * PAS) for q in (k - 1, k + 1, k - NX, k + NX)]
+    return math.hypot(f[1] - f[0], f[3] - f[2]) / (2 * PAS)
+
+
+for k, y in enumerate(sol):
+    x, z = X0 + k % NX * PAS, Z0 - k // NX * PAS
+    if y > 0.05:
+        relief += [k, round(min(y, 40), 2)]
+    if au_trait(SENTIER, x, z) < 2.3 and a_l_eau(x, z) > 1.0:
+        peinture += [k, 4]
 
 # --- Ce qu'on y trouve ------------------------------------------------------------------
 pose("portail", "portail", 0, 10, math.pi, vers="monde")
@@ -95,7 +187,7 @@ for _ in range(6000):
     x, z = rng.uniform(-56, 56), rng.uniform(-292, 10)
     if n == SAPIN_MAX:
         break
-    if a_l_eau(x, z) < 3.5 or au_trait(SENTIER, x, z) < 4.2 or (abs(x) < 14 and z > -4) or (18 < x < 52 and -142 < z < -103):
+    if pente(x, z) > 0.62 or a_l_eau(x, z) < 3.5 or au_trait(SENTIER, x, z) < 4.2 or (abs(x) < 14 and z > -4) or (18 < x < 52 and -142 < z < -103):
         continue
     if rng.random() > 0.25 + 0.75 * doux(18, 44, abs(x)) or any(math.hypot(x - a, z - b) < r for a, b, r in pris):
         continue

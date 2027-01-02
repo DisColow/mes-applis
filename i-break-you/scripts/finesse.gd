@@ -4,13 +4,15 @@ extends Node
 ##   un bâtiment lointain perd les joints de ses briques et ses rangées de tuiles (voir Batiment.finesse) ;
 ##   tout ce qui est loin perd son trait d'encre, déjà effacé par ombrages/trait.gdshaderinc, et qui coûte la moitié ;
 ##   les petites choses ne sont plus dessinées du tout ;
-##   les petits décors d'une maison intacte ne font qu'un seul dessin. Au premier coup, chacun redevient lui-même.
+##   les petits décors d'une maison intacte ne font qu'un seul dessin. Au premier coup, chacun redevient lui-même ;
+##   une maison intacte fait de l'ombre avec une seule coque très simple, et les petites choses n'en font plus au loin.
 ## Personne n'a à prévenir ce nœud : il regarde l'état des bâtiments avant chaque image.
 
 const SIMPLE := 90.0  ## Au-delà, les joints des briques font à peine un demi-pixel.
 const SANS_TRAIT := 110.0  ## À accorder avec ombrages/trait.gdshaderinc.
 const JEU := 6.0  ## Pour ne pas changer d'avis à chaque pas.
 const GRAPPE := 120.0  ## En dessous, on prépare d'avance les décors d'un seul tenant.
+const OMBRES := 80.0  ## Le soleil n'en dessine pas plus loin (voir Monde).
 const TOURNEE := 12  ## Chaque chose est revue toutes les douze images.
 
 var monde: Node
@@ -19,6 +21,7 @@ var _choses: Array[Dictionary] = []  ## {n, centre, r, loin}
 var _batis := {}  ## Batiment -> {grappe, decors, nombre, niveau}
 var _tour := 0
 var _pret := 0
+static var _noir: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -59,7 +62,7 @@ func _inscrit(g: GeometryInstance3D) -> void:
 	var r := b.size.length() * 0.5 * g.global_basis.get_scale().x
 	if g is MeshInstance3D and g.visibility_range_end == 0.0 and r < 4.0 and r > 0.0:
 		g.visibility_range_end = 45.0 + 110.0 * r
-	_choses.append({"n": g, "avant": g.material_override, "centre": b.get_center(), "r": r, "loin": false})
+	_choses.append({"n": g, "avant": g.material_override, "centre": b.get_center(), "r": r, "loin": false, "ombre": r > 0.0 and r < 2.5 and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON})
 
 
 func _process(_dt: float) -> void:
@@ -80,6 +83,8 @@ func _process(_dt: float) -> void:
 		if loin != c.loin:
 			c.loin = loin
 			g.material_override = Formes.materiau_sans_trait() if loin else c.avant
+		if c.ombre:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < 8.0 + 20.0 * float(c.r) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pret -= 1
 	for b: Variant in monde.batiments:
 		if is_instance_valid(b) and b.visible:
@@ -88,7 +93,7 @@ func _process(_dt: float) -> void:
 
 func _batiment(b: Batiment, oeil: Vector3) -> void:
 	if not _batis.has(b):
-		_batis[b] = {"niveau": 0, "grappe": null, "nombre": -1, "decors": []}
+		_batis[b] = {"niveau": 0, "grappe": null, "nombre": -1, "decors": [], "coque": null, "essai": false}
 	var e: Dictionary = _batis[b]
 	var boite := b.boite_englobante()
 	var d := oeil.distance_to(oeil.clamp(boite.position, boite.end))
@@ -100,6 +105,12 @@ func _batiment(b: Batiment, oeil: Vector3) -> void:
 	if n != e.niveau:
 		e.niveau = n
 		b.finesse(n)
+	if e.coque != null:
+		if not b.intact:
+			_rend_ombre(b, e)
+	elif d < OMBRES and b.intact and not e.essai and _pret <= 0 and (e.grappe or b.surprise or b.decors.size() < 2 or e.nombre >= 0):  # Après la grappe.
+		_pret = 2
+		_coque(b, e)
 	if e.grappe != null:
 		if not b.intact or b.decors.size() != e.nombre:
 			_defait(e)
@@ -170,3 +181,69 @@ func _defait(e: Dictionary) -> void:
 		if is_instance_valid(d):
 			d.layers = 1
 	e.decors.clear()
+
+
+## Une seule forme creuse pour toute son ombre : les faces de dehors de ses blocs, et ses plus gros décors.
+func _coque(b: Batiment, e: Dictionary) -> void:
+	e.essai = true
+	if b.surprise or b.pieds > 0 or not is_equal_approx(b.cote, Batiment.T):
+		return
+	var pts := PackedVector3Array()
+	var droit := {}
+	for c: Vector3i in b.blocs:
+		var i: int = b.blocs[c]
+		if b.genres[i] == Batiment.Genre.CUBE and not b.poses.has(i):
+			droit[c] = true
+	var m := Batiment.T * 0.5
+	for c: Vector3i in b.blocs:
+		var i: int = b.blocs[c]
+		if not droit.has(c):
+			var t := b.pose(i)
+			for v: Vector3 in Batiment.formes_loin()[b.genres[i]].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				pts.append(t * v)
+			continue
+		var o := b.centre_local(i)
+		for n in Batiment.VOISINS:
+			if droit.has(c + n):
+				continue
+			var f := Vector3(n)
+			var u := Vector3(f.y, f.z, f.x) * m
+			var v := f.cross(u)
+			var p := o + f * m
+			pts.append_array([p - u - v, p + u + v, p + u - v, p - u - v, p - u + v, p + u + v])
+	if e.grappe:  # Les petits restent avec la maison : leur ombre ne se voyait pas.
+		for d: Decor in e.decors:
+			if d.mesh.get_aabb().get_longest_axis_size() > 1.3:
+				pts.append_array(d.transform * (d.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+	if pts.is_empty():
+		return
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = pts
+	var forme := ArrayMesh.new()
+	forme.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	if _noir == null:
+		_noir = StandardMaterial3D.new()
+		_noir.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_noir.cull_mode = BaseMaterial3D.CULL_DISABLED
+	forme.surface_set_material(0, _noir)
+	var g := MeshInstance3D.new()
+	g.mesh = forme
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	b.add_child(g)
+	e.coque = g
+	for n in b.get_children():
+		if n is MultiMeshInstance3D and n.multimesh in b._multi and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.set_meta("ombre", true)
+	if e.grappe:
+		e.grappe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _rend_ombre(b: Batiment, e: Dictionary) -> void:
+	e.coque.queue_free()
+	e.coque.visible = false
+	e.coque = null
+	for n in b.get_children():
+		if n.has_meta("ombre"):
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

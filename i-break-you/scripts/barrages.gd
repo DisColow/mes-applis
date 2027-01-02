@@ -425,7 +425,7 @@ func _ready() -> void:
 		n.transform = Transform3D(Basis(Vector3.UP, LIEUX[k].cap), Vector3(b.x, monde.hauteur(b.x, b.y), b.y))
 		_pose_mur(l, k)
 		_pose_panneau(l, k)
-		l.cloture = _cloture(LIEUX[B.PONT].bord.x, 13.0, -311.0, true) if k == B.PONT else Node3D.new()
+		l.cloture = _cloture(LIEUX[B.PONT].bord.x, 109.0, -768.0, true) if k == B.PONT else Node3D.new()
 		if k != B.PONT:
 			add_child(l.cloture)
 	if B.PONT in sur:
@@ -576,6 +576,12 @@ func _cloture(x: float, z0: float, z1: float, trou := false) -> Node3D:
 	var avant := Vector3.INF
 	var z := z0
 	var rang := 0
+	var fini := func(a: Formes, b: Formes) -> void:
+		var m := a.noeud(false)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for q: MeshInstance3D in [m, b.noeud()]:
+			q.visibility_range_end = 190.0
+			n.add_child(q)
 	while z >= z1:
 		var p := Vector3(x, monde.hauteur(x, z), z)
 		if trou and absf(z - Plaine.PASSAGE) < 5.6:
@@ -592,10 +598,12 @@ func _cloture(x: float, z0: float, z1: float, trou := false) -> Node3D:
 				e.visibility_range_end = 60.0
 		z -= 3.0
 		rang += 1
-	var m := f.noeud(false)
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.add_child(m)
-	n.add_child(g.noeud())
+		if rang % 24 == 0:  # Par morceaux : elle traverse tout le carton.
+			fini.call(f, g)
+			f = Formes.new()
+			g = Formes.new()
+	if rang % 24 != 0:
+		fini.call(f, g)
 	return n
 
 
