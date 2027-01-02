@@ -71,7 +71,7 @@ tes projets et réglages sont gardés.
 
 | ![Recadrer](docs/recadrer.png) | ![Photo recadrée](docs/recadre.png) |
 |---|---|
-| **⛶ Recadrer** une vidéo, une photo ou une superposition : on tire les coins au doigt, formes 16:9, 9:16, 1:1… | **La photo recadrée** en 9:16, le montage à sa taille |
+| **⛶ Recadrer** une vidéo, une photo ou une superposition : au pixel près : loupe sous le doigt, cases en pixels, réglage fin | **La photo recadrée** en 9:16, le montage à sa taille |
 
 | ![Mode fun](docs/fun.png) | ![Effet caméscope](docs/camescope.png) | ![Sur l'émulateur](docs/emulateur.png) |
 |---|---|---|
@@ -90,7 +90,9 @@ tes projets et réglages sont gardés.
   Compter environ le temps de la vidéo sur un téléphone récent avec le modèle rapide.
 - **⛶ Recadrer** (panneau Réglages d'une vidéo, d'une photo ou d'une superposition) : on garde
   seulement une partie de l'image en tirant les coins ou les bords du cadre au doigt, ou avec une
-  forme toute faite (Original, Montage, 16:9, 9:16, 1:1, 4:5, 4:3). Même rendu dans l'aperçu et à l'export.
+  forme toute faite (Original, Montage, 16:9, 9:16, 1:1, 4:5, 4:3). **Au pixel près** : une loupe
+  montre les pixels sous le doigt, cases Gauche / Haut / Largeur / Hauteur avec − / + (1 px, appui long
+  pour défiler) et « 🐢 Réglage fin » (le cadre bouge 5 fois moins vite que le doigt). Même rendu dans l'aperçu et à l'export.
 - **📼 Effet caméscope** (bouton dans la barre au-dessus de la frise, la faire glisser) : tout le
   montage prend l'allure d'une vieille cassette vidéo, avec « ● REC », batterie, date et heure
   au choix, usure réglable et son étouffé. Les textes et sous-titres restent nets.

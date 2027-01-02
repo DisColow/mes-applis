@@ -477,7 +477,8 @@ input[type=date], input[type=time] { color-scheme: dark; }
 .crop-box .g3, .crop-box .g4 { left: 0; right: 0; height: 1px; } .crop-box .g3 { top: 33.33%; } .crop-box .g4 { top: 66.66%; }
 .crop-box b { position: absolute; width: 16px; height: 16px; background: var(--accent); border-radius: 50%;
   box-shadow: 0 1px 4px rgba(0,0,0,.5); transform: translate(-50%, -50%); transition: transform .15s; }
-.crop-box b:hover, .crop-box b.on { transform: translate(-50%, -50%) scale(1.3); }
+.crop-box b:hover, .crop-box b.act { transform: translate(-50%, -50%) scale(1.3); }
+.crop-box b.act { background: #fff; box-shadow: 0 0 0 3px var(--accent), 0 1px 4px rgba(0,0,0,.5); }
 .crop-box b[data-h="nw"] { left: 0; top: 0; cursor: nwse-resize; } .crop-box b[data-h="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
 .crop-box b[data-h="se"] { left: 100%; top: 100%; cursor: nwse-resize; } .crop-box b[data-h="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
 .crop-box b[data-h="n"], .crop-box b[data-h="s"] { left: 50%; width: 22px; height: 8px; border-radius: 4px; cursor: ns-resize; }
@@ -488,3 +489,16 @@ body.mobile .crop-box b[data-h="nw"], body.mobile .crop-box b[data-h="ne"], body
 .crop-ratios { flex-wrap: wrap; }
 .crop-info { margin: 8px 0 0; font-variant-numeric: tabular-nums; }
 .crop-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: 11px; background: rgba(245,184,61,.15); color: var(--accent); }
+.crop-loupe { position: absolute; z-index: 3; width: 168px; height: 168px; border-radius: 50%; pointer-events: none;
+  border: 3px solid var(--accent); box-shadow: 0 8px 28px rgba(0,0,0,.6); opacity: 0; transform: scale(.6); transition: opacity .15s, transform .18s cubic-bezier(.2,.9,.3,1.2); }
+.crop-loupe.show { opacity: 1; transform: scale(1); }
+body.mobile .crop-loupe { width: 128px; height: 128px; }
+.crop-pxs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin-top: 12px; }
+.crop-pxs .px { display: grid; grid-template-columns: 64px 34px 1fr 34px; align-items: center; gap: 4px; }
+.crop-pxs .px span { color: var(--muted); font-size: 12px; }
+.crop-pxs .px button { padding: 6px 0; font-size: 16px; line-height: 1; touch-action: manipulation; }
+.crop-pxs .px input { width: 100%; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.crop-pxs .px input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.crop-opts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 12px; }
+body.mobile .keys-hint { display: none; }
+body.mobile .crop-pxs { grid-template-columns: 1fr; }

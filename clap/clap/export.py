@@ -71,7 +71,7 @@ def output_size(project: dict, resolution) -> tuple[int, int]:
 
 
 def crop_box(c: dict, m: dict) -> tuple[int, int, int, int] | None:
-    """Recadrage d'un élément en pixels de la source (x, y, largeur, hauteur), pairs ; None sans recadrage.
+    """Recadrage d'un élément en pixels exacts de la source (x, y, largeur, hauteur) ; None sans recadrage.
 
     c["crop"] = {"x", "y", "w", "h"} en fractions de l'image d'origine (0 à 1)."""
     cr = c.get("crop")
@@ -85,7 +85,7 @@ def crop_box(c: dict, m: dict) -> tuple[int, int, int, int] | None:
         return None
     if w >= 0.999 and h >= 0.999:
         return None
-    pw, ph = max(2, int(W * w) // 2 * 2), max(2, int(H * h) // 2 * 2)
+    pw, ph = max(2, int(round(W * w))), max(2, int(round(H * h)))
     px, py = int(round(W * x)), int(round(H * y))
     return min(px, int(W) - pw), min(py, int(H) - ph), pw, ph
 
@@ -99,7 +99,7 @@ def crop_dims(c: dict, m: dict) -> tuple[float, float]:
 def crop_filter(c: dict, m: dict) -> str:
     """Filtre FFmpeg du recadrage (avec une virgule), vide sans recadrage."""
     b = crop_box(c, m)
-    return f"crop={b[2]}:{b[3]}:{b[0]}:{b[1]}," if b else ""
+    return f"crop={b[2]}:{b[3]}:{b[0]}:{b[1]}:exact=1," if b else ""  # exact : au pixel près, même impair
 
 
 def canvas_size(project: dict) -> tuple[float, float]:

@@ -201,10 +201,11 @@
 <div class="modal" id="cropDlg" hidden>
   <div class="card wide crop-card">
     <h2>⛶ Recadrer</h2>
-    <p class="muted intro" id="cropIntro">Tire les coins ou les bords du cadre, ou déplace-le. Seule la partie claire sera gardée.</p>
+    <p class="muted intro" id="cropIntro">Tire les coins ou les bords du cadre, ou déplace-le : une loupe montre les pixels. Pour régler au pixel près, utilise les cases ci-dessous.</p>
     <div class="crop-wrap" id="cropWrap">
       <div class="crop-frame" id="cropFrame">
         <img id="cropImg" alt=""><video id="cropVid" muted playsinline preload="auto"></video>
+        <canvas class="crop-loupe" id="cropLoupe" width="168" height="168"></canvas>
         <div class="crop-box" id="cropBox">
           <i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i>
           <b data-h="nw"></b><b data-h="n"></b><b data-h="ne"></b><b data-h="e"></b>
@@ -213,6 +214,16 @@
       </div>
     </div>
     <div class="chips crop-ratios" id="cropRatios"></div>
+    <div class="crop-pxs" id="cropPxs">
+      <div class="px" data-k="x"><span>Gauche</span><button data-d="-1" title="1 px à gauche">−</button><input id="cropPx" type="number" min="0" step="1" inputmode="numeric"><button data-d="1" title="1 px à droite">+</button></div>
+      <div class="px" data-k="y"><span>Haut</span><button data-d="-1" title="1 px plus haut">−</button><input id="cropPy" type="number" min="0" step="1" inputmode="numeric"><button data-d="1" title="1 px plus bas">+</button></div>
+      <div class="px" data-k="w"><span>Largeur</span><button data-d="-1" title="1 px de moins">−</button><input id="cropPw" type="number" min="16" step="1" inputmode="numeric"><button data-d="1" title="1 px de plus">+</button></div>
+      <div class="px" data-k="h"><span>Hauteur</span><button data-d="-1" title="1 px de moins">−</button><input id="cropPh" type="number" min="16" step="1" inputmode="numeric"><button data-d="1" title="1 px de plus">+</button></div>
+    </div>
+    <div class="crop-opts">
+      <label class="check"><input type="checkbox" id="cropFine"> 🐢 Réglage fin (le cadre bouge 5 fois moins vite que le doigt)</label>
+      <span class="muted keys-hint">Flèches : 1 px sur le bord choisi · Maj : 10 px</span>
+    </div>
     <p class="muted crop-info" id="cropInfo"></p>
     <div class="actions">
       <button id="cropReset" title="Revenir à l'image entière">↺ Image entière</button>

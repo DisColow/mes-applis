@@ -368,7 +368,7 @@ function cropOf(c) {
 function dims(c, m) {
   const r = cropOf(c);
   if (!r) return [m.width, m.height];
-  return [Math.max(2, Math.floor(m.width * r.w / 2) * 2), Math.max(2, Math.floor(m.height * r.h / 2) * 2)];
+  return [Math.max(2, Math.round(m.width * r.w)), Math.max(2, Math.round(m.height * r.h))];
 }
 /* Position de l'image de la vidéo dans le cadre de l'aperçu (selon Entière / Remplir / Étirer).
    Avec un recadrage, c'est la partie gardée qui est placée dans le cadre (x, y : coin de l'image entière). */
@@ -2103,13 +2103,16 @@ function cropField(box, item, m) {
   box.appendChild(f);
 }
 
-/* ---------- Fenêtre « Recadrer » ---------- */
+/* ---------- Fenêtre « Recadrer » ----------
+   Le cadre se règle en pixels entiers de la source, exactement comme à l'export. */
 const CROP_RATIOS = [["Libre", 0], ["Original", -1], ["Montage", -2], ["16:9", 16 / 9], ["9:16", 9 / 16], ["1:1", 1], ["4:5", 4 / 5], ["4:3", 4 / 3]];
+const CROP_MIN = 16;
 let cropState = null;
 function openCrop(item, m) {
   pause();
-  const cr = cropOf(item) || { x: 0, y: 0, w: 1, h: 1 };
-  cropState = { item, m, r: { ...cr }, ratio: 0 };
+  const W = m.width, H = m.height, cr = cropOf(item) || { x: 0, y: 0, w: 1, h: 1 };
+  const r = { x: Math.round(cr.x * W), y: Math.round(cr.y * H), w: Math.round(cr.w * W), h: Math.round(cr.h * H) };
+  cropState = { item, m, r: fixCrop(r, "move", W, H), ratio: 0, fine: false, active: null };
   const img = $("#cropImg"), vid = $("#cropVid");
   // Image affichée : la photo, ou la vidéo à l'instant de la tête de lecture (sinon son début).
   if (m.kind === "image") {
@@ -2131,6 +2134,7 @@ function openCrop(item, m) {
     b.dataset.ratio = v;
     box.appendChild(b);
   }
+  $("#cropFine").checked = false;
   $("#cropDlg").hidden = false;
   requestAnimationFrame(() => { layoutCrop(); drawCrop(); });
 }
@@ -2140,36 +2144,108 @@ function cropRatioValue(v) {
   if (v === -2) { const [w, h] = stageSize(); return w / h; }
   return v;
 }
+/* Cadre valide : pixels entiers, dans l'image, au moins CROP_MIN px de côté. */
+function fixCrop(r, moving, W, H) {
+  let { x, y, w, h } = r;
+  w = clamp(Math.round(w), CROP_MIN, W); h = clamp(Math.round(h), CROP_MIN, H);
+  return { x: clamp(Math.round(x), 0, W - w), y: clamp(Math.round(y), 0, H - h), w, h };
+}
 function layoutCrop() {
   const { m } = cropState;
   const wrap = $("#cropWrap"), fr = $("#cropFrame");
-  const aw = wrap.clientWidth - 32, ah = Math.min(window.innerHeight * 0.5, 420);
+  const aw = wrap.clientWidth - 32, ah = Math.min(window.innerHeight * 0.45, 420);
   const k = Math.min(aw / m.width, ah / m.height);
   fr.style.width = Math.round(m.width * k) + "px";
   fr.style.height = Math.round(m.height * k) + "px";
 }
 function drawCrop(anim) {
-  const { r, m, ratio } = cropState;
+  const { r, m, ratio, active } = cropState;
+  const W = m.width, H = m.height;
   const b = $("#cropBox");
   b.classList.toggle("anim", !!anim);
-  Object.assign(b.style, { left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%" });
-  const w = Math.max(2, Math.floor(m.width * r.w / 2) * 2), h = Math.max(2, Math.floor(m.height * r.h / 2) * 2);
-  const full = r.w >= 0.999 && r.h >= 0.999;
-  $("#cropInfo").textContent = full ? `Image entière : ${m.width} × ${m.height} px` : `Partie gardée : ${w} × ${h} px (sur ${m.width} × ${m.height})`;
+  Object.assign(b.style, { left: r.x / W * 100 + "%", top: r.y / H * 100 + "%", width: r.w / W * 100 + "%", height: r.h / H * 100 + "%" });
+  b.querySelectorAll("b").forEach((x) => x.classList.toggle("act", x.dataset.h === active));
+  const full = r.w >= W - 1 && r.h >= H - 1;
+  $("#cropInfo").textContent = full ? `Image entière : ${W} × ${H} px` : `Partie gardée : ${r.w} × ${r.h} px (sur ${W} × ${H})`;
+  for (const k of ["x", "y", "w", "h"]) {
+    const inp = $("#cropP" + k);
+    if (document.activeElement !== inp) inp.value = r[k];
+  }
+  $("#cropPx").max = W - r.w; $("#cropPy").max = H - r.h; $("#cropPw").max = W; $("#cropPh").max = H;
   document.querySelectorAll("#cropRatios button").forEach((x) => x.classList.toggle("on", +x.dataset.ratio === ratio));
 }
 /* Plus grand cadre de la forme choisie, centré sur le cadre actuel. */
 function setCropRatio(v) {
   cropState.ratio = v;
   if (v) {
-    const { m, r } = cropState;
-    const a = cropRatioValue(v) * m.height / m.width;  // rapport en fractions de l'image
-    let w = 1, h = w / a;
-    if (h > 1) { h = 1; w = a; }
-    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-    cropState.r = { w, h, x: clamp(cx - w / 2, 0, 1 - w), y: clamp(cy - h / 2, 0, 1 - h) };
+    const { m, r } = cropState, W = m.width, H = m.height, a = cropRatioValue(v);
+    let w = W, h = w / a;
+    if (h > H) { h = H; w = h * a; }
+    cropState.r = fixCrop({ w, h, x: r.x + r.w / 2 - w / 2, y: r.y + r.h / 2 - h / 2 }, "move", W, H);
   }
   drawCrop(true);
+}
+/* Point du cadre que montre la loupe, selon la poignée (en pixels de la source). */
+function cropPoint(h) {
+  const { r } = cropState;
+  const x = h.includes("w") ? r.x : h.includes("e") ? r.x + r.w : r.x + r.w / 2;
+  const y = h.includes("n") ? r.y : h.includes("s") ? r.y + r.h : r.y + r.h / 2;
+  return [x, y];
+}
+/* Loupe : les vrais pixels autour du coin ou du bord que l'on règle, avec la limite du cadre. */
+function drawLoupe(h) {
+  const cv = $("#cropLoupe");
+  if (!h || h === "move" || !cropState) { cv.classList.remove("show"); return; }
+  const { m, r } = cropState, W = m.width, H = m.height;
+  const src = m.kind === "image" ? $("#cropImg") : $("#cropVid");
+  const nw = src.naturalWidth || src.videoWidth, nh = src.naturalHeight || src.videoHeight;
+  if (!nw) return;
+  const ctx = cv.getContext("2d"), S2 = cv.width, N = 28, z = S2 / N;  // 28 px de la source dans la loupe
+  const [px, py] = cropPoint(h), x0 = Math.round(px) - N / 2, y0 = Math.round(py) - N / 2;
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#07080b"; ctx.fillRect(0, 0, S2, S2);
+  const sx = Math.max(0, x0), sy = Math.max(0, y0), ex = Math.min(W, x0 + N), ey = Math.min(H, y0 + N);
+  if (ex > sx && ey > sy) {
+    ctx.drawImage(src, sx * nw / W, sy * nh / H, (ex - sx) * nw / W, (ey - sy) * nh / H, (sx - x0) * z, (sy - y0) * z, (ex - sx) * z, (ey - sy) * z);
+  }
+  // hors du cadre : assombri
+  ctx.fillStyle = "rgba(5,6,9,.6)";
+  const L = (r.x - x0) * z, T = (r.y - y0) * z, R = (r.x + r.w - x0) * z, B = (r.y + r.h - y0) * z;
+  ctx.beginPath(); ctx.rect(0, 0, S2, S2); ctx.rect(L, T, R - L, B - T); ctx.fill("evenodd");
+  ctx.strokeStyle = "#f5b83d"; ctx.lineWidth = 2; ctx.strokeRect(L, T, R - L, B - T);
+  // grille des pixels, discrète
+  ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = 1; i < N; i++) { ctx.moveTo(i * z + 0.5, 0); ctx.lineTo(i * z + 0.5, S2); ctx.moveTo(0, i * z + 0.5); ctx.lineTo(S2, i * z + 0.5); }
+  ctx.stroke();
+  // la loupe se place du côté opposé au point réglé, pour ne pas être sous le doigt
+  const right = px < W / 2, bottom = py < H / 2;
+  cv.style.left = right ? "" : "10px"; cv.style.right = right ? "10px" : "";
+  cv.style.top = bottom ? "" : "10px"; cv.style.bottom = bottom ? "10px" : "";
+  const txt = `${Math.round(px)} , ${Math.round(py)}`;  // position en pixels, en bas de la loupe
+  ctx.font = "600 13px system-ui, sans-serif"; ctx.textAlign = "center";
+  const tw = ctx.measureText(txt).width + 14;
+  ctx.fillStyle = "rgba(5,6,9,.8)"; ctx.fillRect(S2 / 2 - tw / 2, S2 - 34, tw, 20);
+  ctx.fillStyle = "#f5b83d"; ctx.fillText(txt, S2 / 2, S2 - 19);
+  cv.classList.add("show");
+}
+let loupeTimer = 0;
+function flashLoupe(h) { drawLoupe(h); clearTimeout(loupeTimer); loupeTimer = setTimeout(() => drawLoupe(null), 1400); }
+/* Décaler le bord actif (ou tout le cadre) de d pixels. */
+function nudgeCrop(dx, dy) {
+  const { m, r, active, ratio } = cropState, W = m.width, H = m.height, h = active || "move";
+  let { x, y, w, h: hh } = r;
+  if (h === "move") { x += dx; y += dy; } else {
+    let x1 = x + w, y1 = y + hh;
+    if (h.includes("w")) x += dx; if (h.includes("e")) x1 += dx;
+    if (h.includes("n")) y += dy; if (h.includes("s")) y1 += dy;
+    x = clamp(x, 0, x1 - CROP_MIN); y = clamp(y, 0, y1 - CROP_MIN);
+    x1 = clamp(x1, x + CROP_MIN, W); y1 = clamp(y1, y + CROP_MIN, H);
+    w = x1 - x; hh = y1 - y;
+    if (ratio) { const a = cropRatioValue(ratio); if (h === "n" || h === "s" || !dx) w = hh * a; else hh = w / a; }
+  }
+  cropState.r = fixCrop({ x, y, w, h: hh }, h, W, H);
+  drawCrop();
+  flashLoupe(h);
 }
 $("#cropFrame").addEventListener("pointerdown", (e) => {
   if (!cropState) return;
@@ -2179,58 +2255,98 @@ $("#cropFrame").addEventListener("pointerdown", (e) => {
   e.preventDefault();
   fr.setPointerCapture(e.pointerId);
   fr.classList.add("drag");
-  if (e.target.tagName === "B") e.target.classList.add("on");
-  const r0 = { ...cropState.r }, x0 = e.clientX, y0 = e.clientY, { m } = cropState;
-  const ratio = cropState.ratio ? cropRatioValue(cropState.ratio) * m.height / m.width : 0;
-  const MIN = 0.05;
+  cropState.active = h === "move" ? null : h;
+  const r0 = { ...cropState.r }, x0 = e.clientX, y0 = e.clientY, { m } = cropState, W = m.width, H = m.height;
+  const ratio = cropState.ratio ? cropRatioValue(cropState.ratio) : 0;
+  const k = (W / rect.width) * (cropState.fine ? 0.2 : 1);  // pixels de la source par pixel d'écran
+  drawCrop(); drawLoupe(h);
   const mv = (ev) => {
-    const dx = (ev.clientX - x0) / rect.width, dy = (ev.clientY - y0) / rect.height;
+    const dx = (ev.clientX - x0) * k, dy = (ev.clientY - y0) * k;
     let { x, y, w, h: hh } = r0;
     if (h === "move") {
-      x = clamp(x + dx, 0, 1 - w); y = clamp(y + dy, 0, 1 - hh);
+      x += dx; y += dy;
     } else {
       let x1 = x + w, y1 = y + hh;
-      if (h.includes("w")) x = clamp(x + dx, 0, x1 - MIN);
-      if (h.includes("e")) x1 = clamp(x1 + dx, x + MIN, 1);
-      if (h.includes("n")) y = clamp(y + dy, 0, y1 - MIN);
-      if (h.includes("s")) y1 = clamp(y1 + dy, y + MIN, 1);
+      if (h.includes("w")) x = clamp(x + dx, 0, x1 - CROP_MIN);
+      if (h.includes("e")) x1 = clamp(x1 + dx, x + CROP_MIN, W);
+      if (h.includes("n")) y = clamp(y + dy, 0, y1 - CROP_MIN);
+      if (h.includes("s")) y1 = clamp(y1 + dy, y + CROP_MIN, H);
       w = x1 - x; hh = y1 - y;
       if (ratio) {  // forme imposée : la hauteur suit la largeur (ou l'inverse pour n / s)
-        if (h === "n" || h === "s") { w = hh * ratio; } else { hh = w / ratio; }
-        if (w > 1) { w = 1; hh = w / ratio; }
-        if (hh > 1) { hh = 1; w = hh * ratio; }
-        if (h.includes("w")) x = x1 - w; else if (h === "n" || h === "s") x = clamp(r0.x + r0.w / 2 - w / 2, 0, 1 - w);
+        if (h === "n" || h === "s") w = hh * ratio; else hh = w / ratio;
+        if (w > W) { w = W; hh = w / ratio; }
+        if (hh > H) { hh = H; w = hh * ratio; }
+        if (h.includes("w")) x = x1 - w; else if (h === "n" || h === "s") x = r0.x + r0.w / 2 - w / 2;
         if (h.includes("n")) y = y1 - hh;
-        x = clamp(x, 0, 1 - w); y = clamp(y, 0, 1 - hh);
       }
     }
-    cropState.r = { x, y, w, h: hh };
-    drawCrop();
+    cropState.r = fixCrop({ x, y, w, h: hh }, h, W, H);
+    drawCrop(); drawLoupe(h);
   };
   const up = () => {
     fr.removeEventListener("pointermove", mv); fr.removeEventListener("pointerup", up); fr.removeEventListener("pointercancel", up);
     fr.classList.remove("drag");
-    document.querySelectorAll("#cropBox b.on").forEach((x) => x.classList.remove("on"));
+    drawLoupe(null);
   };
   fr.addEventListener("pointermove", mv); fr.addEventListener("pointerup", up); fr.addEventListener("pointercancel", up);
 });
+/* Cases en pixels : valeur tapée, ou boutons − / + (appui long : ça défile). */
+function setCropField(k, v) {
+  const { m, r, ratio } = cropState, W = m.width, H = m.height, n = { ...r };
+  n[k] = Math.round(+v || 0);
+  let moving = k === "w" ? "e" : k === "h" ? "s" : "move";
+  if (ratio && (k === "w" || k === "h")) {
+    const a = cropRatioValue(ratio);
+    if (k === "w") n.h = n.w / a; else n.w = n.h * a;
+    moving = "se";
+  }
+  if (k === "w") n.w = Math.min(n.w, W - n.x);
+  if (k === "h") n.h = Math.min(n.h, H - n.y);
+  cropState.active = k === "x" ? "w" : k === "y" ? "n" : k === "w" ? "e" : "s";
+  cropState.r = fixCrop(n, moving, W, H);
+  drawCrop();
+  flashLoupe(cropState.active);
+}
+document.querySelectorAll("#cropPxs .px").forEach((row) => {
+  const k = row.dataset.k, inp = row.querySelector("input");
+  inp.onchange = () => setCropField(k, inp.value);
+  inp.onkeydown = (e) => { if (e.key === "Enter") { setCropField(k, inp.value); inp.blur(); } };
+  for (const b of row.querySelectorAll("button")) {
+    const step = +b.dataset.d;
+    let t = 0, iv = 0;
+    const once = () => setCropField(k, cropState.r[k] + step);
+    const stop = () => { clearTimeout(t); clearInterval(iv); };
+    b.onpointerdown = (e) => { e.preventDefault(); once(); t = setTimeout(() => { iv = setInterval(once, 60); }, 400); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+  }
+});
+$("#cropFine").onchange = (e) => { cropState.fine = e.target.checked; };
 function closeCrop() {
   $("#cropDlg").hidden = true;
+  drawLoupe(null);
   const v = $("#cropVid"); if (!v.paused) v.pause();
   cropState = null;
 }
 $("#cropCancel").onclick = closeCrop;
-$("#cropReset").onclick = () => { cropState.ratio = 0; cropState.r = { x: 0, y: 0, w: 1, h: 1 }; drawCrop(true); };
+$("#cropReset").onclick = () => { cropState.ratio = 0; cropState.active = null; cropState.r = { x: 0, y: 0, w: cropState.m.width, h: cropState.m.height }; drawCrop(true); };
 $("#cropOk").onclick = () => {
-  const { item, r } = cropState;
+  const { item, r, m } = cropState, W = m.width, H = m.height;
   checkpoint();
-  if (r.w >= 0.999 && r.h >= 0.999) delete item.crop;
-  else item.crop = { x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4) };
+  if (r.w >= W - 1 && r.h >= H - 1) delete item.crop;
+  else item.crop = { x: +(r.x / W).toFixed(6), y: +(r.y / H).toFixed(6), w: +(r.w / W).toFixed(6), h: +(r.h / H).toFixed(6) };
   closeCrop();
   changed();
   layoutStage();
-  toast(item.crop ? "Recadrage appliqué" : "Image entière rétablie");
+  toast(item.crop ? `Recadrage appliqué : ${r.w} × ${r.h} px` : "Image entière rétablie");
 };
+/* Clavier : flèches = 1 px (Maj : 10 px) sur le bord choisi, ou tout le cadre ; Échap ferme. */
+window.addEventListener("keydown", (e) => {
+  if (!cropState || $("#cropDlg").hidden || e.target.tagName === "INPUT") return;
+  const d = e.shiftKey ? 10 : 1;
+  const mv = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
+  if (mv) { e.preventDefault(); e.stopImmediatePropagation(); nudgeCrop(...mv); }
+  else if (e.key === "Escape") { e.stopImmediatePropagation(); closeCrop(); }
+}, true);
 window.addEventListener("resize", () => { if (cropState) { layoutCrop(); drawCrop(); } });
 
 function renderFreezeInspector(box, item, m) {

@@ -277,7 +277,12 @@ def test_recadrage_calcul():
     assert export.crop_box({"crop": {"x": 0, "y": 0, "w": 1, "h": 1}}, m) is None
     assert export.crop_box({"crop": {"x": 0.5, "y": 0.25, "w": 0.5, "h": 0.5}}, m) == (960, 270, 960, 540)
     x, y, w, h = export.crop_box({"crop": {"x": 0.9, "y": 0.9, "w": 0.5, "h": 0.5}}, m)
-    assert x + w <= 1920 and y + h <= 1080 and w % 2 == 0 and h % 2 == 0
+    assert x + w <= 1920 and y + h <= 1080
+    # au pixel près, même impair (la vidéo finale, elle, garde des dimensions paires)
+    assert export.crop_box({"crop": {"x": 101 / 1920, "y": 7 / 1080, "w": 333 / 1920, "h": 201 / 1080}}, m) == (101, 7, 333, 201)
+    p1 = {"media": [dict(m, id="a")], "clips": [{"id": "1", "media": "a", "crop": {"x": 0, "y": 0, "w": 333 / 1920, "h": 201 / 1080}}]}
+    ow, oh = export.output_size(p1, "source")
+    assert ow in (332, 334) and oh in (200, 202)
     p = {"media": [dict(m, id="a")], "clips": [{"id": "1", "media": "a", "crop": {"x": 0, "y": 0, "w": 0.3, "h": 1}}]}
     assert export.canvas_size(p) == (576.0, 1080.0)
 
