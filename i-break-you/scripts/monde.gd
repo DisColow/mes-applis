@@ -184,7 +184,6 @@ func _montagnes() -> void:
 
 func _ambiance() -> void:
 	Formes.materiau_sol().set_shader_parameter("camps", PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
-	Formes.materiau_sol().set_shader_parameter("falaise", 0.0)
 	Formes.materiau_sol().set_shader_parameter("fadeur", 0.0)  # Partagé : la ville grise a pu le changer.
 	var env := ambiance
 	var ciel := Sky.new()

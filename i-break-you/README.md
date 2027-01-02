@@ -994,7 +994,7 @@ Une rivière y descend de sa source au grand lac, avec une mare, deux cabanes, e
 - Dans l'éditeur, une cascade posée dans un lac y tombe directement ; ailleurs, elle creuse son propre bassin, d'où une rivière peut partir.
   La montagne pousse toute seule autour d'elle (`Eau._adosse`), sauf sur les rives et les chemins.
 - **Dans la vallée, rien n'arrête Ibrek avant la paroi du carton** : le relief y va jusqu'au bord, avec des passages à plat pour la toucher.
-  Il est dessiné et érodé par `outils/vallee.py`. Là où ça monte fort, l'ombrage du sol montre la roche (réglage `falaise` de `sol.gdshader`, allumé dans toutes les zones à part).
+  Il est dessiné et érodé par `outils/vallee.py`. Là où ça monte fort, la roche affleure (`Sol._cherche_roche`, dès que `sol.falaise` est vrai : toutes les zones à part). Jamais sur les petits talus ni au bord des rivières.
 
 Dans le code : `scripts/cascade.gd` et `ombrages/rideau.gdshader`. Essais : `cascades`, `captures-cascades`.
 

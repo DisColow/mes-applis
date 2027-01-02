@@ -26,6 +26,7 @@ func _herbe(_x: float, _z: float) -> Color:
 
 ## Sans le cache des dalles neuves, qui appartient à la grande carte.
 func construit() -> void:
+	_cherche_roche()
 	for d in COLONNES * RANGEES:
 		var m := _maille(d)
 		_dalles[d].mesh = m[0]

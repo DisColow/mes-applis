@@ -124,14 +124,11 @@ func _bloc(f: Formes, g: Formes, x0: float, x1: float, z0: float, z1: float, y: 
 	_pan(f, Vector3(x0, -PIED, z0), e, m, Vector3.LEFT, PIERRE, 0.0, y)
 	_pan(f, Vector3(x1, -PIED, z0), e, m, Vector3.RIGHT, PIERRE, 0.0, y)
 	_pan(f, Vector3(x0, y, z0), d, e, Vector3.UP, HERBE, 0.0)
-	var vif := HERBE.lightened(0.42)
-	var c := Vector3((x0 + x1) * 0.5, y - 0.12, (z0 + z1) * 0.5)
-	for s: float in [-1.0, 1.0]:
-		g.boite(Vector3(x1 - x0 + 0.3, 0.34, 0.4), c + Vector3(0, 0, s * (z1 - z0) * 0.5), vif)
-		g.boite(Vector3(0.4, 0.34, z1 - z0 + 0.3), c + Vector3(s * (x1 - x0) * 0.5, 0, 0), vif)
-	for k in int((x1 - x0) * 0.8):
-		var t := _rng.randf_range(0.4, 1.3)
-		g.boite(Vector3(_rng.randf_range(0.4, 0.9), t, 0.24), Vector3(_rng.randf_range(x0 + 0.5, x1 - 0.5), y - 0.2 - t * 0.5, z1 + 0.03), vif.darkened(0.08))
+
+
+## Un rocher à facettes, sans trait, de la même roche que la montagne.
+func _rocher(f: Formes, p: Vector3, r: float) -> void:
+	f.boule(Vector3(r * _rng.randf_range(0.85, 1.15), r * _rng.randf_range(0.8, 1.2), r * 0.85), p, Color(0.95, 0.8, 0.83).lerp(Color(0.96, 0.74, 0.75), _rng.randf()).darkened(0.08 * _rng.randf()), 6, 3)
 
 
 ## Un rebord qui dépasse de la façade, plus mince vers le bas.
@@ -173,6 +170,15 @@ func _falaise() -> void:
 		_solide(Vector3(l - a, haut + PIED, PROF), Vector3(s * (l + a) * 0.5, (haut - PIED) * 0.5, -PROF * 0.5))
 	_solide(Vector3(a * 2.0, haut - VOUTE, PROF), Vector3(0, (haut + VOUTE) * 0.5, -PROF * 0.5))
 	_solide(Vector3(a * 2.0, VOUTE + PIED, PROF - GROTTE), Vector3(0, (VOUTE - PIED) * 0.5, -(PROF + GROTTE) * 0.5))
+	# La couture avec la montagne : des rochers de toutes les tailles, derrière la corniche pour ne pas la barrer.
+	for s: float in [-1.0, 1.0]:
+		var y := 0.5
+		while y < haut:  # De très gros et de petits, à moitié enfouis : jamais une pile régulière.
+			var r := _rng.randf_range(0.9, 1.5) if _rng.randf() < 0.45 else _rng.randf_range(2.2, 3.4)
+			_rocher(f, Vector3(s * (l + _rng.randf_range(-0.2, 1.6)), y, -r * 0.55 - _rng.randf_range(0.5, 1.5)), r)
+			y += r * _rng.randf_range(1.1, 2.3)
+		for k in 4:
+			_rocher(f, Vector3(s * lerpf(ruisseau + 0.9, l, k / 3.0), haut + 0.1, -0.9 - 0.5 * (k % 2)), _rng.randf_range(0.7, 1.2))
 	# La façade, percée par l'entrée.
 	for s: float in [-1.0, 1.0]:
 		_pan(f, Vector3(minf(s * a, s * l), -PIED, 0), Vector3(l - a, 0, 0), Vector3(0, haut + PIED, 0), Vector3.BACK, PIERRE)

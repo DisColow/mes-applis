@@ -37,7 +37,7 @@ func _terrain() -> void:
 	if zone == Mondes.VALLEE:  # Son relief va jusqu'aux parois : on peut les toucher.
 		boite = Rect2(-64, -315, 128, 336)
 	_eaux()
-	Formes.materiau_sol().set_shader_parameter("falaise", 1.0)
+	sol.falaise = true
 	sol.prend(plan)
 	if not carton:
 		_cretes()

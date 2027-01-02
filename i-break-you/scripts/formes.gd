@@ -151,14 +151,14 @@ func lisse3(p: Array[Vector3], n: Array[Vector3], c: Array[Color]) -> void:
 
 ## Pareil, avec ce qui recouvre l'herbe. `sable` et `peint` viennent de Eau.sable et Carte.couvert : le bord passe là où
 ## leur poids vaut un demi, au pixel près, sans suivre les cases de la grille.
-func nappe3(p: Array[Vector3], n: Array[Vector3], c: Array[Color], sable: Array[Vector2], peint: Array[Color]) -> void:
+func nappe3(p: Array[Vector3], n: Array[Vector3], c: Array[Color], sable: Array[Vector2], peint: Array[Color], roche: Array[float] = [0.0, 0.0, 0.0]) -> void:
 	_nappes.resize(_sommets.size())  # Ce qui a été posé avant n'est pas recouvert.
 	_fonds.resize(_sommets.size())
 	_peintes.resize(_sommets.size())
 	lisse3(p, n, c)
 	for k in 3:
 		_nappes.append(Vector2(sable[k].x, peint[k].a))
-		_fonds.append(Vector2(sable[k].y, 0.0))
+		_fonds.append(Vector2(sable[k].y, roche[k]))
 		_peintes.append(Vector3(peint[k].r, peint[k].g, peint[k].b))
 
 

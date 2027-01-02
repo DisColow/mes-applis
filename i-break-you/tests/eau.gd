@@ -30,6 +30,19 @@ func vue_eau() -> void:
 		m.camera.look_at(p[2])
 		await essai.images(6)
 		await essai.photo("/tmp/vues/eau-" + p[0])
+	# À hauteur d'Ibrek, un peu partout, en regardant vers chaque bord puis vers le milieu.
+	var n := 0
+	for p: Vector2 in [Vector2(-10, -8), Vector2(-45, -40), Vector2(30, -40), Vector2(-50, -95), Vector2(40, -140), Vector2(-28, -150), Vector2(-20, -215), Vector2(35, -230)]:
+		for cote: float in [signf(p.x), -signf(p.x)]:
+			m.heros.position = essai.au_sol(p.x, p.y)
+			var vers := Vector3(cote, 0, -0.9).normalized()
+			m.heros.tourne_vers(vers)
+			var oeil := m.heros.position - vers * 7.0
+			m.camera.position = Vector3(oeil.x, maxf(oeil.y, m.hauteur(oeil.x, oeil.z)) + 3.4, oeil.z)
+			m.camera.look_at(m.heros.position + Vector3.UP * 2.0 + vers * 4.0)
+			await essai.images(6)
+			await essai.photo("/tmp/vues/hauteur-%02d" % n)
+			n += 1
 	m.camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	m.ambiance.fog_enabled = false
 	m.camera.size = 345
@@ -393,13 +406,22 @@ func cascades() -> void:
 		for q: Vector3 in [Vector3(0, 0, -Cascade.PROF - 3.0), Vector3(Cascade.demi_falaise(c.large) + 2.5, 0, -8), Vector3(-Cascade.demi_falaise(c.large) - 2.5, 0, -8)]:
 			var g := c.to_global(q)
 			ok(m().hauteur(g.x, g.z) > c.position.y + c.haut * 0.6, "la cascade est adossée à la montagne (%s : %.1f sur %.1f)" % [q, m().hauteur(g.x, g.z) - c.position.y, c.haut])
-	# Pas de mur invisible : on marche jusqu'à la paroi du carton.
-	_pose(Vector3(0, m().hauteur(0, 14) + 0.5, 14))
-	for i in 240:
-		_vers(Vector3(0, 0, 40))
-		await images(1)
-	h().entree = Vector2.ZERO
-	ok(m().boite.end.y - h().position.z < 1.2, "on touche le carton (à %.2f m)" % (m().boite.end.y - h().position.z))
+	# Pas de mur invisible : on marche jusqu'aux quatre parois du carton, en sautant s'il faut grimper.
+	var b := m().boite
+	for d: Array in [[Vector2(0, 14), Vector2.DOWN], [Vector2(-40, 10), Vector2.DOWN], [Vector2(b.position.x + 9, -30), Vector2.LEFT], [Vector2(b.position.x + 9, -110), Vector2.LEFT],
+			[Vector2(b.position.x + 9, -240), Vector2.LEFT], [Vector2(b.end.x - 9, -20), Vector2.RIGHT], [Vector2(b.end.x - 9, -120), Vector2.RIGHT], [Vector2(b.end.x - 9, -220), Vector2.RIGHT],
+			[Vector2(-40, b.position.y + 9), Vector2.UP], [Vector2(40, b.position.y + 9), Vector2.UP]]:
+		var p: Vector2 = d[0]
+		var v: Vector2 = d[1]
+		_pose(Vector3(p.x, m().hauteur(p.x, p.y) + 0.5, p.y))
+		for i in 240:
+			_vers(h().position + Vector3(v.x, 0, v.y) * 20.0)
+			h().veut_sauter = i % 60 == 59
+			await images(1)
+		h().entree = Vector2.ZERO
+		var q := Vector2(h().position.x, h().position.z)
+		var reste := minf(minf(q.x - b.position.x, b.end.x - q.x), minf(q.y - b.position.y, b.end.y - q.y))
+		ok(reste < 1.2, "on touche le carton depuis %s (à %.2f m, arrêté en %s)" % [p, reste, h().position])
 	var garde: Array = e.sauve()
 	ok(garde.size() == 3, "les coffres ouverts sont gardés")
 	# Posée par l'éditeur.

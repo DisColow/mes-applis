@@ -35,7 +35,15 @@ pose("eau", "riviere", 0, -252, l=13, prof=3.6, monte=0.0, pts=[v for x, z in CO
 for x, z, rot, l, h in CASCADES:
     pose("eau", "cascade", x, z, rot, l=l, h=h, monte=0.0, muscle=1)
 
-SENTIER = [(0, 6), (-8, -6), (-24, -28), (-38, -48), (-38, -78), (-31, -104), (-32, -136), (-24, -160), (-20, -184), (-26, -214), (-30, -236), (-22, -252)]
+SENTIER = [(0, 6), (-8, -6), (-24, -28), (-38, -48), (-38, -78), (-31, -104), (-27, -136), (-15, -166), (-14, -188), (-24, -214), (-27, -236), (-17, -252)]
+
+
+def dans_l_eau(x, z):
+    """Ce que le sentier évite : l'eau elle-même, pas toute la falaise."""
+    d = au_trait(COURS, x, z) - 6.5
+    for lx, lz, rx, rz, _ in LACS:
+        d = min(d, (math.hypot((x - lx) / rx, (z - lz) / rz) - 1) * min(rx, rz))
+    return d
 
 
 def au_trait(l, x, z):
@@ -121,14 +129,14 @@ def pluie(h, gouttes):
     return h
 
 
-def colline(x, z):
+def colline(x, z, large=1.0):
     """À peu près ce que le jeu ajoute autour d'une cascade (Eau._adosse) : pour n'y planter que là où ça tient."""
     y = 0.0
     for cx, cz, rot, l, h in CASCADES:
         dx, dz = x - cx, z - cz
         qx, qz = dx * math.cos(rot) - dz * math.sin(rot), dx * math.sin(rot) + dz * math.cos(rot)
         e = math.hypot(max(abs(qx) - l / 2 - 5.2, 0), max(-15 - qz, max(qz, 0) * 1.5))
-        t = max(0.0, 1 - e / (h * 1.15 + 9))
+        t = max(0.0, 1 - e / (h * 1.15 + 9) / large)
         y = max(y, (h + 2) * (1 - (1 - t) ** 1.5) * doux(0.8, 4.5, a_l_eau(x, z)))
     return y
 
@@ -144,6 +152,9 @@ for j in range(NZ):
         haut = 13 + 20 * doux(0.25, 0.75, creux) + 9 * (1 - abs(B1(x, z, 24))) * doux(0.3, 0.6, creux)
         h = haut * doux(0, 25, d + 5 * B1(x, z, 15)) ** 1.25 * doux(-40, -6, mur + 6 * B1(x, z, 30))
         h *= 0.16 + 0.84 * doux(0.30, 0.52, creux)
+        marche = 7.5 + 2 * B2(x, z, 60)  # En gradins : une paroi, un replat herbeux, une paroi.
+        t = h / marche
+        h += (marche * (math.floor(t) + doux(0.38, 0.92, t % 1)) - h) * 0.85 * doux(2, 7, h)
         sol.append(max(0.0, fond + h))
 sol = pluie(sol, 26000)
 for _ in range(2):  # Un coup de chiffon.
@@ -156,11 +167,21 @@ def pente(x, z):
     return math.hypot(f[1] - f[0], f[3] - f[2]) / (2 * PAS)
 
 
+for _ in range(12):  # Près des parois, tout se grimpe : Po veut pouvoir toucher le carton.
+    for k in [*range(NX * NZ), *reversed(range(NX * NZ))]:
+        i, j = k % NX, k // NX
+        x, z = X0 + i * PAS, Z0 - j * PAS
+        if max(abs(x) - 64, z - 21, -315 - z) < -16:
+            continue
+        raide = 1.3 + 0.25 * B2(x, z, 40)
+        for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)):
+            if 0 <= i + di < NX and 0 <= j + dj < NZ:
+                sol[k] = min(sol[k], sol[k + di + dj * NX] + raide * PAS * math.hypot(di, dj))
 for k, y in enumerate(sol):
     x, z = X0 + k % NX * PAS, Z0 - k // NX * PAS
     if y > 0.05:
         relief += [k, round(min(y, 40), 2)]
-    if au_trait(SENTIER, x, z) < 2.3 and a_l_eau(x, z) > 1.0:
+    if au_trait(SENTIER, x, z) < 2.3 and dans_l_eau(x, z) > 2.5:
         peinture += [k, 4]
 
 # --- Ce qu'on y trouve ------------------------------------------------------------------
@@ -187,7 +208,7 @@ for _ in range(6000):
     x, z = rng.uniform(-56, 56), rng.uniform(-292, 10)
     if n == SAPIN_MAX:
         break
-    if pente(x, z) > 0.62 or a_l_eau(x, z) < 3.5 or au_trait(SENTIER, x, z) < 4.2 or (abs(x) < 14 and z > -4) or (18 < x < 52 and -142 < z < -103):
+    if max(pente(x + a, z + b) for a, b in ((0, 0), (2.2, 0), (-2.2, 0), (0, 2.2), (0, -2.2))) > 0.5 or colline(x, z, 1.3) > 0.5 or a_l_eau(x, z) < 3.5 or au_trait(SENTIER, x, z) < 4.2 or (abs(x) < 14 and z > -4) or (18 < x < 52 and -142 < z < -103):
         continue
     if rng.random() > 0.25 + 0.75 * doux(18, 44, abs(x)) or any(math.hypot(x - a, z - b) < r for a, b, r in pris):
         continue
