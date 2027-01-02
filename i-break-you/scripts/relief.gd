@@ -45,7 +45,7 @@ static func a(i: int, j: int) -> float:
 
 ## Ce dont le relief dépend : si ça change, le fichier n'est plus le bon.
 static func signature() -> int:
-	return hash([PLATS, Plaine.BOUCLE, Plaine.CHEMINS, Plaine.TREMPLINS, Camps.LIEUX.map(func(c: Dictionary) -> Array: return [c.centre, c.rayon]), MONT, SOMMET, COLS_OUEST, COLS_NORD, CRETE, GOUTTES, Plaine.N, Plaine.Z0, Ferme.PLAT, 9])
+	return hash([PLATS, Plaine.BOUCLE, Plaine.CHEMINS, Plaine.TREMPLINS, Camps.LIEUX.map(func(c: Dictionary) -> Array: return [c.centre, c.rayon]), MONT, SOMMET, COLS_OUEST, COLS_NORD, CRETE, GOUTTES, Plaine.N, Plaine.Z0, Ferme.PLAT, Passages.LIEUX.map(func(l: Dictionary) -> Array: return [l.bord, l.cap]), Passages.COLLINE, Passages.LARGE, Passages.DEMI, 12])
 
 
 static func _lis() -> PackedFloat32Array:
@@ -176,7 +176,7 @@ static func calcule() -> PackedFloat32Array:
 				var dehors := maxf(absf(x) - 65.0, maxf(z - Sol.Z0, Monde.FOND_Z - 4.0 - z))
 				var vallon := Vector2(maxf(Montagne.X0 - x, x - Montagne.X1), maxf(z - Montagne.Z0, Montagne.Z1 - z)).max(Vector2.ZERO).length()
 				h[k] *= smoothstep(0.0, 30.0, dehors) * smoothstep(0.0, 20.0, vallon)  # Raccord exact avec le hameau.
-				h[k] = Ferme.relief(x, z, h[k])
+				h[k] = Passages.colline(x, z, Ferme.relief(x, z, h[k]))
 			h[k] = maxf(h[k], 0.0)
 	return h
 

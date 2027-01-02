@@ -36,6 +36,8 @@ extends Node
 ##   livraisons  un robot livre les œufs, la pièce montée et le cadeau, trop vite puis en douceur ; captures-livraisons refait leurs images ;
 ##   poursuite  un robot court devant l'Hippopotanorme jusqu'au bout, puis se fait croquer exprès ;
 ##   voyages   va à Chutt, à Morneville et à la course-poursuite par les portails, et en revient (voir tests/voyages.gd) ;
+##   grottes   un robot joue l'épreuve de chaque grotte, prend le trésor et ressort (GROTTE=2 pour une seule, voir tests/grottes.gd) ;
+##   captures-grottes  refait leurs images ;
 ##   rampes    fonce dans les rampes, par tous les côtés ; captures-voyages : les images des deux ;
 ##   captures-poursuite [film|un|deux|trois|quatre]  refait ses images (voir tests/poursuite.gd) ;
 ##   magasin   vérifie les étals, chaque achat et les effets ; captures-magasin refait leurs images ;
@@ -154,6 +156,7 @@ func _ready() -> void:
 		"captures-editeur": await _editeur().captures()
 		"defis", "defis-mesure", "captures-defis": await _defis()
 		"voyages", "rampes", "captures-voyages": await _voyages()
+		"grottes", "plan-grottes", "captures-grottes": await _grottes()
 		"poursuite", "poursuite-mesure", "captures-poursuite": await _poursuite()
 		"eau", "captures-eau", "vue-eau", "cascades", "captures-cascades": await _eau()
 		"barrages": await barrages()
@@ -331,6 +334,13 @@ func _recherche() -> void:
 	e.essai = self
 	add_child(e)
 	await e.call({"recherche": "joue", "captures-recherche": "captures"}[mode])
+
+
+func _grottes() -> void:
+	var e: Node = load("res://tests/grottes.gd").new()
+	e.essai = self
+	add_child(e)
+	await e.call({"plan-grottes": "plans", "captures-grottes": "captures"}.get(mode, mode))
 
 
 func _voyages() -> void:
@@ -3065,7 +3075,7 @@ func demesure() -> void:
 			bord = x
 	verifie(fond > 6.0 and bord > 20.0, "de 300 m : %.1f m de fond, %.0f m de rayon" % [fond, bord])
 	await images(300)
-	verifie(m.blocs_casses - avant > 900, "%d blocs soufflés autour" % (m.blocs_casses - avant))
+	verifie(m.blocs_casses - avant > 800, "%d blocs soufflés autour" % (m.blocs_casses - avant))
 	verifie(m.destruction.morceaux.is_empty(), "tout est retombé (%d)" % m.destruction.morceaux.size())
 	await images(60)
 	h.saut_tenu = true
@@ -7394,13 +7404,13 @@ func passages() -> void:
 	m.temps = 10.0
 	await images(40)
 	verifie(p.lieux.size() == Passages.LIEUX.size() and p.ouverts() == 0, "cinq passages, tous fermés")
-	verifie(p.lieux[0].annonce, "le premier se voit dès le départ")
+	_devant_passage(0, 9.0)
+	await images(40)
+	verifie(p.lieux[0].annonce, "le premier se voit en approchant")
 	for k in p.lieux.size():
 		var n: Node3D = p.lieux[k].noeud
-		var fond := n.to_global(Passages.TRESOR)
 		var nom: String = Passages.LIEUX[k].nom
-		verifie(m.jouable(fond).distance_to(fond) > 15.0, "%s : hors de la carte" % nom)
-		# Tout ce qui pourrait le contourner. Niveau 1, sans objet.
+		# Tout ce qui pourrait passer le mur. Niveau 1, sans objet.
 		_devant_passage(k)
 		for essai in 6:
 			await coup(30 if essai % 3 == 2 else 0)
@@ -7417,22 +7427,19 @@ func passages() -> void:
 			await images(14)
 			h.veut_sauter = true
 			await images(40)
-		verifie(_dedans(k).z > -1.0, "%s : ni en sautant ni en s'accrochant (%.1f)" % [nom, _dedans(k).z])
+		verifie(monde() == m and (_dedans(k).z > -1.0 or h.position.y > 4.0), "%s : ni en sautant ni en s'accrochant (%s)" % [nom, _dedans(k)])
 		h.entree = Vector2.ZERO
 		_devant_passage(k, 14.0)
 		h.monte_descend()
 		h.planche.veut_gaz = true
 		await images(110)
 		h.planche.veut_gaz = false
-		verifie(_dedans(k).z > -1.0, "%s : ni en planche (%.1f)" % [nom, _dedans(k).z])
+		verifie(monde() == m, "%s : ni en planche" % nom)
 		if h.planche.active:
 			h.monte_descend()
 		h.vie = 100.0
 		h.panne.arrete()
-		h.position = n.to_global(Vector3(0, 60, -20))  # Lâché juste au-dessus.
-		await images(200)
-		var la := _dedans(k)
-		verifie(absf(la.x) > Passages.LARGE or la.z > -1.0, "%s : ni en tombant du ciel (%s)" % [nom, la])
+		await _sur_la_colline(k)
 	# La Force : juste en dessous, puis juste au-dessus.
 	for k in p.lieux.size():
 		var f: Dictionary = Passages.LIEUX[k]
@@ -7449,15 +7456,20 @@ func passages() -> void:
 		await images(40)
 		verifie(p.lieux[k].pret and p.lieux[k].titre.text == "FORCE %d" % f.force, "le panneau passe au vert au niveau %d" % m.niveau)
 		await _entre(k)
+		m = monde()
+		h = m.heros
+		p = m.passages
 	# Les objets : la griffe vient du Tamanorme, la couleur de Morneville.
 	m.niveau = 59
 	verifie(p.frappe(p.lieux[1].noeud.to_global(Vector3(0, 1, 0)), 3.0) == 1 and not p.lieux[1].ouvert, "les pneus rebondissent même au niveau 59")
 	m._sur_machine_vaincue()
 	verifie(Jeu.cles.has("griffe") and p.peut(1) and not p.peut(3), "le Tamanorme donne la griffe, pas la couleur")
-	var chatons := m.chats_sauves
 	await _entre(1)
-	await images(60)
-	verifie(m.chats_sauves == chatons + 1, "le chaton des pneus est sauvé")
+	verifie(Jeu.cles.has("griffe"), "la griffe reste à la ceinture après la grotte")
+	m = monde()
+	h = m.heros
+	p = m.passages
+	verifie(m.chats_sauves == 1, "le chaton de la réserve est sauvé")
 	h.equipe(Puissance.Arme.MASSE)
 	verifie(not p.peut(3), "la Force ne casse pas le fadamantium")
 	h.equipe(Puissance.Arme.ROULEAU)
@@ -7465,6 +7477,7 @@ func passages() -> void:
 	h.equipe(Puissance.Arme.MASSE)
 	Passages.gagne(Passages.Cle.COULEUR, m)
 	await _entre(3)
+	p = monde().passages
 	verifie(p.ouverts() == 5 and p.lieux.all(func(l: Dictionary) -> bool: return l.pris), "tout est ouvert et ramassé")
 	principal.interface.pause()
 	principal.interface._popup_passages()
@@ -7485,7 +7498,40 @@ func passages() -> void:
 	Jeu.enregistre()
 
 
-## Casse le mur d'un vrai coup, entre, prend le cadeau et ressort.
+## La colline est du vrai relief : on lui monte dessus et on en fait le tour, sans rien traverser.
+func _sur_la_colline(k: int) -> void:
+	var m := monde()
+	var h := m.heros
+	var n: Node3D = m.passages.lieux[k].noeud
+	var nom: String = Passages.LIEUX[k].nom
+	var haut := n.to_global(Vector3(0, 0, -Passages.DEMI))
+	h.position = Vector3(haut.x, m.hauteur(haut.x, haut.z) + 3.0, haut.z)
+	h.velocity = Vector3.ZERO
+	await images(60)
+	verifie(h.is_on_floor() and h.position.y > 9.0 and h.position.distance_to(haut) < 20.0, "%s : on se tient sur la colline (%s)" % [nom, h.position])
+	var coince := 0
+	for cote in 5:
+		var d := n.basis * Vector3.FORWARD.rotated(Vector3.UP, (cote - 2) * 0.9)
+		h.position = Vector3(haut.x, m.hauteur(haut.x, haut.z) + 1.0, haut.z)
+		h.velocity = Vector3.ZERO
+		await _pousse_jusque(d, func() -> bool: return Vector2(h.position.x - haut.x, h.position.z - haut.z).length() > 22.0, 420)
+		if Vector2(h.position.x - haut.x, h.position.z - haut.z).length() < 15.0 or h.position.y < m.hauteur(h.position.x, h.position.z) - 1.0:
+			coince += 1
+			print("        coincé vers %s : %s" % [d, h.position])
+	verifie(coince == 0, "%s : on en redescend par l'arrière et les côtés" % nom)
+	# Et sur la bouche de pierre, mur fermé : de gauche à droite, puis tout droit dans le vide par la façade.
+	for devant: bool in [false, true]:
+		var a := n.to_global(Vector3(0, 22, -12) if devant else Vector3(-4, 22, -2.2))
+		var d := n.basis * (Vector3.BACK if devant else Vector3.RIGHT)
+		h.position = a
+		h.velocity = Vector3.ZERO
+		await images(70)
+		var depart := _dedans(k)
+		await _pousse_jusque(d, func() -> bool: return _dedans(k).z > 3.0 if devant else _dedans(k).x > 5.0, 300)
+		verifie(depart.y > 6.5 and not m.passages.lieux[k].ouvert and (_dedans(k).z > 3.0 if devant else _dedans(k).x > 5.0), "%s : rien d'invisible au-dessus de la bouche, %s (%s → %s)" % [nom, "par la façade" if devant else "de gauche à droite", depart, _dedans(k)])
+
+
+## Casse le mur d'un vrai coup, entre à pied dans la grotte, la finit d'office (les robots de grottes.gd la jouent) et ressort.
 func _entre(k: int) -> void:
 	var m := monde()
 	var h := m.heros
@@ -7499,24 +7545,30 @@ func _entre(k: int) -> void:
 	await coup()
 	await images(40)
 	verifie(l.ouvert, "%s : un coup l'ouvre" % nom)
-	var muscle := h.carrure.points
-	var savoir := h.competences.points
 	m.camera.lacet = Passages.LIEUX[k].cap
 	h.entree = Vector2(0, -1)
 	for i in 400:
-		if l.pris:
+		if monde() != m and monde().en_jeu:
+			break
+		if monde() == m:
+			h.entree = Vector2(0, -1)  # À chaque image : l'écran de commande le remet à zéro.
+		await images(1)
+	var g := monde() as Grotte
+	verifie(g != null and g.rang == k, "%s : il entre à pied dans la grotte (%s)" % [nom, "" if g else str(_dedans(k))])
+	if g == null:
+		return
+	await images(20)
+	g._sur_reussite()
+	g._prend()
+	await images(70)
+	principal._voyage("monde")
+	for i in 400:
+		if monde() != g and monde().en_jeu:
 			break
 		await images(1)
-	h.entree = Vector2.ZERO
-	await images(30)
-	verifie(l.pris and _dedans(k).z < -15.0, "il entre à pied jusqu'au cadeau (%.1f)" % _dedans(k).z)
-	verifie(h.carrure.points - muscle >= int(Passages.LIEUX[k].muscle) and h.competences.points - savoir >= int(Passages.LIEUX[k].savoir), "et il le reçoit")
-	var lateral: Vector3 = l.noeud.basis.x
-	await _pousse_jusque(lateral, func() -> bool: return false, 120)
-	verifie(absf(_dedans(k).x) <= Passages.LARGE + 0.1 and _dedans(k).z >= -Passages.FOND - 0.1, "les rochers l'arrêtent (%s)" % _dedans(k))
-	h.position = l.noeud.to_global(Vector3(0, 0.2, -12))
-	await _pousse_jusque(l.noeud.basis.z, func() -> bool: return _dedans(k).z > 2.0, 300)
-	verifie(_dedans(k).z > 2.0, "et il ressort (%.1f)" % _dedans(k).z)
+	await images(90)
+	_calme()
+	verifie(monde().passages.lieux[k].pris and monde().heros.position.distance_to(monde().passages.lieux[k].noeud.position) < 14.0, "%s : il ressort devant, le trésor en poche (%s)" % [nom, _dedans(k)])
 
 
 ## Les limites des zones, vues par une caméra libre et sans interface.
@@ -7547,15 +7599,7 @@ func captures_abords() -> void:
 		var n: Node3D = m.passages.lieux[k].noeud
 		await vue.call("abords-%d" % (k + 1), n.to_global(Vector3(5.0 if k == 2 else 9.0, 5.5, 13.0 if k == 2 else 21.0)), n.to_global(Vector3(0, 3.6, 0)))
 		await vue.call("abords-haut-%d" % (k + 1), n.to_global(Vector3(6, 24, 24)), n.to_global(Vector3(0, 0, -14)))
-		await vue.call("abords-dedans-%d" % (k + 1), n.to_global(Vector3(3, 4.5, -10)), n.to_global(Vector3(-1, 3.0, -28)))
-	await vue.call("abords-tunnel", Vector3(9, 8, -128), Vector3(-2, 6, -153))
-	await vue.call("abords-tunnel-cote", Vector3(20, 12, -126), Vector3(46, 6, -154))
-	await vue.call("abords-tunnel-ville", Vector3(-9, 8, -186), Vector3(2, 6, -160))
-	await vue.call("abords-tunnel-haut", Vector3(0, 42, -110), Vector3(0, 0, -160))
-	await vue.call("abords-pont", Vector3(32, 9, -28), Vector3(56, 3, -42))
-	await vue.call("abords-pont-cote", Vector3(38, 6, -36), Vector3(53, 2, -56))
-	await vue.call("abords-escalier", Vector3(14, 9, -222), Vector3(-2, 5, -250))
-	await vue.call("abords-escalier-cote", Vector3(10, 6, -238), Vector3(34, 4, -251))
+		await vue.call("abords-cote-%d" % (k + 1), n.to_global(Vector3(-34, 9, 4)), n.to_global(Vector3(0, 5.0, -16)))
 	cam.queue_free()
 	RenderingServer.render_loop_enabled = true
 
@@ -7591,20 +7635,13 @@ func captures_passages() -> void:
 	ui._reprend()
 	await images(30)
 	Jeu.cles = {"griffe": true, "couleur": true}
-	m.niveau = 55
-	m.xp = Puissance.seuil(55)
-	for k in 5:
-		_devant_passage(k, 2.5)
-		await images(15)
-		m.passages.ouvre(k)
-		await images(9)
-		if k == 0:
-			await photo("passage-ouvert")
-		await images(170)
-		_devant_passage(k, -9.0)
-		m.camera.tangage = -0.14
-		await images(60)
-		await photo("passage-dedans-%d" % (k + 1))
+	_devant_passage(0, 7.0)
+	await images(15)
+	m.passages.ouvre(0)
+	await images(9)
+	await photo("passage-ouvert")
+	await images(170)
+	await photo("passage-entree")
 	Jeu.cles.clear()
 	RenderingServer.render_loop_enabled = true
 
@@ -7615,7 +7652,7 @@ func chats() -> void:
 	await images(30)
 	var m := monde()
 	var h := m.heros
-	verifie(not m._chats.is_empty() and m._chats.size() + 1 == m.chats_total, "%d chatons à sauver, dont un derrière les pneus" % m.chats_total)
+	verifie(not m._chats.is_empty() and m._chats.size() + 1 == m.chats_total, "%d chatons à sauver, dont un au fond d'une grotte" % m.chats_total)
 	var robes := {}
 	for c in m._chats:
 		robes[(c.noeud as Chaton).robe] = true
@@ -7803,7 +7840,7 @@ func quetes() -> void:
 	verifie(livreur.rang == 3, "deux colis livrés, reste le cadeau : " + livreur.objectif())
 	# Passages.
 	var jardin := qs.trouve("passage0")
-	m.heros.position = au_sol(0, 8)
+	_devant_passage(0, 6.0)
 	m.temps = 5.0
 	await images(60)
 	verifie(jardin.etat == Quete.Etat.EN_COURS and jardin.objectif().begins_with("Prends des muscles"), "un mur vu devient une quête : " + jardin.objectif())

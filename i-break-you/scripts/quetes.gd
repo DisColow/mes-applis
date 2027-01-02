@@ -350,8 +350,8 @@ func _chat_proche() -> Variant:
 	var l := monde._chats.filter(func(c: Dictionary) -> bool: return not c.sauve).map(func(c: Dictionary) -> Node3D: return c.noeud)
 	if not l.is_empty():
 		return plus_proche(l)
-	for k in monde.passages.lieux.size():  # Le dernier attend derrière un mur.
-		if monde.passages.lieux[k].has("chat") and not monde.passages.lieux[k].ouvert:
+	for k in monde.passages.lieux.size():  # Le dernier attend au fond d'une grotte.
+		if monde.passages.lieux[k].has("chat") and not monde.passages.lieux[k].libre:
 			return _entree(k)
 	return null
 
@@ -365,7 +365,7 @@ func _entree(k: int) -> Vector3:
 func _passage(k: int) -> void:
 	var p := monde.passages
 	var fiche: Dictionary = Passages.LIEUX[k]
-	var q := Quete.new("passage%d" % k, fiche.nom, "%s, %s. Quelque chose brille derrière." % [fiche.mur, fiche.ou])
+	var q := Quete.new("passage%d" % k, fiche.nom, "%s, %s. Il y a une grotte derrière." % [fiche.mur, fiche.ou])
 	q.apparait(func() -> bool: return p.lieux[k].annonce or p.lieux[k].ouvert, false)
 	if fiche.force > 0:
 		q.etape("Prends des muscles : Force", func() -> int: return int(fiche.force) if p.lieux[k].ouvert else int(monde.heros.force(monde.niveau)), fiche.force)
@@ -374,7 +374,7 @@ func _passage(k: int) -> void:
 		q.etape(cle.ou, func() -> bool: return p.lieux[k].ouvert or p.peut(k), 1,
 			func() -> Variant: return chemin(monde.machine.global_position) if fiche.cle == Passages.Cle.GRIFFE and not monde.machine.vaincue else null)
 	q.etape("Casse le passage : %s" % String(fiche.mur).to_lower(), func() -> bool: return p.lieux[k].ouvert, 1, _entree.bind(k))
-	q.etape("Prends ce qui brille au fond", func() -> bool: return p.lieux[k].pris, 1, func() -> Vector3: return p.lieux[k].noeud.to_global(Passages.TRESOR))
+	q.etape("Entre, et va jusqu'au fond de la grotte", func() -> bool: return p.lieux[k].pris, 1, _entree.bind(k))
 	ajoute(q.donne({"texte": String(fiche.don).get_slice(" : ", 0)}))
 
 

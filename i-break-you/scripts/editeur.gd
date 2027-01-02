@@ -155,7 +155,7 @@ func a_plaine() -> bool:
 
 ## Jusqu'où l'on se promène, et ce que montre la petite carte.
 func cadre_monde() -> Rect2:
-	return Rect2(-130, -385, 635, 445) if a_plaine() else Rect2(-65, -316, 130, 338)
+	return monde.boite.grow(4.0) if monde.pourtour else Rect2(-65, -316, 130, 338)
 
 
 # --- Les zones ------------------------------------------------------------------------

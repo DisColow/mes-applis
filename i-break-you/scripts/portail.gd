@@ -4,10 +4,11 @@ extends Node3D
 
 const LARGE := 2.3  ## Demi-largeur du passage.
 const HAUT := 4.6
-const SORTIE := 4.5  ## À quelle distance devant l'arche on arrive.
 const ENCRE := Color(0.17, 0.14, 0.24)
 
 var monde: Monde
+var demi := LARGE  ## Celle de ce portail-ci : une bouche de grotte est plus large.
+var sortie_a := 4.5  ## À quelle distance devant l'arche on arrive.
 var vers := ""
 var nom := ""
 var verrou := Callable()  ## Rend ce qu'il reste à faire avant de passer, ou un texte vide quand c'est ouvert.
@@ -24,6 +25,11 @@ var _anneaux: Array[MeshInstance3D] = []
 
 func _init(ou := "") -> void:
 	vers = ou
+	_dessine()
+
+
+## L'arche de pierre, sa pancarte et son rideau.
+func _dessine() -> void:
 	var ferme := vers == "" or not Mondes.visitable(vers)
 	nom = "Fermé pour travaux" if ferme else Mondes.nom(vers)
 	var coul := Color(0.7, 0.72, 0.8) if ferme else Mondes.teinte(vers).lerp(Color.WHITE, 0.12)
@@ -144,7 +150,7 @@ func _process(dt: float) -> void:
 		var conseil: int = Mondes.A_PART.get(vers, {}).get("niveau", 0)
 		if monde.niveau < conseil:
 			monde.message.emit("%s : niveau %d conseillé. Tu es au %d." % [nom, conseil, monde.niveau])
-	var dessous := absf(p.x) < LARGE and absf(p.z) < 0.9 and p.y > -1.5 and p.y < HAUT
+	var dessous := absf(p.x) < demi and absf(p.z) < 0.9 and p.y > -1.5 and p.y < HAUT
 	if not dessous:
 		_arme = true
 		return
@@ -168,5 +174,5 @@ func _process(dt: float) -> void:
 
 ## Où l'on ressort, dos à l'arche.
 func sortie() -> Vector3:
-	var p := to_global(Vector3(0, 0, SORTIE))
+	var p := to_global(Vector3(0, 0, sortie_a))
 	return Vector3(p.x, monde.hauteur(p.x, p.z) + 0.2, p.z)

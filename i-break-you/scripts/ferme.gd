@@ -10,7 +10,7 @@ const PLAT := Rect2(-70, 24, 126, 76)  ## Presque plat : on ne laboure pas une m
 ## Les chemins : [points, demi-largeur].
 const CHEMINS := [
 	[[Vector2(0, 22), Vector2(0, 32), Vector2(-1.5, 48), Vector2(1, 72), Vector2(0, 92), Vector2(0, 106)], 3.2],
-	[[Vector2(-1, 46), Vector2(-24, 45), Vector2(-52, 46), Vector2(-74, 42), Vector2(-89, 38)], 1.8]]
+	[[Vector2(-1, 46), Vector2(-24, 45), Vector2(-52, 46), Vector2(-74, 42), Vector2(-89, 38), Vector2(-97, 38)], 1.8]]
 const BATIMENTS := [["ferme", -23.0, 32.0, 0], ["silo_boite", -44.0, 31.0, 0]]
 const VACHES := [[-22, 62, 0.6], [-35, 70, 2.2], [-47, 60, 4.0], [-28, 84, 5.2], [-56, 82, 1.1], [-16, 76, 3.1], [-43, 90, 0.2]]
 const COUR := Vector2(-31, 42)

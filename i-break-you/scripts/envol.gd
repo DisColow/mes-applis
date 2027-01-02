@@ -16,6 +16,7 @@ const HAUTEUR_METEORE := 22.0  ## En dessous, ce n'est qu'un plongeon.
 
 var h: Heros
 var vole := false
+var ferme := false  ## Sous terre, le plafond est trop bas.
 var descend := false  ## Bouton DESCENDRE.
 var meteore := -1.0  ## Temps de chute, -1 sinon.
 var haut := 0.0  ## D'où la météorite est partie, au-dessus du sol.
@@ -67,7 +68,7 @@ func avance(dt: float, libre: bool) -> bool:
 		arrete()
 		return false
 	if not vole:
-		if h.is_on_floor() or _tenu < APPUI or h.porte or h._bouscule > 0.0 or not h.acro.sait(Acrobaties.A.VOL):
+		if ferme or h.is_on_floor() or _tenu < APPUI or h.porte or h._bouscule > 0.0 or not h.acro.sait(Acrobaties.A.VOL):
 			return false
 		vole = true
 		h.acro.arrete()

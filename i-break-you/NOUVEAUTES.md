@@ -7,6 +7,13 @@
 
 **Une carte de la région**, avec le bouton vert à côté de la pause. Elle se colorie là où tu passes. Touche un endroit, puis « Y aller » : une flèche rose t'y mène.
 
+**Les zones à débloquer sont de vraies grottes.** Casse le mur, entre à pied : il y a quelque chose à faire dedans.
+
+- **Le jardin de pépé** et **le dernier arc-en-ciel** : de la plateforme, avec des champignons qui font rebondir et des dalles qui vont et viennent. Tomber ne coûte pas de vie.
+- **La réserve de jouets** et **le hangar secret** : des vagues d'ennemis, grilles fermées.
+- **La source aux canards** : une course de planche sur une rivière souterraine, contre un canard mécanique.
+- **Dehors, de vraies collines** avec une bouche de pierre. On monte dessus et on en fait le tour.
+
 **La Vallée des cascades a un vrai relief.** Les trois cascades ne sont plus des blocs posés sur l'herbe : elles sortent de la montagne.
 
 - **Des falaises de roche à facettes** entourent la vallée, avec des replats d'herbe où grimper.
