@@ -14,7 +14,7 @@ const CLES := {
 }
 ## `bord` : milieu de l'entrée, au bord de la carte. `cap` : vers où l'on entre (PI/2 = l'ouest, PI = le sud).
 const LIEUX := [
-	{"nom": "Le jardin de pépé", "ou": "juste derrière le départ", "bord": Vector2(0, 14), "cap": PI, "mat": Matiere.BRIQUE, "mur": "Mur de brique",
+	{"nom": "Le jardin de pépé", "ou": "derrière la ferme, vers l'ouest", "bord": Vector2(-96, 38), "cap": PI / 2, "mat": Matiere.BRIQUE, "mur": "Mur de brique",
 		"force": 60, "cle": Cle.AUCUNE, "xp": 120, "don": "Haltères de pépé : 2 points de muscle", "muscle": 2, "savoir": 0, "pieces": 25, "teinte": Color(0.55, 1.0, 0.45)},
 	{"nom": "La réserve de jouets", "ou": "à gauche du vallon", "bord": Vector2(-58, -104), "cap": PI / 2, "mat": Matiere.PNEUS, "mur": "Mur de pneus",
 		"force": 0, "cle": Cle.GRIFFE, "xp": 200, "don": "Livre à colorier : 2 points de compétence", "muscle": 0, "savoir": 2, "pieces": 30, "teinte": Color(1.0, 0.55, 0.8)},

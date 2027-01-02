@@ -230,6 +230,10 @@ func _couleur_sol(x: float, z: float) -> Color:
 			return Color.TRANSPARENT
 	if monde.eau.plage(x, z):
 		return Color.TRANSPARENT
+	if monde.pourtour and Pourtour.la(x, z):
+		if Montagne.dedans(Vector3(x, 0, z)) or not Ferme.herbe(x, z) or absf(monde.pourtour.trou(x, z)) > 0.2:
+			return Color.TRANSPARENT
+		return monde.pourtour.couleur(x, monde.pourtour.hauteur(x, z), z, monde.pourtour.pente(x, z))
 	var peint := monde.plaine.peinture(x, z) if x > Plaine.X0 else (monde.sol.peinture(x, z) if x > Sol.X0 else -1)
 	if monde.plaine.couvert(x, z) if x > Plaine.X0 else (x > Sol.X0 and monde.sol.couvert(x, z)):
 		return Color.TRANSPARENT

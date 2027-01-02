@@ -57,7 +57,7 @@ const FICHES := {
 }
 
 ## Où ils sont dans la première région (ceux de la ville sont dans Normopole) : [métier, x, z, quarts de tour]. 0 = façade vers +z, 1 = vers +x.
-const PLACES := [["eglise", -37.0, -19.0, 0], ["station", 37.0, -55.0, 0], ["garage", 42.0, -14.0, 0], ["moulin_boite", -27.0, -57.0, 0]]
+const PLACES := [["eglise", -48.0, -24.0, 0], ["station", 37.0, -55.0, 0], ["garage", 44.0, -3.0, 0], ["moulin_boite", -27.0, -57.0, 0]]
 
 const ENCRE := Color(0.16, 0.13, 0.24)
 const BLANC := Color(0.98, 0.97, 0.94)

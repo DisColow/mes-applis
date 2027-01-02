@@ -258,7 +258,7 @@ func _impact() -> void:
 	h.velocity = Vector3.ZERO
 	_eteint()
 	m.frappe_zone(ici + Vector3.UP * 1.5, r * 0.9, 500.0, Vector3.UP * 26.0)
-	if ici.x > -Monde.BORD_X - 3.0 and ici.z < Monde.DEBUT_Z + 1.0:  # Le mont Bobo et les passages, eux, tiennent bon.
+	if not (Montagne.dedans(ici) and m.zone == "monde"):  # Le mont Bobo, lui, tient bon.
 		m.arrache_sol(ici, r, lerpf(4.0, 8.0, k), Vector3.ZERO)
 	else:
 		m.fissure(ici, 7.0)

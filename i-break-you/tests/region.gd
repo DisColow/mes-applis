@@ -6,7 +6,8 @@ extends Node
 var essai: Node
 
 ## nom, œil (x, hauteur au-dessus du sol, z), ce qu'on regarde (pareil).
-const VUES := [["col", Vector3(100, 4, -41), Vector3(300, 14, -250)], ["mont", Vector3(502, 14, -365), Vector3(300, -20, -560)], ["mont-est", Vector3(514, 6, -350), Vector3(850, 0, -600)], ["mont-sud", Vector3(520, 6, -345), Vector3(760, 0, 0)],
+const VUES := [["depart", Vector3(1.5, 4.5, 51), Vector3(-3, 3, 0)], ["ferme", Vector3(3, 6, 62), Vector3(-26, 3, 32)], ["pre", Vector3(-10, 7, 48), Vector3(-45, 1, 75)], ["mais", Vector3(4, 6, 74), Vector3(34, 1, 44)], ["ciel-sud", Vector3(0, 70, 118), Vector3(-5, 0, 10)],
+	["bord-ouest", Vector3(-136, 5, 20), Vector3(-154, 4, 60)], ["ouest", Vector3(-72, 9, -100), Vector3(-140, 6, -150)], ["nord-vallon", Vector3(0, 8, -300), Vector3(-30, 24, -400)], ["ciel-ouest", Vector3(-40, 90, -250), Vector3(-130, 0, -60)], ["cloture", Vector3(44, 6, 20), Vector3(54, 3, 70)], ["col", Vector3(100, 4, -41), Vector3(300, 14, -250)], ["mont", Vector3(502, 14, -365), Vector3(300, -20, -560)], ["mont-est", Vector3(514, 6, -350), Vector3(850, 0, -600)], ["mont-sud", Vector3(520, 6, -345), Vector3(760, 0, 0)],
 	["vallon", Vector3(2, 5, -76), Vector3(-6, 4, -130)], ["vallon-nord", Vector3(12, 8, -214), Vector3(0, 8, -290)], ["hameau", Vector3(1.5, 4, 15), Vector3(-7, 1, -30)],
 	["col-automne", Vector3(262, 5, -352), Vector3(250, 6, -500)], ["velours", Vector3(252, 5, -487), Vector3(300, 4, -510)], ["velours-place", Vector3(285, 3, -486), Vector3(292, 4, -520)], ["velours-ciel", Vector3(170, 42, -455), Vector3(262, 0, -508)], ["champs", Vector3(246, 4, -478), Vector3(200, 4, -530)],
 	["livres", Vector3(215, 8, -625), Vector3(150, 20, -682)], ["automne", Vector3(330, 9, -650), Vector3(560, 10, -620)],

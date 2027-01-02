@@ -45,7 +45,7 @@ static func a(i: int, j: int) -> float:
 
 ## Ce dont le relief dépend : si ça change, le fichier n'est plus le bon.
 static func signature() -> int:
-	return hash([PLATS, Plaine.BOUCLE, Plaine.CHEMINS, Plaine.TREMPLINS, Camps.LIEUX.map(func(c: Dictionary) -> Array: return [c.centre, c.rayon]), MONT, SOMMET, COLS_OUEST, COLS_NORD, CRETE, GOUTTES, Plaine.N, Plaine.Z0, 8])
+	return hash([PLATS, Plaine.BOUCLE, Plaine.CHEMINS, Plaine.TREMPLINS, Camps.LIEUX.map(func(c: Dictionary) -> Array: return [c.centre, c.rayon]), MONT, SOMMET, COLS_OUEST, COLS_NORD, CRETE, GOUTTES, Plaine.N, Plaine.Z0, Ferme.PLAT, 9])
 
 
 static func _lis() -> PackedFloat32Array:
@@ -91,9 +91,12 @@ static func brut(x: float, z: float, b: Array[FastNoiseLite]) -> float:
 	var large := b[2].get_noise_2d(x, z)
 	var moyen := b[3].get_noise_2d(x, z)
 	if x < Plaine.X0:
-		if z < Monde.FOND_Z:  # Les montagnes derrière le vallon : on ne fait que les regarder.
+		if z < Monde.FOND_Z:  # Les montagnes derrière le vallon.
 			return smoothstep(Monde.FOND_Z - 4.0, -380.0, z) * (30.0 + 26.0 * large + 14.0 * moyen) * smoothstep(-155.0, -110.0, x)
-		return maxf(0.0, 1.6 + 3.0 * large) if absf(x) > 65.0 or z > Sol.Z0 else 0.0
+		if absf(x) <= 65.0 and z <= Sol.Z0:
+			return 0.0
+		# Autour du hameau : des collines qui montent vers le carton, à l'ouest et au sud.
+		return maxf(0.0, 1.6 + 3.0 * large + (13.0 + 20.0 * large + 7.0 * moyen) * smoothstep(-92.0, -148.0, x)) + pow(clampf((z - 62.0) / 48.0, 0.0, 1.0), 1.6) * (15.0 + 14.0 * large) * smoothstep(48.0, 65.0, x)
 	var h := 6.5 + 11.25 * b[0].get_noise_2d(x, z)
 	h = lerpf(h, 16.0 + 30.0 * large + 9.0 * moyen, smoothstep(-352.0, -410.0, z) * smoothstep(560.0, 490.0, x))  # Les collines d'automne.
 	var lavande := 21.0 + 24.0 * large + 2.0 * moyen
@@ -172,7 +175,8 @@ static func calcule() -> PackedFloat32Array:
 			if x <= Plaine.X0:
 				var dehors := maxf(absf(x) - 65.0, maxf(z - Sol.Z0, Monde.FOND_Z - 4.0 - z))
 				var vallon := Vector2(maxf(Montagne.X0 - x, x - Montagne.X1), maxf(z - Montagne.Z0, Montagne.Z1 - z)).max(Vector2.ZERO).length()
-				h[k] *= smoothstep(0.0, 30.0, dehors) * smoothstep(0.0, 20.0, vallon) * Passages.creux(x, z)  # Raccord exact avec le hameau.
+				h[k] *= smoothstep(0.0, 30.0, dehors) * smoothstep(0.0, 20.0, vallon)  # Raccord exact avec le hameau.
+				h[k] = Ferme.relief(x, z, h[k])
 			h[k] = maxf(h[k], 0.0)
 	return h
 
