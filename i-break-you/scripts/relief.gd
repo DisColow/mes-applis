@@ -172,7 +172,7 @@ static func calcule() -> PackedFloat32Array:
 			if x <= Plaine.X0:
 				var dehors := maxf(absf(x) - 65.0, maxf(z - Sol.Z0, Monde.FOND_Z - 4.0 - z))
 				var vallon := Vector2(maxf(Montagne.X0 - x, x - Montagne.X1), maxf(z - Montagne.Z0, Montagne.Z1 - z)).max(Vector2.ZERO).length()
-				h[k] *= smoothstep(0.0, 30.0, dehors) * smoothstep(0.0, 20.0, vallon) * Passages.creux(x, z)  # Raccord exact avec le hameau.
+				h[k] *= smoothstep(0.0, 30.0, dehors) * smoothstep(0.0, 20.0, vallon)  # Raccord exact avec le hameau.
 			h[k] = maxf(h[k], 0.0)
 	return h
 

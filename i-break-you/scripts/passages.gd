@@ -1,9 +1,9 @@
 class_name Passages
 extends Node3D
-## Des chemins fermés qu'on voit bien avant de pouvoir les prendre. Chacun est barré par une matière : il faut
+## Des grottes fermées qu'on voit bien avant de pouvoir y entrer. Chacune est barrée par une matière : il faut
 ## assez de Force pour les unes, un objet rapporté d'une mission ou d'une autre zone pour les autres.
-## Derrière, une clairière entre les rochers et une récompense. Tant que c'est fermé, l'endroit n'est pas sur
-## la carte (voir Monde.borne et Monde.jouable) : ni la grimpe, ni le vol, ni la planche ne le contournent.
+## Derrière le mur, un couloir noir mène à la grotte, une carte à part avec son épreuve et son trésor (voir grotte.gd).
+## Dehors, c'est une vraie colline (voir colline) avec une bouche de pierre (voir Abords.bouche) : on peut en faire le tour.
 
 enum Cle { AUCUNE, GRIFFE, COULEUR }
 enum Matiere { BRIQUE, PNEUS, BETON, FADA, ACIER }
@@ -12,9 +12,9 @@ const CLES := {
 	Cle.GRIFFE: {"id": "griffe", "nom": "la griffe du Tamanorme", "quoi": "GRIFFE", "ou": "Démonte le Tamanorme", "gagne": "Griffe du Tamanorme gardée : elle crève le caoutchouc."},
 	Cle.COULEUR: {"id": "couleur", "nom": "la couleur de Morneville", "quoi": "COULEUR", "ou": "Fais tomber un étage de Morneville", "gagne": "Pot de couleur gardé : il ouvre le fadamantium, même hors de Morneville."},
 }
-## `bord` : milieu de l'entrée, au bord de la carte. `cap` : vers où l'on entre (PI/2 = l'ouest, PI = le sud).
+## `bord` : milieu de l'entrée. `cap` : vers où l'on entre (PI/2 = l'ouest, PI = le sud).
 const LIEUX := [
-	{"nom": "Le jardin de pépé", "ou": "juste derrière le départ", "bord": Vector2(0, 14), "cap": PI, "mat": Matiere.BRIQUE, "mur": "Mur de brique",
+	{"nom": "Le jardin de pépé", "ou": "à l'ouest du hameau", "bord": Vector2(-96, 38), "cap": PI / 2, "mat": Matiere.BRIQUE, "mur": "Mur de brique",
 		"force": 60, "cle": Cle.AUCUNE, "xp": 120, "don": "Haltères de pépé : 2 points de muscle", "muscle": 2, "savoir": 0, "pieces": 25, "teinte": Color(0.55, 1.0, 0.45)},
 	{"nom": "La réserve de jouets", "ou": "à gauche du vallon", "bord": Vector2(-58, -104), "cap": PI / 2, "mat": Matiere.PNEUS, "mur": "Mur de pneus",
 		"force": 0, "cle": Cle.GRIFFE, "xp": 200, "don": "Livre à colorier : 2 points de compétence", "muscle": 0, "savoir": 2, "pieces": 30, "teinte": Color(1.0, 0.55, 0.8)},
@@ -26,13 +26,11 @@ const LIEUX := [
 		"force": 500, "cle": Cle.AUCUNE, "xp": 500, "don": "Plans de NORMA : 5 points de compétence", "muscle": 0, "savoir": 5, "pieces": 80, "teinte": Color(1.0, 0.45, 0.3)},
 ]
 # Dans le repère d'un passage : x en largeur, et -z vers le fond.
-const GORGE := 4.2  ## Demi-largeur du couloir d'entrée.
-const GORGE_FIN := 8.5
-const LARGE := 8.6  ## Demi-largeur de la clairière.
-const FOND := 29.0
+const GORGE := 4.2  ## Demi-largeur de ce que le mur bouche.
+const COLLINE := 12.5  ## Hauteur de la colline.
+const DEMI := 23.0  ## Son rayon ; son sommet est à cette distance derrière l'entrée.
 const MUR_Z := -1.8
 const MUR_HAUT := 6.0
-const TRESOR := Vector3(0, 0, -22.5)
 const PRES := 17.0
 const PIERRE := Color(0.93, 0.82, 0.96)
 
@@ -53,74 +51,35 @@ static func _repere(k: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, LIEUX[k].cap), Vector3(b.x, 0, b.y))
 
 
-## Un rectangle du repère du passage, posé sur la carte.
-static func _rect(k: int, demi: float, de: float, a: float) -> Rect2:
-	var t := _repere(k)
-	var p := t * Vector3(-demi, 0, -de)
-	var q := t * Vector3(demi, 0, -a)
-	return Rect2(Vector2(p.x, p.z), Vector2.ZERO).expand(Vector2(q.x, q.z))
+static func _loin(p: Vector2, de: Vector2, a: Vector2) -> float:
+	return p.distance_to(p.clamp(de, a))
 
 
-static func gorge(k: int) -> Rect2:
-	return _rect(k, GORGE, 0.0, GORGE_FIN)
-
-
-static func clairiere(k: int) -> Rect2:
-	return _rect(k, LARGE, GORGE_FIN - 0.5, FOND)
-
-
-static func _loin(r: Rect2, x: float, z: float) -> float:
-	return Vector2(x, z).distance_to(Vector2(x, z).clamp(r.position, r.end))
-
-
-## Les crêtes s'effacent autour des clairières : 0 dedans, 1 au loin.
-static func creux(x: float, z: float) -> float:
-	var f := 1.0
+## Le relief autour des entrées. `h` : la hauteur sans elles. Rend la hauteur voulue : à plat devant la bouche, puis une
+## colline ronde derrière, sur laquelle on marche. Loin des grottes, `h` ressort telle quelle.
+## À appeler en dernier, une fois les routes posées.
+static func colline(x: float, z: float, h: float) -> float:
 	for k in LIEUX.size():
-		f = minf(f, smoothstep(13.0, 30.0, minf(_loin(gorge(k), x, z), _loin(clairiere(k), x, z))))
-	return f
+		var b: Vector2 = LIEUX[k].bord
+		if absf(x - b.x) > 52.0 or absf(z - b.y) > 52.0:
+			continue
+		var l3 := _repere(k).affine_inverse() * Vector3(x, 0, z)
+		var l := Vector2(l3.x, l3.z)
+		h = lerpf(0.0, h, smoothstep(0.0, 13.0, _loin(l, Vector2(-7.5, -11.0), Vector2(7.5, 7.0))))
+		var r := l.distance_to(Vector2(0, -DEMI - 0.5)) / DEMI
+		if r < 1.25:
+			var dome := COLLINE * smoothstep(1.22, 0.35, r) + 0.7 * sin(l.x * 0.31 + k) * sin(l.y * 0.27) * smoothstep(1.0, 0.7, r)
+			h = maxf(h, dome * smoothstep(0.0, 4.0, _loin(l, Vector2(-6.6, -11.5), Vector2(6.6, 20.0))))
+	return h
 
 
-## Rien ne doit pousser devant une entrée : elle se voit de la rue.
+## Rien ne doit se poser là : ni devant une entrée, qui se voit de loin, ni sur sa colline.
 static func devant(x: float, z: float) -> bool:
 	for k in LIEUX.size():
 		var l := _repere(k).affine_inverse() * Vector3(x, 0, z)
-		if absf(l.x) < 7.5 and l.z < 26.0:
+		if (absf(l.x) < 7.5 and l.z < 26.0 and l.z > -2.0) or Vector2(l.x, l.z + DEMI).length() < DEMI + 2.0:
 			return true
 	return false
-
-
-## Les morceaux de carte que les passages ouverts ajoutent.
-func zones() -> Array[Rect2]:
-	var r: Array[Rect2] = []
-	for k in lieux.size():
-		if lieux[k].ouvert:
-			r.append(gorge(k))
-			r.append(clairiere(k))
-	return r
-
-
-## Dans un passage ouvert ou à son entrée : la position permise. Sinon Vector3.INF, et Monde.borne décide.
-func borne(avant: Vector3, p: Vector3) -> Vector3:
-	var carte := Rect2(-Monde.BORD_X, Monde.FOND_Z, 2.0 * Monde.BORD_X, Monde.DEBUT_Z - Monde.FOND_Z)
-	var q := Vector2(p.x, p.z)
-	if carte.has_point(q):
-		return Vector3.INF
-	for k in lieux.size():
-		if not lieux[k].ouvert:
-			continue
-		var g := gorge(k)
-		var c := clairiere(k)
-		var a := Vector2(avant.x, avant.z)
-		if not (g.has_point(q) or g.grow(0.3).has_point(a) or c.grow(0.3).has_point(a)):
-			continue
-		var mieux := q.clamp(g.position, g.end)
-		for r: Rect2 in [c, carte]:
-			var essai := q.clamp(r.position, r.end)
-			if essai.distance_squared_to(q) < mieux.distance_squared_to(q):
-				mieux = essai
-		return Vector3(mieux.x, p.y, mieux.y)
-	return Vector3.INF
 
 
 # --- Les règles ------------------------------------------------------------------
@@ -244,44 +203,33 @@ func ouvre(k: int) -> void:
 	Jeu.vibre(160)
 	monde.gagne_xp(fiche.xp)
 	monde.sauvegarde.demande()
-	if l.has("chat"):
-		_libere_chat(l)
-	monde.defi_annonce.emit(String(fiche.nom).to_upper(), "Passage ouvert : %d sur %d" % [ouverts(), lieux.size()])
+	monde.defi_annonce.emit(String(fiche.nom).to_upper(), "Entre, c'est ouvert")
 
 
-## Il attendait derrière les pneus : il sort en trois bonds.
-func _libere_chat(l: Dictionary) -> void:
+## Le chaton de la réserve : il suit Ibrek dehors, en trois bonds.
+func _sort_chat(l: Dictionary) -> void:
 	var c: Chaton = l.chat
+	c.visible = true
 	var tw := c.create_tween()
 	for k in 3:
-		var de: Vector3 = c.position + Vector3(0, 0, 1.6 * k)
-		tw.tween_method(func(u: float) -> void: c.position = de + Vector3(0, sin(u * PI) * 0.9, 1.6 * u), 0.0, 1.0, 0.32)
+		var de: Vector3 = c.position + Vector3(0, 0, 1.9 * k)
+		tw.tween_method(func(u: float) -> void: c.position = de + Vector3(0, sin(u * PI) * 0.9, 1.9 * u), 0.0, 1.0, 0.32)
 	tw.tween_callback(func() -> void:
 		c.pose = Chaton.Pose.JOIE
 		monde.chat_sauve())
 
 
-func _prend(k: int) -> void:
-	var l := lieux[k]
-	var fiche: Dictionary = LIEUX[k]
-	l.pris = true
-	monde.sauvegarde.demande()
-	var h := monde.heros
-	h.carrure.points += int(fiche.muscle)
-	h.competences.points += int(fiche.savoir)
-	h.vie = Heros.VIE_MAX
-	monde.butin.lache(Butin.Q.PIECE, l.noeud.to_global(TRESOR), fiche.pieces)
-	monde.message.emit(fiche.don)
-	monde.destruction.texte(l.noeud.to_global(TRESOR + Vector3.UP * 4.0), "MIAM !" if fiche.muscle else "OH !", fiche.teinte, 2.0)
-	Jeu.son("pret", 2.0, 0.8)
-	Jeu.vibre(80)
-	var n: Node3D = l.tresor
-	var tw := n.create_tween().set_parallel()
-	tw.tween_property(n, "position:y", n.position.y + 2.5, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_property(l.phare, "scale", Vector3(0.01, 1.0, 0.01), 0.6).set_trans(Tween.TRANS_QUAD)
-	tw.chain().tween_callback(n.queue_free)
-	tw.tween_callback(l.phare.queue_free)
+## Ce qu'il a fait dans la grotte, lu dans la partie laissée là-bas.
+func _suit_grottes() -> void:
+	for k in lieux.size():
+		var l := lieux[k]
+		var la: Dictionary = monde.ailleurs.get(Grotte.zone_de(k), {}).get("grotte", {})
+		if la.get("pris", false) and not l.pris:
+			l.pris = true
+			monde.sauvegarde.demande()
+		if la.get("fait", false) and l.has("chat") and not l.libre:
+			l.libre = true
+			_sort_chat(l)
 
 
 func _physics_process(dt: float) -> void:
@@ -289,20 +237,13 @@ func _physics_process(dt: float) -> void:
 	_repos -= dt
 	_dit -= dt
 	var h := monde.heros
-	for l in lieux:
-		if l.pris:
-			continue
-		l.tresor.rotation.y = _t * 1.1
-		l.tresor.position.y = 2.1 + 0.2 * sin(_t * 2.0)
 	if not monde.en_jeu or h.fige:
 		return
-	for k in lieux.size():
-		if lieux[k].ouvert and not lieux[k].pris and h.position.distance_to(lieux[k].noeud.to_global(TRESOR)) < 3.4:
-			_prend(k)
 	_regarde -= dt
 	if _regarde > 0.0:
 		return
 	_regarde = 0.4
+	_suit_grottes()
 	for k in lieux.size():
 		if not lieux[k].ouvert:
 			_surveille(k)
@@ -355,15 +296,27 @@ func _ready() -> void:
 		var n := Node3D.new()
 		n.transform = _repere(k)
 		add_child(n)
-		var l := {"noeud": n, "ouvert": false, "pris": false, "annonce": false, "pret": false, "anime": null}
+		var l := {"noeud": n, "ouvert": false, "pris": false, "annonce": false, "libre": false, "pret": false, "anime": null}
 		lieux.append(l)
-		_rochers(n)
-		Abords.passage(n, k, _rng)
-		_plancher(n, k)
+		Abords.bouche(n, k, _rng)
 		_pose_mur(l, k)
 		_pose_panneau(l)
-		_decore(l, k)
-		_pose_tresor(l, k)
+		_pose_phare(l, k)
+		var b := Bouche.new(Grotte.zone_de(k))
+		b.monde = monde
+		b.position = Vector3(0, 0, -6.2)
+		b.verrou = func() -> String: return "" if l.ouvert else "C'est bouché."
+		n.add_child(b)
+		monde.portails.append(b)
+		if k == 1:
+			l.chat = Chaton.cree(Chaton.Robe.NEIGE)
+			l.chat.regarde = monde.heros
+			l.chat.scale = Vector3.ONE * 1.5
+			l.chat.position = Vector3(3.2, 0.1, -3.4)
+			l.chat.rotation.y = PI
+			l.chat.visible = false
+			n.add_child(l.chat)
+			monde.chats_total += 1
 		for g: Node in n.find_children("*", "GeometryInstance3D", true, false):  # De loin, il ne reste que la lumière.
 			if g != l.phare:
 				(g as GeometryInstance3D).visibility_range_end = 190.0
@@ -376,34 +329,6 @@ func _boite(corps: StaticBody3D, taille: Vector3, pos: Vector3) -> void:
 	c.shape = b
 	c.position = pos
 	corps.add_child(c)
-
-
-## Un grand U, avec un couloir à l'entrée. Des murs invisibles qui montent bien plus haut que le décor (voir abords.gd) : rien à escalader.
-func _rochers(n: Node3D) -> void:
-	var corps := StaticBody3D.new()
-	corps.collision_layer = 1
-	corps.collision_mask = 0
-	n.add_child(corps)
-	for s: float in [-1.0, 1.0]:
-		_boite(corps, Vector3(9.0, 30.0, GORGE_FIN - 0.9), Vector3(s * (GORGE + 5.2), 15.0, -(GORGE_FIN + 0.9) * 0.5))
-		_boite(corps, Vector3(4.0, 30.0, FOND + 4.0 - GORGE_FIN), Vector3(s * (LARGE + 2.8), 15.0, -(FOND + 4.0 + GORGE_FIN) * 0.5))
-	_boite(corps, Vector3(2.0 * LARGE + 8.0, 30.0, 4.0), Vector3(0, 15.0, -FOND - 2.8))
-
-
-func _plancher(n: Node3D, k: int) -> void:
-	var c: Color = [Color(0.5, 0.82, 0.36, 1), Color(0.98, 0.78, 0.6, 0), Color(0.6, 0.86, 0.55, 1), Color(0.55, 0.85, 0.42, 1), Color(0.5, 0.52, 0.62, 0)][k]
-	var chemin: Color = [Color(0.95, 0.79, 0.52, 0), Color(0.95, 0.79, 0.52, 0), Color(0.53, 0.55, 0.65, 0), Color(0.53, 0.55, 0.65, 0), Color(0.53, 0.55, 0.65, 0)][k]
-	var f := Formes.new()
-	var plaque := func(x0: float, x1: float, z0: float, z1: float, y: float, coul: Color) -> void:
-		f.triangle(Vector3(x0, y, z0), Vector3(x1, y, z1), Vector3(x1, y, z0), coul)
-		f.triangle(Vector3(x0, y, z0), Vector3(x0, y, z1), Vector3(x1, y, z1), coul)
-	plaque.call(-LARGE - 3.0, LARGE + 3.0, -FOND - 3.0, -GORGE_FIN + 1.0, 0.05, c)
-	plaque.call(-GORGE - 2.0, GORGE + 2.0, -GORGE_FIN + 1.0, -7.2, 0.05, c)
-	plaque.call(-2.4, 2.4, TRESOR.z + 2.0, 0.0, 0.1, chemin)
-	var m := f.noeud(false)
-	m.material_override = Formes.materiau_sol()
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.add_child(m)
 
 
 static func _teinte_mur(mat: int) -> Color:
@@ -468,7 +393,7 @@ func _pose_mur(l: Dictionary, k: int) -> void:
 ## Au-dessus du mur : un cadenas, ce qu'il faut, et où on en est.
 func _pose_panneau(l: Dictionary) -> void:
 	var p := Node3D.new()
-	p.position = Vector3(0, 6.75, -0.7)
+	p.position = Vector3(0, 7.0, 1.7)
 	l.noeud.add_child(p)
 	l.panneau = p
 	var encre := Color(0.17, 0.14, 0.26)
@@ -523,208 +448,29 @@ func _etiquette(p: Node3D, taille: int, pos: Vector3, coul: Color) -> Label3D:
 	return t
 
 
-func _pose_tresor(l: Dictionary, k: int) -> void:
-	var c: Color = LIEUX[k].teinte
-	var socle := Formes.new().lisse().cylindre(1.5, 1.3, 0.5, Vector3(0, 0.25, 0), Color(0.93, 0.9, 1.0), Vector3.ZERO, 10) \
-		.cylindre(1.15, 1.05, 0.35, Vector3(0, 0.65, 0), c.lightened(0.25), Vector3.ZERO, 10).noeud()
-	socle.position = TRESOR
-	l.noeud.add_child(socle)
-	var f := Formes.new().lisse()
-	match k:
-		0:  # Les haltères.
-			f.cylindre(0.1, 0.1, 2.0, Vector3.ZERO, Color(0.75, 0.78, 0.88), Vector3(0, 0, PI / 2), 8)
-			for s: float in [-1.0, 1.0]:
-				f.cylindre(0.62, 0.62, 0.28, Vector3(s * 0.75, 0, 0), Color(0.3, 0.28, 0.42), Vector3(0, 0, PI / 2), 12)
-				f.cylindre(0.44, 0.44, 0.24, Vector3(s * 1.0, 0, 0), Color(0.95, 0.35, 0.32), Vector3(0, 0, PI / 2), 12)
-		1, 4:  # Le livre, ou les plans.
-			var couv := Color(1.0, 0.45, 0.7) if k == 1 else Color(0.25, 0.45, 0.9)
-			for s: float in [-1.0, 1.0]:
-				f.boite(Vector3(0.95, 0.1, 1.25), Vector3(s * 0.46, 0.05, 0), couv, Vector3(0.5, 0, s * 0.3))
-				f.boite(Vector3(0.85, 0.14, 1.12), Vector3(s * 0.45, 0.15, 0), Color(1, 0.98, 0.9), Vector3(0.5, 0, s * 0.3))
-		2:  # Le canard.
-			f.boule(Vector3(0.75, 0.55, 0.9), Vector3.ZERO, Color(1.0, 0.85, 0.2), 10, 6)
-			f.boule(Vector3(0.48, 0.46, 0.48), Vector3(0, 0.72, 0.45), Color(1.0, 0.85, 0.2), 10, 6)
-			f.boule(Vector3(0.26, 0.1, 0.26), Vector3(0, 0.66, 0.95), Color(1.0, 0.5, 0.15), 8, 4)
-			for s: float in [-1.0, 1.0]:
-				f.boule(Vector3.ONE * 0.09, Vector3(s * 0.2, 0.86, 0.82), Color(0.12, 0.1, 0.2), 6, 4)
-		3:  # Le bocal d'arc-en-ciel.
-			for y in 6:
-				f.cylindre(0.62, 0.62, 0.22, Vector3(0, -0.55 + 0.21 * y, 0), Color.from_hsv(y / 6.5, 0.72, 1.0), Vector3.ZERO, 12)
-			f.cylindre(0.5, 0.5, 0.24, Vector3(0, 0.76, 0), Color(0.75, 0.55, 0.35), Vector3.ZERO, 10)
-	var n := f.noeud()
-	n.position = TRESOR + Vector3.UP * 2.1
-	l.noeud.add_child(n)
-	l.tresor = n
-	# Une colonne de lumière qui dépasse du mur : on sait qu'il y a quelque chose.
-	var phare := MeshInstance3D.new()
+## Une colonne de lumière qui sort de la colline : on sait qu'il y a quelque chose dessous.
+func _pose_phare(l: Dictionary, k: int) -> void:
 	var t := CylinderMesh.new()
 	t.top_radius = 1.5
 	t.bottom_radius = 1.0
-	t.height = 34.0
+	t.height = 26.0
 	t.radial_segments = 12
 	t.cap_top = false
 	t.cap_bottom = false
+	var phare := MeshInstance3D.new()
 	phare.mesh = t
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(c, 0.3)
-	phare.material_override = mat
+	phare.material_override = Epreuve.lueur(LIEUX[k].teinte, 0.3)
+	(phare.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	phare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	phare.position = TRESOR + Vector3.UP * 17.5
+	phare.position = Vector3(0, COLLINE + 12.0, -DEMI)
 	l.noeud.add_child(phare)
 	l.phare = phare
-
-
-## Ce qui donne envie d'entrer : un endroit différent à chaque fois.
-func _decore(l: Dictionary, k: int) -> void:
-	var n: Node3D = l.noeud
-	var f := Formes.new()
-	match k:
-		0:  # Le potager, les nains en slip et le parasol.
-			for s: float in [-1.0, 1.0]:
-				for r in 2:
-					f.boite(Vector3(1.4, 0.24, 7.0), Vector3(s * (4.0 + r * 2.3), 0.12, -16.0), Color(0.6, 0.38, 0.28))
-					for j in 6:
-						var p := Vector3(s * (4.0 + r * 2.3), 0.45, -13.2 - j * 1.15)
-						f.boule(Vector3(0.36, 0.32, 0.36), p, [Color(0.42, 0.8, 0.34), Color(0.98, 0.5, 0.2)][r], 6, 4)
-			for p: Vector3 in [Vector3(-3.2, 0, -10.6), Vector3(3.2, 0, -10.6), Vector3(-3.8, 0, -24.0), Vector3(3.8, 0, -24.0)]:
-				f.cylindre(0.42, 0.34, 0.8, p + Vector3(0, 0.5, 0), Color(1.0, 0.8, 0.66), Vector3.ZERO, 8)
-				f.cylindre(0.45, 0.45, 0.26, p + Vector3(0, 0.3, 0), Color(0.95, 0.96, 1.0), Vector3.ZERO, 8)
-				f.boule(Vector3(0.36, 0.34, 0.36), p + Vector3(0, 1.1, 0), Color(1.0, 0.8, 0.66), 8, 5)
-				f.boule(Vector3(0.32, 0.3, 0.2), p + Vector3(0, 0.98, 0.22), Color.WHITE, 7, 4)
-				f.cylindre(0.42, 0.02, 0.9, p + Vector3(0, 1.7, 0), Color(0.95, 0.27, 0.27), Vector3.ZERO, 8)
-			f.cylindre(0.08, 0.08, 4.0, Vector3(6.2, 2.0, -25.2), Color(0.6, 0.4, 0.25), Vector3.ZERO, 6)
-			f.cylindre(2.3, 0.1, 1.0, Vector3(6.2, 4.1, -25.2), Color(1.0, 0.75, 0.2), Vector3.ZERO, 9)
-			f.boite(Vector3(2.2, 0.16, 0.9), Vector3(6.0, 0.7, -25.0), Color(0.75, 0.5, 0.3), Vector3(0, -0.5, 0))
-			for s: float in [-0.8, 0.8]:
-				f.boite(Vector3(0.14, 0.7, 0.7), Vector3(6.0 + s * 0.9, 0.35, -25.0 + s * 0.45), Color(0.6, 0.38, 0.24), Vector3(0, -0.5, 0))
-		1:  # Des cubes, des ballons, et le chaton qui attend.
-			for p: Array in [[-6, -13, 1.7], [-6.2, -15.2, 1.4], [6.2, -14, 1.9], [5.9, -24.6, 1.6], [-6.3, -24, 2.0], [-4.4, -25.4, 1.2]]:
-				f.boite(Vector3.ONE * float(p[2]), Vector3(p[0], p[2] * 0.5, p[1]), Color.from_hsv(_rng.randf(), 0.6, 1.0), Vector3(0, _rng.randf(), 0))
-			f.boite(Vector3.ONE * 1.3, Vector3(6.2, 2.55, -14), Color(0.45, 0.85, 0.95), Vector3(0, 0.6, 0))
-			f.lisse()
-			for p: Array in [[4.6, -17.6, 1.1], [-4.9, -19.5, 0.9], [6.8, -20.4, 0.8]]:
-				f.boule(Vector3.ONE * float(p[2]), Vector3(p[0], p[2], p[1]), Color.from_hsv(_rng.randf(), 0.65, 1.0), 10, 7)
-			var chat := Chaton.cree(Chaton.Robe.NEIGE)
-			chat.regarde = monde.heros
-			chat.scale = Vector3.ONE * 1.5
-			chat.position = Vector3(1.9, 0.1, -9.5)
-			chat.rotation.y = PI
-			n.add_child(chat)
-			l.chat = chat
-			monde.chats_total += 1
-		2:  # Deux bassins d'eau chaude, des canards et une serviette.
-			f.lisse()
-			for p: Vector3 in [Vector3(-5.2, 0, -17), Vector3(5.2, 0, -17)]:
-				f.cylindre(3.1, 2.9, 0.5, p + Vector3.UP * 0.25, Color(0.92, 0.86, 0.95), Vector3.ZERO, 12)
-				f.cylindre(2.5, 2.5, 0.1, p + Vector3.UP * 0.52, Color(0.35, 0.86, 0.95), Vector3.ZERO, 12)
-				for j in 3:
-					var q := p + Vector3(cos(j * 2.1), 0.75, sin(j * 2.1)) * Vector3(1.4, 1, 1.4)
-					f.boule(Vector3(0.34, 0.26, 0.4), q, Color(1.0, 0.85, 0.2), 8, 5)
-					f.boule(Vector3.ONE * 0.2, q + Vector3(0, 0.32, 0.22), Color(1.0, 0.85, 0.2), 8, 5)
-					f.boule(Vector3(0.1, 0.05, 0.12), q + Vector3(0, 0.3, 0.44), Color(1.0, 0.5, 0.15), 6, 4)
-			f.boite(Vector3(1.5, 0.08, 2.6), Vector3(-4.8, 0.14, -24.0), Color(1.0, 0.45, 0.45), Vector3(0, 0.3, 0))
-			f.boite(Vector3(1.52, 0.09, 0.5), Vector3(-4.8, 0.14, -24.0), Color.WHITE, Vector3(0, 0.3, 0))
-			_vapeur(n, Vector3(-5.2, 0.8, -17))
-			_vapeur(n, Vector3(5.2, 0.8, -17))
-		3:  # L'arc-en-ciel que NORMA n'a pas trouvé.
-			var t := TorusMesh.new()
-			t.rings = 30
-			t.ring_segments = 6
-			for j in 6:
-				t.outer_radius = 7.4 - j * 0.55
-				t.inner_radius = t.outer_radius - 0.56
-				f.ajoute(t, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, -25.5)), Color.from_hsv(j * 0.15, 0.7, 1.0), 0.0)
-			for j in 26:
-				var p := Vector3(_rng.randf_range(3.0, 8.0) * (1.0 if j % 2 else -1.0), 0, _rng.randf_range(-24.0, -10.5))
-				f.cylindre(0.05, 0.05, 0.7, p + Vector3.UP * 0.35, Color(0.3, 0.7, 0.35), Vector3.ZERO, 4)
-				f.boule(Vector3(0.36, 0.18, 0.36), p + Vector3.UP * 0.75, Color.from_hsv(_rng.randf(), 0.7, 1.0), 7, 4)
-				f.boule(Vector3.ONE * 0.14, p + Vector3.UP * 0.88, Color(1.0, 0.9, 0.4), 6, 4)
-		4:  # Ce que NORMA prépare pour la suite.
-			for j in 8:
-				f.boite(Vector3(0.7, 0.06, 1.7), Vector3(-7.4 + 14.8 * (j % 2), 0.12, -11.0 - (j / 2) * 4.4), Color(1.0, 0.8, 0.16), Vector3(0, 0.6, 0))
-			for p: Array in [[-6.4, -24.5, 2.2], [6.6, -24.0, 1.8], [6.2, -21.6, 1.4]]:
-				f.boite(Vector3.ONE * float(p[2]), Vector3(p[0], p[2] * 0.5, p[1]), Color(0.75, 0.55, 0.36), Vector3(0, 0.2, 0))
-				f.boite(Vector3(p[2] + 0.04, 0.24, p[2] + 0.04), Vector3(p[0], p[2] * 0.5, p[1]), Color(0.88, 0.2, 0.2), Vector3(0, 0.2, 0))
-			_prototype(n)
-	n.add_child(f.noeud())
-
-
-func _vapeur(n: Node3D, p: Vector3) -> void:
-	var v := CPUParticles3D.new()
-	var b := SphereMesh.new()
-	b.radius = 0.35
-	b.height = 0.7
-	b.radial_segments = 7
-	b.rings = 4
-	v.mesh = b
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(1, 1, 1, 0.4)
-	v.material_override = m
-	v.amount = 8
-	v.lifetime = 3.0
-	v.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	v.emission_sphere_radius = 1.8
-	v.direction = Vector3.UP
-	v.spread = 10.0
-	v.gravity = Vector3.ZERO
-	v.initial_velocity_min = 0.8
-	v.initial_velocity_max = 1.4
-	v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	v.position = p
-	n.add_child(v)
-
-
-## Le Tamanorme 2, deux fois plus gros, endormi sous son étiquette. Il ne sert à rien d'autre qu'à inquiéter.
-func _prototype(n: Node3D) -> void:
-	var corps := StaticBody3D.new()
-	corps.collision_layer = 1
-	corps.collision_mask = 0
-	corps.position = Vector3(-4.7, 0, -16.5)
-	corps.rotation.y = PI - 0.35
-	n.add_child(corps)
-	_boite(corps, Vector3(3.8, 6.0, 7.6), Vector3(0, 3.0, 0))
-	var caisse := Node3D.new()
-	caisse.position.y = 3.3
-	caisse.scale = Vector3.ONE * 1.65
-	corps.add_child(caisse)
-	var pose := func(nom: String, p: Vector3, dans: Node3D = caisse) -> Node3D:
-		var m := MeshInstance3D.new()
-		m.mesh = Machine._maillage(nom)
-		m.position = p
-		dans.add_child(m)
-		return m
-	pose.call("caisse", Vector3.ZERO)
-	for s: float in [-1.0, 1.0]:
-		pose.call("roue", Vector3(1.3 * s, -1.28, 1.4))
-	pose.call("queue", Vector3(0, 0.35, 2.05))
-	pose.call("cuve", Vector3(0, 1.0, 0.35))
-	pose.call("patteg", Vector3(-1.25, -0.25, -1.1))
-	pose.call("patted", Vector3(1.25, -0.25, -1.1))
-	var tete: Node3D = pose.call("tete", Vector3(0, 0.05, -1.95))
-	tete.rotation.x = -0.3
-	var bout := tete
-	for k in 4:
-		bout = pose.call("trompe%d" % (k + 1), Vector3(0, -0.02, -1.15) if k == 0 else Vector3(0, 0, -0.72), bout)
-	var t := _etiquette(n, 72, Vector3(4.6, 3.3, -16.0), Color(0.17, 0.14, 0.26))
-	t.text = "TAMANORME 2\nNe pas réveiller\navant la suite"
-	t.rotation.y = -0.45
-	var p := Formes.new().boite(Vector3(5.2, 2.7, 0.2), Vector3.ZERO, Color(1.0, 0.8, 0.16)) \
-		.cylindre(0.1, 0.1, 2.2, Vector3(-2.0, -2.2, -0.05), Color(0.17, 0.14, 0.26), Vector3.ZERO, 6) \
-		.cylindre(0.1, 0.1, 2.2, Vector3(2.0, -2.2, -0.05), Color(0.17, 0.14, 0.26), Vector3.ZERO, 6).noeud()
-	p.position = t.position - Vector3(sin(-0.45), 0, cos(-0.45)) * 0.14
-	p.rotation.y = -0.45
-	n.add_child(p)
 
 
 # --- Sauvegarde ------------------------------------------------------------------
 
 func sauve() -> Array:
-	return lieux.map(func(l: Dictionary) -> Array: return [l.ouvert, l.pris, l.annonce, l.has("chat") and l.chat.pose == Chaton.Pose.JOIE])
+	return lieux.map(func(l: Dictionary) -> Array: return [l.ouvert, l.pris, l.annonce, l.libre])
 
 
 func charge(d: Array) -> void:
@@ -738,13 +484,27 @@ func charge(d: Array) -> void:
 		l.mur.queue_free()
 		l.mur = null
 		l.panneau.queue_free()
-		if d[k][1]:
-			l.pris = true
-			l.tresor.queue_free()
-			l.phare.queue_free()
-		if l.has("chat"):
-			if d[k][3]:
-				l.chat.position.z += 4.8
-				l.chat.pose = Chaton.Pose.JOIE
-			else:  # La photo a été prise pendant qu'il sautait.
-				_libere_chat(l)
+		l.pris = d[k][1]
+		if l.has("chat") and d[k][3]:
+			l.libre = true
+			l.chat.visible = true
+			l.chat.position.z += 5.7
+			l.chat.pose = Chaton.Pose.JOIE
+
+
+## La bouche d'une grotte : on passe dans le noir, et le chargement fait le reste.
+class Bouche extends Portail:
+	func _dessine() -> void:
+		demi = 5.0
+		sortie_a = 11.5
+		nom = Mondes.nom(vers)
+		var noir := Color(Grotte.FICHES[Grotte.rang_de(vers)].brume).darkened(0.35)
+		for k in 4:  # Le noir s'épaissit vers le fond.
+			var m := MeshInstance3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2(10.6, 9.0)
+			m.mesh = q
+			m.material_override = Epreuve.lueur(noir, 1.0 if k == 0 else 0.34)
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.position = Vector3(0, 3.8, -1.6 + 1.3 * k)
+			add_child(m)

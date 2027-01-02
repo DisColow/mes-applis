@@ -866,7 +866,7 @@ func _popup_passages() -> void:
 		var etat := "Ouvert" if l.ouvert else ("Tu as %s !" % fiche.outil if l.outil else String(fiche.source))
 		contenu.append(_rang_passage(fiche.nom, etat, l.ouvert, l.outil))
 	if not p.lieux.is_empty():
-		contenu.append(_ligne("Les petits endroits barrés : on y revient plus costaud.", 22))
+		contenu.append(_ligne("Les grottes barrées : on y revient plus costaud.", 22))
 	var grille := GridContainer.new()
 	grille.columns = 2
 	grille.add_theme_constant_override("h_separation", 10)
@@ -878,7 +878,7 @@ func _popup_passages() -> void:
 		var bon := p.peut(k)
 		var etat := String(fiche.ou)
 		if l.ouvert:
-			etat = "Ouvert" if l.pris else "Ouvert, il reste un cadeau"
+			etat = "Ouvert" if l.pris else "Ouverte : il reste un trésor au fond"
 		elif l.annonce:
 			var manque: String = "Force %d" % fiche.force if fiche.force > 0 else String(Passages.CLES[fiche.cle].ou)
 			etat = "Tu peux le casser !" if bon else "%s : %s" % [fiche.mur, manque]

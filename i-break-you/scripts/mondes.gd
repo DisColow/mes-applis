@@ -5,6 +5,7 @@ class_name Mondes
 ##   "vallee"  la Vallée des cascades : rivière, lac et trésors, livrée toute faite (cartes/zones/vallee.json)
 ##   "defi/…"  un défi de destruction (voir Defis) : on y va par le stand ou le menu
 ##   "normopole", "morneville", "poursuite"  des cartes faites par le code, avec leur arche dans la grande carte. Pas dans l'éditeur : voir A_PART
+##   "grotte/…" une grotte derrière un passage à casser (voir Grotte) : on y entre par sa bouche, dans la grande carte
 ##   autre     une zone créée dans l'éditeur (voir zone_libre.gd), rangée dans Carte.zones
 ## Pour ajouter une carte faite dans le code : une ligne dans FIXES (les défis s'y ajoutent tout seuls), son monde dans cree(), et dans ce monde lire Carte.pour(id).
 
@@ -42,12 +43,12 @@ static func _fixes(f: Dictionary) -> Dictionary:
 
 
 static func existe(id: String) -> bool:
-	return FIXES.has(id) or A_PART.has(id) or Carte.courante().zones.has(id)
+	return FIXES.has(id) or A_PART.has(id) or Grotte.rang_de(id) >= 0 or Carte.courante().zones.has(id)
 
 
 ## Un portail peut-il y mener ? Un défi, non : on y va par le stand.
 static func visitable(id: String) -> bool:
-	return id in ["monde", VALLEE, CHUTT] or A_PART.has(id) or (not FIXES.has(id) and Carte.courante().zones.has(id))
+	return id in ["monde", VALLEE, CHUTT] or A_PART.has(id) or Grotte.rang_de(id) >= 0 or (not FIXES.has(id) and Carte.courante().zones.has(id))
 
 
 static func cree(id: String) -> Monde:
@@ -56,6 +57,8 @@ static func cree(id: String) -> Monde:
 		CHUTT: return VillageChutt.new()
 		MORNEVILLE: return VilleGrise.new()
 		NORMOPOLE: return Normopole.new()
+	if Grotte.rang_de(id) >= 0:
+		return Grotte.new(Grotte.rang_de(id))
 	if id.begins_with(Defis.ZONE):
 		var t := TerrainDefi.new(id.trim_prefix(Defis.ZONE))
 		t.d_un_coup = true
@@ -64,12 +67,16 @@ static func cree(id: String) -> Monde:
 
 
 static func nom(id: String) -> String:
+	if Grotte.rang_de(id) >= 0:
+		return Passages.LIEUX[Grotte.rang_de(id)].nom
 	if FIXES.has(id) or A_PART.has(id):
 		return (FIXES[id] if FIXES.has(id) else A_PART[id]).nom
 	return Carte.courante().zones[id].nom if existe(id) else "Zone perdue"
 
 
 static func teinte(id: String) -> Color:
+	if Grotte.rang_de(id) >= 0:
+		return Passages.LIEUX[Grotte.rang_de(id)].teinte
 	if A_PART.has(id):
 		return A_PART[id].teinte
 	return FIXES[id].teinte if FIXES.has(id) else Color(THEMES[Carte.pour(id).theme].sol, 1.0)

@@ -393,7 +393,7 @@ static func teinte_relief(bas: Color, y: float, roche := 14.0, neige := 27.0) ->
 func jouable(p: Vector3) -> Vector3:
 	var mieux := p
 	var loin := INF
-	var ouvertes := passages.zones()
+	var ouvertes: Array[Rect2] = []
 	ouvertes.append_array([Rect2(-BORD_X, barrages.nord(), BORD_X + barrages.est(), DEBUT_Z - barrages.nord()),
 			Rect2(Montagne.X0 + 0.7, Montagne.Z1 + 1.6, -BORD_X - Montagne.X0 - 0.7, Montagne.Z0 - Montagne.Z1 - 3.2)])
 	if barrages.plaine_ouverte():
@@ -468,9 +468,6 @@ func hauteur_cible() -> float:
 
 ## Ramène une position dans le monde : la carte du départ, plus la plaine à l'est.
 func borne(avant: Vector3, p: Vector3) -> Vector3:
-	var la := passages.borne(avant, p)
-	if la != Vector3.INF:
-		return la
 	if p.x < -BORD_X and p.z < Montagne.Z0 - 1.5 and p.z > Montagne.Z1 + 1.5:
 		p.x = maxf(p.x, Montagne.X0 + 0.6)
 		return p
