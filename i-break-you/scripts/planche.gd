@@ -460,6 +460,7 @@ func _murs(avant: Vector3) -> void:
 	for k in h.get_slide_collision_count():
 		var c := h.get_slide_collision(k)
 		var n := c.get_normal()
+		var quoi := c.get_collider() as CollisionObject3D  # Rien, si ça vient d'éclater.
 		if n.y > 0.5:
 			continue
 		var force := -avant.dot(n)
@@ -469,7 +470,7 @@ func _murs(avant: Vector3) -> void:
 		var m := h.monde
 		var niv := m.niveau
 		var casse := 0
-		if c.get_collider() and (c.get_collider() as CollisionObject3D).collision_layer & 2:
+		if quoi and quoi.collision_layer & 2:
 			casse = m.blocs_casses
 			m.frappe_zone(c.get_position(), Puissance.rayon(niv) * 1.1, h.degats(niv) * 1.6, avant * 0.9)
 			casse = m.blocs_casses - casse
@@ -480,7 +481,7 @@ func _murs(avant: Vector3) -> void:
 		else:
 			h.velocity = avant.bounce(n) * 0.45 + Vector3.UP * 2.0
 			_bosse(force)
-			if c.get_collider() and (c.get_collider() as CollisionObject3D).collision_layer & Plaine.COUCHE_TUYAUX:
+			if quoi and quoi.collision_layer & Plaine.COUCHE_TUYAUX:
 				Jeu.son("ting", 2.0, 0.55)  # Un tuyau, ça résonne.
 		return
 

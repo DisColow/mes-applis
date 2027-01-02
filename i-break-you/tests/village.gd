@@ -2,6 +2,7 @@ extends Node
 ## Le hameau en terrasses. Lancés par essai.gd :
 ##   village           vérifie les étages, les ponts, l'escalier, le lacet, et qu'on ne reste pas coincé dans le ravin ;
 ##   finesse  ce qui est loin est simplifié, et redevient entier de près ou au premier coup ;
+##   calcul-planche [sans script.gd…]  le temps de calcul image par image, en planche à 30 m/s du hameau à la plaine ; mesure-planche  ce qui est dessiné en route ;
 ##   calcul-village  le temps de calcul par image, script par script ;
 ##   mesure-village [detail] [brut]  compte ce que l'écran dessine depuis le hameau, et ce que pèse chaque morceau du monde ;
 ##   captures-village  refait ses images ;  vue-village  les mêmes et d'autres, dans /tmp/vues.
@@ -18,6 +19,10 @@ func joue() -> void:
 		"village": await verifie_tout()
 		"mesure-village": await mesure()
 		"calcul-village": await calcul()
+		"calcul-planche": await calcul_planche()
+		"calcul-herbe": await calcul_herbe()
+		"poids-ombres": await ombres()
+		"mesure-planche": await mesure_planche()
 		"finesse": await finesse()
 		"vue-village": await vues(VUES.map(func(v: Array) -> String: return v[0]), "/tmp/vues/village-")
 		"captures-village": await vues(["depart", "ciel", "ravin", "moulin", "passerelle"], "village-")
@@ -266,3 +271,129 @@ func finesse() -> void:
 	await essai.images(90)
 	essai.verifie(f._batis[t].niveau == 0 and t._multi[0].mesh == Batiment.formes()[0], "de près, elle retrouve ses briques")
 	essai.verifie(f._batis[maison].niveau == 2, "et le hameau est simplifié à son tour")
+
+
+const BALADE: Array[Vector2] = [Vector2(0, 8), Vector2(0, -12), Vector2(-3, -28), Vector2(0, -50), Vector2(0, -110), Vector2(0, -60), Vector2(30, -41), Vector2(60, -41)]
+
+
+## Glisse le long du hameau puis des routes de la plaine ; `chaque` est appelé à chaque image, avec son rang.
+func _balade(chaque: Callable) -> void:
+	essai.principal.interface._lance(8)
+	await essai.images(60)
+	var m: Monde = essai.monde()
+	essai._calme()
+	var pts := PackedVector2Array(Plaine.spline(BALADE, false, 2.0))
+	pts.append_array(Plaine.toutes_les_routes()[0].pts)
+	pts.append_array(Plaine.toutes_les_routes()[1].pts.slice(0, 130))
+	var h := m.heros
+	h.position = essai.au_sol(pts[0].x, pts[0].y)
+	h.planche.monte()
+	await essai.images(60)
+	var k := 0
+	var rang := 0
+	var p := pts[0]
+	while k < pts.size() - 1:
+		var reste := 0.5
+		while k < pts.size() - 1 and p.distance_to(pts[k + 1]) < reste:
+			reste -= p.distance_to(pts[k + 1])
+			k += 1
+			p = pts[k]
+		if k < pts.size() - 1:
+			p = p.move_toward(pts[k + 1], reste)
+			var d := (pts[k + 1] - p).normalized()
+			h.velocity = Vector3(d.x, 0, d.y) * 30.0
+			h.position = Vector3(p.x, m.hauteur(p.x, p.y) + 0.8, p.y)
+			m.camera.lacet = atan2(-d.x, -d.y)
+		await get_tree().process_frame
+		await chaque.call(rang)
+		rang += 1
+
+
+func calcul_planche() -> void:
+	var mots := Array(OS.get_cmdline_user_args())
+	var temps: Array = []
+	var t := [Time.get_ticks_usec()]
+	var endors := mots.slice(mots.find("sans") + 1) if "sans" in mots else []
+	await _balade(func(rang: int) -> void:
+		var h: Heros = essai.monde().heros
+		if rang == 0:
+			for n: Node in essai.principal.find_children("*", "", true, false):
+				if n.get_script() and n.get_script().resource_path.get_file() in endors:
+					n.set_process(false)
+					n.set_physics_process(false)
+		if rang > 2:
+			temps.append([(Time.get_ticks_usec() - t[0]) / 1000.0, rang, h.position, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
+		t[0] = Time.get_ticks_usec())
+	var tri := temps.duplicate()
+	tri.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var s := 0.0
+	for x: Array in temps:
+		s += x[0]
+	print("%d images, moyenne %.2f ms, médiane %.2f, 99 %% %.2f, pire %.2f" % [temps.size(), s / temps.size(), tri[tri.size() / 2][0], tri[tri.size() / 100][0], tri[0][0]])
+	for x: Array in tri.slice(0, 14):
+		print("    %.1f ms (physique %.1f) image %d en %s" % [x[0], x[3], x[1], Vector3i(x[2])])
+
+
+## Combien coûte chaque question posée avant de planter une touffe, en microsecondes.
+func calcul_herbe() -> void:
+	essai.principal.interface._lance(8)
+	await essai.images(30)
+	var m: Monde = essai.monde()
+	for lieu: Array in [["hameau", Rect2(-20, -60, 40, 60)], ["vallon", Rect2(-20, -200, 40, 100)], ["plaine", Rect2(150, -60, 60, 60)], ["Velours", Rect2(260, -530, 60, 60)]]:
+		var qs := {"rien": func(_x: float, _z: float) -> void: pass, "tout": func(x: float, z: float) -> void: m.herbes[0]._couleur_sol(x, z), "plage": m.eau.plage, "hauteur": m.hauteur}
+		if lieu[1].position.x < 60.0:
+			qs.merge({"peinture": m.sol.peinture, "couvert": m.sol.couvert, "réservé": m.reserve_ici, "trou": m.sol.trou, "route": m.sol.sur_route, "couleur": m.sol._herbe})
+		else:
+			qs.merge({"peinture": m.plaine.peinture, "couvert": m.plaine.couvert, "trou": m.plaine.trou, "route": Plaine.loin_des_routes, "couleur": func(x: float, z: float) -> void: m.plaine.couleur(x, 3.0, z)})
+		var l := ""
+		for q: String in qs:
+			var c: Callable = qs[q]
+			var t := Time.get_ticks_usec()
+			for k in 2000:
+				c.call(lieu[1].position.x + fmod(k * 7.31, lieu[1].size.x), lieu[1].position.y + fmod(k * 3.77, lieu[1].size.y))
+			l += "  %s %.1f" % [q, (Time.get_ticks_usec() - t) / 2000.0]
+		print(lieu[0], " :", l)
+
+
+func mesure_planche() -> void:
+	RenderingServer.render_loop_enabled = false
+	get_window().size = Vector2i(768, 432)
+	await _balade(func(rang: int) -> void:
+		if rang % 24 == 0:
+			get_tree().paused = true
+			var r := await _compte()
+			print("%4d %-16s %4d dessins %5d k + ombres %4d dessins %5d k" % ([rang, Vector3i(essai.monde().heros.position)] + r))
+			get_tree().paused = false)
+	RenderingServer.render_loop_enabled = true
+
+
+## Ce qui pèse le plus dans l'ombre, ici.
+func ombres() -> void:
+	essai.principal.interface._lance(1)
+	await essai.images(160)
+	var m: Monde = essai.monde()
+	var par := {}
+	for g: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false):
+		if not g.is_visible_in_tree() or g.cast_shadow == 0 or g.layers == 0 or not (g is MeshInstance3D or g is MultiMeshInstance3D) or g.global_position.distance_to(m.heros.position) > 75.0:
+			continue
+		var mesh: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh
+		if mesh == null:
+			continue
+		var o: Mesh = (mesh as ArrayMesh).shadow_mesh if mesh is ArrayMesh and mesh.shadow_mesh else mesh
+		var n := 0
+		for s in o.get_surface_count():
+			n += o.surface_get_array_index_len(s) / 3 if o is ArrayMesh and o.surface_get_array_index_len(s) else (o.surface_get_array_len(s) / 3 if o is ArrayMesh else o.surface_get_arrays(s)[0].size() / 3)
+		if g is MultiMeshInstance3D:
+			n *= g.multimesh.instance_count if g.multimesh.visible_instance_count < 0 else g.multimesh.visible_instance_count
+		var p: Node = g
+		while p.get_parent() != m:
+			p = p.get_parent()
+		var q := "%s %s %s" % [p.get_script().resource_path.get_file() if p.get_script() else p.name, p.get("nom") if p is Batiment else (p.get("quoi") if p is Objet else ""), p.position.round() if p is Batiment else ""]
+		if not par.has(q):
+			par[q] = [0, 0]
+		par[q][0] += n
+		par[q][1] += 1
+	var l := par.keys()
+	l.sort_custom(func(a: String, b: String) -> bool: return par[a][0] > par[b][0])
+	for q: String in l.slice(0, 30):
+		print("  ombre %-50s %6d triangles, %d formes" % [q, par[q][0], par[q][1]])

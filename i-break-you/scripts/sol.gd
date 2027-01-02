@@ -26,7 +26,7 @@ var _a_refaire: Array[int] = []
 var _touche := false
 var village := false  ## Le hameau en terrasses est sur ce sol-là (voir village.gd).
 var _routes: Array[Dictionary] = []
-var _larges: Array[Rect2] = []
+var _pres := {}  ## Carré de 8 m -> les routes qui y passent.
 
 
 ## Dalles intactes, gardées d'une partie à l'autre : elles ne changent jamais.
@@ -161,8 +161,6 @@ func aplanit(centre: Vector2, demi: Vector2) -> float:
 
 func route(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
 	_routes.append({"r": Rect2(x0, z1, x1 - x0, z0 - z1), "y": y, "c": c})
-	if x1 - x0 > 1.0:  # Pas les pointillés : ils sont déjà sur la route.
-		_larges.append(_routes[-1].r.grow(0.3))
 
 
 ## Un morceau de chemin de n'importe quelle forme sans creux : ses coins, dans l'ordre.
@@ -296,11 +294,16 @@ func _herbe(x: float, z: float) -> Color:
 
 
 func sur_route(x: float, z: float) -> bool:
-	for r in _larges:
-		if r.has_point(Vector2(x, z)):
-			return true
-	for r in _routes:
-		if r.has("plans") and _dans(r.plans, Vector2(x, z), 0.3):
+	if _pres.is_empty():  # Rangées par carrés de 8 m : l'herbe pose la question mille fois par seconde.
+		_pres[Vector2i.MAX] = []
+		for r in _routes:
+			var c: Rect2 = r.r.grow(0.3)
+			for i in range(floori(c.position.x / 8.0), floori(c.end.x / 8.0) + 1):
+				for j in range(floori(c.position.y / 8.0), floori(c.end.y / 8.0) + 1):
+					_pres.get_or_add(Vector2i(i, j), []).append(r)
+	var p := Vector2(x, z)
+	for r: Dictionary in _pres.get(Vector2i(floori(x / 8.0), floori(z / 8.0)), []):
+		if r.r.grow(0.3).has_point(p) and (_dans(r.plans, p, 0.3) if r.has("plans") else r.r.size.x > 1.0):  # Pas les pointillés : ils sont déjà sur la route.
 			return true
 	return false
 
