@@ -30,6 +30,7 @@ var ou_crier: PackedStringArray = []  ## Pour les essais : voir Partage.
 var monde: Monde
 var livraisons := LivraisonsVue.new(self)
 var quetes := QuetesVue.new(self)
+var plan := PlanVue.new(self)  ## La carte de la région.
 var garde_robe := GardeRobe.new(self)
 var lecon := LeconVue.new(self)
 var defis := DefisVue.new(self)
@@ -176,6 +177,7 @@ func branche(m: Monde) -> void:
 			_rideau(func() -> void: hameau.emit()))
 	m.livraisons.finie.connect(livraisons.bilan)
 	quetes.branche(m)
+	plan.branche(m)
 	defis.branche(m)
 	poursuite.branche(m)
 	m.objet_trouve.connect(func(o: int) -> void: _sur_message("Trouvé : %s. %s. (Touche le nom de ton arme pour t'équiper)" % [Carrure.OBJETS[o].court, Carrure.OBJETS[o].effet]))
@@ -848,7 +850,16 @@ func _popup_pause() -> void:
 		_bouton("Réglages", Color(0.45, 0.75, 0.9), _reglages),
 		_bouton("Retour au menu", ROUGE, _quitte),
 	]
-	contenu.insert(2, _bouton("Carnet de quêtes", Color(1.0, 0.68, 0.4), quetes.carnet.bind(true)))
+	if plan.disponible():  # Côte à côte : le menu garde sa hauteur.
+		var rang := HBoxContainer.new()
+		rang.add_theme_constant_override("separation", 10)
+		rang.add_child(_bouton("Quêtes", Color(1.0, 0.68, 0.4), quetes.carnet.bind(true), 160.0))
+		rang.add_child(_bouton("Carte", Color(0.72, 0.6, 0.95), plan.ouvre.bind(true), 160.0))
+		for b: Button in rang.get_children():
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		contenu.insert(2, rang)
+	else:
+		contenu.insert(2, _bouton("Carnet de quêtes", Color(1.0, 0.68, 0.4), quetes.carnet.bind(true)))
 	var p := monde.passages
 	if not p.lieux.is_empty() or not monde.barrages.lieux.is_empty():
 		contenu.insert(3, _bouton("Passages : %d sur %d" % [p.ouverts() + monde.barrages.ouverts(), p.lieux.size() + monde.barrages.sur.size()], Color(0.55, 0.85, 0.5), _popup_passages))
@@ -1250,7 +1261,7 @@ func _dessine_pieces() -> void:
 		_pieces_bat = 1.0
 	_pieces_vues = n
 	_pieces_bat = maxf(0.0, _pieces_bat - get_process_delta_time() * 5.0)
-	var p := Vector2(_hud.size.x - 128, 52)
+	var p := Vector2(_hud.size.x - (200 if plan.disponible() else 128), 52)
 	_disque(p, 17.0 + 5.0 * _pieces_bat, JAUNE)
 	_hud.draw_circle(p, 9.0 + 3.0 * _pieces_bat, Color(1.0, 0.93, 0.6), true, -1, true)
 	var l := _police.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
@@ -2082,6 +2093,8 @@ func _input(e: InputEvent) -> void:
 		elif p.distance_to(_pos_pause()) < 48:
 			Jeu.son("clic")
 			pause()
+		elif plan.touche(p):
+			pass
 		elif poursuite.touche(e.index, p):
 			pass
 		elif monde.heros.planche.active and p.distance_to(_pos_pouce()) < 92:
@@ -2241,6 +2254,9 @@ func _input(e: InputEvent) -> void:
 			KEY_O:
 				if e.pressed and not _a_part():
 					quetes.ouvre()
+			KEY_P:
+				if e.pressed:
+					plan.ouvre()
 			KEY_N:
 				if e.pressed:
 					quetes.parle()
@@ -2536,6 +2552,7 @@ func _dessine_fiche() -> void:
 	var h := monde.heros
 	_dessine_arbre()
 	_dessine_pieces()
+	plan.dessine()
 	_dessine_humeur()
 	_dessine_habite()
 	_dessine_magasin()
@@ -3156,7 +3173,7 @@ func _fleche_cible() -> void:
 	if monde.plaine.defi:
 		_fleche_vers(monde.plaine.vise(), int(monde.heros.position.distance_to(monde.plaine.vise())))
 		return
-	if quetes.fleche() or monde.cible == null or monde.fini:
+	if plan.fleche() or quetes.fleche() or monde.cible == null or monde.fini:
 		return
 	var b := monde.cible
 	var haut := monde.hauteur_cible()

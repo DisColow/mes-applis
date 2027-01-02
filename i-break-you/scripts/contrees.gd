@@ -48,6 +48,7 @@ const RAFALE := 5.0
 
 var monde: Monde
 var reperes := Reperes.new()
+var explore := Explore.new()  ## Ce qu'il connaît de la région, pour la carte.
 var vus := {}  ## Clé -> vrai.
 var sillons: Array[Array] = []  ## Par morceau : [place, rang du champ, labouré].
 var laboures := 0
@@ -71,6 +72,8 @@ var _avant := Vector3.ZERO
 func _ready() -> void:
 	reperes.monde = monde
 	add_child(reperes)
+	explore.monde = monde
+	add_child(explore)
 	_seme()
 	_dresse_epouvantail()
 	_guirlandes()
@@ -478,12 +481,13 @@ func sauve() -> Dictionary:
 	var o := PackedByteArray()
 	for s in sillons:
 		o.append(1 if s[2] else 0)
-	return {"vus": vus.keys(), "sillons": o, "pris": reperes.pris.duplicate(), "sonne": reperes.sonne}
+	return {"vus": vus.keys(), "sillons": o, "pris": reperes.pris.duplicate(), "sonne": reperes.sonne, "carte": explore.sauve()}
 
 
 func charge(d: Dictionary) -> void:
 	for k: String in d.get("vus", []):
 		vus[k] = true
+	explore.charge(d.get("carte", {}), vus)
 	var o: PackedByteArray = d.get("sillons", PackedByteArray())
 	if o.size() == sillons.size():
 		for k in o.size():

@@ -80,6 +80,7 @@ extends Node
 ##   passages  essaie de contourner chaque passage fermé, puis les ouvre ; captures-passages refait leurs images ;
 ##   barrages  essaie de contourner les trois grands barrages, gagne chaque équipement, ouvre et passe ; captures-barrages refait leurs images ;
 ##   quetes    vérifie les petites quêtes, le carnet, la flèche et les récompenses ; captures-quetes refait leurs images ;
+##   plan      vérifie la carte de la région : ce qui se découvre, les icônes, le repère, la sauvegarde ; captures-plan refait ses images ;
 ##   recherche vérifie que casser chez NORMA attire des renforts, et qu'on a facilement la paix ; captures-recherche refait ses images ;
 ##   camps     vérifie les camps de NORMA : gardes, sirène, renforts, libération, habitants ; captures-camps refait leurs images ;
 ##   camp-partie  un robot du niveau conseillé attaque chaque camp, gardes et sirène compris ;
@@ -140,6 +141,7 @@ func _ready() -> void:
 		"captures-carton": await captures_carton()
 		"village", "captures-village", "vue-village", "mesure-village", "calcul-village", "finesse": await _village()
 		"region", "vue-region", "mesure-champ", "captures-region": await _region()
+		"plan", "captures-plan": await _plan()
 		"editeur": await _editeur().joue()
 		"decoupes": await _editeur().decoupes()
 		"captures-decoupes": await _editeur().captures_decoupes()
@@ -305,6 +307,13 @@ func _eau() -> void:
 
 func _village() -> void:
 	var e: Node = load("res://tests/village.gd").new()
+	e.essai = self
+	add_child(e)
+	await e.joue()
+
+
+func _plan() -> void:
+	var e: Node = load("res://tests/plan.gd").new()
 	e.essai = self
 	add_child(e)
 	await e.joue()
@@ -3580,6 +3589,11 @@ func _pareil(a: Variant, b: Variant, ou := "") -> int:
 	if a is Dictionary:
 		for k: Variant in a:
 			if k in ["date", "temps", "horloge"]:
+				continue
+			if k is String and k == "cases" and b.has(k):  # La carte : il en découvre un peu plus là où il se réveille. Rien ne doit se perdre.
+				if a[k].size() != b[k].size() or range(a[k].size()).any(func(i: int) -> bool: return b[k][i] < a[k][i]):
+					print("  la carte a perdu des endroits")
+					n += 1
 				continue
 			if not b.has(k):
 				print("  manque : %s.%s" % [ou, k])
